@@ -244,6 +244,10 @@ class PriceList extends AtomicPriceListPersistence implements Auditable
         });
 
         static::saving(function (PriceList $priceList): void {
+            if ($priceList->starts_at !== null && $priceList->ends_at !== null && $priceList->starts_at > $priceList->ends_at) {
+                throw new InvalidArgumentException('Price list starts_at must not be after ends_at.');
+            }
+
             $owner = null;
 
             if (config('pricing.features.owner.enabled', false)) {

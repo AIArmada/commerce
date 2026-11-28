@@ -504,3 +504,26 @@ it('rolls back child deletion when a later deleting listener cancels a price lis
         ->and(Price::query()->find($price->id))->not->toBeNull()
         ->and(PriceTier::query()->find($tier->id))->not->toBeNull();
 });
+
+it('rejects an inverted price-list schedule without demoting the current default', function (): void {
+    config(['pricing.features.owner.enabled' => false]);
+
+    $existing = PriceList::query()->create([
+        'name' => 'Existing Default',
+        'slug' => 'existing-schedule-default',
+        'currency' => 'MYR',
+        'is_default' => true,
+    ]);
+
+    expect(fn () => PriceList::query()->create([
+        'name' => 'Invalid Default',
+        'slug' => 'invalid-schedule-default',
+        'currency' => 'MYR',
+        'is_default' => true,
+        'starts_at' => Carbon::now()->addDay(),
+        'ends_at' => Carbon::now()->subDay(),
+    ]))->toThrow(InvalidArgumentException::class, 'Price list starts_at must not be after ends_at.');
+
+    expect($existing->fresh()->is_default)->toBeTrue()
+        ->and(PriceList::query()->where('slug', 'invalid-schedule-default')->exists())->toBeFalse();
+});

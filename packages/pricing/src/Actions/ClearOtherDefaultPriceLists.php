@@ -23,6 +23,9 @@ final readonly class ClearOtherDefaultPriceLists
             }
 
             $query = $query->forOwner($owner, false);
+        } else {
+            $query->where('owner_type', $priceList->owner_type)
+                ->where('owner_id', $priceList->owner_id);
         }
 
         if ($priceList->exists) {

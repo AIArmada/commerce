@@ -112,3 +112,30 @@ it('enforces pricing ownership even when customer owner scoping is disabled', fu
 
     expect($list->exists)->toBeTrue();
 });
+
+it('preserves defaults in other stored owner scopes even when pricing owner scoping is disabled', function (): void {
+    $owner = User::query()->create([
+        'name' => 'Default Price List Owner',
+        'email' => 'pricing-default-owner-' . uniqid() . '@example.com',
+        'password' => 'secret',
+    ]);
+
+    $owned = OwnerContext::withOwner($owner, static fn (): PriceList => PriceList::query()->create([
+        'name' => 'Owned Default',
+        'slug' => 'owned-default',
+        'currency' => 'MYR',
+        'is_default' => true,
+    ]));
+
+    config(['pricing.features.owner.enabled' => false]);
+
+    $global = PriceList::query()->create([
+        'name' => 'Global Default',
+        'slug' => 'global-default',
+        'currency' => 'MYR',
+        'is_default' => true,
+    ]);
+
+    expect($owned->fresh()->is_default)->toBeTrue()
+        ->and($global->is_default)->toBeTrue();
+});
