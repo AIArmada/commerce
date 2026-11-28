@@ -22,7 +22,6 @@ final readonly class DeleteSeatMapDependents
             $sectionIds = SeatSection::query()
                 ->where('seat_map_id', $seatMap->getKey())
                 ->orderBy('id')
-                ->lockForUpdate()
                 ->pluck('id')
                 ->all();
 

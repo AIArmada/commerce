@@ -17,6 +17,15 @@ final readonly class DeleteSeatSectionDependents
     public function handle(SeatSection $section): void
     {
         $section->getConnection()->transaction(function () use ($section): void {
+            $seats = Seat::query()
+                ->where('seat_section_id', $section->getKey())
+                ->orderBy('seat_section_id')
+                ->orderBy('row_number')
+                ->orderBy('column_number')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
             $lockedSection = SeatSection::query()
                 ->whereKey($section->getKey())
                 ->lockForUpdate()
@@ -29,15 +38,6 @@ final readonly class DeleteSeatSectionDependents
             if (SeatSection::ownerScopeConfig()->enabled) {
                 $this->assertSameOwner($lockedSection);
             }
-
-            $seats = Seat::query()
-                ->where('seat_section_id', $lockedSection->getKey())
-                ->orderBy('seat_section_id')
-                ->orderBy('row_number')
-                ->orderBy('column_number')
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->get();
 
             $this->reservations->deleteForSection(
                 sectionId: (string) $lockedSection->getKey(),

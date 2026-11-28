@@ -96,7 +96,7 @@ final readonly class SeatReservationCleaner
      */
     private function assertSameOwner(iterable $rows, ?string $ownerType, string | int | null $ownerId): void
     {
-        $contextOwner = OwnerContext::resolve();
+        $contextOwner = OwnerContext::resolveConfigured(SeatHold::ownerScopeConfig());
 
         if ($ownerType === null && $ownerId === null) {
             OwnerContext::assertResolvedOrExplicitGlobal(null, 'Explicit global owner context is required to delete global seating records.');

@@ -62,7 +62,6 @@ final readonly class ConvertHoldsToAllocationsAction
                 ->sort()
                 ->values()
                 ->all();
-            $sections = collect($this->maps->lockSections($sectionIds))->keyBy(fn (SeatSectionSnapshot $section): string => $section->id);
             $seats = collect($this->maps->lockSeats($seatIds))->keyBy(fn (SeatSnapshot $seat): string => $seat->id);
 
             foreach ($initialSeats as $seatId => $initialSeat) {
@@ -72,6 +71,8 @@ final readonly class ConvertHoldsToAllocationsAction
                     throw new StaleSeatHoldException('Seat hold targets changed while converting.');
                 }
             }
+
+            $sections = collect($this->maps->lockSections($sectionIds))->keyBy(fn (SeatSectionSnapshot $section): string => $section->id);
 
             $lockedHolds = SeatHold::query()
                 ->whereKey($requestedIds)
