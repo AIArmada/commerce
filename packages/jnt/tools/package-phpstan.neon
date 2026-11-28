@@ -1,5 +1,8 @@
 parameters:
     customRulesetUsed: true
+    configDirectories:
+        - %currentWorkingDirectory%/config
+        - %currentWorkingDirectory%/packages/jnt/config
     paths:
         - ../src
         - ../config

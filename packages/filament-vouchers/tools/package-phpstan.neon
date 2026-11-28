@@ -1,15 +1,14 @@
 parameters:
     customRulesetUsed: true
-    reportUnmatchedIgnoredErrors: false
+    configDirectories:
+        - %currentWorkingDirectory%/config
+        - %currentWorkingDirectory%/packages/filament-vouchers/config
     paths:
         - ../src
     excludePaths:
         analyse:
             - ../database/migrations/*
             - ../src/Features/*/Database/Migrations/*
-    ignoreErrors:
-        - identifier: 'larastan.noEnvCallsOutsideOfConfig'
-
     tmpDir: ../../../build/phpstan-arch-filament-vouchers
 
 services:
