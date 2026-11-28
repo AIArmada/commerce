@@ -18,8 +18,8 @@ use LogicException;
  *
  * Unique (source, component, role): every evaluation locks its coordinator
  * row first, so cross-program claim checks and inserts for one source can
- * never interleave. Concurrent coordinator creation surfaces as a unique
- * violation that the caller retries outside its transaction. Rows are
+ * never interleave. Concurrent coordinator creation resolves to the existing locked row
+ * through the owning persistence boundary. Rows are
  * coordination evidence — never updated or deleted.
  *
  * @property RewardComponent $component

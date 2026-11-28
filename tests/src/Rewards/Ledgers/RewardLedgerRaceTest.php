@@ -23,6 +23,7 @@ use AIArmada\Rewards\Features\Entitlements\Models\RewardCapCounter;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardMilestoneContribution;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardMilestoneCycle;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardSourceComponentClaim;
+use AIArmada\Rewards\Features\Entitlements\Models\RewardSourceCoordinator;
 use AIArmada\Rewards\Features\Points\Actions\CreditRewardPointsAction;
 use AIArmada\Rewards\Features\Points\Actions\DebitRewardPointsAction;
 use AIArmada\Rewards\Features\Points\Actions\RefundRewardPointsAction;
@@ -214,6 +215,7 @@ it('keeps one canonical award under concurrent duplicate evaluations on isolated
         expect($duplicates)->toHaveCount(1)
             ->and(RewardAward::query()->count())->toBe(1)
             ->and(RewardSourceComponentClaim::query()->count())->toBe(1)
+            ->and(RewardSourceCoordinator::query()->count())->toBe(1)
             ->and(RewardAward::query()->firstOrFail()->status)->toBe(RewardAwardStatus::Approved);
     } finally {
         RewardLedgerWorkerDb::tearDown($database, $previous);

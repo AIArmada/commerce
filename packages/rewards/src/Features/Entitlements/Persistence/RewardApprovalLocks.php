@@ -6,7 +6,6 @@ namespace AIArmada\Rewards\Features\Entitlements\Persistence;
 
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardSourceComponentClaim;
-use AIArmada\Rewards\Features\Entitlements\Models\RewardSourceCoordinator;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 
 /**
@@ -23,20 +22,7 @@ final class RewardApprovalLocks
 {
     public static function lockCoordinatorChain(RewardAward $pre): void
     {
-        $coordinator = RewardSourceCoordinator::query()
-            ->where('source_business_key', (string) $pre->source_business_key)
-            ->where('component', $pre->component->value)
-            ->where('beneficiary_role', $pre->beneficiary_role->value)
-            ->lockForUpdate()
-            ->first();
-
-        if (! $coordinator instanceof RewardSourceCoordinator) {
-            RewardSourceCoordinator::query()->create([
-                'source_business_key' => (string) $pre->source_business_key,
-                'component' => $pre->component,
-                'beneficiary_role' => $pre->beneficiary_role,
-            ]);
-        }
+        RewardSourceCoordinatorLock::acquire((string) $pre->source_business_key, $pre->component, $pre->beneficiary_role);
 
         if ($pre->program_id !== null) {
             app(RewardProgramLockApi::class)->lockScopedProgram((string) $pre->program_id);

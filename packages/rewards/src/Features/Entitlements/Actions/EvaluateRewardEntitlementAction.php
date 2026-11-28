@@ -22,8 +22,8 @@ use AIArmada\Rewards\Features\Enrollment\Api\RewardEnrollmentConsentApi;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardCapCounter;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardSourceComponentClaim;
-use AIArmada\Rewards\Features\Entitlements\Models\RewardSourceCoordinator;
 use AIArmada\Rewards\Features\Entitlements\Persistence\RewardLedgerWriter;
+use AIArmada\Rewards\Features\Entitlements\Persistence\RewardSourceCoordinatorLock;
 use AIArmada\Rewards\Features\Finance\Api\RewardBudgetApi;
 use AIArmada\Rewards\Features\Programs\Api\RewardPolicySnapshot;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
@@ -202,24 +202,7 @@ final readonly class EvaluateRewardEntitlementAction
         ?string $actorId,
         string $actorRole,
     ): RewardEvaluationResult {
-        // Global-first lock: serializes every evaluation for this
-        // source/component/role across programs, so cross-family claim checks
-        // can never interleave. A concurrent coordinator creation bubbles as
-        // a unique violation to the outer retry loop.
-        $coordinator = RewardSourceCoordinator::query()
-            ->where('source_business_key', $sourceBusinessKey)
-            ->where('component', $component->value)
-            ->where('beneficiary_role', $role->value)
-            ->lockForUpdate()
-            ->first();
-
-        if (! $coordinator instanceof RewardSourceCoordinator) {
-            RewardSourceCoordinator::query()->create([
-                'source_business_key' => $sourceBusinessKey,
-                'component' => $component,
-                'beneficiary_role' => $role,
-            ]);
-        }
+        RewardSourceCoordinatorLock::acquire($sourceBusinessKey, $component, $role);
 
         $programs = app(RewardProgramLockApi::class);
         $lockedProgram = $programs->readProgram($programId, lock: true);

@@ -35,8 +35,7 @@
       "AIArmada\\Rewards\\Features\\Entitlements\\Actions\\TransitionRewardAwardAction"
     ],
     "table:reward_source_coordinators": [
-      "AIArmada\\Rewards\\Features\\Entitlements\\Actions\\EvaluateRewardEntitlementAction",
-      "AIArmada\\Rewards\\Features\\Entitlements\\Persistence\\RewardApprovalLocks"
+      "AIArmada\\Rewards\\Features\\Entitlements\\Persistence\\RewardSourceCoordinatorLock"
     ],
     "table:reward_milestone_cycles": [
       "AIArmada\\Rewards\\Features\\Entitlements\\Actions\\RecordRewardMilestoneContributionAction",
