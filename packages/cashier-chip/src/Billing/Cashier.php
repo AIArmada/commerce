@@ -110,7 +110,7 @@ final class Cashier
         }
 
         $owner = null;
-        if ((bool) config('cashier-chip.features.owner.enabled', false)) {
+        if (static::ownerScopingEnabled()) {
             $owner = OwnerContext::resolve();
 
             if ($owner === null) {
@@ -156,7 +156,7 @@ final class Cashier
             return null;
         }
 
-        if (! (bool) config('cashier-chip.features.owner.enabled', false)) {
+        if (! static::ownerScopingEnabled()) {
             return static::findBillable($chipId);
         }
 
@@ -182,6 +182,11 @@ final class Cashier
         }
 
         return in_array(Billable::class, class_uses_recursive($subject), true);
+    }
+
+    private static function ownerScopingEnabled(): bool
+    {
+        return (bool) config('cashier-chip.features.owner.enabled', false);
     }
 
     /**

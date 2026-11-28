@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Cashier\CashierServiceProvider;
+use AIArmada\Cashier\Policies\SubscriptionPolicy;
 use AIArmada\CashierChip\Billing\Cashier as CashierChip;
 use AIArmada\CashierChip\CashierChipServiceProvider;
 use AIArmada\CashierChip\Enums\SubscriptionStatus;
@@ -12,25 +13,37 @@ use AIArmada\Commerce\Tests\FilamentCashier\Fixtures\ChipBillableUser;
 use AIArmada\Commerce\Tests\FilamentCashier\Fixtures\TenantRecord;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
+use AIArmada\FilamentCashier\FilamentCashierPlugin;
+use AIArmada\FilamentCashier\Resources\UnifiedSubscriptionResource;
 use AIArmada\FilamentCashier\Resources\UnifiedSubscriptionResource\Pages\ListSubscriptions;
+use Filament\Panel;
+use Filament\PanelRegistry;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Livewire\Livewire;
 
-if (! function_exists('filamentCashier_setProtectedProperty')) {
-    function filamentCashier_setProtectedProperty(object $object, string $property, mixed $value): void
+if (! function_exists('listSubscriptionsRuntimePanel')) {
+    function listSubscriptionsRuntimePanel(): void
     {
-        $reflection = new ReflectionObject($object);
+        $panel = Panel::make()
+            ->id('cashier-subscription-list')
+            ->path('cashier-subscription-list');
 
-        while (! $reflection->hasProperty($property) && ($parent = $reflection->getParentClass())) {
-            $reflection = $parent;
-        }
+        $panel->plugin(FilamentCashierPlugin::make());
+        app(PanelRegistry::class)->register($panel);
 
-        $prop = $reflection->getProperty($property);
-        $prop->setValue($object, $value);
+        Route::name('filament.' . $panel->getId() . '.')
+            ->prefix($panel->getPath())
+            ->group(function () use ($panel): void {
+                UnifiedSubscriptionResource::registerRoutes($panel);
+            });
+
+        filament()->setCurrentPanel($panel);
     }
 }
 
@@ -169,7 +182,18 @@ it('lists subscriptions across billables and applies tabs and filters', function
         'updated_at' => Carbon::now(),
     ]);
 
-    $page = app(ListSubscriptions::class);
+    app()->instance(SubscriptionPolicy::class, new class extends SubscriptionPolicy
+    {
+        public function view(Model $user, Model $subscription): bool
+        {
+            return true;
+        }
+    });
+
+    listSubscriptionsRuntimePanel();
+
+    $component = Livewire::test(ListSubscriptions::class)->assertOk();
+    $page = $component->instance();
 
     $tabs = $page->getTabs();
     expect($tabs)->toHaveKeys(['all', 'chip', 'active', 'issues']);
@@ -183,15 +207,13 @@ it('lists subscriptions across billables and applies tabs and filters', function
     expect($page->getTableRecordKey($records->first()))->toContain('chip-');
     expect($page->getTableRecordKey(['gateway' => 'chip', 'id' => 'abc']))->toBe('chip-abc');
 
-    filamentCashier_setProtectedProperty($page, 'activeTab', 'active');
-    expect($page->getTableRecords())->toHaveCount(2);
+    $component->set('activeTab', 'active');
+    expect($component->instance()->getTableRecords())->toHaveCount(2);
 
-    filamentCashier_setProtectedProperty($page, 'activeTab', 'issues');
-    expect($page->getTableRecords())->toHaveCount(0);
+    $component->set('activeTab', 'issues');
+    expect($component->instance()->getTableRecords())->toHaveCount(0);
 
-    filamentCashier_setProtectedProperty($page, 'activeTab', 'all');
-    filamentCashier_setProtectedProperty($page, 'tableFilters', [
-        'status' => ['value' => 'grace_period'],
-    ]);
-    expect($page->getTableRecords())->toHaveCount(1);
+    $component->set('activeTab', 'all');
+    $component->filterTable('status', 'grace_period');
+    expect($component->instance()->getTableRecords())->toHaveCount(1);
 });
