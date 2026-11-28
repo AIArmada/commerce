@@ -6,6 +6,7 @@ namespace AIArmada\FilamentEvents\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\LikeSearch;
+use AIArmada\Contacting\Features\ContactMethods\Models\ContactMethod;
 use AIArmada\Customers\Models\Customer;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use AIArmada\Events\Features\Registrations\States\RegistrationStatus\RegistrationStatus;
@@ -27,6 +28,9 @@ use Filament\Support\Contracts\HasColor;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use UnitEnum;
 
 final class EventRegistrationResource extends Resource
@@ -58,7 +62,16 @@ final class EventRegistrationResource extends Resource
 
         return $query
             ->whereHas('event', fn (Builder $eventQuery): Builder => OwnerUiScope::apply($eventQuery, includeGlobal: false))
-            ->with(['event', 'occurrence', 'registrant', 'displayParticipant.contactMethods']);
+            ->with([
+                'event',
+                'occurrence',
+                'registrant' => fn (MorphTo $relation): MorphTo => $relation->morphWith([
+                    Customer::class => [
+                        'resolvableContactMethods' => fn (MorphMany $contacts): MorphMany => $contacts->whereIn('type', ['email', 'phone']),
+                    ],
+                ]),
+                'displayParticipant.contactMethods',
+            ]);
     }
 
     public static function table(Table $table): Table
@@ -97,7 +110,7 @@ final class EventRegistrationResource extends Resource
                     ->state(function (EventRegistration $record): ?string {
                         $registrant = $record->registrant;
                         if ($registrant instanceof Customer) {
-                            return $registrant->resolveEmail()
+                            return static::registrantContact($registrant, 'email')
                                 ?? $record->displayParticipant?->resolveEmail();
                         }
 
@@ -134,7 +147,7 @@ final class EventRegistrationResource extends Resource
                     ->state(function (EventRegistration $record): ?string {
                         $registrant = $record->registrant;
                         if ($registrant instanceof Customer) {
-                            return $registrant->resolvePhone()
+                            return static::registrantContact($registrant, 'phone')
                                 ?? $record->displayParticipant?->resolvePhone();
                         }
 
@@ -188,6 +201,20 @@ final class EventRegistrationResource extends Resource
             ->actions([
                 ViewAction::make(),
             ]);
+    }
+
+    private static function registrantContact(Customer $customer, string $type): ?string
+    {
+        if (! $customer->relationLoaded('resolvableContactMethods')) {
+            return $type === 'email' ? $customer->resolveEmail() : $customer->resolvePhone();
+        }
+
+        /** @var Collection<int, ContactMethod> $contacts */
+        $contacts = $customer->getRelation('resolvableContactMethods');
+        $value = $contacts->firstWhere('type', $type)?->normalized_value;
+        $value = is_string($value) ? mb_trim($value) : '';
+
+        return $value === '' ? null : $value;
     }
 
     public static function infolist(Schema $schema): Schema

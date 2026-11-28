@@ -119,6 +119,10 @@ app(CreateSocialProfileAction::class)->execute($institution, [
 ]);
 ```
 
+## Load Contacts for Lists
+
+Eager-load `resolvableContactMethods` when a list displays email or phone. This relation uses the same validity, normalization, and priority rules as `resolveEmail()` and `resolvePhone()`. In the loaded collection, take the first row of each type and read its `normalized_value`.
+
 ## Set Primary Contact
 
 ```php
