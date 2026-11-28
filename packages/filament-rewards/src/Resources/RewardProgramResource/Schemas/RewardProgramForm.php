@@ -59,5 +59,4 @@ class RewardProgramForm
                 ->rows(2),
         ]);
     }
-
 }
