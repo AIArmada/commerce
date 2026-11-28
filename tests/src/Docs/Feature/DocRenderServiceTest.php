@@ -36,6 +36,7 @@ it('renders tiptap json body with merge tags and sanitized text', function (): v
     $doc = Doc::factory()->create([
         'doc_template_id' => $template->id,
         'doc_number' => 'INV-JSON',
+        'doc_type' => 'invoice',
         'customer_data' => ['name' => 'Acme Corp', 'email' => 'billing@example.test'],
         'body' => [
             'type' => 'doc',
@@ -293,4 +294,33 @@ it('preserves unambiguous root-relative rich-content links and images', function
     ])->toHtml();
 
     expect($html)->toContain('src="/images/my%20image.png"', 'href="/documents/123"');
+});
+
+it('prefers the tenant default template over the global default without loading the document subject', function (): void {
+    config()->set('docs.owner.enabled', true);
+    config()->set('docs.owner.include_global', true);
+
+    $owner = User::factory()->create();
+
+    OwnerContext::withOwner(null, fn (): DocTemplate => DocTemplate::factory()->create([
+        'doc_type' => 'invoice',
+        'is_default' => true,
+        'layout' => [['type' => DocTemplateBlockType::Footer->value, 'data' => ['text' => 'Global footer']]],
+    ]));
+
+    OwnerContext::withOwner($owner, function (): void {
+        DocTemplate::factory()->create([
+            'doc_type' => 'invoice',
+            'is_default' => true,
+            'layout' => [['type' => DocTemplateBlockType::Footer->value, 'data' => ['text' => 'Tenant footer']]],
+        ]);
+
+        $doc = Doc::factory()->create(['doc_type' => 'invoice', 'doc_template_id' => null]);
+
+        $html = app(DocumentRendering::class)->renderHtml($doc, RenderAudience::AdminPreview)->toHtml();
+
+        expect($html)->toContain('Tenant footer')
+            ->not->toContain('Global footer')
+            ->and($doc->relationLoaded('docable'))->toBeFalse();
+    });
 });

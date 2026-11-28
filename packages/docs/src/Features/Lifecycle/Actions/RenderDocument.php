@@ -38,8 +38,6 @@ final readonly class RenderDocument implements DocumentRendering
     /** @param RelatedDocTemplate|null $template */
     private function renderWithTemplate(Doc $doc, RenderAudience $audience, ?Model $template): HtmlString
     {
-        $doc->loadMissing('docable');
-
         $layout = $template?->layout ?: TemplateBlockRegistry::defaultLayout();
 
         TemplateBlockRegistry::assertValid($layout);
@@ -366,10 +364,15 @@ final readonly class RenderDocument implements DocumentRendering
             return $this->templateQueryForDoc($doc)->where('doc_type', $doc->doc_type)->whereKey($doc->doc_template_id)->first();
         }
 
-        return $this->templateQueryForDoc($doc)
+        $query = $this->templateQueryForDoc($doc)
             ->where('is_default', true)
-            ->where('doc_type', $doc->doc_type)
-            ->first();
+            ->where('doc_type', $doc->doc_type);
+
+        if (config('docs.owner.enabled', false)) {
+            $query->orderByRaw('CASE WHEN owner_id IS NULL THEN 1 ELSE 0 END');
+        }
+
+        return $query->orderBy('id')->first();
     }
 
     /**

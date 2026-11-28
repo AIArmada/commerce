@@ -45,7 +45,12 @@ final readonly class ManageDocShareLinks implements DocumentSharing
         (new Doc)->getConnection()->transaction(function () use ($docId): void {
             $doc = $this->lockDocument($docId);
             OwnerContext::withOwner(OwnerContext::fromTypeAndIdOrFail($doc->owner_type, $doc->owner_id), function () use ($doc): void {
-                $doc->shareLinks()->forOwner()->whereNull('revoked_at')->update(['revoked_at' => CarbonImmutable::now()]);
+                $doc->shareLinks()
+                    ->forOwner(includeGlobal: false)
+                    ->where('owner_type', $doc->owner_type)
+                    ->where('owner_id', $doc->owner_id)
+                    ->whereNull('revoked_at')
+                    ->update(['revoked_at' => CarbonImmutable::now()]);
             });
         });
     }
@@ -93,6 +98,6 @@ final readonly class ManageDocShareLinks implements DocumentSharing
             OwnerWriteGuard::findOrFailForOwner(Doc::class, $docId);
         }
 
-        return Doc::query()->forOwner()->lockForUpdate()->findOrFail($docId);
+        return Doc::query()->forOwner(includeGlobal: false)->lockForUpdate()->findOrFail($docId);
     }
 }
