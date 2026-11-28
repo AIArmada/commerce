@@ -59,7 +59,7 @@
   },
   "scripts": {
     "arch:boundaries": "@php tools/package-check.php",
-    "arch:writes": "cd ../.. && php vendor/bin/phpstan analyse -c packages/events/tools/package-phpstan.neon --autoload-file=packages/events/tools/Architecture/PackageOwnedWriteRule.php --no-progress",
+    "arch:writes": "@php tools/arch-writes.php",
     "arch:check": [
       "@arch:boundaries",
       "@arch:writes"
