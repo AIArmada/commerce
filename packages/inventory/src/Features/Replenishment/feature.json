@@ -16,5 +16,9 @@
       "AIArmada\\Inventory\\Features\\Replenishment\\Actions\\AdvanceReorderSuggestion"
     ]
   },
-  "extensions": {}
+  "extensions": {
+    "stock.location-references": [
+      "AIArmada\\Inventory\\Features\\Replenishment\\Extensions\\LocationReferences"
+    ]
+  }
 }

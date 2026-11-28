@@ -14,5 +14,9 @@
       "AIArmada\\Inventory\\Features\\Valuation\\Persistence\\ValuationService"
     ]
   },
-  "extensions": {}
+  "extensions": {
+    "stock.location-references": [
+      "AIArmada\\Inventory\\Features\\Valuation\\Extensions\\LocationReferences"
+    ]
+  }
 }

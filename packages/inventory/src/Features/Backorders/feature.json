@@ -6,5 +6,9 @@
       "AIArmada\\Inventory\\Features\\Backorders\\Persistence\\BackorderService"
     ]
   },
-  "extensions": {}
+  "extensions": {
+    "stock.location-references": [
+      "AIArmada\\Inventory\\Features\\Backorders\\Extensions\\LocationReferences"
+    ]
+  }
 }

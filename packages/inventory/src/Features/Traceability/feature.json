@@ -17,5 +17,9 @@
       "AIArmada\\Inventory\\Features\\Traceability\\Actions\\DeleteTraceabilityRecord"
     ]
   },
-  "extensions": {}
+  "extensions": {
+    "stock.location-references": [
+      "AIArmada\\Inventory\\Features\\Traceability\\Extensions\\LocationReferences"
+    ]
+  }
 }

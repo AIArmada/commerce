@@ -13,5 +13,9 @@
       "AIArmada\\Inventory\\Features\\Reservations\\Persistence\\InventoryAllocationService"
     ]
   },
-  "extensions": {}
+  "extensions": {
+    "stock.location-references": [
+      "AIArmada\\Inventory\\Features\\Reservations\\Extensions\\LocationReferences"
+    ]
+  }
 }

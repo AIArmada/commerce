@@ -9,19 +9,13 @@ use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeKey;
+use AIArmada\Inventory\Contracts\LocationReferenceCheck;
 use AIArmada\Inventory\Database\Factories\InventoryLocationFactory;
 use AIArmada\Inventory\Enums\TemperatureZone;
-use AIArmada\Inventory\Features\Backorders\Models\InventoryBackorder;
-use AIArmada\Inventory\Features\Replenishment\Models\InventoryDemandHistory;
-use AIArmada\Inventory\Features\Replenishment\Models\InventoryReorderSuggestion;
 use AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation;
 use AIArmada\Inventory\Features\Stock\Models\Concerns\HasLocationHierarchy;
 use AIArmada\Inventory\Features\Stock\Persistence\LocationTreeService;
-use AIArmada\Inventory\Features\Traceability\Models\InventoryBatch;
-use AIArmada\Inventory\Features\Traceability\Models\InventorySerial;
-use AIArmada\Inventory\Features\Traceability\Models\InventorySerialHistory;
-use AIArmada\Inventory\Features\Valuation\Models\InventoryCostLayer;
-use AIArmada\Inventory\Features\Valuation\Models\InventoryValuationSnapshot;
+use AIArmada\Inventory\Platform\ExtensionRegistry;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -468,26 +462,15 @@ final class InventoryLocation extends Model implements Auditable
     {
         $id = $this->getKey();
 
-        foreach ([
-            InventoryLevel::class,
-            InventoryAllocation::class,
-            InventoryBatch::class,
-            InventorySerial::class,
-            InventoryCostLayer::class,
-            InventoryValuationSnapshot::class,
-            InventoryBackorder::class,
-            InventoryDemandHistory::class,
-            InventoryReorderSuggestion::class,
-        ] as $model) {
-            if ($model::query()->withoutGlobalScopes()->where('location_id', $id)->exists()) {
-                return true;
-            }
-        }
-
-        foreach ([InventoryMovement::class, InventorySerialHistory::class] as $model) {
-            if ($model::query()->withoutGlobalScopes()
+        if (InventoryLevel::query()->withoutGlobalScopes()->where('location_id', $id)->exists()
+            || InventoryMovement::query()->withoutGlobalScopes()
                 ->where(fn (Builder $query): Builder => $query->where('from_location_id', $id)->orWhere('to_location_id', $id))
                 ->exists()) {
+            return true;
+        }
+
+        foreach (app(ExtensionRegistry::class)->resolve('stock.location-references', LocationReferenceCheck::class) as $check) {
+            if ($check instanceof LocationReferenceCheck && $check->exists((string) $id)) {
                 return true;
             }
         }
