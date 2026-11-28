@@ -24,3 +24,27 @@ it('rejects invalid and overflowing shipping measurements', function (float | in
     'overflow' => PHP_INT_MAX,
     'numeric overflow' => '1e100',
 ]);
+
+it('aggregates only measured shippable components', function (): void {
+    expect(ProductShipping::compositeWeightGrams([
+        ['requires_shipping' => true, 'weight' => 1250, 'quantity' => 2],
+        ['requires_shipping' => true, 'weight' => 250, 'quantity' => 3],
+        ['requires_shipping' => false, 'weight' => 1000, 'quantity' => 5],
+        ['requires_shipping' => true, 'weight' => null, 'quantity' => 1],
+    ]))->toBe(3250)
+        ->and(ProductShipping::compositeWeightGrams([]))->toBeNull()
+        ->and(ProductShipping::compositeWeightGrams([
+            ['requires_shipping' => true, 'weight' => PHP_INT_MAX, 'quantity' => 1],
+        ]))->toBe(PHP_INT_MAX);
+});
+
+it('rejects composite shipping weight multiplication and addition overflow', function (): void {
+    expect(fn () => ProductShipping::compositeWeightGrams([
+        ['requires_shipping' => true, 'weight' => PHP_INT_MAX, 'quantity' => 2],
+    ]))->toThrow(InvalidArgumentException::class);
+
+    expect(fn () => ProductShipping::compositeWeightGrams([
+        ['requires_shipping' => true, 'weight' => PHP_INT_MAX, 'quantity' => 1],
+        ['requires_shipping' => true, 'weight' => 1, 'quantity' => 1],
+    ]))->toThrow(InvalidArgumentException::class);
+});

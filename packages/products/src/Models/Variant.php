@@ -335,17 +335,9 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
 
         if ($product instanceof Product && $product->isCompositeProduct()) {
             $snapshot = $product->compositeSnapshot($this);
-            $shippingWeight = null;
+            $shippingWeight = ProductShipping::compositeWeightGrams($snapshot->entries);
 
-            foreach ($snapshot->entries as $entry) {
-                if (! $entry['requires_shipping'] || ! is_numeric($entry['weight'] ?? null)) {
-                    continue;
-                }
-
-                $shippingWeight = ($shippingWeight ?? 0) + ((int) $entry['weight'] * (int) $entry['quantity']);
-            }
-
-            if ($shippingWeight !== null && $shippingWeight > 0) {
+            if ($shippingWeight !== null) {
                 $attributes[BuyableLineData::ATTRIBUTE_WEIGHT] = $shippingWeight;
             }
 

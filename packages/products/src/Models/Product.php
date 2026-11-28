@@ -665,23 +665,9 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
         }
 
         $snapshot = $this->compositeSnapshot();
-        $packageWeight = null;
+        $packageWeight = ProductShipping::compositeWeightGrams($snapshot->entries);
 
-        foreach ($snapshot->entries as $entry) {
-            if (! $entry['requires_shipping']) {
-                continue;
-            }
-
-            $weight = $entry['weight'] ?? null;
-
-            if (! is_numeric($weight)) {
-                continue;
-            }
-
-            $packageWeight = ($packageWeight ?? 0) + ((int) $weight * (int) $entry['quantity']);
-        }
-
-        if ($packageWeight !== null && $packageWeight > 0) {
+        if ($packageWeight !== null) {
             $attributes[BuyableLineData::ATTRIBUTE_WEIGHT] = $packageWeight;
         }
 
