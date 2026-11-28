@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentDocs\Queries;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\Docs\Enums\DocPaymentStatus;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\States\DocStatus;
@@ -45,7 +46,7 @@ final readonly class DocumentPaymentTotals
         $document = $documents->getModel();
 
         return $documents->withSum(['payments as paid_minor' => static function (Builder $payments) use ($document): void {
-            $payments->withoutOwnerScope()
+            $payments->withoutGlobalScope(OwnerScope::class)
                 ->where('status', DocPaymentStatus::Paid->value)
                 ->whereColumn($payments->qualifyColumn('currency'), $document->qualifyColumn('currency'));
 
