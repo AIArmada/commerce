@@ -316,3 +316,47 @@ describe('OrderPayment Model', function (): void {
         });
     });
 });
+
+it('keeps gross receipts stable when a completed payment becomes refunded', function (): void {
+    $order = Order::factory()->create();
+    $payment = $order->payments()->create([
+        'gateway' => 'manual',
+        'amount' => 5000,
+        'currency' => $order->currency,
+        'status' => PaymentStatus::Completed,
+    ]);
+
+    expect($order->refresh()->getTotalPaid())->toBe(5000);
+
+    $payment->update(['status' => PaymentStatus::Refunded]);
+
+    expect($order->refresh()->getTotalPaid())->toBe(5000);
+
+    $payment->delete();
+
+    expect($order->refresh()->getTotalPaid())->toBe(0);
+});
+
+it('uses the previous persisted payment status when adjusting received totals', function (): void {
+    $order = Order::factory()->create();
+    $payment = $order->payments()->create([
+        'gateway' => 'manual',
+        'amount' => 5000,
+        'currency' => $order->currency,
+        'status' => PaymentStatus::Pending,
+    ]);
+
+    expect($order->refresh()->getTotalPaid())->toBe(0);
+
+    $payment->update(['status' => PaymentStatus::Completed]);
+    expect($order->refresh()->getTotalPaid())->toBe(5000);
+
+    $payment->update(['status' => PaymentStatus::Refunded]);
+    expect($order->refresh()->getTotalPaid())->toBe(5000);
+
+    $payment->update(['status' => PaymentStatus::Completed]);
+    expect($order->refresh()->getTotalPaid())->toBe(5000);
+
+    $payment->update(['status' => PaymentStatus::Failed]);
+    expect($order->refresh()->getTotalPaid())->toBe(0);
+});

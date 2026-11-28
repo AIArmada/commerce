@@ -196,71 +196,23 @@ class OrderPayment extends Model implements Auditable
             $payment->currency = $paymentCurrency;
         });
 
-        // Keep the parent order's cached paid_total in sync for every write
-        // path (transitions, actions, and direct creates alike) using atomic
-        // increments. paid_total is cumulative: only entering Completed adds.
         static::created(function (OrderPayment $payment): void {
-            if ($payment->status !== PaymentStatus::Completed || (int) $payment->amount <= 0) {
-                return;
-            }
-
-            $order = Order::query()->withoutOwnerScope()->find($payment->order_id);
-
-            if (! $order instanceof Order
-                || MoneyFormatter::normalizeCurrency($payment->currency) !== MoneyFormatter::normalizeCurrency($order->currency)) {
-                return;
-            }
-
-            app(OrderAccountingTotals::class)->adjust($payment->order_id, 'paid_total', (int) $payment->amount);
+            $payment->adjustPaidTotal(self::receivedAmount($payment->status, (int) $payment->amount));
         });
 
         static::updated(function (OrderPayment $payment): void {
-            $wasCompleted = self::paymentStatusWas($payment, PaymentStatus::Completed);
-            $isCompleted = $payment->status === PaymentStatus::Completed;
-            $amount = (int) $payment->amount;
-
-            $order = Order::query()->withoutOwnerScope()->find($payment->order_id);
-            $currencyMatches = $order instanceof Order
-                && MoneyFormatter::normalizeCurrency($payment->currency) === MoneyFormatter::normalizeCurrency($order->currency);
-
-            if (! $wasCompleted && $isCompleted) {
-                if ($amount > 0 && $currencyMatches) {
-                    app(OrderAccountingTotals::class)->adjust($payment->order_id, 'paid_total', $amount);
-                }
-
+            if (! $payment->wasChanged(['status', 'amount'])) {
                 return;
             }
 
-            if (! $wasCompleted || ! $isCompleted || ! $payment->wasChanged('amount')) {
-                return;
-            }
+            $previous = self::receivedAmount($payment->getOriginal('status'), (int) $payment->getRawOriginal('amount'));
+            $current = self::receivedAmount($payment->status, (int) $payment->amount);
 
-            if (! $currencyMatches) {
-                return;
-            }
-
-            $delta = $amount - (int) $payment->getRawOriginal('amount');
-
-            if ($delta > 0) {
-                app(OrderAccountingTotals::class)->adjust($payment->order_id, 'paid_total', $delta);
-            } elseif ($delta < 0) {
-                app(OrderAccountingTotals::class)->adjust($payment->order_id, 'paid_total', -abs($delta));
-            }
+            $payment->adjustPaidTotal($current - $previous);
         });
 
         static::deleted(function (OrderPayment $payment): void {
-            if ($payment->status !== PaymentStatus::Completed || (int) $payment->amount <= 0) {
-                return;
-            }
-
-            $order = Order::query()->withoutOwnerScope()->find($payment->order_id);
-
-            if (! $order instanceof Order
-                || MoneyFormatter::normalizeCurrency($payment->currency) !== MoneyFormatter::normalizeCurrency($order->currency)) {
-                return;
-            }
-
-            app(OrderAccountingTotals::class)->adjust($payment->order_id, 'paid_total', -(int) $payment->amount);
+            $payment->adjustPaidTotal(-self::receivedAmount($payment->status, (int) $payment->amount));
         });
 
         static::updating(function (OrderPayment $payment): void {
@@ -303,12 +255,33 @@ class OrderPayment extends Model implements Auditable
         });
     }
 
-    private static function paymentStatusWas(OrderPayment $payment, PaymentStatus $status): bool
+    private static function receivedAmount(mixed $status, int $amount): int
     {
-        if (! $payment->wasChanged('status')) {
-            return $payment->status === $status;
+        if ($status instanceof PaymentStatus) {
+            $status = $status->value;
         }
 
+        return in_array($status, [PaymentStatus::Completed->value, PaymentStatus::Refunded->value], true)
+            ? max(0, $amount)
+            : 0;
+    }
+
+    private function adjustPaidTotal(int $delta): void
+    {
+        if ($delta === 0) {
+            return;
+        }
+
+        $order = Order::query()->withoutOwnerScope()->find($this->order_id);
+
+        if ($order instanceof Order
+            && MoneyFormatter::normalizeCurrency($this->currency) === MoneyFormatter::normalizeCurrency($order->currency)) {
+            app(OrderAccountingTotals::class)->adjust($this->order_id, 'paid_total', $delta);
+        }
+    }
+
+    private static function paymentStatusWas(OrderPayment $payment, PaymentStatus $status): bool
+    {
         $original = $payment->getOriginal('status');
 
         return $original === $status || $original === $status->value;
