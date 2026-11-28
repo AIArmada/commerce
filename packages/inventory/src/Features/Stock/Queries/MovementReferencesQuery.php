@@ -10,6 +10,11 @@ use AIArmada\Inventory\Support\InventoryOwnerScope;
 
 final readonly class MovementReferencesQuery implements MovementReferences
 {
+    public function referencesBatch(string $batchId): bool
+    {
+        return InventoryMovement::query()->withoutGlobalScopes()->where('batch_id', $batchId)->exists();
+    }
+
     public function matching(array $references): array
     {
         $matches = [];

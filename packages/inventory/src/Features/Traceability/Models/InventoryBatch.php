@@ -11,8 +11,10 @@ use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeKey;
 use AIArmada\Inventory\Database\Factories\InventoryBatchFactory;
 use AIArmada\Inventory\Enums\BatchStatus;
+use AIArmada\Inventory\Features\Reservations\Api\ActiveAllocationCount;
 use AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation;
 use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
+use AIArmada\Inventory\Features\Stock\Api\MovementReferences;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Stock\Models\InventoryMovement;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
@@ -164,8 +166,8 @@ final class InventoryBatch extends Model implements Auditable
 
     public function hasTraceabilityReferences(): bool
     {
-        return $this->allocations()->withoutGlobalScopes()->exists()
-            || $this->movements()->withoutGlobalScopes()->exists()
+        return app(ActiveAllocationCount::class)->referencesBatch((string) $this->getKey())
+            || app(MovementReferences::class)->referencesBatch((string) $this->getKey())
             || InventorySerial::query()->withoutGlobalScopes()->where('batch_id', $this->getKey())->exists();
     }
 

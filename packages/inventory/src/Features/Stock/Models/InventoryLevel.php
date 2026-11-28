@@ -11,6 +11,7 @@ use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Inventory\Data\AllocationStrategy;
 use AIArmada\Inventory\Database\Factories\InventoryLevelFactory;
 use AIArmada\Inventory\Enums\AlertStatus;
+use AIArmada\Inventory\Features\Reservations\Api\ActiveAllocationCount;
 use AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation;
 use AIArmada\Inventory\Features\Stock\Persistence\AtomicInventoryLevelPersistence;
 use AIArmada\Inventory\Features\Stock\Persistence\InventoryLevelStore;
@@ -349,7 +350,7 @@ final class InventoryLevel extends AtomicInventoryLevelPersistence implements Au
 
             return $record->quantity_on_hand === 0
                 && $record->quantity_reserved === 0
-                && ! $record->allocations()->withoutGlobalScopes()->exists();
+                && ! app(ActiveAllocationCount::class)->referencesLevel((string) $record->getKey());
         });
     }
 

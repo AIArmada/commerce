@@ -13,6 +13,7 @@ use AIArmada\Inventory\Database\Factories\InventoryCostLayerFactory;
 use AIArmada\Inventory\Enums\CostingMethod;
 use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
+use AIArmada\Inventory\Features\Traceability\Api\BatchIdentity;
 use AIArmada\Inventory\Features\Traceability\Models\InventoryBatch;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
@@ -106,30 +107,28 @@ final class InventoryCostLayer extends Model implements Auditable
             }
 
             if ($layer->batch_id !== null) {
-                $batch = InventoryOwnerScope::forMutation(InventoryBatch::query())
-                    ->whereKey($layer->batch_id)
-                    ->first();
+                $batch = app(BatchIdentity::class)->writableIdentity($layer->batch_id);
 
                 if ($batch === null) {
                     throw new AuthorizationException('Invalid batch for current owner context.');
                 }
 
-                if ($batch->inventoryable_type !== $layer->inventoryable_type
-                    || (string) $batch->inventoryable_id !== (string) $layer->inventoryable_id) {
+                if ($batch['inventoryable_type'] !== $layer->inventoryable_type
+                    || (string) $batch['inventoryable_id'] !== (string) $layer->inventoryable_id) {
                     throw new AuthorizationException('Batch inventory identity does not match cost layer.');
                 }
 
-                if ($layer->location_id !== null && $batch->location_id !== $layer->location_id) {
+                if ($layer->location_id !== null && $batch['location_id'] !== $layer->location_id) {
                     throw new AuthorizationException('Batch location does not match cost layer location.');
                 }
 
                 if ($ownerResolvedFromRelation
-                    && ($resolvedOwnerType !== $batch->owner_type || (string) $resolvedOwnerId !== (string) $batch->owner_id)) {
+                    && ($resolvedOwnerType !== $batch['owner_type'] || (string) $resolvedOwnerId !== (string) $batch['owner_id'])) {
                     throw new AuthorizationException('Owner mismatch between cost layer location and batch.');
                 }
 
-                $resolvedOwnerType = $batch->owner_type;
-                $resolvedOwnerId = $batch->owner_id;
+                $resolvedOwnerType = $batch['owner_type'];
+                $resolvedOwnerId = $batch['owner_id'];
                 $ownerResolvedFromRelation = true;
             }
 
