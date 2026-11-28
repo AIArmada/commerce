@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
+use AIArmada\Docs\Contracts\DocServiceInterface;
 use AIArmada\Docs\Data\DocType;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Orders\Contracts\OrderDocuments;
@@ -104,4 +105,16 @@ it('refuses to issue paid documents for an order with an outstanding balance', f
     }
 
     expect(Doc::query()->where('docable_id', $order->getKey())->exists())->toBeFalse();
+});
+
+it('uses the injected document contract for the receipt identity lookup', function (): void {
+    $order = receiptDocumentOrder('injected-contract');
+    $service = Mockery::mock(DocServiceInterface::class);
+    $service->shouldReceive('findForSubject')
+        ->once()
+        ->with($order->getMorphClass(), (string) $order->getKey(), DocType::Receipt->value)
+        ->andReturn('existing-receipt');
+    $service->shouldNotReceive('create');
+
+    expect((new CreateOrderReceiptDoc($service))->execute($order, 'txn_receipt', 'chip'))->toBe('existing-receipt');
 });

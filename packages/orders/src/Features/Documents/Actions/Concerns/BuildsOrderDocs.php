@@ -69,9 +69,9 @@ trait BuildsOrderDocs
         );
     }
 
-    protected function findExistingDoc(Order $order, DocType $docType): ?string
+    protected function findExistingDoc(DocServiceInterface $docService, Order $order, DocType $docType): ?string
     {
-        return app(DocServiceInterface::class)->findForSubject($order->getMorphClass(), (string) $order->getKey(), $docType->value);
+        return $docService->findForSubject($order->getMorphClass(), (string) $order->getKey(), $docType->value);
     }
 
     protected function runWithinOrderOwnerScope(Order $order, callable $callback): mixed

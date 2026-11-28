@@ -14,7 +14,7 @@ final readonly class CreateOrderInvoiceDoc
     use BuildsOrderDocs;
 
     public function __construct(
-        private DocServiceInterface $docService
+        private DocServiceInterface $docService,
     ) {}
 
     public function execute(Order $order, string $transactionId, string $gateway): ?string
@@ -24,8 +24,9 @@ final readonly class CreateOrderInvoiceDoc
         return $this->runWithinOrderOwnerScope($order, function () use ($order, $transactionId, $gateway): ?string {
             return $order->getConnection()->transaction(function () use ($order, $transactionId, $gateway): ?string {
                 $order = $order->newQuery()->lockForUpdate()->findOrFail($order->getKey());
+                $this->assertOwnerBoundaryForMutation($order, 'generate order document');
 
-                if ($this->findExistingDoc($order, DocType::Invoice) !== null) {
+                if ($this->findExistingDoc($this->docService, $order, DocType::Invoice) !== null) {
                     return null;
                 }
 

@@ -24,8 +24,9 @@ final readonly class CreateOrderReceiptDoc
         return $this->runWithinOrderOwnerScope($order, function () use ($order, $transactionId, $gateway): string {
             return $order->getConnection()->transaction(function () use ($order, $transactionId, $gateway): string {
                 $order = $order->newQuery()->lockForUpdate()->findOrFail($order->getKey());
+                $this->assertOwnerBoundaryForMutation($order, 'generate order document');
 
-                $existingReceipt = $this->findExistingDoc($order, DocType::Receipt);
+                $existingReceipt = $this->findExistingDoc($this->docService, $order, DocType::Receipt);
 
                 if ($existingReceipt !== null) {
                     return $existingReceipt;
