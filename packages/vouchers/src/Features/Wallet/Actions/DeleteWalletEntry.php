@@ -13,13 +13,7 @@ final readonly class DeleteWalletEntry implements WalletEntryDeletion
 {
     public function handle(string $walletId): bool
     {
-        return (new VoucherWallet)->getConnection()->transaction(function () use ($walletId): bool {
-            $locked = config('vouchers.owner.enabled', false)
-                ? OwnerWriteGuard::findOrFailForOwner(VoucherWallet::class, $walletId, lockForUpdate: true)
-                : VoucherWallet::query()->whereKey($walletId)->lockForUpdate()->first();
-
-            return $locked instanceof VoucherWallet && $locked->delete() === true;
-        });
+        return (new VoucherWallet)->getConnection()->transaction(fn (): bool => $this->deleteLocked($walletId));
     }
 
     /** @param list<string> $walletIds */
@@ -34,10 +28,19 @@ final readonly class DeleteWalletEntry implements WalletEntryDeletion
 
         (new VoucherWallet)->getConnection()->transaction(function () use ($walletIds): void {
             foreach ($walletIds as $walletId) {
-                if (! $this->handle($walletId)) {
+                if (! $this->deleteLocked($walletId)) {
                     throw new RuntimeException('Unable to delete entry in the selected batch.');
                 }
             }
         });
+    }
+
+    private function deleteLocked(string $walletId): bool
+    {
+        $locked = config('vouchers.owner.enabled', false)
+            ? OwnerWriteGuard::findOrFailForOwner(VoucherWallet::class, $walletId, lockForUpdate: true)
+            : VoucherWallet::query()->whereKey($walletId)->lockForUpdate()->first();
+
+        return $locked instanceof VoucherWallet && $locked->delete() === true;
     }
 }

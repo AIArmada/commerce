@@ -13,17 +13,8 @@ final readonly class TransitionWalletTimestamp implements WalletTimestampTransit
 {
     public function handle(string $walletId, bool $redeemed): void
     {
-        $column = $redeemed ? 'redeemed_at' : 'claimed_at';
-
-        (new VoucherWallet)->getConnection()->transaction(function () use ($walletId, $column): void {
-            $fresh = config('vouchers.owner.enabled', false)
-                ? OwnerWriteGuard::findOrFailForOwner(VoucherWallet::class, $walletId, lockForUpdate: true)
-                : VoucherWallet::query()->whereKey($walletId)->lockForUpdate()->firstOrFail();
-
-            if ($fresh->getAttribute($column) === null) {
-                $fresh->setAttribute($column, CarbonImmutable::now());
-                $fresh->saveOrFail();
-            }
+        (new VoucherWallet)->getConnection()->transaction(function () use ($walletId, $redeemed): void {
+            $this->transitionLocked($walletId, $redeemed);
         });
     }
 
@@ -39,8 +30,22 @@ final readonly class TransitionWalletTimestamp implements WalletTimestampTransit
 
         (new VoucherWallet)->getConnection()->transaction(function () use ($walletIds, $redeemed): void {
             foreach ($walletIds as $walletId) {
-                $this->handle($walletId, $redeemed);
+                $this->transitionLocked($walletId, $redeemed);
             }
         });
+    }
+
+    private function transitionLocked(string $walletId, bool $redeemed): void
+    {
+        $column = $redeemed ? 'redeemed_at' : 'claimed_at';
+
+        $fresh = config('vouchers.owner.enabled', false)
+            ? OwnerWriteGuard::findOrFailForOwner(VoucherWallet::class, $walletId, lockForUpdate: true)
+            : VoucherWallet::query()->whereKey($walletId)->lockForUpdate()->firstOrFail();
+
+        if ($fresh->getAttribute($column) === null) {
+            $fresh->setAttribute($column, CarbonImmutable::now());
+            $fresh->saveOrFail();
+        }
     }
 }

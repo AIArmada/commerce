@@ -13,13 +13,7 @@ final class DeleteVoucher implements VoucherDeletion
 {
     public function handle(string $voucherId): bool
     {
-        return (new Voucher)->getConnection()->transaction(function () use ($voucherId): bool {
-            $locked = config('vouchers.owner.enabled', false)
-                ? OwnerWriteGuard::findOrFailForOwner(Voucher::class, $voucherId, lockForUpdate: true)
-                : Voucher::query()->whereKey($voucherId)->lockForUpdate()->first();
-
-            return $locked instanceof Voucher && $locked->delete() === true;
-        });
+        return (new Voucher)->getConnection()->transaction(fn (): bool => $this->deleteLocked($voucherId));
     }
 
     /** @param list<string> $voucherIds */
@@ -34,10 +28,19 @@ final class DeleteVoucher implements VoucherDeletion
 
         (new Voucher)->getConnection()->transaction(function () use ($voucherIds): void {
             foreach ($voucherIds as $voucherId) {
-                if (! $this->handle($voucherId)) {
+                if (! $this->deleteLocked($voucherId)) {
                     throw new RuntimeException('Unable to delete voucher in the selected batch.');
                 }
             }
         });
+    }
+
+    private function deleteLocked(string $voucherId): bool
+    {
+        $locked = config('vouchers.owner.enabled', false)
+            ? OwnerWriteGuard::findOrFailForOwner(Voucher::class, $voucherId, lockForUpdate: true)
+            : Voucher::query()->whereKey($voucherId)->lockForUpdate()->first();
+
+        return $locked instanceof Voucher && $locked->delete() === true;
     }
 }
