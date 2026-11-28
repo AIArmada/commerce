@@ -10,6 +10,7 @@ use AIArmada\Commerce\Tests\Cashier\Fixtures\Tenant;
 use AIArmada\Commerce\Tests\Cashier\Fixtures\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Collection;
 use Laravel\Cashier\PaymentMethod;
 use Stripe\ApiRequestor;
 use Stripe\HttpClient\ClientInterface;
@@ -20,12 +21,30 @@ uses(CashierTestCase::class);
 
 final class StripePortalTransportClient implements ClientInterface
 {
-    /** @var list<array{params: array<string, mixed>}> */
+    /** @var list<array{params: array<string, mixed>, url: string}> */
     public array $calls = [];
 
     public function request($method, $absUrl, $headers, $params, $hasFile, $apiMode = 'v1', $maxNetworkRetries = null)
     {
-        $this->calls[] = ['params' => $params];
+        $this->calls[] = ['params' => $params, 'url' => (string) $absUrl];
+
+        if (str_contains((string) $absUrl, '/v1/setup_intents')) {
+            return [(string) json_encode([
+                'id' => 'seti_test',
+                'object' => 'setup_intent',
+                'status' => 'requires_payment_method',
+            ]), 200, []];
+        }
+
+        if (str_contains((string) $absUrl, '/v1/payment_intents')) {
+            return [(string) json_encode([
+                'id' => 'pi_hardening',
+                'object' => 'payment_intent',
+                'amount' => $params['amount'] ?? 0,
+                'currency' => mb_strtolower((string) ($params['currency'] ?? 'usd')),
+                'status' => 'succeeded',
+            ]), 200, []];
+        }
 
         if (! str_contains((string) $absUrl, '/v1/billing_portal/sessions')) {
             return [(string) json_encode(['error' => ['message' => 'Unexpected endpoint']]), 400, []];
@@ -186,6 +205,167 @@ it('revalidates the owner before direct stripe payment method mutations', functi
         expect(fn () => $method->makeDefault())->toThrow(AuthorizationException::class)
             ->and(fn () => $method->delete())->toThrow(AuthorizationException::class);
     });
+});
+
+it('uses the canonical trimmed billable gateway id for non-frozen stripe charges', function (): void {
+    config()->set('cashier.secret', 'sk_test_canonical');
+    config()->set('cashier.currency', 'USD');
+
+    $http = new StripePortalTransportClient;
+    $http->useFake();
+
+    try {
+        $billable = new class extends User
+        {
+            public function gatewayId(?string $gateway = null): ?string
+            {
+                return '  cus_canonical  ';
+            }
+        };
+
+        $billable->forceFill([
+            'id' => 2001,
+            'name' => 'Canonical Customer',
+            'email' => 'canonical@example.com',
+        ]);
+        $billable->exists = true;
+
+        app(StripeGateway::class)->charge($billable, 1200, 'pm_card_visa');
+
+        expect($http->calls)->toHaveCount(1)
+            ->and($http->calls[0]['params']['customer'])->toBe('cus_canonical');
+    } finally {
+        $http->restore();
+    }
+});
+
+it('strips a setup intent customer override and binds the canonical customer', function (): void {
+    $billable = new class extends User
+    {
+        /** @var array<string, mixed> */
+        public array $setupOptions = [];
+
+        public function gatewayId(?string $gateway = null): ?string
+        {
+            return 'cus_setup_canonical';
+        }
+
+        public function createSetupIntent(array $options = []): array
+        {
+            $this->setupOptions = $options;
+
+            return $options;
+        }
+    };
+
+    $billable->forceFill([
+        'id' => 2002,
+        'name' => 'Setup Customer',
+        'email' => 'setup-canonical@example.com',
+    ]);
+    $billable->exists = true;
+
+    app(StripeGateway::class)->createSetupIntent($billable, [
+        'customer' => 'cus_override',
+        'usage' => 'off_session',
+    ]);
+
+    expect($billable->setupOptions)->toMatchArray([
+        'customer' => 'cus_setup_canonical',
+        'usage' => 'off_session',
+    ]);
+});
+
+it('filters listed stripe payment methods to the canonical customer attachment', function (): void {
+    $billable = new class extends User
+    {
+        /** @var list<PaymentMethod> */
+        public array $nativeMethods = [];
+
+        public function gatewayId(?string $gateway = null): ?string
+        {
+            return 'cus_listed';
+        }
+
+        public function paymentMethods(?string $type = null, array $parameters = []): Collection
+        {
+            return collect($this->nativeMethods);
+        }
+
+        public function defaultPaymentMethod(): mixed
+        {
+            return null;
+        }
+    };
+
+    $billable->forceFill([
+        'id' => 2003,
+        'name' => 'Listed Customer',
+        'email' => 'listed@example.com',
+    ]);
+    $billable->exists = true;
+
+    $matchingSdk = StripeSdkPaymentMethod::constructFrom([
+        'id' => 'pm_listed_ok',
+        'customer' => 'cus_listed',
+        'type' => 'card',
+    ]);
+    $foreignSdk = StripeSdkPaymentMethod::constructFrom([
+        'id' => 'pm_listed_foreign',
+        'customer' => 'cus_foreign',
+        'type' => 'card',
+    ]);
+    $missingAttachmentSdk = StripeSdkPaymentMethod::constructFrom([
+        'id' => 'pm_listed_missing',
+        'type' => 'card',
+    ]);
+
+    $nativeMethod = static function (StripeSdkPaymentMethod $sdk): PaymentMethod {
+        $method = Mockery::mock(PaymentMethod::class);
+        $method->shouldReceive('asStripePaymentMethod')->andReturn($sdk);
+
+        return $method;
+    };
+
+    $billable->nativeMethods = [
+        $nativeMethod($matchingSdk),
+        $nativeMethod($foreignSdk),
+        $nativeMethod($missingAttachmentSdk),
+    ];
+
+    $methods = app(StripeGateway::class)->paymentMethods($billable);
+
+    expect($methods)->toHaveCount(1)
+        ->and($methods->first()?->id())->toBe('pm_listed_ok');
+});
+
+it('fails closed before stripe transport when a frozen customer belongs to another owner', function (): void {
+    config()->set('cashier.models.billable', OwnerScopedBillableUser::class);
+    config()->set('cashier.tests.owner.enabled', true);
+    config()->set('commerce-support.owner.enabled', false);
+    config()->set('cashier.secret', 'sk_test_frozen_owner');
+
+    $owner = Tenant::query()->create(['name' => 'Frozen owner']);
+    $billable = OwnerContext::withOwner($owner, fn () => OwnerScopedBillableUser::query()->create([
+        'name' => 'Frozen Owner Customer',
+        'email' => 'frozen-owner@example.com',
+    ]));
+
+    $http = new StripePortalTransportClient;
+    $http->useFake();
+
+    try {
+        OwnerContext::withOwner($owner, function () use ($billable): void {
+            expect(fn () => app(StripeGateway::class)->charge($billable, 1500, 'pm_card_visa', [
+                'provider_customer_frozen' => true,
+                'provider_customer_id' => 'cus_other_owner',
+            ]))->toThrow(AuthorizationException::class, 'Frozen Stripe customer');
+        });
+
+        expect($http->calls)->toBeEmpty();
+    } finally {
+        $http->restore();
+    }
 });
 
 final class StripeRefundTransportClient implements ClientInterface

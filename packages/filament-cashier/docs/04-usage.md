@@ -52,7 +52,9 @@ Click **Create Subscription** and fill in the form:
 
 ### Viewing Invoices
 
-Navigate to **Billing → Invoices** to see all invoices.
+Navigate to **Billing → Invoices** to see all invoices. The list reads newest
+records first with a capped scan and exposes a **Load more** button while more
+rows are available; the limit is locked server-side and capped at 200.
 
 Available actions:
 - **Download** - Download PDF invoice
@@ -64,10 +66,11 @@ The unified invoices resource is list-first: it aggregates invoice records acros
 ### Scoping Notes
 
 - The admin subscription list and detail lookup use the core
-  `OwnerSubscriptionsQuery` and `FindOwnerSubscription` queries, so staff see
-  every billable's subscriptions in the current owner scope. Detail, cancel,
-  resume, and bulk cancel all re-resolve by owner scope before invoking the
-  policy and the mutation.
+  `OwnerSubscriptionsQuery` and `FindOwnerSubscription` queries. Owner scope is
+  applied first, then the default policy keeps the owner-wide list self-only;
+  every row must pass `SubscriptionPolicy::view`. Detail, cancel, resume, and
+  bulk cancel all re-resolve by owner scope before invoking the policy and the
+  mutation.
 - Admin actions still require `SubscriptionPolicy` authorization. The default
   policy only permits a user to manage their own subscriptions; bind a
   privileged policy in the host application when staff must manage other
@@ -101,11 +104,18 @@ Shows combined Monthly Recurring Revenue across all gateways.
 
 Counts active, trial, and grace-period subscriptions through the core
 `BillingAnalyticsQuery::activeCount()` query. The count selects only lifecycle
-columns and does not hydrate subscription item models.
+columns, explicitly suppresses the Stripe subscription model's default
+`items` eager load, and does not hydrate subscription item models.
 
-Dashboard widgets that need MRR share one request-scoped, owner-keyed active
-summary so a single page render does not repeat the same subscription scans.
-The cache is discarded between requests and never shared across owners.
+Statuses are normalized from the provider's stored status. Active counts never
+include `past_due`, `unpaid`, `incomplete`, `incomplete_expired`/`expired`, or
+unknown provider statuses; trialing and grace-period subscriptions remain
+active. CHIP `past_due` stays non-active even if the host disables provider
+past-due deactivation.
+
+Each widget call recomputes the owner-scoped summary. There is no cross-widget
+mutable cache, so a write earlier in the same request cannot leave a stale
+dashboard total behind.
 
 ### Gateway Breakdown Widget
 

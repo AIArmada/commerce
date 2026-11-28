@@ -7,6 +7,7 @@ namespace AIArmada\FilamentCashier\Resources\UnifiedInvoiceResource\Tables;
 use AIArmada\Cashier\Support\GatewayDetector;
 use AIArmada\Cashier\Support\InvoiceStatus;
 use AIArmada\Cashier\Support\UnifiedInvoice;
+use AIArmada\FilamentCashier\Resources\UnifiedInvoiceResource\UnifiedInvoiceRecord;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
@@ -51,7 +52,7 @@ class InvoicesTable
 
                 Tables\Columns\TextColumn::make('formattedAmount')
                     ->label(__('filament-cashier::invoices.table.amount'))
-                    ->getStateUsing(fn (UnifiedInvoice $record): string => $record->formattedAmount()),
+                    ->getStateUsing(fn (UnifiedInvoiceRecord $record): string => $record->formattedAmount()),
 
                 Tables\Columns\TextColumn::make('date')
                     ->label(__('filament-cashier::invoices.table.date'))
@@ -81,20 +82,20 @@ class InvoicesTable
                 Action::make('download')
                     ->label(__('filament-cashier::invoices.actions.download'))
                     ->icon('heroicon-o-arrow-down-tray')
-                    ->url(function (UnifiedInvoice $record): ?string {
+                    ->url(function (UnifiedInvoiceRecord $record): ?string {
                         self::assertInvoiceAccessible($record);
 
                         return $record->pdfUrl;
                     })
                     ->openUrlInNewTab()
-                    ->visible(fn (UnifiedInvoice $record): bool => $record->pdfUrl !== null && self::isInvoiceAccessible($record)),
+                    ->visible(fn (UnifiedInvoiceRecord $record): bool => $record->pdfUrl !== null && self::isInvoiceAccessible($record)),
 
                 Action::make('view_external')
-                    ->label(fn (UnifiedInvoice $record): string => __('filament-cashier::invoices.actions.view_external', [
+                    ->label(fn (UnifiedInvoiceRecord $record): string => __('filament-cashier::invoices.actions.view_external', [
                         'gateway' => $record->gatewayConfig()['label'],
                     ]))
                     ->icon('heroicon-o-arrow-top-right-on-square')
-                    ->url(fn (UnifiedInvoice $record): string => $record->externalDashboardUrl())
+                    ->url(fn (UnifiedInvoiceRecord $record): string => $record->externalDashboardUrl())
                     ->openUrlInNewTab(),
             ])
             ->bulkActions([
@@ -103,10 +104,12 @@ class InvoicesTable
                         ->label(__('filament-cashier::subscriptions.bulk.export'))
                         ->icon('heroicon-o-arrow-down-tray')
                         ->action(function (Collection $records): StreamedResponse {
+                            $records = $records
+                                ->filter(fn (mixed $record): bool => $record instanceof UnifiedInvoiceRecord)
+                                ->values();
+
                             foreach ($records as $invoice) {
-                                if ($invoice instanceof UnifiedInvoice) {
-                                    self::assertInvoiceAccessible($invoice);
-                                }
+                                self::assertInvoiceAccessible($invoice);
                             }
 
                             return response()->streamDownload(function () use ($records): void {
@@ -136,14 +139,18 @@ class InvoicesTable
             ->emptyStateIcon('heroicon-o-document-text');
     }
 
-    public static function isInvoiceAccessible(UnifiedInvoice $invoice): bool
+    public static function isInvoiceAccessible(UnifiedInvoice | UnifiedInvoiceRecord $invoice): bool
     {
+        if ($invoice instanceof UnifiedInvoice) {
+            $invoice = UnifiedInvoiceRecord::fromUnified($invoice);
+        }
+
         $user = auth()->user();
 
         return $user instanceof Model && $invoice->isAccessibleTo($user);
     }
 
-    public static function assertInvoiceAccessible(UnifiedInvoice $invoice): void
+    public static function assertInvoiceAccessible(UnifiedInvoice | UnifiedInvoiceRecord $invoice): void
     {
         if (! self::isInvoiceAccessible($invoice)) {
             throw new AuthorizationException('This invoice does not belong to the current user.');

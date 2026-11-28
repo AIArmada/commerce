@@ -7,6 +7,7 @@ namespace AIArmada\Cashier\Support;
 use AIArmada\Cashier\Contracts\SubscriptionContract;
 use AIArmada\Cashier\Facades\Cashier;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use BackedEnum;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -277,23 +278,16 @@ final readonly class UnifiedSubscription
             return SubscriptionStatus::OnGracePeriod;
         }
 
-        if (method_exists($subscription, 'onTrial') && $subscription->onTrial()) {
-            return SubscriptionStatus::OnTrial;
-        }
-
         if (method_exists($subscription, 'canceled') && $subscription->canceled()) {
             return SubscriptionStatus::Canceled;
         }
 
-        if (method_exists($subscription, 'pastDue') && $subscription->pastDue()) {
-            return SubscriptionStatus::PastDue;
+        if (method_exists($subscription, 'onTrial') && $subscription->onTrial()) {
+            return SubscriptionStatus::OnTrial;
         }
 
-        if (method_exists($subscription, 'active') && $subscription->active()) {
-            return SubscriptionStatus::Active;
-        }
-
-        $stripeStatus = $subscription->getAttributes()['stripe_status'] ?? 'active';
+        $stripeStatus = $subscription->getAttributes()['stripe_status'] ?? null;
+        $stripeStatus = is_string($stripeStatus) ? mb_strtolower(mb_trim($stripeStatus)) : null;
 
         return match ($stripeStatus) {
             'active' => SubscriptionStatus::Active,
@@ -302,8 +296,9 @@ final readonly class UnifiedSubscription
             'canceled' => SubscriptionStatus::Canceled,
             'incomplete' => SubscriptionStatus::Incomplete,
             'incomplete_expired' => SubscriptionStatus::Expired,
+            'unpaid' => SubscriptionStatus::Unpaid,
             'paused' => SubscriptionStatus::Paused,
-            default => SubscriptionStatus::Active,
+            default => SubscriptionStatus::Unknown,
         };
     }
 
@@ -313,20 +308,18 @@ final readonly class UnifiedSubscription
             return SubscriptionStatus::OnGracePeriod;
         }
 
-        if (method_exists($subscription, 'onTrial') && $subscription->onTrial()) {
-            return SubscriptionStatus::OnTrial;
-        }
-
         if (method_exists($subscription, 'canceled') && $subscription->canceled()) {
             return SubscriptionStatus::Canceled;
         }
 
-        if (method_exists($subscription, 'active') && $subscription->active()) {
-            return SubscriptionStatus::Active;
+        if (method_exists($subscription, 'onTrial') && $subscription->onTrial()) {
+            return SubscriptionStatus::OnTrial;
         }
 
         $attributes = $subscription->getAttributes();
-        $status = $attributes['chip_status'] ?? $attributes['status'] ?? 'active';
+        $status = $attributes['chip_status'] ?? $attributes['status'] ?? null;
+        $status = $status instanceof BackedEnum ? (string) $status->value : $status;
+        $status = is_string($status) ? mb_strtolower(mb_trim($status)) : null;
 
         return match ($status) {
             'active' => SubscriptionStatus::Active,
@@ -334,8 +327,10 @@ final readonly class UnifiedSubscription
             'past_due' => SubscriptionStatus::PastDue,
             'canceled', 'cancelled' => SubscriptionStatus::Canceled,
             'paused' => SubscriptionStatus::Paused,
-            'expired' => SubscriptionStatus::Expired,
-            default => SubscriptionStatus::Active,
+            'incomplete' => SubscriptionStatus::Incomplete,
+            'incomplete_expired', 'expired' => SubscriptionStatus::Expired,
+            'unpaid' => SubscriptionStatus::Unpaid,
+            default => SubscriptionStatus::Unknown,
         };
     }
 

@@ -7,18 +7,19 @@ namespace AIArmada\Cashier\Actions;
 use AIArmada\Cashier\Contracts\BillableContract;
 use AIArmada\Cashier\Events\SubscriptionCreated;
 use AIArmada\Cashier\Facades\Cashier;
+use AIArmada\Cashier\Policies\SubscriptionPolicy;
+use AIArmada\Cashier\Queries\BillableOptionsQuery;
 use AIArmada\Cashier\Queries\CustomerPaymentMethodsQuery;
 use AIArmada\Cashier\Support\ActionGuard;
 use AIArmada\Cashier\Support\BillingOwnerScope;
 use AIArmada\Cashier\Support\GatewayDetector;
-use AIArmada\Cashier\Support\OwnerScopedQuery;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use RuntimeException;
 
 final class CreateCustomerSubscription
 {
-    public function handle(array $data): Model
+    public function handle(Model $actor, array $data): Model
     {
         $billableModel = BillingOwnerScope::requireBillableModel();
 
@@ -26,16 +27,18 @@ final class CreateCustomerSubscription
             throw new RuntimeException('Configured cashier billable model must be an Eloquent model.');
         }
 
-        $billable = OwnerScopedQuery::apply($billableModel::query())
-            ->whereKey($data['billable_id'])
-            ->first();
+        $billable = app(BillableOptionsQuery::class)->find($actor, (string) ($data['billable_id'] ?? ''));
 
-        if ($billable === null) {
+        if ($billable === null || ! $billable instanceof Model) {
             throw new AuthorizationException('Selected customer is not accessible.');
         }
 
         if (! $billable instanceof BillableContract) {
             throw new RuntimeException('Configured cashier billable model must implement BillableContract.');
+        }
+
+        if (! app(SubscriptionPolicy::class)->create($actor, $billable)) {
+            throw new AuthorizationException('Selected customer is not accessible.');
         }
 
         ActionGuard::assertBillableInScope($billable);
@@ -51,7 +54,7 @@ final class CreateCustomerSubscription
         $paymentMethod = $data['payment_method'] ?? null;
 
         if ($paymentMethod !== null && $paymentMethod !== '') {
-            if (! is_string($paymentMethod) || app(CustomerPaymentMethodsQuery::class)->find($billable, $gateway, $paymentMethod) === null) {
+            if (! is_string($paymentMethod) || app(CustomerPaymentMethodsQuery::class)->find($billable, $gateway, $paymentMethod, $actor) === null) {
                 throw new AuthorizationException('Selected payment method is not accessible.');
             }
         }

@@ -15,6 +15,7 @@ use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Wizard;
+use Illuminate\Database\Eloquent\Model;
 use Throwable;
 
 final class SubscriptionForm
@@ -111,7 +112,11 @@ final class SubscriptionForm
      */
     public static function getCustomerOptions(): array
     {
-        return app(BillableOptionsQuery::class)->options();
+        $actor = auth()->user();
+
+        return $actor instanceof Model
+            ? app(BillableOptionsQuery::class)->options($actor)
+            : [];
     }
 
     /**
@@ -143,14 +148,20 @@ final class SubscriptionForm
             return [];
         }
 
-        $billable = app(BillableOptionsQuery::class)->find($billableId);
+        $billable = app(BillableOptionsQuery::class)->find(auth()->user(), $billableId);
 
         if ($billable === null) {
             return [];
         }
 
+        $actor = auth()->user();
+
+        if (! $actor instanceof Model) {
+            return [];
+        }
+
         try {
-            return app(CustomerPaymentMethodsQuery::class)->records($billable, $gateway)
+            return app(CustomerPaymentMethodsQuery::class)->records($billable, $gateway, $actor)
                 ->mapWithKeys(static fn (PaymentMethodContract $method): array => [
                     $method->id() => ($method->brand() ?? ($method->type() ?: 'Card')) . ' **** ' . ($method->lastFour() ?? '****'),
                 ])

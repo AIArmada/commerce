@@ -15,7 +15,9 @@ class SubscriptionPolicy
 {
     /**
      * Determine whether the user can view any subscriptions.
-     * In the customer portal, users can only view their own.
+     *
+     * Owner-wide lists apply {@see self::view()} per row, so this only
+     * controls access to the list surface itself.
      */
     public function viewAny(Model $user): bool
     {
@@ -28,6 +30,25 @@ class SubscriptionPolicy
     public function view(Model $user, Model $subscription): bool
     {
         return $this->ownsSubscription($user, $subscription);
+    }
+
+    /**
+     * Determine whether the user can see a billable in owner-wide pickers.
+     *
+     * Defaults to self-only. Hosts that allow billing administrators to
+     * manage other billables must override this explicitly.
+     */
+    public function viewBillable(Model $user, Model $billable): bool
+    {
+        return $this->isSameRecord($user, $billable);
+    }
+
+    /**
+     * Determine whether the user can create a subscription for a billable.
+     */
+    public function create(Model $user, Model $billable): bool
+    {
+        return $this->viewBillable($user, $billable);
     }
 
     /**
@@ -89,6 +110,15 @@ class SubscriptionPolicy
         }
 
         return (string) $userId === (string) $subscriptionUserId;
+    }
+
+    private function isSameRecord(Model $user, Model $record): bool
+    {
+        if (method_exists($record, 'getMorphClass') && $user->getMorphClass() !== $record->getMorphClass()) {
+            return false;
+        }
+
+        return (string) $user->getKey() === (string) $record->getKey();
     }
 
     /**

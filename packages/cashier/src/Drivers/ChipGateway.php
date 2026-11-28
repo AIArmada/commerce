@@ -22,6 +22,7 @@ use AIArmada\Cashier\Drivers\Chip\ChipSubscriptionBuilder;
 use AIArmada\Cashier\Exceptions\GatewayRetrievalException;
 use AIArmada\Cashier\Support\ActionGuard;
 use AIArmada\Cashier\Support\BillingOwnerScope;
+use AIArmada\Cashier\Support\NativeMethodOrigin;
 use AIArmada\Cashier\Support\OwnerScopedQuery;
 use AIArmada\Cashier\Support\PaymentOperationLimiter;
 use AIArmada\Cashier\Support\VerifiedWebhookHandler;
@@ -207,6 +208,7 @@ class ChipGateway extends AbstractGateway
     public function charge(BillableContract $billable, int $amount, #[SensitiveParameter] ?string $paymentMethod = null, array $options = []): PaymentContract
     {
         ActionGuard::assertBillableInScope($billable);
+        NativeMethodOrigin::assertNotProvidedByAny($billable, 'charge', ['stripe']);
 
         $payment = PaymentOperationLimiter::run(
             $this->name(),

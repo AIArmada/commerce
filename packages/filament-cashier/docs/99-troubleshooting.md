@@ -234,7 +234,9 @@ Check auth guard configuration:
 **Symptoms:** Subscription list page loads slowly.
 
 **Solutions:**
-1. The list uses collection-based pagination, which loads all data
+1. The list uses Filament's native custom-record data source rather than Eloquent pagination.
+   It reads the newest subscriptions first, applies the subscription policy, then keeps up to
+   100 rows after scanning at most 500 rows per gateway. This is an intentional bounded scan.
 2. Consider filtering by the **Gateway** or **Status** filter to reduce the dataset
 3. Lower the poll frequency via `tables.polling_interval`
 

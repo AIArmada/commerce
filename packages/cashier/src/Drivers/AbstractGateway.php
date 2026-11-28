@@ -16,6 +16,7 @@ use AIArmada\Cashier\Contracts\SubscriptionBuilderContract;
 use AIArmada\Cashier\Contracts\SubscriptionContract;
 use AIArmada\Cashier\Support\ActionGuard;
 use AIArmada\Cashier\Support\BillingOwnerScope;
+use AIArmada\Cashier\Support\NativeMethodOrigin;
 use AIArmada\CashierChip\Concerns\ManagesInvoices as ChipManagesInvoices;
 use AIArmada\CashierChip\Concerns\ManagesPaymentMethods as ChipManagesPaymentMethods;
 use AIArmada\CashierChip\Concerns\ManagesSubscriptions as ChipManagesSubscriptions;
@@ -408,6 +409,14 @@ abstract class AbstractGateway implements GatewayContract
             return true;
         }
 
+        $method ??= $this->nativeHookMethod($capability);
+
+        $origin = NativeMethodOrigin::providerFor($billable, $method);
+
+        if ($origin === 'stripe' || $origin === 'chip') {
+            return $origin === $this->name();
+        }
+
         $own = $traits[$this->name()] ?? null;
         $other = collect($traits)
             ->except($this->name())
@@ -423,7 +432,7 @@ abstract class AbstractGateway implements GatewayContract
             return false;
         }
 
-        return method_exists($billable, $method ?? $this->nativeHookMethod($capability));
+        return method_exists($billable, $method);
     }
 
     /**

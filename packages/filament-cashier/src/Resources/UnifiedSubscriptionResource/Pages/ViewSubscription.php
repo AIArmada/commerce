@@ -11,41 +11,73 @@ use AIArmada\Cashier\Support\UnifiedSubscription;
 use AIArmada\FilamentCashier\Resources\UnifiedSubscriptionResource;
 use Filament\Actions;
 use Filament\Infolists\Components\TextEntry;
-use Filament\Resources\Pages\ViewRecord;
+use Filament\Resources\Pages\Page;
 use Filament\Schemas\Components\Component;
+use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
+use Livewire\Attributes\Locked;
 
-final class ViewSubscription extends ViewRecord
+final class ViewSubscription extends Page
 {
     protected static string $resource = UnifiedSubscriptionResource::class;
 
+    #[Locked]
+    public string $gateway = '';
+
+    #[Locked]
+    public string $subscriptionId = '';
+
     protected ?UnifiedSubscription $subscription = null;
 
-    public function mount(int | string $record): void
+    public function mount(string $record): void
     {
-        $parts = explode('-', (string) $record, 2);
-        $user = auth()->user();
+        $parts = explode('-', $record, 2);
 
-        if (count($parts) !== 2 || ! $user instanceof Model) {
+        if (count($parts) !== 2 || $parts[0] === '' || $parts[1] === '') {
             abort(404);
         }
 
-        [$gateway, $id] = $parts;
-        $this->subscription = app(FindOwnerSubscription::class)->handle($gateway, $id);
+        [$this->gateway, $this->subscriptionId] = $parts;
 
-        if ($this->subscription === null) {
+        $this->resolveAndAuthorize();
+    }
+
+    public function hydrate(): void
+    {
+        $this->resolveAndAuthorize();
+    }
+
+    private function resolveAndAuthorize(): void
+    {
+        $subscription = app(FindOwnerSubscription::class)->handle($this->gateway, $this->subscriptionId);
+
+        if ($subscription === null) {
             abort(404);
         }
 
         $user = auth()->user();
 
-        if (! $user instanceof Model || ! app(SubscriptionPolicy::class)->view($user, $this->subscription->original)) {
+        if (! $user instanceof Model || ! app(SubscriptionPolicy::class)->view($user, $subscription->original)) {
             throw new AuthorizationException('Not authorized to view this subscription.');
         }
+
+        $this->subscription = $subscription;
+    }
+
+    public function content(Schema $schema): Schema
+    {
+        return $schema->components([
+            EmbeddedSchema::make('infolist'),
+        ]);
+    }
+
+    public function getDefaultTestingSchemaName(): ?string
+    {
+        return 'infolist';
     }
 
     public function infolist(Schema $schema): Schema
@@ -155,6 +187,19 @@ final class ViewSubscription extends ViewRecord
         return $this->subscription?->planId;
     }
 
+    public function getBreadcrumbs(): array
+    {
+        $crumbs = [
+            UnifiedSubscriptionResource::getUrl('index') => __('filament-cashier::subscriptions.plural'),
+        ];
+
+        if ($this->subscription !== null) {
+            $crumbs[] = $this->getHeading();
+        }
+
+        return $crumbs;
+    }
+
     protected function getHeaderActions(): array
     {
         if ($this->subscription === null) {
@@ -180,8 +225,8 @@ final class ViewSubscription extends ViewRecord
                     }
 
                     $subscription = app(FindOwnerSubscription::class)->handle(
-                        $this->subscription->gateway,
-                        $this->subscription->id,
+                        $this->gateway,
+                        $this->subscriptionId,
                     );
 
                     if ($subscription === null || ! app(SubscriptionPolicy::class)->cancel($user, $subscription->original)) {
@@ -189,6 +234,7 @@ final class ViewSubscription extends ViewRecord
                     }
 
                     app(ChangeCustomerSubscription::class)->cancelForOwner($user, $subscription->gateway, $subscription->id);
+                    $this->resolveAndAuthorize();
                 }),
 
             Actions\Action::make('resume')
@@ -204,8 +250,8 @@ final class ViewSubscription extends ViewRecord
                     }
 
                     $subscription = app(FindOwnerSubscription::class)->handle(
-                        $this->subscription->gateway,
-                        $this->subscription->id,
+                        $this->gateway,
+                        $this->subscriptionId,
                     );
 
                     if ($subscription === null || ! app(SubscriptionPolicy::class)->resume($user, $subscription->original)) {
@@ -213,6 +259,7 @@ final class ViewSubscription extends ViewRecord
                     }
 
                     app(ChangeCustomerSubscription::class)->resumeForOwner($user, $subscription->gateway, $subscription->id);
+                    $this->resolveAndAuthorize();
                 }),
 
             Actions\Action::make('view_external')

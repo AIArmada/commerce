@@ -22,6 +22,7 @@ use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Schemas\Schema;
 use Filament\Support\Contracts\TranslatableContentDriver;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 
 beforeEach(function (): void {
@@ -61,6 +62,7 @@ it('builds customer options, plans, payment methods, and can create a subscripti
 
     // Ensure customer options are generated within the correct owner context.
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($user));
+    Auth::guard()->setUser($user);
 
     $page = app(CreateSubscription::class);
 
@@ -186,6 +188,7 @@ it('rejects creating a subscription with an inaccessible payment method id', fun
     ]);
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($user));
+    Auth::guard()->setUser($user);
 
     $gateway = Mockery::mock(GatewayContract::class);
     $builder = Mockery::mock(SubscriptionBuilderContract::class);
@@ -210,4 +213,35 @@ it('rejects creating a subscription with an inaccessible payment method id', fun
         'trial_days' => 14,
         'payment_method' => 'chip_pm_not_owned',
     ]]))->toThrow(AuthorizationException::class, 'Selected payment method is not accessible.');
+});
+
+it('rejects creating a subscription for another billable under the default policy', function (): void {
+    config()->set('cashier.models.billable', ChipBillableUser::class);
+
+    CashierChip::useSubscriptionModel(ChipSubscription::class);
+
+    $actor = ChipBillableUser::query()->create([
+        'name' => 'Actor User',
+        'email' => 'actor-create@example.com',
+        'password' => bcrypt('secret'),
+    ]);
+
+    $other = ChipBillableUser::query()->create([
+        'name' => 'Other User',
+        'email' => 'other-create@example.com',
+        'password' => bcrypt('secret'),
+    ]);
+
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($actor));
+    Auth::guard()->setUser($actor);
+
+    $page = app(CreateSubscription::class);
+
+    expect(fn () => filamentCashier_invokeProtectedMethod($page, 'handleRecordCreation', [[
+        'billable_id' => $other->getKey(),
+        'gateway' => 'chip',
+        'type' => 'default',
+        'plan_id' => 'plan_a',
+        'quantity' => 1,
+    ]]))->toThrow(AuthorizationException::class, 'Selected customer is not accessible.');
 });

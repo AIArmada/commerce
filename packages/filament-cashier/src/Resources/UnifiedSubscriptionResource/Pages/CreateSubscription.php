@@ -10,6 +10,7 @@ use AIArmada\FilamentCashier\Resources\UnifiedSubscriptionResource\Schemas\Subsc
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Filament\Schemas\Schema;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 
 final class CreateSubscription extends CreateRecord
@@ -25,7 +26,13 @@ final class CreateSubscription extends CreateRecord
 
     protected function handleRecordCreation(array $data): Model
     {
-        return app(CreateCustomerSubscription::class)->handle($data);
+        $actor = auth()->user();
+
+        if (! $actor instanceof Model) {
+            throw new AuthorizationException('Not authorized to create subscriptions.');
+        }
+
+        return app(CreateCustomerSubscription::class)->handle($actor, $data);
     }
 
     protected function getCreatedNotification(): ?Notification

@@ -10,6 +10,7 @@ use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
+use Livewire\Attributes\Locked;
 
 final class ViewInvoices extends Page
 {
@@ -18,8 +19,10 @@ final class ViewInvoices extends Page
     /** @var view-string */
     protected string $view = 'filament-cashier::customer-portal.view-invoices';
 
+    #[Locked]
     public int $limit = 50;
 
+    #[Locked]
     public bool $hasMoreInvoices = false;
 
     private const int DEFAULT_LOAD_MORE_INCREMENT = 50;

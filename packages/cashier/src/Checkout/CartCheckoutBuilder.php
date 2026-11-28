@@ -19,6 +19,7 @@ use AIArmada\CommerceSupport\Contracts\Payment\LineItemInterface;
 use AIArmada\Inventory\Cart\CartManagerWithInventory;
 use AIArmada\Inventory\Services\Stock\InventoryAllocationService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 use Throwable;
 
@@ -180,7 +181,15 @@ final class CartCheckoutBuilder
         try {
             return $this->createCheckoutSession();
         } catch (Throwable $e) {
-            $this->releaseInventoryAllocation();
+            try {
+                $this->releaseInventoryAllocation();
+            } catch (Throwable $cleanupException) {
+                Log::error('Cashier checkout cleanup failed after a gateway error.', [
+                    'gateway' => $this->gateway->name(),
+                    'exception' => $cleanupException::class,
+                    'message' => $cleanupException->getMessage(),
+                ]);
+            }
 
             throw $e;
         }

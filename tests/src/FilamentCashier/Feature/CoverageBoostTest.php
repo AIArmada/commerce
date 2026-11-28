@@ -543,7 +543,14 @@ it('covers the filament-cashier public surface', function (): void {
     ]);
     expect($listSubscriptions->getTabs())->toBeArray();
     expect($listSubscriptions->getTableRecordKey(['gateway' => 'stripe', 'id' => 'abc']))->toBeString();
-    expect($listSubscriptions->getTableRecords())->toBeInstanceOf(Collection::class);
+    filamentCashier_setProperty($listSubscriptions, 'activeTab', 'all');
+    $subscriptionRecords = (new ReflectionMethod($listSubscriptions, 'recordsForTable'))->invoke(
+        $listSubscriptions,
+        ['gateway' => ['value' => 'chip'], 'status' => ['value' => $unifiedChipSub->status->value]],
+        null,
+        [null, null],
+    );
+    expect($subscriptionRecords)->toBeArray()->toHaveCount(1);
 
     $listInvoices = app(ListInvoices::class);
     filamentCashier_setProperty($listInvoices, 'allInvoices', collect([$unifiedChipInvoice, $unifiedStripeInvoice]));
@@ -554,7 +561,13 @@ it('covers the filament-cashier public surface', function (): void {
     ]);
     expect($listInvoices->getTabs())->toBeArray();
     expect($listInvoices->getTableRecordKey(['id' => 'abc']))->toBeString();
-    expect($listInvoices->getTableRecords())->toBeInstanceOf(Collection::class);
+    $invoiceRecords = (new ReflectionMethod($listInvoices, 'recordsForTable'))->invoke(
+        $listInvoices,
+        ['gateway' => ['value' => 'chip'], 'status' => ['value' => $unifiedChipInvoice->status->value]],
+        null,
+        [null, null],
+    );
+    expect($invoiceRecords)->toBeArray()->toHaveCount(1);
 
     $viewSubscription = app(ViewSubscription::class);
     $viewSubscription->mount("chip-{$chipSubscriptionId}");

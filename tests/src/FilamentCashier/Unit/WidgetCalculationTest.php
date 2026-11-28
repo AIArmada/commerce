@@ -160,20 +160,21 @@ it('counts active subscribers without hydrating subscription items', function ()
         ->and(collect($queries)->contains(fn (array $query): bool => str_contains($query['query'], 'cashier_chip_subscription_items')))->toBeFalse();
 });
 
-it('reuses the active summary for the same request and owner', function (): void {
+it('recomputes the active summary against the current owner context on each call', function (): void {
     createChipSubscriptionWithAmount(['chip_status' => ChipSubscriptionStatus::Active], 1000);
 
     $query = app(BillingAnalyticsQuery::class);
 
-    $query->activeSummary();
+    $first = $query->activeSummary();
 
     DB::enableQueryLog();
     $second = $query->activeSummary();
     $queries = DB::getQueryLog();
     DB::disableQueryLog();
 
-    expect($second['count'])->toBe(1)
-        ->and($queries)->toBe([]);
+    expect($first['count'])->toBe(1)
+        ->and($second['count'])->toBe(1)
+        ->and($queries)->not->toBeEmpty();
 });
 
 it('normalizes currency codes and rates before aggregating', function (): void {
@@ -198,4 +199,24 @@ it('uses the configured chip currency instead of a hardcoded default', function 
     ]);
 
     expect(UnifiedSubscription::fromChip($subscription)->currency)->toBe('USD');
+});
+
+it('falls back to the shared currency when the provider currency is blank', function (): void {
+    config()->set('cashier.gateways.chip.currency', '   ');
+    config()->set('cashier.currency', 'myr');
+
+    $subscription = new ChipSubscription([
+        'id' => (string) Str::uuid(),
+        'billable_type' => ChipBillableUser::class,
+        'billable_id' => '1',
+        'type' => 'default',
+        'chip_id' => 'sub_blank_currency',
+        'chip_status' => ChipSubscriptionStatus::Active,
+        'chip_price' => 'price_basic_monthly',
+        'quantity' => 1,
+        'billing_interval' => 'month',
+        'billing_interval_count' => 1,
+    ]);
+
+    expect(UnifiedSubscription::fromChip($subscription)->currency)->toBe('MYR');
 });

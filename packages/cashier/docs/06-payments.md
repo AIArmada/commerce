@@ -230,6 +230,10 @@ $allInvoices = $user->allGatewayInvoices([
 ]);
 ```
 
+Stripe invoice listings are paid-only by default. Pass `include_pending => true` to
+include open or draft invoices; without it the gateway sends `status=paid` and does not
+expand the intended contract. CHIP purchase history is not status-filtered.
+
 ### Finding an Invoice
 
 ```php

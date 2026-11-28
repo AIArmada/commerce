@@ -49,11 +49,23 @@ final readonly class ChangeCustomerSubscription
      */
     public function cancelManyForOwner(Model $user, array $references): void
     {
+        $deduplicated = [];
+
+        foreach ($references as $reference) {
+            $key = $reference['gateway'] . ':' . mb_trim($reference['id']);
+
+            $deduplicated[$key] = [
+                'gateway' => $reference['gateway'],
+                'id' => mb_trim($reference['id']),
+            ];
+        }
+
+        $references = array_values($deduplicated);
         $subscriptions = $this->ownerSubscriptions->many($references);
         $resolved = [];
 
         foreach ($references as $reference) {
-            $key = $reference['gateway'] . ':' . mb_trim($reference['id']);
+            $key = $reference['gateway'] . ':' . $reference['id'];
             $subscription = $subscriptions->get($key);
 
             if ($subscription === null) {

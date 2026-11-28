@@ -9,7 +9,8 @@ use AIArmada\Cashier\Policies\SubscriptionPolicy;
 use AIArmada\Cashier\Queries\FindOwnerSubscription;
 use AIArmada\Cashier\Support\GatewayDetector;
 use AIArmada\Cashier\Support\SubscriptionStatus;
-use AIArmada\Cashier\Support\UnifiedSubscription;
+use AIArmada\FilamentCashier\Resources\UnifiedSubscriptionResource;
+use AIArmada\FilamentCashier\Resources\UnifiedSubscriptionResource\UnifiedSubscriptionRecord;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
@@ -59,7 +60,7 @@ class SubscriptionsTable
 
                 Tables\Columns\TextColumn::make('formattedAmount')
                     ->label(__('filament-cashier::subscriptions.table.amount'))
-                    ->getStateUsing(fn (UnifiedSubscription $record): string => $record->formattedAmount()),
+                    ->getStateUsing(fn (UnifiedSubscriptionRecord $record): string => $record->formattedAmount()),
 
                 Tables\Columns\TextColumn::make('quantity')
                     ->label(__('filament-cashier::subscriptions.table.quantity'))
@@ -98,19 +99,20 @@ class SubscriptionsTable
                     ->query(fn (Builder $query, array $data): Builder => $query),
             ])
             ->actions([
-                ViewAction::make(),
+                ViewAction::make()
+                    ->url(fn (UnifiedSubscriptionRecord $record): string => UnifiedSubscriptionResource::getUrl('view', ['record' => $record])),
 
                 Action::make('cancel')
                     ->label(__('filament-cashier::subscriptions.actions.cancel'))
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
-                    ->visible(fn (UnifiedSubscription $record): bool => $record->status->isCancelable())
+                    ->visible(fn (UnifiedSubscriptionRecord $record): bool => $record->status->isCancelable())
                     ->requiresConfirmation()
-                    ->modalHeading(fn (UnifiedSubscription $record): string => __('filament-cashier::subscriptions.actions.cancel_heading', [
+                    ->modalHeading(fn (UnifiedSubscriptionRecord $record): string => __('filament-cashier::subscriptions.actions.cancel_heading', [
                         'gateway' => $record->gatewayConfig()['label'],
                     ]))
                     ->modalDescription(__('filament-cashier::subscriptions.actions.cancel_description'))
-                    ->action(function (UnifiedSubscription $record): void {
+                    ->action(function (UnifiedSubscriptionRecord $record): void {
                         $user = auth()->user();
 
                         if (! $user instanceof Model) {
@@ -131,9 +133,9 @@ class SubscriptionsTable
                     ->label(__('filament-cashier::subscriptions.actions.resume'))
                     ->icon('heroicon-o-play')
                     ->color('success')
-                    ->visible(fn (UnifiedSubscription $record): bool => $record->status->isResumable())
+                    ->visible(fn (UnifiedSubscriptionRecord $record): bool => $record->status->isResumable())
                     ->requiresConfirmation()
-                    ->action(function (UnifiedSubscription $record): void {
+                    ->action(function (UnifiedSubscriptionRecord $record): void {
                         $user = auth()->user();
 
                         if (! $user instanceof Model) {
@@ -151,11 +153,11 @@ class SubscriptionsTable
                     ->successNotificationTitle(__('filament-cashier::subscriptions.actions.resume_success')),
 
                 Action::make('view_external')
-                    ->label(fn (UnifiedSubscription $record): string => __('filament-cashier::subscriptions.actions.view_external', [
+                    ->label(fn (UnifiedSubscriptionRecord $record): string => __('filament-cashier::subscriptions.actions.view_external', [
                         'gateway' => $record->gatewayConfig()['label'],
                     ]))
                     ->icon('heroicon-o-arrow-top-right-on-square')
-                    ->url(fn (UnifiedSubscription $record): string => $record->externalDashboardUrl())
+                    ->url(fn (UnifiedSubscriptionRecord $record): string => $record->externalDashboardUrl())
                     ->openUrlInNewTab(),
             ])
             ->bulkActions([
@@ -172,13 +174,18 @@ class SubscriptionsTable
                                 throw new AuthorizationException('Not authorized to cancel subscriptions.');
                             }
 
-                            $references = $records
-                                ->map(fn (UnifiedSubscription $record): array => [
+                            $references = [];
+
+                            foreach ($records as $record) {
+                                if (! $record instanceof UnifiedSubscriptionRecord) {
+                                    continue;
+                                }
+
+                                $references[] = [
                                     'gateway' => $record->gateway,
                                     'id' => $record->id,
-                                ])
-                                ->values()
-                                ->all();
+                                ];
+                            }
 
                             app(ChangeCustomerSubscription::class)->cancelManyForOwner($user, $references);
                         }),

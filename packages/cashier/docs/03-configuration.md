@@ -67,6 +67,10 @@ table), so a full price object is never stored locally. Eager-load subscription 
 need amounts; a missing item relation is reported as zero rather than triggering a remote
 lookup per subscription.
 
+Currency codes are trimmed and uppercased for display and aggregation. When a subscription
+has no usable provider currency, the gateway currency override is used first, then
+`cashier.currency` (default `MYR`). An empty result never becomes an empty currency code.
+
 ## Billing limits
 
 | Key | Purpose |

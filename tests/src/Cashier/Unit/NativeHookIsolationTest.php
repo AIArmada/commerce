@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
+use AIArmada\Cashier\Drivers\Chip\ChipPaymentMethod;
 use AIArmada\Cashier\Drivers\ChipGateway;
 use AIArmada\Cashier\Drivers\StripeGateway;
 use AIArmada\CashierChip\Billing\Billable as ChipBillable;
 use AIArmada\Commerce\Tests\Cashier\CashierTestCase;
 use AIArmada\Commerce\Tests\Cashier\Fixtures\User;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Collection;
 use Laravel\Cashier\Billable as StripeBillable;
 use Stripe\PaymentMethod;
@@ -178,4 +180,51 @@ it('still invokes the matching native hooks for each provider', function (): voi
         ->and($stripe->paymentMethodCalls)->toBe(1)
         ->and($stripe->defaultMethodCalls)->toBe(1)
         ->and($stripe->findMethodCalls)->toBe(1);
+});
+
+final class StripeOnlyChargeProbe extends User
+{
+    use StripeBillable;
+
+    public function gatewayId(?string $gateway = null): ?string
+    {
+        return $this->stripe_id;
+    }
+}
+
+it('blocks a stripe-provided charge before chip provider io', function (): void {
+    config()->set('commerce-support.owner.enabled', false);
+
+    $billable = new StripeOnlyChargeProbe;
+    $billable->forceFill([
+        'id' => random_int(1000, 9999),
+        'name' => 'Stripe Charge Probe',
+        'email' => 'stripe-charge-probe@example.com',
+        'stripe_id' => 'cus_charge_probe',
+    ]);
+    $billable->exists = true;
+
+    expect(fn () => (new ChipGateway([]))->charge($billable, 1000, 'pm_probe'))
+        ->toThrow(AuthorizationException::class);
+});
+
+it('blocks chip payment method writes when the billable mutation resolves to stripe', function (): void {
+    config()->set('commerce-support.owner.enabled', false);
+
+    $billable = new StripeOnlyChargeProbe;
+    $billable->forceFill([
+        'id' => random_int(1000, 9999),
+        'name' => 'Stripe Method Probe',
+        'email' => 'stripe-method-probe@example.com',
+        'stripe_id' => 'cus_method_probe',
+    ]);
+    $billable->exists = true;
+
+    $method = new ChipPaymentMethod([
+        'id' => 'pm_chip_probe',
+        'type' => 'Card',
+    ], $billable);
+
+    expect(fn () => $method->delete())->toThrow(AuthorizationException::class)
+        ->and(fn () => $method->makeDefault())->toThrow(AuthorizationException::class);
 });

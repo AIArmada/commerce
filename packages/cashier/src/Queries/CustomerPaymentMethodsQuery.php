@@ -7,8 +7,10 @@ namespace AIArmada\Cashier\Queries;
 use AIArmada\Cashier\Contracts\BillableContract;
 use AIArmada\Cashier\Contracts\PaymentMethodContract;
 use AIArmada\Cashier\Facades\Cashier;
+use AIArmada\Cashier\Policies\SubscriptionPolicy;
 use AIArmada\Cashier\Support\ActionGuard;
 use AIArmada\Cashier\Support\GatewayDetector;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
@@ -16,7 +18,7 @@ use Throwable;
 
 final class CustomerPaymentMethodsQuery
 {
-    public function find(Model $user, string $gateway, string $methodId): ?PaymentMethodContract
+    public function find(Model $user, string $gateway, string $methodId, ?Model $actor = null): ?PaymentMethodContract
     {
         $methodId = mb_trim($methodId);
 
@@ -24,6 +26,7 @@ final class CustomerPaymentMethodsQuery
             return null;
         }
 
+        $this->assertActorCanViewBillable($actor ?? $user, $user);
         ActionGuard::assertBillableInScope($user);
 
         try {
@@ -42,12 +45,13 @@ final class CustomerPaymentMethodsQuery
     }
 
     /** @return Collection<int, PaymentMethodContract> */
-    public function records(Model $user, string $gateway): Collection
+    public function records(Model $user, string $gateway, ?Model $actor = null): Collection
     {
         if (! $user instanceof BillableContract || ! $user->exists || ! app(GatewayDetector::class)->isAvailable($gateway)) {
             return collect();
         }
 
+        $this->assertActorCanViewBillable($actor ?? $user, $user);
         ActionGuard::assertBillableInScope($user);
 
         return Cashier::gateway($gateway)->paymentMethods($user)
@@ -120,5 +124,12 @@ final class CustomerPaymentMethodsQuery
         }
 
         return $methods;
+    }
+
+    private function assertActorCanViewBillable(Model $actor, Model $billable): void
+    {
+        if (! app(SubscriptionPolicy::class)->viewBillable($actor, $billable)) {
+            throw new AuthorizationException('Selected customer is not accessible.');
+        }
     }
 }

@@ -53,12 +53,9 @@ final class CartIntegrationRegistrar
      */
     private function registerPaymentListeners(): void
     {
-        // Clear cart on successful payment
-        if (config('cashier.cart.clear_on_success', true)) {
-            $this->events->listen(PaymentSucceeded::class, function (PaymentSucceeded $event): void {
-                $this->handlePaymentSuccess($event);
-            });
-        }
+        $this->events->listen(PaymentSucceeded::class, function (PaymentSucceeded $event): void {
+            $this->handlePaymentSuccess($event);
+        });
 
         // Handle payment failure (release inventory, etc.)
         if (config('cashier.cart.handle_failure', true)) {
@@ -145,8 +142,17 @@ final class CartIntegrationRegistrar
             return;
         }
 
+        /** @var CartManagerInterface $cartManager */
+        $cartManager = $this->app->make('cart');
+        $cart = $cartManager->getById($cartId);
+        $persistedCartId = $cart?->getId();
+
+        if ($cart === null || ! $cart->exists() || $persistedCartId === null || mb_trim($persistedCartId) === '') {
+            return;
+        }
+
         if (config('checkout.integrations.inventory.release_on_failure', true)) {
-            $this->releaseInventoryAllocations($cartId);
+            $this->releaseInventoryAllocations(mb_trim($persistedCartId));
         }
     }
 

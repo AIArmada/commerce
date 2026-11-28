@@ -7,8 +7,9 @@ namespace AIArmada\Cashier\Drivers\Chip;
 use AIArmada\Cashier\Contracts\BillableContract;
 use AIArmada\Cashier\Contracts\PaymentMethodContract;
 use AIArmada\Cashier\Support\ActionGuard;
+use AIArmada\Cashier\Support\NativeMethodOrigin;
 use AIArmada\CashierChip\Payment\PaymentMethod as ChipNativePaymentMethod;
-use Exception;
+use Illuminate\Auth\Access\AuthorizationException;
 use InvalidArgumentException;
 
 /**
@@ -144,33 +145,45 @@ class ChipPaymentMethod implements PaymentMethodContract
 
     /**
      * Delete the payment method.
-     *
-     * @throws Exception
      */
     public function delete(): void
     {
-        if (! $this->billable) {
-            throw new Exception('Cannot delete payment method without billable owner');
-        }
-
-        if (! method_exists($this->billable, 'deletePaymentMethod')) {
-            throw new Exception('Billable owner cannot delete CHIP payment methods');
-        }
-
-        ActionGuard::assertBillableInScope($this->billable);
-
-        $this->billable->deletePaymentMethod($this->id());
+        $this->assertOwnedMethod('deletePaymentMethod');
+        $this->callBillableMutation('deletePaymentMethod', $this->normalizedMethodId());
     }
 
     public function makeDefault(): void
     {
-        if ($this->billable === null || ! method_exists($this->billable, 'updateDefaultPaymentMethod')) {
-            throw new InvalidArgumentException('Payment method owner cannot update the default payment method.');
+        $this->assertOwnedMethod('updateDefaultPaymentMethod');
+        $this->callBillableMutation('updateDefaultPaymentMethod', $this->normalizedMethodId());
+    }
+
+    private function callBillableMutation(string $method, string $methodId): void
+    {
+        if ($this->billable === null) {
+            throw new InvalidArgumentException('Payment method owner cannot mutate CHIP payment methods.');
+        }
+
+        $this->billable->{$method}($methodId);
+    }
+
+    private function assertOwnedMethod(string $mutation): void
+    {
+        if ($this->billable === null || ! method_exists($this->billable, $mutation)) {
+            throw new InvalidArgumentException('Payment method owner cannot mutate CHIP payment methods.');
         }
 
         ActionGuard::assertBillableInScope($this->billable);
+        NativeMethodOrigin::assertNotProvidedByAny($this->billable, $mutation, ['stripe']);
 
-        $this->billable->updateDefaultPaymentMethod($this->id());
+        if ($this->normalizedMethodId() === '') {
+            throw new AuthorizationException('Payment method is not accessible for the current owner context.');
+        }
+    }
+
+    private function normalizedMethodId(): string
+    {
+        return mb_trim($this->id());
     }
 
     /**

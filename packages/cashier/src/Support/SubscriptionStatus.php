@@ -14,6 +14,8 @@ enum SubscriptionStatus: string
     case Paused = 'paused';
     case Incomplete = 'incomplete';
     case Expired = 'expired';
+    case Unpaid = 'unpaid';
+    case Unknown = 'unknown';
 
     public function color(): string
     {
@@ -26,6 +28,8 @@ enum SubscriptionStatus: string
             self::Paused => 'gray',
             self::Incomplete => 'warning',
             self::Expired => 'gray',
+            self::Unpaid => 'danger',
+            self::Unknown => 'gray',
         };
     }
 
@@ -40,6 +44,8 @@ enum SubscriptionStatus: string
             self::Paused => 'heroicon-o-pause',
             self::Incomplete => 'heroicon-o-question-mark-circle',
             self::Expired => 'heroicon-o-archive-box-x-mark',
+            self::Unpaid => 'heroicon-o-banknotes',
+            self::Unknown => 'heroicon-o-question-mark-circle',
         };
     }
 
@@ -54,6 +60,8 @@ enum SubscriptionStatus: string
             self::Paused => self::translated('paused', 'Paused'),
             self::Incomplete => self::translated('incomplete', 'Incomplete'),
             self::Expired => self::translated('expired', 'Expired'),
+            self::Unpaid => self::translated('unpaid', 'Unpaid'),
+            self::Unknown => self::translated('unknown', 'Unknown'),
         };
     }
 

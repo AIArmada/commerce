@@ -7,7 +7,9 @@ namespace AIArmada\Cashier\Drivers\Stripe;
 use AIArmada\Cashier\Contracts\BillableContract;
 use AIArmada\Cashier\Contracts\PaymentMethodContract;
 use AIArmada\Cashier\Support\ActionGuard;
+use AIArmada\Cashier\Support\NativeMethodOrigin;
 use Exception;
+use Illuminate\Auth\Access\AuthorizationException;
 use InvalidArgumentException;
 use Laravel\Cashier\PaymentMethod;
 
@@ -127,24 +129,52 @@ class StripePaymentMethod implements PaymentMethodContract
      */
     public function delete(): void
     {
-        if ($this->billable === null) {
-            throw new InvalidArgumentException('Cannot delete a payment method without a billable owner.');
-        }
-
-        ActionGuard::assertBillableInScope($this->billable);
+        $this->assertOwnedMethod('deletePaymentMethod');
 
         $this->paymentMethod->delete();
     }
 
     public function makeDefault(): void
     {
-        if ($this->billable === null || ! method_exists($this->billable, 'updateDefaultPaymentMethod')) {
-            throw new InvalidArgumentException('Payment method owner cannot update the default payment method.');
+        $this->assertOwnedMethod('updateDefaultPaymentMethod');
+
+        $methodId = mb_trim($this->paymentMethod->asStripePaymentMethod()->id);
+        $this->callBillableMutation('updateDefaultPaymentMethod', $methodId);
+    }
+
+    private function callBillableMutation(string $method, mixed ...$arguments): void
+    {
+        if ($this->billable === null) {
+            throw new InvalidArgumentException('Cannot mutate a payment method without a billable owner.');
+        }
+
+        $this->billable->{$method}(...$arguments);
+    }
+
+    private function assertOwnedMethod(string $mutation): void
+    {
+        if ($this->billable === null) {
+            throw new InvalidArgumentException('Cannot mutate a payment method without a billable owner.');
         }
 
         ActionGuard::assertBillableInScope($this->billable);
+        NativeMethodOrigin::assertNotProvidedByAny($this->billable, $mutation, ['chip']);
 
-        $this->billable->updateDefaultPaymentMethod($this->paymentMethod->asStripePaymentMethod());
+        $customerId = $this->billable->gatewayId('stripe');
+        $customerId = is_string($customerId) ? mb_trim($customerId) : '';
+
+        if ($customerId === '' || ! method_exists($this->billable, $mutation)) {
+            throw new AuthorizationException('Payment method is not accessible for the current owner context.');
+        }
+
+        $stripeMethod = $this->paymentMethod->asStripePaymentMethod();
+        $attachedCustomer = $stripeMethod->customer;
+        $attachedCustomerId = is_string($attachedCustomer) ? $attachedCustomer : data_get($attachedCustomer, 'id');
+        $methodId = is_string($stripeMethod->id) ? mb_trim($stripeMethod->id) : '';
+
+        if ($methodId === '' || ! is_string($attachedCustomerId) || mb_trim($attachedCustomerId) !== $customerId) {
+            throw new AuthorizationException('Payment method is not accessible for the current owner context.');
+        }
     }
 
     /**
