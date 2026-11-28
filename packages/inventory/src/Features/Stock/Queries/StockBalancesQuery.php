@@ -28,7 +28,10 @@ final readonly class StockBalancesQuery implements StockBalances
             $query = $exactOwner
                 ? InventoryOwnerScope::forMutation(InventoryLevel::query())
                 : InventoryOwnerScope::applyToLocationQuery(InventoryLevel::query());
-            $query->where('quantity_on_hand', '>', 0);
+            $query->where('quantity_on_hand', '>', 0)
+                ->whereHas('location', fn (Builder $location): Builder => $exactOwner
+                    ? InventoryOwnerScope::forMutation($location)
+                    : InventoryOwnerScope::applyToLocationQuery($location));
 
             if ($locationId !== null) {
                 $query->where('location_id', $locationId);

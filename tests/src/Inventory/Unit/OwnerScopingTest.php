@@ -11,6 +11,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\Inventory\Exceptions\InsufficientInventoryException;
 use AIArmada\Inventory\Features\Reservations\Persistence\InventoryAllocationService;
+use AIArmada\Inventory\Features\Stock\Api\StockBalances;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Stock\Models\InventoryMovement;
@@ -290,6 +291,16 @@ it('treats a null resolved owner as global-only (never owner_type-only corrupt r
         expect($service->getAvailability($inventoryable))->toMatchArray([
             $globalLocation->id => 11,
         ]);
+
+        $balances = app(StockBalances::class);
+
+        foreach ([false, true] as $exactOwner) {
+            $rows = iterator_to_array($balances->rows(exactOwner: $exactOwner), false);
+
+            expect($rows)->toHaveCount(1)
+                ->and($rows[0]['location_id'])->toBe($globalLocation->id)
+                ->and($rows[0]['quantity'])->toBe(11);
+        }
     });
 });
 
