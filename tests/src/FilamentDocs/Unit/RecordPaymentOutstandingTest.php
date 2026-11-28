@@ -8,6 +8,7 @@ use AIArmada\Docs\Features\Payments\Models\DocPayment;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\States\Sent;
 use AIArmada\FilamentDocs\Actions\RecordPaymentAction;
+use AIArmada\FilamentDocs\Queries\DocumentPaymentTotals;
 use Carbon\CarbonImmutable;
 use Filament\Forms\Components\TextInput;
 
@@ -36,8 +37,16 @@ it('counts paid rows only when computing the outstanding balance', function (): 
     $makePayment(DocPaymentStatus::Failed, 20);
     $makePayment(DocPaymentStatus::Voided, 10);
 
-    $totalPaid = (new ReflectionMethod(RecordPaymentAction::class, 'getTotalPaid'))
-        ->invoke(null, $doc->fresh());
+    DocPayment::query()->create([
+        'doc_id' => $doc->id,
+        'status' => DocPaymentStatus::Paid,
+        'amount_minor' => 90,
+        'currency' => 'JPY',
+        'payment_method' => 'cash',
+        'paid_at' => CarbonImmutable::now(),
+    ]);
+
+    $totalPaid = DocumentPaymentTotals::paidMinor($doc->fresh());
 
     expect($totalPaid)->toBe(30);
 

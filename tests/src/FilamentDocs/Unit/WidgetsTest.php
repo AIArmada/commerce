@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Docs\Enums\DocPaymentStatus;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\States\Cancelled;
 use AIArmada\Docs\States\DocStatus;
@@ -146,13 +147,20 @@ it('reports only the configured currency and returns numeric chart data', functi
 
     Doc::factory()->create(['status' => Paid::class, 'currency' => 'MYR', 'paid_at' => now(), 'total_minor' => 123456]);
     Doc::factory()->create(['status' => Paid::class, 'currency' => 'JPY', 'paid_at' => now(), 'total_minor' => 50000]);
-    Doc::factory()->create(['status' => Overdue::class, 'currency' => 'MYR', 'total_minor' => 500]);
+    $overdue = Doc::factory()->create(['status' => Overdue::class, 'currency' => 'MYR', 'total_minor' => 500]);
+    $overdue->payments()->create([
+        'status' => DocPaymentStatus::Paid,
+        'amount_minor' => 200,
+        'currency' => 'MYR',
+        'payment_method' => 'cash',
+        'paid_at' => now(),
+    ]);
     Doc::factory()->create(['status' => Overdue::class, 'currency' => 'JPY', 'total_minor' => 900]);
     Doc::factory()->create(['status' => Pending::class, 'currency' => 'MYR', 'total_minor' => 700]);
 
     $stats = filamentDocs_invokeMethod(app(DocStatsWidget::class), 'getStats');
     expect($stats[3]->getDescription())->toBe('RM1,234.56')
-        ->and($stats[4]->getDescription())->toBe('RM5.00 outstanding');
+        ->and($stats[4]->getDescription())->toBe('RM3.00 outstanding');
 
     $chart = filamentDocs_invokeMethod(app(RevenueChartWidget::class), 'getData');
     expect($chart['datasets'][0]['label'])->toBe('Revenue (MYR)')

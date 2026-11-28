@@ -6,12 +6,12 @@ namespace AIArmada\FilamentDocs\Actions;
 
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\Docs\Contracts\DocumentPaymentRecorder;
-use AIArmada\Docs\Enums\DocPaymentStatus;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\States\Overdue;
 use AIArmada\Docs\States\PartiallyPaid;
 use AIArmada\Docs\States\Pending;
 use AIArmada\Docs\States\Sent;
+use AIArmada\FilamentDocs\Queries\DocumentPaymentTotals;
 use AIArmada\FilamentDocs\Support\DocPermissions;
 use AIArmada\FilamentDocs\Support\DocsOwnerScope;
 use Carbon\CarbonImmutable;
@@ -56,17 +56,12 @@ final class RecordPaymentAction
         ], true);
     }
 
-    private static function getTotalPaid(Doc $record): int
-    {
-        return (int) $record->payments()->where('status', DocPaymentStatus::Paid->value)->sum('amount_minor');
-    }
-
     /**
      * @return array<int, Component>
      */
     private static function getFormSchema(Doc $record): array
     {
-        $remainingMinor = $record->total_minor - self::getTotalPaid($record);
+        $remainingMinor = max(0, $record->total_minor - DocumentPaymentTotals::paidMinor($record));
 
         return [
             TextInput::make('amount_minor')

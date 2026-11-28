@@ -13,6 +13,7 @@ use AIArmada\Docs\States\Overdue;
 use AIArmada\Docs\States\Paid;
 use AIArmada\Docs\States\Pending;
 use AIArmada\Docs\States\Sent;
+use AIArmada\FilamentDocs\Queries\DocumentPaymentTotals;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
@@ -36,7 +37,6 @@ final class DocStatsWidget extends BaseWidget
             ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as paid_count', [$paid])
             ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as overdue_count', [$overdue])
             ->selectRaw('SUM(CASE WHEN status = ? AND currency = ? THEN total_minor ELSE 0 END) as paid_revenue', [$paid, $currency])
-            ->selectRaw('SUM(CASE WHEN status = ? AND currency = ? THEN total_minor ELSE 0 END) as outstanding_revenue', [$overdue, $currency])
             ->first();
 
         $totalDocs = (int) ($row?->getAttribute('total_count') ?? 0);
@@ -46,7 +46,7 @@ final class DocStatsWidget extends BaseWidget
         $overdueCount = (int) ($row?->getAttribute('overdue_count') ?? 0);
 
         $totalRevenue = (int) ($row?->getAttribute('paid_revenue') ?? 0);
-        $pendingRevenue = (int) ($row?->getAttribute('outstanding_revenue') ?? 0);
+        $pendingRevenue = DocumentPaymentTotals::overdueOutstandingMinor($currency);
 
         return [
             Stat::make('Total Documents', $totalDocs)
@@ -80,5 +80,4 @@ final class DocStatsWidget extends BaseWidget
     {
         return 5;
     }
-
 }

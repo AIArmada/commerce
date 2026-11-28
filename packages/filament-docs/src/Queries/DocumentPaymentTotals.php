@@ -4,12 +4,38 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentDocs\Queries;
 
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Docs\Enums\DocPaymentStatus;
 use AIArmada\Docs\Models\Doc;
+use AIArmada\Docs\States\DocStatus;
+use AIArmada\Docs\States\Overdue;
 use Illuminate\Database\Eloquent\Builder;
 
 final readonly class DocumentPaymentTotals
 {
+    public static function paidMinor(Doc $document): int
+    {
+        $record = self::withPaidMinor(OwnerUiScope::apply(Doc::query(), includeGlobal: false))
+            ->findOrFail($document->getKey());
+
+        return (int) $record->getAttribute('paid_minor');
+    }
+
+    public static function overdueOutstandingMinor(string $currency): int
+    {
+        $documents = self::withPaidMinor(
+            OwnerUiScope::apply(Doc::query(), includeGlobal: false)
+                ->where('status', DocStatus::normalize(Overdue::class))
+                ->where('currency', $currency)
+                ->select(['id', 'total_minor']),
+        );
+
+        return (int) $documents->getModel()->getConnection()->query()
+            ->fromSub($documents->toBase(), 'document_balances')
+            ->selectRaw('COALESCE(SUM(CASE WHEN total_minor > COALESCE(paid_minor, 0) THEN total_minor - COALESCE(paid_minor, 0) ELSE 0 END), 0) as outstanding_minor')
+            ->value('outstanding_minor');
+    }
+
     /**
      * @param Builder<Doc> $documents
      * @return Builder<Doc>
