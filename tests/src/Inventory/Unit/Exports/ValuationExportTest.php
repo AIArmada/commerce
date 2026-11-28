@@ -10,6 +10,8 @@ use AIArmada\Inventory\Features\Reporting\Queries\ValuationExport;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Valuation\Models\InventoryValuationSnapshot;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 beforeEach(function (): void {
     $this->location = InventoryLocation::factory()->create(['name' => 'Test Location']);
@@ -249,6 +251,35 @@ it('exports the current owner all-location snapshot without exposing other owner
 
         expect($rows)->toHaveCount(1)
             ->and($rows[0][2])->toBe('All Locations')
+            ->and($rows[0][3])->toBe(11);
+    });
+});
+
+it('excludes snapshots linked to a location outside the current owner scope', function (): void {
+    config(['inventory.owner.enabled' => true, 'inventory.owner.include_global' => false]);
+
+    $ownerA = InventoryItem::create(['name' => 'Snapshot owner A']);
+    $ownerB = InventoryItem::create(['name' => 'Snapshot owner B']);
+    $otherLocation = OwnerContext::withOwner($ownerB, fn (): InventoryLocation => InventoryLocation::factory()->create());
+
+    OwnerContext::withOwner($ownerA, function () use ($otherLocation): void {
+        $location = InventoryLocation::factory()->create();
+        $snapshot = InventoryValuationSnapshot::factory()->create([
+            'location_id' => $location->id,
+            'snapshot_date' => CarbonImmutable::now(),
+            'sku_count' => 11,
+        ]);
+
+        DB::table($snapshot->getTable())->insert(array_replace($snapshot->getAttributes(), [
+            'id' => (string) Str::uuid(),
+            'location_id' => $otherLocation->id,
+            'sku_count' => 99,
+        ]));
+
+        $rows = iterator_to_array((new ValuationExport)->getRows());
+
+        expect($rows)->toHaveCount(1)
+            ->and($rows[0][2])->toBe($location->name)
             ->and($rows[0][3])->toBe(11);
     });
 });

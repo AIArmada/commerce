@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use RuntimeException;
 
 /**
  * Handles inventory valuation using different costing methods.
@@ -137,7 +138,7 @@ final class ValuationService
         $owner = InventoryOwnerScope::resolveOwner();
 
         $snapshot = new InventoryValuationSnapshot;
-        $snapshot->forceFill([
+        $saved = $snapshot->forceFill([
             'owner_type' => $owner?->getMorphClass(),
             'owner_id' => $owner?->getKey(),
             'location_id' => $locationId,
@@ -151,6 +152,10 @@ final class ValuationService
             'variance_from_previous_minor' => $variance,
             'breakdown' => $valuation['breakdown'],
         ])->save();
+
+        if (! $saved) {
+            throw new RuntimeException('Inventory valuation snapshot creation was cancelled.');
+        }
 
         return $snapshot;
     }
@@ -167,7 +172,7 @@ final class ValuationService
             ->orderByDesc('id');
 
         if (InventoryOwnerScope::isEnabled()) {
-            $query->forOwner(InventoryOwnerScope::resolveOwner(), InventoryOwnerScope::includeGlobal());
+            $query = InventoryOwnerScope::applyToLocationQuery($query);
         }
 
         if ($locationId !== null) {
@@ -198,7 +203,7 @@ final class ValuationService
             ->orderBy('snapshot_date');
 
         if (InventoryOwnerScope::isEnabled()) {
-            $query->forOwner(InventoryOwnerScope::resolveOwner(), InventoryOwnerScope::includeGlobal());
+            $query = InventoryOwnerScope::applyToLocationQuery($query);
         }
 
         if ($locationId !== null) {

@@ -8,6 +8,7 @@ use AIArmada\Inventory\Features\Valuation\Api\ValuationExportRows;
 use AIArmada\Inventory\Features\Valuation\Models\InventoryValuationSnapshot;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 
 final readonly class ValuationExportRowsQuery implements ValuationExportRows
 {
@@ -20,6 +21,13 @@ final readonly class ValuationExportRowsQuery implements ValuationExportRows
                 ->whereDate('snapshot_date', '<=', $endDate->toDateString())
                 ->orderBy('snapshot_date', 'desc')
         );
+
+        if (InventoryOwnerScope::isEnabled()) {
+            $query->where(function (Builder $snapshots): void {
+                $snapshots->whereNull('location_id')
+                    ->orWhereHas('location', fn (Builder $location): Builder => InventoryOwnerScope::applyToLocationQuery($location));
+            });
+        }
 
         foreach ($query->orderBy('id')->lazy(500) as $snapshot) {
             yield [
