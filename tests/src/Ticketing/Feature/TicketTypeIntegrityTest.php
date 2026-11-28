@@ -3,20 +3,20 @@
 declare(strict_types=1);
 
 use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
-use AIArmada\Ticketing\Actions\EnsureTicketTypeAction;
 use AIArmada\Ticketing\Enums\TicketTypeStatus;
-use AIArmada\Ticketing\Models\Pass;
-use AIArmada\Ticketing\Models\PassHolder;
-use AIArmada\Ticketing\Models\PassTransfer;
-use AIArmada\Ticketing\Models\TicketType;
-use AIArmada\Ticketing\Models\TicketTypeComponent;
-use AIArmada\Ticketing\Models\TicketTypeProduct;
-use AIArmada\Ticketing\Models\TicketTypeSeatingOption;
+use AIArmada\Ticketing\Features\Passes\Models\Pass;
+use AIArmada\Ticketing\Features\Passes\Models\PassHolder;
+use AIArmada\Ticketing\Features\Passes\Models\PassTransfer;
+use AIArmada\Ticketing\Features\TicketTypes\Actions\EnsureTicketTypeAction;
+use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+use AIArmada\Ticketing\Features\TicketTypes\Models\TicketTypeComponent;
+use AIArmada\Ticketing\Features\TicketTypes\Models\TicketTypeProduct;
+use AIArmada\Ticketing\Features\TicketTypes\Models\TicketTypeSeatingOption;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 it('aggregates available inventory in sql with per-level clamping', function (): void {
-    $ticketType = TicketType::factory()->create();
+    $ticketType = TicketType::factory()->forHost(ticketingHost())->create();
     $morph = $ticketType->getMorphClass();
 
     InventoryLevel::factory()->forInventoryable($morph, $ticketType->getKey())->create([
@@ -39,9 +39,9 @@ it('aggregates available inventory in sql with per-level clamping', function ():
 });
 
 it('rejects duplicate ticket type codes within one ticketable', function (): void {
-    $ticketType = TicketType::factory()->create();
+    $ticketType = TicketType::factory()->forHost(ticketingHost())->create();
 
-    expect(fn () => TicketType::factory()->create([
+    expect(fn () => TicketType::factory()->forHost(ticketingHost())->create([
         'ticketable_type' => $ticketType->ticketable_type,
         'ticketable_id' => $ticketType->ticketable_id,
         'code' => $ticketType->code,
@@ -49,7 +49,7 @@ it('rejects duplicate ticket type codes within one ticketable', function (): voi
 });
 
 it('returns the existing ticket type when ensured twice', function (): void {
-    $ticketable = TicketType::factory()->create();
+    $ticketable = TicketType::factory()->forHost(ticketingHost())->create();
 
     $first = app(EnsureTicketTypeAction::class)->handle($ticketable, ['code' => 'DUPE', 'name' => 'Dupe']);
     $second = app(EnsureTicketTypeAction::class)->handle($ticketable, ['code' => 'DUPE', 'name' => 'Dupe']);
@@ -59,7 +59,11 @@ it('returns the existing ticket type when ensured twice', function (): void {
 });
 
 it('rejects duplicate component pairs', function (): void {
-    $component = TicketTypeComponent::factory()->create();
+    $parent = TicketType::factory()->forHost(ticketingHost())->create();
+    $component = TicketTypeComponent::factory()->create([
+        'parent_ticket_type_id' => $parent->getKey(),
+        'component_ticket_type_id' => TicketType::factory()->forHost(ticketingHost())->create()->getKey(),
+    ]);
 
     expect(fn () => TicketTypeComponent::factory()->create([
         'parent_ticket_type_id' => $component->parent_ticket_type_id,
@@ -68,21 +72,21 @@ it('rejects duplicate component pairs', function (): void {
 });
 
 it('rejects ticket type statuses outside the enum', function (): void {
-    $ticketType = TicketType::factory()->make(['status' => 'bogus']);
+    $ticketType = TicketType::factory()->forHost(ticketingHost())->make(['status' => 'bogus']);
 
     expect(fn () => $ticketType->save())->toThrow(InvalidArgumentException::class, 'Invalid ticket type status');
 });
 
 it('accepts every enum ticket type status', function (): void {
     foreach (TicketTypeStatus::cases() as $status) {
-        $ticketType = TicketType::factory()->create(['status' => $status->value]);
+        $ticketType = TicketType::factory()->forHost(ticketingHost())->create(['status' => $status->value]);
 
         expect($ticketType->status)->toBe($status->value);
     }
 });
 
 it('removes holders and transfers when a pass is deleted', function (): void {
-    $pass = Pass::factory()->create();
+    $pass = Pass::factory()->forHost(ticketingHost())->create();
     PassHolder::factory()->count(2)->create(['pass_id' => $pass->getKey()]);
     PassTransfer::factory()->create(['pass_id' => $pass->getKey()]);
 
@@ -93,10 +97,10 @@ it('removes holders and transfers when a pass is deleted', function (): void {
 });
 
 it('detaches passes and removes owned rows when a ticket type is deleted', function (): void {
-    $ticketType = TicketType::factory()->create();
-    $other = TicketType::factory()->create();
+    $ticketType = TicketType::factory()->forHost(ticketingHost())->create();
+    $other = TicketType::factory()->forHost(ticketingHost())->create();
 
-    $pass = Pass::factory()->create(['ticket_type_id' => $ticketType->getKey()]);
+    $pass = Pass::factory()->forHost(ticketingHost())->create(['ticket_type_id' => $ticketType->getKey()]);
     TicketTypeComponent::factory()->create([
         'parent_ticket_type_id' => $ticketType->getKey(),
         'component_ticket_type_id' => $other->getKey(),

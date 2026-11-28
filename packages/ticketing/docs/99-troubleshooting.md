@@ -6,9 +6,78 @@ title: Troubleshooting
 
 ## Common Issues
 
+### Legacy namespaces and persisted polymorphic types
+
+This release is a breaking Modular Dune reorganization. Update imports before
+deploying:
+
+| What you used | Use now |
+|---|---|
+| `AIArmada\Ticketing\Models\TicketType*` | `AIArmada\Ticketing\Features\TicketTypes\Models\*` |
+| `AIArmada\Ticketing\Models\Pass*` | `AIArmada\Ticketing\Features\Passes\Models\*` |
+| `AIArmada\Ticketing\Actions\EnsureTicketTypeAction`, `AddTicketTypeToCartAction`, `AutoAddRequiredTicketBundlesAction`, `ExpandTicketTypeComponentsAction` | `AIArmada\Ticketing\Features\TicketTypes\Actions\*` |
+| `AIArmada\Ticketing\Actions\IssuePassesAction`, `BulkTransferPassesAction`, `TransferPassToHolderAction`, `RevokePassAction` | `AIArmada\Ticketing\Features\Passes\Actions\*` |
+| `AIArmada\Ticketing\Jobs\BulkSendTransferNotificationsJob` | `AIArmada\Ticketing\Features\Passes\EntryPoints\Jobs\BulkSendTransferNotificationsJob` |
+| `AIArmada\Ticketing\Listeners\IssuePassesOnFulfillment`, `SendTransferNotifications` | `AIArmada\Ticketing\Features\Passes\EntryPoints\Listeners\*` |
+| `AIArmada\Ticketing\Listeners\ReleaseSeatsOnPass*` | Removed; seat release is driven by the Events commerce listeners and `ReleaseAllocationsAction` |
+| `AIArmada\Ticketing\Services\DefaultPassIssuer` | `AIArmada\Ticketing\Features\Passes\Persistence\PassIssuer` |
+| `AIArmada\Ticketing\Services\DefaultPassTransferService` | `AIArmada\Ticketing\Features\Passes\Persistence\PassTransferWriter` |
+| `AIArmada\Ticketing\Services\DefaultPassDeliveryService` | `AIArmada\Ticketing\Features\Passes\Services\DefaultPassDeliveryService` |
+| `AIArmada\Ticketing\Enums\PricingMode` | `AIArmada\Ticketing\Data\PricingMode` |
+| `AIArmada\Ticketing\Support\PassIssuanceContext` | `AIArmada\Ticketing\Data\PassIssuanceContext` |
+| `AIArmada\Seating\Models\*` | `AIArmada\Seating\Features\Maps\Models\*` or `AIArmada\Seating\Features\Reservations\Models\*` |
+| `AIArmada\Seating\Actions\*` | `AIArmada\Seating\Features\Maps\Actions\*` or `AIArmada\Seating\Features\Reservations\Actions\*` |
+| `AIArmada\Seating\Enums\SeatingMode` | `AIArmada\Seating\Contracts\SeatingMode` |
+| `AIArmada\Seating\Livewire\SeatMap` | `AIArmada\Seating\EntryPoints\Livewire\SeatMap` |
+| `AIArmada\Seating\Console\Commands\ReleaseExpiredHoldsCommand` | `AIArmada\Seating\Features\Reservations\EntryPoints\Console\ReleaseExpiredHoldsCommand` |
+| Old `AIArmada\Events\Models\*` and other legacy Events namespaces | See the Events package migration table in `events/docs/99-troubleshooting.md` |
+
+Persisted polymorphic type strings are not rewritten automatically. Inventory
+every affected column before deploying:
+
+```sql
+SELECT DISTINCT ticketable_type FROM ticket_types;
+SELECT DISTINCT ticketable_type, registration_type, owner_type FROM ticket_passes;
+SELECT DISTINCT holder_type, owner_type FROM ticket_pass_holders;
+SELECT DISTINCT transferred_by_type, owner_type FROM ticket_pass_transfers;
+SELECT DISTINCT owner_type FROM ticket_types;
+SELECT DISTINCT seatable_type, owner_type FROM seat_maps;
+SELECT DISTINCT held_by_type, owner_type FROM seat_holds;
+SELECT DISTINCT allocated_to_type, owner_type FROM seat_allocations;
+```
+
+For every legacy class string that still resolves to an old namespace, choose
+one explicit operator path before deploy:
+
+1. Register a morph map entry whose key is the stored legacy string and whose
+   value is the new class, for example
+   `Relation::morphMap(['AIArmada\Ticketing\Models\Pass' => Pass::class])`.
+   Keep the mapping for as long as the stored rows exist.
+2. Or run an explicit, reviewed SQL update per table and column that replaces
+   the old class string with the new `getMorphClass()` value.
+
+No rewrite migration, compatibility alias, or fallback resolver ships with the
+package. Host applications own the choice and the rollback plan.
+
+Queue cutover is a deploy gate:
+
+1. Stop workers and drain every queue connection that may hold Ticketing jobs.
+2. Complete or discard those jobs under the old code. Old serialized job class
+   names cannot be unserialized after the namespace move.
+3. Deploy the new code.
+4. Requeue only source data that can be rebuilt from current rows; do not replay
+   stale notification payloads.
+5. Resume workers after the drain and reconciliation complete.
+
+PostgreSQL-specific concurrency remains limited by the database engine. The
+package locks rows in a deterministic section → seat → hold → allocation order,
+but SQLite cannot exercise those row locks in tests. Run PostgreSQL concurrency
+verification against a real PostgreSQL instance before treating lock behavior as
+proven.
+
 ### Table Name Collisions
 
-**Problem**: Existing `ticket_types` or `passes` tables conflict with the package.
+**Problem**: Existing `ticket_types` or `ticket_passes` tables conflict with the package.
 
 **Solution**: Override table names via environment variables:
 
@@ -36,7 +105,7 @@ pass one holder array per pass in order:
 
 ```php
 $context = new PassIssuanceContext(
-    ticketType: $ticketType,
+    ticketTypeId: (string) $ticketType->getKey(),
     quantity: 1,
     holderAttributes: [
         ['name' => 'Alice', 'email' => 'alice@example.com'],
@@ -46,7 +115,7 @@ $context = new PassIssuanceContext(
 
 ### Pass Won't Transfer
 
-**Problem**: `PassTransferServiceInterface::canTransfer($pass)` returns false.
+**Problem**: `PassTransferServiceInterface::canTransfer($pass->getKey())` returns false.
 
 **Solution**: Check the pass is valid and within its transfer window:
 
@@ -69,18 +138,6 @@ Check `transfer_expires_at` on the pass:
 $deadline = $workshop->transferWindowEndsAt();
 ```
 
-### Pricing Consistency Errors
-
-**Problem**: Order validation fails due to pricing mismatch.
-
-**Solution**: The `pricing_consistency_check` feature validates ticket prices against order line items. You can disable it:
-
-```bash
-TICKETING_PRICING_CONSISTENCY_CHECK=false
-```
-
-Or ensure prices match exactly between ticket type and order.
-
 ### JSON Column Errors on PostgreSQL
 
 **Problem**: Migration errors with JSON columns on PostgreSQL.
@@ -89,7 +146,7 @@ Or ensure prices match exactly between ticket type and order.
 
 ```php
 // Use the commerce_json_column_type() helper in migrations
-// commerce_json_column_type('ticketing', 'jsonb') // For PostgreSQL
+// commerce_json_column_type('ticketing', 'json') // Override for PostgreSQL jsonb
 ```
 - Set `TICKETING_JSON_COLUMN_TYPE=json` to use SQLite-compatible JSON columns
 
@@ -253,3 +310,14 @@ When reporting issues, include:
 
 - [Configuration](03-configuration.md) — Review configuration options
 - [Usage](04-usage.md) — Review usage patterns
+
+## Order-item issuance deduplication
+
+`IssuePassesForOrderAction` counts previously issued passes through the JSON path `metadata->order_item_id`. That lookup is not indexed on every database driver.
+
+A dedicated indexed column is intentionally not added: the repository forbids data backfills, and existing completed passes would become invisible to the counter, allowing a retry to reissue passes that already exist. Keep the JSON lookup until a safe backfill can populate a dedicated column for historical rows.
+
+## Related docs
+
+- [Configuration](03-configuration.md)
+- [Usage](04-usage.md)

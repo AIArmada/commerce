@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-use AIArmada\Ticketing\Actions\TransferPassToHolderAction;
-use AIArmada\Ticketing\Models\Pass;
-use AIArmada\Ticketing\Models\PassHolder;
+use AIArmada\Ticketing\Features\Passes\Actions\TransferPassToHolderAction;
+use AIArmada\Ticketing\Features\Passes\Models\Pass;
+use AIArmada\Ticketing\Features\Passes\Models\PassHolder;
 
 it('preserves pass_no, qr_code, and barcode after transfer', function (): void {
-    $pass = Pass::factory()->create();
+    $pass = Pass::factory()->forHost(ticketingHost())->create();
     $originalPassNo = $pass->pass_no;
     $originalQr = $pass->qr_code;
     $originalBarcode = $pass->barcode;

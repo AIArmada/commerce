@@ -31,7 +31,7 @@ php artisan vendor:publish --provider="AIArmada\Events\EventsServiceProvider" --
 | `EVENTS_OWNER_INCLUDE_GLOBAL` | `false` | Include global records in owner-scoped queries |
 | `EVENTS_OWNER_AUTO_ASSIGN` | `true` | Auto-assign owner on creation |
 | `EVENTS_TIMEZONE` | `APP_TIMEZONE` | Default display/scheduling timezone |
-| `EVENTS_DEFAULT_CURRENCY` | `TICKETING_DEFAULT_CURRENCY` or `MYR` | Currency used when issuing passes without an explicit registration currency |
+| `EVENTS_DEFAULT_CURRENCY` | `TICKETING_CURRENCY`, `COMMERCE_CURRENCY`, or `MYR` | Currency used when issuing passes without an explicit registration currency |
 | `EVENTS_REGISTRATION_PREFIX` | `REG` | Prefix for auto-generated registration numbers |
 | `EVENTS_TABLE_EVENTS` | `{prefix}events` | Custom events table name |
 | `EVENTS_TABLE_OCCURRENCES` | `{prefix}event_occurrences` | Custom occurrences table name |

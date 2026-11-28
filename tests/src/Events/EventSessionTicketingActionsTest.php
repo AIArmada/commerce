@@ -20,8 +20,8 @@ use AIArmada\Events\Platform\EventTicketScope;
 use AIArmada\Inventory\Features\Stock\Actions\SaveInventoryLocation;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
 use AIArmada\Inventory\Features\Stock\Persistence\ReservationStockStore;
-use AIArmada\Ticketing\Data\TicketTypeData;
-use AIArmada\Ticketing\Models\TicketType;
+use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+use AIArmada\Ticketing\Features\TicketTypes\Queries\MapTicketTypeData;
 
 beforeEach(function (): void {
     config()->set('events.features.owner.enabled', false);
@@ -63,7 +63,7 @@ it('ensures ticket types for sessions', function (): void {
             'event_session_id' => $session->id,
         ])
         ->and($ticketType->code)->toBe($session->id)
-        ->and(TicketTypeData::fromTicketType($ticketType)->quota)->toBe($session->capacity);
+        ->and(app(MapTicketTypeData::class)->handle($ticketType)->quota)->toBe($session->capacity);
 });
 
 it('syncs session ticket quotas to the default inventory location', function (): void {
@@ -97,7 +97,7 @@ it('syncs session ticket quotas to the default inventory location', function ():
 
     expect($level->quantity_on_hand)->toBe(10)
         ->and($level->quantity_reserved)->toBe(0);
-    expect(TicketTypeData::fromTicketType($ticketType)->quota)->toBe(10);
+    expect(app(MapTicketTypeData::class)->handle($ticketType)->quota)->toBe(10);
 
     app(ReservationStockStore::class)->reserve($level->id, 4);
 
@@ -111,7 +111,7 @@ it('syncs session ticket quotas to the default inventory location', function ():
 
     expect($level->quantity_on_hand)->toBe(14)
         ->and($level->quantity_reserved)->toBe(4)
-        ->and(TicketTypeData::fromTicketType($ticketType)->quota)->toBe(14);
+        ->and(app(MapTicketTypeData::class)->handle($ticketType)->quota)->toBe(14);
 });
 
 it('adds session ticket types to the cart', function (): void {
