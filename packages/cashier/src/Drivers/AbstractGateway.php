@@ -71,7 +71,7 @@ abstract class AbstractGateway implements GatewayContract
      *
      * @var array<string, mixed>
      */
-    protected array $config;
+    protected array $config = [];
 
     /**
      * Create a new gateway instance.
@@ -278,20 +278,27 @@ abstract class AbstractGateway implements GatewayContract
      */
     protected function resolveBillableByGatewayId(string $gatewayId): ?BillableContract
     {
+        $gatewayId = mb_trim($gatewayId);
+
+        if ($gatewayId === '') {
+            return null;
+        }
+
         $model = $this->billableModel();
 
         /** @var Builder<Model> $query */
         $query = $model::query();
+        $owner = null;
+        $ownerScopeConfig = null;
+        $ownerMode = $this->cashierOwnerModeEnabled();
 
-        $ownerScopeConfig = $this->cashierOwnerScopeConfig();
+        if ($ownerMode) {
+            $ownerScopeConfig = $this->cashierOwnerScopeConfig();
 
-        if ($ownerScopeConfig === null) {
-            $modelOverride = $this->getConfig('model');
-
-            if (BillingOwnerScope::ownerModeEnabled(is_string($modelOverride) ? $modelOverride : null)) {
+            if ($ownerScopeConfig === null) {
                 return null;
             }
-        } else {
+
             $owner = BillingOwnerScope::resolveOwner($ownerScopeConfig);
 
             if ($owner === null && ! OwnerContext::isExplicitGlobal()) {
@@ -307,6 +314,10 @@ abstract class AbstractGateway implements GatewayContract
             return null;
         }
 
+        if ($ownerMode && ! BillingOwnerScope::billableMatchesOwner($billable, $owner, $ownerScopeConfig)) {
+            return null;
+        }
+
         return $billable;
     }
 
@@ -315,10 +326,7 @@ abstract class AbstractGateway implements GatewayContract
      */
     protected function cashierOwnerScopeConfig(): ?OwnerScopeConfig
     {
-        $model = $this->getConfig('model');
-        $model = is_string($model) ? $model : null;
-
-        return BillingOwnerScope::billableOwnerConfig($model);
+        return BillingOwnerScope::billableOwnerConfig($this->ownerModelOverride());
     }
 
     /**
@@ -327,6 +335,24 @@ abstract class AbstractGateway implements GatewayContract
     protected function cashierOwnerScopingEnabled(): bool
     {
         return $this->cashierOwnerScopeConfig() !== null;
+    }
+
+    /**
+     * Determine whether owner enforcement applies to this gateway.
+     */
+    protected function cashierOwnerModeEnabled(): bool
+    {
+        return BillingOwnerScope::ownerModeEnabled($this->ownerModelOverride());
+    }
+
+    /**
+     * The per-gateway billable model override, if configured.
+     */
+    protected function ownerModelOverride(): ?string
+    {
+        $model = $this->getConfig('model');
+
+        return is_string($model) && mb_trim($model) !== '' ? mb_trim($model) : null;
     }
 
     /**

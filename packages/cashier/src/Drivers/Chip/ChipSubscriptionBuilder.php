@@ -13,6 +13,7 @@ use AIArmada\Cashier\Support\PaymentOperationLimiter;
 use AIArmada\CashierChip\Billing\BillableModel;
 use AIArmada\CashierChip\Billing\SubscriptionBuilder;
 use Carbon\CarbonInterface;
+use Closure;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
@@ -225,9 +226,10 @@ class ChipSubscriptionBuilder implements SubscriptionBuilderContract
      */
     public function add(array $options = []): SubscriptionContract
     {
-        ActionGuard::assertBillableInScope($this->billable);
-
-        $subscription = $this->builder->add($options);
+        $subscription = $this->runCreation(
+            'create_subscription',
+            fn (): mixed => $this->builder->add($options),
+        );
 
         return new ChipSubscription($subscription);
     }
@@ -239,16 +241,26 @@ class ChipSubscriptionBuilder implements SubscriptionBuilderContract
      */
     public function create(?string $paymentMethod = null, array $options = []): SubscriptionContract
     {
-        ActionGuard::assertBillableInScope($this->billable);
-
-        $subscription = PaymentOperationLimiter::run(
-            $this->gateway(),
+        $subscription = $this->runCreation(
             'create_subscription',
-            $this->billable,
-            fn () => $this->builder->create($paymentMethod, $options),
+            fn (): mixed => $this->builder->create($paymentMethod, $options),
         );
 
         return new ChipSubscription($subscription);
+    }
+
+    private function runCreation(string $operation, Closure $callback): mixed
+    {
+        return PaymentOperationLimiter::run(
+            $this->gateway(),
+            $operation,
+            $this->billable,
+            function () use ($callback): mixed {
+                ActionGuard::assertBillableInScope($this->billable);
+
+                return $callback();
+            },
+        );
     }
 
     /**

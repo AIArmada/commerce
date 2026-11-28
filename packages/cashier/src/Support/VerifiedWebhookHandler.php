@@ -16,6 +16,7 @@ final class VerifiedWebhookHandler
      * @param  array<string, mixed>|HeaderBag  $headers
      * @param  callable(string, array<string, mixed>|HeaderBag): bool  $verify
      * @param  callable(array<string, mixed>): mixed  $handle
+     * @param  (callable(array<string, mixed>): void)|null  $guard
      */
     public static function handle(
         string $gateway,
@@ -23,6 +24,7 @@ final class VerifiedWebhookHandler
         array | HeaderBag $headers,
         callable $verify,
         callable $handle,
+        ?callable $guard = null,
     ): mixed {
         if (! $verify($rawPayload, $headers)) {
             throw WebhookVerificationException::invalidSignature($gateway);
@@ -32,15 +34,21 @@ final class VerifiedWebhookHandler
             $gateway,
             VerifiedWebhookPayload::decode($gateway, $rawPayload),
             $handle,
+            $guard,
         );
     }
 
     /**
      * @param  array<string, mixed>  $payload
      * @param  callable(array<string, mixed>): mixed  $handle
+     * @param  (callable(array<string, mixed>): void)|null  $guard
      */
-    public static function handleVerified(string $gateway, array $payload, callable $handle): mixed
+    public static function handleVerified(string $gateway, array $payload, callable $handle, ?callable $guard = null): mixed
     {
+        if ($guard !== null) {
+            $guard($payload);
+        }
+
         WebhookReceived::dispatch($gateway, $payload);
 
         $result = $handle($payload);

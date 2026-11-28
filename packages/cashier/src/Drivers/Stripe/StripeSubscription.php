@@ -7,7 +7,9 @@ namespace AIArmada\Cashier\Drivers\Stripe;
 use AIArmada\Cashier\Contracts\BillableContract;
 use AIArmada\Cashier\Contracts\SubscriptionContract;
 use AIArmada\Cashier\Contracts\SubscriptionItemContract;
+use AIArmada\Cashier\Support\ActionGuard;
 use Carbon\CarbonInterface;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
 use Laravel\Cashier\Subscription;
@@ -239,6 +241,7 @@ class StripeSubscription implements SubscriptionContract
      */
     public function cancel(): static
     {
+        $this->assertOwnerInScope();
         $this->subscription->cancel();
 
         return $this;
@@ -249,6 +252,7 @@ class StripeSubscription implements SubscriptionContract
      */
     public function cancelNow(): static
     {
+        $this->assertOwnerInScope();
         $this->subscription->cancelNow();
 
         return $this;
@@ -259,6 +263,7 @@ class StripeSubscription implements SubscriptionContract
      */
     public function cancelNowAndInvoice(): static
     {
+        $this->assertOwnerInScope();
         $this->subscription->cancelNowAndInvoice();
 
         return $this;
@@ -269,6 +274,7 @@ class StripeSubscription implements SubscriptionContract
      */
     public function resume(): static
     {
+        $this->assertOwnerInScope();
         $this->subscription->resume();
 
         return $this;
@@ -281,6 +287,7 @@ class StripeSubscription implements SubscriptionContract
      */
     public function swap(string | array $prices, array $options = []): static
     {
+        $this->assertOwnerInScope();
         $this->subscription->swap($prices, $options);
 
         return $this;
@@ -291,6 +298,7 @@ class StripeSubscription implements SubscriptionContract
      */
     public function updateQuantity(int $quantity, ?string $price = null): static
     {
+        $this->assertOwnerInScope();
         $this->subscription->updateQuantity($quantity, $price);
 
         return $this;
@@ -301,6 +309,7 @@ class StripeSubscription implements SubscriptionContract
      */
     public function incrementQuantity(int $count = 1, ?string $price = null): static
     {
+        $this->assertOwnerInScope();
         $this->subscription->incrementQuantity($count, $price);
 
         return $this;
@@ -311,9 +320,21 @@ class StripeSubscription implements SubscriptionContract
      */
     public function decrementQuantity(int $count = 1, ?string $price = null): static
     {
+        $this->assertOwnerInScope();
         $this->subscription->decrementQuantity($count, $price);
 
         return $this;
+    }
+
+    private function assertOwnerInScope(): void
+    {
+        $owner = $this->subscription->owner;
+
+        if (! $owner instanceof BillableContract) {
+            throw new AuthorizationException('Subscription has no owner to authorize.');
+        }
+
+        ActionGuard::assertBillableInScope($owner);
     }
 
     /**

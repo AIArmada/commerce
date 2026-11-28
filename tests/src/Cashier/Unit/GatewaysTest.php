@@ -60,7 +60,7 @@ describe('Gateways', function (): void {
 
             $this->app->instance(WebhookController::class, $controller);
 
-            $raw = '{"id":"evt_test"}';
+            $raw = '{"id":"evt_test","type":"charge.succeeded","data":{"object":{}}}';
 
             $gateway = Mockery::mock(StripeGateway::class)->makePartial();
             $gateway->shouldReceive('verifyWebhookSignature')->once()->with($raw, ['Stripe-Signature' => 't=1,v1=test'])->andReturnTrue();

@@ -52,9 +52,13 @@ their parent subscription. Direct renewal-attempt queries and writes therefore r
 owner context as the subscription. The package migrations add the owner columns and backfill
 legacy attempts from their parent subscriptions.
 
-Owner scoping is also enabled when `commerce-support.owner.enabled` is true, even if
-`features.owner.enabled` is off. Cashier CHIP uses the same effective decision for billable
-lookups and subscription reads, so the two switches cannot disagree.
+Owner scoping is controlled independently by `features.owner.enabled`. The application-wide
+`commerce-support.owner.enabled` switch does not widen native CHIP model, listener, or renewal
+queries: those surfaces keep using the native flag so the subscription tables, renewal attempts,
+and webhook listeners cannot disagree about whether owner columns apply. The unified
+`aiarmada/cashier` gateway layer applies its own owner decision when it resolves a linked CHIP
+billable, regardless of the native flag, so a Cashier-side owner boundary is still enforced for
+gateway lookups and refunds.
 
 Billable customer models (`User`, `Team`) usually carry no owner tuple, so customer lists
 cannot always use owner-column constraints. The built-in

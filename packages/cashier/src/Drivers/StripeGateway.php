@@ -22,11 +22,13 @@ use AIArmada\Cashier\Drivers\Stripe\StripePaymentMethod;
 use AIArmada\Cashier\Drivers\Stripe\StripeSubscription;
 use AIArmada\Cashier\Drivers\Stripe\StripeSubscriptionBuilder;
 use AIArmada\Cashier\Exceptions\GatewayRetrievalException;
+use AIArmada\Cashier\Exceptions\Webhook\WebhookVerificationException;
 use AIArmada\Cashier\Support\ActionGuard;
 use AIArmada\Cashier\Support\BillingOwnerScope;
 use AIArmada\Cashier\Support\PaymentOperationLimiter;
 use AIArmada\Cashier\Support\VerifiedWebhookHandler;
 use AIArmada\Cashier\Support\WebhookHeaders;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -246,6 +248,9 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
      */
     public function refund(string $paymentId, ?int $amount = null): mixed
     {
+        ActionGuard::nonEmptyString($paymentId, 'payment ID');
+        $paymentId = mb_trim($paymentId);
+
         if ($amount !== null && $amount <= 0) {
             throw new InvalidArgumentException('Refund amount must be a positive integer in minor units.');
         }
@@ -256,16 +261,29 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
             throw new InvalidArgumentException(sprintf('Refund amount must not exceed %d minor units.', $maximum));
         }
 
+        $ownerMode = $this->cashierOwnerModeEnabled();
+        $owner = null;
+
+        if ($ownerMode) {
+            $ownerScopeConfig = $this->cashierOwnerScopeConfig();
+
+            if ($ownerScopeConfig === null) {
+                throw new AuthorizationException('Payment is not accessible without a billable owner mapping.');
+            }
+
+            $owner = BillingOwnerScope::resolveOwner($ownerScopeConfig);
+
+            if ($owner === null && ! OwnerContext::isExplicitGlobal()) {
+                throw new AuthorizationException('Payment is not accessible without an owner context.');
+            }
+        }
+
         return PaymentOperationLimiter::run(
             $this->name(),
             'refund',
             'payment:' . $paymentId,
-            function () use ($paymentId, $amount): StripePayment {
-                if (BillingOwnerScope::ownerModeEnabled()) {
-                    if (! $this->cashierOwnerScopingEnabled()) {
-                        throw new AuthorizationException('Payment is not accessible without a billable owner mapping.');
-                    }
-
+            function () use ($paymentId, $amount, $ownerMode): StripePayment {
+                if ($ownerMode) {
                     $payment = $this->client()->paymentIntents->retrieve($paymentId);
 
                     if (! $this->stripeCustomerBelongsToCurrentOwner($payment->customer ?? null)) {
@@ -681,6 +699,9 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
             $headers,
             fn (string $rawPayload, array | HeaderBag $webhookHeaders): bool => $this->verifyWebhookSignature($rawPayload, $webhookHeaders),
             fn (array $verifiedPayload) => $this->dispatchVerifiedWebhook($payload, $headers),
+            function (array $verifiedPayload): void {
+                $this->assertWebhookEventAllowed($verifiedPayload);
+            },
         );
     }
 
@@ -695,7 +716,91 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
             $this->name(),
             $payload,
             fn (array $verifiedPayload) => $this->dispatchVerifiedWebhookPayload($verifiedPayload),
+            function (array $verifiedPayload): void {
+                $this->assertWebhookEventAllowed($verifiedPayload);
+            },
         );
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function assertWebhookEventAllowed(array $payload): void
+    {
+        $type = $this->parseWebhookEventType($payload);
+
+        if (! $this->cashierOwnerModeEnabled()) {
+            return;
+        }
+
+        $ownerScopeConfig = $this->cashierOwnerScopeConfig();
+
+        if ($ownerScopeConfig === null) {
+            throw new AuthorizationException('Stripe webhook event is not accessible without a billable owner mapping.');
+        }
+
+        $owner = BillingOwnerScope::resolveOwner($ownerScopeConfig);
+
+        if ($owner === null && ! OwnerContext::isExplicitGlobal()) {
+            throw new AuthorizationException('Stripe webhook event is not accessible without an owner context.');
+        }
+
+        $customerId = $this->webhookCustomerId($payload, $type);
+
+        if ($customerId === null) {
+            throw new AuthorizationException('Stripe webhook event is not bound to a customer.');
+        }
+
+        $billable = $this->resolveBillableByGatewayId($customerId);
+
+        if (! $billable instanceof BillableContract
+            || ! BillingOwnerScope::billableMatchesOwner($billable, $owner, $ownerScopeConfig)) {
+            throw new AuthorizationException('Stripe webhook event is not accessible in the current owner scope.');
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function parseWebhookEventType(array $payload): string
+    {
+        $type = $payload['type'] ?? null;
+
+        if (! is_string($type) || mb_trim($type) === '') {
+            throw WebhookVerificationException::invalidPayload($this->name());
+        }
+
+        return mb_trim($type);
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function webhookCustomerId(array $payload, string $type): ?string
+    {
+        $data = $payload['data'] ?? null;
+        $object = is_array($data) ? ($data['object'] ?? null) : null;
+
+        if (! is_array($object)) {
+            return null;
+        }
+
+        $customer = $object['customer'] ?? null;
+        $customerId = is_string($customer)
+            ? $customer
+            : (is_array($customer) ? ($customer['id'] ?? null) : null);
+
+        if (is_string($customerId) && mb_trim($customerId) !== '') {
+            return mb_trim($customerId);
+        }
+
+        if (! str_starts_with($type, 'customer.')) {
+            return null;
+        }
+
+        $objectId = $object['id'] ?? null;
+
+        return is_string($objectId) && mb_trim($objectId) !== '' ? mb_trim($objectId) : null;
     }
 
     /**

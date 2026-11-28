@@ -32,18 +32,30 @@ scoping additionally requires that model to expose an owner tuple (see below).
 
 ## Owner scoping
 
-Cashier resolves the effective owner mode from two sources:
+Cashier resolves the effective owner mode from three sources:
 
 1. `commerce-support.owner.enabled`, the application-wide owner switch.
-2. The billable model's own `ownerScopeConfig()`, including the default tuple supplied by
-   `HasOwner` when the model does not define a custom config.
+2. The configured billable model's own `ownerScopeConfig()`, including the default tuple supplied
+   by `HasOwner` when the model does not define a custom config.
+3. A per-gateway `cashier.gateways.<gateway>.model` override and that model's own
+   `ownerScopeConfig()`.
 
-Owner mode is enabled when either source is enabled. Custom `ownerTypeColumn` and
-`ownerIdColumn` values from the model config are preserved. When owner mode is enabled,
-Cashier requires a resolved owner or an explicit global context. Missing context fails closed
-for reads and throws for writes; `OwnerContext::withOwner(null, ...)` selects global-only
-records. When both sources are disabled, Cashier keeps single-tenant reads and writes
-functional without owner filtering.
+Owner mode is enabled when any source is enabled. A gateway model override can select a different
+billable model, but it cannot disable an owner boundary enforced by the configured billable model.
+Custom `ownerTypeColumn` and `ownerIdColumn` values from the model config are preserved, including
+for overrides that inherit the configured tuple columns. When owner mode is enabled, Cashier
+requires a resolved owner or an explicit global context. Missing context fails closed for reads
+and throws for writes; `OwnerContext::withOwner(null, ...)` selects global-only records.
+
+Ownership is proven from the persisted raw owner tuple, not from in-memory attributes or model key
+equality. Unsaved models, empty identifiers, half tuples, and billables without a usable tuple are
+rejected. The only owner-as-subject exception is a model that has no owner tuple at all and whose
+persisted class and key exactly match the resolved owner. When both sources are disabled, Cashier
+keeps single-tenant reads and writes functional without owner filtering.
+
+Gateway lookups and refunds use the same per-gateway decision. In owner mode, a gateway customer
+or linked CHIP billable must resolve to the configured owner (or to a global row in explicit global
+context); provider mutations are rejected before they are sent.
 
 ## Subscription plans and pricing
 
@@ -102,7 +114,9 @@ hosted portal (CHIP):
 ## Payment operations
 
 The `payment_operations.rate_limiting` section protects mutable gateway calls such as charges,
-refunds, and paid subscription creation on every gateway:
+refunds, and subscription creation on every gateway. Immediate `create()` and deferred `add()`
+subscription paths share the same `create_subscription` bucket per gateway and billable; CHIP
+subscription charges use their own `charge_subscription` bucket:
 
 | Key | Purpose |
 | --- | --- |

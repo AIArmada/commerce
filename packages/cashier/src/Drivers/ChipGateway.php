@@ -37,8 +37,10 @@ use AIArmada\Chip\Exceptions\ChipApiException;
 use AIArmada\Chip\Features\Collect\Models\Purchase;
 use AIArmada\Chip\Services\ChipCollectService;
 use AIArmada\Chip\Services\WebhookService;
+use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
@@ -93,21 +95,63 @@ class ChipGateway extends AbstractGateway
 
     protected function resolveBillableByGatewayId(string $gatewayId): ?BillableContract
     {
-        $billable = CashierChip::findBillable($gatewayId);
+        $gatewayId = mb_trim($gatewayId);
 
-        if (! $billable instanceof BillableContract) {
+        if ($gatewayId === '') {
             return null;
         }
 
-        // Cashier-side owner scoping is the single source of truth: the
-        // cashier-chip directory lookup above follows its own flag, so the
-        // resolved billable is validated against the current owner here.
-        if ($this->cashierOwnerScopingEnabled()) {
-            $owner = BillingOwnerScope::resolveOwner($this->cashierOwnerScopeConfig());
+        if (! $this->cashierOwnerModeEnabled()) {
+            $billable = CashierChip::findBillable($gatewayId);
 
-            if (! BillingOwnerScope::billableMatchesOwner($billable, $owner)) {
+            return $billable instanceof BillableContract ? $billable : null;
+        }
+
+        $ownerScopeConfig = $this->cashierOwnerScopeConfig();
+
+        if ($ownerScopeConfig === null) {
+            return null;
+        }
+
+        $owner = BillingOwnerScope::resolveOwner($ownerScopeConfig);
+
+        if ($owner === null && ! OwnerContext::isExplicitGlobal()) {
+            return null;
+        }
+
+        $ownerReference = $owner === null ? null : EloquentRecordReference::fromModel($owner);
+        $link = CashierChip::chipCustomerDirectory()->findByChipCustomerId($gatewayId, $ownerReference);
+
+        if ($link === null) {
+            return null;
+        }
+
+        if ($owner === null) {
+            if ($link->owner !== null) {
                 return null;
             }
+        } elseif ($link->owner === null || ! $link->owner->equals($ownerReference)) {
+            return null;
+        }
+
+        try {
+            $billable = EloquentRecordReference::resolve($link->subject);
+        } catch (InvalidArgumentException | ModelNotFoundException) {
+            return null;
+        }
+
+        if (! $billable instanceof BillableContract || ! $billable->exists) {
+            return null;
+        }
+
+        $expectedModel = $this->billableModel();
+
+        if (! $billable instanceof $expectedModel) {
+            return null;
+        }
+
+        if (! BillingOwnerScope::billableMatchesOwner($billable, $owner, $ownerScopeConfig)) {
+            return null;
         }
 
         return $billable;
@@ -665,6 +709,23 @@ class ChipGateway extends AbstractGateway
         callable $callback,
         bool $fetchPurchase = false,
     ): mixed {
+        ActionGuard::nonEmptyString($purchaseId, 'purchase ID');
+        $purchaseId = mb_trim($purchaseId);
+
+        if ($this->cashierOwnerModeEnabled()) {
+            $ownerScopeConfig = $this->cashierOwnerScopeConfig();
+
+            if ($ownerScopeConfig === null) {
+                throw new AuthorizationException('Purchase is not accessible without a billable owner mapping.');
+            }
+
+            $owner = BillingOwnerScope::resolveOwner($ownerScopeConfig);
+
+            if ($owner === null && ! OwnerContext::isExplicitGlobal()) {
+                throw new AuthorizationException('Purchase is not accessible without an owner context.');
+            }
+        }
+
         return PaymentOperationLimiter::run(
             $this->name(),
             $operation,
@@ -691,7 +752,7 @@ class ChipGateway extends AbstractGateway
 
     private function purchaseOwnerVerificationRequired(): bool
     {
-        return $this->cashierOwnerScopingEnabled() || BillingOwnerScope::ownerModeEnabled();
+        return $this->cashierOwnerModeEnabled();
     }
 
     private function assertLocalPurchaseAccessible(string $purchaseId): void

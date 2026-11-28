@@ -186,8 +186,7 @@ final class Cashier
 
     private static function ownerScopingEnabled(): bool
     {
-        return (bool) config('cashier-chip.features.owner.enabled', false)
-            || (bool) config('commerce-support.owner.enabled', false);
+        return (bool) config('cashier-chip.features.owner.enabled', false);
     }
 
     /**

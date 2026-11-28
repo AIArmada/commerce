@@ -17,6 +17,11 @@ use RuntimeException;
 
 final class BillingOwnerScope
 {
+    public static function configuredBillableModel(): ?string
+    {
+        return self::billableModel();
+    }
+
     public static function billableModel(?string $override = null): ?string
     {
         foreach ([$override, config('cashier.models.billable')] as $candidate) {
@@ -92,7 +97,40 @@ final class BillingOwnerScope
     {
         $model = self::billableModel($override);
 
-        return $model === null ? null : self::effectiveOwnerConfig($model);
+        if ($model === null) {
+            return null;
+        }
+
+        $globalEnabled = (bool) config('commerce-support.owner.enabled', false);
+        $overrideModel = self::normalizeModelClass($override);
+        $native = $overrideModel === null ? self::modelOwnerConfig($model) : self::modelOwnerConfig($overrideModel);
+        $configuredModel = self::configuredBillableModel();
+        $configuredNative = $configuredModel === null ? null : self::modelOwnerConfig($configuredModel);
+
+        $enforcedNative = match (true) {
+            $native?->enabled === true => $native,
+            $configuredNative?->enabled === true => $configuredNative,
+            default => null,
+        };
+
+        if (! $globalEnabled && $enforcedNative === null) {
+            return null;
+        }
+
+        $base = $enforcedNative ?? $native ?? $configuredNative;
+
+        if ($base === null) {
+            return null;
+        }
+
+        return new OwnerScopeConfig(
+            enabled: true,
+            includeGlobal: $base->includeGlobal,
+            owner: $base->owner,
+            ownerTypeColumn: $base->ownerTypeColumn,
+            ownerIdColumn: $base->ownerIdColumn,
+            autoAssignOnCreate: $base->autoAssignOnCreate,
+        );
     }
 
     public static function ownerModeEnabled(?string $override = null): bool
@@ -101,13 +139,15 @@ final class BillingOwnerScope
             return true;
         }
 
-        $model = self::billableModel($override);
+        $overrideModel = self::normalizeModelClass($override);
 
-        if ($model === null) {
-            return false;
+        if ($overrideModel !== null && self::modelOwnerConfig($overrideModel)?->enabled === true) {
+            return true;
         }
 
-        return self::modelOwnerConfig($model)?->enabled === true;
+        $configured = self::configuredBillableModel();
+
+        return $configured !== null && self::modelOwnerConfig($configured)?->enabled === true;
     }
 
     public static function resolveOwner(?OwnerScopeConfig $config = null): ?Model
@@ -142,31 +182,54 @@ final class BillingOwnerScope
         $owner = self::resolveOwner($config);
 
         if ($owner !== null) {
-            if (self::billableMatchesOwner($billable, $owner)) {
+            if (self::billableMatchesOwner($billable, $owner, $config)) {
                 return;
             }
 
             throw new AuthorizationException('Cross-owner billing mutation blocked for ' . $billable::class . '.');
         }
 
-        if (OwnerContext::isExplicitGlobal() && self::billableMatchesOwner($billable, null)) {
+        if (OwnerContext::isExplicitGlobal() && self::billableMatchesOwner($billable, null, $config)) {
             return;
         }
 
         throw new AuthorizationException('Owner context is required for owner-scoped billing mutations.');
     }
 
-    public static function billableMatchesOwner(Model $billable, ?Model $owner): bool
+    public static function billableMatchesOwner(Model $billable, ?Model $owner, ?OwnerScopeConfig $config = null): bool
     {
+        if (! self::hasPersistedIdentity($billable)) {
+            return false;
+        }
+
+        $config ??= self::identityConfigFor($billable);
+
         if ($owner === null) {
-            return self::hasExplicitGlobalOwnerTuple($billable);
+            return $config !== null && self::hasExplicitGlobalOwnerTuple($billable, $config);
         }
 
-        if (method_exists($billable, 'belongsToOwner') && $billable->belongsToOwner($owner)) {
-            return true;
+        if (! self::hasPersistedIdentity($owner)) {
+            return false;
         }
 
-        return self::sameSubject($billable, $owner);
+        if ($config === null) {
+            return self::isPersistedSubjectIdentity($billable, $owner);
+        }
+
+        $tuple = self::persistedOwnerTuple($billable, $config);
+
+        if ($tuple === null) {
+            return false;
+        }
+
+        [$ownerType, $ownerId] = $tuple;
+
+        if (! self::isIdentifier($ownerType) || ! self::isIdentifier($ownerId)) {
+            return false;
+        }
+
+        return (string) $ownerType === $owner->getMorphClass()
+            && (string) $ownerId === (string) $owner->getKey();
     }
 
     public static function constrainQuery(
@@ -203,23 +266,81 @@ final class BillingOwnerScope
         return $model;
     }
 
-    private static function sameSubject(Model $billable, Model $owner): bool
+    private static function identityConfigFor(Model $billable): ?OwnerScopeConfig
     {
-        return $billable instanceof $owner
-            && (string) $billable->getKey() === (string) $owner->getKey();
+        $native = self::modelOwnerConfig($billable::class);
+
+        if ($native !== null) {
+            return $native;
+        }
+
+        $configured = self::configuredBillableModel();
+
+        if ($configured === null || self::modelOwnerConfig($configured) === null) {
+            return null;
+        }
+
+        return self::billableOwnerConfig();
     }
 
-    private static function hasExplicitGlobalOwnerTuple(Model $billable): bool
+    private static function hasPersistedIdentity(Model $model): bool
     {
-        $config = self::modelOwnerConfig($billable::class);
-
-        if ($config === null) {
+        if (! $model->exists) {
             return false;
         }
 
+        return self::isIdentifier($model->getKey());
+    }
+
+    private static function isIdentifier(mixed $value): bool
+    {
+        return is_scalar($value) && mb_trim((string) $value) !== '';
+    }
+
+    private static function isPersistedSubjectIdentity(Model $billable, Model $owner): bool
+    {
+        return $billable::class === $owner::class
+            && self::hasPersistedIdentity($billable)
+            && self::hasPersistedIdentity($owner)
+            && (string) $billable->getKey() === (string) $owner->getKey();
+    }
+
+    /**
+     * @return array{0: mixed, 1: mixed}|null
+     */
+    private static function persistedOwnerTuple(Model $billable, OwnerScopeConfig $config): ?array
+    {
+        if (! self::hasPersistedIdentity($billable)) {
+            return null;
+        }
+
+        $typeColumn = $config->ownerTypeColumn;
+        $idColumn = $config->ownerIdColumn;
         $attributes = $billable->getAttributes();
 
-        return ($attributes[$config->ownerTypeColumn] ?? null) === null
-            && ($attributes[$config->ownerIdColumn] ?? null) === null;
+        if (! array_key_exists($typeColumn, $attributes) || ! array_key_exists($idColumn, $attributes)) {
+            $fresh = $billable->newQueryWithoutScopes()
+                ->whereKey($billable->getKey())
+                ->first([$billable->getKeyName(), $typeColumn, $idColumn]);
+
+            if (! $fresh instanceof Model) {
+                return null;
+            }
+
+            $attributes = $fresh->getAttributes();
+        }
+
+        if (! array_key_exists($typeColumn, $attributes) || ! array_key_exists($idColumn, $attributes)) {
+            return null;
+        }
+
+        return [$attributes[$typeColumn], $attributes[$idColumn]];
+    }
+
+    private static function hasExplicitGlobalOwnerTuple(Model $billable, OwnerScopeConfig $config): bool
+    {
+        $tuple = self::persistedOwnerTuple($billable, $config);
+
+        return $tuple !== null && $tuple[0] === null && $tuple[1] === null;
     }
 }

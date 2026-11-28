@@ -2,10 +2,13 @@
 
 declare(strict_types=1);
 
+use AIArmada\Cashier\Contracts\BillableContract;
+use AIArmada\Cashier\Drivers\Chip\ChipSubscriptionBuilder;
 use AIArmada\Cashier\Drivers\Stripe\StripeSubscriptionBuilder;
 use AIArmada\Cashier\Drivers\StripeGateway;
 use AIArmada\Cashier\Exceptions\PaymentOperationRateLimitedException;
 use AIArmada\Cashier\Support\PaymentOperationLimiter;
+use AIArmada\CashierChip\Billing\SubscriptionBuilder;
 use AIArmada\Commerce\Tests\Cashier\CashierTestCase;
 use AIArmada\Commerce\Tests\Cashier\Fixtures\OwnerScopedBillableUser;
 use Illuminate\Support\Facades\RateLimiter;
@@ -62,5 +65,35 @@ it('rate limits paid stripe subscription creation before calling stripe', functi
     RateLimiter::hit(PaymentOperationLimiter::key('stripe', 'create_subscription', $user), 60);
 
     expect(fn () => (new StripeSubscriptionBuilder($user, 'default'))->create('pm_card_visa'))
+        ->toThrow(PaymentOperationRateLimitedException::class);
+});
+
+final class RateLimitedChipSubscriptionBuilder extends ChipSubscriptionBuilder
+{
+    public function __construct(BillableContract $billable)
+    {
+        $this->billable = $billable;
+        $this->type = 'default';
+        $this->builder = Mockery::mock(SubscriptionBuilder::class);
+    }
+}
+
+it('rate limits stripe subscription adds with the same bucket as create', function (): void {
+    $user = new OwnerScopedBillableUser;
+    $user->forceFill(['id' => 'billable-' . bin2hex(random_bytes(8))]);
+
+    RateLimiter::hit(PaymentOperationLimiter::key('stripe', 'create_subscription', $user), 60);
+
+    expect(fn () => (new StripeSubscriptionBuilder($user, 'default'))->add())
+        ->toThrow(PaymentOperationRateLimitedException::class);
+});
+
+it('rate limits chip subscription adds with the same bucket as create', function (): void {
+    $user = new OwnerScopedBillableUser;
+    $user->forceFill(['id' => 'billable-' . bin2hex(random_bytes(8))]);
+
+    RateLimiter::hit(PaymentOperationLimiter::key('chip', 'create_subscription', $user), 60);
+
+    expect(fn () => (new RateLimitedChipSubscriptionBuilder($user))->add())
         ->toThrow(PaymentOperationRateLimitedException::class);
 });

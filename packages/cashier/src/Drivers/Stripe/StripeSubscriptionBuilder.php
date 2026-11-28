@@ -12,6 +12,7 @@ use AIArmada\Cashier\Support\ActionGuard;
 use AIArmada\Cashier\Support\PaymentOperationLimiter;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Closure;
 use DateTimeInterface;
 use Laravel\Cashier\SubscriptionBuilder;
 
@@ -250,9 +251,10 @@ class StripeSubscriptionBuilder implements SubscriptionBuilderContract
      */
     public function add(array $options = []): SubscriptionContract
     {
-        ActionGuard::assertBillableInScope($this->billable);
-
-        $subscription = $this->builder->add($options);
+        $subscription = $this->runCreation(
+            'create_subscription',
+            fn (): mixed => $this->builder->add($options),
+        );
 
         return new StripeSubscription($subscription);
     }
@@ -264,16 +266,26 @@ class StripeSubscriptionBuilder implements SubscriptionBuilderContract
      */
     public function create(?string $paymentMethod = null, array $options = []): SubscriptionContract
     {
-        ActionGuard::assertBillableInScope($this->billable);
-
-        $subscription = PaymentOperationLimiter::run(
-            $this->gateway(),
+        $subscription = $this->runCreation(
             'create_subscription',
-            $this->billable,
-            fn () => $this->builder->create($paymentMethod, $options),
+            fn (): mixed => $this->builder->create($paymentMethod, $options),
         );
 
         return new StripeSubscription($subscription);
+    }
+
+    private function runCreation(string $operation, Closure $callback): mixed
+    {
+        return PaymentOperationLimiter::run(
+            $this->gateway(),
+            $operation,
+            $this->billable,
+            function () use ($callback): mixed {
+                ActionGuard::assertBillableInScope($this->billable);
+
+                return $callback();
+            },
+        );
     }
 
     /**

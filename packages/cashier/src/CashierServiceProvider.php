@@ -17,7 +17,6 @@ use AIArmada\Cashier\Support\GatewayDetector;
 use AIArmada\Cashier\Support\OwnerScopedQuery;
 use AIArmada\CommerceSupport\Support\ConditionalMigrationLoader;
 use Laravel\Octane\Events\RequestReceived;
-use RuntimeException;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
 
@@ -73,10 +72,6 @@ final class CashierServiceProvider extends PackageServiceProvider
             $billableModel = BillingOwnerScope::billableModel();
 
             if ($billableModel === null) {
-                if (BillingOwnerScope::ownerModeEnabled()) {
-                    throw new RuntimeException('Cashier requires a configured billable Eloquent model when owner mode is enabled.');
-                }
-
                 Cashier::rememberOctaneDefaults();
 
                 return;

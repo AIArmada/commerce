@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Laravel\Cashier\Subscription;
 use ReflectionMethod;
 use Throwable;
 
@@ -23,113 +24,125 @@ final class OwnerScopedQuery
      */
     private const BILLABLE_RELATION_METHODS = ['billable', 'user', 'customer', 'owner'];
 
+    /**
+     * @var list<string>
+     */
+    private const BILLABLE_MORPH_METHODS = ['billable', 'user', 'customer'];
+
     public static function apply(Builder $query, ?Model $owner = null, ?bool $includeGlobal = null): Builder
     {
-        $billableConfig = BillingOwnerScope::billableOwnerConfig();
-        $targetConfig = BillingOwnerScope::effectiveOwnerConfig($query->getModel()::class);
-        $targetNativeConfig = BillingOwnerScope::modelOwnerConfig($query->getModel()::class);
+        $target = $query->getModel();
+        $billableModel = BillingOwnerScope::billableModel();
+        $billableConfig = $billableModel === null ? null : BillingOwnerScope::billableOwnerConfig();
+        $targetNative = BillingOwnerScope::modelOwnerConfig($target::class);
+        $targetEffective = BillingOwnerScope::effectiveOwnerConfig($target::class);
+        $targetIsBillable = $billableModel !== null && is_a($target::class, $billableModel, true);
 
-        if ($billableConfig === null && $targetConfig === null) {
+        if ($billableConfig === null && $targetEffective === null) {
             return (bool) config('commerce-support.owner.enabled', false)
                 ? self::empty($query)
                 : $query;
         }
 
         $owner ??= BillingOwnerScope::resolveOwner(
-            $targetNativeConfig?->enabled === true
-                ? $targetConfig
-                : ($billableConfig ?? $targetConfig),
+            $targetNative?->enabled === true
+                ? $targetEffective
+                : ($billableConfig ?? $targetEffective),
         );
 
         if ($owner === null && ! OwnerContext::isExplicitGlobal()) {
             return self::empty($query);
         }
 
-        $includeGlobal ??= $targetNativeConfig?->enabled === true
-            ? ($targetConfig?->includeGlobal ?? false)
-            : ($billableConfig?->includeGlobal ?? $targetConfig?->includeGlobal ?? false);
+        $includeGlobal ??= $targetNative?->enabled === true
+            ? ($targetEffective?->includeGlobal ?? false)
+            : ($billableConfig?->includeGlobal ?? $targetEffective?->includeGlobal ?? false);
 
         if ($owner === null) {
             $includeGlobal = false;
         }
 
-        if ($targetNativeConfig?->enabled === true) {
-            return self::applyOwnerTuple($query, $targetNativeConfig, $owner, $includeGlobal);
-        }
+        $relationApplied = false;
 
-        $relationScoped = self::applyBillableRelation($query, $owner, $includeGlobal);
+        if ($billableConfig !== null && ! $targetIsBillable) {
+            $relation = self::billableRelation($target, $billableModel);
 
-        if ($relationScoped !== null) {
-            return $relationScoped;
-        }
-
-        if ($targetConfig !== null) {
-            return self::applyOwnerTuple($query, $targetConfig, $owner, $includeGlobal);
-        }
-
-        return $billableConfig === null ? $query : self::empty($query);
-    }
-
-    private static function applyBillableRelation(Builder $query, ?Model $owner, bool $includeGlobal): ?Builder
-    {
-        $billableModel = BillingOwnerScope::billableModel();
-
-        if ($billableModel === null) {
-            return null;
-        }
-
-        $relation = self::billableRelation($query->getModel());
-
-        if ($relation === null) {
-            return null;
-        }
-
-        if ($relation instanceof MorphTo) {
-            $config = BillingOwnerScope::effectiveOwnerConfig($billableModel);
-
-            if ($config === null) {
-                return null;
+            if ($relation !== null) {
+                $query = self::applyBillableRelation($query, $relation['relation'], $relation['config'], $owner, $includeGlobal);
+                $relationApplied = true;
+            } elseif ($targetNative?->enabled === true || self::hasBillableRelationCandidate($target)) {
+                return self::empty($query);
             }
+        }
 
-            $related = new $billableModel;
-            $query->where($relation->getMorphType(), $related->getMorphClass())
-                ->whereIn($relation->getForeignKeyName(), self::ownerScopedKeys($related, $config, $owner, $includeGlobal));
+        if ($targetNative?->enabled === true) {
+            return self::applyOwnerTuple($query, $targetNative, $owner, $includeGlobal);
+        }
 
+        if ($relationApplied) {
             return $query;
         }
 
-        $related = $relation->getRelated();
-        $config = self::relationOwnerConfig($related, $billableModel);
-
-        if ($config === null) {
-            return null;
+        if ($targetEffective !== null) {
+            return self::applyOwnerTuple($query, $targetEffective, $owner, $includeGlobal);
         }
 
-        $query->whereIn(
-            $relation->getForeignKeyName(),
-            self::ownerScopedKeys($related, $config, $owner, $includeGlobal),
-        );
-
-        return $query;
+        return self::empty($query);
     }
 
-    private static function billableRelation(Model $model): ?BelongsTo
+    private static function applyBillableRelation(
+        Builder $query,
+        BelongsTo $relation,
+        OwnerScopeConfig $config,
+        ?Model $owner,
+        bool $includeGlobal,
+    ): Builder {
+        $foreignKey = $query->qualifyColumn($relation->getForeignKeyName());
+
+        if ($relation instanceof MorphTo) {
+            $billableModel = BillingOwnerScope::billableModel();
+
+            if ($billableModel === null) {
+                return self::empty($query);
+            }
+
+            $related = new $billableModel;
+            $morphType = $query->qualifyColumn($relation->getMorphType());
+
+            return $query
+                ->where($morphType, $related->getMorphClass())
+                ->whereIn(
+                    $foreignKey,
+                    self::ownerScopedKeys($related, $config, $owner, $includeGlobal, $relation->getOwnerKeyName()),
+                );
+        }
+
+        return $query->whereIn(
+            $foreignKey,
+            self::ownerScopedKeys($relation->getRelated(), $config, $owner, $includeGlobal, $relation->getOwnerKeyName()),
+        );
+    }
+
+    /**
+     * @return array{relation: BelongsTo, config: OwnerScopeConfig}|null
+     */
+    private static function billableRelation(Model $target, string $billableModel): ?array
     {
-        $targetConfig = BillingOwnerScope::modelOwnerConfig($model::class);
+        $targetNative = BillingOwnerScope::modelOwnerConfig($target::class);
 
         foreach (self::BILLABLE_RELATION_METHODS as $method) {
-            if (! method_exists($model, $method)) {
+            if (! method_exists($target, $method)) {
                 continue;
             }
 
-            $reflection = new ReflectionMethod($model, $method);
+            $reflection = new ReflectionMethod($target, $method);
 
             if (! $reflection->isPublic() || $reflection->getNumberOfRequiredParameters() > 0) {
                 continue;
             }
 
             try {
-                $relation = $model->{$method}();
+                $relation = $target->{$method}();
             } catch (Throwable) {
                 continue;
             }
@@ -139,26 +152,111 @@ final class OwnerScopedQuery
             }
 
             if ($relation instanceof MorphTo) {
-                if ($targetConfig !== null && $relation->getMorphType() === $targetConfig->ownerTypeColumn) {
+                if ($targetNative !== null && $relation->getMorphType() === $targetNative->ownerTypeColumn) {
                     continue;
                 }
 
-                if (! in_array($method, ['billable', 'user', 'customer'], true)) {
+                if (! in_array($method, self::BILLABLE_MORPH_METHODS, true)) {
                     continue;
                 }
 
-                return $relation;
+                $config = BillingOwnerScope::effectiveOwnerConfig($billableModel);
+
+                if ($config === null) {
+                    continue;
+                }
+
+                return ['relation' => $relation, 'config' => $config];
             }
 
-            if (self::relationMatchesBillable($relation->getRelated())) {
-                return $relation;
+            $related = $relation->getRelated();
+
+            if (! self::relationMatchesBillable($target, $relation, $related, $billableModel)) {
+                continue;
             }
+
+            $config = BillingOwnerScope::effectiveOwnerConfig($related::class)
+                ?? BillingOwnerScope::effectiveOwnerConfig($billableModel);
+
+            if ($config === null) {
+                continue;
+            }
+
+            return ['relation' => $relation, 'config' => $config];
         }
 
         return null;
     }
 
-    private static function relationMatchesBillable(Model $related): bool
+    private static function relationMatchesBillable(
+        Model $target,
+        BelongsTo $relation,
+        Model $related,
+        string $billableModel,
+    ): bool {
+        if ($related instanceof $billableModel) {
+            return true;
+        }
+
+        if (! $target instanceof Subscription) {
+            return false;
+        }
+
+        $billable = new $billableModel;
+
+        return $related->getConnectionName() === $billable->getConnectionName()
+            && $related->getTable() === $billable->getTable()
+            && $relation->getForeignKeyName() === $related->getForeignKey();
+    }
+
+    private static function hasBillableRelationCandidate(Model $target): bool
+    {
+        $targetNative = BillingOwnerScope::modelOwnerConfig($target::class);
+
+        foreach (self::BILLABLE_RELATION_METHODS as $method) {
+            if (! method_exists($target, $method)) {
+                continue;
+            }
+
+            $reflection = new ReflectionMethod($target, $method);
+
+            if (! $reflection->isPublic() || $reflection->getNumberOfRequiredParameters() > 0) {
+                continue;
+            }
+
+            try {
+                $relation = $target->{$method}();
+            } catch (Throwable) {
+                continue;
+            }
+
+            if (! $relation instanceof BelongsTo) {
+                continue;
+            }
+
+            if ($relation instanceof MorphTo) {
+                if ($targetNative !== null && $relation->getMorphType() === $targetNative->ownerTypeColumn) {
+                    continue;
+                }
+
+                if (! in_array($method, self::BILLABLE_MORPH_METHODS, true)) {
+                    continue;
+                }
+
+                return true;
+            }
+
+            if ($method === 'owner' && ! self::relationUsesBillableTable($relation->getRelated())) {
+                continue;
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
+    private static function relationUsesBillableTable(Model $related): bool
     {
         $billableModel = BillingOwnerScope::billableModel();
 
@@ -166,37 +264,10 @@ final class OwnerScopedQuery
             return false;
         }
 
-        if ($related instanceof $billableModel || is_a($related::class, $billableModel, true)) {
-            return true;
-        }
-
         $billable = new $billableModel;
 
         return $related->getConnectionName() === $billable->getConnectionName()
             && $related->getTable() === $billable->getTable();
-    }
-
-    private static function relationOwnerConfig(Model $related, string $billableModel): ?OwnerScopeConfig
-    {
-        $config = BillingOwnerScope::effectiveOwnerConfig($related::class);
-
-        if ($config !== null) {
-            return $config;
-        }
-
-        $configuredConfig = BillingOwnerScope::effectiveOwnerConfig($billableModel);
-
-        if ($configuredConfig === null) {
-            return null;
-        }
-
-        $billable = new $billableModel;
-
-        if ($related->getConnectionName() !== $billable->getConnectionName() || $related->getTable() !== $billable->getTable()) {
-            return null;
-        }
-
-        return $configuredConfig;
     }
 
     /**
@@ -207,12 +278,13 @@ final class OwnerScopedQuery
         OwnerScopeConfig $config,
         ?Model $owner,
         bool $includeGlobal,
+        ?string $ownerKey = null,
     ): Builder {
         /** @var Builder<Model> $query */
         $query = $model->newQuery();
 
         return BillingOwnerScope::constrainQuery($query, $owner, $config, $includeGlobal)
-            ->select($model->getKeyName());
+            ->select($ownerKey ?? $model->getKeyName());
     }
 
     private static function applyOwnerTuple(

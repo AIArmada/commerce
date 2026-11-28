@@ -53,6 +53,19 @@ The replay action re-fetches the event over the authenticated Stripe API through
 provider event API, so CHIP replay is rejected by design; re-deliver the CHIP webhook from the CHIP
 dashboard instead.
 
+Replay is an explicit operator action: repeat processing is expected and Cashier does not keep a
+global deduplication store. Make downstream handlers idempotent with the provider event ID.
+Malformed signed or replayed payloads fail before `WebhookReceived` is dispatched, and replay
+requires a provider event ID, never a caller-supplied array.
+
+When cashier owner mode is enabled, Stripe events must carry a customer that resolves to a
+billable in the current owner scope (or to a global billable in explicit global context). Events
+without a Stripe customer, and events whose customer belongs to another owner, are rejected before
+any Cashier event is dispatched. Normal resource events use `data.object.customer`; `customer.*`
+events use `data.object.id`. Stripe's own `laravel/cashier` controller still owns the final
+provider event handling, so the usual Stripe event-delivery and 30-day event-retention limits
+apply; Cashier only adds the verified pre-dispatch boundary.
+
 ## Configuration
 
 ### Environment Variables
