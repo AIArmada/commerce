@@ -44,7 +44,6 @@ final readonly class PassIssuer implements PassIssuerInterface
             throw new IssuanceQuantityExceededException($maxQuantity, $context->quantity);
         }
 
-        $ticketType = $this->ticketTypes->issuanceData($context->ticketTypeId);
         $scope = Pass::ownerScopeConfig();
         $owner = null;
 
@@ -53,6 +52,17 @@ final readonly class PassIssuer implements PassIssuerInterface
             OwnerContext::assertResolvedOrExplicitGlobal($owner);
         }
 
+        $issue = fn (): array => (new Pass)->getConnection()->transaction(
+            fn (): array => $this->issueLocked($context, $owner),
+        );
+
+        return $scope->enabled ? OwnerContext::withOwner($owner, $issue) : $issue();
+    }
+
+    /** @return list<string> */
+    private function issueLocked(PassIssuanceContext $context, ?Model $owner): array
+    {
+        $ticketType = $this->ticketTypes->lockIssuanceData($context->ticketTypeId);
         $passNumbers = $this->generatePassNumbers($context->quantity);
         $passes = new Collection;
 
@@ -68,22 +78,16 @@ final readonly class PassIssuer implements PassIssuerInterface
             }
 
             try {
-                return (new Pass)->getConnection()->transaction(function () use ($context, $passes, $scope, $owner): array {
+                return (new Pass)->getConnection()->transaction(function () use ($context, $passes): array {
                     $this->assertHomogeneousBatch($passes);
 
                     /** @var Pass $firstPass */
                     $firstPass = $passes->first();
-                    $guard = fn () => TicketingOwnerGuard::assertRelations($firstPass, [
+                    TicketingOwnerGuard::assertRelations($firstPass, [
                         ['relation' => 'ticketType'],
                         ['relation' => 'ticketable', 'required' => true],
                         ['relation' => 'registration'],
                     ]);
-
-                    if ($scope->enabled) {
-                        OwnerContext::withOwner($owner, $guard);
-                    } else {
-                        $guard();
-                    }
 
                     $this->insertPasses($passes);
 

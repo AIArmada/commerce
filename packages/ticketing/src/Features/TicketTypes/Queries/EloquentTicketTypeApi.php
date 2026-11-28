@@ -12,9 +12,9 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 
 final readonly class EloquentTicketTypeApi implements TicketTypeApi
 {
-    public function issuanceData(string $ticketTypeId): TicketTypeIssuanceData
+    public function lockIssuanceData(string $ticketTypeId): TicketTypeIssuanceData
     {
-        return $this->describe(TicketType::query()->with('ticketable')->findOrFail($ticketTypeId));
+        return $this->describe(TicketType::query()->with('ticketable')->sharedLock()->findOrFail($ticketTypeId));
     }
 
     public function issuanceDataFor(string $ticketableType, string $ticketableId): ?TicketTypeIssuanceData

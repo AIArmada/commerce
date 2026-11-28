@@ -6,7 +6,7 @@ namespace AIArmada\Ticketing\Features\TicketTypes\Api;
 
 interface TicketTypeApi
 {
-    public function issuanceData(string $ticketTypeId): TicketTypeIssuanceData;
+    public function lockIssuanceData(string $ticketTypeId): TicketTypeIssuanceData;
 
     public function issuanceDataFor(string $ticketableType, string $ticketableId): ?TicketTypeIssuanceData;
 
