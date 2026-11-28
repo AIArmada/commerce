@@ -10,7 +10,7 @@ use AIArmada\Docs\Features\Approvals\Models\DocApproval;
 use AIArmada\Docs\Features\Delivery\Models\DocEmailTemplate;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\FilamentDocs\Pages\PendingApprovalsPage;
-use AIArmada\FilamentDocs\Rendering\DocsRichContentFileAttachmentProvider;
+use AIArmada\FilamentDocs\Drivers\DocsRichContentFileAttachmentProvider;
 use AIArmada\FilamentDocs\Resources\DocEmailTemplateResource;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Storage;

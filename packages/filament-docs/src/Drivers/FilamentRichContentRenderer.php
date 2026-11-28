@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\FilamentDocs\Rendering;
+namespace AIArmada\FilamentDocs\Drivers;
 
 use AIArmada\CommerceSupport\Support\PublicHttpUrlGuard;
 use AIArmada\Docs\Contracts\RichContentRendererInterface;

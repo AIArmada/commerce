@@ -11,7 +11,7 @@ use AIArmada\Docs\Data\ShareLinkData;
 use AIArmada\Docs\Features\Delivery\Models\DocShareLink;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\Support\DocRichContentStorage;
-use AIArmada\FilamentDocs\Rendering\FilamentRichContentRenderer;
+use AIArmada\FilamentDocs\Drivers\FilamentRichContentRenderer;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Spatie\LaravelPdf\Facades\Pdf;
