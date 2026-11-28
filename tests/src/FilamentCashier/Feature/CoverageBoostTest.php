@@ -2,12 +2,15 @@
 
 declare(strict_types=1);
 
+use AIArmada\Cashier\CashierServiceProvider;
+use AIArmada\Cashier\Policies\SubscriptionPolicy;
 use AIArmada\Cashier\Support\UnifiedInvoice;
 use AIArmada\Cashier\Support\UnifiedSubscription;
 use AIArmada\CashierChip\Billing\Cashier;
 use AIArmada\CashierChip\Enums\SubscriptionStatus;
 use AIArmada\CashierChip\Features\Subscriptions\Models\Subscription;
 use AIArmada\CashierChip\Features\Subscriptions\Models\SubscriptionItem;
+use AIArmada\Commerce\Tests\FilamentCashier\Fixtures\ChipBillableUser;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
@@ -25,8 +28,6 @@ use AIArmada\FilamentCashier\FilamentCashierServiceProvider;
 use AIArmada\FilamentCashier\Pages\BillingDashboard;
 use AIArmada\FilamentCashier\Pages\GatewayManagement;
 use AIArmada\FilamentCashier\Pages\GatewaySetup;
-use AIArmada\FilamentCashier\Policies\PaymentMethodPolicy;
-use AIArmada\FilamentCashier\Policies\SubscriptionPolicy;
 use AIArmada\FilamentCashier\Resources\UnifiedInvoiceResource;
 use AIArmada\FilamentCashier\Resources\UnifiedInvoiceResource\Pages\ListInvoices;
 use AIArmada\FilamentCashier\Resources\UnifiedSubscriptionResource;
@@ -148,6 +149,8 @@ function filamentCashier_callMethod(object $object, string $method, array $argum
 }
 
 it('covers the filament-cashier public surface', function (): void {
+    app()->register(CashierServiceProvider::class);
+
     config()->set('cashier-chip.features.owner.enabled', true);
     config()->set('cashier-chip.features.owner.auto_assign_on_create', true);
     config()->set('cashier-chip.features.owner.include_global', false);
@@ -227,10 +230,9 @@ it('covers the filament-cashier public surface', function (): void {
         });
     }
 
-    /** @var class-string<Model> $userModel */
-    $userModel = config('auth.providers.users.model');
+    $userModel = ChipBillableUser::class;
+    config()->set('cashier.models.billable', $userModel);
 
-    /** @var Model $dbUser */
     $dbUser = $userModel::query()->create([
         'name' => 'Test User',
         'email' => 'cashier-test@example.com',
@@ -486,12 +488,10 @@ it('covers the filament-cashier public surface', function (): void {
     expect($gatewayManagement->getTitle())->toBeString();
     expect($gatewayManagement->getGatewayHealth())->toBeInstanceOf(Collection::class);
     expect($gatewayManagement->testConnectionAction())->toBeInstanceOf(Action::class);
-    expect($gatewayManagement->setDefaultAction())->toBeInstanceOf(Action::class);
 
     $checkGatewayHealth = new ReflectionMethod(GatewayManagement::class, 'checkGatewayHealth');
     expect($checkGatewayHealth->invoke($gatewayManagement, 'unknown'))->toBeArray();
 
-    $paymentMethodPolicy = new PaymentMethodPolicy;
     $subscriptionPolicy = new SubscriptionPolicy;
 
     $user = new class extends Model
@@ -518,14 +518,6 @@ it('covers the filament-cashier public surface', function (): void {
     };
     $notOwned->forceFill(['user_id' => 999]);
 
-    expect($paymentMethodPolicy->viewAny($user))->toBeTrue();
-    expect($paymentMethodPolicy->view($user, $owned))->toBeTrue();
-    expect($paymentMethodPolicy->view($user, $notOwned))->toBeFalse();
-    expect($paymentMethodPolicy->create($user))->toBeTrue();
-    expect($paymentMethodPolicy->update($user, $owned))->toBeTrue();
-    expect($paymentMethodPolicy->delete($user, $owned))->toBeTrue();
-    expect($paymentMethodPolicy->setDefault($user, $owned))->toBeTrue();
-
     expect($subscriptionPolicy->viewAny($user))->toBeTrue();
     expect($subscriptionPolicy->view($user, $owned))->toBeTrue();
     expect($subscriptionPolicy->cancel($user, $owned))->toBeTrue();
@@ -551,7 +543,14 @@ it('covers the filament-cashier public surface', function (): void {
     ]);
     expect($listSubscriptions->getTabs())->toBeArray();
     expect($listSubscriptions->getTableRecordKey(['gateway' => 'stripe', 'id' => 'abc']))->toBeString();
-    expect($listSubscriptions->getTableRecords())->toBeInstanceOf(Collection::class);
+    filamentCashier_setProperty($listSubscriptions, 'activeTab', 'all');
+    $subscriptionRecords = (new ReflectionMethod($listSubscriptions, 'recordsForTable'))->invoke(
+        $listSubscriptions,
+        ['gateway' => ['value' => 'chip'], 'status' => ['value' => $unifiedChipSub->status->value]],
+        null,
+        [null, null],
+    );
+    expect($subscriptionRecords)->toBeArray()->toHaveCount(1);
 
     $listInvoices = app(ListInvoices::class);
     filamentCashier_setProperty($listInvoices, 'allInvoices', collect([$unifiedChipInvoice, $unifiedStripeInvoice]));
@@ -562,7 +561,13 @@ it('covers the filament-cashier public surface', function (): void {
     ]);
     expect($listInvoices->getTabs())->toBeArray();
     expect($listInvoices->getTableRecordKey(['id' => 'abc']))->toBeString();
-    expect($listInvoices->getTableRecords())->toBeInstanceOf(Collection::class);
+    $invoiceRecords = (new ReflectionMethod($listInvoices, 'recordsForTable'))->invoke(
+        $listInvoices,
+        ['gateway' => ['value' => 'chip'], 'status' => ['value' => $unifiedChipInvoice->status->value]],
+        null,
+        [null, null],
+    );
+    expect($invoiceRecords)->toBeArray()->toHaveCount(1);
 
     $viewSubscription = app(ViewSubscription::class);
     $viewSubscription->mount("chip-{$chipSubscriptionId}");

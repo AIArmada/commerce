@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace AIArmada\Cashier\Support;
 
 use AIArmada\Cashier\Contracts\SubscriptionContract;
+use AIArmada\Cashier\Facades\Cashier;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use BackedEnum;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -45,7 +47,7 @@ final readonly class UnifiedSubscription
             type: (string) ($attributes['type'] ?? 'default'),
             planId: (string) ($attributes['stripe_price'] ?? ($attributes['name'] ?? ($attributes['type'] ?? 'default'))),
             amount: self::getStripeAmount($subscription),
-            currency: mb_strtoupper((string) ($attributes['currency'] ?? config('cashier.gateways.stripe.currency', config('cashier.currency', 'MYR')))),
+            currency: self::normalizeCurrency((string) ($attributes['currency'] ?? config('cashier.gateways.stripe.currency', config('cashier.currency', 'MYR')))),
             quantity: (int) ($attributes['quantity'] ?? 1),
             status: self::normalizeStripeStatus($subscription),
             trialEndsAt: $trialEndsAt ? CarbonImmutable::parse($trialEndsAt) : null,
@@ -69,9 +71,9 @@ final readonly class UnifiedSubscription
             gateway: 'chip',
             userId: (string) ($attributes['billable_id'] ?? $attributes['user_id'] ?? ''),
             type: (string) ($attributes['type'] ?? 'default'),
-            planId: (string) ($attributes['plan_id'] ?? ($attributes['name'] ?? ($attributes['type'] ?? 'default'))),
+            planId: (string) ($attributes['plan_id'] ?? ($attributes['chip_price'] ?? ($attributes['name'] ?? ($attributes['type'] ?? 'default')))),
             amount: self::getChipAmount($subscription),
-            currency: 'MYR',
+            currency: self::normalizeCurrency((string) ($attributes['currency'] ?? config('cashier.gateways.chip.currency', config('cashier-chip.currency', config('cashier.currency', 'MYR'))))),
             quantity: (int) ($attributes['quantity'] ?? 1),
             status: self::normalizeChipStatus($subscription),
             trialEndsAt: $trialEndsAt ? CarbonImmutable::parse($trialEndsAt) : null,
@@ -97,6 +99,25 @@ final readonly class UnifiedSubscription
         };
     }
 
+    public function contract(): SubscriptionContract
+    {
+        return Cashier::gateway($this->gateway)->toSubscriptionContract($this->original);
+    }
+
+    public static function isActiveModel(string $gateway, Model $subscription): bool
+    {
+        return self::statusForModel($gateway, $subscription)->isActive();
+    }
+
+    public static function statusForModel(string $gateway, Model $subscription): SubscriptionStatus
+    {
+        return match ($gateway) {
+            'stripe' => self::normalizeStripeStatus($subscription),
+            'chip' => self::normalizeChipStatus($subscription),
+            default => throw new InvalidArgumentException("Unsupported subscription gateway [{$gateway}]."),
+        };
+    }
+
     public function formattedAmount(): string
     {
         return MoneyFormatter::formatMinor($this->amount, $this->currency);
@@ -107,14 +128,21 @@ final readonly class UnifiedSubscription
         $planLower = mb_strtolower($this->planId);
 
         if (str_contains($planLower, 'annual') || str_contains($planLower, 'yearly')) {
-            return __('filament-cashier::subscriptions.cycle.yearly');
+            return self::translatedCycle('yearly', 'Yearly');
         }
 
         if (str_contains($planLower, 'quarter')) {
-            return __('filament-cashier::subscriptions.cycle.quarterly');
+            return self::translatedCycle('quarterly', 'Quarterly');
         }
 
-        return __('filament-cashier::subscriptions.cycle.monthly');
+        return self::translatedCycle('monthly', 'Monthly');
+    }
+
+    private static function translatedCycle(string $key, string $fallback): string
+    {
+        $translation = __('cashier::subscriptions.cycle.' . $key);
+
+        return $translation === 'cashier::subscriptions.cycle.' . $key ? $fallback : $translation;
     }
 
     public function needsAttention(): bool
@@ -155,22 +183,31 @@ final readonly class UnifiedSubscription
         };
     }
 
+    private static function normalizeCurrency(string $currency): string
+    {
+        $currency = mb_strtoupper(mb_trim($currency));
+
+        return $currency !== '' ? $currency : 'MYR';
+    }
+
     private static function getStripeAmount(Model $subscription): int
     {
         if ($subscription->relationLoaded('items')) {
             $items = $subscription->getRelation('items');
 
-            if (is_iterable($items)) {
-                foreach ($items as $item) {
-                    if (is_object($item) && isset($item->stripe_price)) {
-                        return (int) (($item->quantity ?? 0) * ($item->unit_amount ?? 0));
-                    }
+            if (! is_iterable($items)) {
+                return 0;
+            }
 
-                    break;
+            $total = 0;
+
+            foreach ($items as $item) {
+                if (is_object($item) && isset($item->stripe_price)) {
+                    $total += (int) (($item->quantity ?? 0) * ($item->unit_amount ?? 0));
                 }
             }
 
-            return 0;
+            return $total;
         }
 
         if (! method_exists($subscription, 'items')) {
@@ -180,25 +217,7 @@ final readonly class UnifiedSubscription
         $items = $subscription->items();
 
         if ($items instanceof Relation) {
-            $item = $items->select(['quantity', 'unit_amount', 'stripe_price'])->first();
-
-            if (is_object($item) && isset($item->stripe_price)) {
-                return (int) (($item->quantity ?? 0) * ($item->unit_amount ?? 0));
-            }
-
-            return 0;
-        }
-
-        if (is_object($items) && method_exists($items, 'exists') && ! $items->exists()) {
-            return 0;
-        }
-
-        if (is_object($items) && method_exists($items, 'first')) {
-            $item = $items->first();
-
-            if (is_object($item) && isset($item->stripe_price)) {
-                return (int) (($item->quantity ?? 0) * ($item->unit_amount ?? 0));
-            }
+            return (int) $items->get()->sum(static fn (Model $item): int => (int) (($item->quantity ?? 0) * ($item->unit_amount ?? 0)));
         }
 
         return 0;
@@ -259,23 +278,16 @@ final readonly class UnifiedSubscription
             return SubscriptionStatus::OnGracePeriod;
         }
 
-        if (method_exists($subscription, 'onTrial') && $subscription->onTrial()) {
-            return SubscriptionStatus::OnTrial;
-        }
-
         if (method_exists($subscription, 'canceled') && $subscription->canceled()) {
             return SubscriptionStatus::Canceled;
         }
 
-        if (method_exists($subscription, 'pastDue') && $subscription->pastDue()) {
-            return SubscriptionStatus::PastDue;
+        if (method_exists($subscription, 'onTrial') && $subscription->onTrial()) {
+            return SubscriptionStatus::OnTrial;
         }
 
-        if (method_exists($subscription, 'active') && $subscription->active()) {
-            return SubscriptionStatus::Active;
-        }
-
-        $stripeStatus = $subscription->getAttributes()['stripe_status'] ?? 'active';
+        $stripeStatus = $subscription->getAttributes()['stripe_status'] ?? null;
+        $stripeStatus = is_string($stripeStatus) ? mb_strtolower(mb_trim($stripeStatus)) : null;
 
         return match ($stripeStatus) {
             'active' => SubscriptionStatus::Active,
@@ -284,8 +296,9 @@ final readonly class UnifiedSubscription
             'canceled' => SubscriptionStatus::Canceled,
             'incomplete' => SubscriptionStatus::Incomplete,
             'incomplete_expired' => SubscriptionStatus::Expired,
+            'unpaid' => SubscriptionStatus::Unpaid,
             'paused' => SubscriptionStatus::Paused,
-            default => SubscriptionStatus::Active,
+            default => SubscriptionStatus::Unknown,
         };
     }
 
@@ -295,19 +308,18 @@ final readonly class UnifiedSubscription
             return SubscriptionStatus::OnGracePeriod;
         }
 
-        if (method_exists($subscription, 'onTrial') && $subscription->onTrial()) {
-            return SubscriptionStatus::OnTrial;
-        }
-
         if (method_exists($subscription, 'canceled') && $subscription->canceled()) {
             return SubscriptionStatus::Canceled;
         }
 
-        if (method_exists($subscription, 'active') && $subscription->active()) {
-            return SubscriptionStatus::Active;
+        if (method_exists($subscription, 'onTrial') && $subscription->onTrial()) {
+            return SubscriptionStatus::OnTrial;
         }
 
-        $status = $subscription->getAttributes()['status'] ?? 'active';
+        $attributes = $subscription->getAttributes();
+        $status = $attributes['chip_status'] ?? $attributes['status'] ?? null;
+        $status = $status instanceof BackedEnum ? (string) $status->value : $status;
+        $status = is_string($status) ? mb_strtolower(mb_trim($status)) : null;
 
         return match ($status) {
             'active' => SubscriptionStatus::Active,
@@ -315,8 +327,10 @@ final readonly class UnifiedSubscription
             'past_due' => SubscriptionStatus::PastDue,
             'canceled', 'cancelled' => SubscriptionStatus::Canceled,
             'paused' => SubscriptionStatus::Paused,
-            'expired' => SubscriptionStatus::Expired,
-            default => SubscriptionStatus::Active,
+            'incomplete' => SubscriptionStatus::Incomplete,
+            'incomplete_expired', 'expired' => SubscriptionStatus::Expired,
+            'unpaid' => SubscriptionStatus::Unpaid,
+            default => SubscriptionStatus::Unknown,
         };
     }
 

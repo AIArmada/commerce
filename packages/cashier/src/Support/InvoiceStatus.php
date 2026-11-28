@@ -37,11 +37,18 @@ enum InvoiceStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::Paid => __('filament-cashier::invoices.status.paid'),
-            self::Open => __('filament-cashier::invoices.status.open'),
-            self::Draft => __('filament-cashier::invoices.status.draft'),
-            self::Void => __('filament-cashier::invoices.status.void'),
-            self::Uncollectible => __('filament-cashier::invoices.status.uncollectible'),
+            self::Paid => self::translated('paid', 'Paid'),
+            self::Open => self::translated('open', 'Open'),
+            self::Draft => self::translated('draft', 'Draft'),
+            self::Void => self::translated('void', 'Void'),
+            self::Uncollectible => self::translated('uncollectible', 'Uncollectible'),
         };
+    }
+
+    private static function translated(string $key, string $fallback): string
+    {
+        $translation = __('cashier::invoices.status.' . $key);
+
+        return $translation === 'cashier::invoices.status.' . $key ? $fallback : $translation;
     }
 }

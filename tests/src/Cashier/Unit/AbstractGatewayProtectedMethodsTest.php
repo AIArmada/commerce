@@ -11,13 +11,14 @@ use AIArmada\Cashier\Contracts\PaymentContract;
 use AIArmada\Cashier\Contracts\PaymentMethodContract;
 use AIArmada\Cashier\Contracts\SubscriptionBuilderContract;
 use AIArmada\Cashier\Contracts\SubscriptionContract;
-use AIArmada\Cashier\Gateways\AbstractGateway;
+use AIArmada\Cashier\Drivers\AbstractGateway;
 use AIArmada\Commerce\Tests\Cashier\CashierTestCase;
 use AIArmada\Commerce\Tests\Cashier\Fixtures\OwnerScopedBillableUser;
 use AIArmada\Commerce\Tests\Cashier\Fixtures\Tenant;
 use AIArmada\Commerce\Tests\Cashier\Fixtures\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Support\Collection;
+use Symfony\Component\HttpFoundation\HeaderBag;
 
 uses(CashierTestCase::class);
 
@@ -31,12 +32,12 @@ class TestableGateway extends AbstractGateway
         return 'testable';
     }
 
-    public function verifyWebhookSignature(string $payload, array $headers): bool
+    public function verifyWebhookSignature(string $payload, array | HeaderBag $headers): bool
     {
         return true;
     }
 
-    public function handleWebhook(array $payload, array $headers = [], ?string $rawPayload = null): mixed
+    public function handleWebhook(string $payload, array | HeaderBag $headers = []): mixed
     {
         return ['handled' => true];
     }
@@ -76,7 +77,7 @@ class TestableGateway extends AbstractGateway
         return null;
     }
 
-    public function subscriptions(BillableContract $billable): Collection
+    public function subscriptions(BillableContract $billable, ?int $limit = null): Collection
     {
         return collect();
     }
@@ -119,6 +120,11 @@ class TestableGateway extends AbstractGateway
     public function refund(string $paymentId, ?int $amount = null): mixed
     {
         return ['refunded' => true];
+    }
+
+    public function toSubscriptionContract(mixed $subscription): SubscriptionContract
+    {
+        throw new RuntimeException('Not implemented for tests.');
     }
 
     public function client(): mixed
@@ -206,9 +212,9 @@ describe('AbstractGateway Protected Methods', function (): void {
 
     describe('billableModel', function (): void {
         it('returns configured model from gateway config', function (): void {
-            $gateway = new TestableGateway(['model' => 'App\\Models\\Customer']);
+            $gateway = new TestableGateway(['model' => OwnerScopedBillableUser::class]);
 
-            expect($gateway->testBillableModel())->toBe('App\\Models\\Customer');
+            expect($gateway->testBillableModel())->toBe(OwnerScopedBillableUser::class);
         });
 
         it('returns global cashier config as fallback', function (): void {
@@ -257,6 +263,16 @@ describe('AbstractGateway Protected Methods', function (): void {
             $resolved = $gateway->findBillable('cus_123');
 
             expect($resolved)->toBeNull();
+        });
+
+        it('fails closed when owner mode is enabled without a billable owner tuple', function (): void {
+            config()->set('commerce-support.owner.enabled', true);
+
+            $gateway = new TestableGateway(['model' => User::class]);
+
+            $billable = $gateway->findBillable('cus_nonexistent');
+
+            expect($billable)->toBeNull();
         });
 
         it('resolves billable within the active owner context only', function (): void {
@@ -326,6 +342,7 @@ describe('AbstractGateway Protected Methods', function (): void {
         it('is an alias for retrieveInvoice', function (): void {
             $gateway = new TestableGateway([]);
             $billable = Mockery::mock(BillableContract::class);
+            $billable->shouldReceive('gatewayId')->with('testable')->andReturn('customer_xxx');
 
             $result = $gateway->findInvoice($billable, 'in_xxx');
 

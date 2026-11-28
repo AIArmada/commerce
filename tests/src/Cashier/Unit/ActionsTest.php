@@ -172,6 +172,10 @@ describe('Actions', function (): void {
     });
 
     describe('CancelSubscription', function (): void {
+        beforeEach(function (): void {
+            $this->subscriptionMock->shouldReceive('owner')->once()->andReturn($this->billable);
+        });
+
         it('cancels at period end and dispatches SubscriptionCanceled', function (): void {
             $this->subscriptionMock->shouldReceive('cancel')->once()->andReturn($this->subscriptionMock);
             $this->subscriptionMock->shouldNotReceive('cancelNow');
@@ -200,13 +204,13 @@ describe('Actions', function (): void {
     });
 
     describe('SyncWebhook', function (): void {
-        it('dispatches WebhookReceived without WebhookHandled when the gateway does not handle the payload', function (): void {
-            $payload = ['type' => 'payment_intent.succeeded', 'data' => []];
+        it('delegates the raw payload to the gateway exactly once', function (): void {
+            $raw = '{"type":"payment_intent.succeeded","data":[]}';
             $headers = ['Stripe-Signature' => 'test_sig'];
 
             $this->gatewayMock->shouldReceive('handleWebhook')
                 ->once()
-                ->with($payload, $headers)
+                ->with($raw, $headers)
                 ->andReturnNull();
 
             Cashier::shouldReceive('gateway')
@@ -214,20 +218,15 @@ describe('Actions', function (): void {
                 ->with('stripe')
                 ->andReturn($this->gatewayMock);
 
-            Event::fake();
-
-            SyncWebhook::run('stripe', $payload, $headers);
-
-            Event::assertDispatched(WebhookReceived::class, fn (WebhookReceived $event) => $event->gateway === 'stripe' && $event->payload === $payload);
-            Event::assertNotDispatched(WebhookHandled::class);
+            SyncWebhook::run('stripe', $raw, $headers);
         });
 
-        it('does not dispatch WebhookHandled for a skipped gateway webhook', function (): void {
-            $payload = ['event_type' => 'unknown.event', 'data' => []];
+        it('returns the gateway result without re-dispatching events', function (): void {
+            $raw = '{"event_type":"unknown.event","data":[]}';
 
             $this->gatewayMock->shouldReceive('handleWebhook')
                 ->once()
-                ->with($payload, [])
+                ->with($raw, [])
                 ->andReturn(WebhookResult::skipped('No handler registered.'));
 
             Cashier::shouldReceive('gateway')
@@ -237,9 +236,9 @@ describe('Actions', function (): void {
 
             Event::fake();
 
-            expect(SyncWebhook::run('chip', $payload))->toBeInstanceOf(WebhookResult::class);
+            expect(SyncWebhook::run('chip', $raw))->toBeInstanceOf(WebhookResult::class);
 
-            Event::assertDispatched(WebhookReceived::class);
+            Event::assertNotDispatched(WebhookReceived::class);
             Event::assertNotDispatched(WebhookHandled::class);
         });
     });

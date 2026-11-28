@@ -12,6 +12,7 @@ use AIArmada\FilamentCashier\CustomerPortal\Widgets\PaymentMethodsPreviewWidget;
 use AIArmada\FilamentCashier\CustomerPortal\Widgets\RecentInvoicesWidget;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\Locked;
 
 beforeEach(function (): void {
     app()->register(CashierServiceProvider::class);
@@ -71,6 +72,7 @@ it('handles customer portal payment method failures gracefully', function (): vo
     };
 
     $failingUser->forceFill(['id' => 999, 'name' => 'Failing', 'email' => 'failing@example.com', 'password' => bcrypt('secret')]);
+    $failingUser->exists = true;
 
     Auth::guard()->setUser($failingUser);
 
@@ -106,6 +108,7 @@ it('fails closed for non-owned payment method ids in customer portal mutations',
     };
 
     $user->forceFill(['id' => 1001, 'name' => 'Owned PM User', 'email' => 'owned-pm@example.com', 'password' => bcrypt('secret')]);
+    $user->exists = true;
 
     Auth::guard()->setUser($user);
 
@@ -115,4 +118,23 @@ it('fails closed for non-owned payment method ids in customer portal mutations',
 
     expect($user->setDefaultCalled)->toBeFalse()
         ->and($user->deleteCalled)->toBeFalse();
+});
+
+it('locks the invoice read limit and exposes a bounded load more control', function (): void {
+    $page = app(ViewInvoices::class);
+
+    expect($page->limit)->toBe(50);
+
+    $page->loadMoreInvoices(10_000);
+    expect($page->limit)->toBe(100);
+
+    $page->loadMoreInvoices(10_000);
+    $page->loadMoreInvoices(10_000);
+    $page->loadMoreInvoices(10_000);
+
+    expect($page->limit)->toBe(200);
+
+    $limit = new ReflectionProperty($page, 'limit');
+    expect($limit->getAttributes(Locked::class))->not->toBeEmpty()
+        ->and(__('filament-cashier::portal.invoices.load_more'))->not->toBe('filament-cashier::portal.invoices.load_more');
 });
