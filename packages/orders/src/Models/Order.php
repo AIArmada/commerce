@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Orders\Models;
 
-use AIArmada\Addressing\Contracts\AddressAttachmentWriter;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\AddressLifecycle\Traits\HasAddresses;
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
@@ -14,7 +13,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Traits\FormatsMoney;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
-use AIArmada\Orders\Contracts\OrderPaymentRetention;
+use AIArmada\Orders\Runtime\OrderDeletion;
 use AIArmada\Orders\Database\Factories\OrderFactory;
 use AIArmada\Orders\States\OrderStatus;
 use Carbon\CarbonImmutable;
@@ -314,24 +313,7 @@ class Order extends Model implements Auditable
         $this->allowUnsafeDelete = $force;
 
         try {
-            return $this->getConnection()->transaction(function (): ?bool {
-                if (! $this->exists) {
-                    return parent::delete();
-                }
-
-                $this->newQuery()->lockForUpdate()->findOrFail($this->getKey());
-                $this->refresh();
-
-                return app(OrderPaymentRetention::class)->deleteOrder(
-                    (string) $this->getKey(),
-                    $this->allowUnsafeDelete,
-                    function (): bool {
-                        app(AddressAttachmentWriter::class)->detachAll($this->getMorphClass(), (string) $this->getKey());
-
-                        return parent::delete() === true;
-                    },
-                );
-            });
+            return app(OrderDeletion::class)->execute($this, $force, parent::delete(...));
         } finally {
             $this->allowUnsafeDelete = $previous;
         }

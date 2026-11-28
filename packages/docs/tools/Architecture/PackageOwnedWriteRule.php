@@ -61,6 +61,11 @@ final class PackageOwnedWriteRule implements Rule
             return [];
         }
 
+        // Creating a callable does not execute a storage mutation.
+        if ($node->isFirstClassCallable()) {
+            return [];
+        }
+
         if (! $node->name instanceof Node\Identifier) {
             return [];
         }

@@ -11,6 +11,7 @@ use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Docs\Contracts\DocumentPdfCleanup;
 use AIArmada\Docs\Runtime\ApprovalRelationModel;
 use AIArmada\Docs\Runtime\DeliveryRelationModels;
+use AIArmada\Docs\Runtime\DocumentDeletion;
 use AIArmada\Docs\Runtime\LifecycleRelationModels;
 use AIArmada\Docs\Runtime\PaymentRelationModel;
 use AIArmada\Docs\Runtime\TemplateRelationModel;
@@ -232,14 +233,7 @@ final class Doc extends Model implements Auditable
 
     public function delete(): ?bool
     {
-        return $this->getConnection()->transaction(function (): ?bool {
-            if ($this->exists) {
-                $this->newQuery()->lockForUpdate()->findOrFail($this->getKey());
-                $this->refresh();
-            }
-
-            return parent::delete();
-        });
+        return app(DocumentDeletion::class)->execute($this, parent::delete(...));
     }
 
     protected static function booted(): void
