@@ -21,6 +21,7 @@ use AIArmada\Inventory\States\Shipped;
 use AIArmada\Inventory\States\Sold;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -146,6 +147,30 @@ final readonly class SerialService
     }
 
     /**
+     * @param  list<string>  $serialNumbers
+     * @return Collection<int, InventorySerial>
+     */
+    public function registerMany(
+        Model $model,
+        array $serialNumbers,
+        ?string $locationId = null,
+        ?string $batchId = null,
+        SerialCondition $condition = SerialCondition::New,
+        ?int $unitCostMinor = null,
+        ?CarbonImmutable $warrantyExpiresAt = null,
+    ): Collection {
+        return DB::transaction(function () use ($model, $serialNumbers, $locationId, $batchId, $condition, $unitCostMinor, $warrantyExpiresAt): Collection {
+            $serials = new Collection;
+
+            foreach ($serialNumbers as $serialNumber) {
+                $serials->push($this->register($model, $serialNumber, $locationId, $batchId, $condition, $unitCostMinor, $warrantyExpiresAt));
+            }
+
+            return $serials;
+        }, 3);
+    }
+
+    /**
      * Transfer serial to a new location.
      */
     public function transfer(
@@ -184,6 +209,10 @@ final readonly class SerialService
     ): InventorySerial {
         return DB::transaction(function () use ($serial, $orderId, $userId): InventorySerial {
             $serial = $this->lockOwnedSerial($serial);
+
+            if (! $serial->getConditionEnum()->isSellable()) {
+                throw new InvalidArgumentException('Serial condition is not sellable');
+            }
 
             if (! $serial->canTransitionTo(Reserved::class)) {
                 throw new InvalidArgumentException('Serial cannot be reserved from current status');
@@ -239,6 +268,10 @@ final readonly class SerialService
     ): InventorySerial {
         return DB::transaction(function () use ($serial, $orderId, $customerId, $userId): InventorySerial {
             $serial = $this->lockOwnedSerial($serial);
+
+            if (! $serial->getConditionEnum()->isSellable()) {
+                throw new InvalidArgumentException('Serial condition is not sellable');
+            }
 
             if (! $serial->canTransitionTo(Sold::class)) {
                 throw new InvalidArgumentException('Serial cannot be sold from current status');

@@ -128,22 +128,15 @@ trait HasSerialNumbers
         ?int $unitCostMinor = null,
         ?CarbonImmutable $warrantyExpiresAt = null
     ): Collection {
-        return DB::transaction(function () use ($serialNumbers, $locationId, $batchId, $condition, $unitCostMinor, $warrantyExpiresAt): Collection {
-            $serials = new Collection;
-
-            foreach ($serialNumbers as $serialNumber) {
-                $serials->push($this->registerSerial(
-                    $serialNumber,
-                    $locationId,
-                    $batchId,
-                    $condition,
-                    $unitCostMinor,
-                    $warrantyExpiresAt,
-                ));
-            }
-
-            return $serials;
-        });
+        return app(SerialService::class)->registerMany(
+            $this,
+            array_values($serialNumbers),
+            $locationId,
+            $batchId,
+            $condition,
+            $unitCostMinor,
+            $warrantyExpiresAt,
+        );
     }
 
     /**

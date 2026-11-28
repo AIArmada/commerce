@@ -306,3 +306,32 @@ it('rejects a second reservation from a stale serial instance', function (): voi
     expect($serial->fresh()->status)->toBeInstanceOf(Reserved::class)
         ->and($serial->history()->count())->toBe(2);
 });
+
+it('rejects reserving or selling a serial in an unsellable condition', function (SerialCondition $condition): void {
+    $item = InventoryItem::create(['name' => 'Serialized item']);
+    $service = app(SerialService::class);
+    $serial = $service->register($item, 'SN-UNSELLABLE', condition: $condition);
+
+    expect(fn () => $service->reserve($serial, 'order-1'))
+        ->toThrow(InvalidArgumentException::class, 'Serial condition is not sellable')
+        ->and(fn () => $service->sell($serial, 'order-1'))
+        ->toThrow(InvalidArgumentException::class, 'Serial condition is not sellable');
+
+    expect($serial->fresh()->status)->toBeInstanceOf(Available::class)
+        ->and($serial->fresh()->order_id)->toBeNull()
+        ->and($serial->history()->count())->toBe(1);
+})->with([SerialCondition::Damaged, SerialCondition::ForParts]);
+
+it('checks the persisted condition when selling a reserved serial', function (): void {
+    $item = InventoryItem::create(['name' => 'Serialized item']);
+    $service = app(SerialService::class);
+    $serial = $service->register($item, 'SN-STALE-CONDITION');
+    $reserved = $service->reserve($serial, 'order-1');
+    $reserved->fresh()->update(['condition' => SerialCondition::Damaged->value]);
+
+    expect(fn () => $service->sell($reserved, 'order-1'))
+        ->toThrow(InvalidArgumentException::class, 'Serial condition is not sellable');
+
+    expect($reserved->fresh()->status)->toBeInstanceOf(Reserved::class)
+        ->and($reserved->history()->count())->toBe(2);
+});
