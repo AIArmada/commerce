@@ -300,3 +300,24 @@ test('it persists allocated line taxes without an explicit document tax total', 
     expect($doc->tax_amount_minor)->toBe(60)
         ->and($doc->total_minor)->toBe(1060);
 });
+
+test('resubmitting unchanged items preserves document header tax', function (): void {
+    $service = app(DocumentRecords::class);
+    $items = [['name' => 'Taxable item', 'quantity' => 1, 'unit_price_minor' => 1000]];
+
+    $doc = $service->create(DocData::from([
+        'items' => $items,
+        'tax_rate_basis_points' => 600,
+    ]));
+
+    $updated = $service->update($doc, [
+        'items' => $items,
+        'notes' => 'Updated notes',
+        'discount_amount_minor' => 100,
+    ]);
+
+    expect($updated->subtotal_minor)->toBe(1000)
+        ->and($updated->tax_amount_minor)->toBe(60)
+        ->and($updated->total_minor)->toBe(960)
+        ->and($updated->notes)->toBe('Updated notes');
+});

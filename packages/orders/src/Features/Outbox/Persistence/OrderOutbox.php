@@ -44,7 +44,7 @@ final readonly class OrderOutbox implements OrderOutboxWriter
 
         $order = Order::query()->forOwner()->findOrFail($orderId);
 
-        // Require the caller's matching owner context before staging.
+        $this->assertOwnerBoundaryForMutation($order, __METHOD__);
         return OwnerContext::withOwner(OwnerContext::fromTypeAndIdOrFail($order->owner_type, $order->owner_id), static fn (): string => OrderOutboxMessage::query()->create([
             'order_id' => $order->getKey(),
             'owner_type' => $order->owner_type,
@@ -65,11 +65,14 @@ final readonly class OrderOutbox implements OrderOutboxWriter
      */
     public function suppressForOrder(string $orderId, string $reason): int
     {
-        Order::query()->forOwner()->findOrFail($orderId);
+        $order = Order::query()->forOwner()->findOrFail($orderId);
+        $this->assertOwnerBoundaryForMutation($order, __METHOD__);
 
         return OrderOutboxMessage::query()
             ->forOwner()
             ->where('order_id', $orderId)
+            ->where('owner_type', $order->owner_type)
+            ->where('owner_id', $order->owner_id)
             ->whereIn('status', [OutboxStatus::Pending->value, OutboxStatus::Failed->value])
             ->update([
                 'status' => OutboxStatus::Suppressed->value,

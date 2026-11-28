@@ -319,6 +319,10 @@ final readonly class ManageDocumentRecords implements DocumentRecords
             $attributes = $this->filterUpdatableAttributes($data);
             $this->guardFinancialChanges($doc, $attributes);
 
+            if (array_key_exists('items', $attributes) && $attributes['items'] === ($doc->items ?? [])) {
+                unset($attributes['items']);
+            }
+
             if (array_key_exists('body', $attributes)) {
                 $attributes['body'] = self::normalizeBody($attributes['body']);
             }
@@ -349,7 +353,7 @@ final readonly class ManageDocumentRecords implements DocumentRecords
             if ($template !== null) {
                 app(DocumentRendering::class)->validateDocPayload(
                     $template,
-                    $attributes['body'] ?? self::normalizeBody($doc->body),
+                    array_key_exists('body', $attributes) ? $attributes['body'] : self::normalizeBody($doc->body),
                     $attributes['items'] ?? ($doc->items ?? []),
                 );
             }
