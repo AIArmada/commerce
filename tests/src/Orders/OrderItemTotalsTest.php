@@ -166,3 +166,32 @@ it('restores only the fulfillment marker without overwriting concurrent item opt
 
     expect($item->refresh()->options)->toBe(['seat' => 'A2', 'extra' => true]);
 });
+
+it('recalculates discounted order totals without overflowing the intermediate gross total', function (): void {
+    $order = Order::factory()->create([
+        'status' => Created::class,
+        'currency' => 'MYR',
+        'shipping_total' => 1,
+        'discount_total' => 1,
+    ]);
+
+    $order->items()->create([
+        'name' => 'Maximum value item',
+        'quantity' => 1,
+        'unit_price' => PHP_INT_MAX,
+        'discount_amount' => 0,
+        'tax_amount' => 0,
+        'currency' => 'MYR',
+    ]);
+
+    $administration = app(OrderAdministration::class);
+    $administration->recalculateTotals((string) $order->getKey());
+
+    expect($order->refresh()->subtotal)->toBe(PHP_INT_MAX)
+        ->and($order->grand_total)->toBe(PHP_INT_MAX);
+
+    $order->update(['discount_total' => 0]);
+
+    expect(fn () => $administration->recalculateTotals((string) $order->getKey()))
+        ->toThrow(InvalidArgumentException::class, 'Order totals exceed the supported integer range.');
+});

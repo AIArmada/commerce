@@ -101,13 +101,23 @@ final readonly class ManageOrders implements OrderAdministration
                 throw new InvalidArgumentException('Line discounts must be included in the order discount total.');
             }
 
-            if ($subtotal > PHP_INT_MAX - $tax || $subtotal + $tax > PHP_INT_MAX - $shipping) {
-                throw new InvalidArgumentException('Order totals exceed the supported integer range.');
+            $grandTotal = 0;
+
+            foreach ([$subtotal, $tax, $shipping] as $amount) {
+                $appliedDiscount = min($amount, $discount);
+                $discount -= $appliedDiscount;
+                $netAmount = $amount - $appliedDiscount;
+
+                if ($grandTotal > PHP_INT_MAX - $netAmount) {
+                    throw new InvalidArgumentException('Order totals exceed the supported integer range.');
+                }
+
+                $grandTotal += $netAmount;
             }
 
             $order->subtotal = $subtotal;
             $order->tax_total = $tax;
-            $order->grand_total = max(0, $subtotal + $tax + $shipping - $discount);
+            $order->grand_total = $grandTotal;
             $order->save();
         });
     }
