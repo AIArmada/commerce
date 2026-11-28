@@ -64,6 +64,54 @@ describe('CheckoutReservationService', function (): void {
             ->and($this->reservationService->find('ref-invalid-transition')->state)->toBe('reserved');
     });
 
+    it('rejects cancelled reservation creation without reserving stock', function (): void {
+        InventoryReservation::creating(static fn (InventoryReservation $group): ?bool => $group->reference === 'cancelled-group' ? false : null);
+
+        expect(fn () => $this->reservationService->reserve('cancelled-group', [
+            new ReservationLine(productId: $this->item->getKey(), quantity: 3),
+        ], 900))->toThrow(RuntimeException::class, 'Inventory reservation creation was cancelled.');
+
+        expect(InventoryReservation::query()->where('reference', 'cancelled-group')->exists())->toBeFalse()
+            ->and(InventoryAllocation::query()->where('cart_id', 'cancelled-group')->exists())->toBeFalse()
+            ->and($this->inventoryService->getLevel($this->item, $this->location->id)?->fresh()?->quantity_reserved)->toBe(0);
+    });
+
+    it('rolls back reservation transitions when the group update is cancelled', function (string $operation): void {
+        $reference = 'cancelled-transition';
+        $this->reservationService->reserve($reference, [
+            new ReservationLine(productId: $this->item->getKey(), quantity: 3),
+        ], 900);
+
+        $group = InventoryReservation::query()->where('reference', $reference)->firstOrFail();
+        $allocation = InventoryAllocation::query()->where('reservation_group_id', $group->id)->firstOrFail();
+        $originalExpiry = $allocation->expires_at;
+
+        InventoryReservation::updating(static fn (InventoryReservation $record): ?bool => $record->is($group) ? false : null);
+
+        expect(fn () => match ($operation) {
+            'release' => $this->reservationService->release($reference),
+            'commit' => $this->reservationService->commit($reference, 'CANCELLED-ORDER'),
+            'extend' => $this->reservationService->extend($reference, 1800),
+        })->toThrow(RuntimeException::class, 'Inventory reservation update was cancelled.');
+
+        $level = $this->inventoryService->getLevel($this->item, $this->location->id)?->fresh();
+
+        expect($group->fresh()?->status)->toBe('reserved')
+            ->and($group->fresh()?->ttl_seconds)->toBe(900)
+            ->and($allocation->fresh()?->expires_at?->eq($originalExpiry))->toBeTrue()
+            ->and($level?->quantity_on_hand)->toBe(10)
+            ->and($level?->quantity_reserved)->toBe(3);
+    })->with(['release', 'commit', 'extend']);
+
+    it('rejects aggregate demand overflow before reserving stock', function (): void {
+        expect(fn () => $this->reservationService->reserve('overflow-demand', [
+            new ReservationLine(productId: $this->item->getKey(), quantity: PHP_INT_MAX),
+            new ReservationLine(productId: $this->item->getKey(), quantity: 1),
+        ], 900))->toThrow(InvalidArgumentException::class, 'Aggregate reservation demand exceeds the supported quantity.');
+
+        expect(InventoryReservation::query()->where('reference', 'overflow-demand')->exists())->toBeFalse();
+    });
+
     it('reserve creates group and allocations', function (): void {
         $lines = [new ReservationLine(productId: $this->item->getKey(), quantity: 3)];
         $outcome = $this->reservationService->reserve('ref-1', $lines, 900);
@@ -160,7 +208,8 @@ describe('CheckoutReservationService', function (): void {
         $group = InventoryReservation::query()->where('reference', 'ref-release')->first();
         expect($group?->status)->toBe('released');
 
-        // ponytail: not asserting allocations are deleted since releaseAllForCart may handle them differently
+        expect(InventoryAllocation::query()->where('reservation_group_id', $group->id)->exists())->toBeFalse()
+            ->and($this->inventoryService->getLevel($this->item, $this->location->id)?->fresh()?->quantity_reserved)->toBe(0);
     });
 
     it('cleans expired reservation bookkeeping and releases reserved stock', function (): void {

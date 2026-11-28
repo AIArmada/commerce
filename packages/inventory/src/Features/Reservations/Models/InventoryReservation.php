@@ -120,7 +120,7 @@ final class InventoryReservation extends Model
     public function isExpired(): bool
     {
         return $this->status === self::STATE_EXPIRED
-            || ($this->status === self::STATE_RESERVED && $this->expires_at !== null && $this->expires_at->isPast());
+            || ($this->status === self::STATE_RESERVED && $this->expires_at !== null && $this->expires_at->lte(CarbonImmutable::now()));
     }
 
     public function isTerminal(): bool

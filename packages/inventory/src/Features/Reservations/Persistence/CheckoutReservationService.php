@@ -23,6 +23,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use RuntimeException;
 
 final class CheckoutReservationService implements CheckoutReservationServiceInterface
 {
@@ -106,7 +107,11 @@ final class CheckoutReservationService implements CheckoutReservationServiceInte
             ]);
 
             try {
-                DB::transaction(static fn (): bool => $group->save());
+                DB::transaction(static function () use ($group): void {
+                    if (! $group->save()) {
+                        throw new RuntimeException('Inventory reservation creation was cancelled.');
+                    }
+                });
             } catch (QueryException $exception) {
                 $group = $this->recoverRacedGroup($reference, $owner, $exception);
 
@@ -214,7 +219,9 @@ final class CheckoutReservationService implements CheckoutReservationServiceInte
             }
 
             $this->allocationService->releaseAllForReservationGroup($group->id);
-            $group->update(['status' => InventoryReservation::STATE_RELEASED, 'expires_at' => CarbonImmutable::now()]);
+            if (! $group->update(['status' => InventoryReservation::STATE_RELEASED, 'expires_at' => CarbonImmutable::now()])) {
+                throw new RuntimeException('Inventory reservation update was cancelled.');
+            }
 
             return $this->outcome($group);
         });
@@ -248,7 +255,9 @@ final class CheckoutReservationService implements CheckoutReservationServiceInte
             }
 
             $this->allocationService->commitReservationGroup($group->id, $reference, $orderId);
-            $group->update(['status' => InventoryReservation::STATE_COMMITTED, 'order_id' => $orderId]);
+            if (! $group->update(['status' => InventoryReservation::STATE_COMMITTED, 'order_id' => $orderId])) {
+                throw new RuntimeException('Inventory reservation update was cancelled.');
+            }
 
             return $this->outcome($group);
         });
@@ -280,7 +289,9 @@ final class CheckoutReservationService implements CheckoutReservationServiceInte
             }
 
             $newExpiry = CarbonImmutable::now()->addSeconds($ttlSeconds);
-            $group->update(['ttl_seconds' => $ttlSeconds, 'expires_at' => $newExpiry]);
+            if (! $group->update(['ttl_seconds' => $ttlSeconds, 'expires_at' => $newExpiry])) {
+                throw new RuntimeException('Inventory reservation update was cancelled.');
+            }
 
             $this->allocationService->extendReservationGroupAllocations($group->id, max(1, (int) ceil($ttlSeconds / 60)));
 
@@ -323,7 +334,10 @@ final class CheckoutReservationService implements CheckoutReservationServiceInte
                 }
 
                 $this->allocationService->releaseAllForReservationGroup($group->id);
-                $group->delete();
+                if (! $group->delete()) {
+                    throw new RuntimeException('Inventory reservation deletion was cancelled.');
+                }
+
                 $deleted++;
             }
 
@@ -366,9 +380,15 @@ final class CheckoutReservationService implements CheckoutReservationServiceInte
             }
 
             $key = $model->getMorphClass() . ':' . $model->getKey();
+            $previous = $resolved[$key]['quantity'] ?? 0;
+
+            if ($line->quantity > PHP_INT_MAX - $previous) {
+                throw new InvalidArgumentException('Aggregate reservation demand exceeds the supported quantity.');
+            }
+
             $resolved[$key] = [
                 'model' => $model,
-                'quantity' => ($resolved[$key]['quantity'] ?? 0) + $line->quantity,
+                'quantity' => $previous + $line->quantity,
             ];
         }
 
@@ -384,7 +404,9 @@ final class CheckoutReservationService implements CheckoutReservationServiceInte
         }
 
         $this->allocationService->releaseAllForReservationGroup($group->id);
-        $group->update(['status' => InventoryReservation::STATE_EXPIRED]);
+        if (! $group->update(['status' => InventoryReservation::STATE_EXPIRED])) {
+            throw new RuntimeException('Inventory reservation update was cancelled.');
+        }
         $group->refresh();
     }
 
