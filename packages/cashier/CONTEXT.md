@@ -19,7 +19,7 @@ keywords:
 - Composer: `aiarmada/cashier`
 - Role: Unified multi-gateway billing abstraction over Stripe (laravel/cashier) and CHIP-style providers.
 - Triggers: billing, subscription, invoice, stripe, multi-gateway, billable
-- Search first: `src/Actions, src/Gateways, src/Contracts, src/Checkout, config, docs`
+- Search first: `src/Actions, src/Drivers, src/Contracts, src/Checkout, config, docs`
 - Related: `filament-cashier`, `cashier-chip`, `chip`
 - Paired: `filament-cashier` (Filament admin adapter)
 
@@ -39,11 +39,12 @@ keywords:
 ## Decide fast
 - Use when: One billing API across Stripe + CHIP.
 - Skip when: CHIP-only recurring — see cashier-chip; direct gateway calls — see chip.
-- Owner/security: No HasOwner models; OwnerScopedQuery helper only.
+- Owner/security: No HasOwner models; `BillingOwnerScope` + `OwnerScopedQuery` enforce billable and subscription boundaries.
 
 ## Key surfaces
+- Queries: `Queries/CustomerSubscriptionsQuery` supplies the customer portal; `Queries/OwnerSubscriptionsQuery`, `Queries/FindOwnerSubscription`, and `Queries/BillableOptionsQuery` own admin/owner-wide lookup and billable options; `Queries/BillingAnalyticsQuery` owns active counts and MRR.
 - Support DTOs: `UnifiedInvoice`, `UnifiedSubscription`
-- Actions/Services: `Actions/CancelSubscription`, `Actions/CreatePayment`, `Actions/CreateSubscription`, `Actions/RefundPayment`, `Actions/SyncWebhook`, `Support/CartIntegrationRegistrar`, `Support/CartManagerWithPayment`, `Support/GatewayDetector`
+- Actions/Services: `Actions/CancelSubscription`, `Actions/CreatePayment`, `Actions/CreateSubscription`, `Actions/ReplayWebhook`, `Actions/RefundPayment`, `Actions/SyncWebhook`, `Support/BillingOwnerScope`, `Support/CartIntegrationRegistrar`, `Support/CartManagerWithPayment`, `Support/GatewayDetector`
 - Config `cashier.php`: `models`, `billable`, `default`, `currency`, `locale`, `gateways`, and cart metadata/integration switches
 
 ## Docs map

@@ -67,12 +67,16 @@ final class OwnerScopedBillableUser extends Authenticatable implements BillableC
 
     public function gatewayId(?string $gateway = null): ?string
     {
-        return null;
+        $gateway ??= $this->preferredGateway();
+
+        $value = $this->getAttribute($gateway . '_id');
+
+        return is_string($value) && mb_trim($value) !== '' ? mb_trim($value) : null;
     }
 
     public function hasGatewayId(?string $gateway = null): bool
     {
-        return false;
+        return $this->gatewayId($gateway) !== null;
     }
 
     public function createAsCustomer(array $options = [], ?string $gateway = null): CustomerContract
@@ -346,7 +350,7 @@ final class OwnerScopedBillableUser extends Authenticatable implements BillableC
         throw new RuntimeException('Not implemented for tests.');
     }
 
-    public function invoices(bool | array $parameters = false): Collection
+    public function invoices(bool | array | int | null $parameters = false): Collection
     {
         return collect();
     }

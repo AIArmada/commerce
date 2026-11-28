@@ -5,18 +5,21 @@ declare(strict_types=1);
 namespace AIArmada\Cashier\Checkout;
 
 use AIArmada\Cart\Cart;
+use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\Cashier\Contracts\BillableContract;
 use AIArmada\Cashier\Contracts\CheckoutBuilderContract;
 use AIArmada\Cashier\Contracts\CheckoutContract;
+use AIArmada\Cashier\Contracts\DynamicCheckoutBuilderContract;
 use AIArmada\Cashier\Contracts\GatewayContract;
 use AIArmada\Cashier\Exceptions\CheckoutException;
 use AIArmada\Cashier\Exceptions\InsufficientStockException;
-use AIArmada\Cashier\Gateways\Chip\ChipCheckoutBuilder;
+use AIArmada\Cashier\Support\ActionGuard;
+use AIArmada\Cashier\Support\CartPaymentMetadata;
 use AIArmada\CommerceSupport\Contracts\Payment\LineItemInterface;
 use AIArmada\Inventory\Cart\CartManagerWithInventory;
-use AIArmada\Inventory\InventoryServiceProvider;
-use Illuminate\Http\RedirectResponse;
+use AIArmada\Inventory\Services\Stock\InventoryAllocationService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 use Throwable;
 
@@ -51,9 +54,6 @@ final class CartCheckoutBuilder
 
     /** @var array<string, mixed> */
     private array $metadata = [];
-
-    /** @var array<string, mixed> */
-    private array $gatewayOptions = [];
 
     public function __construct(Cart $cart, GatewayContract $gateway)
     {
@@ -149,18 +149,6 @@ final class CartCheckoutBuilder
     }
 
     /**
-     * Add gateway-specific options.
-     *
-     * @param  array<string, mixed>  $options
-     */
-    public function gatewayOptions(array $options): self
-    {
-        $this->gatewayOptions = array_merge($this->gatewayOptions, $options);
-
-        return $this;
-    }
-
-    /**
      * Process the checkout: validate, allocate inventory, create payment.
      *
      * Stock validation and inventory allocation run inside a transaction.
@@ -171,6 +159,13 @@ final class CartCheckoutBuilder
      */
     public function process(): CheckoutContract
     {
+        if ($this->customer === null) {
+            throw new InvalidArgumentException('Customer is required for checkout. Call customer() first.');
+        }
+
+        ActionGuard::assertBillableInScope($this->customer);
+        $this->assertPersistedCartForInventoryAllocation();
+
         DB::transaction(function (): void {
             // Validate stock if configured
             if ($this->validateStock) {
@@ -186,86 +181,77 @@ final class CartCheckoutBuilder
         try {
             return $this->createCheckoutSession();
         } catch (Throwable $e) {
-            $this->releaseInventoryAllocation();
+            try {
+                $this->releaseInventoryAllocation();
+            } catch (Throwable $cleanupException) {
+                Log::error('Cashier checkout cleanup failed after a gateway error.', [
+                    'gateway' => $this->gateway->name(),
+                    'exception' => $cleanupException::class,
+                    'message' => $cleanupException->getMessage(),
+                ]);
+            }
 
             throw $e;
         }
     }
 
-    /**
-     * Process and redirect to the payment page.
-     */
-    public function redirect(): RedirectResponse
-    {
-        $checkout = $this->process();
-
-        return redirect($checkout->url());
-    }
-
-    /**
-     * Validate stock availability for all cart items.
-     *
-     * @throws InsufficientStockException
-     */
     private function performStockValidation(): void
     {
-        if (! class_exists(InventoryServiceProvider::class)) {
+        $manager = $this->inventoryManager();
+
+        if ($manager === null) {
             return;
         }
 
-        // Use cart's inventory validation if available. Decorators stack
-        // (e.g. vouchers wrapping inventory), so unwrap one level to find it.
-        $manager = app('cart');
+        $validation = $manager->validateInventory($this->cart);
 
-        if (! $manager instanceof CartManagerWithInventory && method_exists($manager, 'getBaseManager')) {
-            $manager = $manager->getBaseManager();
-        }
-
-        if ($manager instanceof CartManagerWithInventory) {
-            $validation = $manager->validateInventory();
-
-            if (! $validation['available']) {
-                throw new InsufficientStockException(
-                    'Insufficient stock for some items',
-                    $validation['issues'] ?? []
-                );
-            }
+        if (! $validation['available']) {
+            throw new InsufficientStockException('Insufficient stock for some items', $validation['issues']);
         }
     }
 
-    /**
-     * Allocate inventory for cart items.
-     */
     private function performInventoryAllocation(): void
     {
-        if (! class_exists(InventoryServiceProvider::class)) {
-            return;
-        }
-
-        $cartManager = app('cart');
-
-        if (method_exists($cartManager, 'allocateAllInventory')) {
-            $cartManager->allocateAllInventory($this->inventoryTtl);
-        }
+        $this->inventoryManager()?->allocateAllInventory($this->inventoryTtl, $this->cart);
     }
 
-    /**
-     * Release the cart allocation after a gateway failure.
-     */
     private function releaseInventoryAllocation(): void
     {
-        if (! $this->allocateInventory || ! class_exists(InventoryServiceProvider::class)) {
+        if (! $this->allocateInventory || ! app()->bound(InventoryAllocationService::class)) {
             return;
         }
 
-        $manager = app('cart');
+        $id = $this->cart->getId();
 
-        if (! $manager instanceof CartManagerWithInventory && method_exists($manager, 'getBaseManager')) {
-            $manager = $manager->getBaseManager();
+        if ($id === null || mb_trim($id) === '') {
+            return;
         }
 
-        if ($manager instanceof CartManagerWithInventory) {
-            $manager->releaseAllInventory();
+        app(InventoryAllocationService::class)->releaseAllForCart(mb_trim($id));
+    }
+
+    private function inventoryManager(): ?CartManagerWithInventory
+    {
+        if (! app()->bound(InventoryAllocationService::class) || ! app()->bound('cart')) {
+            return null;
+        }
+
+        /** @var CartManagerInterface $manager */
+        $manager = app('cart');
+
+        return CartManagerWithInventory::fromCartManager($manager);
+    }
+
+    private function assertPersistedCartForInventoryAllocation(): void
+    {
+        if (! $this->allocateInventory || ! app()->bound(InventoryAllocationService::class)) {
+            return;
+        }
+
+        $cartId = $this->cart->getId();
+
+        if ($cartId === null || mb_trim($cartId) === '') {
+            throw new CheckoutException('Inventory allocation requires a persisted cart. Save the cart before checkout.');
         }
     }
 
@@ -300,7 +286,7 @@ final class CartCheckoutBuilder
 
         // Build metadata including cart reference
         $metadata = array_merge($this->metadata, [
-            config('cashier.cart.metadata_key', 'cart_id') => $this->cart->getId(),
+            CartPaymentMetadata::cartIdKey() => $this->cart->getId(),
             'cart_total' => $this->cart->total(),
             'cart_items_count' => $this->cart->count(),
         ]);
@@ -329,7 +315,7 @@ final class CartCheckoutBuilder
 
         // For gateways with dynamic pricing (like CHIP) the real unit
         // amount travels with the item name so the purchase never posts 0.
-        if ($builder instanceof ChipCheckoutBuilder) {
+        if ($builder instanceof DynamicCheckoutBuilderContract) {
             $builder->product(
                 $item->getLineItemName(),
                 (int) $item->getLineItemPrice()->getAmount(),
