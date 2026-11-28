@@ -1,7 +1,7 @@
 parameters:
     customRulesetUsed: true
     configDirectories:
-        - %currentWorkingDirectory%/config
+        - ../config
     paths:
         - ../src
         - ../config
