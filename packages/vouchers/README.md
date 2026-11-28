@@ -326,7 +326,7 @@ Voucher::removeFromWallet(string $code, Model $owner): bool
 
 ## Cart Methods
 
-When using `InteractsWithVouchers` trait (included in Cart by default):
+The vouchers service provider decorates the cart manager, exposing voucher operations through the Cart facade:
 
 ```php
 use AIArmada\Cart\Facades\Cart;

@@ -6,7 +6,9 @@ title: Cart Integration
 
 This deep dive covers how vouchers enter, stay in, and get revalidated inside the cart pipeline.
 
-The vouchers package integrates seamlessly with AIArmada Cart through the `InteractsWithVouchers` trait.
+The vouchers service provider decorates the cart manager with voucher operations owned by the `CartIntegration` feature. The Cart facade exposes these operations automatically when the package is registered.
+
+To work directly with an existing cart instance, construct `AIArmada\Vouchers\Features\CartIntegration\EntryPoints\CartWithVouchers` around that instance. This entry point also accepts a custom stacking policy through `setStackingPolicy()`.
 
 ## Applying Vouchers
 

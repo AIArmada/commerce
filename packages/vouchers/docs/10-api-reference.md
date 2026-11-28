@@ -244,7 +244,7 @@ Returns `false` if voucher is already redeemed.
 
 ## Cart Methods
 
-Methods available on Cart when using `InteractsWithVouchers`:
+Voucher methods exposed by the decorated Cart facade and the `AIArmada\Vouchers\Features\CartIntegration\EntryPoints\CartWithVouchers` entry point:
 
 ```php
 use AIArmada\Cart\Facades\Cart;
