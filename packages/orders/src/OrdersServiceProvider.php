@@ -8,7 +8,6 @@ use AIArmada\Docs\Contracts\DocServiceInterface;
 use AIArmada\Orders\Drivers\SpatieOrderDocumentRenderer;
 use AIArmada\Orders\Features\Outbox\EntryPoints\Commands\RelayOrderOutboxCommand;
 use AIArmada\Orders\Features\Outbox\EntryPoints\Commands\SweepOrderOutboxCommand;
-use AIArmada\Orders\Notifications\PaymentConfirmationNotification;
 use AIArmada\Orders\Platform\ExtensionRegistry;
 use AIArmada\Orders\Platform\FeatureCatalog;
 use AIArmada\Orders\Platform\FeatureModule;
@@ -16,7 +15,6 @@ use AIArmada\Orders\Runtime\OrderDocumentRenderer;
 use AIArmada\Orders\Support\OrderHandlerRegistrar;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Notification;
 use InvalidArgumentException;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
@@ -101,21 +99,7 @@ final class OrdersServiceProvider extends PackageServiceProvider
         }
 
         if ((bool) config('orders.notifications.payment_confirmation.enabled', true)) {
-            $dispatcher->listen(Events\OrderPaid::class, function (Events\OrderPaid $event): void {
-                $notification = new PaymentConfirmationNotification(
-                    $event->order,
-                    $event->transactionId,
-                    $event->gateway,
-                );
-
-                $recipient = $event->order->routeNotificationForMail($notification);
-
-                if ($recipient === null) {
-                    return;
-                }
-
-                Notification::route('mail', $recipient)->notify($notification);
-            });
+            $dispatcher->listen(Events\OrderPaid::class, EntryPoints\Listeners\SendPaymentConfirmation::class);
         }
     }
 

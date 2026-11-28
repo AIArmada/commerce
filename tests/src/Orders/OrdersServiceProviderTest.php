@@ -6,6 +6,7 @@ use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Orders\EntryPoints\Listeners\CreateInvoiceForPaidOrder;
+use AIArmada\Orders\EntryPoints\Listeners\SendPaymentConfirmation;
 use AIArmada\Orders\Events\OrderPaid;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\Notifications\PaymentConfirmationNotification;
@@ -46,7 +47,7 @@ describe('OrdersServiceProvider', function (): void {
 
         Event::shouldReceive('listen')
             ->once()
-            ->with(OrderPaid::class, Mockery::type(Closure::class));
+            ->with(OrderPaid::class, SendPaymentConfirmation::class);
 
         $provider = new OrdersServiceProvider(app());
 
@@ -65,7 +66,7 @@ describe('OrdersServiceProvider', function (): void {
 
         Event::shouldReceive('listen')
             ->once()
-            ->with(OrderPaid::class, Mockery::type(Closure::class));
+            ->with(OrderPaid::class, SendPaymentConfirmation::class);
 
         $provider = new OrdersServiceProvider(app());
 
@@ -83,15 +84,9 @@ describe('OrdersServiceProvider', function (): void {
         config()->set('orders.integrations.docs.enabled', false);
         config()->set('orders.notifications.payment_confirmation.enabled', true);
 
-        $listener = null;
-
         Event::shouldReceive('listen')
             ->once()
-            ->with(OrderPaid::class, Mockery::on(function (Closure $closure) use (&$listener): bool {
-                $listener = $closure;
-
-                return true;
-            }));
+            ->with(OrderPaid::class, SendPaymentConfirmation::class);
 
         Event::shouldReceive('dispatch')
             ->zeroOrMoreTimes()
@@ -128,11 +123,7 @@ describe('OrdersServiceProvider', function (): void {
             return $order;
         });
 
-        OwnerContext::withOwner($owner, function () use (&$listener, $order): void {
-            expect($listener)->toBeInstanceOf(Closure::class);
-
-            $listener(new OrderPaid($order, 'txn_123', 'chip', (int) $order->grand_total));
-        });
+        app(SendPaymentConfirmation::class)->handle(new OrderPaid($order, 'txn_123', 'chip', (int) $order->grand_total));
 
         Notification::assertSentOnDemand(
             PaymentConfirmationNotification::class,
@@ -143,4 +134,14 @@ describe('OrdersServiceProvider', function (): void {
             },
         );
     });
+});
+
+it('does not dispatch payment notifications when disabled at handling time', function (): void {
+    Notification::fake();
+    config()->set('orders.notifications.payment_confirmation.enabled', false);
+
+    $order = Order::factory()->create();
+    app(SendPaymentConfirmation::class)->handle(new OrderPaid($order, 'txn_disabled', 'chip', 100));
+
+    Notification::assertNothingSent();
 });
