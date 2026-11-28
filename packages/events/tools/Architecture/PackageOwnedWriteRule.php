@@ -138,6 +138,26 @@ final class PackageOwnedWriteRule implements Rule
         $resource = $isDatabase ? $this->tableResource($node) : $this->storeResource($node);
         $owner = $resource === null ? null : ($this->catalog['owners'][$resource] ?? null);
 
+        if ($resource === null && $isDatabase) {
+            $modelFeatures = $this->referencedFeatures($type);
+
+            if ($feature === null && $modelFeatures !== []) {
+                return [$this->error(
+                    "Storage mutation in '{$relative}' targets a feature model. Move the write into the owning Feature's Actions/Persistence class declared in feature.json.",
+                    'packageArchitecture.writeLocation'
+                )];
+            }
+
+            $foreignFeatures = array_values(array_diff($modelFeatures, [$feature]));
+
+            if ($foreignFeatures !== []) {
+                return [$this->error(
+                    "Storage mutation in '{$relative}' targets an Eloquent model from feature '" . $foreignFeatures[0] . "'. Call {$this->pkgNs}\\Features\\{$foreignFeatures[0]}\\Api\\ instead.",
+                    'packageArchitecture.foreignWrite'
+                )];
+            }
+        }
+
         if ($feature === null && $owner === null) {
             if (str_starts_with($srcRel, 'Drivers/') || str_starts_with($srcRel, 'Persistence/')) {
                 return [];
@@ -189,6 +209,34 @@ final class PackageOwnedWriteRule implements Rule
         }
 
         return false;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function referencedFeatures(Type $type): array
+    {
+        if ($this->layout !== 'modular' || $this->pkgNs === '') {
+            return [];
+        }
+
+        $prefix = $this->pkgNs . '\\Features\\';
+        $classes = [...$type->getObjectClassNames(), ...$type->getReferencedClasses()];
+        $features = [];
+
+        foreach ($classes as $class) {
+            if (! str_starts_with($class, $prefix)) {
+                continue;
+            }
+
+            $rest = mb_substr($class, mb_strlen($prefix));
+
+            if (preg_match('/^([A-Z][A-Za-z0-9]*)\\\\/', $rest, $match) === 1) {
+                $features[$match[1]] = true;
+            }
+        }
+
+        return array_keys($features);
     }
 
     private function tableResource(Node\Expr $node): ?string

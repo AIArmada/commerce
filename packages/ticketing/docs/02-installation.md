@@ -46,10 +46,20 @@ This creates the following tables:
 | `ticket_pass_holders` | Pass holder records |
 | `ticket_pass_transfers` | Pass transfer audit log |
 
-Only the `passes`, `pass_holders`, and `pass_transfers` tables are prefixed with
-`ticketing.database.table_prefix`; the four ticket-type tables are unprefixed by default.
+All seven tables use `ticketing.database.table_prefix` (`ticket_` by default),
+so the default type tables are `ticket_types`, `ticket_type_components`,
+`ticket_type_products`, and `ticket_type_seating_options`. Override any
+individual table with the matching `ticketing.database.tables.*` config key or
+its environment variable.
 
-Table names can be overridden via config or environment variables.
+> [!warning]
+> This release is a breaking Modular Dune reorganization. Legacy namespaces
+> directly under `AIArmada\Ticketing` (the old `Actions`, `Console`, `Enums`,
+> `Jobs`, `Listeners`, `Models`, `Policies`, `Services`, and `Support`
+> directories) no longer exist, and `Support\PassIssuanceContext` moved to
+> `Data\PassIssuanceContext`. Update imports before upgrading. See
+> [Troubleshooting](99-troubleshooting.md#legacy-namespaces-and-persisted-polymorphic-types)
+> for the full mapping and the required queue and stored-morph cutover.
 
 ## Publish Config
 
@@ -59,16 +69,9 @@ php artisan vendor:publish --provider="AIArmada\Ticketing\TicketingServiceProvid
 
 This creates `config/ticketing.php` with all available options.
 
-## Scheduled Tasks
+## Transfer Expiry
 
-`ticketing:expire-transfers` is the package's only console command. It closes transfer
-windows that have lapsed; add it to `routes/console.php`:
-
-```php
-use Illuminate\Support\Facades\Schedule;
-
-Schedule::command('ticketing:expire-transfers')->hourly();
-```
+Transfer deadlines are enforced during every transfer. No scheduled cleanup is required.
 
 ## Optional Dependencies
 
@@ -88,7 +91,7 @@ These packages are detected at runtime — no hard coupling required:
 Verify the package is working:
 
 ```bash
-php artisan tinker --execute 'app(\AIArmada\Ticketing\Actions\EnsureTicketTypeAction::class)::class;'
+php artisan tinker --execute 'app(\AIArmada\Ticketing\Features\TicketTypes\Actions\EnsureTicketTypeAction::class)::class;'
 ```
 
 Or check that migrations ran:
@@ -108,7 +111,6 @@ php artisan migrate:status | grep ticket_
 ],
 'transfers' => [
     'bulk_max_size' => 100,
-    'expiry_grace_period' => 0,
 ],
 ```
 
