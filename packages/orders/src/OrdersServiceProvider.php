@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace AIArmada\Orders;
 
 use AIArmada\Docs\Contracts\DocServiceInterface;
+use AIArmada\Orders\Drivers\SpatieOrderDocumentRenderer;
 use AIArmada\Orders\Features\Outbox\EntryPoints\Commands\RelayOrderOutboxCommand;
 use AIArmada\Orders\Features\Outbox\EntryPoints\Commands\SweepOrderOutboxCommand;
 use AIArmada\Orders\Platform\ExtensionRegistry;
 use AIArmada\Orders\Platform\FeatureCatalog;
 use AIArmada\Orders\Platform\FeatureModule;
+use AIArmada\Orders\Runtime\OrderDocumentRenderer;
 use AIArmada\Orders\Support\OrderHandlerRegistrar;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Support\Facades\Gate;
@@ -53,6 +55,7 @@ final class OrdersServiceProvider extends PackageServiceProvider
             $this->modules[] = $module;
         }
 
+        $this->app->bind(OrderDocumentRenderer::class, SpatieOrderDocumentRenderer::class);
         $this->app->singleton(OrderHandlerRegistrar::class);
         $this->registerEventListeners();
         $this->registerTransitionListeners();

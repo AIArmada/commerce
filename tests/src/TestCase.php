@@ -50,10 +50,12 @@ use AIArmada\Growth\GrowthServiceProvider;
 use AIArmada\Jnt\JntServiceProvider;
 use AIArmada\Links\LinksServiceProvider;
 use AIArmada\Moderation\ModerationServiceProvider;
+use AIArmada\Orders\Drivers\SpatieOrderDocumentRenderer;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\Models\OrderItem;
 use AIArmada\Orders\Platform\FeatureCatalog as OrdersFeatureCatalog;
 use AIArmada\Orders\Platform\FeatureModule as OrdersFeatureModule;
+use AIArmada\Orders\Runtime\OrderDocumentRenderer;
 use AIArmada\Products\ProductsServiceProvider;
 use AIArmada\References\ReferencesServiceProvider;
 use AIArmada\Rewards\RewardsServiceProvider;
@@ -147,6 +149,8 @@ abstract class TestCase extends Orchestra
             }
             $module->register($this->app);
         }
+
+        $this->app->bind(OrderDocumentRenderer::class, SpatieOrderDocumentRenderer::class);
 
         // Enforce deterministic CHIP owner-scoping defaults for tests.
         // Some environments may have CHIP_OWNER_* env vars set, which would otherwise change behavior.
