@@ -60,9 +60,8 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property-read Model $inventoryable
  * @property-read Collection<int, InventoryAllocation> $allocations
  */
-final class InventoryLevel extends Model implements Auditable
+final class InventoryLevel extends AtomicInventoryLevelPersistence implements Auditable
 {
-    use AtomicInventoryLevelPersistence;
     use HasCommerceAudit;
 
     /** @use HasFactory<InventoryLevelFactory> */

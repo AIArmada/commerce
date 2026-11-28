@@ -18,7 +18,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use InvalidArgumentException;
@@ -42,13 +41,12 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property Carbon|null $starts_at
  * @property Carbon|null $ends_at
  */
-class PriceList extends Model implements Auditable
+class PriceList extends AtomicPriceListPersistence implements Auditable
 {
     private const CUSTOMER_MODEL = 'AIArmada\\Customers\\Models\\Customer';
 
     private const SEGMENT_MODEL = 'AIArmada\\Customers\\Features\\Segmentation\\Models\\Segment';
 
-    use AtomicPriceListPersistence;
     use FormatsMoney;
     use HasCommerceAudit;
     use HasOwner;

@@ -4,18 +4,18 @@ declare(strict_types=1);
 
 namespace AIArmada\Pricing\Persistence;
 
-use Illuminate\Support\Facades\DB;
+use Illuminate\Database\Eloquent\Model;
 
-trait AtomicPriceListPersistence
+abstract class AtomicPriceListPersistence extends Model
 {
     /** @param array<string, mixed> $options */
     public function save(array $options = []): bool
     {
-        return DB::transaction(fn (): bool => parent::save($options));
+        return $this->getConnection()->transaction(fn (): bool => parent::save($options));
     }
 
     public function delete(): ?bool
     {
-        return DB::transaction(fn (): ?bool => parent::delete());
+        return $this->getConnection()->transaction(fn (): ?bool => parent::delete());
     }
 }
