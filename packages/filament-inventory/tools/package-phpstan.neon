@@ -2,6 +2,7 @@ parameters:
     customRulesetUsed: true
     configDirectories:
         - %currentWorkingDirectory%/config
+        - %currentWorkingDirectory%/packages/filament-inventory/config
     paths:
         - ../src
         - ../config

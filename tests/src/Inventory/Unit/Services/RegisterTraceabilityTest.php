@@ -8,7 +8,7 @@ use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Traceability\Actions\RegisterTraceability;
 use AIArmada\Inventory\Features\Traceability\Models\InventorySerial;
-use AIArmada\Inventory\States\Available;
+use AIArmada\Inventory\Features\Traceability\States\Available;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 it('registers traceability records against an existing inventory identity', function (): void {

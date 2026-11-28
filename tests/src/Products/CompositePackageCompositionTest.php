@@ -195,7 +195,7 @@ it('replaces components transactionally without touching the old set on validati
     expect(fn () => app(ReplaceProductComponents::class)->handle($parent, [
         ['component_product_id' => $mouse->id, 'quantity' => 2],
         ['component_product_id' => $cable->id, 'quantity' => 0],
-    ]))->toThrow(InvalidCompositePackageException::class, 'at least one');
+    ]))->toThrow(InvalidCompositePackageException::class, 'Composite component quantity must be an integer between 1 and 2147483647.');
 
     $components = ProductComponent::query()->where('product_id', $parent->id)->get();
 

@@ -2,6 +2,7 @@ parameters:
     customRulesetUsed: true
     configDirectories:
         - %currentWorkingDirectory%/config
+        - %currentWorkingDirectory%/packages/products/config
     paths:
         - ../src
         - ../config

@@ -729,7 +729,12 @@ it('does not expose customer-specific prices through explicit or default list se
         'amount' => 100,
     ]);
 
-    $calculator = app(PriceCalculator::class);
+    $calculator = new PriceCalculator(
+        new TierResolver,
+        new PromotionalPriceResolver(new ApplyPromotionalAdjustment),
+        new CustomerPriceResolver,
+        new SegmentPriceResolver,
+    );
 
     expect($calculator->calculate($item)->finalPrice)->toBe(1000)
         ->and($calculator->calculate($item, 1, ['price_list_id' => $list->id])->finalPrice)->toBe(1000)
@@ -756,7 +761,12 @@ it('requires both customer and segment eligibility for a doubly targeted list', 
         'amount' => 100,
     ]);
 
-    $calculator = app(PriceCalculator::class);
+    $calculator = new PriceCalculator(
+        new TierResolver,
+        new PromotionalPriceResolver(new ApplyPromotionalAdjustment),
+        new CustomerPriceResolver,
+        new SegmentPriceResolver,
+    );
 
     expect($calculator->calculate($item, 1, ['customer_id' => $customerId])->finalPrice)->toBe(1000)
         ->and($calculator->calculate($item, 1, ['segment_ids' => [$segmentId]])->finalPrice)->toBe(1000)
@@ -784,7 +794,12 @@ it('applies eligible default list tiers consistently to single and batch calcula
         'is_active' => true,
     ]);
 
-    $calculator = app(PriceCalculator::class);
+    $calculator = new PriceCalculator(
+        new TierResolver,
+        new PromotionalPriceResolver(new ApplyPromotionalAdjustment),
+        new CustomerPriceResolver,
+        new SegmentPriceResolver,
+    );
 
     expect($calculator->calculate($item, 5)->finalPrice)->toBe(700)
         ->and($calculator->calculateMany([['item' => $item, 'quantity' => 5]])[0]->finalPrice)->toBe(700)

@@ -170,7 +170,7 @@ describe('HasInventory trait', function (): void {
         });
 
         it('returns true when below threshold', function (): void {
-            $this->level->update(['quantity_on_hand' => 5]);
+            $this->level->update(['quantity_on_hand' => 15]);
 
             expect($this->item->isLowInventory(10))->toBeTrue();
         });

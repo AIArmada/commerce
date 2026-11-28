@@ -700,7 +700,7 @@ it('uses effective standard cost and physical on-hand balances across valuation 
     expect($this->report->getStockByLocation(CostingMethod::Standard)->first()['total_value'])->toBe(1200)
         ->and($this->report->getAbcAnalysis(method: CostingMethod::Standard)->first()['total_value'])->toBe(1200)
         ->and($this->report->getDeadStock(method: CostingMethod::Standard)->first()['value'])->toBe(1200)
-        ->and(app(InventoryValues::class)->total(CostingMethod::Standard, 'MYR'))->toBe(1200);
+        ->and(app(InventoryValues::class)->total(CostingMethod::Standard->value, 'MYR'))->toBe(1200);
 });
 
 it('hydrates low stock levels and orders their deficit for the dashboard', function (): void {

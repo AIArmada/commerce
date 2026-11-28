@@ -6,9 +6,9 @@ use AIArmada\Inventory\Enums\BatchStatus;
 use AIArmada\Inventory\Features\Traceability\Actions\UpdateTraceabilityDetails;
 use AIArmada\Inventory\Features\Traceability\Models\InventoryBatch;
 use AIArmada\Inventory\Features\Traceability\Models\InventorySerial;
-use AIArmada\Inventory\States\Available;
-use AIArmada\Inventory\States\SerialStatus;
-use AIArmada\Inventory\States\Sold;
+use AIArmada\Inventory\Features\Traceability\States\Available;
+use AIArmada\Inventory\Features\Traceability\States\SerialStatus;
+use AIArmada\Inventory\Features\Traceability\States\Sold;
 
 it('only updates batch details without overriding stock balances or status', function (): void {
     $batch = InventoryBatch::factory()->create([
