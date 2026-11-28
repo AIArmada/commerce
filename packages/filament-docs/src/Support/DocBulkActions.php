@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentDocs\Support;
 
 use AIArmada\CommerceSupport\Data\OwnerJobContext;
-use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\OwnerJobContextMapper;
 use AIArmada\Docs\Contracts\DocumentLifecycle;
 use AIArmada\Docs\Models\Doc;
@@ -38,7 +38,11 @@ final class DocBulkActions
             return 0;
         }
 
-        $owner = OwnerContext::resolve();
+        $owner = OwnerUiScope::resolveOwner(Doc::class);
+
+        foreach ($records as $record) {
+            DocsOwnerScope::assertCanMutateRecord($record, 'Document not found.');
+        }
         $context = $owner instanceof Model
             ? OwnerJobContextMapper::fromModel($owner)
             : OwnerJobContext::explicitGlobal();

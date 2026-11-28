@@ -11,6 +11,7 @@ use AIArmada\CommerceSupport\Support\OwnerJobContextMapper;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\Contracts\DocServiceInterface;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Throwable;
 
 final readonly class GenerateDocPdfs
@@ -39,7 +40,13 @@ final readonly class GenerateDocPdfs
         $skipped = 0;
         $failed = 0;
 
-        foreach ($docIds as $docId) {
+        foreach (array_unique($docIds) as $docId) {
+            if (! Str::isUuid($docId)) {
+                $skipped++;
+
+                continue;
+            }
+
             $doc = OwnerUiScope::apply(Doc::query(), includeGlobal: false)
                 ->whereKey($docId)
                 ->first();

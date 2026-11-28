@@ -10,8 +10,10 @@ use AIArmada\Docs\Models\Doc;
 use AIArmada\FilamentDocs\Actions\GenerateDocPdfs;
 use AIArmada\FilamentDocs\EntryPoints\Jobs\GenerateDocPdfsJob;
 use AIArmada\FilamentDocs\Support\DocBulkActions;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Spatie\LaravelPdf\Facades\Pdf;
 use Spatie\LaravelPdf\PdfBuilder;
 
@@ -117,4 +119,31 @@ it('generates pdfs only for docs inside the job owner scope (M4)', function (): 
         ->and($pathB)->toBe('docs/' . $docB->id . '.pdf')
         ->and($pathB)->not->toBe($pathA);
     Storage::disk('local')->assertExists([$pathA, $pathB]);
+});
+
+it('rejects global documents in tenant bulk pdf requests before queueing any jobs', function (): void {
+    config()->set('docs.owner.enabled', true);
+    config()->set('docs.owner.include_global', true);
+    Queue::fake();
+
+    $owner = User::factory()->create();
+    $globalDoc = OwnerContext::withOwner(null, fn (): Doc => Doc::factory()->create());
+    $tenantDoc = OwnerContext::withOwner($owner, fn (): Doc => Doc::factory()->create());
+
+    OwnerContext::withOwner($owner, function () use ($globalDoc, $tenantDoc): void {
+        expect(fn () => DocBulkActions::dispatchPdfJobs(new \\Illuminate\\Database\\Eloquent\\Collection([$tenantDoc, $globalDoc])))
+            ->toThrow(NotFoundHttpException::class);
+    });
+
+    Queue::assertNotPushed(GenerateDocPdfsJob::class);
+});
+
+it('skips malformed document identifiers before querying the database', function (): void {
+    $owner = User::factory()->create();
+    $result = app(GenerateDocPdfs::class)->execute(
+        ['not-a-uuid', 'not-a-uuid'],
+        OwnerJobContextMapper::fromModel($owner),
+    );
+
+    expect($result)->toBe(['generated' => 0, 'skipped' => 1, 'failed' => 0]);
 });

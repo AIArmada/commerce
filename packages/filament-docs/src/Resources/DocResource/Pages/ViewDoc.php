@@ -16,6 +16,7 @@ use AIArmada\Docs\States\Paid;
 use AIArmada\Docs\States\Pending;
 use AIArmada\Docs\States\Refunded;
 use AIArmada\FilamentDocs\Support\DocPermissions;
+use AIArmada\FilamentDocs\Support\DocsOwnerScope;
 use AIArmada\FilamentDocs\Resources\DocResource;
 use Carbon\CarbonImmutable;
 use Filament\Actions;
@@ -50,6 +51,7 @@ final class ViewDoc extends ViewRecord
                 ->modalHeading('Generate PDF')
                 ->modalDescription('This will generate a new PDF for this document. Any existing PDF will be overwritten.')
                 ->action(function (Doc $record): void {
+                    DocsOwnerScope::assertCanMutateRecord($record, 'Document not found.');
                     $docService = app(DocServiceInterface::class);
                     $docService->generatePdf((string) $record->getKey(), save: true);
 
@@ -78,6 +80,7 @@ final class ViewDoc extends ViewRecord
                         ->default(CarbonImmutable::now()->addDays((int) config('docs.sharing.default_expiry_days', 30))),
                 ])
                 ->action(function (Doc $record, array $data): void {
+                    DocsOwnerScope::assertCanMutateRecord($record, 'Document not found.');
                     $shareLink = app(DocumentSharing::class)->issue((string) $record->getKey(), new ShareLinkData(
                         allowedActions: $data['allowed_actions'] ?? [ShareLinkAction::View->value],
                         expiresAt: filled($data['expires_at'] ?? null) ? CarbonImmutable::parse($data['expires_at']) : null,
@@ -99,6 +102,7 @@ final class ViewDoc extends ViewRecord
                 ->color('warning')
                 ->requiresConfirmation()
                 ->action(function (Doc $record): void {
+                    DocsOwnerScope::assertCanMutateRecord($record, 'Document not found.');
                     app(DocumentSharing::class)->revokeAll((string) $record->getKey());
 
                     Notification::make()
@@ -123,6 +127,7 @@ final class ViewDoc extends ViewRecord
                     ->visible(fn (Doc $record): bool => self::canMarkAsSent($record))
                     ->requiresConfirmation()
                     ->action(function (Doc $record): void {
+                        DocsOwnerScope::assertCanMutateRecord($record, 'Document not found.');
                         app(DocumentLifecycle::class)->changeStatus((string) $record->getKey(), 'sent');
                         Notification::make()->title('Document marked as sent')->success()->send();
                     }),
@@ -135,6 +140,7 @@ final class ViewDoc extends ViewRecord
                     ->visible(fn (Doc $record): bool => $record->canBePaid())
                     ->requiresConfirmation()
                     ->action(function (Doc $record): void {
+                        DocsOwnerScope::assertCanMutateRecord($record, 'Document not found.');
                         app(DocumentLifecycle::class)->changeStatus((string) $record->getKey(), 'paid');
                         Notification::make()->title('Document marked as paid')->success()->send();
                     }),
@@ -149,6 +155,7 @@ final class ViewDoc extends ViewRecord
                     ->modalHeading('Cancel Document')
                     ->modalDescription('Are you sure you want to cancel this document? This action cannot be undone.')
                     ->action(function (Doc $record): void {
+                        DocsOwnerScope::assertCanMutateRecord($record, 'Document not found.');
                         app(DocumentLifecycle::class)->changeStatus((string) $record->getKey(), 'cancelled');
                         Notification::make()->title('Document cancelled')->warning()->send();
                     }),
@@ -164,6 +171,7 @@ final class ViewDoc extends ViewRecord
                 ->color('danger')
                 ->requiresConfirmation()
                 ->action(function (Doc $record): void {
+                    DocsOwnerScope::assertCanMutateRecord($record, 'Document not found.');
                     app(DocumentLifecycle::class)->delete([(string) $record->getKey()]);
                 }),
         ];
