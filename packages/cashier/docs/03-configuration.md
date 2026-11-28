@@ -85,7 +85,6 @@ resolve them:
 | Key | Purpose |
 | --- | --- |
 | `gateways.stripe.driver` | Gateway driver name for Stripe |
-| `gateways.stripe.secret` | Gateway metadata secret; the Stripe SDK reads `cashier.secret` |
 | `gateways.stripe.webhook_secret` | Stripe webhook signing secret |
 | `gateways.stripe.currency` | Stripe-specific currency override |
 | `gateways.stripe.currency_locale` | Stripe-specific locale override |
@@ -98,9 +97,8 @@ resolve them:
 `laravel/cashier`, and CHIP still relies on `aiarmada/chip` or `aiarmada/cashier-chip` for the
 rest of their gateway-specific configuration.
 
-The Stripe client and the gateway health probe both use `cashier.secret`, falling back to
-`services.stripe.secret`. Keep `gateways.stripe.secret` aligned with that value when publishing
-the config so a probe cannot report a different credential than the client uses.
+The Stripe client and the gateway health probe use Laravel Cashier’s `cashier.secret` setting,
+which reads `STRIPE_SECRET` by default.
 
 ## Customer portal
 

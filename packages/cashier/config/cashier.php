@@ -32,7 +32,6 @@ return [
     'gateways' => [
         'stripe' => [
             'driver' => 'stripe',
-            'secret' => env('STRIPE_SECRET'),
             'webhook_secret' => env('STRIPE_WEBHOOK_SECRET'),
             'currency' => $stripeCurrency,
             'currency_locale' => $stripeCurrencyLocale,

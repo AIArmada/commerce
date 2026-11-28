@@ -7,21 +7,21 @@ use AIArmada\Commerce\Tests\Cashier\CashierTestCase;
 
 uses(CashierTestCase::class);
 
-it('reads the stripe credential used by the stripe client', function (): void {
-    config()->set('cashier.secret', 'sk_live_cashier');
-    config()->set('cashier.gateways.stripe.secret', 'sk_gateway_override');
-    config()->set('services.stripe.secret', 'sk_services_fallback');
+it('changes the Stripe health fingerprint only when the runtime credential changes', function (): void {
+    config()->set('cashier.secret', null);
+    config()->set('services.stripe.secret', null);
+    $driver = new GatewayHealthDriver;
+    $unconfigured = $driver->fingerprint('stripe');
 
-    $method = new ReflectionMethod(GatewayHealthDriver::class, 'stripeSecret');
+    config()->set('services.stripe.secret', 'sk_unrelated_services');
+    expect($driver->fingerprint('stripe'))->toBe($unconfigured);
 
-    expect($method->invoke(new GatewayHealthDriver))->toBe('sk_live_cashier');
+    config()->set('cashier.secret', 'sk_configured_cashier');
+    expect($driver->fingerprint('stripe'))->not->toBe($unconfigured);
 });
 
-it('falls back to the services stripe credential when cashier has none', function (): void {
+it('reports Stripe as unconfigured when the runtime credential is absent', function (): void {
     config()->set('cashier.secret', null);
-    config()->set('services.stripe.secret', 'sk_services_fallback');
 
-    $method = new ReflectionMethod(GatewayHealthDriver::class, 'stripeSecret');
-
-    expect($method->invoke(new GatewayHealthDriver))->toBe('sk_services_fallback');
+    expect((new GatewayHealthDriver)->probe('stripe'))->toBe('not_configured');
 });

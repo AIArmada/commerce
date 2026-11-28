@@ -6,6 +6,7 @@ namespace AIArmada\Cashier\Drivers;
 
 use AIArmada\Cashier\Contracts\GatewayHealthProbe;
 use AIArmada\Chip\Services\ChipCollectService;
+use Laravel\Cashier\Cashier;
 use Stripe\Service\AccountService;
 use Stripe\StripeClient;
 
@@ -37,11 +38,11 @@ final class GatewayHealthDriver implements GatewayHealthProbe
             return 'not_configured';
         }
 
-        if (! class_exists(StripeClient::class)) {
+        if (! class_exists(Cashier::class) || ! class_exists(StripeClient::class)) {
             return 'sdk_missing';
         }
 
-        (new AccountService(new StripeClient($secret)))->retrieve();
+        (new AccountService(Cashier::stripe()))->retrieve();
 
         return 'healthy';
     }
@@ -68,12 +69,6 @@ final class GatewayHealthDriver implements GatewayHealthProbe
     {
         $secret = config('cashier.secret');
 
-        if (is_string($secret) && $secret !== '') {
-            return $secret;
-        }
-
-        $fallback = config('services.stripe.secret');
-
-        return is_string($fallback) && $fallback !== '' ? $fallback : null;
+        return is_string($secret) && $secret !== '' ? $secret : null;
     }
 }

@@ -84,8 +84,8 @@ class_exists(\AIArmada\CashierChip\Billing\Cashier::class); // Should return tru
 2. Verify API credentials are configured:
    ```bash
    php artisan tinker
-   >>> config('services.stripe.secret')
-   >>> config('chip.collect.api_key')
+   >>> filled(config('cashier.secret'))
+   >>> filled(config('chip.collect.api_key'))
    >>> config('chip.collect.brand_id')
    ```
 
