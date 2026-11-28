@@ -41,11 +41,11 @@ final class CloneTaxonomyScopeAction
         }
 
         DB::transaction(function () use ($source, $target): void {
-            $references = EventClassification::query()
+            $classifications = EventClassification::query()
                 ->where('event_id', $source->eventId)
                 ->where('event_occurrence_id', $source->occurrenceId)
-                ->where('event_session_id', $source->sessionId)
-                ->get(['event_taxonomy_id', 'event_term_id']);
+                ->where('event_session_id', $source->sessionId);
+            $references = (clone $classifications)->get(['id', 'event_taxonomy_id', 'event_term_id'])->keyBy('id');
 
             $taxonomyIds = $references->pluck('event_taxonomy_id')->filter()->unique()->values()->all();
             $termIds = $references->pluck('event_term_id')->filter()->unique()->values()->all();
@@ -58,19 +58,23 @@ final class CloneTaxonomyScopeAction
                 EventTerm::query()->whereKey($termIds)->orderBy('id')->lockForUpdate()->get();
             }
 
-            EventClassification::query()
-                ->where('event_id', $source->eventId)
-                ->where('event_occurrence_id', $source->occurrenceId)
-                ->where('event_session_id', $source->sessionId)
-                ->chunkById(200, function (iterable $classifications) use ($target): void {
-                    foreach ($classifications as $classification) {
-                        $replica = $classification->replicate(['id', 'created_at', 'updated_at']);
-                        $replica->setAttribute('event_id', $target->eventId);
-                        $replica->setAttribute('event_occurrence_id', $target->occurrenceId);
-                        $replica->setAttribute('event_session_id', $target->sessionId);
-                        $replica->save();
+            foreach (array_chunk($references->modelKeys(), 200) as $classificationIds) {
+                foreach ((clone $classifications)->whereKey($classificationIds)->get() as $classification) {
+                    $reference = $references->get($classification->getKey());
+
+                    if ($reference === null
+                        || $classification->event_taxonomy_id !== $reference->event_taxonomy_id
+                        || $classification->event_term_id !== $reference->event_term_id) {
+                        continue;
                     }
-                });
+
+                    $replica = $classification->replicate(['id', 'created_at', 'updated_at']);
+                    $replica->setAttribute('event_id', $target->eventId);
+                    $replica->setAttribute('event_occurrence_id', $target->occurrenceId);
+                    $replica->setAttribute('event_session_id', $target->sessionId);
+                    $replica->save();
+                }
+            }
         });
     }
 }
