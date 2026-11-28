@@ -149,3 +149,21 @@ it('clears and restores ambient team context for global role assignment', functi
     setPermissionsTeamId(null);
     expect($this->user->hasRole(MemberRole::Admin->spatieRoleName()))->toBeTrue();
 });
+
+it('rejects a conflicting role mapping before writing any authz role', function (): void {
+    config()->set('membership.role_mapping', ['viewer' => 'owner']);
+
+    $api = Mockery::mock(RoleAdministrationApi::class);
+    $api->shouldNotReceive('ensureRole');
+    $api->shouldNotReceive('assignRole');
+    $api->shouldNotReceive('permissionNames');
+
+    $this->app->instance(RoleAdministrationApi::class, $api);
+    $this->app->forgetInstance(SyncMembershipRolesAction::class);
+    $service = app(SyncMembershipRolesAction::class);
+
+    expect(fn () => $service->syncAll())
+        ->toThrow(LogicException::class, 'Membership role mapping must be unique.')
+        ->and(fn () => $service->assignToUser($this->subject, $this->user, MemberRole::Viewer))
+        ->toThrow(LogicException::class, 'Membership role mapping must be unique.');
+});

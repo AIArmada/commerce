@@ -73,3 +73,18 @@ it('rejects ambiguous configured role names rather than choosing a role', functi
     expect(fn () => MemberRole::fromSpatieRoleName('owner'))
         ->toThrow(LogicException::class, 'Membership role mapping must be unique.');
 });
+
+it('rejects ambiguous mappings before resolving any forward role name', function (): void {
+    config()->set('membership.role_mapping', ['viewer' => 'OWNER']);
+
+    expect(fn () => MemberRole::Viewer->spatieRoleName())
+        ->toThrow(LogicException::class, 'Membership role mapping must be unique.')
+        ->and(fn () => MemberRole::Editor->spatieRoleName())
+        ->toThrow(LogicException::class, 'Membership role mapping must be unique.');
+});
+
+it('rejects malformed configured role names', function (mixed $name): void {
+    config()->set('membership.role_mapping', ['viewer' => $name]);
+
+    expect(fn () => MemberRole::Admin->spatieRoleName())->toThrow(LogicException::class);
+})->with(['', '   ', ' viewer ', 123, false]);

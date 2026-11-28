@@ -57,32 +57,49 @@ enum MemberRole: string
 
     public function spatieRoleName(): string
     {
-        $mapping = config('membership.role_mapping', [
-            'owner' => 'owner',
-            'admin' => 'admin',
-            'editor' => 'editor',
-            'viewer' => 'viewer',
-        ]);
-
-        return $mapping[$this->value] ?? $this->value;
+        return self::validatedMapping()[$this->value];
     }
 
     public static function fromSpatieRoleName(string $name): ?self
     {
-        $resolved = null;
+        foreach (self::validatedMapping() as $role => $mappedName) {
+            if ($mappedName === $name) {
+                return self::from($role);
+            }
+        }
+
+        return null;
+    }
+
+    /** @return array<string, string> */
+    private static function validatedMapping(): array
+    {
+        $configured = config('membership.role_mapping', []);
+
+        if (! is_array($configured)) {
+            throw new LogicException('Membership role mapping must be an array.');
+        }
+
+        $mapping = [];
+        $seen = [];
 
         foreach (self::cases() as $role) {
-            if ($role->spatieRoleName() !== $name) {
-                continue;
+            $name = $configured[$role->value] ?? $role->value;
+
+            if (! is_string($name) || mb_trim($name) === '' || mb_trim($name) !== $name) {
+                throw new LogicException('Membership role names must be non-empty strings without surrounding whitespace.');
             }
 
-            if ($resolved !== null) {
+            $normalized = mb_strtolower($name);
+
+            if (isset($seen[$normalized])) {
                 throw new LogicException('Membership role mapping must be unique.');
             }
 
-            $resolved = $role;
+            $seen[$normalized] = true;
+            $mapping[$role->value] = $name;
         }
 
-        return $resolved;
+        return $mapping;
     }
 }
