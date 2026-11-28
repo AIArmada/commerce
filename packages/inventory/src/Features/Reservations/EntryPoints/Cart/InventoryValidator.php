@@ -9,8 +9,7 @@ use AIArmada\Cart\Contracts\CartValidationResult;
 use AIArmada\Cart\Models\CartItem;
 use AIArmada\Cart\Runtime\CartValidatorInterface;
 use AIArmada\Inventory\Features\Reservations\Persistence\InventoryAllocationService;
-use AIArmada\Inventory\Features\Reservations\Queries\CartReservationIdentity;
-use AIArmada\Inventory\Queries\InventoryDemandResolver;
+use AIArmada\Inventory\Features\Reservations\Queries\CartStockValidationQuery;
 
 /**
  * Validates cart items against inventory availability.
@@ -92,40 +91,24 @@ final readonly class InventoryValidator implements CartValidatorInterface
      */
     private function demandIssues(Cart $cart, ?CartItem $include = null): array
     {
-        $items = [];
-
-        foreach ($cart->getItems() as $cartItem) {
-            $items[(string) $cartItem->id] = $cartItem;
-        }
-
-        if ($include !== null) {
-            $items[(string) $include->id] = $include;
-        }
-
         $issues = [];
-        $cartIdentifier = CartReservationIdentity::fromCart($cart);
+        $result = (new CartStockValidationQuery($this->allocationService))->validate($cart, $include);
 
-        foreach (InventoryDemandResolver::forCart($items) as $entry) {
-            $availableQuantity = $this->allocationService->getTotalAvailable($entry['model'])
-                + $this->allocationService->getAllocations($entry['model'], $cartIdentifier)->sum('quantity');
-            $requestedQuantity = $entry['quantity'];
+        foreach ($result['issues'] as $itemId => $issue) {
+            $name = $issue['name'];
+            $available = $issue['available'];
+            $requested = $issue['requested'];
 
-            if ($availableQuantity >= $requestedQuantity) {
-                continue;
-            }
-
-            foreach ($entry['sources'] as $itemId => $source) {
-                $issues[$itemId] = [
-                    'message' => "Insufficient inventory for {$source['name']}. Available: {$availableQuantity}, Requested: {$requestedQuantity}",
-                    'metadata' => [
-                        'item_id' => $itemId,
-                        'item_name' => $source['name'],
-                        'available_quantity' => $availableQuantity,
-                        'requested_quantity' => $requestedQuantity,
-                        'shortfall' => $requestedQuantity - $availableQuantity,
-                    ],
-                ];
-            }
+            $issues[$itemId] = [
+                'message' => "Insufficient inventory for {$name}. Available: {$available}, Requested: {$requested}",
+                'metadata' => [
+                    'item_id' => $itemId,
+                    'item_name' => $name,
+                    'available_quantity' => $available,
+                    'requested_quantity' => $requested,
+                    'shortfall' => $requested - $available,
+                ],
+            ];
         }
 
         return $issues;

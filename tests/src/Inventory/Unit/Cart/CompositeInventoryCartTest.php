@@ -325,6 +325,43 @@ describe('composite cart inventory demand', function (): void {
             ->and($validator->validateCart($otherCart)->isValid)->toBeFalse();
     });
 
+    it('validates split and inactive location stock consistently across cart entry points', function (): void {
+        config()->set('inventory.cart.allow_backorder', false);
+        config()->set('inventory.cart.validate_on_add', false);
+        config()->set('inventory.allocation_strategy', 'priority');
+        config()->set('inventory.allow_split_allocation', false);
+
+        $item = InventoryItem::create(['name' => 'Location limited stock']);
+        $second = InventoryLocation::factory()->create(['is_active' => true]);
+        $this->inventoryService->receive($item, $this->location->id, 4);
+        $this->inventoryService->receive($item, $second->id, 3);
+
+        $cart = new Cart(new InMemoryStorage, 'location-limited-cart');
+        $cart->add(id: 'limited', name: 'Limited', price: 500, quantity: 6, associatedModel: $item);
+
+        $validator = new InventoryValidator($this->allocationService);
+        $manager = CartManagerWithInventory::fromCartManager(new CompositeFakeCartManager($cart));
+        $result = $validator->validateCart($cart);
+
+        expect($result->isValid)->toBeFalse()
+            ->and($result->metadata['items']['limited']['available_quantity'])->toBe(4)
+            ->and($manager->validateInventory()['issues']['limited']['available'])->toBe(4);
+
+        config()->set('inventory.allow_split_allocation', true);
+
+        expect($validator->validateCart($cart)->isValid)->toBeTrue()
+            ->and($manager->validateInventory()['available'])->toBeTrue();
+
+        $manager->allocateAllInventory();
+        $this->location->update(['is_active' => false]);
+
+        $result = $validator->validateCart($cart);
+
+        expect($result->isValid)->toBeFalse()
+            ->and($result->metadata['items']['limited']['available_quantity'])->toBe(3)
+            ->and($manager->validateInventory()['issues']['limited']['available'])->toBe(3);
+    });
+
     it('rejects an empty composite snapshot before writing the cart', function (): void {
         $parent = InventoryItem::create(['name' => 'Empty Bundle']);
         $this->inventoryService->receive($parent, $this->location->id, 10);
