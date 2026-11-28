@@ -6,6 +6,8 @@ namespace AIArmada\Events\Features\Taxonomy\Actions;
 
 use AIArmada\Events\Features\Catalog\Api\CatalogApi;
 use AIArmada\Events\Features\Taxonomy\Models\EventClassification;
+use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
+use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -39,6 +41,23 @@ final class CloneTaxonomyScopeAction
         }
 
         DB::transaction(function () use ($source, $target): void {
+            $references = EventClassification::query()
+                ->where('event_id', $source->eventId)
+                ->where('event_occurrence_id', $source->occurrenceId)
+                ->where('event_session_id', $source->sessionId)
+                ->get(['event_taxonomy_id', 'event_term_id']);
+
+            $taxonomyIds = $references->pluck('event_taxonomy_id')->filter()->unique()->values()->all();
+            $termIds = $references->pluck('event_term_id')->filter()->unique()->values()->all();
+
+            if ($taxonomyIds !== []) {
+                EventTaxonomy::query()->whereKey($taxonomyIds)->orderBy('id')->lockForUpdate()->get();
+            }
+
+            if ($termIds !== []) {
+                EventTerm::query()->whereKey($termIds)->orderBy('id')->lockForUpdate()->get();
+            }
+
             EventClassification::query()
                 ->where('event_id', $source->eventId)
                 ->where('event_occurrence_id', $source->occurrenceId)

@@ -17,8 +17,10 @@ use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\OccurrenceStatus as
 use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Postponed as PostponedState;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\FilamentEvents\Actions\Exporter\EventOccurrenceExporter;
+use AIArmada\FilamentEvents\Actions\Exporter\Jobs\OwnerAwarePrepareCsvExport;
 use AIArmada\FilamentEvents\Contracts\EventOccurrenceFormExtension;
 use AIArmada\FilamentEvents\Extensions\ConfiguredFormExtensions;
+use AIArmada\FilamentEvents\Support\OwnerContextOptions;
 use AIArmada\Ticketing\Enums\PricingMode;
 use BackedEnum;
 use Carbon\CarbonImmutable;
@@ -120,7 +122,11 @@ final class EventOccurrenceResource extends Resource
             ->headerActions([
                 ExportAction::make()
                     ->exporter(EventOccurrenceExporter::class)
-                    ->label('Export Occurrences'),
+                    ->label('Export Occurrences')
+                    ->job(OwnerAwarePrepareCsvExport::class)
+                    ->options(fn (): array => OwnerContextOptions::forCurrentOwner())
+                    ->visible(fn (): bool => static::canViewAny())
+                    ->authorize(fn (): bool => static::canViewAny()),
             ])
             ->actions([
                 ViewAction::make(),

@@ -7,8 +7,11 @@ namespace AIArmada\FilamentEvents\Resources;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Events\Features\Venues\Models\Venue;
 use AIArmada\Events\Platform\ModelResolver;
+use AIArmada\FilamentEvents\Actions\Exporter\Jobs\OwnerAwarePrepareCsvExport;
 use AIArmada\FilamentEvents\Actions\Exporter\VenueExporter;
+use AIArmada\FilamentEvents\Actions\Importer\Jobs\OwnerAwareImportCsv;
 use AIArmada\FilamentEvents\Actions\Importer\VenueImporter;
+use AIArmada\FilamentEvents\Support\OwnerContextOptions;
 use BackedEnum;
 use Filament\Actions\ExportAction;
 use Filament\Actions\ImportAction;
@@ -96,11 +99,17 @@ class VenueResource extends Resource
                 ImportAction::make()
                     ->importer(VenueImporter::class)
                     ->label('Import Venues')
+                    ->job(OwnerAwareImportCsv::class)
+                    ->options(fn (): array => OwnerContextOptions::explicitGlobal())
                     ->visible(fn (): bool => static::canCreate())
                     ->authorize(fn (): bool => static::canCreate()),
                 ExportAction::make()
                     ->exporter(VenueExporter::class)
-                    ->label('Export Venues'),
+                    ->label('Export Venues')
+                    ->job(OwnerAwarePrepareCsvExport::class)
+                    ->options(fn (): array => OwnerContextOptions::explicitGlobal())
+                    ->visible(fn (): bool => static::canViewAny())
+                    ->authorize(fn (): bool => static::canViewAny()),
             ])
             ->actions([
                 ViewAction::make(),

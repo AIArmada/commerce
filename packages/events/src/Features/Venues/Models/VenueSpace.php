@@ -90,7 +90,7 @@ class VenueSpace extends Model
      */
     public function venue(): BelongsTo
     {
-        return $this->belongsTo(ModelResolver::venueClass());
+        return $this->belongsTo(ModelResolver::venueClass(), 'venue_id');
     }
 
     /**

@@ -17,7 +17,10 @@ use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\OccurrenceStatus as
 use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Postponed as PostponedState;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\FilamentEvents\Actions\Exporter\EventSessionExporter;
+use AIArmada\FilamentEvents\Actions\Exporter\Jobs\OwnerAwarePrepareCsvExport;
 use AIArmada\FilamentEvents\Actions\Importer\EventSessionImporter;
+use AIArmada\FilamentEvents\Actions\Importer\Jobs\OwnerAwareImportCsv;
+use AIArmada\FilamentEvents\Support\OwnerContextOptions;
 use AIArmada\Ticketing\Enums\PricingMode;
 use BackedEnum;
 use Carbon\CarbonImmutable;
@@ -129,11 +132,17 @@ final class EventSessionResource extends Resource
                 ImportAction::make()
                     ->importer(EventSessionImporter::class)
                     ->label('Import Sessions')
+                    ->job(OwnerAwareImportCsv::class)
+                    ->options(fn (): array => OwnerContextOptions::forCurrentOwner())
                     ->visible(fn (): bool => static::canCreate())
                     ->authorize(fn (): bool => static::canCreate()),
                 ExportAction::make()
                     ->exporter(EventSessionExporter::class)
-                    ->label('Export Sessions'),
+                    ->label('Export Sessions')
+                    ->job(OwnerAwarePrepareCsvExport::class)
+                    ->options(fn (): array => OwnerContextOptions::forCurrentOwner())
+                    ->visible(fn (): bool => static::canViewAny())
+                    ->authorize(fn (): bool => static::canViewAny()),
             ])
             ->actions([
                 ViewAction::make(),

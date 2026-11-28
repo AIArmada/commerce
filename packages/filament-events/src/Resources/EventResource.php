@@ -16,8 +16,10 @@ use AIArmada\Events\Features\Catalog\States\EventStatus\Cancelled as CancelledSt
 use AIArmada\Events\Features\Catalog\States\EventStatus\Published as PublishedState;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\FilamentEvents\Actions\Exporter\EventExporter;
+use AIArmada\FilamentEvents\Actions\Exporter\Jobs\OwnerAwarePrepareCsvExport;
 use AIArmada\FilamentEvents\Contracts\EventFormExtension;
 use AIArmada\FilamentEvents\Extensions\ConfiguredFormExtensions;
+use AIArmada\FilamentEvents\Support\OwnerContextOptions;
 use AIArmada\Ticketing\Enums\PricingMode;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -168,7 +170,11 @@ class EventResource extends Resource
         return [
             ExportAction::make()
                 ->exporter(EventExporter::class)
-                ->label('Export Events'),
+                ->label('Export Events')
+                ->job(OwnerAwarePrepareCsvExport::class)
+                ->options(fn (): array => OwnerContextOptions::forCurrentOwner())
+                ->visible(fn (): bool => static::canViewAny())
+                ->authorize(fn (): bool => static::canViewAny()),
         ];
     }
 

@@ -7,6 +7,8 @@ namespace AIArmada\FilamentEvents\Resources;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\FilamentEvents\Actions\Exporter\EventAttendanceExporter;
+use AIArmada\FilamentEvents\Actions\Exporter\Jobs\OwnerAwarePrepareCsvExport;
+use AIArmada\FilamentEvents\Support\OwnerContextOptions;
 use BackedEnum;
 use Filament\Actions\ExportAction;
 use Filament\Actions\ViewAction;
@@ -76,7 +78,11 @@ final class EventAttendanceResource extends Resource
             ->headerActions([
                 ExportAction::make()
                     ->exporter(EventAttendanceExporter::class)
-                    ->label('Export Attendance'),
+                    ->label('Export Attendance')
+                    ->job(OwnerAwarePrepareCsvExport::class)
+                    ->options(fn (): array => OwnerContextOptions::forCurrentOwner())
+                    ->visible(fn (): bool => static::canViewAny())
+                    ->authorize(fn (): bool => static::canViewAny()),
             ])
             ->actions([
                 ViewAction::make(),

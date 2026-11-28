@@ -13,6 +13,8 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 final readonly class ManageEventTemplateAction
 {
@@ -21,6 +23,10 @@ final readonly class ManageEventTemplateAction
     {
         if (! $actor instanceof Authenticatable) {
             throw new AuthorizationException;
+        }
+
+        if ($templateId !== null && ! Str::isUuid($templateId)) {
+            throw ValidationException::withMessages(['event_template_id' => 'A valid event template ID is required.']);
         }
 
         return DB::transaction(function () use ($templateId, $data, $actor): EventTemplate {

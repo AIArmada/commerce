@@ -17,6 +17,8 @@ use Filament\Forms\Components\Toggle;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Gate;
 
 final class ClassificationsRelationManager extends RelationManager
 {
@@ -31,6 +33,7 @@ final class ClassificationsRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(static fn (Builder $query): Builder => $query->with(['taxonomy', 'term']))
             ->columns([
                 Tables\Columns\TextColumn::make('taxonomy.name')
                     ->label('Taxonomy')
@@ -49,6 +52,7 @@ final class ClassificationsRelationManager extends RelationManager
             ->filters([])
             ->headerActions([
                 CreateAction::make()
+                    ->authorize(fn (): bool => Gate::forUser(Filament::auth()->user())->allows('update', $this->getOwnerRecord()))
                     ->using(fn (array $data): EventClassification => app(ManageEventClassificationAction::class)->save((string) $this->getOwnerRecord()->getKey(), null, $data, Filament::auth()->user()))
                     ->form([
                         Select::make('event_taxonomy_id')
@@ -79,6 +83,7 @@ final class ClassificationsRelationManager extends RelationManager
             ])
             ->actions([
                 EditAction::make()
+                    ->authorize(fn (): bool => Gate::forUser(Filament::auth()->user())->allows('update', $this->getOwnerRecord()))
                     ->using(fn (EventClassification $record, array $data): EventClassification => app(ManageEventClassificationAction::class)->save((string) $this->getOwnerRecord()->getKey(), $record->id, $data, Filament::auth()->user()))
                     ->form([
                         Select::make('event_taxonomy_id')
@@ -101,7 +106,9 @@ final class ClassificationsRelationManager extends RelationManager
                             ->default(0)
                             ->integer(),
                     ]),
-                DeleteAction::make()->using(fn (EventClassification $record): bool => app(ManageEventClassificationAction::class)->delete((string) $this->getOwnerRecord()->getKey(), $record->id, Filament::auth()->user())),
+                DeleteAction::make()
+                    ->authorize(fn (): bool => Gate::forUser(Filament::auth()->user())->allows('update', $this->getOwnerRecord()))
+                    ->using(fn (EventClassification $record): bool => app(ManageEventClassificationAction::class)->delete((string) $this->getOwnerRecord()->getKey(), $record->id, Filament::auth()->user())),
             ]);
     }
 }

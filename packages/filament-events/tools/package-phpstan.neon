@@ -12,6 +12,6 @@ services:
     -
         class: PackageArchitecture\StaticAnalysis\PackageOwnedWriteRule
         arguments:
-            projectRoot: %currentWorkingDirectory%
+            projectRoot: null
         tags:
             - phpstan.rules.rule

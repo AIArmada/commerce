@@ -6,6 +6,7 @@ namespace AIArmada\Events\Features\Taxonomy\Actions;
 
 use AIArmada\Events\Features\Catalog\Api\CatalogApi;
 use AIArmada\Events\Features\Taxonomy\Models\EventClassification;
+use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 use AIArmada\Events\Platform\EventWriteGuard;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -39,12 +40,14 @@ final readonly class ManageEventClassificationAction
                 $this->invalidTerm();
             }
 
-            $term = EventTerm::query()->with('taxonomy')
+            $taxonomy = EventTaxonomy::query()->whereKey($taxonomyId)->lockForUpdate()->first();
+            $term = EventTerm::query()
                 ->whereKey($termId)
                 ->where('event_taxonomy_id', $taxonomyId)
+                ->lockForUpdate()
                 ->first();
 
-            if (! $term instanceof EventTerm || $term->taxonomy === null) {
+            if (! $taxonomy instanceof EventTaxonomy || ! $term instanceof EventTerm) {
                 $this->invalidTerm();
             }
 
@@ -52,7 +55,7 @@ final readonly class ManageEventClassificationAction
                 ...Arr::only($data, ['is_primary', 'sort_order']),
                 'event_taxonomy_id' => $term->event_taxonomy_id,
                 'event_term_id' => $term->id,
-                'taxonomy_code' => $term->taxonomy->code,
+                'taxonomy_code' => $taxonomy->code,
                 'term_code' => $term->code,
             ])->save();
 

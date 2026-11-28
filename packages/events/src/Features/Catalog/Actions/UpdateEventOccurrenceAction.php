@@ -7,6 +7,7 @@ namespace AIArmada\Events\Features\Catalog\Actions;
 use AIArmada\Events\Events\EventOccurrenceUpdated;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\OccurrenceStatus as OccurrenceStatusState;
+use AIArmada\Events\Features\Catalog\Support\ScheduleLifecycle;
 use AIArmada\Events\Features\Changes\Api\ChangesApi;
 use AIArmada\Events\Platform\EventContentNormalizer;
 use AIArmada\Events\Platform\EventWriteGuard;
@@ -69,11 +70,15 @@ final class UpdateEventOccurrenceAction
             }
 
             $startsAt = array_key_exists('starts_at', $allowed)
-                ? CarbonImmutable::parse($allowed['starts_at'])
+                ? ScheduleLifecycle::parseTime($allowed['starts_at'], 'starts_at')
                 : $occurrence->starts_at;
             $endsAt = ! array_key_exists('ends_at', $allowed)
                 ? $occurrence->ends_at
-                : ($allowed['ends_at'] === null ? null : CarbonImmutable::parse($allowed['ends_at']));
+                : ($allowed['ends_at'] === null ? null : ScheduleLifecycle::parseTime($allowed['ends_at'], 'ends_at'));
+
+            if (array_key_exists('timezone', $allowed)) {
+                ScheduleLifecycle::assertTimezone($allowed['timezone']);
+            }
 
             if ($endsAt instanceof CarbonImmutable && $startsAt instanceof CarbonImmutable && $endsAt->lessThanOrEqualTo($startsAt)) {
                 throw new InvalidArgumentException('Occurrence end time must be after the start time.');
@@ -115,6 +120,10 @@ final class UpdateEventOccurrenceAction
                 $changes['status'] = ['old' => $original['status'] ?? null, 'new' => $current['status'] ?? null];
             }
 
+            if (isset($changes['status'])) {
+                $this->recordChange($occurrence, $original);
+            }
+
             return [$occurrence, $changes, $original];
         });
 
@@ -126,34 +135,38 @@ final class UpdateEventOccurrenceAction
             )));
         }
 
-        if (isset($changes['status'])) {
-            $changeType = match ($occurrence->status->getValue()) {
-                'published' => 'published',
-                'delayed' => 'delayed',
-                'cancelled' => 'cancelled',
-                'postponed' => 'postponed',
-                'rescheduled' => 'rescheduled',
-                'completed' => 'completed',
-                'archived' => 'archived',
-                default => null,
-            };
-
-            if ($changeType !== null) {
-                app(ChangesApi::class)->dispatchChange(
-                    eventId: $occurrence->event_id,
-                    changeType: $changeType,
-                    reason: $occurrence->status_reason,
-                    occurrenceId: $occurrence->id,
-                    oldValue: ['status' => $original['status'] ?? null],
-                    newValue: ['status' => $occurrence->status->getValue()],
-                );
-            }
-        }
-
         return [
             'changes' => $changes,
             'occurrence' => $occurrence->fresh(),
         ];
+    }
+
+    /** @param array<string, mixed> $original */
+    private function recordChange(EventOccurrence $occurrence, array $original): void
+    {
+        $changeType = match ($occurrence->status->getValue()) {
+            'published' => 'published',
+            'delayed' => 'delayed',
+            'cancelled' => 'cancelled',
+            'postponed' => 'postponed',
+            'rescheduled' => 'rescheduled',
+            'completed' => 'completed',
+            'archived' => 'archived',
+            default => null,
+        };
+
+        if ($changeType === null) {
+            return;
+        }
+
+        app(ChangesApi::class)->dispatchChange(
+            eventId: $occurrence->event_id,
+            changeType: $changeType,
+            reason: $occurrence->status_reason,
+            occurrenceId: $occurrence->id,
+            oldValue: ['status' => $original['status'] ?? null],
+            newValue: ['status' => $occurrence->status->getValue()],
+        );
     }
 
     private function transitionStatus(EventOccurrence $occurrence, string $statusValue): void

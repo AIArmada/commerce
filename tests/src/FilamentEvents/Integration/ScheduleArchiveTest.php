@@ -8,6 +8,7 @@ use AIArmada\Events\Features\Catalog\Actions\ArchiveScheduleRecordAction;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
+use AIArmada\Events\Features\Changes\Models\EventChangeLog;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use Illuminate\Auth\Access\AuthorizationException;
 
@@ -33,6 +34,7 @@ it('archives schedule records without cascading deletion of registrations', func
         expect($session->refresh()->status->getValue())->toBe('archived')
             ->and($session->archived_at)->not->toBeNull()
             ->and($occurrence->refresh()->status->getValue())->toBe('archived')
-            ->and($registration->fresh())->not->toBeNull();
+            ->and($registration->fresh())->not->toBeNull()
+            ->and(EventChangeLog::query()->where('event_session_id', $session->id)->where('change_type', 'archived')->exists())->toBeTrue();
     });
 });

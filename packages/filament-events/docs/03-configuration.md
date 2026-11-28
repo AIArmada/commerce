@@ -159,6 +159,9 @@ schema components from `components()`. Invalid entries are skipped.
 
 Form and table option queries resolve models through
 `AIArmada\Events\Platform\ModelResolver`, so overriding `events.models.*` in
-the core package config changes which classes the admin surfaces use. Keep
-custom models compatible with the relationships and state casts the
-resources expect (see `../events/docs/03-configuration.md`).
+the core package config changes which classes the admin surfaces use.
+Configured event, occurrence, and session models must extend the Catalog Event,
+EventOccurrence, and EventSession classes. Event templates, taxonomies, and
+terms are final and are not configurable substitution points. Keep custom
+models compatible with the relationships and state casts the resources expect
+(see `../events/docs/03-configuration.md`).

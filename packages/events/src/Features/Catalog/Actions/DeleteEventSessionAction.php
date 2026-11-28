@@ -7,6 +7,7 @@ namespace AIArmada\Events\Features\Catalog\Actions;
 use AIArmada\Events\Events\EventSessionDeleted;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Archived;
+use AIArmada\Events\Features\Changes\Api\ChangesApi;
 use AIArmada\Events\Platform\EventWriteGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -26,8 +27,20 @@ final class DeleteEventSessionAction
                 return;
             }
 
+            $originalStatus = (string) $session->status->getValue();
+
             $session->archived_at = CarbonImmutable::now();
             $session->status->transitionTo(Archived::class);
+
+            app(ChangesApi::class)->dispatchChange(
+                eventId: (string) $session->event_id,
+                changeType: 'archived',
+                reason: $session->status_reason,
+                occurrenceId: $session->event_occurrence_id,
+                sessionId: (string) $session->getKey(),
+                oldValue: ['status' => $originalStatus],
+                newValue: ['status' => $session->status->getValue()],
+            );
 
             DB::afterCommit(static fn () => event(new EventSessionDeleted(
                 (string) $session->getKey(),

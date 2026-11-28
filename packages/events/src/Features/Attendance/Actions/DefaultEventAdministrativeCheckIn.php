@@ -54,6 +54,7 @@ final readonly class DefaultEventAdministrativeCheckIn implements EventAdministr
                 ...$this->actorFields($actor),
                 'event_id' => $registration->eventId,
                 'event_occurrence_id' => $pass->occurrence_id ?? $registration->occurrenceId,
+                'event_session_id' => $pass->session_id ?? $registration->sessionId,
                 'pass_id' => $passId,
                 'event_registration_id' => $registration->id,
                 'attendance_type' => 'registered',

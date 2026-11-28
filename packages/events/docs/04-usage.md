@@ -27,10 +27,10 @@ the legacy-name mapping.
 ## Resolving models
 
 Application code that may run with model overrides resolves classes through
-`ModelResolver`. The event binding must extend the Catalog Event model.
-Occurrence and session models are final domain models, not substitution points;
-invalid bindings are rejected during resolution rather than allowing different
-models to be used for reads and writes.
+`ModelResolver`. The event, occurrence, and session bindings must extend the
+Catalog Event, EventOccurrence, and EventSession models. Invalid bindings are
+rejected during resolution rather than allowing different models to be used
+for reads and writes.
 
 ```php
 use AIArmada\Events\Platform\ModelResolver;
@@ -683,6 +683,14 @@ $address = Address::query()->create([
 
 $venue->attachAddress($address, type: 'primary', isPrimary: true);
 ```
+
+Venue addresses and contact methods are shared catalog data. Import writes
+run in explicit global context after the shared-catalog policy allows the
+create or update, so only global addresses can be attached and venue phone,
+email, and website values stay global while remaining private
+(`is_public = false`) until an application explicitly publishes them.
+Repeated imports update the existing primary phone and email instead of
+adding duplicates.
 
 Venues without a physical address, such as digital or virtual venues, simply
 omit the attachment. The canonical attachment is the write path, and venue

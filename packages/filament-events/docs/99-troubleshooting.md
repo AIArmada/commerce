@@ -69,3 +69,12 @@ override it, re-add
 the media uploads. Extensions that do not implement the matching contract
 (`EventFormExtension`, `EventOccurrenceFormExtension`, `TermFormExtension`)
 are skipped.
+
+
+## Async imports or exports fail with an owner context error
+
+Import and export jobs capture the owner context when the action is submitted.
+If a queued job reports a missing or unresolvable owner, submit the action
+again from a request that has a resolved owner (or use the venue catalog
+actions, which capture explicit global context). Do not inject owner values
+into the job payload manually.

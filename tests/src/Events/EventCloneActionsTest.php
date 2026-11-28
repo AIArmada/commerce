@@ -729,3 +729,25 @@ it('creates and clones occurrences and sessions through configured models', func
         ->and($nestedSessions->first())->toBeInstanceOf(CloneConfiguredSession::class)
         ->and($created)->toContain($nestedOccurrenceId, ...$nestedSessions->modelKeys());
 });
+
+it('keeps explicit relationship keys when configured models have different class names', function (): void {
+    $event = Event::factory()->create();
+    $occurrence = EventOccurrence::factory()->create(['event_id' => $event->id]);
+    $session = EventSession::factory()->create([
+        'event_id' => $event->id,
+        'event_occurrence_id' => $occurrence->id,
+    ]);
+
+    config([
+        'events.models.event' => CloneConfiguredEvent::class,
+        'events.models.occurrence' => CloneConfiguredOccurrence::class,
+        'events.models.session' => CloneConfiguredSession::class,
+    ]);
+
+    $configuredOccurrence = CloneConfiguredOccurrence::query()->findOrFail($occurrence->id);
+    $configuredSession = CloneConfiguredSession::query()->findOrFail($session->id);
+
+    expect($configuredOccurrence->event?->getKey())->toBe($event->id)
+        ->and($configuredSession->event?->getKey())->toBe($event->id)
+        ->and($configuredSession->occurrence?->getKey())->toBe($occurrence->id);
+});

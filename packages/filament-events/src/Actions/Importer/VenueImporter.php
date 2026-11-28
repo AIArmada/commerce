@@ -9,9 +9,12 @@ use AIArmada\Events\Features\Venues\Models\Venue;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\FilamentEvents\Actions\Importer\Concerns\AuthorizesImportedRecords;
 use AIArmada\FilamentEvents\Actions\Importer\Concerns\ReadsMappedImportData;
+use Filament\Actions\Imports\Exceptions\RowImportFailedException;
 use Filament\Actions\Imports\ImportColumn;
 use Filament\Actions\Imports\Importer;
 use Filament\Actions\Imports\Models\Import;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use LogicException;
 
 final class VenueImporter extends Importer
@@ -83,11 +86,6 @@ final class VenueImporter extends Importer
         $this->authorizeRecordCreate();
     }
 
-    protected function beforeUpdate(): void
-    {
-        $this->authorizeRecordUpdate();
-    }
-
     public function saveRecord(): void
     {
         $record = $this->record;
@@ -96,7 +94,11 @@ final class VenueImporter extends Importer
             throw new LogicException('Venue importer did not resolve a Venue record.');
         }
 
-        $this->record = app(ImportVenueAction::class)->handle($record->exists ? (string) $record->getKey() : null, $this->mappedImportData(), $this->resolveImportUser());
+        try {
+            $this->record = app(ImportVenueAction::class)->handle(null, $this->mappedImportData(), $this->resolveImportUser());
+        } catch (AuthorizationException | ModelNotFoundException) {
+            throw new RowImportFailedException('The selected venue could not be imported in the current scope.');
+        }
     }
 
     public static function getCompletedNotificationBody(Import $import): string

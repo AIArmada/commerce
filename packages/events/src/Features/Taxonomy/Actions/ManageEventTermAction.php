@@ -19,6 +19,10 @@ final readonly class ManageEventTermAction
     /** @param array<string, mixed> $data */
     public function save(string $taxonomyId, ?string $termId, array $data, mixed $actor): EventTerm
     {
+        if (! Str::isUuid($taxonomyId) || ($termId !== null && ! Str::isUuid($termId))) {
+            throw ValidationException::withMessages(['event_term_id' => 'A valid taxonomy and term ID are required.']);
+        }
+
         return DB::transaction(function () use ($taxonomyId, $termId, $data, $actor): EventTerm {
             $taxonomy = EventTaxonomy::query()->whereKey($taxonomyId)->lockForUpdate()->firstOrFail();
             $term = $termId === null
@@ -39,6 +43,10 @@ final readonly class ManageEventTermAction
 
     public function delete(string $taxonomyId, string $termId, mixed $actor): bool
     {
+        if (! Str::isUuid($taxonomyId) || ! Str::isUuid($termId)) {
+            throw ValidationException::withMessages(['event_term_id' => 'A valid taxonomy and term ID are required.']);
+        }
+
         return DB::transaction(function () use ($taxonomyId, $termId, $actor): bool {
             EventTaxonomy::query()->whereKey($taxonomyId)->lockForUpdate()->firstOrFail();
             $term = EventTerm::query()->where('event_taxonomy_id', $taxonomyId)->whereKey($termId)->lockForUpdate()->firstOrFail();

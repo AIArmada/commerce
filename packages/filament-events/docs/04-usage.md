@@ -88,6 +88,16 @@ Ticket type, pass, holder, and transfer administration lives in
 `PassResource`, `PassHolderResource`, and `PassTransferResource` for generic
 ticketing CRUD across event and non-event ticketables.
 
+### Imports and exports
+
+Event, occurrence, session, registration, attendance, venue, and venue-space
+administration uses Filament's built-in import and export actions. The
+actions capture the current owner context (or explicit global context for the
+global venue catalog) and pass it to owner-aware dispatch, prepare, and chunk
+jobs. Jobs restore the captured owner before touching owner-scoped data and
+fail closed when owner mode is enabled but the captured context is missing or
+unresolvable.
+
 ### Attendance
 
 `EventAttendanceResource` shows check-in records.
@@ -105,6 +115,9 @@ The Check-In Console page (`/events/check-in`) provides:
 - **Check In action** — delegates to `EventCheckInService::checkInWithResult()`, visible only for passes where `Pass::isValid()` is true
 - **Walk-In Check-In** — header action with event select + attendee name/email
 
+Page access is authorized through the configured registration and submission
+`viewAny` policies, so host policies can close the page without replacing it.
+
 ```php
 use AIArmada\Events\Contracts\EventCheckInService;
 
@@ -118,7 +131,11 @@ app(EventCheckInService::class)->checkInWithResult([
 ```
 
 Both check-in actions require the event `manageAdmissions` permission. The console uses `checkInWithResult()` so duplicate scans resolve to the
-existing attendance instead of erroring.
+existing attendance instead of erroring. The check-in row action is shown
+only for passes the actor may manage admissions for, and expected stale,
+ineligible, or invalid passes produce a safe failure notification instead of
+an unhandled exception. Pass check-in preserves the pass or registration
+session scope, and walk-ins use the walk-in lifecycle status list.
 
 ## Approval Queue
 
@@ -126,9 +143,9 @@ The Approval Queue page (`/events/approvals`) processes event submissions
 through the scalar-ID `EventApprovalWorkflow`:
 
 - **Table:** approvable_type (badge), approvable_id, status (badge), requested_by_type, assigned_to_type, created_at, approved_at, rejected_at
-- **Row actions:** Approve (optional notes → `approve($requestId, $actor, $notes)`), Reject (required reason → `reject($requestId, $actor, $reason, $notes)`), Assign to Me (requires an authenticated user model)
+- **Row actions:** Approve (optional notes → `approve($requestId, $actor, $notes)`), Reject (required reason → `reject($requestId, $actor, $reason, $notes)`), Assign to Me (requires an authenticated user model). Row visibility is authorized from the owner-scoped eager-loaded submission; locked workflow execution revalidates the request, submission, event, and policy.
 
-Approval decisions and request updates are atomic. Only pending requests can be assigned or decided; moderation notifications are dispatched after commit.
+Approval decisions and request updates are atomic. Only pending requests can be assigned or decided; moderation notifications are dispatched after commit. Actions re-authorize from the owner-scoped eager-loaded submission and show a safe warning when another operator already resolved the request.
 
 ## Event Public Preview
 
@@ -198,4 +215,4 @@ Individual resources can be disabled via config:
 
 ### Shared catalog authorization
 
-Taxonomies, terms, venues and venue spaces are shared across owners. Their default policy requires the `manageSharedEventCatalog` Gate ability for mutations. Define that ability in the host application for trusted catalog administrators, or register a model-specific policy. Authentication alone is not sufficient. Event templates instead use owner-specific authorization.
+Taxonomies, terms, venues and venue spaces are shared across owners. Their default policy requires the `manageSharedEventCatalog` Gate ability for mutations. Define that ability in the host application for trusted catalog administrators, or register a model-specific policy. Authentication alone is not sufficient. Event templates instead use owner-specific authorization. Bulk venue-space deletion validates and locks every selected space before deleting any of them, so a space that still has event-location assignments aborts the whole selection.

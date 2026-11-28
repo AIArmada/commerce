@@ -8,7 +8,21 @@ use AIArmada\Events\Contracts\EventTemplateService;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventTemplate;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
+
+final class DenyTemplateViewPolicy
+{
+    public function create(): bool
+    {
+        return true;
+    }
+
+    public function view(): bool
+    {
+        return false;
+    }
+}
 
 it('lists and creates events only from published event templates in the current owner scope', function (): void {
     $owner = User::factory()->create();
@@ -41,5 +55,19 @@ it('lists and creates events only from published event templates in the current 
 
         expect($event->owner_id)->toBe((string) $owner->getKey())
             ->and($event->title)->toBe('Template published');
+    });
+});
+
+it('reauthorizes the selected published template inside the creation transaction', function (): void {
+    $owner = User::factory()->create();
+
+    OwnerContext::withOwner($owner, function () use ($owner): void {
+        $template = EventTemplate::factory()->create(['status' => 'published']);
+        Gate::policy(EventTemplate::class, DenyTemplateViewPolicy::class);
+
+        expect(fn () => app(EventTemplateService::class)->createFromPublishedEventTemplate($template->id, $owner))
+            ->toThrow(AuthorizationException::class);
+
+        expect(Event::query()->where('title', $template->name)->exists())->toBeFalse();
     });
 });

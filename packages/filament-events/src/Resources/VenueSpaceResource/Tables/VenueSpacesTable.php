@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\FilamentEvents\Resources\VenueSpaceResource\Tables;
 
 use AIArmada\Events\Features\Venues\Actions\ManageVenueSpaceAction;
-use AIArmada\FilamentEvents\Resources\VenueSpaceResource;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -61,10 +60,10 @@ class VenueSpacesTable
             ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make()->using(static function (Collection | LazyCollection $records): void {
-                        foreach ($records as $record) {
-                            abort_unless(VenueSpaceResource::canDelete($record), 403);
-                            app(ManageVenueSpaceAction::class)->delete((string) $record->getKey(), Filament::auth()->user());
-                        }
+                        app(ManageVenueSpaceAction::class)->deleteMany(
+                            $records->map(static fn ($record): string => (string) $record->getKey())->values()->all(),
+                            Filament::auth()->user(),
+                        );
                     }),
                 ]),
             ]);

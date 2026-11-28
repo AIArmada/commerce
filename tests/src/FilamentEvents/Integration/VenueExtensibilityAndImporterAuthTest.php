@@ -122,7 +122,7 @@ it('resolves configured venue models, navigation groups, and relation managers',
         ->and(VenueSpaceResource::getRelations())->toBe([TestVenueSpaceRelationManager::class]);
 });
 
-it('enforces model policies on venue, session, and registration importers for create and update', function (): void {
+it('enforces model create policies on venue, session, and registration importers', function (): void {
     app()->bind(Authenticatable::class, User::class);
 
     $user = User::factory()->create();
@@ -144,24 +144,6 @@ it('enforces model policies on venue, session, and registration importers for cr
         'venue_type' => 'physical',
         'status' => 'active',
     ]))->toThrow(RowImportFailedException::class, 'not authorized');
-
-    $existingVenue = Venue::query()->create([
-        'name' => 'Immutable Existing Venue',
-        'venue_type' => 'physical',
-        'status' => 'active',
-        'visibility' => 'public',
-    ]);
-
-    $updateMethod = new ReflectionMethod(VenueImporter::class, 'beforeUpdate');
-    $recordProp = new ReflectionProperty(VenueImporter::class, 'record');
-    $dataProp = new ReflectionProperty(VenueImporter::class, 'data');
-
-    $existingVenue->name = 'Editable Existing Venue';
-    $recordProp->setValue($venueImporter, $existingVenue);
-    $dataProp->setValue($venueImporter, ['name' => 'Editable Existing Venue']);
-
-    expect(fn () => $updateMethod->invoke($venueImporter))
-        ->toThrow(RowImportFailedException::class, 'not authorized');
 
     Gate::policy(EventSession::class, DenySessionImportPolicy::class);
 

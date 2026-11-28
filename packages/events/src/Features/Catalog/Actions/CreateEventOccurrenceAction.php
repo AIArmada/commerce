@@ -7,6 +7,7 @@ namespace AIArmada\Events\Features\Catalog\Actions;
 use AIArmada\Events\Events\EventOccurrenceCreated;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
+use AIArmada\Events\Features\Catalog\Support\ScheduleLifecycle;
 use AIArmada\Events\Platform\EventContentNormalizer;
 use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\ModelResolver;
@@ -34,12 +35,24 @@ final class CreateEventOccurrenceAction
 
         $startsAt = blank($attributes['starts_at'] ?? null)
             ? CarbonImmutable::now()->addDay()
-            : CarbonImmutable::parse($attributes['starts_at']);
+            : ScheduleLifecycle::parseTime($attributes['starts_at'], 'starts_at');
 
         $endsAt = $this->resolveEndsAt($attributes, $startsAt);
 
         if ($endsAt instanceof CarbonImmutable && $endsAt->lessThanOrEqualTo($startsAt)) {
             throw new InvalidArgumentException('Occurrence end time must be after the start time.');
+        }
+
+        ScheduleLifecycle::assertTimezone($attributes['timezone'] ?? null);
+
+        $status = blank($attributes['status'] ?? null)
+            ? EventOccurrence::SCHEDULED
+            : ScheduleLifecycle::assertStatus($attributes['status']);
+
+        $lifecycleTimestamps = [];
+
+        if (($timestampColumn = ScheduleLifecycle::timestampColumn($status)) !== null) {
+            $lifecycleTimestamps[$timestampColumn] = CarbonImmutable::now();
         }
 
         $slug = blank($attributes['slug'] ?? null)
@@ -56,9 +69,7 @@ final class CreateEventOccurrenceAction
             'timezone' => blank($attributes['timezone'] ?? null)
                 ? (blank($event->timezone ?? null) ? config('events.defaults.timezone', 'UTC') : $event->timezone)
                 : (string) $attributes['timezone'],
-            'status' => blank($attributes['status'] ?? null)
-                ? EventOccurrence::SCHEDULED
-                : (string) $attributes['status'],
+            'status' => $status,
             'visibility' => blank($attributes['visibility'] ?? null)
                 ? (blank($event->visibility ?? null) ? Event::PUBLIC : $event->visibility)
                 : (string) $attributes['visibility'],
@@ -68,6 +79,7 @@ final class CreateEventOccurrenceAction
             'capacity' => blank($attributes['capacity'] ?? null)
                 ? null
                 : (int) $attributes['capacity'],
+            ...$lifecycleTimestamps,
             'pricing_mode' => $attributes['pricing_mode'] ?? null,
             'registration_mode' => $attributes['registration_mode'] ?? null,
             'issue_passes_for_free' => $attributes['issue_passes_for_free'] ?? null,
@@ -95,7 +107,7 @@ final class CreateEventOccurrenceAction
             return null;
         }
 
-        return CarbonImmutable::parse($attributes['ends_at']);
+        return ScheduleLifecycle::parseTime($attributes['ends_at'], 'ends_at');
     }
 
     private function resolveEventForWrite(Event $event): Event

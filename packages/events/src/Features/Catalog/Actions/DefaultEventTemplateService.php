@@ -98,7 +98,7 @@ final class DefaultEventTemplateService implements EventTemplateService
 
         Gate::forUser($actor)->authorize('create', ModelResolver::eventClass());
 
-        return OwnerScopeOverride::withoutIncludeGlobal(fn (): string => DB::transaction(function () use ($templateId): string {
+        return OwnerScopeOverride::withoutIncludeGlobal(fn (): string => DB::transaction(function () use ($templateId, $actor): string {
             $template = Str::isUuid($templateId)
                 ? $this->publishedEventQuery()->whereKey($templateId)->lockForUpdate()->first()
                 : null;
@@ -108,6 +108,8 @@ final class DefaultEventTemplateService implements EventTemplateService
                     'event_template_id' => 'The selected published event template is not available.',
                 ]);
             }
+
+            Gate::forUser($actor)->authorize('view', $template);
 
             return (string) $this->createEventFromTemplate($template, [])->getKey();
         }));
@@ -260,7 +262,10 @@ final class DefaultEventTemplateService implements EventTemplateService
             throw new InvalidArgumentException('Cannot create session from template without event_occurrence_id in overrides or default_scope.');
         }
 
-        $occurrence = EventOccurrence::query()->whereKey($occurrenceId)->firstOrFail();
+        $occurrenceClass = ModelResolver::occurrenceClass();
+
+        /** @var EventOccurrence|null $occurrence */
+        $occurrence = $occurrenceClass::query()->whereKey($occurrenceId)->firstOrFail();
         EventWriteGuard::findOrFail($occurrence->event_id);
 
         $payload = $this->payload($template, $overrides, self::SESSION_OVERRIDES);
@@ -370,6 +375,10 @@ final class DefaultEventTemplateService implements EventTemplateService
 
     private function findTemplate(string $templateId): EventTemplate
     {
+        if (! Str::isUuid($templateId)) {
+            throw ValidationException::withMessages(['event_template_id' => 'A valid event template ID is required.']);
+        }
+
         return EventTemplate::query()->whereKey($templateId)->firstOrFail();
     }
 }

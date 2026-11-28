@@ -10,9 +10,12 @@ use AIArmada\Events\Features\Registrations\States\RegistrationStatus\Registratio
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\FilamentEvents\Actions\Importer\Concerns\AuthorizesImportedRecords;
 use AIArmada\FilamentEvents\Actions\Importer\Concerns\ReadsMappedImportData;
+use Filament\Actions\Imports\Exceptions\RowImportFailedException;
 use Filament\Actions\Imports\ImportColumn;
 use Filament\Actions\Imports\Importer;
 use Filament\Actions\Imports\Models\Import;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Validation\Rule;
 use LogicException;
 
@@ -93,7 +96,11 @@ final class EventRegistrationImporter extends Importer
 
     public function saveRecord(): void
     {
-        $this->record = app(ImportEventRegistrationAction::class)->handle($this->mappedImportData(), $this->resolveImportUser());
+        try {
+            $this->record = app(ImportEventRegistrationAction::class)->handle($this->mappedImportData(), $this->resolveImportUser());
+        } catch (AuthorizationException | ModelNotFoundException) {
+            throw new RowImportFailedException('The selected event registration could not be imported in the current scope.');
+        }
     }
 
     public static function getCompletedNotificationBody(Import $import): string

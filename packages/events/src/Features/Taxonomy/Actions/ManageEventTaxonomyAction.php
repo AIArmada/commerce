@@ -10,6 +10,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 final readonly class ManageEventTaxonomyAction
@@ -17,6 +18,10 @@ final readonly class ManageEventTaxonomyAction
     /** @param array<string, mixed> $data */
     public function save(?string $taxonomyId, array $data, mixed $actor): EventTaxonomy
     {
+        if ($taxonomyId !== null && ! Str::isUuid($taxonomyId)) {
+            throw ValidationException::withMessages(['taxonomy_id' => 'A valid taxonomy ID is required.']);
+        }
+
         return DB::transaction(function () use ($taxonomyId, $data, $actor): EventTaxonomy {
             $taxonomy = $taxonomyId === null
                 ? new EventTaxonomy

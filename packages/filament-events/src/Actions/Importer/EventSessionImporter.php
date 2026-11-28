@@ -11,9 +11,12 @@ use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\OccurrenceStatus;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\FilamentEvents\Actions\Importer\Concerns\AuthorizesImportedRecords;
 use AIArmada\FilamentEvents\Actions\Importer\Concerns\ReadsMappedImportData;
+use Filament\Actions\Imports\Exceptions\RowImportFailedException;
 use Filament\Actions\Imports\ImportColumn;
 use Filament\Actions\Imports\Importer;
 use Filament\Actions\Imports\Models\Import;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Validation\Rule;
 use LogicException;
 
@@ -99,22 +102,6 @@ final class EventSessionImporter extends Importer
         $this->assertEventScope($data['event_id'] ?? null, $data['event_occurrence_id'] ?? null);
     }
 
-    protected function beforeUpdate(): void
-    {
-        $this->authorizeRecordUpdate();
-
-        $record = $this->record;
-        $data = $this->mappedImportData();
-        $eventId = array_key_exists('event_id', $data)
-            ? $data['event_id']
-            : $record?->getAttribute('event_id');
-        $occurrenceId = array_key_exists('event_occurrence_id', $data)
-            ? $data['event_occurrence_id']
-            : $record?->getAttribute('event_occurrence_id');
-
-        $this->assertEventScope($eventId, $occurrenceId);
-    }
-
     private function assertEventScope(mixed $eventId, mixed $occurrenceId): void
     {
         app(EventImportScopeValidator::class)->validate($eventId, $occurrenceId, $this->resolveImportUser(), 'update');
@@ -122,7 +109,11 @@ final class EventSessionImporter extends Importer
 
     public function saveRecord(): void
     {
-        $this->record = app(ImportEventSessionAction::class)->handle($this->mappedImportData(), $this->resolveImportUser());
+        try {
+            $this->record = app(ImportEventSessionAction::class)->handle($this->mappedImportData(), $this->resolveImportUser());
+        } catch (AuthorizationException | ModelNotFoundException) {
+            throw new RowImportFailedException('The selected event session could not be imported in the current scope.');
+        }
     }
 
     public static function getCompletedNotificationBody(Import $import): string

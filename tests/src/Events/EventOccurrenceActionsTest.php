@@ -9,7 +9,10 @@ use AIArmada\Events\Features\Catalog\Actions\CreateEventOccurrenceAction;
 use AIArmada\Events\Features\Catalog\Actions\UpdateEventOccurrenceAction;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
+use AIArmada\Events\Features\Changes\Api\ChangesApi;
+use AIArmada\Events\Features\Changes\Models\EventChangeLog;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 beforeEach(function (): void {
     config()->set('events.features.owner.enabled', false);
@@ -144,4 +147,57 @@ it('inherits the event visibility when an occurrence visibility is cleared', fun
     $result = app(UpdateEventOccurrenceAction::class)->handle($occurrence, ['visibility' => null]);
 
     expect($result['occurrence']->visibility)->toBe('private');
+});
+
+it('commits schedule state and durable change logging atomically', function (): void {
+    $event = Event::factory()->create();
+    $occurrence = EventOccurrence::factory()->create([
+        'event_id' => $event->id,
+        'status' => 'scheduled',
+    ]);
+
+    $changes = Mockery::mock(ChangesApi::class);
+    $changes->shouldReceive('dispatchChange')->once()->andThrow(new RuntimeException('Change log unavailable.'));
+    app()->instance(ChangesApi::class, $changes);
+
+    expect(fn () => app(UpdateEventOccurrenceAction::class)->handle($occurrence, ['status' => 'published']))
+        ->toThrow(RuntimeException::class, 'Change log unavailable.');
+
+    expect($occurrence->refresh()->status->getValue())->toBe('scheduled')
+        ->and($occurrence->published_at)->toBeNull();
+});
+
+it('records a durable change log for successful schedule transitions', function (): void {
+    $event = Event::factory()->create();
+    $occurrence = EventOccurrence::factory()->create([
+        'event_id' => $event->id,
+        'status' => 'scheduled',
+    ]);
+
+    app(UpdateEventOccurrenceAction::class)->handle($occurrence, ['status' => 'published']);
+
+    expect(EventChangeLog::query()
+        ->where('event_occurrence_id', $occurrence->id)
+        ->where('change_type', 'published')
+        ->exists())->toBeTrue();
+});
+
+it('validates schedule times, timezones, and initial lifecycle state timestamps', function (): void {
+    $event = Event::factory()->create();
+    $action = app(CreateEventOccurrenceAction::class);
+
+    expect(fn () => $action->handle($event, ['title' => 'Invalid time', 'starts_at' => 'not-a-time']))
+        ->toThrow(ValidationException::class)
+        ->and(fn () => $action->handle($event, ['title' => 'Invalid zone', 'timezone' => 'Not/AZone']))
+        ->toThrow(ValidationException::class)
+        ->and(fn () => $action->handle($event, ['title' => 'Invalid status', 'status' => 'not-a-status']))
+        ->toThrow(ValidationException::class);
+
+    $published = $action->handle($event, [
+        'title' => 'Published on creation',
+        'status' => 'published',
+    ]);
+
+    expect($published->status->getValue())->toBe('published')
+        ->and($published->published_at)->not->toBeNull();
 });

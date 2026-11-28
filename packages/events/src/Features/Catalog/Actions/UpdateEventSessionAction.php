@@ -7,6 +7,7 @@ namespace AIArmada\Events\Features\Catalog\Actions;
 use AIArmada\Events\Events\EventSessionUpdated;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\OccurrenceStatus as OccurrenceStatusState;
+use AIArmada\Events\Features\Catalog\Support\ScheduleLifecycle;
 use AIArmada\Events\Features\Changes\Api\ChangesApi;
 use AIArmada\Events\Platform\EventContentNormalizer;
 use AIArmada\Events\Platform\EventWriteGuard;
@@ -62,6 +63,10 @@ final class UpdateEventSessionAction
                 $allowed['title'] = $this->contentNormalizer->normalizeTitle((string) $allowed['title']);
             }
 
+            if (array_key_exists('slug', $allowed)) {
+                $allowed['slug'] = ScheduleLifecycle::normalizeSlug($allowed['slug'], (string) ($allowed['title'] ?? $session->title));
+            }
+
             if (array_key_exists('summary', $allowed)) {
                 $allowed['summary'] = $this->contentNormalizer->normalizeSummary($allowed['summary'] !== null ? (string) $allowed['summary'] : null);
             }
@@ -75,11 +80,15 @@ final class UpdateEventSessionAction
             }
 
             $startsAt = array_key_exists('starts_at', $allowed)
-                ? CarbonImmutable::parse($allowed['starts_at'])
+                ? ScheduleLifecycle::parseTime($allowed['starts_at'], 'starts_at')
                 : $session->starts_at;
             $endsAt = ! array_key_exists('ends_at', $allowed)
                 ? $session->ends_at
-                : ($allowed['ends_at'] === null ? null : CarbonImmutable::parse($allowed['ends_at']));
+                : ($allowed['ends_at'] === null ? null : ScheduleLifecycle::parseTime($allowed['ends_at'], 'ends_at'));
+
+            if (array_key_exists('timezone', $allowed)) {
+                ScheduleLifecycle::assertTimezone($allowed['timezone']);
+            }
 
             if ($endsAt instanceof CarbonImmutable && $startsAt instanceof CarbonImmutable && $endsAt->lessThanOrEqualTo($startsAt)) {
                 throw new InvalidArgumentException('Session end time must be after the start time.');
@@ -135,6 +144,10 @@ final class UpdateEventSessionAction
                 $changes['status'] = ['old' => $original['status'] ?? null, 'new' => $current['status'] ?? null];
             }
 
+            if (isset($changes['status'])) {
+                $this->recordChange($session, $original);
+            }
+
             return [$session, $changes, $original];
         });
 
@@ -146,35 +159,39 @@ final class UpdateEventSessionAction
             )));
         }
 
-        if (isset($changes['status'])) {
-            $changeType = match ($session->status->getValue()) {
-                'published' => 'published',
-                'delayed' => 'delayed',
-                'cancelled' => 'cancelled',
-                'postponed' => 'postponed',
-                'rescheduled' => 'rescheduled',
-                'completed' => 'completed',
-                'archived' => 'archived',
-                default => null,
-            };
-
-            if ($changeType !== null) {
-                app(ChangesApi::class)->dispatchChange(
-                    eventId: $session->event_id,
-                    changeType: $changeType,
-                    reason: $session->status_reason,
-                    sessionId: $session->id,
-                    occurrenceId: $session->event_occurrence_id,
-                    oldValue: ['status' => $original['status'] ?? null],
-                    newValue: ['status' => $session->status->getValue()],
-                );
-            }
-        }
-
         return [
             'changes' => $changes,
             'session' => $session->fresh(),
         ];
+    }
+
+    /** @param array<string, mixed> $original */
+    private function recordChange(EventSession $session, array $original): void
+    {
+        $changeType = match ($session->status->getValue()) {
+            'published' => 'published',
+            'delayed' => 'delayed',
+            'cancelled' => 'cancelled',
+            'postponed' => 'postponed',
+            'rescheduled' => 'rescheduled',
+            'completed' => 'completed',
+            'archived' => 'archived',
+            default => null,
+        };
+
+        if ($changeType === null) {
+            return;
+        }
+
+        app(ChangesApi::class)->dispatchChange(
+            eventId: $session->event_id,
+            changeType: $changeType,
+            reason: $session->status_reason,
+            sessionId: $session->id,
+            occurrenceId: $session->event_occurrence_id,
+            oldValue: ['status' => $original['status'] ?? null],
+            newValue: ['status' => $session->status->getValue()],
+        );
     }
 
     private function transitionStatus(EventSession $session, string $statusValue): void

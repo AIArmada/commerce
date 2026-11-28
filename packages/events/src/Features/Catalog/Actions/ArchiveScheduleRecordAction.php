@@ -14,6 +14,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
@@ -35,6 +36,10 @@ final readonly class ArchiveScheduleRecordAction
             'session' => ModelResolver::sessionClass(),
             default => throw new InvalidArgumentException('Unknown schedule scope.'),
         };
+
+        if (! Str::isUuid($recordId)) {
+            throw ValidationException::withMessages(['record_id' => 'A valid schedule record ID is required.']);
+        }
 
         DB::transaction(function () use ($class, $scope, $recordId, $actor): void {
             $record = $class::query()->whereKey($recordId)->lockForUpdate()->firstOrFail();

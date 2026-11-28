@@ -30,15 +30,24 @@ final readonly class OwnerScopedEventAdministrationStats implements EventAdminis
             ->toBase()
             ->first();
 
+        $ownerScopeAddsEventExistence = (bool) config('events.features.owner.enabled', true);
+
+        $occurrences = $occurrenceClass::query()
+            ->when(! $ownerScopeAddsEventExistence, fn ($query) => $query->whereHas('event'))
+            ->where('starts_at', '>=', CarbonImmutable::now());
+
+        $registrations = $registrationClass::query()
+            ->when(! $ownerScopeAddsEventExistence, fn ($query) => $query->whereHas('event'));
+
+        $attendances = $attendanceClass::query()
+            ->when(! $ownerScopeAddsEventExistence, fn ($query) => $query->whereHas('event'));
+
         return new EventAdministrationStatsData(
             totalEvents: (int) ($events->total_events ?? 0),
             publishedEvents: (int) ($events->published_events ?? 0),
-            upcomingOccurrences: $occurrenceClass::query()
-                ->whereHas('event')
-                ->where('starts_at', '>=', CarbonImmutable::now())
-                ->count(),
-            totalRegistrations: $registrationClass::query()->whereHas('event')->count(),
-            totalAttendances: $attendanceClass::query()->whereHas('event')->count(),
+            upcomingOccurrences: $occurrences->count(),
+            totalRegistrations: $registrations->count(),
+            totalAttendances: $attendances->count(),
         );
     }
 }

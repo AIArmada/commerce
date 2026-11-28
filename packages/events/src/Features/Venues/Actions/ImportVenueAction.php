@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\Events\Features\Venues\Actions;
 
 use AIArmada\Addressing\Contracts\AddressAttachmentWriter;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Contacting\Data\ContactMethodData;
+use AIArmada\Contacting\Features\ContactMethods\Actions\UpdateContactMethodAction;
+use AIArmada\Contacting\Features\ContactMethods\Models\ContactMethod;
 use AIArmada\Events\Features\Venues\Models\Venue;
 use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -21,7 +24,10 @@ use LogicException;
 
 final readonly class ImportVenueAction
 {
-    public function __construct(private AddressAttachmentWriter $addresses) {}
+    public function __construct(
+        private AddressAttachmentWriter $addresses,
+        private UpdateContactMethodAction $updateContactMethod,
+    ) {}
 
     /** @param array<string, mixed> $data */
     public function handle(?string $venueId, array $data, mixed $actor): Venue
@@ -73,32 +79,56 @@ final readonly class ImportVenueAction
             $venue->fill(Arr::only($data, ['name', 'slug', 'venue_type', 'status']));
             $venue->save();
 
-            $addressId = $data['address_id'] ?? null;
+            OwnerContext::withOwner(null, function () use ($venue, $data): void {
+                $addressId = $data['address_id'] ?? null;
 
-            if (is_string($addressId) && $addressId !== '') {
-                try {
-                    $this->addresses->attach($addressId, $venue->getMorphClass(), (string) $venue->getKey(), 'primary', true);
-                } catch (AuthorizationException | ModelNotFoundException) {
-                    throw ValidationException::withMessages(['address_id' => 'The selected address does not exist in the current scope.']);
-                }
-            }
-
-            foreach (['phone', 'email'] as $type) {
-                $value = $data[$type] ?? null;
-
-                if (! is_string($value) || mb_trim($value) === '') {
-                    continue;
+                if (is_string($addressId) && $addressId !== '') {
+                    try {
+                        $this->addresses->attach($addressId, $venue->getMorphClass(), (string) $venue->getKey(), 'primary', true);
+                    } catch (AuthorizationException | ModelNotFoundException) {
+                        throw ValidationException::withMessages(['address_id' => 'The selected address is not a shared address in the global catalog.']);
+                    }
                 }
 
-                $venue->addContactMethod(new ContactMethodData(
-                    type: $type,
-                    value: mb_trim($value),
-                    isPrimary: true,
-                    isPublic: false,
-                ));
-            }
+                foreach (['phone', 'email'] as $type) {
+                    $value = $data[$type] ?? null;
+
+                    if (! is_string($value) || mb_trim($value) === '') {
+                        continue;
+                    }
+
+                    $this->syncPrimaryContact($venue, $type, mb_trim($value));
+                }
+            });
 
             return $venue;
         });
+    }
+
+    private function syncPrimaryContact(Venue $venue, string $type, string $value): void
+    {
+        $existing = $venue->contactMethods()
+            ->where('type', $type)
+            ->where('purpose', 'general')
+            ->where('is_primary', true)
+            ->first();
+
+        if ($existing instanceof ContactMethod) {
+            $this->updateContactMethod->execute($existing, new ContactMethodData(
+                type: $type,
+                value: $value,
+                isPrimary: true,
+                isPublic: false,
+            ));
+
+            return;
+        }
+
+        $venue->addContactMethod(new ContactMethodData(
+            type: $type,
+            value: $value,
+            isPrimary: true,
+            isPublic: false,
+        ));
     }
 }

@@ -19,7 +19,7 @@ $ownerConfig = [
 
 return [
 
-    /* Model bindings (defaults are registered by each FeatureModule). Occurrence and session are final domain models. */
+    /* Model bindings (defaults are registered by each FeatureModule). Occurrence and session bindings must extend the Catalog models. */
     'models' => [
         'event' => null,
         'occurrence' => null,

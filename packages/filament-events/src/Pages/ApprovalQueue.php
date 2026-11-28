@@ -4,17 +4,16 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEvents\Pages;
 
-use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Events\Contracts\EventApprovalWorkflow;
 use AIArmada\Events\Features\Governance\Models\EventApprovalRequest;
 use AIArmada\Events\Features\Governance\Models\EventSubmission;
-use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\ModelResolver;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Textarea;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Schema;
@@ -23,7 +22,6 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
@@ -83,7 +81,11 @@ final class ApprovalQueue extends Page implements HasTable
                     ])
                     ->authorize(fn (EventApprovalRequest $record): bool => $this->canModerateSubmission($record))
                     ->action(function (array $data, EventApprovalRequest $record): void {
-                        app(EventApprovalWorkflow::class)->approve((string) $record->getKey(), Filament::auth()->user(), $data['notes'] ?? null);
+                        try {
+                            app(EventApprovalWorkflow::class)->approve((string) $record->getKey(), Filament::auth()->user(), $data['notes'] ?? null);
+                        } catch (InvalidArgumentException | ModelNotFoundException) {
+                            $this->notifyStaleApproval();
+                        }
                     })
                     ->visible(fn (EventApprovalRequest $record) => $record->status === 'pending'),
                 Action::make('reject')
@@ -96,7 +98,11 @@ final class ApprovalQueue extends Page implements HasTable
                     ])
                     ->authorize(fn (EventApprovalRequest $record): bool => $this->canModerateSubmission($record))
                     ->action(function (array $data, EventApprovalRequest $record): void {
-                        app(EventApprovalWorkflow::class)->reject((string) $record->getKey(), Filament::auth()->user(), $data['reason'], $data['notes'] ?? null);
+                        try {
+                            app(EventApprovalWorkflow::class)->reject((string) $record->getKey(), Filament::auth()->user(), $data['reason'], $data['notes'] ?? null);
+                        } catch (InvalidArgumentException | ModelNotFoundException) {
+                            $this->notifyStaleApproval();
+                        }
                     })
                     ->visible(fn (EventApprovalRequest $record) => $record->status === 'pending'),
                 Action::make('assignToMe')
@@ -105,7 +111,11 @@ final class ApprovalQueue extends Page implements HasTable
                     ->color('info')
                     ->authorize(fn (EventApprovalRequest $record): bool => $this->canModerateSubmission($record))
                     ->action(function (EventApprovalRequest $record): void {
-                        app(EventApprovalWorkflow::class)->assignToActor((string) $record->getKey(), Filament::auth()->user());
+                        try {
+                            app(EventApprovalWorkflow::class)->assignToActor((string) $record->getKey(), Filament::auth()->user());
+                        } catch (InvalidArgumentException | ModelNotFoundException) {
+                            $this->notifyStaleApproval();
+                        }
                     })
                     ->visible(fn (EventApprovalRequest $record) => $record->status === 'pending'),
             ])
@@ -117,38 +127,36 @@ final class ApprovalQueue extends Page implements HasTable
         return config('filament-events.navigation.group');
     }
 
-    private function resolveSubmission(EventApprovalRequest $record): EventSubmission
+    public static function canAccess(): bool
     {
-        $submission = $record->approvable;
+        $user = Filament::auth()->user();
 
-        if (! $submission instanceof EventSubmission) {
-            throw new InvalidArgumentException('Approval requests in this queue must point to an event submission.');
-        }
-
-        if ($submission->event_id === null) {
-            throw new InvalidArgumentException('Event submissions in this queue must be attached to an event.');
-        }
-
-        EventWriteGuard::findOrFail($submission->event_id);
-
-        return $submission;
+        return $user !== null
+            && parent::canAccess()
+            && Gate::forUser($user)->allows('viewAny', ModelResolver::submissionClass());
     }
 
     private function canModerateSubmission(EventApprovalRequest $record): bool
     {
-        try {
-            $submission = $this->resolveSubmission($record);
-        } catch (AuthorizationException | ModelNotFoundException | NoCurrentOwnerException | InvalidArgumentException) {
-            return false;
-        }
-
         $user = Filament::auth()->user();
+        $submission = $record->approvable;
 
-        if ($user === null) {
+        if ($user === null
+            || ! $submission instanceof EventSubmission
+            || $submission->event_id === null) {
             return false;
         }
 
         return Gate::forUser($user)->allows('update', $submission);
+    }
+
+    private function notifyStaleApproval(): void
+    {
+        Notification::make()
+            ->title('Approval request changed')
+            ->body('This approval request is no longer pending.')
+            ->warning()
+            ->send();
     }
 
     public function content(Schema $schema): Schema

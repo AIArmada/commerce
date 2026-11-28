@@ -11,7 +11,10 @@ use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use AIArmada\Events\Features\Registrations\States\RegistrationStatus\RegistrationStatus;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\FilamentEvents\Actions\Exporter\EventRegistrationExporter;
+use AIArmada\FilamentEvents\Actions\Exporter\Jobs\OwnerAwarePrepareCsvExport;
 use AIArmada\FilamentEvents\Actions\Importer\EventRegistrationImporter;
+use AIArmada\FilamentEvents\Actions\Importer\Jobs\OwnerAwareImportCsv;
+use AIArmada\FilamentEvents\Support\OwnerContextOptions;
 use BackedEnum;
 use Filament\Actions\ExportAction;
 use Filament\Actions\ImportAction;
@@ -170,11 +173,17 @@ final class EventRegistrationResource extends Resource
                 ImportAction::make()
                     ->importer(EventRegistrationImporter::class)
                     ->label('Import Registrations')
+                    ->job(OwnerAwareImportCsv::class)
+                    ->options(fn (): array => OwnerContextOptions::forCurrentOwner())
                     ->visible(fn (): bool => static::canCreate())
                     ->authorize(fn (): bool => static::canCreate()),
                 ExportAction::make()
                     ->exporter(EventRegistrationExporter::class)
-                    ->label('Export Registrations'),
+                    ->label('Export Registrations')
+                    ->job(OwnerAwarePrepareCsvExport::class)
+                    ->options(fn (): array => OwnerContextOptions::forCurrentOwner())
+                    ->visible(fn (): bool => static::canViewAny())
+                    ->authorize(fn (): bool => static::canViewAny()),
             ])
             ->actions([
                 ViewAction::make(),

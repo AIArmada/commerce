@@ -736,3 +736,24 @@ it('does not dispatch session lifecycle events from rolled back transactions', f
     expect($session->refresh()->status->getValue())->toBe('scheduled');
     Illuminate\Support\Facades\Event::assertNotDispatched(EventSessionCancelled::class);
 });
+
+it('normalizes blank session slugs and validates schedule values on update', function (): void {
+    $session = app(CreateEventSessionAction::class)->handle($this->occurrence, [
+        'title' => 'Original title',
+        'slug' => 'original-title',
+        'starts_at' => '2026-07-01 09:00:00',
+        'ends_at' => '2026-07-01 10:00:00',
+    ]);
+
+    $updated = app(UpdateEventSessionAction::class)->handle($session, [
+        'title' => 'Renamed Session',
+        'slug' => '   ',
+    ])['session'];
+
+    expect($updated->slug)->toBe('renamed-session');
+
+    expect(fn () => app(UpdateEventSessionAction::class)->handle($session, ['starts_at' => 'not-a-time']))
+        ->toThrow(ValidationException::class)
+        ->and(fn () => app(UpdateEventSessionAction::class)->handle($session, ['timezone' => 'Not/AZone']))
+        ->toThrow(ValidationException::class);
+});

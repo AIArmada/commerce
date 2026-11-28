@@ -103,7 +103,7 @@ final class DefaultEventCheckInService implements EventCheckInService
             ?? null;
 
         $occurrenceId = $occurrenceId !== null ? (string) $occurrenceId : null;
-        $occurrenceId = $this->resolveOccurrenceId($eventId, $occurrenceId);
+        $occurrenceId = $this->resolveOccurrenceId($eventId, $occurrenceId, $data['attendance_type'] ?? null);
 
         if ($session !== null && (string) $session->getAttribute('event_occurrence_id') !== $occurrenceId) {
             throw new InvalidArgumentException('The selected session does not belong to the selected event occurrence.');
@@ -443,15 +443,15 @@ final class DefaultEventCheckInService implements EventCheckInService
         return $attendance;
     }
 
-    private function resolveOccurrenceId(string $eventId, ?string $occurrenceId): string
+    private function resolveOccurrenceId(string $eventId, ?string $occurrenceId, ?string $attendanceType): string
     {
         $occurrenceClass = ModelResolver::occurrenceClass();
+        $isWalkIn = $attendanceType === 'walk_in';
 
         if ($occurrenceId === null) {
-            $statuses = config(
-                'events.lifecycle.occurrence.check_in_accepting_statuses',
-                ['scheduled', 'published', 'live'],
-            );
+            $statuses = $isWalkIn
+                ? config('events.lifecycle.occurrence.walk_in_accepting_statuses', ['scheduled', 'published', 'live'])
+                : config('events.lifecycle.occurrence.check_in_accepting_statuses', ['scheduled', 'published', 'live']);
 
             /** @var Model|null $occurrence */
             $occurrence = $occurrenceClass::query()
@@ -477,7 +477,11 @@ final class DefaultEventCheckInService implements EventCheckInService
             throw new InvalidArgumentException('The selected occurrence does not belong to the selected event.');
         }
 
-        if (! $this->lifecycle->canCheckIn($this->statusValue($occurrence))) {
+        $acceptsCheckIn = $isWalkIn
+            ? $this->lifecycle->canWalkIn($this->statusValue($occurrence))
+            : $this->lifecycle->canCheckIn($this->statusValue($occurrence));
+
+        if (! $acceptsCheckIn) {
             throw new InvalidArgumentException('The selected occurrence is not accepting check-ins.');
         }
 
