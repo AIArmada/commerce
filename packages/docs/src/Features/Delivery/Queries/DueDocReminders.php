@@ -13,9 +13,9 @@ use AIArmada\Docs\States\Overdue;
 use AIArmada\Docs\States\Pending;
 use AIArmada\Docs\States\Sent;
 use Carbon\CarbonImmutable;
+use Generator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
-use Generator;
 use Illuminate\Support\Collection;
 
 /**

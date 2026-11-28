@@ -235,3 +235,36 @@ test('invalid recipients cannot starve later scheduled reminders', function (): 
 
     expect($doc->emails()->sole()->recipient_email)->toBe('reachable@example.com');
 });
+
+test('manual reminders do not suppress subsequent scheduled reminders', function (): void {
+    Queue::fake();
+    config()->set('docs.email.queue_enabled', true);
+
+    $doc = Doc::factory()->create([
+        'status' => Sent::class,
+        'due_date' => now()->addDay(),
+        'customer_data' => ['email' => 'manual@example.com'],
+    ]);
+
+    (new SendDocReminderJob($doc->id))->handle(app(DeliverDocReminders::class), app(DueDocReminders::class));
+
+    expect($doc->emails()->sole()->metadata['reminder_type'])->toBe('manual');
+
+    $doc->update(['status' => Overdue::class, 'due_date' => now()->subDays(2)]);
+
+    (new SendDocReminderJob)->handle(app(DeliverDocReminders::class), app(DueDocReminders::class));
+
+    expect($doc->emails()->count())->toBe(2)
+        ->and($doc->emails()->where('metadata->reminder_type', 'overdue')->count())->toBe(1);
+});
+
+test('manual reminders skip paid documents', function (): void {
+    $doc = Doc::factory()->create([
+        'status' => Paid::class,
+        'customer_data' => ['email' => 'paid@example.com'],
+    ]);
+
+    (new SendDocReminderJob($doc->id))->handle(app(DeliverDocReminders::class), app(DueDocReminders::class));
+
+    expect($doc->emails()->count())->toBe(0);
+});

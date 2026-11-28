@@ -98,9 +98,15 @@ final class DocEmailService implements DocumentEmailSender
 
             $name = $doc->customer_data['name'] ?? null;
             $name = ! $overdue && is_string($name) && mb_trim($name) !== '' ? $name : null;
+            $today = CarbonImmutable::today();
+            $dueDate = $doc->due_date;
+            if ($dueDate === null) {
+                return null;
+            }
+
             $variables = $overdue
-                ? ['days_overdue' => $doc->due_date?->diffInDays(CarbonImmutable::now(), false)]
-                : ['days_until_due' => CarbonImmutable::now()->diffInDays($doc->due_date, false)];
+                ? ['days_overdue' => (int) $dueDate->startOfDay()->diffInDays($today, false)]
+                : ['days_until_due' => (int) $today->diffInDays($dueDate->startOfDay(), false)];
 
             return $this->createEmail(
                 doc: $doc,
@@ -188,7 +194,7 @@ final class DocEmailService implements DocumentEmailSender
             recipientEmail: $recipientEmail,
             template: $template,
             variables: [
-                'days_overdue' => $doc->due_date?->diffInDays(CarbonImmutable::now(), false),
+                'days_overdue' => $doc->due_date === null ? null : max(0, (int) $doc->due_date->startOfDay()->diffInDays(CarbonImmutable::today(), false)),
             ],
             metadata: array_merge(['reminder_type' => 'overdue'], $metadata),
             trigger: 'reminder',

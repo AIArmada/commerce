@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\Docs\Features\Delivery\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\Features\Delivery\Queries\DueDocReminders;
+use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\States\Draft;
 use AIArmada\Docs\States\Overdue;
 use AIArmada\Docs\States\Pending;
@@ -28,7 +28,7 @@ final readonly class DeliverDocReminders
 
         OwnerContext::withOwner($owner, function () use ($docId, $daysBeforeDue, $daysAfterOverdue): void {
             if ($docId !== null) {
-                $this->sendReminderForDoc($this->emailService, $this->dueDocReminders, $docId);
+                $this->sendReminderForDoc($docId);
 
                 return;
             }
@@ -38,41 +38,47 @@ final readonly class DeliverDocReminders
         });
     }
 
-    private function sendReminderForDoc(DocEmailService $emailService, DueDocReminders $dueDocReminders, string $docId): void
+    private function sendReminderForDoc(string $docId): void
     {
-        $doc = Str::isUuid($docId) ? $dueDocReminders->forCurrentOwner(false)->find($docId) : null;
-        $recipientEmail = $this->getRecipientEmail($doc);
-
-        if (! $doc || ! $recipientEmail) {
-            Log::warning('docs.reminder: Document not found or has no recipient email', [
-                'doc_id' => $docId,
-            ]);
-
-            return;
-        }
-
-        if (filter_var($recipientEmail, FILTER_VALIDATE_EMAIL) === false) {
-            Log::warning('docs.reminder: Document has an invalid recipient email', [
-                'doc_id' => $docId,
-            ]);
-
-            return;
-        }
-
-        if (! $this->shouldSendReminder($doc)) {
-            return;
-        }
-
         try {
-            $emailService->sendReminder($doc, $recipientEmail);
+            $doc = (new Doc)->getConnection()->transaction(function () use ($docId): ?Doc {
+                $doc = Str::isUuid($docId) ? $this->dueDocReminders->forCurrentOwner(false)->lockForUpdate()->find($docId) : null;
+                $recipientEmail = $this->getRecipientEmail($doc);
 
-            Log::info('docs.reminder: Reminder sent', [
-                'doc_id' => $doc->id,
-                'doc_number' => $doc->doc_number,
-            ]);
+                if (! $doc || ! $recipientEmail) {
+                    Log::warning('docs.reminder: Document not found or has no recipient email', [
+                        'doc_id' => $docId,
+                    ]);
+
+                    return null;
+                }
+
+                if (filter_var($recipientEmail, FILTER_VALIDATE_EMAIL) === false) {
+                    Log::warning('docs.reminder: Document has an invalid recipient email', [
+                        'doc_id' => $docId,
+                    ]);
+
+                    return null;
+                }
+
+                if (! $this->shouldSendReminder($doc)) {
+                    return null;
+                }
+
+                $this->emailService->sendReminder($doc, $recipientEmail, metadata: ['reminder_type' => 'manual']);
+
+                return $doc;
+            });
+
+            if ($doc !== null) {
+                Log::info('docs.reminder: Reminder queued', [
+                    'doc_id' => $doc->id,
+                    'doc_number' => $doc->doc_number,
+                ]);
+            }
         } catch (Throwable $e) {
             Log::error('docs.reminder: Failed to send reminder', [
-                'doc_id' => $doc->id,
+                'doc_id' => $docId,
                 'error' => $e->getMessage(),
             ]);
 
