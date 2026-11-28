@@ -6,11 +6,12 @@ use AIArmada\Cart\Cart;
 use AIArmada\Cart\Services\CartConditionResolver;
 use AIArmada\Cart\Testing\InMemoryStorage;
 use AIArmada\Cashier\Checkout\CartCheckoutBuilder;
+use AIArmada\Cashier\Contracts\CheckoutBuilderContract;
+use AIArmada\Cashier\Contracts\CheckoutContract;
 use AIArmada\Cashier\Contracts\GatewayContract;
-use AIArmada\Cashier\Contracts\PaymentContract;
-use AIArmada\Cashier\Events\PaymentSucceeded;
-use AIArmada\Cashier\Support\CartIntegrationRegistrar;
+use AIArmada\Cashier\Exceptions\CheckoutException;
 use AIArmada\Commerce\Tests\Cashier\CashierTestCase;
+use AIArmada\Commerce\Tests\Cashier\Fixtures\User;
 use AIArmada\Inventory\Features\Reservations\Api\CartStockReservations;
 
 uses(CashierTestCase::class);
@@ -45,18 +46,64 @@ it('uses checkout inventory settings as the canonical cart checkout configuratio
         ]);
 });
 
-it('commits and releases the explicit payment cart identity rather than the ambient cart', function (): void {
-    $reservations = Mockery::mock(CartStockReservations::class);
-    $reservations->shouldReceive('commit')->once()->with('paid-cart-id', 'order-id')->andReturn([]);
-    $reservations->shouldReceive('releaseAllForCart')->once()->with('failed-cart-id')->andReturn(2);
-    app()->instance(CartStockReservations::class, $reservations);
+it('rejects inventory allocation when the cart has no persisted identity', function (): void {
+    config()->set('checkout.integrations.inventory.enabled', true);
 
-    $payment = Mockery::mock(PaymentContract::class);
-    $payment->shouldReceive('metadata')->andReturn(['order_id' => 'order-id']);
-    $payment->shouldReceive('id')->andReturn('payment-id');
+    app()->instance(
+        CartStockReservations::class,
+        Mockery::mock(CartStockReservations::class),
+    );
 
-    $registrar = new CartIntegrationRegistrar(app(), app('events'));
-    $reflection = new ReflectionClass($registrar);
-    $reflection->getMethod('commitInventoryAllocations')->invoke($registrar, 'paid-cart-id', new PaymentSucceeded($payment, 'stripe'));
-    $reflection->getMethod('releaseInventoryAllocations')->invoke($registrar, 'failed-cart-id');
+    $customer = new User;
+    $customer->forceFill(['id' => 1, 'name' => 'Cart customer', 'email' => 'cart-customer@example.com']);
+    $customer->exists = true;
+
+    $gateway = Mockery::mock(GatewayContract::class);
+    $gateway->shouldNotReceive('checkout');
+
+    $builder = new CartCheckoutBuilder(
+        new Cart(
+            new InMemoryStorage,
+            'unpersisted-checkout',
+            events: null,
+            conditionResolver: new CartConditionResolver,
+        ),
+        $gateway,
+    );
+
+    expect(fn () => $builder->customer($customer)->process())
+        ->toThrow(CheckoutException::class, 'persisted cart');
+});
+
+it('permits non-allocating checkout without a persisted cart', function (): void {
+    $customer = new User;
+    $customer->forceFill(['id' => 2, 'name' => 'Cart customer 2', 'email' => 'cart-customer-2@example.com']);
+    $customer->exists = true;
+
+    $checkout = Mockery::mock(CheckoutContract::class);
+    $checkoutBuilder = Mockery::mock(CheckoutBuilderContract::class);
+    $checkoutBuilder->shouldReceive('mode')->once()->andReturnSelf();
+    $checkoutBuilder->shouldReceive('metadata')->once();
+    $checkoutBuilder->shouldReceive('create')->once()->andReturn($checkout);
+
+    $gateway = Mockery::mock(GatewayContract::class);
+    $gateway->shouldReceive('checkout')->once()->with($customer)->andReturn($checkoutBuilder);
+
+    $builder = new CartCheckoutBuilder(
+        new Cart(
+            new InMemoryStorage,
+            'non-allocating-checkout',
+            events: null,
+            conditionResolver: new CartConditionResolver,
+        ),
+        $gateway,
+    );
+
+    $result = $builder
+        ->customer($customer)
+        ->withoutInventoryAllocation()
+        ->validateStock(false)
+        ->process();
+
+    expect($result)->toBe($checkout);
 });

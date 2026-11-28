@@ -20,29 +20,51 @@ That means you configure gateway webhooks in the underlying packages, then liste
 
 ## Signature verification
 
-Inbound HTTP webhooks are verified against the **raw request body** before anything else runs:
+Inbound HTTP webhooks are verified against the **raw request body** before anything is decoded or
+dispatched:
 
 ```php
 use AIArmada\Cashier\Actions\SyncWebhook;
 
-SyncWebhook::run(
+$result = SyncWebhook::run(
     gateway: 'stripe',
-    payload: $request->json()->all(),
-    headers: ['Stripe-Signature' => $request->header('Stripe-Signature')],
     rawPayload: $request->getContent(),
+    headers: $request->headers,
 );
 ```
 
-When the raw body is supplied, a failed verification throws
-`AIArmada\Cashier\Exceptions\Webhook\WebhookVerificationException` before `WebhookReceived` is
-dispatched. Omit the raw body only for trusted internal replays (events re-fetched from the
-gateway API), which carry no HTTP signature to verify.
+`SyncWebhook` accepts only the raw string plus headers. The gateway verifies the signature, then
+decodes and dispatches the verified body. Pass either a header array or Laravel's `HeaderBag`;
+header names are matched case-insensitively and one-value arrays are accepted. If duplicate
+signature headers contain different values, verification fails.
 
-Replays go through the same verified path. Re-fetch a Stripe event and replay it with:
+A failed verification throws
+`AIArmada\Cashier\Exceptions\Webhook\WebhookVerificationException` before `WebhookReceived` is
+dispatched.
+
+Trusted provider replays use an event ID, never an unsigned caller-supplied array:
 
 ```bash
 php artisan cashier:webhook:replay evt_123 --gateway=stripe
 ```
+
+The replay action re-fetches the event over the authenticated Stripe API through
+`WebhookEventSource::replayWebhookEvent()`, then runs the same verified event pipeline. CHIP has no
+provider event API, so CHIP replay is rejected by design; re-deliver the CHIP webhook from the CHIP
+dashboard instead.
+
+Replay is an explicit operator action: repeat processing is expected and Cashier does not keep a
+global deduplication store. Make downstream handlers idempotent with the provider event ID.
+Malformed signed or replayed payloads fail before `WebhookReceived` is dispatched, and replay
+requires a provider event ID, never a caller-supplied array.
+
+When cashier owner mode is enabled, Stripe events must carry a customer that resolves to a
+billable in the current owner scope (or to a global billable in explicit global context). Events
+without a Stripe customer, and events whose customer belongs to another owner, are rejected before
+any Cashier event is dispatched. Normal resource events use `data.object.customer`; `customer.*`
+events use `data.object.id`. Stripe's own `laravel/cashier` controller still owns the final
+provider event handling, so the usual Stripe event-delivery and 30-day event-retention limits
+apply; Cashier only adds the verified pre-dispatch boundary.
 
 ## Configuration
 

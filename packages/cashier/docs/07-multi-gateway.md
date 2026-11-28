@@ -28,6 +28,15 @@ AIArmada Cashier lets you:
 > **info**
 > **CHIP users:** schedule `cashier-chip:renew-subscriptions` in your console kernel.
 
+## Same-named billable hooks
+
+Stripe and CHIP traits define the same billable method names (`charge()`, `invoices()`,
+`paymentMethods()`, and so on). If a model uses both traits, resolve the PHP trait collision
+explicitly with `insteadof`. Cashier checks the reflected method origin before invoking a
+provider-native hook: a CHIP charge or CHIP payment-method mutation that resolves to the Stripe
+trait is rejected before provider I/O. Legacy Stripe default-source fallbacks are not inferred;
+payment methods must be attached to the billable's canonical gateway customer ID.
+
 ## Customer IDs
 
 Each installed gateway keeps its own customer identifier on the billable model.

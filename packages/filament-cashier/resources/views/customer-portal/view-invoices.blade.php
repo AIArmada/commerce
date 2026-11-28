@@ -81,5 +81,17 @@
                 </table>
             </div>
         </div>
+
+        @if ($this->hasMoreInvoices)
+            <div class="flex justify-center">
+                <x-filament::button
+                    color="gray"
+                    wire:click="loadMoreInvoices"
+                    wire:loading.attr="disabled"
+                >
+                    {{ __('filament-cashier::portal.invoices.load_more') }}
+                </x-filament::button>
+            </div>
+        @endif
     </div>
 </x-filament-panels::page>

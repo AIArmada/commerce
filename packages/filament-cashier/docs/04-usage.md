@@ -52,7 +52,9 @@ Click **Create Subscription** and fill in the form:
 
 ### Viewing Invoices
 
-Navigate to **Billing → Invoices** to see all invoices.
+Navigate to **Billing → Invoices** to see all invoices. The list reads newest
+records first with a capped scan and exposes a **Load more** button while more
+rows are available; the limit is locked server-side and capped at 200.
 
 Available actions:
 - **Download** - Download PDF invoice
@@ -63,11 +65,24 @@ The unified invoices resource is list-first: it aggregates invoice records acros
 
 ### Scoping Notes
 
-- The admin subscription list queries the gateway subscription models
-  directly through `OwnerScopedQuery`, so staff see every billable's
-  subscriptions in the current owner scope. The invoice list is per-billable:
-  it loads invoices through the signed-in staff member's own gateway clients.
-- The customer portal shows the signed-in customer's records only.
+- The admin subscription list and detail lookup use the core
+  `OwnerSubscriptionsQuery` and `FindOwnerSubscription` queries. Owner scope is
+  applied first, then the default policy keeps the owner-wide list self-only;
+  every row must pass `SubscriptionPolicy::view`. Detail, cancel, resume, and
+  bulk cancel all re-resolve by owner scope before invoking the policy and the
+  mutation.
+- Admin actions still require `SubscriptionPolicy` authorization. The default
+  policy only permits a user to manage their own subscriptions; bind a
+  privileged policy in the host application when staff must manage other
+  billables. A permissive policy never crosses owner scope, and tenant context
+  alone is not treated as an admin role.
+- Bulk cancel validates the complete selection in grouped gateway queries
+  before writing any subscription.
+- The invoice list is per-billable: it loads invoices through the signed-in
+  staff member's own gateway clients. Invoice accessibility checks live on the
+  core `UnifiedInvoice`.
+- The customer portal shows the signed-in customer's records only and keeps
+  its self-service actions bound to that billable.
 - Gateway health probes are cached per owner for 60 seconds. Probe failures
   surface a generic message; details go to the log.
 
@@ -84,6 +99,23 @@ Shows combined Monthly Recurring Revenue across all gateways.
     'display_converted' => true, // Enable to convert MYR → USD
 ],
 ```
+
+### Total Subscribers Widget
+
+Counts active, trial, and grace-period subscriptions through the core
+`BillingAnalyticsQuery::activeCount()` query. The count selects only lifecycle
+columns, explicitly suppresses the Stripe subscription model's default
+`items` eager load, and does not hydrate subscription item models.
+
+Statuses are normalized from the provider's stored status. Active counts never
+include `past_due`, `unpaid`, `incomplete`, `incomplete_expired`/`expired`, or
+unknown provider statuses; trialing and grace-period subscriptions remain
+active. CHIP `past_due` stays non-active even if the host disables provider
+past-due deactivation.
+
+Each widget call recomputes the owner-scoped summary. There is no cross-widget
+mutable cache, so a write earlier in the same request cannot leave a stale
+dashboard total behind.
 
 ### Gateway Breakdown Widget
 

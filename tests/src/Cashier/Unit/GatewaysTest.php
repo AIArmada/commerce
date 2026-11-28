@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 use AIArmada\Cashier\Contracts\GatewayContract;
-use AIArmada\Cashier\Gateways\AbstractGateway;
-use AIArmada\Cashier\Gateways\ChipGateway;
-use AIArmada\Cashier\Gateways\StripeGateway;
+use AIArmada\Cashier\Drivers\AbstractGateway;
+use AIArmada\Cashier\Drivers\ChipGateway;
+use AIArmada\Cashier\Drivers\StripeGateway;
 use AIArmada\Chip\Actions\DispatchChipWebhookAction;
 use AIArmada\Chip\Contracts\ChipCustomerDirectoryInterface;
 use AIArmada\Chip\Data\WebhookResult;
@@ -60,8 +60,13 @@ describe('Gateways', function (): void {
 
             $this->app->instance(WebhookController::class, $controller);
 
-            $result = (new StripeGateway([]))->handleWebhook(
-                ['id' => 'evt_test'],
+            $raw = '{"id":"evt_test","type":"charge.succeeded","data":{"object":{}}}';
+
+            $gateway = Mockery::mock(StripeGateway::class)->makePartial();
+            $gateway->shouldReceive('verifyWebhookSignature')->once()->with($raw, ['Stripe-Signature' => 't=1,v1=test'])->andReturnTrue();
+
+            $result = $gateway->handleWebhook(
+                $raw,
                 ['Stripe-Signature' => 't=1,v1=test'],
             );
 
@@ -111,6 +116,7 @@ describe('Gateways', function (): void {
 
         it('delegates webhook handling to the CHIP dispatcher', function (): void {
             $payload = ['event_type' => 'purchase.paid', 'id' => 'purchase_test'];
+            $raw = '{"event_type":"purchase.paid","id":"purchase_test"}';
             $dispatcher = Mockery::mock(DispatchChipWebhookAction::class);
             $dispatcher->shouldReceive('execute')
                 ->once()
@@ -119,7 +125,10 @@ describe('Gateways', function (): void {
 
             $this->app->instance(DispatchChipWebhookAction::class, $dispatcher);
 
-            expect((new ChipGateway([]))->handleWebhook($payload))->toBeInstanceOf(WebhookResult::class);
+            $gateway = Mockery::mock(ChipGateway::class)->makePartial();
+            $gateway->shouldReceive('verifyWebhookSignature')->once()->with($raw, [])->andReturnTrue();
+
+            expect($gateway->handleWebhook($raw))->toBeInstanceOf(WebhookResult::class);
         });
 
         it('does not forward stripe-style arguments into chip billable payment and invoice methods', function (): void {

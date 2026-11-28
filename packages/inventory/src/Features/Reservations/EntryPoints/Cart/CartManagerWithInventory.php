@@ -162,9 +162,9 @@ final class CartManagerWithInventory implements CartManagerInterface
      * @param  int  $ttlMinutes  Allocation expiry time
      * @return array<string, Collection<int, InventoryAllocation>> Results per source item ID
      */
-    public function allocateAllInventory(int $ttlMinutes = 30): array
+    public function allocateAllInventory(int $ttlMinutes = 30, ?Cart $cart = null): array
     {
-        return (new AllocateCartInventory($this->getAllocationService()))->execute($this->getCurrentCart(), $ttlMinutes);
+        return (new AllocateCartInventory($this->getAllocationService()))->execute($cart ?? $this->getCurrentCart(), $ttlMinutes);
     }
 
     /**
@@ -224,12 +224,12 @@ final class CartManagerWithInventory implements CartManagerInterface
      *
      * @return array{available: bool, issues: array<string, array{name: string, requested: int, available: int, allocations: array<array{location_id: string, location_name: string, quantity: int}>}>}
      */
-    public function validateInventory(): array
+    public function validateInventory(?Cart $cart = null): array
     {
-        $cart = $this->getCurrentCart();
+        $cart ??= $this->getCurrentCart();
         $issues = [];
         $allAvailable = true;
-        $cartIdentifier = $this->getCartIdentifier();
+        $cartIdentifier = CartReservationIdentity::fromCart($cart);
 
         foreach (InventoryDemandResolver::forCart($cart->getItems()) as $entry) {
             $model = $entry['model'];
