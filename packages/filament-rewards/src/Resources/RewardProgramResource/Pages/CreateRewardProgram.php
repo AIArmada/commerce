@@ -63,7 +63,7 @@ class CreateRewardProgram extends CreateRecord
 
         if (! $owner instanceof Model) {
             throw ValidationException::withMessages([
-                'owner_record_id' => 'The selected owner record could not be found.',
+                'data.owner_record_id' => 'The selected owner record could not be found.',
             ]);
         }
 
@@ -75,10 +75,10 @@ class CreateRewardProgram extends CreateRecord
         $message = $exception->getMessage();
 
         return match (true) {
-            $message === 'Unknown program mode.' => 'mode',
+            $message === 'Unknown program mode.' => 'data.mode',
             str_starts_with($message, 'Family key '),
-            str_starts_with($message, 'Program family already exists.') => 'family_key',
-            str_starts_with($message, 'Owned programs require') => 'owner_record_id',
+            str_starts_with($message, 'Program family already exists.') => 'data.family_key',
+            str_starts_with($message, 'Owned programs require') => 'data.owner_record_id',
             default => 'data',
         };
     }

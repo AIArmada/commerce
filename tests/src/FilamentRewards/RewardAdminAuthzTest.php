@@ -265,7 +265,7 @@ it('attaches an invalid configured owner UUID to the owner field instead of fami
         ])
         ->call('create');
 
-    expect($component->errors()->keys())->toBe(['owner_record_id']);
+    expect($component->errors()->keys())->toBe(['data.owner_record_id']);
 
     expect(RewardProgram::query()->withoutOwnerScope()->count())->toBe(0);
 });

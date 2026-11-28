@@ -243,6 +243,11 @@ jobs:
             composer --working-dir="packages/${package}" arch:boundaries || failed=1
             echo "::endgroup::"
             echo "::group::${package} write ownership"
+            # Larastan/Testbench resolves the autoloader relative to the package cwd.
+            # Reuse the installed monorepo dependencies rather than installing each package.
+            if [ ! -e "packages/${package}/vendor" ] && [ ! -L "packages/${package}/vendor" ]; then
+              ln -s ../../vendor "packages/${package}/vendor"
+            fi
             composer --working-dir="packages/${package}" arch:writes || failed=1
             echo "::endgroup::"
           done
