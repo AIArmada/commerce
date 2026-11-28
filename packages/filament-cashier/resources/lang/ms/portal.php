@@ -41,6 +41,7 @@ return [
         'empty' => 'Tiada invois lagi.',
         'download' => 'Muat Turun',
         'view' => 'Lihat',
+        'load_more' => 'Muat lagi',
         'status' => [
             'paid' => 'Dibayar',
             'open' => 'Terbuka',

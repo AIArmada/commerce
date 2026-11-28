@@ -5,19 +5,16 @@ declare(strict_types=1);
 namespace AIArmada\FilamentCashier\Resources\UnifiedInvoiceResource\Pages;
 
 use AIArmada\Cashier\Contracts\BillableContract;
-use AIArmada\Cashier\Contracts\InvoiceContract;
-use AIArmada\Cashier\Facades\Cashier;
+use AIArmada\Cashier\Queries\CustomerInvoicesQuery;
 use AIArmada\Cashier\Support\GatewayDetector;
 use AIArmada\Cashier\Support\UnifiedInvoice;
 use AIArmada\FilamentCashier\Resources\UnifiedInvoiceResource;
+use AIArmada\FilamentCashier\Resources\UnifiedInvoiceResource\UnifiedInvoiceRecord;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Tables\Table;
-use Illuminate\Contracts\Pagination\CursorPaginator;
-use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
-use Throwable;
 
 final class ListInvoices extends ListRecords
 {
@@ -32,30 +29,11 @@ final class ListInvoices extends ListRecords
     {
         $table = parent::makeTable();
 
-        return $table->recordAction(function ($record, Table $table): ?string {
-            foreach (['view', 'edit'] as $action) {
-                $action = $table->getAction($action);
-
-                if (! $action) {
-                    continue;
-                }
-
-                $action->record($record);
-                $action->getGroup()?->record($record);
-
-                if ($action->isHidden()) {
-                    continue;
-                }
-
-                if ($action->getUrl()) {
-                    continue;
-                }
-
-                return $action->getName();
-            }
-
-            return null;
-        });
+        return $table
+            ->records(fn (?array $filters, ?string $search, array $sort): array => $this->recordsForTable($filters ?? [], $search, $sort))
+            ->paginated(false)
+            ->recordUrl(null)
+            ->defaultSort('date', 'desc');
     }
 
     public function getTabs(): array
@@ -78,28 +56,17 @@ final class ListInvoices extends ListRecords
         return $tabs;
     }
 
-    /**
-     * Override to use collection-based records instead of Eloquent.
-     */
-    public function getTableRecords(): Collection | Paginator | CursorPaginator
-    {
-        return $this->getFilteredInvoices();
-    }
-
-    /**
-     * Get table record key.
-     */
     public function getTableRecordKey(Model | array | UnifiedInvoice $record): string
     {
-        if ($record instanceof Model) {
-            return (string) $record->getKey();
+        if (is_array($record)) {
+            return ($record['gateway'] ?? 'unknown') . '-' . ($record['id'] ?? 'unknown');
         }
 
         if ($record instanceof UnifiedInvoice) {
             return $record->gateway . '-' . $record->id;
         }
 
-        return (string) ($record['id'] ?? '');
+        return parent::getTableRecordKey($record);
     }
 
     /**
@@ -121,34 +88,53 @@ final class ListInvoices extends ListRecords
             return $this->allInvoices;
         }
 
-        $invoices = collect();
-        $detector = app(GatewayDetector::class);
-
-        foreach ($detector->availableGateways() as $gateway) {
-            try {
-                $gatewayInvoices = Cashier::gateway($gateway)->invoices($user, ['limit' => 100]);
-            } catch (Throwable) {
-                continue;
-            }
-
-            foreach ($gatewayInvoices->take(100) as $invoice) {
-                if ($invoice instanceof InvoiceContract) {
-                    $invoices->push(UnifiedInvoice::fromGateway($invoice, (string) $user->getKey()));
-                }
-            }
-        }
-
-        $this->allInvoices = $invoices->sortByDesc('date')->values();
+        $this->allInvoices = app(CustomerInvoicesQuery::class)->unified($user, 100);
 
         return $this->allInvoices;
     }
 
     /**
-     * Filter invoices based on active tab.
+     * @param  array<string, mixed>  $filters
+     * @param  array{0: string|null, 1: string|null}  $sort
+     * @return array<int, UnifiedInvoiceRecord>
+     */
+    protected function recordsForTable(array $filters, ?string $search, array $sort): array
+    {
+        $invoices = $this->getFilteredInvoices($filters);
+        $search = is_string($search) ? mb_trim(mb_strtolower($search)) : '';
+
+        if ($search !== '') {
+            $invoices = $invoices->filter(fn (UnifiedInvoice $invoice): bool => str_contains(
+                mb_strtolower(implode(' ', [
+                    $invoice->number,
+                    $invoice->gateway,
+                    $invoice->userId,
+                ])),
+                $search,
+            ));
+        }
+
+        [$sortColumn, $sortDirection] = [$sort[0] ?? null, $sort[1] ?? null];
+
+        if (is_string($sortColumn) && in_array($sortColumn, ['date', 'number', 'paidAt'], true)) {
+            $invoices = $sortDirection === 'desc'
+                ? $invoices->sortByDesc(fn (UnifiedInvoice $invoice): mixed => $invoice->{$sortColumn})
+                : $invoices->sortBy(fn (UnifiedInvoice $invoice): mixed => $invoice->{$sortColumn});
+        }
+
+        return $invoices
+            ->values()
+            ->map(fn (UnifiedInvoice $invoice): UnifiedInvoiceRecord => UnifiedInvoiceRecord::fromUnified($invoice))
+            ->all();
+    }
+
+    /**
+     * Filter invoices based on active tab and filters.
      *
+     * @param  array<string, mixed>  $filters
      * @return Collection<int, UnifiedInvoice>
      */
-    protected function getFilteredInvoices(): Collection
+    protected function getFilteredInvoices(array $filters = []): Collection
     {
         $invoices = $this->getAllInvoices();
         $activeTab = $this->activeTab;
@@ -157,17 +143,17 @@ final class ListInvoices extends ListRecords
             $invoices = $invoices->filter(fn (UnifiedInvoice $invoice): bool => $invoice->gateway === $activeTab);
         }
 
-        // Apply filters from filter form
-        $filterData = $this->tableFilters ?? [];
+        $gateway = $filters['gateway']['value'] ?? null;
 
-        if (isset($filterData['gateway']['value']) && $filterData['gateway']['value']) {
-            $gateway = $filterData['gateway']['value'];
+        if (is_string($gateway) && $gateway !== '') {
             $invoices = $invoices->filter(fn (UnifiedInvoice $invoice): bool => $invoice->gateway === $gateway);
         }
 
-        if (isset($filterData['status']['value']) && $filterData['status']['value']) {
+        $status = $filters['status']['value'] ?? null;
+
+        if (is_string($status) && $status !== '') {
             $invoices = $invoices->filter(
-                fn (UnifiedInvoice $inv) => $inv->status->value === $filterData['status']['value']
+                fn (UnifiedInvoice $inv) => $inv->status->value === $status
             );
         }
 

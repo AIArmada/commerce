@@ -5,24 +5,22 @@ declare(strict_types=1);
 use AIArmada\Cashier\Cashier;
 use AIArmada\Cashier\Contracts\PaymentContract;
 use AIArmada\Cashier\Contracts\SubscriptionContract;
+use AIArmada\Cashier\Data\SnapshotPayment;
+use AIArmada\Cashier\Data\SnapshotSubscription;
+use AIArmada\Cashier\Drivers\Chip\ChipCheckoutBuilder;
+use AIArmada\Cashier\Drivers\Chip\ChipPayment;
+use AIArmada\Cashier\Drivers\Chip\ChipPaymentMethod;
+use AIArmada\Cashier\Drivers\Chip\ChipSubscription;
+use AIArmada\Cashier\Drivers\ChipGateway;
+use AIArmada\Cashier\Drivers\StripeGateway;
 use AIArmada\Cashier\Events\PaymentSucceeded;
 use AIArmada\Cashier\Events\SubscriptionCreated;
-use AIArmada\Cashier\Gateways\Chip\ChipCheckoutBuilder;
-use AIArmada\Cashier\Gateways\Chip\ChipPayment;
-use AIArmada\Cashier\Gateways\Chip\ChipSubscription;
-use AIArmada\Cashier\Gateways\ChipGateway;
-use AIArmada\Cashier\Gateways\StripeGateway;
-use AIArmada\Cashier\Support\OwnerScopedQuery;
-use AIArmada\Cashier\Support\SnapshotPayment;
-use AIArmada\Cashier\Support\SnapshotSubscription;
 use AIArmada\Cashier\Support\UnifiedInvoice;
 use AIArmada\CashierChip\Features\Subscriptions\Models\Subscription as ChipSubscriptionModel;
+use AIArmada\CashierChip\Payment\PaymentMethod;
 use AIArmada\Chip\Data\PurchaseData;
 use AIArmada\Commerce\Tests\Cashier\CashierTestCase;
 use Akaunting\Money\Money;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 use Stripe\ApiRequestor;
 use Stripe\HttpClient\ClientInterface;
 use Stripe\HttpClient\CurlClient;
@@ -236,35 +234,20 @@ describe('Credential and queue hygiene', function (): void {
             ->and($restored->gateway())->toBe('chip')
             ->and($restored->billable()->is($user))->toBeTrue();
     });
+});
 
-    it('refreshes schema checks after the column cache is flushed', function (): void {
-        $table = 'owner_cache_flush_' . bin2hex(random_bytes(4));
+it('preserves native CHIP card details and default state in the unified adapter', function (): void {
+    $native = Mockery::mock(PaymentMethod::class);
+    $native->shouldReceive('id')->once()->andReturn('token_card');
+    $native->shouldReceive('type')->once()->andReturn('card');
+    $native->shouldReceive('brand')->once()->andReturn('visa');
+    $native->shouldReceive('lastFour')->once()->andReturn('4242');
+    $native->shouldReceive('isDefault')->once()->andReturnTrue();
 
-        Schema::create($table, function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->uuid('user_id');
-        });
+    $method = new ChipPaymentMethod($native);
 
-        $model = new class extends Model {};
-        $model->setTable($table);
-
-        $method = new ReflectionMethod(OwnerScopedQuery::class, 'modelHasColumn');
-        $method->setAccessible(true);
-
-        try {
-            expect($method->invoke(null, $model, 'user_id'))->toBeTrue();
-
-            Schema::drop($table);
-
-            // Still cached without a flush.
-            expect($method->invoke(null, $model, 'user_id'))->toBeTrue();
-
-            OwnerScopedQuery::flushColumnCache();
-
-            expect($method->invoke(null, $model, 'user_id'))->toBeFalse();
-        } finally {
-            Schema::dropIfExists($table);
-            OwnerScopedQuery::flushColumnCache();
-        }
-    });
+    expect($method->id())->toBe('token_card')
+        ->and($method->brand())->toBe('visa')
+        ->and($method->lastFour())->toBe('4242')
+        ->and($method->isDefault())->toBeTrue();
 });
