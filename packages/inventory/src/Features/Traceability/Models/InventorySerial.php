@@ -12,7 +12,6 @@ use AIArmada\CommerceSupport\Traits\HasOwnerScopeKey;
 use AIArmada\Inventory\Database\Factories\InventorySerialFactory;
 use AIArmada\Inventory\Enums\SerialCondition;
 use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Traceability\States\Available;
 use AIArmada\Inventory\Features\Traceability\States\Reserved;
 use AIArmada\Inventory\Features\Traceability\States\SerialStatus;
@@ -32,6 +31,8 @@ use OwenIt\Auditing\Contracts\Auditable;
 use Spatie\ModelStates\HasStates;
 
 /**
+ * @phpstan-type RelatedInventoryLocation \AIArmada\Inventory\Features\Stock\Models\InventoryLocation
+ *
  * @property string $id
  * @property string $inventoryable_type
  * @property string $inventoryable_id
@@ -59,7 +60,7 @@ use Spatie\ModelStates\HasStates;
  * @property CarbonImmutable $updated_at
  * @property-read bool $is_warranty_active
  * @property-read int|null $days_until_warranty_expires
- * @property-read InventoryLocation|null $location
+ * @property-read RelatedInventoryLocation|null $location
  * @property-read InventoryBatch|null $batch
  * @property-read Model $inventoryable
  * @property-read Collection<int, InventorySerialHistory> $history

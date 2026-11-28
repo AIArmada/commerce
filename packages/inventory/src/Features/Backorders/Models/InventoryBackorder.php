@@ -14,7 +14,6 @@ use AIArmada\Inventory\Features\Backorders\States\BackorderStatus;
 use AIArmada\Inventory\Features\Backorders\States\PartiallyFulfilled;
 use AIArmada\Inventory\Features\Backorders\States\Pending;
 use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -28,6 +27,8 @@ use OwenIt\Auditing\Contracts\Auditable;
 use Spatie\ModelStates\HasStates;
 
 /**
+ * @phpstan-type RelatedInventoryLocation \AIArmada\Inventory\Features\Stock\Models\InventoryLocation
+ *
  * @property string $id
  * @property string $inventoryable_type
  * @property string $inventoryable_id
@@ -50,7 +51,7 @@ use Spatie\ModelStates\HasStates;
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  * @property-read Model $inventoryable
- * @property-read InventoryLocation|null $location
+ * @property-read RelatedInventoryLocation|null $location
  *
  * @method \Illuminate\Database\Eloquent\Relations\BelongsTo<\AIArmada\Inventory\Features\Stock\Models\InventoryLocation, $this> location()
  */

@@ -202,11 +202,13 @@ it('applies validated bulk price adjustments in minor units', function (): void 
     });
 });
 
-it('bounds duplicated product identities to the schema even on repeated copies', function (): void {
-    OwnerContext::withOwner($this->owner, function (): void {
+it('bounds duplicated product identities to the configured slug limit and schema even on repeated copies', function (int $slugMaxLength): void {
+    config(['products.seo.slug_max_length' => $slugMaxLength]);
+
+    OwnerContext::withOwner($this->owner, function () use ($slugMaxLength): void {
         $product = Product::query()->create([
             'name' => str_repeat('N', 255),
-            'slug' => str_repeat('s', 255),
+            'slug' => str_repeat('s', $slugMaxLength),
             'sku' => str_repeat('S', 255),
             'price' => 1000,
             'status' => ProductStatus::Active,
@@ -216,13 +218,13 @@ it('bounds duplicated product identities to the schema even on repeated copies',
         $second = duplicateTestProduct($product);
 
         expect(mb_strlen($first->name))->toBe(255)
-            ->and(mb_strlen($first->slug))->toBe(255)
+            ->and(mb_strlen($first->slug))->toBe($slugMaxLength)
             ->and(mb_strlen($first->sku))->toBe(255)
             ->and($first->slug)->toEndWith('-copy')
             ->and($first->sku)->toEndWith('-COPY')
-            ->and(mb_strlen($second->slug))->toBe(255)
+            ->and(mb_strlen($second->slug))->toBe($slugMaxLength)
             ->and(mb_strlen($second->sku))->toBe(255)
             ->and($second->slug)->toEndWith('-copy-2')
             ->and($second->sku)->toEndWith('-COPY-2');
     });
-});
+})->with([100, 255]);

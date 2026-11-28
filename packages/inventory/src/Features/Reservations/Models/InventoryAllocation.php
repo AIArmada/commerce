@@ -10,8 +10,6 @@ use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Inventory\Database\Factories\InventoryAllocationFactory;
 use AIArmada\Inventory\Features\Stock\Api\StockIdentity;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Traceability\Api\BatchIdentity;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
@@ -26,6 +24,9 @@ use InvalidArgumentException;
 use OwenIt\Auditing\Contracts\Auditable;
 
 /**
+ * @phpstan-type RelatedInventoryLevel \AIArmada\Inventory\Features\Stock\Models\InventoryLevel
+ * @phpstan-type RelatedInventoryLocation \AIArmada\Inventory\Features\Stock\Models\InventoryLocation
+ *
  * @property string $id
  * @property string $inventoryable_type
  * @property string $inventoryable_id
@@ -40,8 +41,8 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property CarbonImmutable $expires_at
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
- * @property-read InventoryLocation $location
- * @property-read InventoryLevel $level
+ * @property-read RelatedInventoryLocation $location
+ * @property-read RelatedInventoryLevel $level
  * @property-read Model $inventoryable
  * @property-read InventoryReservation|null $reservationGroup
  *

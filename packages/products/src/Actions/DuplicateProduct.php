@@ -124,10 +124,15 @@ final readonly class DuplicateProduct
     {
         $copySuffix = $column === 'slug' ? '-copy' : '-COPY';
         $stem = mb_substr($base, 0, mb_strlen($base) - mb_strlen($copySuffix));
+        $maxLength = $column === 'slug' ? min(255, (int) config('products.seo.slug_max_length', 100)) : 255;
 
         for ($suffix = 1; $suffix <= 100; $suffix++) {
             $ending = $copySuffix . ($suffix === 1 ? '' : '-' . $suffix);
-            $candidate = mb_substr($stem, 0, 255 - mb_strlen($ending)) . $ending;
+            if (mb_strlen($ending) > $maxLength) {
+                throw new RuntimeException("Unable to generate a unique {$column} within its configured length.");
+            }
+
+            $candidate = mb_substr($stem, 0, $maxLength - mb_strlen($ending)) . $ending;
             $query = $modelClass::query()->withoutGlobalScope(OwnerScope::class)->where($column, $candidate);
 
             if ($ownerType === null || $ownerId === null) {
