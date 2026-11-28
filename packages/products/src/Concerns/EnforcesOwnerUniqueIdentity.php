@@ -22,7 +22,8 @@ trait EnforcesOwnerUniqueIdentity
                     return;
                 }
 
-                $slug = $model->getAttribute('slug');
+                $columns = $model->uniqueIdentityColumns();
+                $slug = in_array('slug', $columns, true) ? ($model->getAttributes()['slug'] ?? null) : null;
                 $slugMaxLength = (int) config('products.seo.slug_max_length', 100);
 
                 if (is_string($slug) && mb_strlen($slug) > $slugMaxLength) {
@@ -34,7 +35,7 @@ trait EnforcesOwnerUniqueIdentity
 
                 $owner = $model->isGlobal() ? null : OwnerContext::resolve();
 
-                foreach ($model->uniqueIdentityColumns() as $column) {
+                foreach ($columns as $column) {
                     $value = $model->getAttribute($column);
 
                     if ($value === null || $value === '') {
@@ -60,9 +61,7 @@ trait EnforcesOwnerUniqueIdentity
                         $query->where($model->getKeyName(), '!=', $model->getKey());
                     }
 
-                    $existing = $query->first();
-
-                    if ($existing !== null) {
+                    if ($query->exists()) {
                         // Friendly pre-check only; the partial unique indexes
                         // are the real enforcers under concurrency.
                         throw new InvalidArgumentException(sprintf(
