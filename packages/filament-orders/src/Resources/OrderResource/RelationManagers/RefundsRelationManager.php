@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentOrders\Resources\OrderResource\RelationManagers;
 
+use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\Orders\Enums\RefundStatus;
 use Filament\Resources\RelationManagers\RelationManager;
@@ -44,7 +45,7 @@ final class RefundsRelationManager extends RelationManager
 
                 Tables\Columns\TextColumn::make('amount')
                     ->label('Amount')
-                    ->money(fn (): string => $this->resolveCurrency(), divideBy: 100)
+                    ->formatStateUsing(fn (int $state): string => MoneyFormatter::formatMinor($state, $this->resolveCurrency()))
                     ->alignEnd(),
 
                 Tables\Columns\TextColumn::make('status')

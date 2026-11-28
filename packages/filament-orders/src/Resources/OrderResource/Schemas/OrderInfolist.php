@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentOrders\Resources\OrderResource\Schemas;
 
+use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Orders\Models\Order;
 use Filament\Infolists\Components\TextEntry;
@@ -81,24 +82,24 @@ class OrderInfolist
                 ->schema([
                     TextEntry::make('subtotal')
                         ->label('Subtotal')
-                        ->money(fn (Order $record): string => $record->currency, divideBy: 100),
+                        ->formatStateUsing(fn (int $state, Order $record): string => MoneyFormatter::formatMinor($state, $record->currency)),
 
                     TextEntry::make('discount_total')
                         ->label('Discount')
-                        ->money(fn (Order $record): string => $record->currency, divideBy: 100)
+                        ->formatStateUsing(fn (int $state, Order $record): string => MoneyFormatter::formatMinor($state, $record->currency))
                         ->visible(fn ($record) => $record->discount_total > 0),
 
                     TextEntry::make('shipping_total')
                         ->label('Shipping')
-                        ->money(fn (Order $record): string => $record->currency, divideBy: 100),
+                        ->formatStateUsing(fn (int $state, Order $record): string => MoneyFormatter::formatMinor($state, $record->currency)),
 
                     TextEntry::make('tax_total')
                         ->label('Tax')
-                        ->money(fn (Order $record): string => $record->currency, divideBy: 100),
+                        ->formatStateUsing(fn (int $state, Order $record): string => MoneyFormatter::formatMinor($state, $record->currency)),
 
                     TextEntry::make('grand_total')
                         ->label('Grand Total')
-                        ->money(fn (Order $record): string => $record->currency, divideBy: 100)
+                        ->formatStateUsing(fn (int $state, Order $record): string => MoneyFormatter::formatMinor($state, $record->currency))
                         ->weight('bold')
                         ->size('lg'),
                 ])

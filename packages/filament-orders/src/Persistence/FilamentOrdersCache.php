@@ -6,6 +6,7 @@ namespace AIArmada\FilamentOrders\Persistence;
 
 use AIArmada\CommerceSupport\Contracts\OwnerScopeIdentifiable;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
+use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\States\Canceled;
@@ -96,6 +97,8 @@ final class FilamentOrdersCache
         $nextMonth = $thisMonth->addMonth();
         $lastMonth = $thisMonth->subMonth();
 
+        $currency = MoneyFormatter::normalizeCurrency((string) config('orders.currency.default', 'MYR'));
+
         $statusNames = [
             'created' => Created::$name,
             'pending_payment' => PendingPayment::$name,
@@ -114,21 +117,21 @@ final class FilamentOrdersCache
         $selects = [
             'SUM(CASE WHEN created_at >= ? AND created_at < ? THEN 1 ELSE 0 END) AS today_orders',
             'SUM(CASE WHEN created_at >= ? AND created_at < ? THEN 1 ELSE 0 END) AS yesterday_orders',
-            'SUM(CASE WHEN created_at >= ? AND created_at < ? AND paid_at IS NOT NULL THEN grand_total ELSE 0 END) AS today_revenue',
-            'SUM(CASE WHEN created_at >= ? AND created_at < ? AND paid_at IS NOT NULL THEN grand_total ELSE 0 END) AS yesterday_revenue',
+            'SUM(CASE WHEN created_at >= ? AND created_at < ? AND paid_at IS NOT NULL AND currency = ? THEN grand_total ELSE 0 END) AS today_revenue',
+            'SUM(CASE WHEN created_at >= ? AND created_at < ? AND paid_at IS NOT NULL AND currency = ? THEN grand_total ELSE 0 END) AS yesterday_revenue',
             'SUM(CASE WHEN status IN (?, ?) THEN 1 ELSE 0 END) AS pending_orders',
-            'SUM(CASE WHEN created_at >= ? AND created_at < ? AND paid_at IS NOT NULL THEN grand_total ELSE 0 END) AS monthly_revenue',
-            'SUM(CASE WHEN created_at >= ? AND created_at < ? AND paid_at IS NOT NULL THEN grand_total ELSE 0 END) AS last_month_revenue',
+            'SUM(CASE WHEN created_at >= ? AND created_at < ? AND paid_at IS NOT NULL AND currency = ? THEN grand_total ELSE 0 END) AS monthly_revenue',
+            'SUM(CASE WHEN created_at >= ? AND created_at < ? AND paid_at IS NOT NULL AND currency = ? THEN grand_total ELSE 0 END) AS last_month_revenue',
         ];
 
         $bindings = [
             $today, $tomorrow,
             $yesterday, $today,
-            $today, $tomorrow,
-            $yesterday, $today,
+            $today, $tomorrow, $currency,
+            $yesterday, $today, $currency,
             PendingPayment::$name, Processing::$name,
-            $thisMonth, $nextMonth,
-            $lastMonth, $thisMonth,
+            $thisMonth, $nextMonth, $currency,
+            $lastMonth, $thisMonth, $currency,
         ];
 
         foreach ($statusNames as $key => $statusName) {
