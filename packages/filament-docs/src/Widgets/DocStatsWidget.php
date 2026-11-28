@@ -30,23 +30,30 @@ final class DocStatsWidget extends BaseWidget
 
         $currency = MoneyFormatter::normalizeCurrency((string) config('docs.defaults.currency', 'MYR'));
 
-        $row = OwnerUiScope::apply(Doc::query(), includeGlobal: false)
+        $documents = DocumentPaymentTotals::withPaidMinor(
+            OwnerUiScope::apply(Doc::query(), includeGlobal: false)
+                ->select(['id', 'status', 'currency', 'total_minor']),
+        );
+
+        $row = $documents->getModel()->getConnection()->query()
+            ->fromSub($documents->toBase(), 'document_balances')
             ->selectRaw('COUNT(*) as total_count')
             ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as draft_count', [$draft])
             ->selectRaw('SUM(CASE WHEN status IN (?, ?) THEN 1 ELSE 0 END) as pending_count', [$pending, $sent])
             ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as paid_count', [$paid])
             ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as overdue_count', [$overdue])
             ->selectRaw('SUM(CASE WHEN status = ? AND currency = ? THEN total_minor ELSE 0 END) as paid_revenue', [$paid, $currency])
+            ->selectRaw('COALESCE(SUM(CASE WHEN status = ? AND currency = ? AND total_minor > COALESCE(paid_minor, 0) THEN total_minor - COALESCE(paid_minor, 0) ELSE 0 END), 0) as overdue_revenue', [$overdue, $currency])
             ->first();
 
-        $totalDocs = (int) ($row?->getAttribute('total_count') ?? 0);
-        $draftCount = (int) ($row?->getAttribute('draft_count') ?? 0);
-        $pendingCount = (int) ($row?->getAttribute('pending_count') ?? 0);
-        $paidCount = (int) ($row?->getAttribute('paid_count') ?? 0);
-        $overdueCount = (int) ($row?->getAttribute('overdue_count') ?? 0);
+        $totalDocs = (int) ($row?->total_count ?? 0);
+        $draftCount = (int) ($row?->draft_count ?? 0);
+        $pendingCount = (int) ($row?->pending_count ?? 0);
+        $paidCount = (int) ($row?->paid_count ?? 0);
+        $overdueCount = (int) ($row?->overdue_count ?? 0);
 
-        $totalRevenue = (int) ($row?->getAttribute('paid_revenue') ?? 0);
-        $pendingRevenue = DocumentPaymentTotals::overdueOutstandingMinor($currency);
+        $totalRevenue = (int) ($row?->paid_revenue ?? 0);
+        $pendingRevenue = (int) ($row?->overdue_revenue ?? 0);
 
         return [
             Stat::make('Total Documents', $totalDocs)

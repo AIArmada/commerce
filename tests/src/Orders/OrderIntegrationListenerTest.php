@@ -32,7 +32,7 @@ it('suppresses stale fulfillment events after cancellation but still releases in
     $processing = new OrderProcessingStarted($order, 'txn_stale', 'chip');
     $fulfillment = new OrderFulfillmentRequired($order, 'txn_stale', 'chip');
 
-    Order::query()->whereKey($order->getKey())->update(['status' => Canceled::class]);
+    Order::query()->whereKey($order->getKey())->update(['status' => Canceled::$name]);
 
     (new DeductInventoryOnPaymentConfirmed)->handle($processing);
     (new AttributeCommissionOnFulfillment)->handle($fulfillment);

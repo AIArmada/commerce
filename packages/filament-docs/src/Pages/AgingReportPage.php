@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\FilamentDocs\Pages;
 
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\States\DocStatus;
 use AIArmada\FilamentDocs\Queries\AgingReport;
@@ -26,6 +28,9 @@ use UnitEnum;
 final class AgingReportPage extends Page implements HasTable
 {
     use InteractsWithTable;
+
+    /** @var array<string, array<string, array{count: int, amount_minor: int}>> */
+    private array $agingSummaries = [];
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedChartBar;
 
@@ -147,7 +152,9 @@ final class AgingReportPage extends Page implements HasTable
      */
     public function getAgingSummary(): array
     {
-        return app(AgingReport::class)->summary();
+        $key = OwnerScopeKey::forOwner(OwnerContext::resolve()) . ':' . AgingReport::currency() . ':' . CarbonImmutable::today()->toDateString();
+
+        return $this->agingSummaries[$key] ??= app(AgingReport::class)->summary();
     }
 
     public static function getNavigationGroup(): string | UnitEnum | null

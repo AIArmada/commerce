@@ -38,13 +38,13 @@ return new class extends Migration
             $table->unique(['owner_scope', 'slug'], $templatesTable . '_owner_slug_unique');
         });
 
-        Schema::create($docsTable, function (Blueprint $table) use ($docsTable): void {
+        Schema::create($docsTable, function (Blueprint $table) use ($docsTable, $templatesTable): void {
             $jsonType = (string) commerce_json_column_type('docs', 'jsonb');
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->string('doc_number');
             $table->string('doc_type')->default('invoice');
-            $table->foreignUuid('doc_template_id')->nullable();
+            $table->foreignUuid('doc_template_id')->nullable()->constrained($templatesTable)->nullOnDelete();
             $table->nullableUuidMorphs('docable');
             $table->string('status')->default('draft');
             $table->date('issue_date');
@@ -54,10 +54,10 @@ return new class extends Migration
             $table->timestampTz('cancelled_at')->nullable();
             $table->timestampTz('refunded_at')->nullable();
             $table->timestampTz('overdue_at')->nullable();
-            $table->integer('subtotal_minor')->default(0);
-            $table->integer('tax_amount_minor')->default(0);
-            $table->integer('discount_amount_minor')->default(0);
-            $table->integer('total_minor')->default(0);
+            $table->unsignedBigInteger('subtotal_minor')->default(0);
+            $table->unsignedBigInteger('tax_amount_minor')->default(0);
+            $table->unsignedBigInteger('discount_amount_minor')->default(0);
+            $table->unsignedBigInteger('total_minor')->default(0);
             $table->string('currency', 3)->default('MYR');
             $table->{$jsonType}('body')->nullable();
             $table->text('notes')->nullable();

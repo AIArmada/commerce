@@ -43,13 +43,6 @@ final class RefundAllocator
 
         $remaining = $order->getRemainingRefundable();
 
-        if ($amount > $remaining) {
-            throw new InvalidArgumentException(sprintf(
-                'Refund amount cannot exceed the remaining refundable amount of %d.',
-                $remaining,
-            ));
-        }
-
         if ($payment !== null) {
             // The supplied model is an identity reference, not a trusted
             // snapshot: a caller may hold a stale, deleted, forged, or
@@ -74,6 +67,13 @@ final class RefundAllocator
                 throw new InvalidArgumentException('The specified payment currency does not match the order currency.');
             }
 
+            if ($amount > $remaining) {
+                throw new InvalidArgumentException(sprintf(
+                    'Refund amount cannot exceed the remaining refundable amount of %d.',
+                    $remaining,
+                ));
+            }
+
             $paymentRemaining = self::remainingByPayment($order, [$resolved])[(string) $resolved->getKey()];
 
             if ($amount > $paymentRemaining) {
@@ -84,6 +84,13 @@ final class RefundAllocator
             }
 
             return [['payment' => $resolved, 'amount' => $amount]];
+        }
+
+        if ($amount > $remaining) {
+            throw new InvalidArgumentException(sprintf(
+                'Refund amount cannot exceed the remaining refundable amount of %d.',
+                $remaining,
+            ));
         }
 
         $eligible = self::eligiblePayments($order);
