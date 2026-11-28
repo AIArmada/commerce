@@ -12,6 +12,7 @@ use AIArmada\Orders\Events\OrderFulfillmentRequired;
 use AIArmada\Orders\Events\OrderPaid;
 use AIArmada\Orders\Events\OrderProcessingStarted;
 use AIArmada\Orders\Exceptions\OrderNotAwaitingPayment;
+use AIArmada\Orders\Exceptions\PaymentIdentityConflict;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\Models\OrderPayment;
 use AIArmada\Orders\Support\AssertsOrderOwnerBoundary;
@@ -94,7 +95,7 @@ final class PaymentConfirmed extends Transition
                     'paid_at' => CarbonImmutable::now(),
                     'metadata' => $this->metadata,
                 ]));
-            } catch (UniqueConstraintViolationException $e) {
+            } catch (PaymentIdentityConflict | UniqueConstraintViolationException $e) {
                 // Race condition: another caller inserted the same identity.
                 // Reload and validate rather than re-inserting.
                 $existingPayment = $this->order->payments()

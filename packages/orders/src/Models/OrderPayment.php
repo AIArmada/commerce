@@ -14,12 +14,14 @@ use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Orders\Contracts\OrderAccountingTotals;
 use AIArmada\Orders\Enums\PaymentStatus;
+use AIArmada\Orders\Exceptions\PaymentIdentityConflict;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use InvalidArgumentException;
 use OwenIt\Auditing\Contracts\Auditable;
 
@@ -303,7 +305,7 @@ class OrderPayment extends Model implements Auditable
         }
 
         if ($query->exists()) {
-            throw new InvalidArgumentException(
+            throw new PaymentIdentityConflict(
                 'A payment with this order, gateway, and transaction identity already exists.',
             );
         }
@@ -333,10 +335,8 @@ class OrderPayment extends Model implements Auditable
      */
     private function convertIdentityConflict(QueryException $e): never
     {
-        $sqlState = (string) $e->getPrevious()?->getCode();
-
         if (
-            ($sqlState === '23000' || $sqlState === '23505')
+            $e instanceof UniqueConstraintViolationException
             && $this->transaction_id !== null
             && mb_trim($this->transaction_id) !== ''
         ) {
