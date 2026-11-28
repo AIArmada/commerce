@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\Inventory\Features\Stock\Queries;
 
-use AIArmada\Inventory\Features\Reservations\Queries\InventoryDemandResolver;
 use AIArmada\Inventory\Features\Stock\Api\StockAvailability;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
+use AIArmada\Inventory\Queries\InventoryDemandResolver;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use AIArmada\Orders\Models\Order;
 use Illuminate\Database\Eloquent\Model;
