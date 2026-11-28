@@ -7,12 +7,14 @@ use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Inventory\Contracts\LocationReferenceCheck;
 use AIArmada\Inventory\Enums\TemperatureZone;
 use AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation;
 use AIArmada\Inventory\Features\Stock\Actions\SaveInventoryLocation;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Traceability\Persistence\SerialService;
+use AIArmada\Inventory\Platform\ExtensionRegistry;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 
@@ -537,4 +539,19 @@ it('preserves a location referenced only by a shipped serial history', function 
     expect($location->delete())->toBeFalse()
         ->and($location->fresh())->not->toBeNull()
         ->and($serial->history()->count())->toBe(1);
+});
+
+it('registers every operational location reference guard and allows unreferenced deletion', function (): void {
+    $location = InventoryLocation::factory()->create();
+    $checks = app(ExtensionRegistry::class)->resolve('stock.location-references', LocationReferenceCheck::class);
+
+    expect($checks)->toHaveCount(5);
+
+    foreach ($checks as $check) {
+        expect($check)->toBeInstanceOf(LocationReferenceCheck::class)
+            ->and($check->exists($location->id))->toBeFalse();
+    }
+
+    expect($location->delete())->toBeTrue()
+        ->and($location->fresh())->toBeNull();
 });
