@@ -10,16 +10,9 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Pricing\Actions\EnsurePriceListBySlug;
 use AIArmada\Pricing\Models\Price;
 use AIArmada\Pricing\Models\PriceList;
-use AIArmada\Pricing\Tests\Concerns\EnsuresPricingSchema;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Schema;
-
-uses(EnsuresPricingSchema::class);
-
-beforeEach(function (): void {
-    $this->ensurePricingSchema();
-});
 
 if (! function_exists('bindSlugPricingOwner')) {
     function bindSlugPricingOwner(?Model $owner): void

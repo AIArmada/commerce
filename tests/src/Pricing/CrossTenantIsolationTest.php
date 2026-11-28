@@ -17,16 +17,9 @@ use AIArmada\Pricing\Support\CustomerPriceResolver;
 use AIArmada\Pricing\Support\PromotionalPriceResolver;
 use AIArmada\Pricing\Support\SegmentPriceResolver;
 use AIArmada\Pricing\Support\TierResolver;
-use AIArmada\Pricing\Tests\Concerns\EnsuresPricingSchema;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
-
-uses(EnsuresPricingSchema::class);
-
-beforeEach(function (): void {
-    $this->ensurePricingSchema();
-});
 
 function bindPricingOwner(?Model $owner): void
 {

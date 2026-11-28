@@ -11,14 +11,7 @@ use AIArmada\Pricing\Support\CustomerPriceResolver;
 use AIArmada\Pricing\Support\PromotionalPriceResolver;
 use AIArmada\Pricing\Support\SegmentPriceResolver;
 use AIArmada\Pricing\Support\TierResolver;
-use AIArmada\Pricing\Tests\Concerns\EnsuresPricingSchema;
 use Illuminate\Support\Facades\DB;
-
-uses(EnsuresPricingSchema::class);
-
-beforeEach(function (): void {
-    $this->ensurePricingSchema();
-});
 
 class BatchPricingItem implements Priceable
 {

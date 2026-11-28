@@ -9,17 +9,10 @@ use AIArmada\Pricing\Actions\SavePriceTier;
 use AIArmada\Pricing\Models\Price;
 use AIArmada\Pricing\Models\PriceList;
 use AIArmada\Pricing\Models\PriceTier;
-use AIArmada\Pricing\Tests\Concerns\EnsuresPricingSchema;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use OwenIt\Auditing\Contracts\Auditable;
-
-uses(EnsuresPricingSchema::class);
-
-beforeEach(function (): void {
-    $this->ensurePricingSchema();
-});
 
 describe('PriceList Model - Extended Tests', function (): void {
     it('is auditable using commerce audit trait', function (): void {

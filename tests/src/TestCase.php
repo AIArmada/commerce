@@ -1498,63 +1498,6 @@ abstract class TestCase extends Orchestra
             $table->index(['customer_id', 'status']);
         });
 
-        // =========================================================================
-        // PRICING PACKAGE TABLES
-        // =========================================================================
-        // Note: promotions table is now loaded via migration in defineDatabaseMigrations()
-        Schema::dropIfExists('price_tiers');
-        Schema::dropIfExists('prices');
-        Schema::dropIfExists('price_lists');
-
-        Schema::create('price_lists', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->nullableUuidMorphs('owner');
-            $table->string('name');
-            $table->string('slug')->unique();
-            $table->text('description')->nullable();
-            $table->string('currency')->default('MYR');
-            $table->uuid('customer_id')->nullable();
-            $table->uuid('segment_id')->nullable();
-            $table->integer('priority')->default(0);
-            $table->boolean('is_default')->default(false);
-            $table->boolean('is_active')->default(true);
-            $table->timestampTz('deactivated_at')->nullable();
-            $table->timestamp('starts_at')->nullable();
-            $table->timestamp('ends_at')->nullable();
-            $table->timestamps();
-        });
-
-        Schema::create('prices', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->uuid('price_list_id');
-            $table->nullableMorphs('owner');
-            $table->uuidMorphs('priceable');
-            $table->integer('amount')->default(0);
-            $table->integer('compare_amount')->nullable();
-            $table->string('currency')->default('MYR');
-            $table->integer('min_quantity')->default(1);
-            $table->timestampTz('deactivated_at')->nullable();
-            $table->timestamp('starts_at')->nullable();
-            $table->timestamp('ends_at')->nullable();
-            $table->timestamps();
-            $table->unique(['price_list_id', 'priceable_type', 'priceable_id', 'min_quantity'], 'prices_unique_per_quantity');
-        });
-
-        Schema::create('price_tiers', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->uuid('price_list_id')->nullable();
-            $table->nullableMorphs('owner');
-            $table->uuidMorphs('tierable');
-            $table->integer('min_quantity')->default(1);
-            $table->integer('max_quantity')->nullable();
-            $table->integer('amount')->default(0);
-            $table->string('discount_type')->nullable();
-            $table->integer('discount_value')->nullable();
-            $table->boolean('is_active')->default(true);
-            $table->string('currency')->default('MYR');
-            $table->timestamps();
-        });
-
         // Note: promotions and promotionables tables are now loaded via migration
 
         // =========================================================================

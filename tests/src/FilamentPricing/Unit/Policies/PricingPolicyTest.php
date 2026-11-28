@@ -12,14 +12,11 @@ use AIArmada\FilamentPricing\Policies\PriceTierPolicy;
 use AIArmada\Pricing\Models\Price;
 use AIArmada\Pricing\Models\PriceList;
 use AIArmada\Pricing\Models\PriceTier;
-use AIArmada\Pricing\Tests\Concerns\EnsuresPricingSchema;
 use Illuminate\Support\Facades\Gate;
 
-uses(TestCase::class, EnsuresPricingSchema::class);
+uses(TestCase::class);
 
 beforeEach(function (): void {
-    $this->ensurePricingSchema();
-
     // The base test app does not boot every adapter provider; boot this one
     // so policy registration runs as it does in a host application.
     $provider = new FilamentPricingServiceProvider(app());
