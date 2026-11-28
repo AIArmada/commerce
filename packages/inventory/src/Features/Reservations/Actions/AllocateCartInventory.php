@@ -12,6 +12,7 @@ use AIArmada\Inventory\Features\Reservations\Queries\CartReservationIdentity;
 use AIArmada\Inventory\Queries\InventoryDemandResolver;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 final readonly class AllocateCartInventory implements CartStockAllocation
 {
@@ -25,6 +26,10 @@ final readonly class AllocateCartInventory implements CartStockAllocation
     /** @return array<string, Collection<int, InventoryAllocation>> */
     public function execute(Cart $cart, int $ttlMinutes = 30): array
     {
+        if ($ttlMinutes <= 0) {
+            throw new InvalidArgumentException('TTL minutes must be positive');
+        }
+
         return DB::transaction(function () use ($cart, $ttlMinutes): array {
             $results = [];
             $cartIdentifier = CartReservationIdentity::fromCart($cart);

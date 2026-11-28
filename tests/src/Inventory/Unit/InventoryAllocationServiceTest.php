@@ -347,6 +347,40 @@ describe('InventoryAllocationService', function (): void {
             ->toThrow(InsufficientInventoryException::class, 'Insufficient inventory');
     });
 
+    it('rolls back replacement allocations when creation is cancelled', function (): void {
+        $original = $this->allocationService->allocate($this->item, 5, 'cancelled-create')->first();
+
+        InventoryAllocation::creating(static fn (InventoryAllocation $allocation): ?bool => $allocation->cart_id === 'cancelled-create' ? false : null);
+
+        expect(fn () => $this->allocationService->allocate($this->item, 3, 'cancelled-create'))
+            ->toThrow(RuntimeException::class, 'Inventory allocation creation was cancelled.');
+
+        expect($original->fresh()?->quantity)->toBe(5)
+            ->and(InventoryAllocation::query()->forCart('cancelled-create')->count())->toBe(1)
+            ->and($this->inventoryService->getLevel($this->item, $this->locationA->id)?->fresh()?->quantity_reserved)->toBe(5);
+    });
+
+    it('rolls back stock and ledger mutations when allocation deletion is cancelled', function (string $operation): void {
+        $allocation = $this->allocationService->allocate($this->item, 5, 'cancelled-delete')->first();
+        $movementCount = InventoryMovement::query()->where('inventoryable_id', $this->item->getKey())->count();
+
+        InventoryAllocation::deleting(static fn (InventoryAllocation $record): ?bool => $record->is($allocation) ? false : null);
+
+        expect(fn () => match ($operation) {
+            'release' => $this->allocationService->release($this->item, 'cancelled-delete'),
+            'release-all' => $this->allocationService->releaseAllForCart('cancelled-delete'),
+            'release-single' => $this->allocationService->releaseAllocation($allocation),
+            'commit' => $this->allocationService->commit('cancelled-delete', 'CANCELLED-ORDER'),
+        })->toThrow(RuntimeException::class, 'Inventory allocation deletion was cancelled.');
+
+        $level = $this->inventoryService->getLevel($this->item, $this->locationA->id)?->fresh();
+
+        expect($allocation->fresh()?->quantity)->toBe(5)
+            ->and($level?->quantity_on_hand)->toBe(10)
+            ->and($level?->quantity_reserved)->toBe(5)
+            ->and(InventoryMovement::query()->where('inventoryable_id', $this->item->getKey())->count())->toBe($movementCount);
+    })->with(['release', 'release-all', 'release-single', 'commit']);
+
     it('release returns zero when no allocations', function (): void {
         $released = $this->allocationService->release($this->item, 'non-existent-cart');
 

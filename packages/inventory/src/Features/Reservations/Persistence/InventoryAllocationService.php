@@ -25,6 +25,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use InvalidArgumentException;
+use RuntimeException;
 
 /**
  * Manages inventory allocations (reservations) for shopping carts.
@@ -151,6 +152,10 @@ final class InventoryAllocationService implements CartStockReservations
                 ]);
 
                 // Update reserved quantity
+                if (! $allocation->exists) {
+                    throw new RuntimeException('Inventory allocation creation was cancelled.');
+                }
+
                 $this->stock->reserve($level['id'], $toAllocate);
 
                 $allocations->push($allocation);
@@ -214,7 +219,9 @@ final class InventoryAllocationService implements CartStockReservations
             $inventoryable = $lockedAllocation->inventoryable;
             $cartId = $lockedAllocation->cart_id;
 
-            $lockedAllocation->delete();
+            if (! $lockedAllocation->delete()) {
+                throw new RuntimeException('Inventory allocation deletion was cancelled.');
+            }
 
             if ($inventoryable !== null) {
                 Event::dispatch(new InventoryReleased($inventoryable, $quantity, $cartId));
@@ -253,7 +260,9 @@ final class InventoryAllocationService implements CartStockReservations
             foreach ($allocations as $allocation) {
                 $this->releaseBalance($allocation);
                 $totalReleased += $allocation->quantity;
-                $allocation->delete();
+                if (! $allocation->delete()) {
+                    throw new RuntimeException('Inventory allocation deletion was cancelled.');
+                }
             }
 
             if ($totalReleased > 0) {
@@ -290,7 +299,9 @@ final class InventoryAllocationService implements CartStockReservations
             foreach ($allocations as $allocation) {
                 $this->releaseBalance($allocation);
                 $totalReleased += $allocation->quantity;
-                $allocation->delete();
+                if (! $allocation->delete()) {
+                    throw new RuntimeException('Inventory allocation deletion was cancelled.');
+                }
             }
 
             return $totalReleased;
@@ -315,7 +326,9 @@ final class InventoryAllocationService implements CartStockReservations
             foreach ($allocations as $allocation) {
                 $this->releaseBalance($allocation);
                 $totalReleased += $allocation->quantity;
-                $allocation->delete();
+                if (! $allocation->delete()) {
+                    throw new RuntimeException('Inventory allocation deletion was cancelled.');
+                }
             }
 
             return $totalReleased;
@@ -355,7 +368,9 @@ final class InventoryAllocationService implements CartStockReservations
                     sprintf('Committed from cart %s', $cartId),
                     $allocation->batch_id,
                 );
-                $allocation->delete();
+                if (! $allocation->delete()) {
+                    throw new RuntimeException('Inventory allocation deletion was cancelled.');
+                }
             }
 
             return $movements;
@@ -388,7 +403,9 @@ final class InventoryAllocationService implements CartStockReservations
                     sprintf('Committed from checkout reference %s', $reference),
                     $allocation->batch_id,
                 );
-                $allocation->delete();
+                if (! $allocation->delete()) {
+                    throw new RuntimeException('Inventory allocation deletion was cancelled.');
+                }
             }
 
             return $movements;
@@ -645,7 +662,9 @@ final class InventoryAllocationService implements CartStockReservations
 
         foreach ($allocations as $allocation) {
             $this->releaseBalance($allocation);
-            $allocation->delete();
+            if (! $allocation->delete()) {
+                throw new RuntimeException('Inventory allocation deletion was cancelled.');
+            }
             $count++;
         }
 
