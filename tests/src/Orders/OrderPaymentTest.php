@@ -360,3 +360,22 @@ it('uses the previous persisted payment status when adjusting received totals', 
     $payment->update(['status' => PaymentStatus::Failed]);
     expect($order->refresh()->getTotalPaid())->toBe(0);
 });
+
+it('rejects negative payment amounts before changing accounting totals', function (): void {
+    $order = Order::factory()->create();
+    $attributes = [
+        'gateway' => 'manual',
+        'currency' => $order->currency,
+        'status' => PaymentStatus::Completed,
+    ];
+
+    expect(fn () => $order->payments()->create([...$attributes, 'amount' => -100]))
+        ->toThrow(InvalidArgumentException::class, 'non-negative');
+
+    $payment = $order->payments()->create([...$attributes, 'amount' => 100]);
+
+    expect(fn () => $payment->update(['amount' => -100]))
+        ->toThrow(InvalidArgumentException::class, 'non-negative')
+        ->and($payment->refresh()->amount)->toBe(100)
+        ->and($order->refresh()->getTotalPaid())->toBe(100);
+});

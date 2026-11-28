@@ -308,3 +308,23 @@ describe('OrderRefund Model', function (): void {
         });
     });
 });
+
+it('rejects negative refund amounts before changing accounting totals', function (): void {
+    $order = Order::factory()->create();
+    $attributes = [
+        'gateway' => 'manual',
+        'currency' => $order->currency,
+        'reason' => 'Customer request',
+        'status' => RefundStatus::Pending,
+    ];
+
+    expect(fn () => $order->refunds()->create([...$attributes, 'amount' => -100]))
+        ->toThrow(InvalidArgumentException::class, 'non-negative');
+
+    $refund = $order->refunds()->create([...$attributes, 'amount' => 100]);
+
+    expect(fn () => $refund->update(['amount' => -100]))
+        ->toThrow(InvalidArgumentException::class, 'non-negative')
+        ->and($refund->refresh()->amount)->toBe(100)
+        ->and($order->refresh()->getTotalPendingRefunded())->toBe(100);
+});

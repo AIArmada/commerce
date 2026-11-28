@@ -168,6 +168,12 @@ final class OrderRefund extends Model implements Auditable
 
     protected static function booted(): void
     {
+        static::saving(function (OrderRefund $refund): void {
+            if ($refund->amount < 0) {
+                throw new InvalidArgumentException('Refund amount must be non-negative.');
+            }
+        });
+
         static::creating(function (OrderRefund $refund): void {
             if (blank($refund->order_id)) {
                 throw new InvalidArgumentException('order_id is required.');

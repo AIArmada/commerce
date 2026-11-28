@@ -158,6 +158,10 @@ class OrderPayment extends Model implements Auditable
     protected static function booted(): void
     {
         static::saving(function (OrderPayment $payment): void {
+            if ($payment->amount < 0) {
+                throw new InvalidArgumentException('Payment amount must be non-negative.');
+            }
+
             $payment->currency = MoneyFormatter::normalizeCurrency($payment->currency);
             $payment->assertTransactionIdentityIsAvailable();
         });
@@ -340,7 +344,7 @@ class OrderPayment extends Model implements Auditable
             && $this->transaction_id !== null
             && mb_trim($this->transaction_id) !== ''
         ) {
-            throw new InvalidArgumentException(
+            throw new PaymentIdentityConflict(
                 'A payment with this order, gateway, and transaction identity already exists.',
                 previous: $e,
             );
