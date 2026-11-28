@@ -214,3 +214,24 @@ test('scheduled reminder reservation rechecks eligibility and does not duplicate
     expect($service->sendScheduledReminder((string) $paid->getKey(), 3, false, $queries))->toBeNull()
         ->and($paid->emails()->count())->toBe(0);
 });
+
+test('invalid recipients cannot starve later scheduled reminders', function (): void {
+    Queue::fake();
+    config()->set('docs.email.queue_enabled', true);
+
+    Doc::factory()->count(500)->create([
+        'status' => Sent::class,
+        'due_date' => now()->addDay(),
+        'customer_data' => ['email' => 'invalid'],
+    ]);
+
+    $doc = Doc::factory()->create([
+        'status' => Sent::class,
+        'due_date' => now()->addDays(2),
+        'customer_data' => ['email' => 'reachable@example.com'],
+    ]);
+
+    (new SendDocReminderJob)->handle(app(DeliverDocReminders::class), app(DueDocReminders::class));
+
+    expect($doc->emails()->sole()->recipient_email)->toBe('reachable@example.com');
+});

@@ -82,23 +82,36 @@ final readonly class DeliverDocReminders
 
     private function sendRemindersForUpcomingDue(int $daysBeforeDue): void
     {
-        foreach ($this->dueDocReminders->dueSoon($daysBeforeDue, includeGlobal: false) as $doc) {
-            $this->sendScheduledReminder($doc, $daysBeforeDue, false);
-        }
+        $this->sendScheduledBatch($daysBeforeDue, false);
     }
 
     private function sendRemindersForOverdue(int $daysAfterOverdue): void
     {
-        foreach ($this->dueDocReminders->overdue($daysAfterOverdue, includeGlobal: false) as $doc) {
-            $this->sendScheduledReminder($doc, $daysAfterOverdue, true);
+        $this->sendScheduledBatch($daysAfterOverdue, true);
+    }
+
+    private function sendScheduledBatch(int $days, bool $overdue): void
+    {
+        $query = $overdue
+            ? $this->dueDocReminders->overdueQuery($days, false)
+            : $this->dueDocReminders->dueSoonQuery($days, false);
+
+        $sent = 0;
+
+        foreach ($this->dueDocReminders->scheduledCandidates($query) as $doc) {
+            if ($this->sendScheduledReminder($doc, $days, $overdue) && ++$sent === 500) {
+                break;
+            }
         }
     }
 
-    private function sendScheduledReminder(Doc $doc, int $days, bool $overdue): void
+    private function sendScheduledReminder(Doc $doc, int $days, bool $overdue): bool
     {
         try {
             if ($this->emailService->sendScheduledReminder((string) $doc->getKey(), $days, $overdue, $this->dueDocReminders) !== null) {
                 Log::info('docs.reminder: Scheduled reminder sent', ['doc_id' => $doc->id]);
+
+                return true;
             }
         } catch (Throwable $exception) {
             Log::error('docs.reminder: Failed to send scheduled reminder', [
@@ -106,6 +119,8 @@ final readonly class DeliverDocReminders
                 'error' => $exception->getMessage(),
             ]);
         }
+
+        return false;
     }
 
     private function shouldSendReminder(Doc $doc): bool
@@ -128,5 +143,4 @@ final readonly class DeliverDocReminders
 
         return is_string($value) && mb_trim($value) !== '' ? mb_trim($value) : null;
     }
-
 }

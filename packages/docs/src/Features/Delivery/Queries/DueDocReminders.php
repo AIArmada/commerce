@@ -15,6 +15,7 @@ use AIArmada\Docs\States\Sent;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Generator;
 use Illuminate\Support\Collection;
 
 /**
@@ -76,6 +77,41 @@ final class DueDocReminders
                 $query->where('metadata->reminder_type', 'overdue');
             })
             ->whereJsonContainsKey('customer_data->email');
+    }
+
+    /**
+     * Traverse a changing eligibility set without offset pagination. Failed
+     * candidates must not prevent later documents from being considered.
+     *
+     * @param  Builder<Doc>  $query
+     * @return Generator<int, Doc>
+     */
+    public function scheduledCandidates(Builder $query): Generator
+    {
+        $lastDate = null;
+        $lastId = null;
+
+        do {
+            $page = clone $query;
+
+            if ($lastDate !== null && $lastId !== null) {
+                $page->where(function (Builder $next) use ($lastDate, $lastId): void {
+                    $next->where('due_date', '>', $lastDate)
+                        ->orWhere(function (Builder $sameDate) use ($lastDate, $lastId): void {
+                            $sameDate->where('due_date', $lastDate)->where('id', '>', $lastId);
+                        });
+                });
+            }
+
+            $docs = $page->orderBy('due_date')->orderBy('id')->limit(500)->get();
+
+            foreach ($docs as $doc) {
+                $lastDate = $doc->getRawOriginal('due_date');
+                $lastId = (string) $doc->getKey();
+
+                yield $doc;
+            }
+        } while ($docs->count() === 500);
     }
 
     /**
