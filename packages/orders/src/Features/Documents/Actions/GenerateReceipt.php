@@ -7,8 +7,9 @@ namespace AIArmada\Orders\Features\Documents\Actions;
 use AIArmada\Orders\Features\Documents\Actions\Concerns\BuildsOrderDocs;
 use AIArmada\Orders\Models\Order;
 use Carbon\CarbonImmutable;
-use Spatie\LaravelPdf\PdfBuilder;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use AIArmada\Orders\Runtime\OrderDocumentRenderer;
+use Illuminate\Contracts\Support\Responsable;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Generate a buyer-facing receipt for an order.
@@ -26,37 +27,25 @@ final class GenerateReceipt
     public function save(Order $order, string $path): string
     {
         $order = $this->resolveOrderForDocument((string) $order->getKey());
-        $this->buildReceiptPdf($order)->save($path);
-
-        return $path;
+        return app(OrderDocumentRenderer::class)->save(
+            'orders::pdf.invoice',
+            'receipt-' . $order->order_number,
+            $this->orderViewData($order, $this->documentData($order)),
+            $path,
+        );
     }
 
     /**
      * Generate and download a receipt.
      */
-    public function download(Order $order): PdfBuilder | StreamedResponse
+    public function download(Order $order): Responsable | Response
     {
         $order = $this->resolveOrderForDocument((string) $order->getKey());
 
-        if (! $this->hasPdfRuntime()) {
-            return $this->downloadOrderHtmlFallback(
-                order: $order,
-                view: 'orders::pdf.invoice',
-                filename: "receipt-{$order->order_number}.html",
-                data: $this->documentData($order),
-            );
-        }
-
-        return $this->buildReceiptPdf($order)->download();
-    }
-
-    private function buildReceiptPdf(Order $order): PdfBuilder
-    {
-        return $this->buildOrderPdf(
-            order: $order,
-            view: 'orders::pdf.invoice',
-            filename: "receipt-{$order->order_number}.pdf",
-            data: $this->documentData($order),
+        return app(OrderDocumentRenderer::class)->download(
+            'orders::pdf.invoice',
+            'receipt-' . $order->order_number,
+            $this->orderViewData($order, $this->documentData($order)),
         );
     }
 

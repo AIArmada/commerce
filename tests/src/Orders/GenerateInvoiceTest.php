@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Orders\Features\Documents\Actions\GenerateInvoice;
 use AIArmada\Orders\Models\Order;
+use AIArmada\Orders\Runtime\OrderDocumentRenderer;
 use AIArmada\Orders\States\Completed;
 use Spatie\LaravelPdf\Facades\Pdf;
 use Spatie\LaravelPdf\PdfBuilder;
@@ -55,4 +56,26 @@ describe('GenerateInvoice Action', function (): void {
                 ->and((string) $response->headers->get('content-disposition'))->toContain('.html');
         });
     });
+});
+
+it('delegates invoice rendering to the registered runtime renderer', function (): void {
+    $order = Order::create([
+        'order_number' => 'ORD-DRIVER-' . uniqid(),
+        'status' => Completed::class,
+        'currency' => 'MYR',
+        'subtotal' => 10000,
+        'grand_total' => 10000,
+    ]);
+
+    $renderer = Mockery::mock(OrderDocumentRenderer::class);
+    $renderer->shouldReceive('save')
+        ->once()
+        ->with('orders::pdf.invoice', 'invoice-' . $order->order_number, Mockery::on(
+            static fn (array $data): bool => ($data['documentTitle'] ?? null) === 'Invoice',
+        ), 'invoice.pdf')
+        ->andReturn('invoice.pdf');
+
+    app()->instance(OrderDocumentRenderer::class, $renderer);
+
+    expect((new GenerateInvoice)->save($order, 'invoice.pdf'))->toBe('invoice.pdf');
 });

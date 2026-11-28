@@ -9,8 +9,9 @@ use AIArmada\Orders\Features\Documents\Actions\Concerns\BuildsOrderDocs;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\Runtime\OrderInvoiceDownload;
 use Carbon\CarbonImmutable;
-use Spatie\LaravelPdf\PdfBuilder;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use AIArmada\Orders\Runtime\OrderDocumentRenderer;
+use Illuminate\Contracts\Support\Responsable;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Generate PDF invoice for an order.
@@ -25,40 +26,25 @@ final class GenerateInvoice implements OrderInvoiceDownload
     public function save(Order $order, string $path): string
     {
         $order = $this->resolveOrderForDocument((string) $order->getKey());
-        $this->buildPdf($order)->save($path);
-
-        return $path;
+        return app(OrderDocumentRenderer::class)->save(
+            'orders::pdf.invoice',
+            'invoice-' . $order->order_number,
+            $this->orderViewData($order, $this->documentData($order)),
+            $path,
+        );
     }
 
     /**
      * Generate and download invoice.
      */
-    public function download(string $orderId): PdfBuilder | StreamedResponse
+    public function download(string $orderId): Responsable | Response
     {
         $order = $this->resolveOrderForDocument($orderId);
 
-        if (! $this->hasPdfRuntime()) {
-            return $this->downloadOrderHtmlFallback(
-                order: $order,
-                view: 'orders::pdf.invoice',
-                filename: "invoice-{$order->order_number}.html",
-                data: $this->documentData($order),
-            );
-        }
-
-        return $this->buildPdf($order)->download();
-    }
-
-    /**
-     * Build the PDF builder instance.
-     */
-    protected function buildPdf(Order $order): PdfBuilder
-    {
-        return $this->buildOrderPdf(
-            order: $order,
-            view: 'orders::pdf.invoice',
-            filename: "invoice-{$order->order_number}.pdf",
-            data: $this->documentData($order),
+        return app(OrderDocumentRenderer::class)->download(
+            'orders::pdf.invoice',
+            'invoice-' . $order->order_number,
+            $this->orderViewData($order, $this->documentData($order)),
         );
     }
 

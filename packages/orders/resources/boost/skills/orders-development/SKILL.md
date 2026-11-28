@@ -18,6 +18,8 @@ $number = app(OrderInvoiceNumber::class)->assign($orderId);
 
 Use `Runtime\OrderInvoiceDownload` for authorized invoice download responses without importing internal feature actions or the PDF SDK.
 
+Keep Spatie PDF and Browsershot infrastructure in `Drivers\SpatieOrderDocumentRenderer`, bound through `Runtime\OrderDocumentRenderer`.
+
 ## Verification
 
 From the commerce monorepo root:
