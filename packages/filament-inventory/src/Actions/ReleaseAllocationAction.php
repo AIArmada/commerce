@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentInventory\Actions;
 
-use AIArmada\Inventory\Facades\InventoryAllocation as InventoryAllocationFacade;
+use AIArmada\Inventory\Features\Reservations\Facades\InventoryAllocation as InventoryAllocationFacade;
 use AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;

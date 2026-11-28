@@ -362,8 +362,9 @@ final readonly class MovementAnalysisReport
             InventoryOwnerScope::applyToMovementQuery($query);
         }
 
-        /** @var Collection<int, array{reason: string, count: int, total_positive: int, total_negative: int, net_adjustment: int}> $analysis */
         $delta = 'COALESCE(quantity_after - quantity_before, quantity)';
+
+        /** @var Collection<int, array{reason: string, count: int, total_positive: int, total_negative: int, net_adjustment: int}> $analysis */
         $analysis = $query->toBase()
             ->selectRaw("COALESCE(reason, 'unknown') as reason")
             ->selectRaw('COUNT(*) as count')

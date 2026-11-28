@@ -252,7 +252,7 @@ final readonly class ImportCatalogProducts
             throw new Exception("The {$key} must be a positive number.");
         }
 
-        $whole = $matches[1] ?? '';
+        $whole = $matches[1];
         $fraction = $matches[3] ?? ($matches[2] ?? '');
         $digits = mb_ltrim($whole . mb_str_pad(mb_substr($fraction, 0, 2), 2, '0'), '0');
         $digits = $digits === '' ? '0' : $digits;
