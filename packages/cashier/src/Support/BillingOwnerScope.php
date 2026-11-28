@@ -166,7 +166,10 @@ final class BillingOwnerScope
 
     public static function assertBillableInScope(BillableContract $billable): void
     {
-        if (! self::ownerModeEnabled()) {
+        $configuredScopeEnabled = self::ownerModeEnabled();
+        $nativeScope = $billable instanceof Model ? self::modelOwnerConfig($billable::class) : null;
+
+        if (! $configuredScopeEnabled && $nativeScope?->enabled !== true) {
             return;
         }
 
@@ -174,11 +177,11 @@ final class BillingOwnerScope
             throw new AuthorizationException('Cashier owner-scoped billing requires an Eloquent billable model.');
         }
 
-        if (! self::isConfiguredBillable($billable)) {
+        if ($configuredScopeEnabled && ! self::isConfiguredBillable($billable)) {
             throw new AuthorizationException('Billable is not the configured cashier billable model.');
         }
 
-        $config = self::billableOwnerConfig();
+        $config = $configuredScopeEnabled ? self::billableOwnerConfig() : $nativeScope;
         $owner = self::resolveOwner($config);
 
         if ($owner !== null) {
@@ -289,12 +292,14 @@ final class BillingOwnerScope
             return false;
         }
 
-        return self::isIdentifier($model->getKey());
+        $storedKey = $model->getRawOriginal($model->getKeyName());
+
+        return self::isIdentifier($storedKey) && (string) $storedKey === (string) $model->getKey();
     }
 
     private static function isIdentifier(mixed $value): bool
     {
-        return is_scalar($value) && mb_trim((string) $value) !== '';
+        return (is_int($value) || is_string($value)) && mb_trim((string) $value) !== '';
     }
 
     private static function isPersistedSubjectIdentity(Model $billable, Model $owner): bool
@@ -316,7 +321,7 @@ final class BillingOwnerScope
 
         $typeColumn = $config->ownerTypeColumn;
         $idColumn = $config->ownerIdColumn;
-        $attributes = $billable->getAttributes();
+        $attributes = $billable->getRawOriginal();
 
         if (! array_key_exists($typeColumn, $attributes) || ! array_key_exists($idColumn, $attributes)) {
             $fresh = $billable->newQueryWithoutScopes()
@@ -327,7 +332,7 @@ final class BillingOwnerScope
                 return null;
             }
 
-            $attributes = $fresh->getAttributes();
+            $attributes = $fresh->getRawOriginal();
         }
 
         if (! array_key_exists($typeColumn, $attributes) || ! array_key_exists($idColumn, $attributes)) {

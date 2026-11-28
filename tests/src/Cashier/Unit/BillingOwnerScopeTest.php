@@ -286,3 +286,39 @@ it('resolves only global billables in explicit global context', function (): voi
         ->and($tenantInGlobal)->toBeNull()
         ->and($globalInTenant)->toBeNull();
 });
+
+it('applies a billable model’s native scope when the default billing model is unscoped', function (): void {
+    config()->set('cashier.models.billable', User::class);
+    config()->set('cashier.tests.owner.enabled', true);
+    config()->set('commerce-support.owner.enabled', false);
+
+    $owner = Tenant::query()->create(['name' => 'Native scope owner']);
+    $other = Tenant::query()->create(['name' => 'Other native scope owner']);
+    $billable = OwnerContext::withOwner($owner, fn () => OwnerScopedBillableUser::query()->create([
+        'name' => 'Native scope customer',
+        'email' => 'native-scope@example.com',
+    ]));
+
+    OwnerContext::withOwner($owner, fn () => ActionGuard::assertBillableInScope($billable));
+
+    expect(fn () => OwnerContext::withOwner($other, fn () => ActionGuard::assertBillableInScope($billable)))
+        ->toThrow(AuthorizationException::class);
+});
+
+it('checks the stored owner values when a billable has unsaved changes', function (): void {
+    config()->set('cashier.models.billable', OwnerScopedBillableUser::class);
+    config()->set('cashier.tests.owner.enabled', true);
+    config()->set('commerce-support.owner.enabled', false);
+
+    $owner = Tenant::query()->create(['name' => 'Stored tuple owner']);
+    $other = Tenant::query()->create(['name' => 'Other stored tuple owner']);
+    $billable = OwnerContext::withOwner($owner, fn () => OwnerScopedBillableUser::query()->create([
+        'name' => 'Stored tuple customer',
+        'email' => 'stored-tuple@example.com',
+    ]));
+
+    $billable->owner_id = $other->getKey();
+
+    expect(BillingOwnerScope::billableMatchesOwner($billable, $owner))->toBeTrue()
+        ->and(BillingOwnerScope::billableMatchesOwner($billable, $other))->toBeFalse();
+});
