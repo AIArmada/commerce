@@ -63,7 +63,7 @@ final class MembersRelationManager extends RelationManager
                     ->form([
                         Select::make('role')->options(collect(MemberRole::cases())->mapWithKeys(fn (MemberRole $role): array => [$role->value => $role->label()])->all())->required(),
                     ])
-                    ->fillForm(fn (Model $record): array => ['role' => (string) data_get($record->getRelationValue('pivot'), 'role')])
+                    ->fillForm(fn (Model $record): array => ['role' => MemberRole::fromSpatieRoleName((string) data_get($record->getRelationValue('pivot'), 'role'))?->value])
                     ->action(function (MembersRelationManager $livewire, Model $record, array $data): void {
                         $organization = self::ownerOrganization($livewire);
                         OrganizationResource::authorizeRecord($organization, 'organization.manage-members');

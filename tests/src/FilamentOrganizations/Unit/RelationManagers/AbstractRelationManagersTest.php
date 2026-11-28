@@ -10,6 +10,7 @@ use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Models\MembershipInvitation;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Pivot;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 uses(FilamentOrganizationsTestCase::class);
@@ -51,6 +52,16 @@ test('abstract members and invitations relation managers expose reusable hooks a
             return $this->getUserOptionLabel($value);
         }
 
+        public function probeRoleValue(Model $member): ?string
+        {
+            return $this->getMemberRoleValue($member);
+        }
+
+        public function probeProtectedRole(Model $member): bool
+        {
+            return $this->memberHasProtectedRole($member);
+        }
+
         public function probeRoleOptions(): array
         {
             return $this->roleOptions();
@@ -66,6 +77,20 @@ test('abstract members and invitations relation managers expose reusable hooks a
     expect($results)->toHaveCount(1)
         ->and(array_values($results)[0])->toContain('100%_Special User')
         ->and($membersRm->probeRoleOptions())->toHaveKey(MemberRole::Owner->value);
+
+    config()->set('membership.role_mapping', ['owner' => 'team_owner', 'editor' => 'content_editor']);
+    $member = new User;
+    $pivot = new Pivot;
+    $pivot->setAttribute('role', 'content_editor');
+    $member->setRelation('pivot', $pivot);
+
+    expect($membersRm->probeRoleValue($member))->toBe(MemberRole::Editor->value)
+        ->and($membersRm->probeProtectedRole($member))->toBeFalse();
+
+    $pivot->setAttribute('role', 'team_owner');
+
+    expect($membersRm->probeRoleValue($member))->toBe(MemberRole::Owner->value)
+        ->and($membersRm->probeProtectedRole($member))->toBeTrue();
 
     $invitesRm = new class extends AbstractMemberInvitationsRelationManager
     {

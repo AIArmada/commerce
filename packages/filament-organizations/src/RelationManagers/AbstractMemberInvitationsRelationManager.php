@@ -139,7 +139,7 @@ abstract class AbstractMemberInvitationsRelationManager extends RelationManager
             TextColumn::make('role')
                 ->label('Role')
                 ->badge()
-                ->formatStateUsing(static fn (string $state): string => MemberRole::tryFrom($state)?->label() ?? $state),
+                ->formatStateUsing(static fn (string $state): string => MemberRole::fromSpatieRoleName($state)?->label() ?? $state),
             TextColumn::make('inviter.name')
                 ->label('Invited by')
                 ->default('—'),

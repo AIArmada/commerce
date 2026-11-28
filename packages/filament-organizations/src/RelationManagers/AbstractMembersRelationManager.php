@@ -163,7 +163,7 @@ abstract class AbstractMembersRelationManager extends RelationManager
         if ($pivot instanceof Pivot) {
             $role = $pivot->getAttribute('role');
 
-            return is_string($role) && $role !== '' ? $role : null;
+            return is_string($role) ? MemberRole::fromSpatieRoleName($role)?->value : null;
         }
 
         return null;
@@ -173,7 +173,7 @@ abstract class AbstractMembersRelationManager extends RelationManager
     {
         $role = $this->getMemberRoleValue($member);
 
-        return in_array($role, [MemberRole::Owner->value, MemberRole::Owner->spatieRoleName()], true);
+        return $role === MemberRole::Owner->value;
     }
 
     /**

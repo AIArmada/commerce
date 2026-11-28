@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Membership\Enums;
 
+use LogicException;
+
 /**
  * @property array{id: string, name: string, label: string, spatie_role_name: string} $toArray
  */
@@ -67,21 +69,20 @@ enum MemberRole: string
 
     public static function fromSpatieRoleName(string $name): ?self
     {
-        $mapping = config('membership.role_mapping', [
-            'owner' => 'owner',
-            'admin' => 'admin',
-            'editor' => 'editor',
-            'viewer' => 'viewer',
-        ]);
+        $resolved = null;
 
-        $reverse = array_flip($mapping);
+        foreach (self::cases() as $role) {
+            if ($role->spatieRoleName() !== $name) {
+                continue;
+            }
 
-        $alias = $reverse[$name] ?? null;
+            if ($resolved !== null) {
+                throw new LogicException('Membership role mapping must be unique.');
+            }
 
-        if ($alias === null) {
-            return null;
+            $resolved = $role;
         }
 
-        return self::tryFrom($alias);
+        return $resolved;
     }
 }
