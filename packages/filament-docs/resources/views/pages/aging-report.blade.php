@@ -58,7 +58,7 @@
                 <div class="text-2xl font-bold text-danger-700">
                     {{ $summary['90+']['count'] }}
                 </div>
-                <div class="text-sm text-gray-500">90+ Days</div>
+                <div class="text-sm text-gray-500">91+ Days</div>
                 <div class="text-lg font-semibold">
                     {{ \AIArmada\CommerceSupport\Support\MoneyFormatter::formatMinor($summary['90+']['amount_minor'], $currency) }}
                 </div>

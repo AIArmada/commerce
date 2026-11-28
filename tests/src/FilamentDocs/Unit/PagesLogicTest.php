@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Docs\Contracts\DocumentPaymentRecorder;
 use AIArmada\Docs\Features\Approvals\Models\DocApproval;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\States\Overdue;
@@ -12,6 +13,8 @@ use AIArmada\Docs\States\Pending;
 use AIArmada\Docs\States\Sent;
 use AIArmada\FilamentDocs\Pages\AgingReportPage;
 use AIArmada\FilamentDocs\Pages\PendingApprovalsPage;
+use AIArmada\FilamentDocs\Queries\AgingReport;
+use Carbon\CarbonImmutable;
 
 uses(TestCase::class);
 
@@ -164,4 +167,23 @@ it('scopes pending approval counts to the current owner', function (): void {
     $count = OwnerContext::withOwner($ownerA, fn (): int => PendingApprovalsPage::getPendingApprovalsCount());
 
     expect($count)->toBe(1);
+});
+
+it('uses outstanding balances and exact calendar-day aging buckets in the configured currency', function (): void {
+    config()->set('docs.defaults.currency', 'MYR');
+    $today = CarbonImmutable::today();
+
+    $partial = Doc::factory()->create(['status' => Sent::class, 'currency' => 'MYR', 'due_date' => $today->subDays(30), 'total_minor' => 1000]);
+    app(DocumentPaymentRecorder::class)->record((string) $partial->getKey(), ['amount_minor' => 250, 'payment_method' => 'bank_transfer']);
+
+    Doc::factory()->create(['status' => Sent::class, 'currency' => 'MYR', 'due_date' => $today, 'total_minor' => 100]);
+    Doc::factory()->create(['status' => Overdue::class, 'currency' => 'MYR', 'due_date' => $today->subDays(31), 'total_minor' => 200]);
+    Doc::factory()->create(['status' => Overdue::class, 'currency' => 'JPY', 'due_date' => $today->subDays(30), 'total_minor' => 5000]);
+
+    $summary = app(AgingReportPage::class)->getAgingSummary();
+
+    expect($summary['current'])->toBe(['count' => 1, 'amount_minor' => 100])
+        ->and($summary['1-30'])->toBe(['count' => 1, 'amount_minor' => 750])
+        ->and($summary['31-60'])->toBe(['count' => 1, 'amount_minor' => 200])
+        ->and(AgingReport::filterBucket(AgingReport::query(), '1-30', $today)->pluck('id')->all())->toBe([$partial->getKey()]);
 });
