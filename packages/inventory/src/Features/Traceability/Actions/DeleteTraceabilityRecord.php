@@ -7,7 +7,7 @@ namespace AIArmada\Inventory\Features\Traceability\Actions;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Inventory\Features\Traceability\Models\InventoryBatch;
 use AIArmada\Inventory\Features\Traceability\Models\InventorySerial;
-use AIArmada\Inventory\States\Available;
+use AIArmada\Inventory\Features\Traceability\States\Available;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Illuminate\Support\Facades\DB;
 

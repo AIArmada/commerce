@@ -35,9 +35,7 @@ $command = [
     '--no-progress',
 ];
 
-$workingDirectory = dirname($phpstan, 3);
-
-$process = proc_open($command, [0 => STDIN, 1 => STDOUT, 2 => STDERR], $pipes, $workingDirectory);
+$process = proc_open($command, [0 => STDIN, 1 => STDOUT, 2 => STDERR], $pipes, $packageRoot);
 
 if (! is_resource($process)) {
     fwrite(STDERR, "Unable to start PHPStan.\n");
