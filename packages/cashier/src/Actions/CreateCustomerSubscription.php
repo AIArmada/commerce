@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Cashier\Actions;
 
 use AIArmada\Cashier\Contracts\BillableContract;
-use AIArmada\Cashier\Contracts\PaymentMethodContract;
+use AIArmada\Cashier\Events\SubscriptionCreated;
 use AIArmada\Cashier\Facades\Cashier;
 use AIArmada\Cashier\Queries\CustomerPaymentMethodsQuery;
 use AIArmada\Cashier\Support\ActionGuard;
@@ -51,8 +51,7 @@ final class CreateCustomerSubscription
         $paymentMethod = $data['payment_method'] ?? null;
 
         if ($paymentMethod !== null && $paymentMethod !== '') {
-            if (! is_string($paymentMethod) || ! app(CustomerPaymentMethodsQuery::class)->records($billable, $gateway)
-                ->contains(static fn (PaymentMethodContract $method): bool => $method->id() === $paymentMethod)) {
+            if (! is_string($paymentMethod) || app(CustomerPaymentMethodsQuery::class)->find($billable, $gateway, $paymentMethod) === null) {
                 throw new AuthorizationException('Selected payment method is not accessible.');
             }
         }
@@ -68,13 +67,11 @@ final class CreateCustomerSubscription
             $builder->trialDays((int) $data['trial_days']);
         }
 
-        if (is_string($paymentMethod) && $paymentMethod !== '') {
-            $builder->create($paymentMethod);
+        $subscription = is_string($paymentMethod) && $paymentMethod !== ''
+            ? $builder->create($paymentMethod)
+            : $builder->create();
 
-            return $billable;
-        }
-
-        $builder->create();
+        SubscriptionCreated::dispatch($subscription, $billable);
 
         return $billable;
     }

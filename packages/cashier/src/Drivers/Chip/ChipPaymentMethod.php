@@ -6,6 +6,7 @@ namespace AIArmada\Cashier\Drivers\Chip;
 
 use AIArmada\Cashier\Contracts\BillableContract;
 use AIArmada\Cashier\Contracts\PaymentMethodContract;
+use AIArmada\Cashier\Support\ActionGuard;
 use AIArmada\CashierChip\Payment\PaymentMethod as ChipNativePaymentMethod;
 use Exception;
 use InvalidArgumentException;
@@ -156,6 +157,8 @@ class ChipPaymentMethod implements PaymentMethodContract
             throw new Exception('Billable owner cannot delete CHIP payment methods');
         }
 
+        ActionGuard::assertBillableInScope($this->billable);
+
         $this->billable->deletePaymentMethod($this->id());
     }
 
@@ -164,6 +167,8 @@ class ChipPaymentMethod implements PaymentMethodContract
         if ($this->billable === null || ! method_exists($this->billable, 'updateDefaultPaymentMethod')) {
             throw new InvalidArgumentException('Payment method owner cannot update the default payment method.');
         }
+
+        ActionGuard::assertBillableInScope($this->billable);
 
         $this->billable->updateDefaultPaymentMethod($this->id());
     }

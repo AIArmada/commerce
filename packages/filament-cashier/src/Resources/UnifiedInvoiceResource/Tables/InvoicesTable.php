@@ -140,7 +140,7 @@ class InvoicesTable
     {
         $user = auth()->user();
 
-        return $user instanceof Model && (string) $user->getKey() === $invoice->userId;
+        return $user instanceof Model && $invoice->isAccessibleTo($user);
     }
 
     public static function assertInvoiceAccessible(UnifiedInvoice $invoice): void

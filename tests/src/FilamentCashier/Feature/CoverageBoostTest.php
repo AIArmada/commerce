@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use AIArmada\Cashier\CashierServiceProvider;
-use AIArmada\Cashier\Policies\PaymentMethodPolicy;
 use AIArmada\Cashier\Policies\SubscriptionPolicy;
 use AIArmada\Cashier\Support\UnifiedInvoice;
 use AIArmada\Cashier\Support\UnifiedSubscription;
@@ -493,7 +492,6 @@ it('covers the filament-cashier public surface', function (): void {
     $checkGatewayHealth = new ReflectionMethod(GatewayManagement::class, 'checkGatewayHealth');
     expect($checkGatewayHealth->invoke($gatewayManagement, 'unknown'))->toBeArray();
 
-    $paymentMethodPolicy = new PaymentMethodPolicy;
     $subscriptionPolicy = new SubscriptionPolicy;
 
     $user = new class extends Model
@@ -519,14 +517,6 @@ it('covers the filament-cashier public surface', function (): void {
         public $timestamps = false;
     };
     $notOwned->forceFill(['user_id' => 999]);
-
-    expect($paymentMethodPolicy->viewAny($user))->toBeTrue();
-    expect($paymentMethodPolicy->view($user, $owned))->toBeTrue();
-    expect($paymentMethodPolicy->view($user, $notOwned))->toBeFalse();
-    expect($paymentMethodPolicy->create($user))->toBeTrue();
-    expect($paymentMethodPolicy->update($user, $owned))->toBeTrue();
-    expect($paymentMethodPolicy->delete($user, $owned))->toBeTrue();
-    expect($paymentMethodPolicy->setDefault($user, $owned))->toBeTrue();
 
     expect($subscriptionPolicy->viewAny($user))->toBeTrue();
     expect($subscriptionPolicy->view($user, $owned))->toBeTrue();

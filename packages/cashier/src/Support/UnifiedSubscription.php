@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Cashier\Support;
 
 use AIArmada\Cashier\Contracts\SubscriptionContract;
+use AIArmada\Cashier\Facades\Cashier;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
@@ -45,7 +46,7 @@ final readonly class UnifiedSubscription
             type: (string) ($attributes['type'] ?? 'default'),
             planId: (string) ($attributes['stripe_price'] ?? ($attributes['name'] ?? ($attributes['type'] ?? 'default'))),
             amount: self::getStripeAmount($subscription),
-            currency: mb_strtoupper((string) ($attributes['currency'] ?? config('cashier.gateways.stripe.currency', config('cashier.currency', 'MYR')))),
+            currency: self::normalizeCurrency((string) ($attributes['currency'] ?? config('cashier.gateways.stripe.currency', config('cashier.currency', 'MYR')))),
             quantity: (int) ($attributes['quantity'] ?? 1),
             status: self::normalizeStripeStatus($subscription),
             trialEndsAt: $trialEndsAt ? CarbonImmutable::parse($trialEndsAt) : null,
@@ -69,9 +70,9 @@ final readonly class UnifiedSubscription
             gateway: 'chip',
             userId: (string) ($attributes['billable_id'] ?? $attributes['user_id'] ?? ''),
             type: (string) ($attributes['type'] ?? 'default'),
-            planId: (string) ($attributes['plan_id'] ?? ($attributes['name'] ?? ($attributes['type'] ?? 'default'))),
+            planId: (string) ($attributes['plan_id'] ?? ($attributes['chip_price'] ?? ($attributes['name'] ?? ($attributes['type'] ?? 'default')))),
             amount: self::getChipAmount($subscription),
-            currency: 'MYR',
+            currency: self::normalizeCurrency((string) ($attributes['currency'] ?? config('cashier.gateways.chip.currency', config('cashier-chip.currency', config('cashier.currency', 'MYR'))))),
             quantity: (int) ($attributes['quantity'] ?? 1),
             status: self::normalizeChipStatus($subscription),
             trialEndsAt: $trialEndsAt ? CarbonImmutable::parse($trialEndsAt) : null,
@@ -97,6 +98,25 @@ final readonly class UnifiedSubscription
         };
     }
 
+    public function contract(): SubscriptionContract
+    {
+        return Cashier::gateway($this->gateway)->toSubscriptionContract($this->original);
+    }
+
+    public static function isActiveModel(string $gateway, Model $subscription): bool
+    {
+        return self::statusForModel($gateway, $subscription)->isActive();
+    }
+
+    public static function statusForModel(string $gateway, Model $subscription): SubscriptionStatus
+    {
+        return match ($gateway) {
+            'stripe' => self::normalizeStripeStatus($subscription),
+            'chip' => self::normalizeChipStatus($subscription),
+            default => throw new InvalidArgumentException("Unsupported subscription gateway [{$gateway}]."),
+        };
+    }
+
     public function formattedAmount(): string
     {
         return MoneyFormatter::formatMinor($this->amount, $this->currency);
@@ -107,14 +127,21 @@ final readonly class UnifiedSubscription
         $planLower = mb_strtolower($this->planId);
 
         if (str_contains($planLower, 'annual') || str_contains($planLower, 'yearly')) {
-            return __('filament-cashier::subscriptions.cycle.yearly');
+            return self::translatedCycle('yearly', 'Yearly');
         }
 
         if (str_contains($planLower, 'quarter')) {
-            return __('filament-cashier::subscriptions.cycle.quarterly');
+            return self::translatedCycle('quarterly', 'Quarterly');
         }
 
-        return __('filament-cashier::subscriptions.cycle.monthly');
+        return self::translatedCycle('monthly', 'Monthly');
+    }
+
+    private static function translatedCycle(string $key, string $fallback): string
+    {
+        $translation = __('cashier::subscriptions.cycle.' . $key);
+
+        return $translation === 'cashier::subscriptions.cycle.' . $key ? $fallback : $translation;
     }
 
     public function needsAttention(): bool
@@ -153,6 +180,13 @@ final readonly class UnifiedSubscription
             'chip' => (string) ($attributes['chip_id'] ?? ($attributes['chip_subscription_id'] ?? $this->id)),
             default => $this->id,
         };
+    }
+
+    private static function normalizeCurrency(string $currency): string
+    {
+        $currency = mb_strtoupper(mb_trim($currency));
+
+        return $currency !== '' ? $currency : 'MYR';
     }
 
     private static function getStripeAmount(Model $subscription): int
@@ -291,7 +325,8 @@ final readonly class UnifiedSubscription
             return SubscriptionStatus::Active;
         }
 
-        $status = $subscription->getAttributes()['status'] ?? 'active';
+        $attributes = $subscription->getAttributes();
+        $status = $attributes['chip_status'] ?? $attributes['status'] ?? 'active';
 
         return match ($status) {
             'active' => SubscriptionStatus::Active,

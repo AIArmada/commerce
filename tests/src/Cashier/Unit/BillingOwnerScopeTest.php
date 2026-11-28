@@ -110,3 +110,43 @@ it('rejects a billable that is not the configured owner model', function (): voi
     expect(fn () => OwnerContext::withOwner($owner, fn () => ActionGuard::assertBillableInScope($billable)))
         ->toThrow(AuthorizationException::class);
 });
+
+it('fails closed for incomplete owner tuples in explicit global context', function (): void {
+    config()->set('cashier.models.billable', OwnerScopedBillableUser::class);
+    config()->set('cashier.tests.owner.enabled', true);
+    config()->set('commerce-support.owner.enabled', false);
+
+    $billable = new OwnerScopedBillableUser;
+    $billable->forceFill([
+        'id' => 1,
+        'name' => 'Incomplete owner',
+        'email' => 'incomplete-owner@example.com',
+        'owner_type' => Tenant::class,
+        'owner_id' => null,
+    ]);
+    $billable->exists = true;
+
+    expect(fn () => OwnerContext::withOwner(null, fn () => ActionGuard::assertBillableInScope($billable)))
+        ->toThrow(AuthorizationException::class);
+});
+
+it('fails closed for incomplete owner tuples with an owner context', function (): void {
+    config()->set('cashier.models.billable', OwnerScopedBillableUser::class);
+    config()->set('cashier.tests.owner.enabled', true);
+    config()->set('commerce-support.owner.enabled', false);
+
+    $owner = Tenant::query()->create(['name' => 'Incomplete tuple owner']);
+
+    $billable = new OwnerScopedBillableUser;
+    $billable->forceFill([
+        'id' => 2,
+        'name' => 'Incomplete owner id',
+        'email' => 'incomplete-owner-id@example.com',
+        'owner_type' => null,
+        'owner_id' => $owner->getKey(),
+    ]);
+    $billable->exists = true;
+
+    expect(fn () => OwnerContext::withOwner($owner, fn () => ActionGuard::assertBillableInScope($billable)))
+        ->toThrow(AuthorizationException::class);
+});

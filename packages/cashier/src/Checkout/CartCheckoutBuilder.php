@@ -14,6 +14,7 @@ use AIArmada\Cashier\Contracts\GatewayContract;
 use AIArmada\Cashier\Exceptions\CheckoutException;
 use AIArmada\Cashier\Exceptions\InsufficientStockException;
 use AIArmada\Cashier\Support\ActionGuard;
+use AIArmada\Cashier\Support\CartPaymentMetadata;
 use AIArmada\CommerceSupport\Contracts\Payment\LineItemInterface;
 use AIArmada\Inventory\Cart\CartManagerWithInventory;
 use AIArmada\Inventory\Services\Stock\InventoryAllocationService;
@@ -162,6 +163,7 @@ final class CartCheckoutBuilder
         }
 
         ActionGuard::assertBillableInScope($this->customer);
+        $this->assertPersistedCartForInventoryAllocation();
 
         DB::transaction(function (): void {
             // Validate stock if configured
@@ -210,8 +212,13 @@ final class CartCheckoutBuilder
             return;
         }
 
-        $id = $this->cart->getId() ?? sprintf('%s_%s', $this->cart->getIdentifier(), $this->cart->instance());
-        app(InventoryAllocationService::class)->releaseAllForCart($id);
+        $id = $this->cart->getId();
+
+        if ($id === null || mb_trim($id) === '') {
+            return;
+        }
+
+        app(InventoryAllocationService::class)->releaseAllForCart(mb_trim($id));
     }
 
     private function inventoryManager(): ?CartManagerWithInventory
@@ -224,6 +231,19 @@ final class CartCheckoutBuilder
         $manager = app('cart');
 
         return CartManagerWithInventory::fromCartManager($manager);
+    }
+
+    private function assertPersistedCartForInventoryAllocation(): void
+    {
+        if (! $this->allocateInventory || ! app()->bound(InventoryAllocationService::class)) {
+            return;
+        }
+
+        $cartId = $this->cart->getId();
+
+        if ($cartId === null || mb_trim($cartId) === '') {
+            throw new CheckoutException('Inventory allocation requires a persisted cart. Save the cart before checkout.');
+        }
     }
 
     /**
@@ -257,7 +277,7 @@ final class CartCheckoutBuilder
 
         // Build metadata including cart reference
         $metadata = array_merge($this->metadata, [
-            config('cashier.cart.metadata_key', 'cart_id') => $this->cart->getId(),
+            CartPaymentMetadata::cartIdKey() => $this->cart->getId(),
             'cart_total' => $this->cart->total(),
             'cart_items_count' => $this->cart->count(),
         ]);

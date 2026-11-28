@@ -37,7 +37,10 @@ final class CustomerInvoicesQuery
             }
         }
 
-        return $invoices->sortByDesc(fn (InvoiceContract $invoice): int => $invoice->date()->getTimestamp())->values();
+        return $invoices
+            ->sortByDesc(fn (InvoiceContract $invoice): int => $invoice->date()->getTimestamp())
+            ->take($limit)
+            ->values();
     }
 
     /** @return Collection<int, UnifiedInvoice> */

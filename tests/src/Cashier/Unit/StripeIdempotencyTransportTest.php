@@ -236,3 +236,48 @@ it('uses a distinct key and a distinct provider payment for a separate attempt',
         $http->restore();
     }
 });
+
+it('discards a caller supplied customer in favour of the canonical billable identity', function (): void {
+    config()->set('cashier.secret', 'sk_test_chk06');
+    config()->set('cashier.currency', 'MYR');
+
+    $http = new Chk06StripeTransportClient;
+    $http->useFake();
+
+    try {
+        (new StripeGateway([]))->charge(
+            chk06StripeBillable('cus_canonical'),
+            2500,
+            'pm_card_visa',
+            ['customer' => 'cus_caller_override'],
+        );
+
+        expect($http->calls[0]['params']['customer'])->toBe('cus_canonical');
+    } finally {
+        $http->restore();
+    }
+});
+
+it('omits a caller supplied customer when the billable has no canonical stripe identity', function (): void {
+    config()->set('cashier.secret', 'sk_test_chk06');
+    config()->set('cashier.currency', 'MYR');
+
+    $http = new Chk06StripeTransportClient;
+    $http->useFake();
+
+    try {
+        $billable = chk06StripeBillable();
+        $billable->forceFill(['stripe_id' => null]);
+
+        (new StripeGateway([]))->charge(
+            $billable,
+            2500,
+            'pm_card_visa',
+            ['customer' => 'cus_caller_override'],
+        );
+
+        expect($http->calls[0]['params'])->not->toHaveKey('customer');
+    } finally {
+        $http->restore();
+    }
+});

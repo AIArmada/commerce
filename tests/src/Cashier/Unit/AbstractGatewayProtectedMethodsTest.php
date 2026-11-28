@@ -122,6 +122,11 @@ class TestableGateway extends AbstractGateway
         return ['refunded' => true];
     }
 
+    public function toSubscriptionContract(mixed $subscription): SubscriptionContract
+    {
+        throw new RuntimeException('Not implemented for tests.');
+    }
+
     public function client(): mixed
     {
         return null;
@@ -337,6 +342,7 @@ describe('AbstractGateway Protected Methods', function (): void {
         it('is an alias for retrieveInvoice', function (): void {
             $gateway = new TestableGateway([]);
             $billable = Mockery::mock(BillableContract::class);
+            $billable->shouldReceive('gatewayId')->with('testable')->andReturn('customer_xxx');
 
             $result = $gateway->findInvoice($billable, 'in_xxx');
 

@@ -206,3 +206,21 @@ it('rejects subscription mutations for non-billable authenticated models before 
         ->and(fn () => app(ChangeCustomerSubscription::class)->cancel($user, 'stripe', '456'))->toThrow(AuthorizationException::class)
         ->and(fn () => app(ChangeCustomerSubscription::class)->resume($user, 'stripe', '456'))->toThrow(AuthorizationException::class);
 });
+
+it('does not request an invoice lookahead beyond the portal maximum', function (): void {
+    $user = createPortalUser('invoice-max@example.com');
+    Auth::guard()->setUser($user);
+
+    $gateway = Mockery::mock(GatewayContract::class);
+    $gateway->shouldReceive('invoices')->once()->with($user, ['limit' => 200])->andReturn(collect());
+
+    $manager = app(GatewayManager::class);
+    $manager->forgetDrivers();
+    $manager->extend('chip', fn () => $gateway);
+
+    $page = app(ViewInvoices::class);
+    $page->limit = 200;
+
+    expect($page->getInvoices())->toBeEmpty()
+        ->and($page->hasMoreInvoices)->toBeFalse();
+});

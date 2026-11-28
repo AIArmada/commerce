@@ -26,12 +26,7 @@ final readonly class ManageCustomerPaymentMethod
 
     private function ownedMethod(Model $user, string $gateway, #[SensitiveParameter] string $methodId): PaymentMethodContract
     {
-        if (mb_trim($methodId) === '') {
-            throw new AuthorizationException('Payment method is not accessible.');
-        }
-
-        $method = $this->methods->records($user, $gateway)
-            ->first(static fn (PaymentMethodContract $method): bool => $method->id() === $methodId);
+        $method = $this->methods->find($user, $gateway, $methodId);
 
         if ($method === null) {
             throw new AuthorizationException('Payment method is not accessible.');

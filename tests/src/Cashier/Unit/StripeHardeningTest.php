@@ -1,0 +1,189 @@
+<?php
+
+declare(strict_types=1);
+
+use AIArmada\Cashier\Drivers\Stripe\StripePaymentMethod;
+use AIArmada\Cashier\Drivers\StripeGateway;
+use AIArmada\Commerce\Tests\Cashier\CashierTestCase;
+use AIArmada\Commerce\Tests\Cashier\Fixtures\OwnerScopedBillableUser;
+use AIArmada\Commerce\Tests\Cashier\Fixtures\Tenant;
+use AIArmada\Commerce\Tests\Cashier\Fixtures\User;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use Illuminate\Auth\Access\AuthorizationException;
+use Laravel\Cashier\PaymentMethod;
+use Stripe\ApiRequestor;
+use Stripe\HttpClient\ClientInterface;
+use Stripe\HttpClient\CurlClient;
+use Stripe\PaymentMethod as StripeSdkPaymentMethod;
+
+uses(CashierTestCase::class);
+
+final class StripePortalTransportClient implements ClientInterface
+{
+    /** @var list<array{params: array<string, mixed>}> */
+    public array $calls = [];
+
+    public function request($method, $absUrl, $headers, $params, $hasFile, $apiMode = 'v1', $maxNetworkRetries = null)
+    {
+        $this->calls[] = ['params' => $params];
+
+        if (! str_contains((string) $absUrl, '/v1/billing_portal/sessions')) {
+            return [(string) json_encode(['error' => ['message' => 'Unexpected endpoint']]), 400, []];
+        }
+
+        return [(string) json_encode([
+            'id' => 'bps_test',
+            'object' => 'billing_portal.session',
+            'url' => 'https://billing.stripe.test/session',
+        ]), 200, []];
+    }
+
+    public function useFake(): void
+    {
+        ApiRequestor::setHttpClient($this);
+    }
+
+    public function restore(): void
+    {
+        ApiRequestor::setHttpClient(CurlClient::instance());
+    }
+}
+
+function stripePortalBillable(?string $customerId): User
+{
+    $billable = new class extends User
+    {
+        public ?PaymentMethod $nativePaymentMethod = null;
+
+        public function gatewayId(?string $gateway = null): ?string
+        {
+            return $this->stripe_id;
+        }
+
+        public function findPaymentMethod(string $paymentMethodId): ?PaymentMethod
+        {
+            return $this->nativePaymentMethod;
+        }
+    };
+
+    $billable->forceFill([
+        'id' => 1001,
+        'name' => 'Portal Customer',
+        'email' => 'portal-customer@example.com',
+        'stripe_id' => $customerId,
+    ]);
+    $billable->exists = true;
+
+    return $billable;
+}
+
+it('binds both stripe portal methods to the canonical customer and explicit return url', function (): void {
+    config()->set('cashier.secret', 'sk_test_portal');
+
+    $http = new StripePortalTransportClient;
+    $http->useFake();
+
+    try {
+        $gateway = new StripeGateway([]);
+        $billable = stripePortalBillable('cus_portal');
+
+        $url = $gateway->customerPortalUrl($billable, 'https://app.test/return', [
+            'customer' => 'cus_override',
+            'return_url' => 'https://evil.test',
+        ]);
+
+        $session = $gateway->createBillingPortalSession($billable, 'https://app.test/return', [
+            'customer' => 'cus_override',
+            'return_url' => 'https://evil.test',
+        ]);
+
+        expect($url)->toBe('https://billing.stripe.test/session')
+            ->and($session->url)->toBe('https://billing.stripe.test/session')
+            ->and($http->calls)->toHaveCount(2)
+            ->and($http->calls[0]['params']['customer'])->toBe('cus_portal')
+            ->and($http->calls[0]['params']['return_url'])->toBe('https://app.test/return')
+            ->and($http->calls[1]['params']['customer'])->toBe('cus_portal')
+            ->and($http->calls[1]['params']['return_url'])->toBe('https://app.test/return');
+    } finally {
+        $http->restore();
+    }
+});
+
+it('requires a stripe customer before opening the billing portal', function (): void {
+    config()->set('cashier.secret', 'sk_test_portal');
+
+    $http = new StripePortalTransportClient;
+    $http->useFake();
+
+    try {
+        $gateway = new StripeGateway([]);
+        $billable = stripePortalBillable(null);
+
+        expect(fn () => $gateway->customerPortalUrl($billable, 'https://app.test/return'))
+            ->toThrow(RuntimeException::class, 'linked Stripe customer')
+            ->and(fn () => $gateway->createBillingPortalSession($billable, 'https://app.test/return'))
+            ->toThrow(RuntimeException::class, 'linked Stripe customer')
+            ->and($http->calls)->toBeEmpty();
+    } finally {
+        $http->restore();
+    }
+});
+
+it('returns a stripe payment method only when its sdk customer matches the billable', function (): void {
+    $gateway = new StripeGateway([]);
+
+    $matching = stripePortalBillable('cus_match');
+    $matchingSdk = StripeSdkPaymentMethod::constructFrom([
+        'id' => 'pm_match',
+        'customer' => 'cus_match',
+        'type' => 'card',
+    ]);
+    $matchingNative = Mockery::mock(PaymentMethod::class);
+    $matchingNative->shouldReceive('asStripePaymentMethod')->andReturn($matchingSdk);
+    $matching->nativePaymentMethod = $matchingNative;
+
+    $foreign = stripePortalBillable('cus_match');
+    $foreignSdk = StripeSdkPaymentMethod::constructFrom([
+        'id' => 'pm_foreign',
+        'customer' => 'cus_foreign',
+        'type' => 'card',
+    ]);
+    $foreignNative = Mockery::mock(PaymentMethod::class);
+    $foreignNative->shouldReceive('asStripePaymentMethod')->andReturn($foreignSdk);
+    $foreign->nativePaymentMethod = $foreignNative;
+
+    $method = $gateway->findPaymentMethod($matching, 'pm_match');
+    $blocked = $gateway->findPaymentMethod($foreign, 'pm_foreign');
+
+    expect($method)->toBeInstanceOf(StripePaymentMethod::class)
+        ->and($method?->id())->toBe('pm_match')
+        ->and($blocked)->toBeNull();
+});
+
+it('revalidates the owner before direct stripe payment method mutations', function (): void {
+    config()->set('cashier.models.billable', OwnerScopedBillableUser::class);
+    config()->set('cashier.tests.owner.enabled', true);
+    config()->set('commerce-support.owner.enabled', false);
+
+    $owner = Tenant::query()->create(['name' => 'Method owner']);
+    $other = Tenant::query()->create(['name' => 'Method other']);
+
+    $billable = OwnerContext::withOwner($owner, fn () => OwnerScopedBillableUser::query()->create([
+        'name' => 'Method customer',
+        'email' => 'method-customer@example.com',
+        'stripe_id' => 'cus_method',
+    ]));
+
+    $sdk = StripeSdkPaymentMethod::constructFrom([
+        'id' => 'pm_method',
+        'customer' => 'cus_method',
+        'type' => 'card',
+    ]);
+
+    $method = new StripePaymentMethod(new PaymentMethod($billable, $sdk), $billable);
+
+    OwnerContext::withOwner($other, function () use ($method): void {
+        expect(fn () => $method->makeDefault())->toThrow(AuthorizationException::class)
+            ->and(fn () => $method->delete())->toThrow(AuthorizationException::class);
+    });
+});

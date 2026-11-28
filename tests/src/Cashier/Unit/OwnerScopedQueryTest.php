@@ -245,3 +245,22 @@ it('scopes CHIP subscriptions through the billable morph when native owner mode 
         CashierChip::useSubscriptionModel($originalSubscriptionModel);
     }
 });
+
+it('does not duplicate rows when the same owner constraint is added twice', function (): void {
+    createOwnerScopeTables();
+
+    config()->set('commerce-support.owner.enabled', false);
+
+    $owner = Tenant::query()->create(['name' => 'Double constraint owner']);
+
+    OwnerContext::withOwner($owner, fn () => PlainOwnerScopedRecord::query()->create(['name' => 'single']));
+
+    $records = OwnerContext::withOwner($owner, function (): array {
+        $query = OwnerScopedQuery::apply(PlainOwnerScopedRecord::query());
+        $query = OwnerScopedQuery::apply($query);
+
+        return $query->pluck('name')->all();
+    });
+
+    expect($records)->toBe(['single']);
+});

@@ -42,7 +42,7 @@ keywords:
 - Owner/security: No HasOwner models; `BillingOwnerScope` + `OwnerScopedQuery` enforce billable and subscription boundaries.
 
 ## Key surfaces
-- Queries: `Queries/CustomerSubscriptionsQuery` supplies the customer portal.
+- Queries: `Queries/CustomerSubscriptionsQuery` supplies the customer portal; `Queries/OwnerSubscriptionsQuery`, `Queries/FindOwnerSubscription`, and `Queries/BillableOptionsQuery` own admin/owner-wide lookup and billable options; `Queries/BillingAnalyticsQuery` owns active counts and MRR.
 - Support DTOs: `UnifiedInvoice`, `UnifiedSubscription`
 - Actions/Services: `Actions/CancelSubscription`, `Actions/CreatePayment`, `Actions/CreateSubscription`, `Actions/ReplayWebhook`, `Actions/RefundPayment`, `Actions/SyncWebhook`, `Support/BillingOwnerScope`, `Support/CartIntegrationRegistrar`, `Support/CartManagerWithPayment`, `Support/GatewayDetector`
 - Config `cashier.php`: `models`, `billable`, `default`, `currency`, `locale`, `gateways`, and cart metadata/integration switches

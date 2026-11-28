@@ -28,7 +28,6 @@ use AIArmada\Cashier\Support\PaymentOperationLimiter;
 use AIArmada\Cashier\Support\VerifiedWebhookHandler;
 use AIArmada\Cashier\Support\WebhookHeaders;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
@@ -38,7 +37,11 @@ use Laravel\Cashier\Cashier;
 use Laravel\Cashier\Http\Controllers\WebhookController;
 use Laravel\Cashier\Invoice as CashierInvoice;
 use Laravel\Cashier\Payment;
+use Laravel\Cashier\PaymentMethod;
+use Laravel\Cashier\Subscription;
+use RuntimeException;
 use SensitiveParameter;
+use Stripe\Exception\ApiErrorException;
 use Stripe\Exception\InvalidRequestException;
 use Stripe\Service\EventService;
 use Stripe\StripeClient;
@@ -60,6 +63,15 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
     public function name(): string
     {
         return 'stripe';
+    }
+
+    public function toSubscriptionContract(mixed $subscription): SubscriptionContract
+    {
+        if (! $subscription instanceof Subscription) {
+            throw new InvalidArgumentException('Stripe subscriptions must wrap a Laravel Cashier subscription model.');
+        }
+
+        return new StripeSubscription($subscription);
     }
 
     /**
@@ -155,6 +167,7 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
         );
 
         $chargeOptions = Arr::except($options, [
+            'customer',
             'success_url',
             'failure_url',
             'cancel_url',
@@ -435,16 +448,16 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
         ActionGuard::assertBillableInScope($billable);
 
         $limit = min(201, max(1, $limit ?? self::DEFAULT_LIST_LIMIT));
-        $subscriptionsRelation = $this->callBillableMethod($billable, 'subscriptions');
+        $subscriptionsRelation = $this->nativeSubscriptionsRelation($billable, Subscription::class);
 
-        if ($subscriptionsRelation instanceof Relation) {
-            $subscriptionsRelation = $subscriptionsRelation
-                ->with('items')
-                ->limit($limit);
+        if ($subscriptionsRelation === null) {
+            return collect();
         }
 
-        $subscriptions = $subscriptionsRelation->get()
-            ->take($limit)
+        $subscriptions = $subscriptionsRelation
+            ->with('items')
+            ->limit($limit)
+            ->get()
             ->map(fn ($subscription) => new StripeSubscription($subscription))
             ->values();
 
@@ -461,6 +474,11 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
     public function invoices(BillableContract $billable, bool | array $parameters = false): Collection
     {
         ActionGuard::assertBillableInScope($billable);
+
+        if (! $this->nativeReadSupported($billable, 'invoices')) {
+            return collect();
+        }
+
         $includePending = is_bool($parameters) ? $parameters : (bool) ($parameters['include_pending'] ?? false);
         $invoiceParameters = is_array($parameters) ? $parameters : [];
         $limit = min(201, max(1, (int) ($invoiceParameters['limit'] ?? self::DEFAULT_LIST_LIMIT)));
@@ -529,6 +547,10 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
     {
         ActionGuard::assertBillableInScope($billable);
 
+        if (! $this->nativeReadSupported($billable, 'payment_methods')) {
+            return collect();
+        }
+
         $arguments = $type === null ? [] : [$type];
 
         $rawPaymentMethods = $this->callBillableMethod($billable, 'paymentMethods', $arguments);
@@ -553,9 +575,26 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
     {
         ActionGuard::assertBillableInScope($billable);
 
-        $paymentMethod = $this->callBillableMethod($billable, 'findPaymentMethod', [$paymentMethodId]);
+        $customerId = $billable->gatewayId('stripe');
 
-        if (! $paymentMethod) {
+        if ($customerId === null || mb_trim($customerId) === '' || ! $this->nativeReadSupported($billable, 'payment_methods', 'findPaymentMethod')) {
+            return null;
+        }
+
+        try {
+            $paymentMethod = $this->callBillableMethod($billable, 'findPaymentMethod', [$paymentMethodId]);
+        } catch (Throwable) {
+            return null;
+        }
+
+        if (! $paymentMethod instanceof PaymentMethod) {
+            return null;
+        }
+
+        $attachedCustomer = $paymentMethod->asStripePaymentMethod()->customer;
+        $attachedCustomerId = is_string($attachedCustomer) ? $attachedCustomer : data_get($attachedCustomer, 'id');
+
+        if (! is_string($attachedCustomerId) || $attachedCustomerId !== $customerId) {
             return null;
         }
 
@@ -569,9 +608,22 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
     {
         ActionGuard::assertBillableInScope($billable);
 
+        $customerId = $billable->gatewayId('stripe');
+
+        if ($customerId === null || mb_trim($customerId) === '' || ! $this->nativeReadSupported($billable, 'payment_methods', 'defaultPaymentMethod')) {
+            return null;
+        }
+
         $paymentMethod = $this->callBillableMethod($billable, 'defaultPaymentMethod');
 
-        if (! $paymentMethod) {
+        if (! $paymentMethod instanceof PaymentMethod) {
+            return null;
+        }
+
+        $attachedCustomer = $paymentMethod->asStripePaymentMethod()->customer;
+        $attachedCustomerId = is_string($attachedCustomer) ? $attachedCustomer : data_get($attachedCustomer, 'id');
+
+        if (is_string($attachedCustomerId) && $attachedCustomerId !== $customerId) {
             return null;
         }
 
@@ -655,7 +707,7 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
     {
         try {
             $event = (new EventService($this->client()))->retrieve($eventId);
-        } catch (InvalidRequestException $e) {
+        } catch (ApiErrorException $e) {
             throw GatewayRetrievalException::create('stripe', 'webhook event', $eventId, $e);
         }
 
@@ -703,9 +755,14 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
      */
     public function customerPortalUrl(BillableContract $billable, string $returnUrl, array $options = []): string
     {
-        ActionGuard::assertBillableInScope($billable);
+        $session = $this->createBillingPortalSession($billable, $returnUrl, $options);
+        $url = data_get($session, 'url');
 
-        return $this->callBillableMethod($billable, 'billingPortalUrl', [$returnUrl, $options]);
+        if (! is_string($url) || $url === '') {
+            throw new RuntimeException('Stripe billing portal session did not return a URL.');
+        }
+
+        return $url;
     }
 
     /**
@@ -717,10 +774,19 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
     {
         ActionGuard::assertBillableInScope($billable);
 
-        return $this->client()->billingPortal->sessions->create(array_merge($options, [
-            'customer' => $billable->gatewayId('stripe'),
-            'return_url' => $returnUrl,
-        ]));
+        $customerId = $billable->gatewayId('stripe');
+
+        if ($customerId === null || mb_trim($customerId) === '') {
+            throw new RuntimeException('Stripe billing portal requires a linked Stripe customer.');
+        }
+
+        return $this->client()->billingPortal->sessions->create(array_merge(
+            Arr::except($options, ['customer', 'return_url']),
+            [
+                'customer' => $customerId,
+                'return_url' => $returnUrl,
+            ],
+        ));
     }
 
     /**

@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace AIArmada\FilamentCashier\Resources\UnifiedSubscriptionResource\Schemas;
 
 use AIArmada\Cashier\Contracts\PaymentMethodContract;
+use AIArmada\Cashier\Queries\BillableOptionsQuery;
 use AIArmada\Cashier\Queries\CustomerPaymentMethodsQuery;
 use AIArmada\Cashier\Support\GatewayDetector;
-use AIArmada\Cashier\Support\OwnerScopedQuery;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -15,7 +15,6 @@ use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Wizard;
-use Illuminate\Database\Eloquent\Model;
 use Throwable;
 
 final class SubscriptionForm
@@ -112,19 +111,7 @@ final class SubscriptionForm
      */
     public static function getCustomerOptions(): array
     {
-        $billableModel = (string) config('cashier.models.billable');
-
-        if (! class_exists($billableModel) || ! is_a($billableModel, Model::class, true)) {
-            return [];
-        }
-
-        return OwnerScopedQuery::apply($billableModel::query())
-            ->limit(100)
-            ->get()
-            ->mapWithKeys(fn ($user) => [
-                $user->getKey() => $user->name ?? $user->email ?? (string) $user->getKey(),
-            ])
-            ->toArray();
+        return app(BillableOptionsQuery::class)->options();
     }
 
     /**
@@ -156,15 +143,7 @@ final class SubscriptionForm
             return [];
         }
 
-        $billableModel = (string) config('cashier.models.billable');
-
-        if (! class_exists($billableModel) || ! is_a($billableModel, Model::class, true)) {
-            return [];
-        }
-
-        $billable = OwnerScopedQuery::apply($billableModel::query())
-            ->whereKey($billableId)
-            ->first();
+        $billable = app(BillableOptionsQuery::class)->find($billableId);
 
         if ($billable === null) {
             return [];

@@ -29,9 +29,10 @@ final class TotalSubscribersWidget extends StatsOverviewWidget
     {
         if ($this->stats === null) {
             $detector = app(GatewayDetector::class);
-            $totals = app(BillingAnalyticsQuery::class)->activeSummary()['countByGateway'];
+            $counts = app(BillingAnalyticsQuery::class)->activeCount();
+            $totals = $counts['countByGateway'];
 
-            $total = array_sum($totals);
+            $total = $counts['count'];
 
             // Build description showing breakdown
             $breakdown = collect($totals)

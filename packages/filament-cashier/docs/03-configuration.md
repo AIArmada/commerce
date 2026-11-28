@@ -219,11 +219,11 @@ Configure the customer-facing billing portal:
 
 ## Subscription Plans
 
-The subscription creation form lists only explicitly configured plans from `cashier.gateways.<gateway>.plans`. For example, configure the CHIP plan IDs and display labels in your published `config/cashier.php`. No sample plan IDs are supplied automatically.
+The subscription creation form lists only explicitly configured plans from `cashier.gateways.<gateway>.plans`. For example, configure the CHIP plan IDs and display labels in your published `config/cashier.php`. No sample plan IDs are supplied automatically. Cashier does not perform a remote price lookup to populate this list, and Stripe's vendor schema only stores the bounded `stripe_price` identifier rather than a full price catalog.
 
 ## Authorization & Policies
 
-The core Cashier package owns the policies used for customer portal authorization. Payment-method mutations also verify ownership through the selected gateway contract.
+The core Cashier package owns the subscription policy used for customer portal and admin authorization. Payment-method mutations use the gateway's scoped `findPaymentMethod()` lookup instead of a list scan, so ownership is verified by the provider adapter before mutation.
 
 ### SubscriptionPolicy
 
@@ -239,23 +239,6 @@ class SubscriptionPolicy
     public function swap(Model $user, Model $subscription): bool;
 }
 ```
-
-### PaymentMethodPolicy
-
-```php
-namespace AIArmada\Cashier\Policies;
-
-class PaymentMethodPolicy
-{
-    public function view(Model $user, Model $paymentMethod): bool;
-    public function create(Model $user): bool;
-    public function update(Model $user, Model $paymentMethod): bool;
-    public function delete(Model $user, Model $paymentMethod): bool;
-    public function setDefault(Model $user, Model $paymentMethod): bool;
-}
-```
-
-Both policies ensure users can only manage their own resources.
 
 ## Multitenancy
 

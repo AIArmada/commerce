@@ -66,14 +66,14 @@ final class GatewayHealthDriver implements GatewayHealthProbe
 
     private function stripeSecret(): ?string
     {
-        foreach (['services.stripe.secret', 'cashier.gateways.stripe.secret'] as $key) {
-            $secret = config($key);
+        $secret = config('cashier.secret');
 
-            if (is_string($secret) && $secret !== '') {
-                return $secret;
-            }
+        if (is_string($secret) && $secret !== '') {
+            return $secret;
         }
 
-        return null;
+        $fallback = config('services.stripe.secret');
+
+        return is_string($fallback) && $fallback !== '' ? $fallback : null;
     }
 }

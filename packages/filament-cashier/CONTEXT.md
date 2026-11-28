@@ -42,7 +42,7 @@ keywords:
 
 ## Key surfaces
 - Resources: `UnifiedInvoiceResource`, `UnifiedSubscriptionResource`
-- Actions/Services: `cashier/src/Queries/CustomerSubscriptionsQuery`
+- Actions/Services: `cashier/src/Queries/CustomerSubscriptionsQuery`, `OwnerSubscriptionsQuery`, `FindOwnerSubscription`
 - Config `filament-cashier.php`: `navigation`, `group`, `sort`, `tables`, `polling_interval`, `date_format`, `features`, `dashboard`, `subscriptions`, `invoices`
 
 ## Docs map

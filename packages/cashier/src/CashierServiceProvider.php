@@ -10,6 +10,7 @@ use AIArmada\Cashier\Drivers\GatewayHealthDriver;
 use AIArmada\Cashier\Drivers\StripeGateway;
 use AIArmada\Cashier\EntryPoints\Console\WebhookReplayCommand;
 use AIArmada\Cashier\Facades\Cashier as CashierFacade;
+use AIArmada\Cashier\Queries\BillingAnalyticsQuery;
 use AIArmada\Cashier\Support\BillingOwnerScope;
 use AIArmada\Cashier\Support\CartIntegrationRegistrar;
 use AIArmada\Cashier\Support\GatewayDetector;
@@ -35,6 +36,7 @@ final class CashierServiceProvider extends PackageServiceProvider
         $package
             ->name('cashier')
             ->hasConfigFile()
+            ->hasTranslations()
             ->hasCommands([
                 WebhookReplayCommand::class,
             ]);
@@ -55,6 +57,7 @@ final class CashierServiceProvider extends PackageServiceProvider
         // Register gateway detector and owner-scoped query
         $this->app->singleton(GatewayDetector::class);
         $this->app->singleton(OwnerScopedQuery::class);
+        $this->app->scoped(BillingAnalyticsQuery::class);
 
         // Register cart integration
         $this->app->singleton(CartIntegrationRegistrar::class);

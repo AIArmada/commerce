@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use AIArmada\Cashier\CashierServiceProvider;
+use AIArmada\Cashier\Queries\BillingAnalyticsQuery;
 use AIArmada\Cashier\Support\BillingCurrency;
+use AIArmada\Cashier\Support\UnifiedSubscription;
 use AIArmada\CashierChip\Billing\Cashier as CashierChip;
 use AIArmada\CashierChip\CashierChipServiceProvider;
 use AIArmada\CashierChip\Enums\SubscriptionStatus as ChipSubscriptionStatus;
@@ -128,4 +130,72 @@ it('buckets six months of revenue in a single scan per gateway', function (): vo
 it('converts zero-decimal currencies without assuming cents', function (): void {
     expect(BillingCurrency::convert(1500, 'JPY', 'USD', ['JPY' => 150, 'USD' => 1]))->toBe(1000)
         ->and(BillingCurrency::major(1500, 'JPY'))->toBe(1500.0);
+});
+
+it('counts active subscribers without hydrating subscription items', function (): void {
+    createChipSubscriptionWithAmount(['chip_status' => ChipSubscriptionStatus::Active], 1000);
+    createChipSubscriptionWithAmount([
+        'chip_status' => ChipSubscriptionStatus::Active,
+        'trial_ends_at' => now()->addDays(5),
+    ], 1000);
+    createChipSubscriptionWithAmount([
+        'chip_status' => ChipSubscriptionStatus::Canceled,
+        'ends_at' => now()->addDays(5),
+    ], 1000);
+    createChipSubscriptionWithAmount(['chip_status' => ChipSubscriptionStatus::PastDue], 1000);
+    createChipSubscriptionWithAmount([
+        'chip_status' => ChipSubscriptionStatus::Active,
+        'ends_at' => now()->subDay(),
+    ], 1000);
+
+    $query = app(BillingAnalyticsQuery::class);
+
+    DB::enableQueryLog();
+    $counts = $query->activeCount();
+    $queries = DB::getQueryLog();
+    DB::disableQueryLog();
+
+    expect($counts['count'])->toBe($query->activeSummary()['count'])
+        ->and($counts['count'])->toBe(3)
+        ->and(collect($queries)->contains(fn (array $query): bool => str_contains($query['query'], 'cashier_chip_subscription_items')))->toBeFalse();
+});
+
+it('reuses the active summary for the same request and owner', function (): void {
+    createChipSubscriptionWithAmount(['chip_status' => ChipSubscriptionStatus::Active], 1000);
+
+    $query = app(BillingAnalyticsQuery::class);
+
+    $query->activeSummary();
+
+    DB::enableQueryLog();
+    $second = $query->activeSummary();
+    $queries = DB::getQueryLog();
+    DB::disableQueryLog();
+
+    expect($second['count'])->toBe(1)
+        ->and($queries)->toBe([]);
+});
+
+it('normalizes currency codes and rates before aggregating', function (): void {
+    expect(BillingCurrency::total(['usd' => 10000], 'myr', true, ['usd' => 1.0, 'myr' => 4.7]))->toBe(47000)
+        ->and(BillingCurrency::total(['USD' => 10000, 'usd' => 5000], 'MYR', true, ['USD' => 1.0, 'MYR' => 4.7]))->toBe(70500);
+});
+
+it('uses the configured chip currency instead of a hardcoded default', function (): void {
+    config()->set('cashier.gateways.chip.currency', 'usd');
+
+    $subscription = new ChipSubscription([
+        'id' => (string) Str::uuid(),
+        'billable_type' => ChipBillableUser::class,
+        'billable_id' => '1',
+        'type' => 'default',
+        'chip_id' => 'sub_currency',
+        'chip_status' => ChipSubscriptionStatus::Active,
+        'chip_price' => 'price_basic_monthly',
+        'quantity' => 1,
+        'billing_interval' => 'month',
+        'billing_interval_count' => 1,
+    ]);
+
+    expect(UnifiedSubscription::fromChip($subscription)->currency)->toBe('USD');
 });

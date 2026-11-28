@@ -27,6 +27,7 @@ use AIArmada\Cashier\Support\PaymentOperationLimiter;
 use AIArmada\Cashier\Support\VerifiedWebhookHandler;
 use AIArmada\Cashier\Support\WebhookHeaders;
 use AIArmada\CashierChip\Billing\Cashier as CashierChip;
+use AIArmada\CashierChip\Features\Subscriptions\Models\Subscription as ChipSubscriptionModel;
 use AIArmada\CashierChip\Invoice\Invoice;
 use AIArmada\CashierChip\Payment\Payment;
 use AIArmada\Chip\Actions\DispatchChipWebhookAction;
@@ -38,7 +39,6 @@ use AIArmada\Chip\Services\ChipCollectService;
 use AIArmada\Chip\Services\WebhookService;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
@@ -62,6 +62,15 @@ class ChipGateway extends AbstractGateway
     public function name(): string
     {
         return 'chip';
+    }
+
+    public function toSubscriptionContract(mixed $subscription): SubscriptionContract
+    {
+        if (! $subscription instanceof ChipSubscriptionModel) {
+            throw new InvalidArgumentException('CHIP subscriptions must wrap the configured cashier-chip subscription model.');
+        }
+
+        return new ChipSubscription($subscription);
     }
 
     /**
@@ -375,16 +384,16 @@ class ChipGateway extends AbstractGateway
         ActionGuard::assertBillableInScope($billable);
 
         $limit = min(201, max(1, $limit ?? self::DEFAULT_LIST_LIMIT));
-        $subscriptionsRelation = $this->callBillableMethod($billable, 'subscriptions');
+        $subscriptionsRelation = $this->nativeSubscriptionsRelation($billable, CashierChip::$subscriptionModel);
 
-        if ($subscriptionsRelation instanceof Relation) {
-            $subscriptionsRelation = $subscriptionsRelation
-                ->with('items')
-                ->limit($limit);
+        if ($subscriptionsRelation === null) {
+            return collect();
         }
 
-        $subscriptions = $subscriptionsRelation->get()
-            ->take($limit)
+        $subscriptions = $subscriptionsRelation
+            ->with('items')
+            ->limit($limit)
+            ->get()
             ->map(fn ($subscription) => new ChipSubscription($subscription))
             ->values();
 
@@ -402,6 +411,11 @@ class ChipGateway extends AbstractGateway
     public function invoices(BillableContract $billable, bool | array $parameters = false): Collection
     {
         ActionGuard::assertBillableInScope($billable);
+
+        if (! $this->nativeReadSupported($billable, 'invoices')) {
+            return collect();
+        }
+
         $limit = min(201, max(1, (int) (is_array($parameters) ? ($parameters['limit'] ?? self::DEFAULT_LIST_LIMIT) : self::DEFAULT_LIST_LIMIT)));
         $rawInvoices = $this->callBillableMethod($billable, 'invoices', [$limit]);
 
@@ -429,6 +443,10 @@ class ChipGateway extends AbstractGateway
     {
         ActionGuard::assertBillableInScope($billable);
 
+        if (! $this->nativeReadSupported($billable, 'payment_methods')) {
+            return collect();
+        }
+
         $rawPaymentMethods = $this->callBillableMethod($billable, 'paymentMethods');
 
         if (! is_iterable($rawPaymentMethods)) {
@@ -451,13 +469,19 @@ class ChipGateway extends AbstractGateway
     {
         ActionGuard::assertBillableInScope($billable);
 
+        if (mb_trim($paymentMethodId) === '' || ! $this->nativeReadSupported($billable, 'payment_methods', 'findPaymentMethod')) {
+            return null;
+        }
+
         $paymentMethod = $this->callBillableMethod($billable, 'findPaymentMethod', [$paymentMethodId]);
 
         if (! $paymentMethod) {
             return null;
         }
 
-        return new ChipPaymentMethod($paymentMethod, $billable);
+        $method = new ChipPaymentMethod($paymentMethod, $billable);
+
+        return $method->id() === $paymentMethodId ? $method : null;
     }
 
     /**
@@ -466,6 +490,10 @@ class ChipGateway extends AbstractGateway
     public function defaultPaymentMethod(BillableContract $billable): ?PaymentMethodContract
     {
         ActionGuard::assertBillableInScope($billable);
+
+        if (! $this->nativeReadSupported($billable, 'payment_methods', 'defaultPaymentMethod')) {
+            return null;
+        }
 
         $paymentMethod = $this->callBillableMethod($billable, 'defaultPaymentMethod');
 

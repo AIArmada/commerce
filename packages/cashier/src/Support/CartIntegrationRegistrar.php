@@ -98,7 +98,7 @@ final class CartIntegrationRegistrar
      */
     private function handlePaymentSuccess(PaymentSucceeded $event): void
     {
-        $cartId = $this->extractCartIdFromPayment($event);
+        $cartId = CartPaymentMetadata::extractCartId($event);
 
         if (! $cartId) {
             return;
@@ -108,16 +108,18 @@ final class CartIntegrationRegistrar
             /** @var CartManagerInterface $cartManager */
             $cartManager = $this->app->make('cart');
 
-            // Retrieve cart without mutating global cart manager state
             $cart = $cartManager->getById($cartId);
+            $persistedCartId = $cart?->getId();
 
-            if ($cart === null || ! $cart->exists()) {
+            if ($cart === null || ! $cart->exists() || $persistedCartId === null || mb_trim($persistedCartId) === '') {
                 return;
             }
 
-            // Commit inventory allocations if inventory package is present
             if ($this->app->bound(InventoryAllocationService::class)) {
-                $this->app->make(InventoryAllocationService::class)->commit($cartId, $this->extractOrderIdFromPayment($event));
+                $this->app->make(InventoryAllocationService::class)->commit(
+                    mb_trim($persistedCartId),
+                    CartPaymentMetadata::extractOrderId($event),
+                );
             }
 
             // Record affiliate conversion if affiliates package is present
@@ -137,7 +139,7 @@ final class CartIntegrationRegistrar
      */
     private function handlePaymentFailure(PaymentFailed $event): void
     {
-        $cartId = $this->extractCartIdFromPayment($event);
+        $cartId = CartPaymentMetadata::extractCartId($event);
 
         if (! $cartId) {
             return;
@@ -146,32 +148,6 @@ final class CartIntegrationRegistrar
         if (config('checkout.integrations.inventory.release_on_failure', true)) {
             $this->releaseInventoryAllocations($cartId);
         }
-    }
-
-    /**
-     * Extract cart ID from payment event metadata.
-     */
-    private function extractCartIdFromPayment(object $event): ?string
-    {
-        $metadataKey = config('cashier.cart.metadata_key', 'cart_id');
-
-        if (method_exists($event, 'metadata')) {
-            $metadata = $event->metadata();
-
-            $id = $metadata[$metadataKey] ?? null;
-
-            return is_string($id) && $id !== '' ? $id : null;
-        }
-
-        if (property_exists($event, 'payment') && method_exists($event->payment, 'metadata')) {
-            $metadata = $event->payment->metadata();
-
-            $id = $metadata[$metadataKey] ?? null;
-
-            return is_string($id) && $id !== '' ? $id : null;
-        }
-
-        return null;
     }
 
     private function releaseInventoryAllocations(string $cartId): void
@@ -200,7 +176,7 @@ final class CartIntegrationRegistrar
 
         /** @var Cart $cart */
         $recordAffiliateConversion->record($cart, [
-            'external_reference' => $this->extractOrderIdFromPayment($event),
+            'external_reference' => CartPaymentMetadata::extractOrderId($event),
             'total' => $amount,
             'commission_currency' => $currency,
             'metadata' => [
@@ -209,21 +185,5 @@ final class CartIntegrationRegistrar
                 'cart_id' => $cart->getId(),
             ],
         ]);
-    }
-
-    /**
-     * Extract order ID from payment.
-     */
-    private function extractOrderIdFromPayment(object $event): ?string
-    {
-        $metadataKey = config('cashier.cart.order_id_key', 'order_id');
-
-        if (method_exists($event, 'metadata')) {
-            $metadata = $event->metadata();
-
-            return $metadata[$metadataKey] ?? $event->payment->id();
-        }
-
-        return $event->payment->id();
     }
 }

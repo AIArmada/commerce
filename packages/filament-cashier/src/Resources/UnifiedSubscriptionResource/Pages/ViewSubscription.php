@@ -6,7 +6,7 @@ namespace AIArmada\FilamentCashier\Resources\UnifiedSubscriptionResource\Pages;
 
 use AIArmada\Cashier\Actions\ChangeCustomerSubscription;
 use AIArmada\Cashier\Policies\SubscriptionPolicy;
-use AIArmada\Cashier\Queries\FindCustomerSubscription;
+use AIArmada\Cashier\Queries\FindOwnerSubscription;
 use AIArmada\Cashier\Support\UnifiedSubscription;
 use AIArmada\FilamentCashier\Resources\UnifiedSubscriptionResource;
 use Filament\Actions;
@@ -35,7 +35,7 @@ final class ViewSubscription extends ViewRecord
         }
 
         [$gateway, $id] = $parts;
-        $this->subscription = app(FindCustomerSubscription::class)->handle($user, $gateway, $id);
+        $this->subscription = app(FindOwnerSubscription::class)->handle($gateway, $id);
 
         if ($this->subscription === null) {
             abort(404);
@@ -175,11 +175,20 @@ final class ViewSubscription extends ViewRecord
                 ->action(function (): void {
                     $user = auth()->user();
 
-                    if ($this->subscription === null || ! $user instanceof Model || ! app(SubscriptionPolicy::class)->cancel($user, $this->subscription->original)) {
+                    if ($this->subscription === null || ! $user instanceof Model) {
                         throw new AuthorizationException('Not authorized to cancel this subscription.');
                     }
 
-                    app(ChangeCustomerSubscription::class)->cancel($user, $this->subscription->gateway, $this->subscription->id);
+                    $subscription = app(FindOwnerSubscription::class)->handle(
+                        $this->subscription->gateway,
+                        $this->subscription->id,
+                    );
+
+                    if ($subscription === null || ! app(SubscriptionPolicy::class)->cancel($user, $subscription->original)) {
+                        throw new AuthorizationException('Not authorized to cancel this subscription.');
+                    }
+
+                    app(ChangeCustomerSubscription::class)->cancelForOwner($user, $subscription->gateway, $subscription->id);
                 }),
 
             Actions\Action::make('resume')
@@ -190,11 +199,20 @@ final class ViewSubscription extends ViewRecord
                 ->action(function (): void {
                     $user = auth()->user();
 
-                    if ($this->subscription === null || ! $user instanceof Model || ! app(SubscriptionPolicy::class)->resume($user, $this->subscription->original)) {
+                    if ($this->subscription === null || ! $user instanceof Model) {
                         throw new AuthorizationException('Not authorized to resume this subscription.');
                     }
 
-                    app(ChangeCustomerSubscription::class)->resume($user, $this->subscription->gateway, $this->subscription->id);
+                    $subscription = app(FindOwnerSubscription::class)->handle(
+                        $this->subscription->gateway,
+                        $this->subscription->id,
+                    );
+
+                    if ($subscription === null || ! app(SubscriptionPolicy::class)->resume($user, $subscription->original)) {
+                        throw new AuthorizationException('Not authorized to resume this subscription.');
+                    }
+
+                    app(ChangeCustomerSubscription::class)->resumeForOwner($user, $subscription->gateway, $subscription->id);
                 }),
 
             Actions\Action::make('view_external')

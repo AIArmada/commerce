@@ -6,6 +6,7 @@ namespace AIArmada\Cashier\Drivers\Stripe;
 
 use AIArmada\Cashier\Contracts\BillableContract;
 use AIArmada\Cashier\Contracts\PaymentMethodContract;
+use AIArmada\Cashier\Support\ActionGuard;
 use Exception;
 use InvalidArgumentException;
 use Laravel\Cashier\PaymentMethod;
@@ -126,6 +127,12 @@ class StripePaymentMethod implements PaymentMethodContract
      */
     public function delete(): void
     {
+        if ($this->billable === null) {
+            throw new InvalidArgumentException('Cannot delete a payment method without a billable owner.');
+        }
+
+        ActionGuard::assertBillableInScope($this->billable);
+
         $this->paymentMethod->delete();
     }
 
@@ -135,7 +142,9 @@ class StripePaymentMethod implements PaymentMethodContract
             throw new InvalidArgumentException('Payment method owner cannot update the default payment method.');
         }
 
-        $this->billable->updateDefaultPaymentMethod($this->id());
+        ActionGuard::assertBillableInScope($this->billable);
+
+        $this->billable->updateDefaultPaymentMethod($this->paymentMethod->asStripePaymentMethod());
     }
 
     /**

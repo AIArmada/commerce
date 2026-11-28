@@ -16,13 +16,20 @@ use AIArmada\Cashier\Contracts\SubscriptionBuilderContract;
 use AIArmada\Cashier\Contracts\SubscriptionContract;
 use AIArmada\Cashier\Support\ActionGuard;
 use AIArmada\Cashier\Support\BillingOwnerScope;
+use AIArmada\CashierChip\Concerns\ManagesInvoices as ChipManagesInvoices;
+use AIArmada\CashierChip\Concerns\ManagesPaymentMethods as ChipManagesPaymentMethods;
+use AIArmada\CashierChip\Concerns\ManagesSubscriptions as ChipManagesSubscriptions;
 use AIArmada\CommerceSupport\Data\OwnerScopeConfig;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Akaunting\Money\Currency;
 use Akaunting\Money\Money;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Collection;
+use Laravel\Cashier\Concerns\ManagesInvoices as StripeManagesInvoices;
+use Laravel\Cashier\Concerns\ManagesPaymentMethods as StripeManagesPaymentMethods;
+use Laravel\Cashier\Concerns\ManagesSubscriptions as StripeManagesSubscriptions;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\HeaderBag;
 
@@ -38,6 +45,26 @@ abstract class AbstractGateway implements GatewayContract
      * Default cap for unbounded gateway listings.
      */
     public const DEFAULT_LIST_LIMIT = 100;
+
+    /**
+     * Native billable traits that prove a provider owns a readable capability.
+     *
+     * @var array<string, array<string, class-string>>
+     */
+    private const NATIVE_READ_TRAITS = [
+        'subscriptions' => [
+            'stripe' => StripeManagesSubscriptions::class,
+            'chip' => ChipManagesSubscriptions::class,
+        ],
+        'invoices' => [
+            'stripe' => StripeManagesInvoices::class,
+            'chip' => ChipManagesInvoices::class,
+        ],
+        'payment_methods' => [
+            'stripe' => StripeManagesPaymentMethods::class,
+            'chip' => ChipManagesPaymentMethods::class,
+        ],
+    ];
 
     /**
      * The gateway configuration.
@@ -325,19 +352,90 @@ abstract class AbstractGateway implements GatewayContract
     {
         ActionGuard::assertBillableInScope($billable);
 
-        $invoice = $this->retrieveInvoice($invoiceId);
+        $customerId = $billable->gatewayId($this->name());
 
-        if ($invoice === null) {
+        if ($customerId === null || mb_trim($customerId) === '') {
             return null;
         }
 
-        $customerId = $billable->gatewayId($this->name());
+        $invoice = $this->retrieveInvoice($invoiceId);
 
-        if ($customerId === null || $customerId === '' || $invoice->customerId() !== $customerId) {
+        if ($invoice === null || $invoice->customerId() !== $customerId) {
             return null;
         }
 
         return $invoice;
+    }
+
+    /**
+     * Determine whether the billable exposes this gateway's native read hook.
+     *
+     * A model that only uses the other provider's native trait must never be
+     * sent through a same-named hook: `invoices()` on a CHIP billable expects
+     * an integer limit, while Stripe expects booleans and parameter arrays.
+     */
+    protected function nativeReadSupported(BillableContract $billable, string $capability, ?string $method = null): bool
+    {
+        $traits = self::NATIVE_READ_TRAITS[$capability] ?? null;
+
+        if ($traits === null) {
+            return true;
+        }
+
+        $own = $traits[$this->name()] ?? null;
+        $other = collect($traits)
+            ->except($this->name())
+            ->first();
+
+        $used = class_uses_recursive($billable);
+
+        if ($own !== null && in_array($own, $used, true)) {
+            return true;
+        }
+
+        if (is_string($other) && in_array($other, $used, true)) {
+            return false;
+        }
+
+        return method_exists($billable, $method ?? $this->nativeHookMethod($capability));
+    }
+
+    /**
+     * Resolve a native subscription relation only when it returns this
+     * gateway's subscription model.
+     *
+     * @param  class-string<Model>  $expectedModel
+     * @return Relation<Model, Model, mixed>|null
+     */
+    protected function nativeSubscriptionsRelation(BillableContract $billable, string $expectedModel): ?Relation
+    {
+        if (! $this->nativeReadSupported($billable, 'subscriptions') || ! method_exists($billable, 'subscriptions')) {
+            return null;
+        }
+
+        $relation = $billable->subscriptions();
+
+        if (! $relation instanceof Relation) {
+            return null;
+        }
+
+        $related = $relation->getRelated();
+
+        if (! $related instanceof $expectedModel) {
+            return null;
+        }
+
+        return $relation;
+    }
+
+    private function nativeHookMethod(string $capability): string
+    {
+        return match ($capability) {
+            'subscriptions' => 'subscriptions',
+            'invoices' => 'invoices',
+            'payment_methods' => 'paymentMethods',
+            default => $capability,
+        };
     }
 
     /**

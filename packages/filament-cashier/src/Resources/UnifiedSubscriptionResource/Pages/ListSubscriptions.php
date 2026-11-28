@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCashier\Resources\UnifiedSubscriptionResource\Pages;
 
+use AIArmada\Cashier\Queries\OwnerSubscriptionsQuery;
 use AIArmada\Cashier\Support\GatewayDetector;
-use AIArmada\Cashier\Support\OwnerScopedQuery;
 use AIArmada\Cashier\Support\SubscriptionStatus;
 use AIArmada\Cashier\Support\UnifiedSubscription;
-use AIArmada\CashierChip\Billing\Cashier as CashierChip;
 use AIArmada\FilamentCashier\Resources\UnifiedSubscriptionResource;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
@@ -18,8 +17,6 @@ use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
-use Laravel\Cashier\Subscription;
-use Throwable;
 
 final class ListSubscriptions extends ListRecords
 {
@@ -129,10 +126,6 @@ final class ListSubscriptions extends ListRecords
     /**
      * Get all subscriptions across all gateways in the current owner scope.
      *
-     * Owner-wide: queries the gateway subscription models directly instead of
-     * fanning out per-billable gateway calls as the authenticated user, so
-     * admins see every billable's subscriptions in scope.
-     *
      * @return Collection<int, UnifiedSubscription>
      */
     protected function getAllSubscriptions(): Collection
@@ -141,42 +134,7 @@ final class ListSubscriptions extends ListRecords
             return $this->allSubscriptions;
         }
 
-        $subscriptions = collect();
-        $detector = app(GatewayDetector::class);
-
-        if ($detector->isAvailable('stripe') && class_exists(Subscription::class)) {
-            try {
-                $models = OwnerScopedQuery::apply(Subscription::query())
-                    ->with('items')
-                    ->limit(100)
-                    ->get();
-            } catch (Throwable) {
-                $models = collect();
-            }
-
-            foreach ($models as $model) {
-                $subscriptions->push(UnifiedSubscription::fromStripe($model));
-            }
-        }
-
-        if ($detector->isAvailable('chip')) {
-            $subscriptionModel = CashierChip::$subscriptionModel;
-
-            try {
-                $models = OwnerScopedQuery::apply($subscriptionModel::query())
-                    ->with('items')
-                    ->limit(100)
-                    ->get();
-            } catch (Throwable) {
-                $models = collect();
-            }
-
-            foreach ($models as $model) {
-                $subscriptions->push(UnifiedSubscription::fromChip($model));
-            }
-        }
-
-        $this->allSubscriptions = $subscriptions->sortByDesc(fn (UnifiedSubscription $subscription): int => $subscription->createdAt->getTimestamp())->values();
+        $this->allSubscriptions = app(OwnerSubscriptionsQuery::class)->all(100);
 
         return $this->allSubscriptions;
     }

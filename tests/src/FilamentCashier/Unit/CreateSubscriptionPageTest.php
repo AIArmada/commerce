@@ -128,7 +128,7 @@ it('builds customer options, plans, payment methods, and can create a subscripti
     $method = Mockery::mock(PaymentMethodContract::class);
     $method->shouldReceive('gateway')->andReturn('chip');
     $method->shouldReceive('id')->andReturn('chip_pm_1');
-    $gateway->shouldReceive('paymentMethods')->once()->with(Mockery::type(ChipBillableUser::class))->andReturn(collect([$method]));
+    $gateway->shouldReceive('findPaymentMethod')->once()->with(Mockery::type(ChipBillableUser::class), 'chip_pm_1')->andReturn($method);
 
     $gateway
         ->shouldReceive('newSubscription')
@@ -193,7 +193,7 @@ it('rejects creating a subscription with an inaccessible payment method id', fun
     Cashier::shouldReceive('supportedGateways')->andReturn(['chip']);
     Cashier::shouldReceive('gateway')->with('chip')->once()->andReturn($gateway);
 
-    $gateway->shouldReceive('paymentMethods')->once()->with(Mockery::type(ChipBillableUser::class))->andReturn(collect());
+    $gateway->shouldReceive('findPaymentMethod')->once()->with(Mockery::type(ChipBillableUser::class), 'chip_pm_not_owned')->andReturnNull();
     $gateway->shouldNotReceive('newSubscription');
 
     $builder->shouldNotReceive('create');

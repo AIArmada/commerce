@@ -46,15 +46,22 @@ enum SubscriptionStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::Active => __('filament-cashier::subscriptions.status.active'),
-            self::OnTrial => __('filament-cashier::subscriptions.status.on_trial'),
-            self::PastDue => __('filament-cashier::subscriptions.status.past_due'),
-            self::Canceled => __('filament-cashier::subscriptions.status.canceled'),
-            self::OnGracePeriod => __('filament-cashier::subscriptions.status.grace_period'),
-            self::Paused => __('filament-cashier::subscriptions.status.paused'),
-            self::Incomplete => __('filament-cashier::subscriptions.status.incomplete'),
-            self::Expired => __('filament-cashier::subscriptions.status.expired'),
+            self::Active => self::translated('active', 'Active'),
+            self::OnTrial => self::translated('on_trial', 'On Trial'),
+            self::PastDue => self::translated('past_due', 'Past Due'),
+            self::Canceled => self::translated('canceled', 'Canceled'),
+            self::OnGracePeriod => self::translated('grace_period', 'Grace Period'),
+            self::Paused => self::translated('paused', 'Paused'),
+            self::Incomplete => self::translated('incomplete', 'Incomplete'),
+            self::Expired => self::translated('expired', 'Expired'),
         };
+    }
+
+    private static function translated(string $key, string $fallback): string
+    {
+        $translation = __('cashier::subscriptions.status.' . $key);
+
+        return $translation === 'cashier::subscriptions.status.' . $key ? $fallback : $translation;
     }
 
     public function isCancelable(): bool

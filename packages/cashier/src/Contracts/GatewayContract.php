@@ -193,6 +193,11 @@ interface GatewayContract
     public function customerPortalUrl(BillableContract $billable, string $returnUrl, array $options = []): string;
 
     /**
+     * Wrap a native subscription model or SDK object in the gateway contract.
+     */
+    public function toSubscriptionContract(mixed $subscription): SubscriptionContract;
+
+    /**
      * Get the underlying gateway client/service.
      */
     public function client(): mixed;

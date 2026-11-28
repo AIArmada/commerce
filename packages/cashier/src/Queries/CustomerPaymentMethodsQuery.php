@@ -16,6 +16,31 @@ use Throwable;
 
 final class CustomerPaymentMethodsQuery
 {
+    public function find(Model $user, string $gateway, string $methodId): ?PaymentMethodContract
+    {
+        $methodId = mb_trim($methodId);
+
+        if ($methodId === '' || ! $user instanceof BillableContract || ! $user->exists || ! app(GatewayDetector::class)->isAvailable($gateway)) {
+            return null;
+        }
+
+        ActionGuard::assertBillableInScope($user);
+
+        try {
+            $method = Cashier::gateway($gateway)->findPaymentMethod($user, $methodId);
+        } catch (Throwable $e) {
+            Log::debug('Failed to resolve customer payment method.', ['gateway' => $gateway, 'exception' => $e::class]);
+
+            return null;
+        }
+
+        if ($method === null || $method->gateway() !== $gateway || $method->id() !== $methodId) {
+            return null;
+        }
+
+        return $method;
+    }
+
     /** @return Collection<int, PaymentMethodContract> */
     public function records(Model $user, string $gateway): Collection
     {

@@ -159,7 +159,7 @@ final class BillingOwnerScope
     public static function billableMatchesOwner(Model $billable, ?Model $owner): bool
     {
         if ($owner === null) {
-            return method_exists($billable, 'hasOwner') && ! $billable->hasOwner();
+            return self::hasExplicitGlobalOwnerTuple($billable);
         }
 
         if (method_exists($billable, 'belongsToOwner') && $billable->belongsToOwner($owner)) {
@@ -207,5 +207,19 @@ final class BillingOwnerScope
     {
         return $billable instanceof $owner
             && (string) $billable->getKey() === (string) $owner->getKey();
+    }
+
+    private static function hasExplicitGlobalOwnerTuple(Model $billable): bool
+    {
+        $config = self::modelOwnerConfig($billable::class);
+
+        if ($config === null) {
+            return false;
+        }
+
+        $attributes = $billable->getAttributes();
+
+        return ($attributes[$config->ownerTypeColumn] ?? null) === null
+            && ($attributes[$config->ownerIdColumn] ?? null) === null;
     }
 }

@@ -34,3 +34,18 @@ it('returns an invoice only for the requested gateway customer', function (strin
     'Stripe' => [StripeGateway::class, 'stripe'],
     'CHIP' => [ChipGateway::class, 'chip'],
 ]);
+
+it('checks the billable customer binding before any gateway invoice lookup', function (string $driver, string $name): void {
+    config()->set('commerce-support.owner.enabled', false);
+
+    $gateway = Mockery::mock($driver)->makePartial();
+    $gateway->shouldNotReceive('retrieveInvoice');
+
+    $unlinked = Mockery::mock(BillableContract::class);
+    $unlinked->shouldReceive('gatewayId')->with($name)->andReturn(null);
+
+    expect($gateway->findInvoice($unlinked, 'invoice-a'))->toBeNull();
+})->with([
+    'Stripe' => [StripeGateway::class, 'stripe'],
+    'CHIP' => [ChipGateway::class, 'chip'],
+]);

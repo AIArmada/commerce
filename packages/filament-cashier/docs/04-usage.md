@@ -63,11 +63,23 @@ The unified invoices resource is list-first: it aggregates invoice records acros
 
 ### Scoping Notes
 
-- The admin subscription list queries the gateway subscription models
-  directly through `OwnerScopedQuery`, so staff see every billable's
-  subscriptions in the current owner scope. The invoice list is per-billable:
-  it loads invoices through the signed-in staff member's own gateway clients.
-- The customer portal shows the signed-in customer's records only.
+- The admin subscription list and detail lookup use the core
+  `OwnerSubscriptionsQuery` and `FindOwnerSubscription` queries, so staff see
+  every billable's subscriptions in the current owner scope. Detail, cancel,
+  resume, and bulk cancel all re-resolve by owner scope before invoking the
+  policy and the mutation.
+- Admin actions still require `SubscriptionPolicy` authorization. The default
+  policy only permits a user to manage their own subscriptions; bind a
+  privileged policy in the host application when staff must manage other
+  billables. A permissive policy never crosses owner scope, and tenant context
+  alone is not treated as an admin role.
+- Bulk cancel validates the complete selection in grouped gateway queries
+  before writing any subscription.
+- The invoice list is per-billable: it loads invoices through the signed-in
+  staff member's own gateway clients. Invoice accessibility checks live on the
+  core `UnifiedInvoice`.
+- The customer portal shows the signed-in customer's records only and keeps
+  its self-service actions bound to that billable.
 - Gateway health probes are cached per owner for 60 seconds. Probe failures
   surface a generic message; details go to the log.
 
@@ -84,6 +96,16 @@ Shows combined Monthly Recurring Revenue across all gateways.
     'display_converted' => true, // Enable to convert MYR → USD
 ],
 ```
+
+### Total Subscribers Widget
+
+Counts active, trial, and grace-period subscriptions through the core
+`BillingAnalyticsQuery::activeCount()` query. The count selects only lifecycle
+columns and does not hydrate subscription item models.
+
+Dashboard widgets that need MRR share one request-scoped, owner-keyed active
+summary so a single page render does not repeat the same subscription scans.
+The cache is discarded between requests and never shared across owners.
 
 ### Gateway Breakdown Widget
 

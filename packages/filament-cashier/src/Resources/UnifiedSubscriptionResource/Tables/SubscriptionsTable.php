@@ -6,7 +6,7 @@ namespace AIArmada\FilamentCashier\Resources\UnifiedSubscriptionResource\Tables;
 
 use AIArmada\Cashier\Actions\ChangeCustomerSubscription;
 use AIArmada\Cashier\Policies\SubscriptionPolicy;
-use AIArmada\Cashier\Queries\FindCustomerSubscription;
+use AIArmada\Cashier\Queries\FindOwnerSubscription;
 use AIArmada\Cashier\Support\GatewayDetector;
 use AIArmada\Cashier\Support\SubscriptionStatus;
 use AIArmada\Cashier\Support\UnifiedSubscription;
@@ -113,11 +113,17 @@ class SubscriptionsTable
                     ->action(function (UnifiedSubscription $record): void {
                         $user = auth()->user();
 
-                        if (! $user instanceof Model || ! app(SubscriptionPolicy::class)->cancel($user, $record->original)) {
+                        if (! $user instanceof Model) {
                             throw new AuthorizationException('Not authorized to cancel this subscription.');
                         }
 
-                        app(ChangeCustomerSubscription::class)->cancel($user, $record->gateway, $record->id);
+                        $subscription = app(FindOwnerSubscription::class)->handle($record->gateway, $record->id);
+
+                        if ($subscription === null || ! app(SubscriptionPolicy::class)->cancel($user, $subscription->original)) {
+                            throw new AuthorizationException('Not authorized to cancel this subscription.');
+                        }
+
+                        app(ChangeCustomerSubscription::class)->cancelForOwner($user, $subscription->gateway, $subscription->id);
                     })
                     ->successNotificationTitle(__('filament-cashier::subscriptions.actions.cancel_success')),
 
@@ -130,11 +136,17 @@ class SubscriptionsTable
                     ->action(function (UnifiedSubscription $record): void {
                         $user = auth()->user();
 
-                        if (! $user instanceof Model || ! app(SubscriptionPolicy::class)->resume($user, $record->original)) {
+                        if (! $user instanceof Model) {
                             throw new AuthorizationException('Not authorized to resume this subscription.');
                         }
 
-                        app(ChangeCustomerSubscription::class)->resume($user, $record->gateway, $record->id);
+                        $subscription = app(FindOwnerSubscription::class)->handle($record->gateway, $record->id);
+
+                        if ($subscription === null || ! app(SubscriptionPolicy::class)->resume($user, $subscription->original)) {
+                            throw new AuthorizationException('Not authorized to resume this subscription.');
+                        }
+
+                        app(ChangeCustomerSubscription::class)->resumeForOwner($user, $subscription->gateway, $subscription->id);
                     })
                     ->successNotificationTitle(__('filament-cashier::subscriptions.actions.resume_success')),
 
@@ -160,22 +172,15 @@ class SubscriptionsTable
                                 throw new AuthorizationException('Not authorized to cancel subscriptions.');
                             }
 
-                            $query = app(FindCustomerSubscription::class);
-                            $policy = app(SubscriptionPolicy::class);
+                            $references = $records
+                                ->map(fn (UnifiedSubscription $record): array => [
+                                    'gateway' => $record->gateway,
+                                    'id' => $record->id,
+                                ])
+                                ->values()
+                                ->all();
 
-                            foreach ($records as $record) {
-                                $subscription = $query->handle($user, $record->gateway, $record->id);
-
-                                if ($subscription === null || ! $policy->cancel($user, $subscription->original) || ! $subscription->status->isCancelable()) {
-                                    throw new AuthorizationException('Not authorized to cancel this subscription.');
-                                }
-                            }
-
-                            $action = app(ChangeCustomerSubscription::class);
-
-                            foreach ($records as $record) {
-                                $action->cancel($user, $record->gateway, $record->id);
-                            }
+                            app(ChangeCustomerSubscription::class)->cancelManyForOwner($user, $references);
                         }),
                 ]),
             ])

@@ -65,8 +65,9 @@ final class ViewInvoices extends Page
         }
 
         $limit = min(max(1, $this->limit), self::MAX_LIMIT);
-        $invoices = app(CustomerInvoicesQuery::class)->getForUser($user, $limit + 1);
-        $this->hasMoreInvoices = $limit < self::MAX_LIMIT && $invoices->count() > $limit;
+        $lookahead = $limit < self::MAX_LIMIT ? 1 : 0;
+        $invoices = app(CustomerInvoicesQuery::class)->getForUser($user, $limit + $lookahead);
+        $this->hasMoreInvoices = $lookahead === 1 && $invoices->count() > $limit;
 
         return $invoices->take($limit)->values();
     }

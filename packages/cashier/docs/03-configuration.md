@@ -45,6 +45,16 @@ for reads and throws for writes; `OwnerContext::withOwner(null, ...)` selects gl
 records. When both sources are disabled, Cashier keeps single-tenant reads and writes
 functional without owner filtering.
 
+## Subscription plans and pricing
+
+The subscription creation form lists only explicitly configured plans from
+`cashier.gateways.<gateway>.plans`. Plan labels are configuration, not a remote price catalog;
+Cashier does not call Stripe or CHIP to discover prices for the form. Stripe's vendor schema
+stores the bounded `stripe_price` identifier (and subscription item amounts on the vendor item
+table), so a full price object is never stored locally. Eager-load subscription items when you
+need amounts; a missing item relation is reported as zero rather than triggering a remote
+lookup per subscription.
+
 ## Billing limits
 
 | Key | Purpose |
@@ -63,7 +73,7 @@ resolve them:
 | Key | Purpose |
 | --- | --- |
 | `gateways.stripe.driver` | Gateway driver name for Stripe |
-| `gateways.stripe.secret` | Stripe secret key |
+| `gateways.stripe.secret` | Gateway metadata secret; the Stripe SDK reads `cashier.secret` |
 | `gateways.stripe.webhook_secret` | Stripe webhook signing secret |
 | `gateways.stripe.currency` | Stripe-specific currency override |
 | `gateways.stripe.currency_locale` | Stripe-specific locale override |
@@ -75,6 +85,10 @@ resolve them:
 `aiarmada/cashier` does not replace the concrete gateway packages. Stripe still relies on
 `laravel/cashier`, and CHIP still relies on `aiarmada/chip` or `aiarmada/cashier-chip` for the
 rest of their gateway-specific configuration.
+
+The Stripe client and the gateway health probe both use `cashier.secret`, falling back to
+`services.stripe.secret`. Keep `gateways.stripe.secret` aligned with that value when publishing
+the config so a probe cannot report a different credential than the client uses.
 
 ## Customer portal
 
@@ -113,6 +127,13 @@ Inventory reservation behavior is owned by `aiarmada/checkout` and is configured
 `checkout.integrations.inventory` (`enabled`, `reservation_ttl`, `validate_stock`, and
 `release_on_failure`). Cashier reads those settings when building a cart checkout and when
 releasing allocations after a failed payment.
+
+When inventory allocation is enabled, the cart must have a persisted cart ID before checkout.
+Cashier fails before allocating stock or creating the provider checkout when the cart is not
+persisted. Non-allocating checkouts can still run without a persisted ID. Payment success then
+resolves the persisted cart with `getById()` and commits inventory against that persisted ID,
+never against an identifier/instance fallback. Blank `cart.metadata_key` or `cart.order_id_key`
+values fall back to `cart_id` and `order_id`.
 
 ## Example environment values
 
