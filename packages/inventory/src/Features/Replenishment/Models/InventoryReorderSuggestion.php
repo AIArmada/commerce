@@ -12,6 +12,7 @@ use AIArmada\Inventory\Database\Factories\InventoryReorderSuggestionFactory;
 use AIArmada\Inventory\Enums\ReorderSuggestionStatus;
 use AIArmada\Inventory\Enums\ReorderUrgency;
 use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
+use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -50,7 +51,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read Model $inventoryable
- * @property-read \AIArmada\Inventory\Features\Stock\Models\InventoryLocation|null $location
+ * @property-read InventoryLocation|null $location
  * @property-read InventorySupplierLeadtime|null $supplierLeadtime
  *
  * @method \Illuminate\Database\Eloquent\Relations\BelongsTo<\AIArmada\Inventory\Features\Stock\Models\InventoryLocation, $this> location()

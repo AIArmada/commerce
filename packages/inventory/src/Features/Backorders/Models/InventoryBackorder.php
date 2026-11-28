@@ -14,6 +14,7 @@ use AIArmada\Inventory\Features\Backorders\States\BackorderStatus;
 use AIArmada\Inventory\Features\Backorders\States\PartiallyFulfilled;
 use AIArmada\Inventory\Features\Backorders\States\Pending;
 use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
+use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -49,7 +50,7 @@ use Spatie\ModelStates\HasStates;
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  * @property-read Model $inventoryable
- * @property-read \AIArmada\Inventory\Features\Stock\Models\InventoryLocation|null $location
+ * @property-read InventoryLocation|null $location
  *
  * @method \Illuminate\Database\Eloquent\Relations\BelongsTo<\AIArmada\Inventory\Features\Stock\Models\InventoryLocation, $this> location()
  */

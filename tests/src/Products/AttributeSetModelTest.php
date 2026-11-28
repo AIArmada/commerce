@@ -10,6 +10,7 @@ use AIArmada\Products\Actions\SaveAttributeSet;
 use AIArmada\Products\Actions\SetDefaultAttributeSet;
 use AIArmada\Products\Models\AttributeSet;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
@@ -170,5 +171,5 @@ it('rejects duplicate defaults at the database boundary', function (): void {
     AttributeSet::query()->create(['name' => 'First', 'code' => 'first', 'is_default' => true]);
 
     expect(fn () => AttributeSet::query()->create(['name' => 'Second', 'code' => 'second', 'is_default' => true]))
-        ->toThrow(\Illuminate\Database\UniqueConstraintViolationException::class);
+        ->toThrow(UniqueConstraintViolationException::class);
 });
