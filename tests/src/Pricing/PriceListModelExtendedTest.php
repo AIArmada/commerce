@@ -448,3 +448,59 @@ describe('PriceList Model - Extended Tests', function (): void {
         });
     });
 });
+
+it('rolls back default demotion when a later saving listener cancels a price list write', function (): void {
+    config(['pricing.features.owner.enabled' => false]);
+
+    $default = PriceList::query()->create([
+        'name' => 'Existing Default',
+        'slug' => 'existing-default-' . uniqid(),
+        'currency' => 'MYR',
+        'is_default' => true,
+    ]);
+
+    $candidate = PriceList::query()->create([
+        'name' => 'Candidate Default',
+        'slug' => 'candidate-default-' . uniqid(),
+        'currency' => 'MYR',
+    ]);
+
+    PriceList::saving(static fn (PriceList $list): ?bool => $list->is($candidate) ? false : null);
+
+    $candidate->is_default = true;
+
+    expect($candidate->save())->toBeFalse()
+        ->and($default->fresh()->is_default)->toBeTrue()
+        ->and($candidate->fresh()->is_default)->toBeFalse();
+});
+
+it('rolls back child deletion when a later deleting listener cancels a price list write', function (): void {
+    config(['pricing.features.owner.enabled' => false]);
+
+    $list = PriceList::query()->create([
+        'name' => 'Protected List',
+        'slug' => 'protected-list-' . uniqid(),
+    ]);
+
+    $price = Price::query()->create([
+        'price_list_id' => $list->id,
+        'priceable_type' => 'TestProduct',
+        'priceable_id' => 'protected-price-' . uniqid(),
+        'amount' => 5000,
+    ]);
+
+    $tier = PriceTier::query()->create([
+        'price_list_id' => $list->id,
+        'tierable_type' => 'TestProduct',
+        'tierable_id' => 'protected-tier-' . uniqid(),
+        'amount' => 4000,
+        'min_quantity' => 10,
+    ]);
+
+    PriceList::deleting(static fn (PriceList $record): ?bool => $record->is($list) ? false : null);
+
+    expect($list->delete())->toBeFalse()
+        ->and(PriceList::query()->find($list->id))->not->toBeNull()
+        ->and(Price::query()->find($price->id))->not->toBeNull()
+        ->and(PriceTier::query()->find($tier->id))->not->toBeNull();
+});
