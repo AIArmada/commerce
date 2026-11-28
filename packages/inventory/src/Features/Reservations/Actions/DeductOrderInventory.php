@@ -12,7 +12,7 @@ use AIArmada\Inventory\Features\Reservations\Persistence\CheckoutReservationServ
 use AIArmada\Inventory\Features\Reservations\Persistence\InventoryAllocationService;
 use AIArmada\Inventory\Features\Reservations\Queries\OrderInventoryIdentity;
 use AIArmada\Inventory\Features\Stock\Api\DeductionCandidates;
-use AIArmada\Inventory\Features\Stock\Services\InventoryService;
+use AIArmada\Inventory\Features\Stock\Api\ShipOrderStock;
 use AIArmada\Inventory\Queries\InventoryDemandResolver;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use AIArmada\Orders\Events\InventoryDeductionRequired;
@@ -43,7 +43,7 @@ use RuntimeException;
 final class DeductOrderInventory
 {
     public function __construct(
-        private readonly InventoryService $inventoryService,
+        private readonly ShipOrderStock $stockShipment,
         private readonly InventoryAllocationService $allocationService,
         private readonly CheckoutReservationService $reservationService,
     ) {}
@@ -315,13 +315,13 @@ final class DeductOrderInventory
             }
 
             foreach ($plan as $shipment) {
-                $this->inventoryService->ship(
-                    model: $shipment['model'],
+                $this->stockShipment->shipOrderStock(
+                    type: $shipment['model']->getMorphClass(),
+                    id: (string) $shipment['model']->getKey(),
                     locationId: $shipment['location_id'],
                     quantity: $shipment['quantity'],
-                    reason: 'order',
-                    reference: (string) $order->getKey(),
-                    note: sprintf('Order #%s', $order->order_number),
+                    orderId: (string) $order->getKey(),
+                    orderNumber: $order->order_number,
                 );
             }
         });

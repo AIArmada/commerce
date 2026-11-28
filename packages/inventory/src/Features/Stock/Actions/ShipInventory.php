@@ -6,6 +6,7 @@ namespace AIArmada\Inventory\Features\Stock\Actions;
 
 use AIArmada\Inventory\Enums\MovementType;
 use AIArmada\Inventory\Exceptions\InsufficientInventoryException;
+use AIArmada\Inventory\Features\Stock\Api\ShipOrderStock;
 use AIArmada\Inventory\Features\Stock\Events\InventoryShipped;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
 use AIArmada\Inventory\Features\Stock\Models\InventoryMovement;
@@ -19,13 +20,34 @@ use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final class ShipInventory
+final class ShipInventory implements ShipOrderStock
 {
     use AsAction;
 
     public function __construct(
         private readonly CheckLowInventory $thresholds,
     ) {}
+
+    public function shipOrderStock(string $type, string $id, string $locationId, int $quantity, string $orderId, string $orderNumber): void
+    {
+        DB::transaction(function () use ($type, $id, $locationId, $quantity, $orderId, $orderNumber): void {
+            $level = InventoryOwnerScope::forMutation(InventoryLevel::query())
+                ->where('inventoryable_type', $type)
+                ->where('inventoryable_id', $id)
+                ->where('location_id', $locationId)
+                ->with('inventoryable')
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $model = $level->inventoryable;
+
+            if (! $model instanceof Model) {
+                throw new RuntimeException('Cannot deduct order stock without its inventoryable model.');
+            }
+
+            $this->handle($model, $locationId, $quantity, reason: 'order', reference: $orderId, note: sprintf('Order #%s', $orderNumber));
+        }, 3);
+    }
 
     public function handle(
         Model $model,

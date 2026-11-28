@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Inventory\Features\Stock;
 
 use AIArmada\Inventory\Features\Stock\Actions\RestoreOrderStock as RestoreOrderStockAction;
+use AIArmada\Inventory\Features\Stock\Actions\ShipInventory;
 use AIArmada\Inventory\Features\Stock\Api\AllocationCandidates;
 use AIArmada\Inventory\Features\Stock\Api\DeductionCandidates;
 use AIArmada\Inventory\Features\Stock\Api\LocationOwnerBatch;
@@ -13,6 +14,7 @@ use AIArmada\Inventory\Features\Stock\Api\MovementReferences;
 use AIArmada\Inventory\Features\Stock\Api\ReorderStock;
 use AIArmada\Inventory\Features\Stock\Api\ReservationStock;
 use AIArmada\Inventory\Features\Stock\Api\RestoreOrderStock;
+use AIArmada\Inventory\Features\Stock\Api\ShipOrderStock;
 use AIArmada\Inventory\Features\Stock\Api\StockAvailability;
 use AIArmada\Inventory\Features\Stock\Api\StockBalances;
 use AIArmada\Inventory\Features\Stock\Api\StockExportRows;
@@ -58,6 +60,7 @@ final class FeatureModule implements FeatureModuleContract
         $app->singleton(ReorderStock::class, ReorderStockQuery::class);
         $app->singleton(ReservationStock::class, ReservationStockStore::class);
         $app->singleton(RestoreOrderStock::class, RestoreOrderStockAction::class);
+        $app->bind(ShipOrderStock::class, ShipInventory::class);
         $app->singleton(StockAvailability::class, StockAvailabilityQuery::class);
         $app->singleton(StockExportRows::class, StockExportRowsQuery::class);
         $app->singleton(StockBalances::class, StockBalancesQuery::class);
