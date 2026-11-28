@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Cashier\Policies\SubscriptionPolicy;
 use AIArmada\Cashier\Support\OwnerScopedQuery;
 use AIArmada\Commerce\Tests\FilamentCashier\Fixtures\TenantBillableUser;
 use AIArmada\Commerce\Tests\FilamentCashier\Fixtures\TenantRecord;
@@ -15,6 +16,7 @@ use AIArmada\FilamentCashier\Resources\UnifiedSubscriptionResource\Schemas\Subsc
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
 
 if (! function_exists('filamentCashier_invokeProtectedMethod')) {
@@ -304,6 +306,16 @@ it('blocks selecting a cross-tenant customer when an owner context exists', func
         public function resolve(): ?RecordReference
         {
             return EloquentRecordReference::fromModel($this->owner);
+        }
+    });
+
+    Auth::guard()->setUser($ownerA);
+
+    app()->instance(SubscriptionPolicy::class, new class extends SubscriptionPolicy
+    {
+        public function viewBillable(Model $user, Model $billable): bool
+        {
+            return true;
         }
     });
 

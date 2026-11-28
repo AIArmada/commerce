@@ -4,44 +4,80 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCashier\Resources\UnifiedSubscriptionResource\Pages;
 
-use AIArmada\Cashier\Support\GatewayDetector;
-use AIArmada\Cashier\Support\OwnerScopedQuery;
+use AIArmada\Cashier\Actions\ChangeCustomerSubscription;
+use AIArmada\Cashier\Policies\SubscriptionPolicy;
+use AIArmada\Cashier\Queries\FindOwnerSubscription;
 use AIArmada\Cashier\Support\UnifiedSubscription;
-use AIArmada\CashierChip\Billing\Cashier as CashierChip;
-use AIArmada\FilamentCashier\Policies\SubscriptionPolicy;
 use AIArmada\FilamentCashier\Resources\UnifiedSubscriptionResource;
 use Filament\Actions;
 use Filament\Infolists\Components\TextEntry;
-use Filament\Resources\Pages\ViewRecord;
+use Filament\Resources\Pages\Page;
 use Filament\Schemas\Components\Component;
+use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Illuminate\Auth\Access\AuthorizationException;
-use Laravel\Cashier\Subscription;
+use Illuminate\Database\Eloquent\Model;
+use Livewire\Attributes\Locked;
 
-final class ViewSubscription extends ViewRecord
+final class ViewSubscription extends Page
 {
     protected static string $resource = UnifiedSubscriptionResource::class;
 
+    #[Locked]
+    public string $gateway = '';
+
+    #[Locked]
+    public string $subscriptionId = '';
+
     protected ?UnifiedSubscription $subscription = null;
 
-    public function mount(int | string $record): void
+    public function mount(string $record): void
     {
-        // Parse the composite key (gateway-id)
-        [$gateway, $id] = explode('-', (string) $record, 2);
+        $parts = explode('-', $record, 2);
 
-        $this->subscription = $this->resolveSubscription($gateway, $id);
+        if (count($parts) !== 2 || $parts[0] === '' || $parts[1] === '') {
+            abort(404);
+        }
 
-        if ($this->subscription === null) {
+        [$this->gateway, $this->subscriptionId] = $parts;
+
+        $this->resolveAndAuthorize();
+    }
+
+    public function hydrate(): void
+    {
+        $this->resolveAndAuthorize();
+    }
+
+    private function resolveAndAuthorize(): void
+    {
+        $subscription = app(FindOwnerSubscription::class)->handle($this->gateway, $this->subscriptionId);
+
+        if ($subscription === null) {
             abort(404);
         }
 
         $user = auth()->user();
 
-        if ($user === null || ! app(SubscriptionPolicy::class)->view($user, $this->subscription->original)) {
+        if (! $user instanceof Model || ! app(SubscriptionPolicy::class)->view($user, $subscription->original)) {
             throw new AuthorizationException('Not authorized to view this subscription.');
         }
+
+        $this->subscription = $subscription;
+    }
+
+    public function content(Schema $schema): Schema
+    {
+        return $schema->components([
+            EmbeddedSchema::make('infolist'),
+        ]);
+    }
+
+    public function getDefaultTestingSchemaName(): ?string
+    {
+        return 'infolist';
     }
 
     public function infolist(Schema $schema): Schema
@@ -151,32 +187,17 @@ final class ViewSubscription extends ViewRecord
         return $this->subscription?->planId;
     }
 
-    protected function resolveSubscription(string $gateway, string $id): ?UnifiedSubscription
+    public function getBreadcrumbs(): array
     {
-        $detector = app(GatewayDetector::class);
+        $crumbs = [
+            UnifiedSubscriptionResource::getUrl('index') => __('filament-cashier::subscriptions.plural'),
+        ];
 
-        if ($gateway === 'stripe' && $detector->isAvailable('stripe') && class_exists(Subscription::class)) {
-            $sub = OwnerScopedQuery::apply(Subscription::query())
-                ->with('items')
-                ->whereKey($id)
-                ->first();
-            if ($sub) {
-                return UnifiedSubscription::fromStripe($sub);
-            }
+        if ($this->subscription !== null) {
+            $crumbs[] = $this->getHeading();
         }
 
-        if ($gateway === 'chip' && $detector->isAvailable('chip')) {
-            $subscriptionModel = CashierChip::$subscriptionModel;
-            $sub = OwnerScopedQuery::apply($subscriptionModel::query())
-                ->with(['billable', 'items'])
-                ->whereKey($id)
-                ->first();
-            if ($sub) {
-                return UnifiedSubscription::fromChip($sub);
-            }
-        }
-
-        return null;
+        return $crumbs;
     }
 
     protected function getHeaderActions(): array
@@ -199,13 +220,21 @@ final class ViewSubscription extends ViewRecord
                 ->action(function (): void {
                     $user = auth()->user();
 
-                    if ($this->subscription === null || $user === null || ! app(SubscriptionPolicy::class)->cancel($user, $this->subscription->original)) {
+                    if ($this->subscription === null || ! $user instanceof Model) {
                         throw new AuthorizationException('Not authorized to cancel this subscription.');
                     }
 
-                    if (method_exists($this->subscription->original, 'cancel')) {
-                        $this->subscription->original->cancel();
+                    $subscription = app(FindOwnerSubscription::class)->handle(
+                        $this->gateway,
+                        $this->subscriptionId,
+                    );
+
+                    if ($subscription === null || ! app(SubscriptionPolicy::class)->cancel($user, $subscription->original)) {
+                        throw new AuthorizationException('Not authorized to cancel this subscription.');
                     }
+
+                    app(ChangeCustomerSubscription::class)->cancelForOwner($user, $subscription->gateway, $subscription->id);
+                    $this->resolveAndAuthorize();
                 }),
 
             Actions\Action::make('resume')
@@ -216,13 +245,21 @@ final class ViewSubscription extends ViewRecord
                 ->action(function (): void {
                     $user = auth()->user();
 
-                    if ($this->subscription === null || $user === null || ! app(SubscriptionPolicy::class)->resume($user, $this->subscription->original)) {
+                    if ($this->subscription === null || ! $user instanceof Model) {
                         throw new AuthorizationException('Not authorized to resume this subscription.');
                     }
 
-                    if (method_exists($this->subscription->original, 'resume')) {
-                        $this->subscription->original->resume();
+                    $subscription = app(FindOwnerSubscription::class)->handle(
+                        $this->gateway,
+                        $this->subscriptionId,
+                    );
+
+                    if ($subscription === null || ! app(SubscriptionPolicy::class)->resume($user, $subscription->original)) {
+                        throw new AuthorizationException('Not authorized to resume this subscription.');
                     }
+
+                    app(ChangeCustomerSubscription::class)->resumeForOwner($user, $subscription->gateway, $subscription->id);
+                    $this->resolveAndAuthorize();
                 }),
 
             Actions\Action::make('view_external')

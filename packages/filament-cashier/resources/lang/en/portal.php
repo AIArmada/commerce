@@ -42,6 +42,7 @@ return [
         'empty' => 'No invoices yet.',
         'download' => 'Download',
         'view' => 'View',
+        'load_more' => 'Load more',
         'status' => [
             'paid' => 'Paid',
             'open' => 'Open',

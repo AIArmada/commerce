@@ -8,9 +8,7 @@ use AIArmada\Cashier\Contracts\BillableContract;
 use AIArmada\Cashier\Contracts\SubscriptionContract;
 use AIArmada\Cashier\Exceptions\Gateway\InvalidGatewayException;
 use AIArmada\Chip\Services\ChipCollectService;
-use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use Laravel\Cashier\Cashier;
 
@@ -52,6 +50,26 @@ final class ActionGuard
     }
 
     /**
+     * Assert an optional money amount is positive and within the configured bound.
+     *
+     * @throws InvalidArgumentException
+     */
+    public static function optionalBoundedAmount(?int $amount, string $field = 'amount'): void
+    {
+        if ($amount === null) {
+            return;
+        }
+
+        self::positiveAmount($amount, $field);
+
+        $maximum = max(1, (int) config('cashier.billing.max_amount_minor', 100_000_000));
+
+        if ($amount > $maximum) {
+            throw new InvalidArgumentException(sprintf('Cashier %s must not exceed %d minor units.', $field, $maximum));
+        }
+    }
+
+    /**
      * Assert a non-empty string argument.
      *
      * @throws InvalidArgumentException
@@ -66,26 +84,11 @@ final class ActionGuard
     /**
      * Assert the billable belongs to the currently resolved owner.
      *
-     * No-op when owner mode is disabled or when the billable carries no
-     * owner tuple to enforce. Fails closed otherwise.
-     *
      * @throws AuthorizationException
      */
     public static function assertBillableInScope(BillableContract $billable): void
     {
-        if (! (bool) config('commerce-support.owner.enabled', false)) {
-            return;
-        }
-
-        if (! $billable instanceof Model || ! method_exists($billable, 'belongsToOwner')) {
-            return;
-        }
-
-        $owner = OwnerContext::resolve();
-
-        if ($owner === null || ! $billable->belongsToOwner($owner)) {
-            throw new AuthorizationException('Cross-owner billing mutation blocked for ' . $billable::class . '.');
-        }
+        BillingOwnerScope::assertBillableInScope($billable);
     }
 
     /**
@@ -95,10 +98,6 @@ final class ActionGuard
      */
     public static function assertSubscriptionInScope(SubscriptionContract $subscription): void
     {
-        if (! (bool) config('commerce-support.owner.enabled', false)) {
-            return;
-        }
-
         self::assertBillableInScope($subscription->owner());
     }
 
