@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Docs\Contracts\DocumentPdfPublisher;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\Runtime\DocumentRendering;
+use AIArmada\Docs\Support\DocPdfPath;
 use AIArmada\Docs\Contracts\DocServiceInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Storage;
@@ -60,7 +61,7 @@ final class DocDownloadController
         if ($ownerEnabled && ! $docModel->hasOwner() && ! OwnerContext::isExplicitGlobal()) {
             $content = OwnerContext::withOwner(null, fn (): string => $renderer->renderPdf($docModel));
 
-            return response()->streamDownload(static fn () => print($content), $this->generateFilename($docModel), [
+            return response()->streamDownload(static fn () => print($content), DocPdfPath::filename($docModel->doc_number, $docModel->doc_type), [
                 'Content-Type' => 'application/pdf',
                 'Cache-Control' => 'private, no-store',
             ]);
@@ -69,27 +70,10 @@ final class DocDownloadController
         $path = $storePdf->execute((string) $docModel->getKey());
         $disk = app(DocServiceInterface::class)->resolveStorageDiskForDocType($docModel->doc_type);
 
-        return Storage::disk($disk)->download($path, $this->generateFilename($docModel), [
+        return Storage::disk($disk)->download($path, DocPdfPath::filename($docModel->doc_number, $docModel->doc_type), [
             'Content-Type' => 'application/pdf',
             'Cache-Control' => 'private, no-store',
         ]);
     }
 
-    private function generateFilename(Doc $doc): string
-    {
-        $type = ucfirst((string) $doc->doc_type);
-
-        $type = preg_replace('/[^A-Za-z0-9_-]+/', '-', $type) ?? 'Document';
-        $number = preg_replace('/[^A-Za-z0-9_-]+/', '-', (string) $doc->doc_number) ?? '';
-
-        $base = mb_trim($type . '-' . $number, '-');
-        $base = mb_ltrim($base, '.');
-        $base = mb_substr($base, 0, 150);
-
-        if ($base === '') {
-            $base = 'Document';
-        }
-
-        return $base . '.pdf';
-    }
 }

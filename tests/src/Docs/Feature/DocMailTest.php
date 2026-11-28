@@ -90,3 +90,11 @@ test('it skips PDF generation only when attachment is explicitly disabled', func
 
     expect($mail->attachments())->toBe([]);
 });
+
+test('PDF filenames are safe and bounded across attachment and download surfaces', function (): void {
+    expect(DocPdfPath::filename("INV/../2026\r\nBcc: test@example.test", 'invoice'))
+        ->toBe('Invoice-INV-2026-Bcc-test-example-test.pdf')
+        ->and(DocPdfPath::filename('INV-123', 'credit_note'))->toBe('Credit-note-INV-123.pdf')
+        ->and(DocPdfPath::filename('---'))->toBe('document.pdf')
+        ->and(mb_strlen(DocPdfPath::filename(str_repeat('A', 300))))->toBe(154);
+});

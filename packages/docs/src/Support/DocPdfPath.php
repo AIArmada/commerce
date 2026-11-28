@@ -23,6 +23,15 @@ final class DocPdfPath
         return $base === '' ? $filename : "{$base}/{$filename}";
     }
 
+    public static function filename(string $docNumber, ?string $docType = null): string
+    {
+        $label = $docType === null ? $docNumber : ucfirst(str_replace('_', '-', $docType)) . '-' . $docNumber;
+        $base = preg_replace('/[^A-Za-z0-9_-]+/', '-', $label) ?? '';
+        $base = mb_trim(mb_substr(mb_trim($base, '-_'), 0, 150), '-_');
+
+        return ($base === '' ? 'document' : $base) . '.pdf';
+    }
+
     public static function diskForType(string $docType): string
     {
         $key = DocTypeKey::sanitize($docType);

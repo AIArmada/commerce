@@ -9,6 +9,7 @@ use AIArmada\Docs\Enums\RenderAudience;
 use AIArmada\Docs\Features\Delivery\Actions\ManageDocShareLinks;
 use AIArmada\Docs\Data\ShareLinkAction;
 use AIArmada\Docs\Runtime\DocumentRendering;
+use AIArmada\Docs\Support\DocPdfPath;
 use Symfony\Component\HttpFoundation\Response;
 
 final class DocShareController
@@ -38,7 +39,7 @@ final class DocShareController
             fn (): Response => response($renderer->renderPdf($shareLink->doc), 200, [
                 ...$this->shareResponseHeaders(),
                 'Content-Type' => 'application/pdf',
-                'Content-Disposition' => 'inline; filename="' . $this->filename($shareLink->doc->doc_number) . '"',
+                'Content-Disposition' => 'inline; filename="' . DocPdfPath::filename($shareLink->doc->doc_number) . '"',
             ])
         );
     }
@@ -57,11 +58,4 @@ final class DocShareController
         ], $headers);
     }
 
-    private function filename(string $docNumber): string
-    {
-        $filename = preg_replace('/[^A-Za-z0-9_-]+/', '-', $docNumber) ?: 'document';
-        $filename = mb_trim($filename, '-_');
-
-        return ($filename === '' ? 'document' : $filename) . '.pdf';
-    }
 }

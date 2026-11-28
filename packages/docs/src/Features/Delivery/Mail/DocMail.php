@@ -88,11 +88,9 @@ final class DocMail extends Mailable
             throw new RuntimeException('Document PDF is unavailable.');
         }
 
-        $docType = ucfirst(str_replace('_', '-', $this->doc->doc_type));
-
         return [
             Attachment::fromStorageDisk($disk, $pdfPath)
-                ->as("{$docType}-{$this->doc->doc_number}.pdf")
+                ->as(DocPdfPath::filename($this->doc->doc_number, $this->doc->doc_type))
                 ->withMime('application/pdf'),
         ];
     }

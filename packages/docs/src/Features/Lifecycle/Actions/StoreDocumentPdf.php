@@ -27,7 +27,7 @@ final readonly class StoreDocumentPdf implements DocumentPdfPublisher
         }
 
         for ($attempt = 0; $attempt < 3; $attempt++) {
-            $snapshot = Doc::query()->forOwner()->findOrFail($id);
+            $snapshot = Doc::query()->forOwner(includeGlobal: false)->findOrFail($id);
             [$html, $options, $fingerprint] = $this->renderer->pdfInput($snapshot);
             $path = DocPdfPath::forDocument($snapshot->doc_type, $id);
             $disk = DocPdfPath::diskForType($snapshot->doc_type);
@@ -41,7 +41,7 @@ final readonly class StoreDocumentPdf implements DocumentPdfPublisher
             $bytes = $this->pdfRenderer->render($html, $options);
 
             $published = $snapshot->getConnection()->transaction(function () use ($id, $fingerprint, $path, $disk, $bytes): bool {
-                $locked = Doc::query()->forOwner()->lockForUpdate()->findOrFail($id);
+                $locked = Doc::query()->forOwner(includeGlobal: false)->lockForUpdate()->findOrFail($id);
                 [, , $currentFingerprint] = $this->renderer->pdfInput($locked);
 
                 if ($currentFingerprint !== $fingerprint
