@@ -21,7 +21,9 @@ use AIArmada\Vouchers\Features\Lifecycle\States\Active;
 use AIArmada\Vouchers\Features\Lifecycle\States\Depleted;
 use AIArmada\Vouchers\Features\Lifecycle\States\Expired;
 use AIArmada\Vouchers\Features\Wallet\Api\WalletClaim;
+use AIArmada\Vouchers\Features\Wallet\Api\WalletEntryDeletion;
 use AIArmada\Vouchers\Features\Wallet\Api\WalletStatistics;
+use AIArmada\Vouchers\Features\Wallet\Api\WalletTimestampTransition;
 use AIArmada\Vouchers\Features\Wallet\EntryPoints\Traits\HasVoucherWallet;
 use AIArmada\Vouchers\Services\VoucherService;
 use AIArmada\Vouchers\Support\VoucherCartMetadata;
@@ -29,6 +31,7 @@ use Akaunting\Money\Money;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -493,4 +496,27 @@ it('refuses to claim a wallet voucher using a code that belongs to a different v
         voucherId: $second->id,
     ))->toThrow(VoucherNotFoundException::class)
         ->and($holder->voucherWallets()->count())->toBe(0);
+});
+
+it('rolls back wallet batch writes when a later selected record is missing', function (): void {
+    config()->set('vouchers.owner.enabled', false);
+
+    $holder = scopeWalletUser('batch-wallet-rollback');
+    $voucher = scopeVoucher();
+    $entry = $holder->addVoucherToWallet($voucher->code);
+    $missing = 'ffffffff-ffff-4fff-bfff-ffffffffffff';
+
+    expect(fn () => app(WalletTimestampTransition::class)->handleMany([$entry->id, $missing], true))
+        ->toThrow(ModelNotFoundException::class);
+    expect($entry->refresh()->redeemed_at)->toBeNull();
+
+    expect(fn () => app(WalletEntryDeletion::class)->handleMany([$entry->id, $missing]))
+        ->toThrow(RuntimeException::class);
+    expect($entry->fresh())->not->toBeNull();
+
+    app(WalletTimestampTransition::class)->handleMany([$entry->id, $entry->id], true);
+    expect($entry->refresh()->redeemed_at)->not->toBeNull();
+
+    app(WalletEntryDeletion::class)->handleMany([$entry->id, $entry->id]);
+    expect($entry->fresh())->toBeNull();
 });
