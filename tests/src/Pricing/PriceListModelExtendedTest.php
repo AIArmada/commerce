@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Pricing\Actions\SavePrice;
+use AIArmada\Pricing\Actions\SavePriceTier;
 use AIArmada\Pricing\Models\Price;
 use AIArmada\Pricing\Models\PriceList;
 use AIArmada\Pricing\Models\PriceTier;
 use AIArmada\Pricing\Tests\Concerns\EnsuresPricingSchema;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use OwenIt\Auditing\Contracts\Auditable;
 
 uses(EnsuresPricingSchema::class);
@@ -527,3 +530,42 @@ it('rejects an inverted price-list schedule without demoting the current default
     expect($existing->fresh()->is_default)->toBeTrue()
         ->and(PriceList::query()->where('slug', 'invalid-schedule-default')->exists())->toBeFalse();
 });
+
+it('rolls back side effects when a price or tier deletion is cancelled', function (string $type): void {
+    config(['pricing.features.owner.enabled' => false]);
+
+    $list = PriceList::query()->create(['name' => 'Protected List', 'slug' => 'protected-deletion-list']);
+    $price = Price::query()->create([
+        'price_list_id' => $list->id,
+        'priceable_type' => 'TestProduct',
+        'priceable_id' => 'protected-deletion-price',
+        'amount' => 5000,
+    ]);
+    $tier = PriceTier::query()->create([
+        'price_list_id' => $list->id,
+        'tierable_type' => 'TestProduct',
+        'tierable_id' => 'protected-deletion-tier',
+        'amount' => 4000,
+        'min_quantity' => 10,
+    ]);
+
+    $record = $type === 'price' ? $price : $tier;
+
+    $record::deleting(static function (Model $candidate) use ($record, $list): ?bool {
+        if (! $candidate->is($record)) {
+            return null;
+        }
+
+        DB::table($list->getTable())->where('id', $list->id)->update(['name' => 'Cancelled change']);
+
+        return false;
+    });
+
+    expect(fn () => $type === 'price'
+        ? app(SavePrice::class)->delete($price)
+        : app(SavePriceTier::class)->delete($tier))
+        ->toThrow(RuntimeException::class, 'Pricing record deletion was cancelled.');
+
+    expect($record->fresh())->not->toBeNull()
+        ->and($list->fresh()->name)->toBe('Protected List');
+})->with(['price', 'tier']);

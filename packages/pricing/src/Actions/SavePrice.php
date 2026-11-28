@@ -52,7 +52,11 @@ final readonly class SavePrice
         return DB::transaction(function () use ($record): bool {
             $locked = Price::query()->forOwner()->whereKey($record->getKey())->lockForUpdate()->firstOrFail();
 
-            return (bool) $locked->delete();
+            if (! $locked->delete()) {
+                throw new RuntimeException('Pricing record deletion was cancelled.');
+            }
+
+            return true;
         });
     }
 }

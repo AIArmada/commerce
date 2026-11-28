@@ -24,6 +24,8 @@ final readonly class EnsurePriceListBySlug
                 $owner = OwnerContext::resolve();
                 OwnerContext::assertResolvedOrExplicitGlobal($owner);
                 $query->forOwner($owner, false);
+            } else {
+                $query->globalOnly();
             }
 
             $list = (clone $query)->where('slug', $slug)->lockForUpdate()->first();

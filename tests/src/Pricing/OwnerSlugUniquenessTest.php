@@ -185,3 +185,31 @@ it('ensures lists within the exact owner even when global lists are visible', fu
         Schema::dropIfExists('ensure_scoped_price_lists');
     }
 });
+
+it('ensures global price lists without mutating same-slug owned records when owner scoping is disabled', function (): void {
+    config()->set('pricing.features.owner.enabled', true);
+    config()->set('pricing.database.tables.price_lists', 'ensure_unscoped_price_lists');
+
+    Schema::dropIfExists('ensure_unscoped_price_lists');
+    $migration = require __DIR__ . '/../../../packages/pricing/database/migrations/2000_12_01_000001_create_price_lists_table.php';
+    $migration->up();
+
+    try {
+        $owner = createSlugPricingOwner('Unscoped Ensure Owner', 'unscoped-ensure-owner@example.com');
+        $action = app(EnsurePriceListBySlug::class);
+        $owned = OwnerContext::withOwner($owner, fn (): PriceList => $action->execute('retail', ['name' => 'Owned Retail']));
+
+        config()->set('pricing.features.owner.enabled', false);
+
+        $global = $action->execute('retail', ['name' => 'Global Retail']);
+        $again = $action->execute('retail', ['name' => 'Updated Global Retail']);
+
+        expect($global->id)->not->toBe($owned->id)
+            ->and($global->owner_id)->toBeNull()
+            ->and($again->id)->toBe($global->id)
+            ->and($again->name)->toBe('Updated Global Retail')
+            ->and($owned->fresh()->name)->toBe('Owned Retail');
+    } finally {
+        Schema::dropIfExists('ensure_unscoped_price_lists');
+    }
+});
