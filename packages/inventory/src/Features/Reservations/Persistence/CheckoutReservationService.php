@@ -17,7 +17,6 @@ use AIArmada\Inventory\Support\InventoryOwnerScope;
 use AIArmada\Products\Models\Product;
 use AIArmada\Products\Models\Variant;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\DeadlockException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\QueryException;
@@ -56,45 +55,13 @@ final class CheckoutReservationService implements CheckoutReservationServiceInte
      */
     private function attemptReserve(string $reference, array $lines, int $ttlSeconds): ReservationOutcome
     {
-        // Transient lock contention (SQLite busy, deadlocks) backs off and
-        // retries with a fresh transaction instead of failing the checkout.
-        // WAL snapshot-upgrade refusals fail immediately ([HY000, 5]) without
-        // engaging SQLite's busy_timeout, so this PHP backstop is the only
-        // thing covering a descheduled writer: budget ~4s across 6 attempts.
-        $backoffMicros = [50000, 150000, 400000, 1000000, 2500000];
+        $outcome = $this->reserveInTransaction($reference, $lines, $ttlSeconds);
 
-        for (; ;) {
-            try {
-                $outcome = $this->reserveInTransaction($reference, $lines, $ttlSeconds);
-
-                if ($outcome instanceof ReservationReferenceConflict) {
-                    throw $outcome;
-                }
-
-                return $outcome;
-            } catch (QueryException | DeadlockException $exception) {
-                if ($backoffMicros === [] || ! $this->isTransientLockError($exception)) {
-                    throw $exception;
-                }
-
-                usleep(array_shift($backoffMicros));
-            }
-        }
-    }
-
-    private function isTransientLockError(QueryException | DeadlockException $exception): bool
-    {
-        if ($exception instanceof DeadlockException) {
-            return true;
+        if ($outcome instanceof ReservationReferenceConflict) {
+            throw $outcome;
         }
 
-        $sqlState = (string) ($exception->errorInfo[0] ?? '');
-        $driverCode = (int) ($exception->errorInfo[1] ?? 0);
-
-        return ($sqlState === 'HY000' && $driverCode === 5)
-            || $sqlState === '40001'
-            || $sqlState === '40P01'
-            || ($sqlState === 'HY000' && in_array($driverCode, [1205, 1213], true));
+        return $outcome;
     }
 
     /**
@@ -103,6 +70,15 @@ final class CheckoutReservationService implements CheckoutReservationServiceInte
     private function reserveInTransaction(string $reference, array $lines, int $ttlSeconds): ReservationOutcome | ReservationReferenceConflict
     {
         return DB::transaction(function () use ($reference, $lines, $ttlSeconds): ReservationOutcome | ReservationReferenceConflict {
+            // SQLite must acquire its writer lock before reading a WAL snapshot.
+            // A zero-row update honors the connection's busy timeout without
+            // modifying reservation state or introducing a PHP sleep loop.
+            if (DB::connection()->getDriverName() === 'sqlite') {
+                DB::table((new InventoryReservation)->getTable())
+                    ->whereRaw('1 = 0')
+                    ->update(['status' => InventoryReservation::STATE_RESERVED]);
+            }
+
             $resolvedLines = $this->resolveLines($reference, $lines);
             $lineSnapshot = array_map(
                 static fn (array $line): array => ['requested' => $line['quantity'], 'reserved' => $line['quantity']],
