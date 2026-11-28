@@ -17,6 +17,7 @@ use AIArmada\Products\Models\Product;
 use AIArmada\Products\Models\ProductComponent;
 use AIArmada\Products\Models\Variant;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 final readonly class CleanupCatalogRelationships
 {
@@ -60,7 +61,11 @@ final readonly class CleanupCatalogRelationships
         // Delete values individually so OptionValue::deleting detaches
         // variant pivots instead of leaving orphaned pivot rows.
         $option->values()->reorder()->chunkById(100, function ($values): void {
-            $values->each(fn ($value) => $value->delete());
+            foreach ($values as $value) {
+                if (! $value->delete()) {
+                    throw new RuntimeException('Option value deletion was cancelled.');
+                }
+            }
         });
     }
 
@@ -83,13 +88,21 @@ final readonly class CleanupCatalogRelationships
         DB::transaction(function () use ($product): void {
             // Delete variants individually to trigger model events (for pivot cleanup)
             $product->variants()->chunkById(100, function ($variants): void {
-                $variants->each(fn ($variant) => $variant->delete());
+                foreach ($variants as $variant) {
+                    if (! $variant->delete()) {
+                        throw new RuntimeException('Variant deletion was cancelled.');
+                    }
+                }
             });
 
             // Delete options individually so Option::deleting removes its
             // values (and their variant pivots) instead of orphaning them.
             $product->options()->chunkById(100, function ($options): void {
-                $options->each(fn ($option) => $option->delete());
+                foreach ($options as $option) {
+                    if (! $option->delete()) {
+                        throw new RuntimeException('Option deletion was cancelled.');
+                    }
+                }
             });
 
             $product->categories()->detach();

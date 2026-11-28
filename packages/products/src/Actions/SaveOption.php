@@ -49,7 +49,11 @@ final readonly class SaveOption
             $parent = $this->lockProduct($product);
             $locked = $parent->options()->whereKey($record->getKey())->lockForUpdate()->firstOrFail();
 
-            return (bool) $locked->delete();
+            if (! $locked->delete()) {
+                throw new RuntimeException('Catalog record deletion was cancelled.');
+            }
+
+            return true;
         });
     }
 

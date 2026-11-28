@@ -49,7 +49,11 @@ final readonly class SaveVariant
             $parent = $this->lockProduct($product);
             $locked = $parent->variants()->whereKey($record->getKey())->lockForUpdate()->firstOrFail();
 
-            return (bool) $locked->delete();
+            if (! $locked->delete()) {
+                throw new RuntimeException('Catalog record deletion was cancelled.');
+            }
+
+            return true;
         });
     }
 

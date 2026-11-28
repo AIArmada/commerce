@@ -12,6 +12,7 @@ use AIArmada\Products\Models\Category;
 use AIArmada\Products\Models\Collection;
 use AIArmada\Products\Models\Product;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 final readonly class DeleteCatalogRecord
 {
@@ -32,7 +33,11 @@ final readonly class DeleteCatalogRecord
 
             $locked = $query->whereKey($record->getKey())->lockForUpdate()->firstOrFail();
 
-            return (bool) $locked->delete();
+            if (! $locked->delete()) {
+                throw new RuntimeException('Catalog record deletion was cancelled.');
+            }
+
+            return true;
         }, 3);
     }
 }

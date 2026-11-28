@@ -7,6 +7,7 @@ namespace AIArmada\Products\Actions;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Products\Models\AttributeSet;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 final readonly class SetDefaultAttributeSet
 {
@@ -27,7 +28,9 @@ final readonly class SetDefaultAttributeSet
             $locked = (clone $query)->whereKey($record->getKey())->firstOrFail();
 
             (clone $query)->where('id', '!=', $locked->getKey())->where('is_default', true)->update(['is_default' => false]);
-            $locked->update(['is_default' => true]);
+            if (! $locked->update(['is_default' => true])) {
+                throw new RuntimeException('Default attribute set update was cancelled.');
+            }
         }, 3);
     }
 }

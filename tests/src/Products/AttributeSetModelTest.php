@@ -119,3 +119,27 @@ describe('AttributeSet Model', function (): void {
             ->and($ownedSet?->is_default)->toBeTrue();
     });
 });
+
+it('preserves the existing default when the replacement update is cancelled', function (): void {
+    config(['products.features.owner.enabled' => false]);
+
+    $default = AttributeSet::query()->create([
+        'name' => 'Current Default',
+        'code' => 'current-default-' . Str::uuid(),
+        'is_default' => true,
+    ]);
+
+    $candidate = AttributeSet::query()->create([
+        'name' => 'Replacement Default',
+        'code' => 'replacement-default-' . Str::uuid(),
+        'is_default' => false,
+    ]);
+
+    AttributeSet::updating(static fn (AttributeSet $set): ?bool => $set->is($candidate) ? false : null);
+
+    expect(fn () => app(SetDefaultAttributeSet::class)->execute($candidate))
+        ->toThrow(RuntimeException::class, 'Default attribute set update was cancelled.');
+
+    expect($default->fresh()->is_default)->toBeTrue()
+        ->and($candidate->fresh()->is_default)->toBeFalse();
+});
