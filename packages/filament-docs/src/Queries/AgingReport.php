@@ -6,7 +6,6 @@ namespace AIArmada\FilamentDocs\Queries;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
-use AIArmada\Docs\Enums\DocPaymentStatus;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\States\DocStatus;
 use AIArmada\Docs\States\Overdue;
@@ -28,7 +27,7 @@ final readonly class AgingReport
     {
         $currency = self::currency();
 
-        return OwnerUiScope::apply(Doc::query(), includeGlobal: false)
+        return DocumentPaymentTotals::withPaidMinor(OwnerUiScope::apply(Doc::query(), includeGlobal: false)
             ->where('currency', $currency)
             ->whereIn('status', [
                 DocStatus::normalize(Pending::class),
@@ -36,11 +35,7 @@ final readonly class AgingReport
                 DocStatus::normalize(PartiallyPaid::class),
                 DocStatus::normalize(Overdue::class),
             ])
-            ->whereNotNull('due_date')
-            ->withSum(['payments as paid_minor' => static fn (Builder $query): Builder => $query
-                ->forOwner(includeGlobal: false)
-                ->where('status', DocPaymentStatus::Paid->value)
-                ->where('currency', $currency)], 'amount_minor');
+            ->whereNotNull('due_date'));
     }
 
     public static function outstanding(Doc $doc): int
