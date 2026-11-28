@@ -45,6 +45,7 @@ final readonly class OrderOutbox implements OrderOutboxWriter
         $order = Order::query()->forOwner()->findOrFail($orderId);
 
         $this->assertOwnerBoundaryForMutation($order, __METHOD__);
+
         return OwnerContext::withOwner(OwnerContext::fromTypeAndIdOrFail($order->owner_type, $order->owner_id), static fn (): string => OrderOutboxMessage::query()->create([
             'order_id' => $order->getKey(),
             'owner_type' => $order->owner_type,

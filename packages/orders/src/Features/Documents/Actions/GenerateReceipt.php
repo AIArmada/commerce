@@ -6,8 +6,8 @@ namespace AIArmada\Orders\Features\Documents\Actions;
 
 use AIArmada\Orders\Features\Documents\Actions\Concerns\BuildsOrderDocs;
 use AIArmada\Orders\Models\Order;
-use Carbon\CarbonImmutable;
 use AIArmada\Orders\Runtime\OrderDocumentRenderer;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Support\Responsable;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -27,6 +27,7 @@ final class GenerateReceipt
     public function save(Order $order, string $path): string
     {
         $order = $this->resolveOrderForDocument((string) $order->getKey());
+
         return app(OrderDocumentRenderer::class)->save(
             'orders::pdf.invoice',
             'receipt-' . $order->order_number,

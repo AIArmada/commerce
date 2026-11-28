@@ -7,9 +7,9 @@ namespace AIArmada\Orders\Features\Documents\Actions;
 use AIArmada\Orders\Contracts\OrderInvoiceNumber;
 use AIArmada\Orders\Features\Documents\Actions\Concerns\BuildsOrderDocs;
 use AIArmada\Orders\Models\Order;
+use AIArmada\Orders\Runtime\OrderDocumentRenderer;
 use AIArmada\Orders\Runtime\OrderInvoiceDownload;
 use Carbon\CarbonImmutable;
-use AIArmada\Orders\Runtime\OrderDocumentRenderer;
 use Illuminate\Contracts\Support\Responsable;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -26,6 +26,7 @@ final class GenerateInvoice implements OrderInvoiceDownload
     public function save(Order $order, string $path): string
     {
         $order = $this->resolveOrderForDocument((string) $order->getKey());
+
         return app(OrderDocumentRenderer::class)->save(
             'orders::pdf.invoice',
             'invoice-' . $order->order_number,

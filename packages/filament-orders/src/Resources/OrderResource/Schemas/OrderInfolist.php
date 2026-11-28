@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentOrders\Resources\OrderResource\Schemas;
 
-use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
+use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\Orders\Models\Order;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
