@@ -99,9 +99,26 @@ final readonly class RecordDocPayment implements DocumentPaymentRecorder
                     throw new InvalidArgumentException('Document is not payable in its current status.');
                 }
 
-                $totalPaidBefore = (int) $lockedDoc->payments()
-                    ->where('status', DocPaymentStatus::Paid->value)
-                    ->sum('amount_minor');
+                $paidPayments = $lockedDoc->payments()
+                    ->where('status', DocPaymentStatus::Paid->value);
+
+                if ((clone $paidPayments)->where(function (Builder $query) use ($paymentCurrency): void {
+                    $query->where('currency', '<>', $paymentCurrency)
+                        ->orWhere('amount_minor', '<=', 0);
+                })->exists()) {
+                    throw new LogicException('Document payment currency or amount is inconsistent.');
+                }
+
+                $totalPaidBefore = (string) $paidPayments->sum('amount_minor');
+                $maximum = (string) $lockedDoc->total_minor;
+
+                if ($lockedDoc->total_minor < 0 || ! ctype_digit($totalPaidBefore)
+                    || strlen($totalPaidBefore) > strlen($maximum)
+                    || (strlen($totalPaidBefore) === strlen($maximum) && strcmp($totalPaidBefore, $maximum) > 0)) {
+                    throw new LogicException('Recorded document payments exceed the document total.');
+                }
+
+                $totalPaidBefore = (int) $totalPaidBefore;
                 $remainingMinor = $lockedDoc->total_minor - $totalPaidBefore;
 
                 if ($paymentData['amount_minor'] > $remainingMinor) {

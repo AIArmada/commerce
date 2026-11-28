@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\Docs\Contracts\DocumentPaymentRecorder;
 use AIArmada\Docs\Data\DocData;
+use AIArmada\Docs\Enums\DocPaymentStatus;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\Runtime\DocumentRecords;
 use AIArmada\Docs\States\Paid;
@@ -144,4 +145,51 @@ it('rejects currency-only updates that conflict with existing item currencies', 
         ->toThrow(InvalidArgumentException::class, 'currency does not match');
 
     expect($doc->fresh()->currency)->toBe('MYR');
+});
+
+it('rejects payment recording against inconsistent existing payment currencies', function (): void {
+    $doc = Doc::factory()->create([
+        'status' => Sent::class,
+        'total_minor' => 100,
+        'currency' => 'MYR',
+    ]);
+
+    $doc->payments()->create([
+        'amount_minor' => 40,
+        'currency' => 'USD',
+        'payment_method' => 'cash',
+        'status' => DocPaymentStatus::Paid,
+        'paid_at' => now(),
+    ]);
+
+    expect(fn () => app(DocumentPaymentRecorder::class)->record((string) $doc->getKey(), [
+        'amount_minor' => 60,
+        'payment_method' => 'cash',
+    ]))->toThrow(LogicException::class, 'currency or amount is inconsistent');
+
+    expect($doc->payments()->count())->toBe(1)
+        ->and($doc->refresh()->status->equals(Sent::class))->toBeTrue();
+});
+
+it('rejects payment recording when the recorded balance already exceeds the document total', function (): void {
+    $doc = Doc::factory()->create([
+        'status' => Sent::class,
+        'total_minor' => 100,
+        'currency' => 'MYR',
+    ]);
+
+    $doc->payments()->create([
+        'amount_minor' => 101,
+        'currency' => 'MYR',
+        'payment_method' => 'cash',
+        'status' => DocPaymentStatus::Paid,
+        'paid_at' => now(),
+    ]);
+
+    expect(fn () => app(DocumentPaymentRecorder::class)->record((string) $doc->getKey(), [
+        'amount_minor' => 1,
+        'payment_method' => 'cash',
+    ]))->toThrow(LogicException::class, 'exceed the document total');
+
+    expect($doc->payments()->count())->toBe(1);
 });
