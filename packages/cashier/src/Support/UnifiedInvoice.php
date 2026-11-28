@@ -8,6 +8,7 @@ use AIArmada\Cashier\Contracts\InvoiceContract;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
+use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
 final readonly class UnifiedInvoice
@@ -93,6 +94,13 @@ final readonly class UnifiedInvoice
             pdfUrl: $invoice->pdfUrl(),
             original: $original,
         );
+    }
+
+    public function isAccessibleTo(Model $user): bool
+    {
+        $key = $user->getKey();
+
+        return $key !== null && (string) $key === $this->userId;
     }
 
     public function formattedAmount(): string

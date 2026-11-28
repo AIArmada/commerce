@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Cashier\Gateways\StripeGateway;
+use AIArmada\Cashier\Drivers\StripeGateway;
 use AIArmada\Commerce\Tests\Cashier\CashierTestCase;
 use AIArmada\Commerce\Tests\Cashier\Fixtures\OwnerScopedBillableUser;
 use Stripe\ApiRequestor;
@@ -10,6 +10,10 @@ use Stripe\HttpClient\ClientInterface;
 use Stripe\HttpClient\CurlClient;
 
 uses(CashierTestCase::class);
+
+beforeEach(function (): void {
+    config()->set('cashier.tests.owner.enabled', false);
+});
 
 /*
 |--------------------------------------------------------------------------
@@ -228,6 +232,51 @@ it('uses a distinct key and a distinct provider payment for a separate attempt',
             ->and($http->created)->toBe(2)
             ->and($http->header($http->calls[0]['headers'], 'Idempotency-Key'))->toBe('chk06-session:attempt:1')
             ->and($http->header($http->calls[1]['headers'], 'Idempotency-Key'))->toBe('chk06-session:attempt:2');
+    } finally {
+        $http->restore();
+    }
+});
+
+it('discards a caller supplied customer in favour of the canonical billable identity', function (): void {
+    config()->set('cashier.secret', 'sk_test_chk06');
+    config()->set('cashier.currency', 'MYR');
+
+    $http = new Chk06StripeTransportClient;
+    $http->useFake();
+
+    try {
+        (new StripeGateway([]))->charge(
+            chk06StripeBillable('cus_canonical'),
+            2500,
+            'pm_card_visa',
+            ['customer' => 'cus_caller_override'],
+        );
+
+        expect($http->calls[0]['params']['customer'])->toBe('cus_canonical');
+    } finally {
+        $http->restore();
+    }
+});
+
+it('omits a caller supplied customer when the billable has no canonical stripe identity', function (): void {
+    config()->set('cashier.secret', 'sk_test_chk06');
+    config()->set('cashier.currency', 'MYR');
+
+    $http = new Chk06StripeTransportClient;
+    $http->useFake();
+
+    try {
+        $billable = chk06StripeBillable();
+        $billable->forceFill(['stripe_id' => null]);
+
+        (new StripeGateway([]))->charge(
+            $billable,
+            2500,
+            'pm_card_visa',
+            ['customer' => 'cus_caller_override'],
+        );
+
+        expect($http->calls[0]['params'])->not->toHaveKey('customer');
     } finally {
         $http->restore();
     }

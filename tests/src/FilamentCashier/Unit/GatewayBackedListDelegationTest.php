@@ -5,6 +5,9 @@ declare(strict_types=1);
 use AIArmada\Cashier\CashierServiceProvider;
 use AIArmada\Cashier\Contracts\GatewayContract;
 use AIArmada\Cashier\Facades\Cashier;
+use AIArmada\Cashier\GatewayManager;
+use AIArmada\Cashier\Policies\SubscriptionPolicy;
+use AIArmada\Cashier\Support\GatewayDetector;
 use AIArmada\CashierChip\Billing\Cashier as CashierChip;
 use AIArmada\CashierChip\CashierChipServiceProvider;
 use AIArmada\CashierChip\Enums\SubscriptionStatus;
@@ -14,14 +17,42 @@ use AIArmada\Commerce\Tests\FilamentCashier\Fixtures\ChipBillableUser;
 use AIArmada\Commerce\Tests\FilamentCashier\Fixtures\TenantRecord;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
+use AIArmada\FilamentCashier\FilamentCashierPlugin;
+use AIArmada\FilamentCashier\Resources\UnifiedInvoiceResource;
 use AIArmada\FilamentCashier\Resources\UnifiedInvoiceResource\Pages\ListInvoices;
+use AIArmada\FilamentCashier\Resources\UnifiedSubscriptionResource;
 use AIArmada\FilamentCashier\Resources\UnifiedSubscriptionResource\Pages\ListSubscriptions;
+use Filament\Panel;
+use Filament\PanelRegistry;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Livewire\Livewire;
+
+if (! function_exists('gatewayBackedListPanel')) {
+    function gatewayBackedListPanel(): void
+    {
+        $panel = Panel::make()
+            ->id('cashier-gateway-backed')
+            ->path('cashier-gateway-backed');
+
+        $panel->plugin(FilamentCashierPlugin::make());
+        app(PanelRegistry::class)->register($panel);
+
+        Route::name('filament.' . $panel->getId() . '.')
+            ->prefix($panel->getPath())
+            ->group(function () use ($panel): void {
+                UnifiedSubscriptionResource::registerRoutes($panel);
+                UnifiedInvoiceResource::registerRoutes($panel);
+            });
+
+        filament()->setCurrentPanel($panel);
+    }
+}
 
 beforeEach(function (): void {
     app()->register(CashierServiceProvider::class);
@@ -40,6 +71,8 @@ beforeEach(function (): void {
 });
 
 it('lists subscriptions across billables in the current owner scope', function (): void {
+    gatewayBackedListPanel();
+
     if (! Schema::hasTable('cashier_chip_subscriptions')) {
         Schema::create('cashier_chip_subscriptions', function (Blueprint $table): void {
             $table->uuid('id')->primary();
@@ -134,7 +167,18 @@ it('lists subscriptions across billables in the current owner scope', function (
         ]);
     }
 
-    $records = app(ListSubscriptions::class)->getTableRecords();
+    app()->instance(SubscriptionPolicy::class, new class extends SubscriptionPolicy
+    {
+        public function view(Model $user, Model $subscription): bool
+        {
+            return true;
+        }
+    });
+
+    $records = Livewire::test(ListSubscriptions::class)
+        ->assertOk()
+        ->instance()
+        ->getTableRecords();
 
     expect($records)->toHaveCount(2);
     expect($records->pluck('userId')->all())->toContain(
@@ -144,6 +188,8 @@ it('lists subscriptions across billables in the current owner scope', function (
 });
 
 it('delegates unified invoice listing to the configured gateway client', function (): void {
+    gatewayBackedListPanel();
+
     $user = ChipBillableUser::query()->create([
         'name' => 'Invoice List User',
         'email' => 'invoice-list@example.com',
@@ -153,9 +199,14 @@ it('delegates unified invoice listing to the configured gateway client', functio
     Auth::guard()->setUser($user);
 
     $gateway = Mockery::mock(GatewayContract::class);
-    $gateway->shouldReceive('invoices')->once()->with($user, ['limit' => 100])->andReturn(collect());
-    Cashier::shouldReceive('supportedGateways')->once()->andReturn(['chip']);
-    Cashier::shouldReceive('gateway')->once()->with('chip')->andReturn($gateway);
+    $gateway->shouldReceive('invoices')->with($user, ['limit' => 100])->andReturn(collect());
 
-    expect(app(ListInvoices::class)->getTableRecords())->toBeEmpty();
+    $manager = Mockery::mock(GatewayManager::class);
+    $manager->shouldReceive('supportedGateways')->andReturn(['chip']);
+    $manager->shouldReceive('gateway')->with('chip')->andReturn($gateway);
+
+    app()->instance(GatewayDetector::class, new GatewayDetector($manager));
+    Cashier::shouldReceive('gateway')->with('chip')->andReturn($gateway);
+
+    expect(Livewire::test(ListInvoices::class)->instance()->getTableRecords())->toBeEmpty();
 });

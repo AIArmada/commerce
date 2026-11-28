@@ -30,7 +30,7 @@ The `aiarmada/cashier` package is the unified multi-gateway billing abstraction 
 
 ## Main models services or surfaces
 
-- **Core surfaces** — unified subscription, invoice, checkout, and one-off payment APIs across installed gateways (`Actions\CreateSubscription`, `CancelSubscription`, `CreatePayment`, `RefundPayment`, `SyncWebhook`)
+- **Core surfaces** — unified subscription, invoice, checkout, and one-off payment APIs across installed gateways (`Actions\CreateSubscription`, `CancelSubscription`, `CreatePayment`, `RefundPayment`, `ReplayWebhook`, `SyncWebhook`)
 - **Wrapper traits** — billable helpers that compose gateway-specific traits into one interface (see `src/Concerns/`; 12 `src/Contracts/` define the seams)
 - **Integration seams** — customer-model registration and gateway detection or delegation (`Support\GatewayDetector`, `Gateways\Stripe|Chip`, `Checkout/`)
 
