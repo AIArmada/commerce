@@ -161,6 +161,23 @@ describe('Webhook signature enforcement', function (): void {
         ])))->toBeFalse();
     });
 
+    it('rejects malformed signature values without throwing', function (): void {
+        $raw = '{"type":"charge.succeeded"}';
+        $secret = 'whsec_test';
+        $signature = stripeSignature($raw, $secret);
+        $gateway = new StripeGateway(['webhook_secret' => $secret]);
+
+        expect($gateway->verifyWebhookSignature($raw, new HeaderBag(['Stripe-Signature' => '123'])))->toBeFalse()
+            ->and($gateway->verifyWebhookSignature($raw, ['Stripe-Signature' => true]))->toBeFalse()
+            ->and($gateway->verifyWebhookSignature($raw, ['Stripe-Signature' => ['', $signature]]))->toBeFalse()
+            ->and($gateway->verifyWebhookSignature($raw, ['Stripe-Signature' => [$signature, null]]))->toBeFalse()
+            ->and($gateway->verifyWebhookSignature($raw, ['Stripe-Signature' => [$signature, $signature]]))->toBeFalse()
+            ->and($gateway->verifyWebhookSignature($raw, [
+                'Stripe-Signature' => '',
+                'stripe-signature' => $signature,
+            ]))->toBeFalse();
+    });
+
     it('never queues the HTTP request with WebhookReceived', function (): void {
         $request = Request::create('/webhook', 'POST', [], [], [], [], '{"type":"x"}');
         $event = new WebhookReceived('stripe', ['type' => 'x'], $request);

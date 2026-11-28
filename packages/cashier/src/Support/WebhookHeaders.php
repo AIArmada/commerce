@@ -9,7 +9,7 @@ use Symfony\Component\HttpFoundation\HeaderBag;
 final readonly class WebhookHeaders
 {
     /**
-     * @param  array<string, array<string, true>>  $values
+     * @param  array<string, list<mixed>>  $values
      */
     private function __construct(private array $values) {}
 
@@ -18,67 +18,41 @@ final readonly class WebhookHeaders
      */
     public static function from(array | HeaderBag $headers): self
     {
-        if ($headers instanceof HeaderBag) {
-            $headers = $headers->all();
-        }
-
         $values = [];
 
-        foreach ($headers as $name => $value) {
-            $name = mb_strtolower(mb_trim((string) $name));
-
-            if ($name === '') {
-                continue;
-            }
-
-            foreach (is_array($value) ? $value : [$value] as $item) {
-                if (! is_scalar($item)) {
-                    continue;
-                }
-
-                $item = mb_trim((string) $item);
-
-                if ($item === '') {
-                    continue;
-                }
-
-                $values[$name][$item] = true;
+        foreach ($headers instanceof HeaderBag ? $headers->all() : $headers as $name => $value) {
+            if (is_string($name)) {
+                $values[mb_strtolower($name)][] = $value;
             }
         }
 
         return new self($values);
     }
 
-    public function single(string ...$names): ?string
+    public function single(string $name): ?string
     {
-        $values = $this->matchingValues($names);
+        $values = $this->values[mb_strtolower($name)] ?? [];
 
         if (count($values) !== 1) {
             return null;
         }
 
-        return array_key_first($values);
-    }
+        $value = $values[0];
 
-    public function hasAmbiguousValues(string ...$names): bool
-    {
-        return count($this->matchingValues($names)) > 1;
-    }
-
-    /**
-     * @param  list<string>  $names
-     * @return array<string, true>
-     */
-    private function matchingValues(array $names): array
-    {
-        $values = [];
-
-        foreach ($names as $name) {
-            foreach (array_keys($this->values[mb_strtolower($name)] ?? []) as $value) {
-                $values[(string) $value] = true;
+        if (is_array($value)) {
+            if (! array_is_list($value) || count($value) !== 1) {
+                return null;
             }
+
+            $value = $value[0];
         }
 
-        return $values;
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $value = mb_trim($value);
+
+        return $value === '' ? null : $value;
     }
 }
