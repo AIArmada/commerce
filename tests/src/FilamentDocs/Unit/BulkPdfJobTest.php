@@ -131,7 +131,7 @@ it('rejects global documents in tenant bulk pdf requests before queueing any job
     $tenantDoc = OwnerContext::withOwner($owner, fn (): Doc => Doc::factory()->create());
 
     OwnerContext::withOwner($owner, function () use ($globalDoc, $tenantDoc): void {
-        expect(fn () => DocBulkActions::dispatchPdfJobs(new \\Illuminate\\Database\\Eloquent\\Collection([$tenantDoc, $globalDoc])))
+        expect(fn () => DocBulkActions::dispatchPdfJobs(new Collection([$tenantDoc, $globalDoc])))
             ->toThrow(NotFoundHttpException::class);
     });
 
