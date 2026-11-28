@@ -3,12 +3,14 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Contracts\EventCheckInService;
 use AIArmada\Events\Events\EventAttendanceCheckedIn;
 use AIArmada\Events\Events\RegistrationCheckedIn;
 use AIArmada\Events\Features\Attendance\Models\EventAttendance;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
+use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event as EventFacade;
@@ -30,6 +32,66 @@ it('checks in an attendee', function (): void {
     expect($attendance->id)->not->toBeNull()
         ->and($attendance->checkedInAt)->not->toBeNull()
         ->and($model->logs()->count())->toBe(1);
+});
+
+it('infers the earliest check-in occurrence without a registration or explicit occurrence', function (): void {
+    $event = Event::factory()->create();
+    $later = EventOccurrence::factory()->create([
+        'event_id' => $event->id,
+        'starts_at' => now()->addDays(2),
+    ]);
+    $earlier = EventOccurrence::factory()->create([
+        'event_id' => $event->id,
+        'starts_at' => now()->addDay(),
+    ]);
+
+    $attendance = app(EventCheckInService::class)->checkIn([
+        'event_id' => $event->id,
+        'attendance_type' => 'walk_in',
+        'check_in_source' => 'kiosk',
+    ]);
+
+    expect($attendance->occurrenceId)->toBe($earlier->id)
+        ->and($attendance->occurrenceId)->not->toBe($later->id);
+});
+
+it('infers the session from a session-ticketable pass without masking the occurrence', function (): void {
+    $event = Event::factory()->create();
+    $occurrence = EventOccurrence::factory()->create(['event_id' => $event->id]);
+    $session = EventSession::factory()->create([
+        'event_id' => $event->id,
+        'event_occurrence_id' => $occurrence->id,
+    ]);
+    $registration = EventRegistration::factory()->create([
+        'event_id' => $event->id,
+        'event_occurrence_id' => $occurrence->id,
+    ]);
+    $pass = createEventPass(createEventTicketType($session), $registration, [
+        'session_id' => null,
+        'occurrence_id' => null,
+        'status' => 'issued',
+    ]);
+
+    $attendance = app(EventCheckInService::class)->checkIn([
+        'event_id' => $event->id,
+        'event_registration_id' => $registration->id,
+        'pass_id' => $pass->id,
+    ]);
+
+    expect($attendance->sessionId)->toBe($session->id)
+        ->and($attendance->occurrenceId)->toBe($occurrence->id);
+});
+
+it('infers the occurrence for a global attendee in explicit global context', function (): void {
+    $event = OwnerContext::withOwner(null, fn () => Event::factory()->create());
+    $occurrence = OwnerContext::withOwner(null, fn () => EventOccurrence::factory()->create(['event_id' => $event->id]));
+
+    $attendance = OwnerContext::withOwner(null, fn () => app(EventCheckInService::class)->checkIn([
+        'event_id' => $event->id,
+        'attendance_type' => 'walk_in',
+    ]));
+
+    expect($attendance->occurrenceId)->toBe($occurrence->id);
 });
 
 it('infers the occurrence from the participant registration', function (): void {
@@ -170,7 +232,7 @@ it('rejects check-in against an explicitly supplied occurrence that is not accep
     ]))->toThrow(InvalidArgumentException::class, 'not accepting check-ins');
 });
 
-it('rejects invalid passes during check-in', function (): void {
+it('rejects invalid passes during check-in', function (string $status): void {
     $event = Event::factory()->create();
     $occurrence = EventOccurrence::factory()->create(['event_id' => $event->id]);
     $registration = EventRegistration::factory()->create([
@@ -178,7 +240,7 @@ it('rejects invalid passes during check-in', function (): void {
         'event_occurrence_id' => $occurrence->id,
     ]);
     $ticketType = createEventTicketType($occurrence);
-    $pass = createEventPass($ticketType, $registration, ['status' => 'revoked']);
+    $pass = createEventPass($ticketType, $registration, ['status' => $status]);
 
     expect(fn () => app(EventCheckInService::class)->checkIn([
         'event_id' => $event->id,
@@ -186,7 +248,7 @@ it('rejects invalid passes during check-in', function (): void {
         'event_registration_id' => $registration->id,
         'pass_id' => $pass->id,
     ]))->toThrow(InvalidArgumentException::class, 'not valid for check-in');
-});
+})->with(['revoked', 'pending']);
 
 it('keeps anonymous walk-ins independent of existing attendances', function (): void {
     $event = Event::factory()->create();
@@ -254,4 +316,72 @@ it('does not emit check-in events when the enclosing transaction rolls back', fu
     expect(EventAttendance::query()->where('event_registration_id', $registration->id)->exists())->toBeFalse();
     EventFacade::assertNotDispatched(EventAttendanceCheckedIn::class);
     EventFacade::assertNotDispatched(RegistrationCheckedIn::class);
+});
+
+it('rejects a session pass at a different session and infers its assigned session', function (): void {
+    $event = Event::factory()->create();
+    $occurrence = EventOccurrence::factory()->create(['event_id' => $event->id]);
+    $sessions = EventSession::factory()->count(2)->create([
+        'event_id' => $event->id,
+        'event_occurrence_id' => $occurrence->id,
+    ]);
+    $registration = EventRegistration::factory()->create([
+        'event_id' => $event->id,
+        'event_occurrence_id' => $occurrence->id,
+    ]);
+    $pass = createEventPass(createEventTicketType($occurrence), $registration, [
+        'session_id' => $sessions[0]->id,
+        'status' => 'issued',
+    ]);
+    $payload = [
+        'event_id' => $event->id,
+        'event_occurrence_id' => $occurrence->id,
+        'event_registration_id' => $registration->id,
+        'pass_id' => $pass->id,
+    ];
+
+    expect(fn () => app(EventCheckInService::class)->checkIn([
+        ...$payload,
+        'event_session_id' => $sessions[1]->id,
+    ]))->toThrow(InvalidArgumentException::class, 'does not belong to the selected event session');
+
+    expect(EventAttendance::query()->count())->toBe(0);
+
+    $attendance = app(EventCheckInService::class)->checkIn($payload);
+
+    expect($attendance->sessionId)->toBe($sessions[0]->id);
+});
+
+it('infers and validates the occurrence from an occurrence-ticketable pass', function (): void {
+    $event = Event::factory()->create();
+    $occurrence = EventOccurrence::factory()->create(['event_id' => $event->id]);
+    $otherOccurrence = EventOccurrence::factory()->create(['event_id' => $event->id]);
+    $registration = EventRegistration::factory()->create([
+        'event_id' => $event->id,
+        'event_occurrence_id' => $occurrence->id,
+    ]);
+    $pass = createEventPass(createEventTicketType($occurrence), $registration, [
+        'occurrence_id' => null,
+        'status' => 'issued',
+    ]);
+
+    $payload = [
+        'event_id' => $event->id,
+        'event_registration_id' => $registration->id,
+        'pass_id' => $pass->id,
+    ];
+
+    expect(fn () => app(EventCheckInService::class)->checkIn([
+        ...$payload,
+        'event_occurrence_id' => $otherOccurrence->id,
+    ]))->toThrow(InvalidArgumentException::class, 'does not belong to the selected event occurrence');
+
+    expect(EventAttendance::query()->count())->toBe(0);
+
+    $attendance = app(EventCheckInService::class)->checkIn([
+        ...$payload,
+        'event_occurrence_id' => $occurrence->id,
+    ]);
+
+    expect($attendance->occurrenceId)->toBe($occurrence->id);
 });
