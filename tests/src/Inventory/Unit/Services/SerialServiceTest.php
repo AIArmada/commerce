@@ -9,14 +9,14 @@ use AIArmada\Inventory\Features\Traceability\Models\InventoryBatch;
 use AIArmada\Inventory\Features\Traceability\Models\InventorySerial;
 use AIArmada\Inventory\Features\Traceability\Persistence\SerialService;
 use AIArmada\Inventory\Features\Traceability\Queries\SerialLookupService;
-use AIArmada\Inventory\States\Available;
-use AIArmada\Inventory\States\Disposed;
-use AIArmada\Inventory\States\InRepair;
-use AIArmada\Inventory\States\Reserved;
-use AIArmada\Inventory\States\Returned;
-use AIArmada\Inventory\States\SerialStatus;
-use AIArmada\Inventory\States\Shipped;
-use AIArmada\Inventory\States\Sold;
+use AIArmada\Inventory\Features\Traceability\States\Available;
+use AIArmada\Inventory\Features\Traceability\States\Disposed;
+use AIArmada\Inventory\Features\Traceability\States\InRepair;
+use AIArmada\Inventory\Features\Traceability\States\Reserved;
+use AIArmada\Inventory\Features\Traceability\States\Returned;
+use AIArmada\Inventory\Features\Traceability\States\SerialStatus;
+use AIArmada\Inventory\Features\Traceability\States\Shipped;
+use AIArmada\Inventory\Features\Traceability\States\Sold;
 use Carbon\CarbonImmutable;
 
 describe('SerialService', function (): void {

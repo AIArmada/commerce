@@ -13,7 +13,7 @@ use AIArmada\FilamentInventory\Resources\InventorySerialResource\Schemas\Invento
 use AIArmada\FilamentInventory\Resources\InventorySerialResource\Schemas\InventorySerialInfolist;
 use AIArmada\FilamentInventory\Resources\InventorySerialResource\Tables\InventorySerialsTable;
 use AIArmada\Inventory\Features\Traceability\Models\InventorySerial;
-use AIArmada\Inventory\States\Available;
+use AIArmada\Inventory\Features\Traceability\States\Available;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use BackedEnum;
 use Filament\Resources\Resource;

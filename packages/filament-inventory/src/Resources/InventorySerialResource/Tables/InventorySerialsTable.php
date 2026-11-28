@@ -7,7 +7,7 @@ namespace AIArmada\FilamentInventory\Resources\InventorySerialResource\Tables;
 use AIArmada\FilamentInventory\Actions\DeleteTraceabilityBulkAction;
 use AIArmada\Inventory\Enums\SerialCondition;
 use AIArmada\Inventory\Features\Traceability\Models\InventorySerial;
-use AIArmada\Inventory\States\SerialStatus;
+use AIArmada\Inventory\Features\Traceability\States\SerialStatus;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\EditAction;

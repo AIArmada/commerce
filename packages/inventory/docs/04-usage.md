@@ -443,8 +443,8 @@ Serial status is a Spatie state cast. Use the state classes for persisted values
 and `SerialStatus::options()` for labelled select options:
 
 ```php
-use AIArmada\Inventory\States\Available;
-use AIArmada\Inventory\States\SerialStatus;
+use AIArmada\Inventory\Features\Traceability\States\Available;
+use AIArmada\Inventory\Features\Traceability\States\SerialStatus;
 
 $serial->status = Available::getMorphClass();
 $serial->save();

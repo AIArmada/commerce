@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Inventory\States;
+namespace AIArmada\Inventory\Features\Traceability\States;
 
 use AIArmada\Inventory\Features\Traceability\Models\InventorySerial;
 use Illuminate\Database\Eloquent\Model;
