@@ -142,7 +142,7 @@ final readonly class StockLevelReport
                 ->groupBy('location_id')
         );
 
-        $values = app(InventoryValues::class)->byLocation($method, (string) config('inventory.defaults.currency', 'MYR'));
+        $values = app(InventoryValues::class)->byLocation($method->value, (string) config('inventory.defaults.currency', 'MYR'));
 
         /** @var Collection<int, array{location_id: string, location_name: string, sku_count: int, total_quantity: int, total_value: int, low_stock_count: int, out_of_stock_count: int}> $stockByLocation */
         $stockByLocation = $query->get()
@@ -173,7 +173,7 @@ final readonly class StockLevelReport
     public function getAbcAnalysis(int $limit = 500, CostingMethod $method = CostingMethod::Fifo): Collection
     {
         $items = app(InventoryValues::class)->rankedItems(
-            $method,
+            $method->value,
             (string) config('inventory.defaults.currency', 'MYR'),
             $limit,
         );
@@ -345,7 +345,7 @@ final readonly class StockLevelReport
         ])->values()->all();
 
         $values = app(InventoryValues::class)->byItemsAtLocations(
-            $method,
+            $method->value,
             (string) config('inventory.defaults.currency', 'MYR'),
             $items,
         );

@@ -17,8 +17,10 @@ final readonly class InventoryValuesQuery implements InventoryValues
 {
     public function __construct(private StandardStockValuesQuery $standard) {}
 
-    public function total(CostingMethod $method, string $currency): int
+    public function total(string $method, string $currency): int
     {
+        $method = CostingMethod::from($method);
+
         if ($method === CostingMethod::Standard) {
             $total = 0;
 
@@ -34,8 +36,10 @@ final readonly class InventoryValuesQuery implements InventoryValues
             ->sum(DB::raw('remaining_quantity * unit_cost_minor')));
     }
 
-    public function byLocation(CostingMethod $method, string $currency): array
+    public function byLocation(string $method, string $currency): array
     {
+        $method = CostingMethod::from($method);
+
         if ($method === CostingMethod::Standard) {
             $values = [];
 
@@ -56,8 +60,10 @@ final readonly class InventoryValuesQuery implements InventoryValues
             ->all();
     }
 
-    public function rankedItems(CostingMethod $method, string $currency, int $limit): array
+    public function rankedItems(string $method, string $currency, int $limit): array
     {
+        $method = CostingMethod::from($method);
+
         if ($limit <= 0) {
             return [];
         }
@@ -88,8 +94,10 @@ final readonly class InventoryValuesQuery implements InventoryValues
             ->all();
     }
 
-    public function byItemsAtLocations(CostingMethod $method, string $currency, array $items): array
+    public function byItemsAtLocations(string $method, string $currency, array $items): array
     {
+        $method = CostingMethod::from($method);
+
         $values = [];
 
         if ($method === CostingMethod::Standard) {

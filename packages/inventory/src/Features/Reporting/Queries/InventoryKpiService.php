@@ -173,7 +173,7 @@ final readonly class InventoryKpiService
     public function getDashboardKpis(CostingMethod $method = CostingMethod::Fifo): array
     {
         $counts = $this->stock->skuCounts((int) config('inventory.default_reorder_point', 10));
-        $totalValue = $this->values->total($method, (string) config('inventory.defaults.currency', 'MYR'));
+        $totalValue = $this->values->total($method->value, (string) config('inventory.defaults.currency', 'MYR'));
         $turnover = $this->calculateOverallTurnoverRatio();
 
         return [
