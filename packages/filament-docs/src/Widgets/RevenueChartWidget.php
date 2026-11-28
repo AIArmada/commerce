@@ -33,8 +33,11 @@ final class RevenueChartWidget extends ChartWidget
             $labels[] = $date->format('M d');
         }
 
+        $currency = MoneyFormatter::normalizeCurrency((string) config('docs.defaults.currency', 'MYR'));
+
         $totalsByDate = OwnerUiScope::apply(Doc::query(), includeGlobal: false)
             ->where('status', DocStatus::normalize(Paid::class))
+            ->where('currency', $currency)
             ->whereBetween('paid_at', [$startDate, $today->endOfDay()])
             ->selectRaw('DATE(paid_at) as paid_date, SUM(total_minor) as total_minor_sum')
             ->groupBy(DB::raw('DATE(paid_at)'))
@@ -42,16 +45,16 @@ final class RevenueChartWidget extends ChartWidget
             ->map(fn (mixed $value): int => (int) $value)
             ->all();
 
-        $currency = (string) config('docs.defaults.currency', 'MYR');
+        $scale = 10 ** MoneyFormatter::precisionFor($currency);
         $data = array_map(
-            static fn (string $date): string => MoneyFormatter::decimalFromMinor((int) ($totalsByDate[$date] ?? 0), $currency),
+            static fn (string $date): float => ($totalsByDate[$date] ?? 0) / $scale,
             $dates,
         );
 
         return [
             'datasets' => [
                 [
-                    'label' => 'Revenue',
+                    'label' => 'Revenue (' . $currency . ')',
                     'data' => $data,
                     'fill' => true,
                     'borderColor' => '#10b981',
@@ -70,7 +73,7 @@ final class RevenueChartWidget extends ChartWidget
 
     protected function getOptions(): array
     {
-        $currencyPrefix = (string) config('docs.defaults.currency', 'MYR') . ' ';
+        $currencyPrefix = MoneyFormatter::normalizeCurrency((string) config('docs.defaults.currency', 'MYR')) . ' ';
 
         return [
             'scales' => [

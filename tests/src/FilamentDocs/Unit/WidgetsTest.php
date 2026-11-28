@@ -11,6 +11,7 @@ use AIArmada\Docs\States\DocStatus;
 use AIArmada\Docs\States\Draft;
 use AIArmada\Docs\States\Overdue;
 use AIArmada\Docs\States\Paid;
+use AIArmada\Docs\States\Pending;
 use AIArmada\FilamentDocs\Widgets\DocStatsWidget;
 use AIArmada\FilamentDocs\Widgets\RecentDocumentsWidget;
 use AIArmada\FilamentDocs\Widgets\RevenueChartWidget;
@@ -138,4 +139,22 @@ it('prevents cross-tenant metric leakage in Filament Docs widgets', function ():
         expect($revenueData['datasets'][0]['data'])->toHaveCount(30);
         expect((float) end($revenueData['datasets'][0]['data']))->toBe(1.0);
     });
+});
+
+it('reports only the configured currency and returns numeric chart data', function (): void {
+    config()->set('docs.defaults.currency', 'MYR');
+
+    Doc::factory()->create(['status' => Paid::class, 'currency' => 'MYR', 'paid_at' => now(), 'total_minor' => 123456]);
+    Doc::factory()->create(['status' => Paid::class, 'currency' => 'JPY', 'paid_at' => now(), 'total_minor' => 50000]);
+    Doc::factory()->create(['status' => Overdue::class, 'currency' => 'MYR', 'total_minor' => 500]);
+    Doc::factory()->create(['status' => Overdue::class, 'currency' => 'JPY', 'total_minor' => 900]);
+    Doc::factory()->create(['status' => Pending::class, 'currency' => 'MYR', 'total_minor' => 700]);
+
+    $stats = filamentDocs_invokeMethod(app(DocStatsWidget::class), 'getStats');
+    expect($stats[3]->getDescription())->toBe('RM1,234.56')
+        ->and($stats[4]->getDescription())->toBe('RM5.00 outstanding');
+
+    $chart = filamentDocs_invokeMethod(app(RevenueChartWidget::class), 'getData');
+    expect($chart['datasets'][0]['label'])->toBe('Revenue (MYR)')
+        ->and(end($chart['datasets'][0]['data']))->toBe(1234.56);
 });

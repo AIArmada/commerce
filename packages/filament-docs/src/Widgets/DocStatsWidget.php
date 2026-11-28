@@ -27,14 +27,16 @@ final class DocStatsWidget extends BaseWidget
         $paid = DocStatus::normalize(Paid::class);
         $overdue = DocStatus::normalize(Overdue::class);
 
+        $currency = MoneyFormatter::normalizeCurrency((string) config('docs.defaults.currency', 'MYR'));
+
         $row = OwnerUiScope::apply(Doc::query(), includeGlobal: false)
             ->selectRaw('COUNT(*) as total_count')
             ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as draft_count', [$draft])
             ->selectRaw('SUM(CASE WHEN status IN (?, ?) THEN 1 ELSE 0 END) as pending_count', [$pending, $sent])
             ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as paid_count', [$paid])
             ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as overdue_count', [$overdue])
-            ->selectRaw('SUM(CASE WHEN status = ? THEN total_minor ELSE 0 END) as paid_revenue', [$paid])
-            ->selectRaw('SUM(CASE WHEN status IN (?, ?, ?) THEN total_minor ELSE 0 END) as outstanding_revenue', [$pending, $sent, $overdue])
+            ->selectRaw('SUM(CASE WHEN status = ? AND currency = ? THEN total_minor ELSE 0 END) as paid_revenue', [$paid, $currency])
+            ->selectRaw('SUM(CASE WHEN status = ? AND currency = ? THEN total_minor ELSE 0 END) as outstanding_revenue', [$overdue, $currency])
             ->first();
 
         $totalDocs = (int) ($row?->getAttribute('total_count') ?? 0);
@@ -63,12 +65,12 @@ final class DocStatsWidget extends BaseWidget
                 ->color('warning'),
 
             Stat::make('Paid', $paidCount)
-                ->description($this->formatCurrency($totalRevenue))
+                ->description(MoneyFormatter::formatMinor($totalRevenue, $currency))
                 ->descriptionIcon(Heroicon::CheckCircle)
                 ->color('success'),
 
             Stat::make('Overdue', $overdueCount)
-                ->description($this->formatCurrency($pendingRevenue) . ' outstanding')
+                ->description(MoneyFormatter::formatMinor($pendingRevenue, $currency) . ' outstanding')
                 ->descriptionIcon(Heroicon::ExclamationTriangle)
                 ->color($overdueCount > 0 ? 'danger' : 'success'),
         ];
@@ -79,8 +81,4 @@ final class DocStatsWidget extends BaseWidget
         return 5;
     }
 
-    private function formatCurrency(int | string $amountMinor): string
-    {
-        return MoneyFormatter::formatMinor((int) $amountMinor, (string) config('docs.defaults.currency', 'MYR'));
-    }
 }
