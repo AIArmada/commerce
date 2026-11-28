@@ -6,6 +6,11 @@ namespace AIArmada\Cashier\Contracts;
 
 interface WebhookEventSource
 {
-    /** @return array<string, mixed> */
-    public function fetchWebhookEvent(string $eventId): array;
+    /**
+     * Re-fetch and replay a provider event by ID.
+     *
+     * The event is fetched over the authenticated gateway API; no unsigned
+     * caller-supplied payload is accepted.
+     */
+    public function replayWebhookEvent(string $eventId): mixed;
 }

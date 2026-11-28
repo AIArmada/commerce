@@ -6,6 +6,7 @@ use AIArmada\Cashier\Actions\CancelSubscription;
 use AIArmada\Cashier\Actions\CreatePayment;
 use AIArmada\Cashier\Actions\CreateSubscription;
 use AIArmada\Cashier\Actions\RefundPayment;
+use AIArmada\Cashier\Actions\SetPreferredGateway;
 use AIArmada\Cashier\Concerns\Billable;
 use AIArmada\Cashier\Contracts\BillableContract;
 use AIArmada\Cashier\Contracts\GatewayContract;
@@ -114,6 +115,7 @@ describe('Action input validation', function (): void {
 describe('Action owner authorization', function (): void {
     beforeEach(function (): void {
         config()->set('commerce-support.owner.enabled', true);
+        config()->set('cashier.models.billable', OwnerScopedBillableUser::class);
         config()->set('cashier.tests.owner.enabled', true);
 
         $this->ownerA = Tenant::query()->create(['name' => 'Tenant A']);
@@ -178,6 +180,22 @@ describe('Billable and gateway guards', function (): void {
 
         expect(fn () => $user->setPreferredGateway('nope'))
             ->toThrow(InvalidGatewayException::class);
+    });
+
+    it('rejects non-billable models before writing a preferred gateway', function (): void {
+        $user = $this->createUser();
+
+        $nonBillable = new class extends Model
+        {
+            protected $table = 'users';
+
+            protected $guarded = [];
+        };
+
+        $nonBillable->setAttribute($nonBillable->getKeyName(), $user->getKey());
+
+        expect(fn () => app(SetPreferredGateway::class)->handle($nonBillable, 'stripe'))
+            ->toThrow(InvalidArgumentException::class);
     });
 
     it('reads uncast trial timestamps without fataling', function (): void {

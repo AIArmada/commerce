@@ -39,12 +39,12 @@ keywords:
 ## Decide fast
 - Use when: One billing API across Stripe + CHIP.
 - Skip when: CHIP-only recurring — see cashier-chip; direct gateway calls — see chip.
-- Owner/security: No HasOwner models; OwnerScopedQuery helper only.
+- Owner/security: No HasOwner models; `BillingOwnerScope` + `OwnerScopedQuery` enforce billable and subscription boundaries.
 
 ## Key surfaces
 - Queries: `Queries/CustomerSubscriptionsQuery` supplies the customer portal.
 - Support DTOs: `UnifiedInvoice`, `UnifiedSubscription`
-- Actions/Services: `Actions/CancelSubscription`, `Actions/CreatePayment`, `Actions/CreateSubscription`, `Actions/RefundPayment`, `Actions/SyncWebhook`, `Support/CartIntegrationRegistrar`, `Support/CartManagerWithPayment`, `Support/GatewayDetector`
+- Actions/Services: `Actions/CancelSubscription`, `Actions/CreatePayment`, `Actions/CreateSubscription`, `Actions/ReplayWebhook`, `Actions/RefundPayment`, `Actions/SyncWebhook`, `Support/BillingOwnerScope`, `Support/CartIntegrationRegistrar`, `Support/CartManagerWithPayment`, `Support/GatewayDetector`
 - Config `cashier.php`: `models`, `billable`, `default`, `currency`, `locale`, `gateways`, and cart metadata/integration switches
 
 ## Docs map

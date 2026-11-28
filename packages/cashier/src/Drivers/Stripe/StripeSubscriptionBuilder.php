@@ -250,6 +250,8 @@ class StripeSubscriptionBuilder implements SubscriptionBuilderContract
      */
     public function add(array $options = []): SubscriptionContract
     {
+        ActionGuard::assertBillableInScope($this->billable);
+
         $subscription = $this->builder->add($options);
 
         return new StripeSubscription($subscription);

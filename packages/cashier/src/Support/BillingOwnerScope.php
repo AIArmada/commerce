@@ -1,0 +1,211 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AIArmada\Cashier\Support;
+
+use AIArmada\Cashier\Contracts\BillableContract;
+use AIArmada\CommerceSupport\Data\OwnerScopeConfig;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerQuery;
+use AIArmada\CommerceSupport\Support\OwnerScope;
+use AIArmada\CommerceSupport\Traits\HasOwner;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use RuntimeException;
+
+final class BillingOwnerScope
+{
+    public static function billableModel(?string $override = null): ?string
+    {
+        foreach ([$override, config('cashier.models.billable')] as $candidate) {
+            if (! is_string($candidate) || mb_trim($candidate) === '') {
+                continue;
+            }
+
+            return self::normalizeModelClass($candidate);
+        }
+
+        return self::normalizeModelClass(config('auth.providers.users.model'));
+    }
+
+    public static function requireBillableModel(?string $override = null): string
+    {
+        $model = self::billableModel($override);
+
+        if ($model === null) {
+            throw new RuntimeException('Cashier requires a configured billable Eloquent model class.');
+        }
+
+        return $model;
+    }
+
+    public static function modelOwnerConfig(string $modelClass): ?OwnerScopeConfig
+    {
+        if (! class_exists($modelClass) || ! is_a($modelClass, Model::class, true)) {
+            return null;
+        }
+
+        if (method_exists($modelClass, 'ownerScopeConfig')) {
+            $config = $modelClass::ownerScopeConfig();
+
+            return $config instanceof OwnerScopeConfig ? $config : null;
+        }
+
+        if (in_array(HasOwner::class, class_uses_recursive($modelClass), true)) {
+            return new OwnerScopeConfig(enabled: true);
+        }
+
+        return null;
+    }
+
+    public static function effectiveOwnerConfig(string $modelClass): ?OwnerScopeConfig
+    {
+        $native = self::modelOwnerConfig($modelClass);
+
+        if ($native === null) {
+            return null;
+        }
+
+        $globalEnabled = (bool) config('commerce-support.owner.enabled', false);
+
+        if (! $native->enabled && ! $globalEnabled) {
+            return null;
+        }
+
+        if ($native->enabled && ! $globalEnabled) {
+            return $native;
+        }
+
+        return new OwnerScopeConfig(
+            enabled: true,
+            includeGlobal: $native->includeGlobal,
+            owner: $native->owner,
+            ownerTypeColumn: $native->ownerTypeColumn,
+            ownerIdColumn: $native->ownerIdColumn,
+            autoAssignOnCreate: $native->autoAssignOnCreate,
+        );
+    }
+
+    public static function billableOwnerConfig(?string $override = null): ?OwnerScopeConfig
+    {
+        $model = self::billableModel($override);
+
+        return $model === null ? null : self::effectiveOwnerConfig($model);
+    }
+
+    public static function ownerModeEnabled(?string $override = null): bool
+    {
+        if ((bool) config('commerce-support.owner.enabled', false)) {
+            return true;
+        }
+
+        $model = self::billableModel($override);
+
+        if ($model === null) {
+            return false;
+        }
+
+        return self::modelOwnerConfig($model)?->enabled === true;
+    }
+
+    public static function resolveOwner(?OwnerScopeConfig $config = null): ?Model
+    {
+        return $config === null
+            ? OwnerContext::resolve()
+            : OwnerContext::resolveConfigured($config);
+    }
+
+    public static function isConfiguredBillable(Model $billable): bool
+    {
+        $configured = self::billableModel();
+
+        return $configured !== null && $billable instanceof $configured;
+    }
+
+    public static function assertBillableInScope(BillableContract $billable): void
+    {
+        if (! self::ownerModeEnabled()) {
+            return;
+        }
+
+        if (! $billable instanceof Model) {
+            throw new AuthorizationException('Cashier owner-scoped billing requires an Eloquent billable model.');
+        }
+
+        if (! self::isConfiguredBillable($billable)) {
+            throw new AuthorizationException('Billable is not the configured cashier billable model.');
+        }
+
+        $config = self::billableOwnerConfig();
+        $owner = self::resolveOwner($config);
+
+        if ($owner !== null) {
+            if (self::billableMatchesOwner($billable, $owner)) {
+                return;
+            }
+
+            throw new AuthorizationException('Cross-owner billing mutation blocked for ' . $billable::class . '.');
+        }
+
+        if (OwnerContext::isExplicitGlobal() && self::billableMatchesOwner($billable, null)) {
+            return;
+        }
+
+        throw new AuthorizationException('Owner context is required for owner-scoped billing mutations.');
+    }
+
+    public static function billableMatchesOwner(Model $billable, ?Model $owner): bool
+    {
+        if ($owner === null) {
+            return method_exists($billable, 'hasOwner') && ! $billable->hasOwner();
+        }
+
+        if (method_exists($billable, 'belongsToOwner') && $billable->belongsToOwner($owner)) {
+            return true;
+        }
+
+        return self::sameSubject($billable, $owner);
+    }
+
+    public static function constrainQuery(
+        Builder $query,
+        ?Model $owner,
+        OwnerScopeConfig $config,
+        bool $includeGlobal = false,
+    ): Builder {
+        return OwnerQuery::applyToEloquentBuilder(
+            $query->withoutGlobalScope(OwnerScope::class),
+            $owner,
+            $includeGlobal,
+            $config->ownerTypeColumn,
+            $config->ownerIdColumn,
+        );
+    }
+
+    /**
+     * @return class-string<Model>|null
+     */
+    private static function normalizeModelClass(mixed $model): ?string
+    {
+        if (! is_string($model)) {
+            return null;
+        }
+
+        $model = mb_trim($model);
+
+        if ($model === '' || ! class_exists($model) || ! is_a($model, Model::class, true)) {
+            return null;
+        }
+
+        /** @var class-string<Model> $model */
+        return $model;
+    }
+
+    private static function sameSubject(Model $billable, Model $owner): bool
+    {
+        return $billable instanceof $owner
+            && (string) $billable->getKey() === (string) $owner->getKey();
+    }
+}

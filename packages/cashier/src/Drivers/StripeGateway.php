@@ -22,9 +22,11 @@ use AIArmada\Cashier\Drivers\Stripe\StripePaymentMethod;
 use AIArmada\Cashier\Drivers\Stripe\StripeSubscription;
 use AIArmada\Cashier\Drivers\Stripe\StripeSubscriptionBuilder;
 use AIArmada\Cashier\Exceptions\GatewayRetrievalException;
-use AIArmada\Cashier\Exceptions\Webhook\WebhookVerificationException;
 use AIArmada\Cashier\Support\ActionGuard;
+use AIArmada\Cashier\Support\BillingOwnerScope;
 use AIArmada\Cashier\Support\PaymentOperationLimiter;
+use AIArmada\Cashier\Support\VerifiedWebhookHandler;
+use AIArmada\Cashier\Support\WebhookHeaders;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
@@ -41,6 +43,7 @@ use Stripe\Exception\InvalidRequestException;
 use Stripe\Service\EventService;
 use Stripe\StripeClient;
 use Stripe\Webhook;
+use Symfony\Component\HttpFoundation\HeaderBag;
 use Throwable;
 
 /**
@@ -245,7 +248,11 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
             'refund',
             'payment:' . $paymentId,
             function () use ($paymentId, $amount): StripePayment {
-                if ($this->cashierOwnerScopingEnabled()) {
+                if (BillingOwnerScope::ownerModeEnabled()) {
+                    if (! $this->cashierOwnerScopingEnabled()) {
+                        throw new AuthorizationException('Payment is not accessible without a billable owner mapping.');
+                    }
+
                     $payment = $this->client()->paymentIntents->retrieve($paymentId);
 
                     if (! $this->stripeCustomerBelongsToCurrentOwner($payment->customer ?? null)) {
@@ -586,18 +593,14 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
     /**
      * Verify a webhook signature.
      *
-     * @param  array<string, mixed>  $headers
+     * @param  array<string, mixed>|HeaderBag  $headers
      */
-    public function verifyWebhookSignature(string $payload, array $headers): bool
+    public function verifyWebhookSignature(string $payload, array | HeaderBag $headers): bool
     {
-        $signature = $headers['Stripe-Signature'] ?? $headers['stripe-signature'] ?? '';
+        $signature = WebhookHeaders::from($headers)->single('Stripe-Signature');
         $secret = $this->webhookSecret();
 
-        if (! is_string($signature) || $signature === '') {
-            return false;
-        }
-
-        if (! is_string($secret) || $secret === '') {
+        if ($signature === null || ! is_string($secret) || $secret === '') {
             return false;
         }
 
@@ -611,38 +614,44 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
     }
 
     /**
-     * Handle a webhook event.
+     * Handle a verified webhook request.
      *
-     * When the raw request body is supplied, the signature is verified
-     * against it before the Cashier webhook controller runs.
+     * The signature is verified against the raw request body before the
+     * Cashier webhook controller runs.
      *
-     * @param  array<string, mixed>  $payload
-     * @param  array<string, mixed>  $headers
+     * @param  array<string, mixed>|HeaderBag  $headers
      */
-    public function handleWebhook(array $payload, array $headers = [], ?string $rawPayload = null): mixed
+    public function handleWebhook(string $payload, array | HeaderBag $headers = []): mixed
     {
-        if ($rawPayload !== null && ! $this->verifyWebhookSignature($rawPayload, $headers)) {
-            throw WebhookVerificationException::invalidSignature($this->name());
-        }
-
-        $signature = $headers['Stripe-Signature'] ?? $headers['stripe-signature'] ?? null;
-        $server = is_string($signature) && $signature !== ''
-            ? ['HTTP_STRIPE_SIGNATURE' => $signature]
-            : [];
-
-        $body = $rawPayload ?? json_encode($payload, JSON_THROW_ON_ERROR);
-
-        $request = Request::create('/', 'POST', [], [], [], $server, $body);
-
-        return app(WebhookController::class)->handleWebhook($request);
+        return VerifiedWebhookHandler::handle(
+            $this->name(),
+            $payload,
+            $headers,
+            fn (string $rawPayload, array | HeaderBag $webhookHeaders): bool => $this->verifyWebhookSignature($rawPayload, $webhookHeaders),
+            fn (array $verifiedPayload) => $this->dispatchVerifiedWebhook($payload, $headers),
+        );
     }
 
     /**
-     * Re-fetch a webhook event from the Stripe API for trusted replay.
+     * Re-fetch a webhook event from the Stripe API and replay it.
+     */
+    public function replayWebhookEvent(string $eventId): mixed
+    {
+        $payload = $this->fetchWebhookEvent($eventId);
+
+        return VerifiedWebhookHandler::handleVerified(
+            $this->name(),
+            $payload,
+            fn (array $verifiedPayload) => $this->dispatchVerifiedWebhookPayload($verifiedPayload),
+        );
+    }
+
+    /**
+     * Re-fetch a webhook event payload from the Stripe API.
      *
      * @return array<string, mixed>
      */
-    public function fetchWebhookEvent(string $eventId): array
+    private function fetchWebhookEvent(string $eventId): array
     {
         try {
             $event = (new EventService($this->client()))->retrieve($eventId);
@@ -654,6 +663,37 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
         $payload = $event->toArray();
 
         return $payload;
+    }
+
+    /**
+     * @param  array<string, mixed>|HeaderBag  $headers
+     */
+    private function dispatchVerifiedWebhook(string $rawPayload, array | HeaderBag $headers): mixed
+    {
+        $signature = WebhookHeaders::from($headers)->single('Stripe-Signature');
+        $server = $signature !== null ? ['HTTP_STRIPE_SIGNATURE' => $signature] : [];
+
+        $request = Request::create('/', 'POST', [], [], [], $server, $rawPayload);
+
+        return app(WebhookController::class)->handleWebhook($request);
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function dispatchVerifiedWebhookPayload(array $payload): mixed
+    {
+        $request = Request::create(
+            '/',
+            'POST',
+            [],
+            [],
+            [],
+            [],
+            json_encode($payload, JSON_THROW_ON_ERROR),
+        );
+
+        return app(WebhookController::class)->handleWebhook($request);
     }
 
     /**

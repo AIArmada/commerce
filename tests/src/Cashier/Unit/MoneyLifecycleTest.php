@@ -15,16 +15,12 @@ use AIArmada\Cashier\Drivers\ChipGateway;
 use AIArmada\Cashier\Drivers\StripeGateway;
 use AIArmada\Cashier\Events\PaymentSucceeded;
 use AIArmada\Cashier\Events\SubscriptionCreated;
-use AIArmada\Cashier\Support\OwnerScopedQuery;
 use AIArmada\Cashier\Support\UnifiedInvoice;
 use AIArmada\CashierChip\Features\Subscriptions\Models\Subscription as ChipSubscriptionModel;
 use AIArmada\CashierChip\Payment\PaymentMethod;
 use AIArmada\Chip\Data\PurchaseData;
 use AIArmada\Commerce\Tests\Cashier\CashierTestCase;
 use Akaunting\Money\Money;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 use Stripe\ApiRequestor;
 use Stripe\HttpClient\ClientInterface;
 use Stripe\HttpClient\CurlClient;
@@ -237,37 +233,6 @@ describe('Credential and queue hygiene', function (): void {
             ->and($restored->subscription()->id())->toBe('sub_test')
             ->and($restored->gateway())->toBe('chip')
             ->and($restored->billable()->is($user))->toBeTrue();
-    });
-
-    it('refreshes schema checks after the column cache is flushed', function (): void {
-        $table = 'owner_cache_flush_' . bin2hex(random_bytes(4));
-
-        Schema::create($table, function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->uuid('user_id');
-        });
-
-        $model = new class extends Model {};
-        $model->setTable($table);
-
-        $method = new ReflectionMethod(OwnerScopedQuery::class, 'modelHasColumn');
-        $method->setAccessible(true);
-
-        try {
-            expect($method->invoke(null, $model, 'user_id'))->toBeTrue();
-
-            Schema::drop($table);
-
-            // Still cached without a flush.
-            expect($method->invoke(null, $model, 'user_id'))->toBeTrue();
-
-            OwnerScopedQuery::flushColumnCache();
-
-            expect($method->invoke(null, $model, 'user_id'))->toBeFalse();
-        } finally {
-            Schema::dropIfExists($table);
-            OwnerScopedQuery::flushColumnCache();
-        }
     });
 });
 

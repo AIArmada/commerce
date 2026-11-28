@@ -52,6 +52,10 @@ their parent subscription. Direct renewal-attempt queries and writes therefore r
 owner context as the subscription. The package migrations add the owner columns and backfill
 legacy attempts from their parent subscriptions.
 
+Owner scoping is also enabled when `commerce-support.owner.enabled` is true, even if
+`features.owner.enabled` is off. Cashier CHIP uses the same effective decision for billable
+lookups and subscription reads, so the two switches cannot disagree.
+
 Billable customer models (`User`, `Team`) usually carry no owner tuple, so customer lists
 cannot always use owner-column constraints. The built-in
 `AIArmada\CashierChip\Support\DefaultCustomerOwnerResolver` proves ownership via the model's own

@@ -15,16 +15,16 @@ use AIArmada\Cashier\Contracts\PaymentMethodContract;
 use AIArmada\Cashier\Contracts\SubscriptionBuilderContract;
 use AIArmada\Cashier\Contracts\SubscriptionContract;
 use AIArmada\Cashier\Support\ActionGuard;
+use AIArmada\Cashier\Support\BillingOwnerScope;
 use AIArmada\CommerceSupport\Data\OwnerScopeConfig;
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\CommerceSupport\Support\OwnerQuery;
-use AIArmada\CommerceSupport\Support\OwnerScope;
 use Akaunting\Money\Currency;
 use Akaunting\Money\Money;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\HeaderBag;
 
 /**
  * Abstract base class for payment gateway implementations.
@@ -64,20 +64,19 @@ abstract class AbstractGateway implements GatewayContract
     /**
      * Verify a webhook signature.
      *
-     * @param  array<string, mixed>  $headers
+     * @param  array<string, mixed>|HeaderBag  $headers
      */
-    abstract public function verifyWebhookSignature(string $payload, array $headers): bool;
+    abstract public function verifyWebhookSignature(string $payload, array | HeaderBag $headers): bool;
 
     /**
-     * Handle a webhook event.
+     * Handle a verified webhook request.
      *
-     * When the raw request body is supplied, the signature must be verified
-     * against it before handling.
+     * Implementations must verify the signature against the raw request body
+     * and only process the decoded verified payload.
      *
-     * @param  array<string, mixed>  $payload
-     * @param  array<string, mixed>  $headers
+     * @param  array<string, mixed>|HeaderBag  $headers
      */
-    abstract public function handleWebhook(array $payload, array $headers = [], ?string $rawPayload = null): mixed;
+    abstract public function handleWebhook(string $payload, array | HeaderBag $headers = []): mixed;
 
     /**
      * Create a new subscription builder (alias).
@@ -259,20 +258,20 @@ abstract class AbstractGateway implements GatewayContract
 
         $ownerScopeConfig = $this->cashierOwnerScopeConfig();
 
-        if ($ownerScopeConfig !== null) {
-            $owner = OwnerContext::resolve();
+        if ($ownerScopeConfig === null) {
+            $modelOverride = $this->getConfig('model');
 
-            if ($owner === null) {
+            if (BillingOwnerScope::ownerModeEnabled(is_string($modelOverride) ? $modelOverride : null)) {
+                return null;
+            }
+        } else {
+            $owner = BillingOwnerScope::resolveOwner($ownerScopeConfig);
+
+            if ($owner === null && ! OwnerContext::isExplicitGlobal()) {
                 return null;
             }
 
-            $query = OwnerQuery::applyToEloquentBuilder(
-                $query->withoutGlobalScope(OwnerScope::class),
-                $owner,
-                false,
-                $ownerScopeConfig->ownerTypeColumn,
-                $ownerScopeConfig->ownerIdColumn,
-            );
+            $query = BillingOwnerScope::constrainQuery($query, $owner, $ownerScopeConfig);
         }
 
         $billable = $query->where($this->gatewayIdColumn(), $gatewayId)->first();
@@ -285,24 +284,14 @@ abstract class AbstractGateway implements GatewayContract
     }
 
     /**
-     * The cashier-side owner scope config when owner scoping is enabled.
-     *
-     * This is the single source of truth for owner-mode detection across
-     * gateway implementations; gateway-native flags (e.g. cashier-chip's
-     * owner flag) must not override it.
+     * The effective owner scope config for the configured billable model.
      */
     protected function cashierOwnerScopeConfig(): ?OwnerScopeConfig
     {
-        $model = $this->billableModel();
+        $model = $this->getConfig('model');
+        $model = is_string($model) ? $model : null;
 
-        if (! method_exists($model, 'ownerScopeConfig')) {
-            return null;
-        }
-
-        /** @var OwnerScopeConfig $ownerScopeConfig */
-        $ownerScopeConfig = $model::ownerScopeConfig();
-
-        return $ownerScopeConfig->enabled ? $ownerScopeConfig : null;
+        return BillingOwnerScope::billableOwnerConfig($model);
     }
 
     /**
@@ -374,7 +363,9 @@ abstract class AbstractGateway implements GatewayContract
      */
     protected function billableModel(): string
     {
-        return $this->getConfig('model', config('cashier.models.billable'));
+        $override = $this->getConfig('model');
+
+        return BillingOwnerScope::requireBillableModel(is_string($override) ? $override : null);
     }
 
     /**

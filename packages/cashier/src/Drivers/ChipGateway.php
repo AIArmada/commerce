@@ -20,11 +20,12 @@ use AIArmada\Cashier\Drivers\Chip\ChipPaymentMethod;
 use AIArmada\Cashier\Drivers\Chip\ChipSubscription;
 use AIArmada\Cashier\Drivers\Chip\ChipSubscriptionBuilder;
 use AIArmada\Cashier\Exceptions\GatewayRetrievalException;
-use AIArmada\Cashier\Exceptions\Webhook\WebhookVerificationException;
 use AIArmada\Cashier\Support\ActionGuard;
+use AIArmada\Cashier\Support\BillingOwnerScope;
 use AIArmada\Cashier\Support\OwnerScopedQuery;
 use AIArmada\Cashier\Support\PaymentOperationLimiter;
-use AIArmada\Cashier\Support\VerifiedWebhookPayload;
+use AIArmada\Cashier\Support\VerifiedWebhookHandler;
+use AIArmada\Cashier\Support\WebhookHeaders;
 use AIArmada\CashierChip\Billing\Cashier as CashierChip;
 use AIArmada\CashierChip\Invoice\Invoice;
 use AIArmada\CashierChip\Payment\Payment;
@@ -44,6 +45,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use InvalidArgumentException;
 use SensitiveParameter;
+use Symfony\Component\HttpFoundation\HeaderBag;
 use Throwable;
 
 /**
@@ -92,13 +94,9 @@ class ChipGateway extends AbstractGateway
         // cashier-chip directory lookup above follows its own flag, so the
         // resolved billable is validated against the current owner here.
         if ($this->cashierOwnerScopingEnabled()) {
-            $owner = OwnerContext::resolve();
+            $owner = BillingOwnerScope::resolveOwner($this->cashierOwnerScopeConfig());
 
-            if ($owner === null) {
-                return null;
-            }
-
-            if (method_exists($billable, 'belongsToOwner') && ! $billable->belongsToOwner($owner)) {
+            if (! BillingOwnerScope::billableMatchesOwner($billable, $owner)) {
                 return null;
             }
         }
@@ -174,36 +172,13 @@ class ChipGateway extends AbstractGateway
      */
     public function refund(string $paymentId, ?int $amount = null): mixed
     {
-        if ($amount !== null && $amount <= 0) {
-            throw new InvalidArgumentException('Refund amount must be a positive integer in minor units.');
-        }
+        ActionGuard::optionalBoundedAmount($amount, 'refund amount');
 
-        $maximum = max(1, (int) config('cashier.billing.max_amount_minor', 100_000_000));
-
-        if ($amount !== null && $amount > $maximum) {
-            throw new InvalidArgumentException(sprintf('Refund amount must not exceed %d minor units.', $maximum));
-        }
-
-        if ((bool) config('chip.owner.enabled', false)
-            && ! Purchase::query()
-                ->forOwner(OwnerContext::CURRENT, false)
-                ->whereKey($paymentId)
-                ->exists()) {
-            throw new AuthorizationException('Purchase is not accessible in the current owner scope.');
-        }
-
-        $purchase = PaymentOperationLimiter::run(
-            $this->name(),
+        $purchase = $this->runPurchaseOperation(
             'refund',
-            'payment:' . $paymentId,
-            function () use ($paymentId, $amount): mixed {
-                if ($this->cashierOwnerScopingEnabled()
-                    && ! $this->purchaseBelongsToCurrentBillable($this->client()->getPurchase($paymentId))) {
-                    throw new AuthorizationException('Purchase is not accessible in the current owner scope.');
-                }
-
-                return $this->client()->refundPurchase($paymentId, $amount);
-            },
+            $paymentId,
+            fn (?PurchaseData $purchase): mixed => $this->client()->refundPurchase($paymentId, $amount),
+            fetchPurchase: $this->cashierOwnerScopingEnabled(),
         );
 
         if ($purchase instanceof PaymentData) {
@@ -529,13 +504,13 @@ class ChipGateway extends AbstractGateway
     /**
      * Verify a webhook signature.
      *
-     * @param  array<string, mixed>  $headers
+     * @param  array<string, mixed>|HeaderBag  $headers
      */
-    public function verifyWebhookSignature(string $payload, array $headers): bool
+    public function verifyWebhookSignature(string $payload, array | HeaderBag $headers): bool
     {
-        $signature = $headers['X-Signature'] ?? $headers['x-signature'] ?? '';
+        $signature = WebhookHeaders::from($headers)->single('X-Signature');
 
-        if (! is_string($signature) || $signature === '') {
+        if ($signature === null) {
             return false;
         }
 
@@ -555,24 +530,29 @@ class ChipGateway extends AbstractGateway
     }
 
     /**
-     * Handle a webhook event.
+     * Handle a verified webhook request.
      *
-     * When the raw request body is supplied, the signature is verified
-     * against it before the CHIP dispatcher runs.
+     * The signature is verified against the raw request body before the
+     * CHIP dispatcher runs.
      *
-     * @param  array<string, mixed>  $payload
-     * @param  array<string, mixed>  $headers
+     * @param  array<string, mixed>|HeaderBag  $headers
      */
-    public function handleWebhook(array $payload, array $headers = [], ?string $rawPayload = null): mixed
+    public function handleWebhook(string $payload, array | HeaderBag $headers = []): mixed
     {
-        if ($rawPayload !== null && ! $this->verifyWebhookSignature($rawPayload, $headers)) {
-            throw WebhookVerificationException::invalidSignature($this->name());
-        }
+        return VerifiedWebhookHandler::handle(
+            $this->name(),
+            $payload,
+            $headers,
+            fn (string $rawPayload, array | HeaderBag $webhookHeaders): bool => $this->verifyWebhookSignature($rawPayload, $webhookHeaders),
+            fn (array $verifiedPayload): mixed => $this->dispatchVerifiedWebhook($verifiedPayload),
+        );
+    }
 
-        if ($rawPayload !== null) {
-            $payload = VerifiedWebhookPayload::decode($this->name(), $rawPayload);
-        }
-
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function dispatchVerifiedWebhook(array $payload): mixed
+    {
         $event = $payload['event_type'] ?? null;
 
         if (! is_string($event) || $event === '') {
@@ -606,7 +586,12 @@ class ChipGateway extends AbstractGateway
      */
     public function cancelPurchase(string $purchaseId): mixed
     {
-        return $this->client()->cancelPurchase($purchaseId);
+        return $this->runPurchaseOperation(
+            'cancel_purchase',
+            $purchaseId,
+            fn (?PurchaseData $purchase): mixed => $this->client()->cancelPurchase($purchaseId),
+            fetchPurchase: $this->cashierOwnerScopingEnabled(),
+        );
     }
 
     /**
@@ -614,7 +599,20 @@ class ChipGateway extends AbstractGateway
      */
     public function capturePurchase(string $purchaseId, ?int $amount = null): mixed
     {
-        return $this->client()->capturePurchase($purchaseId, $amount);
+        ActionGuard::optionalBoundedAmount($amount, 'capture amount');
+
+        return $this->runPurchaseOperation(
+            'capture_purchase',
+            $purchaseId,
+            function (?PurchaseData $purchase) use ($purchaseId, $amount): mixed {
+                if ($amount !== null && $purchase !== null && $amount > $purchase->getAmountInCents()) {
+                    throw new InvalidArgumentException('Capture amount must not exceed the authorized purchase amount.');
+                }
+
+                return $this->client()->capturePurchase($purchaseId, $amount);
+            },
+            fetchPurchase: $amount !== null || $this->cashierOwnerScopingEnabled(),
+        );
     }
 
     /**
@@ -622,7 +620,73 @@ class ChipGateway extends AbstractGateway
      */
     public function releasePurchase(string $purchaseId): mixed
     {
-        return $this->client()->releasePurchase($purchaseId);
+        return $this->runPurchaseOperation(
+            'release_purchase',
+            $purchaseId,
+            fn (?PurchaseData $purchase): mixed => $this->client()->releasePurchase($purchaseId),
+            fetchPurchase: $this->cashierOwnerScopingEnabled(),
+        );
+    }
+
+    /**
+     * @param  callable(PurchaseData|null): mixed  $callback
+     */
+    private function runPurchaseOperation(
+        string $operation,
+        string $purchaseId,
+        callable $callback,
+        bool $fetchPurchase = false,
+    ): mixed {
+        return PaymentOperationLimiter::run(
+            $this->name(),
+            $operation,
+            'payment:' . $purchaseId,
+            function () use ($purchaseId, $callback, $fetchPurchase): mixed {
+                $this->assertLocalPurchaseAccessible($purchaseId);
+
+                $purchase = null;
+
+                if ($fetchPurchase || $this->purchaseOwnerVerificationRequired()) {
+                    $purchase = $this->client()->getPurchase($purchaseId);
+                }
+
+                if ($purchase !== null
+                    && $this->purchaseOwnerVerificationRequired()
+                    && ! $this->purchaseBelongsToCurrentBillable($purchase)) {
+                    throw new AuthorizationException('Purchase is not accessible in the current owner scope.');
+                }
+
+                return $callback($purchase);
+            },
+        );
+    }
+
+    private function purchaseOwnerVerificationRequired(): bool
+    {
+        return $this->cashierOwnerScopingEnabled() || BillingOwnerScope::ownerModeEnabled();
+    }
+
+    private function assertLocalPurchaseAccessible(string $purchaseId): void
+    {
+        $config = BillingOwnerScope::modelOwnerConfig(Purchase::class);
+
+        if ($config?->enabled !== true) {
+            return;
+        }
+
+        $owner = BillingOwnerScope::resolveOwner($config);
+
+        if ($owner === null && ! OwnerContext::isExplicitGlobal()) {
+            throw new AuthorizationException('Purchase is not accessible in the current owner scope.');
+        }
+
+        $accessible = BillingOwnerScope::constrainQuery(Purchase::query(), $owner, $config)
+            ->whereKey($purchaseId)
+            ->exists();
+
+        if (! $accessible) {
+            throw new AuthorizationException('Purchase is not accessible in the current owner scope.');
+        }
     }
 
     /**

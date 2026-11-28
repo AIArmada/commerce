@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Commerce\Tests\Cashier\Fixtures;
 
 use AIArmada\Cashier\Concerns\Billable;
+use AIArmada\Cashier\Contracts\BillableContract;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 
 /**
@@ -14,7 +15,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
  * this would use the gateway-specific traits (StripeBillable, ChipBillable)
  * alongside the unified Billable trait.
  */
-class User extends Authenticatable
+class User extends Authenticatable implements BillableContract
 {
     use Billable;
 
@@ -46,6 +47,23 @@ class User extends Authenticatable
     public function customerPhone(): ?string
     {
         return $this->phone ?? null;
+    }
+
+    public function customerAddress(): array
+    {
+        return [];
+    }
+
+    public function preferredCurrency(): string
+    {
+        return (string) config('cashier.currency', 'USD');
+    }
+
+    public function preferredLocale(): ?string
+    {
+        $locale = config('cashier.locale');
+
+        return is_string($locale) ? $locale : null;
     }
 
     public function chipId(): ?string

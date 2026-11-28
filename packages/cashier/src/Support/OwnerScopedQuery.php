@@ -4,162 +4,228 @@ declare(strict_types=1);
 
 namespace AIArmada\Cashier\Support;
 
+use AIArmada\CommerceSupport\Data\OwnerScopeConfig;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Schema;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
+use ReflectionMethod;
+use Throwable;
 
 final class OwnerScopedQuery
 {
     /**
-     * Time-to-live for cached schema checks, in seconds.
+     * Relation methods that may prove a billing relationship to the configured billable.
+     *
+     * @var list<string>
      */
-    private const COLUMN_CACHE_TTL_SECONDS = 60;
-
-    /**
-     * @var array<string, array{exists: bool, at: int}>
-     */
-    private static array $columnExistsCache = [];
-
-    /**
-     * Clear cached schema checks (e.g. between Octane requests).
-     */
-    public static function flushColumnCache(): void
-    {
-        self::$columnExistsCache = [];
-    }
+    private const BILLABLE_RELATION_METHODS = ['billable', 'user', 'customer', 'owner'];
 
     public static function apply(Builder $query, ?Model $owner = null, ?bool $includeGlobal = null): Builder
     {
-        $owner ??= self::resolveOwner();
+        $billableConfig = BillingOwnerScope::billableOwnerConfig();
+        $targetConfig = BillingOwnerScope::effectiveOwnerConfig($query->getModel()::class);
+        $targetNativeConfig = BillingOwnerScope::modelOwnerConfig($query->getModel()::class);
 
-        $model = $query->getModel();
-        $modelSupportsOwnerScope = method_exists($model, 'scopeForOwner');
+        if ($billableConfig === null && $targetConfig === null) {
+            return (bool) config('commerce-support.owner.enabled', false)
+                ? self::empty($query)
+                : $query;
+        }
 
-        $requiresOwnerContext = self::requiresOwnerContext();
+        $owner ??= BillingOwnerScope::resolveOwner(
+            $targetNativeConfig?->enabled === true
+                ? $targetConfig
+                : ($billableConfig ?? $targetConfig),
+        );
+
+        if ($owner === null && ! OwnerContext::isExplicitGlobal()) {
+            return self::empty($query);
+        }
+
+        $includeGlobal ??= $targetNativeConfig?->enabled === true
+            ? ($targetConfig?->includeGlobal ?? false)
+            : ($billableConfig?->includeGlobal ?? $targetConfig?->includeGlobal ?? false);
 
         if ($owner === null) {
-            return ($requiresOwnerContext || $modelSupportsOwnerScope) ? self::empty($query) : $query;
+            $includeGlobal = false;
         }
 
-        $includeGlobal ??= false;
+        if ($targetNativeConfig?->enabled === true) {
+            return self::applyOwnerTuple($query, $targetNativeConfig, $owner, $includeGlobal);
+        }
 
-        if ($modelSupportsOwnerScope) {
-            $model->scopeForOwner($query, $owner, $includeGlobal);
+        $relationScoped = self::applyBillableRelation($query, $owner, $includeGlobal);
+
+        if ($relationScoped !== null) {
+            return $relationScoped;
+        }
+
+        if ($targetConfig !== null) {
+            return self::applyOwnerTuple($query, $targetConfig, $owner, $includeGlobal);
+        }
+
+        return $billableConfig === null ? $query : self::empty($query);
+    }
+
+    private static function applyBillableRelation(Builder $query, ?Model $owner, bool $includeGlobal): ?Builder
+    {
+        $billableModel = BillingOwnerScope::billableModel();
+
+        if ($billableModel === null) {
+            return null;
+        }
+
+        $relation = self::billableRelation($query->getModel());
+
+        if ($relation === null) {
+            return null;
+        }
+
+        if ($relation instanceof MorphTo) {
+            $config = BillingOwnerScope::effectiveOwnerConfig($billableModel);
+
+            if ($config === null) {
+                return null;
+            }
+
+            $related = new $billableModel;
+            $query->where($relation->getMorphType(), $related->getMorphClass())
+                ->whereIn($relation->getForeignKeyName(), self::ownerScopedKeys($related, $config, $owner, $includeGlobal));
 
             return $query;
         }
 
-        if (! $requiresOwnerContext) {
-            return $query;
+        $related = $relation->getRelated();
+        $config = self::relationOwnerConfig($related, $billableModel);
+
+        if ($config === null) {
+            return null;
         }
 
-        if (self::modelHasColumn($model, 'user_id')) {
-            return self::applyViaBillableIdSubquery($query, 'user_id', $owner, $includeGlobal);
-        }
+        $query->whereIn(
+            $relation->getForeignKeyName(),
+            self::ownerScopedKeys($related, $config, $owner, $includeGlobal),
+        );
 
-        if (self::modelHasColumn($model, 'billable_type') && self::modelHasColumn($model, 'billable_id')) {
-            return self::applyViaBillableMorphSubquery($query, $owner, $includeGlobal);
-        }
-
-        return self::empty($query);
+        return $query;
     }
 
-    private static function resolveOwner(): ?Model
+    private static function billableRelation(Model $model): ?BelongsTo
     {
-        return OwnerContext::resolve();
+        $targetConfig = BillingOwnerScope::modelOwnerConfig($model::class);
+
+        foreach (self::BILLABLE_RELATION_METHODS as $method) {
+            if (! method_exists($model, $method)) {
+                continue;
+            }
+
+            $reflection = new ReflectionMethod($model, $method);
+
+            if (! $reflection->isPublic() || $reflection->getNumberOfRequiredParameters() > 0) {
+                continue;
+            }
+
+            try {
+                $relation = $model->{$method}();
+            } catch (Throwable) {
+                continue;
+            }
+
+            if (! $relation instanceof BelongsTo) {
+                continue;
+            }
+
+            if ($relation instanceof MorphTo) {
+                if ($targetConfig !== null && $relation->getMorphType() === $targetConfig->ownerTypeColumn) {
+                    continue;
+                }
+
+                if (! in_array($method, ['billable', 'user', 'customer'], true)) {
+                    continue;
+                }
+
+                return $relation;
+            }
+
+            if (self::relationMatchesBillable($relation->getRelated())) {
+                return $relation;
+            }
+        }
+
+        return null;
     }
 
-    private static function requiresOwnerContext(): bool
+    private static function relationMatchesBillable(Model $related): bool
     {
-        $billableModel = (string) config('cashier.models.billable');
+        $billableModel = BillingOwnerScope::billableModel();
 
-        if (! class_exists($billableModel)) {
+        if ($billableModel === null) {
             return false;
         }
 
-        $billable = new $billableModel;
-
-        return method_exists($billable, 'scopeForOwner');
-    }
-
-    private static function modelHasColumn(Model $model, string $column): bool
-    {
-        $table = $model->getTable();
-        $connection = $model->getConnectionName() ?? config('database.default');
-        $cacheKey = "{$connection}:{$table}:{$column}";
-
-        $cached = self::$columnExistsCache[$cacheKey] ?? null;
-
-        if (is_array($cached) && (time() - $cached['at']) < self::COLUMN_CACHE_TTL_SECONDS) {
-            return $cached['exists'];
-        }
-
-        $exists = Schema::connection($connection)->hasColumn($table, $column);
-
-        self::$columnExistsCache[$cacheKey] = ['exists' => $exists, 'at' => time()];
-
-        return $exists;
-    }
-
-    private static function applyViaBillableIdSubquery(Builder $query, string $foreignKey, Model $owner, bool $includeGlobal): Builder
-    {
-        $billableModel = (string) config('cashier.models.billable');
-
-        if (! class_exists($billableModel)) {
-            return self::empty($query);
+        if ($related instanceof $billableModel || is_a($related::class, $billableModel, true)) {
+            return true;
         }
 
         $billable = new $billableModel;
 
-        if (! method_exists($billable, 'scopeForOwner')) {
-            return self::empty($query);
-        }
-
-        $billableKeyName = $billable->getKeyName();
-
-        $billablesQuery = $billableModel::query();
-        $billable->scopeForOwner($billablesQuery, $owner, $includeGlobal);
-        $billables = $billablesQuery->select($billableKeyName);
-
-        return $query->whereIn($foreignKey, $billables);
+        return $related->getConnectionName() === $billable->getConnectionName()
+            && $related->getTable() === $billable->getTable();
     }
 
-    private static function applyViaBillableMorphSubquery(Builder $query, Model $owner, bool $includeGlobal): Builder
+    private static function relationOwnerConfig(Model $related, string $billableModel): ?OwnerScopeConfig
     {
-        $billableModel = (string) config('cashier.models.billable');
+        $config = BillingOwnerScope::effectiveOwnerConfig($related::class);
 
-        if (! class_exists($billableModel)) {
-            return self::empty($query);
+        if ($config !== null) {
+            return $config;
+        }
+
+        $configuredConfig = BillingOwnerScope::effectiveOwnerConfig($billableModel);
+
+        if ($configuredConfig === null) {
+            return null;
         }
 
         $billable = new $billableModel;
 
-        if (! method_exists($billable, 'scopeForOwner')) {
-            return self::empty($query);
+        if ($related->getConnectionName() !== $billable->getConnectionName() || $related->getTable() !== $billable->getTable()) {
+            return null;
         }
 
-        $billableKeyName = $billable->getKeyName();
+        return $configuredConfig;
+    }
 
-        $billablesQuery = $billableModel::query();
-        $billable->scopeForOwner($billablesQuery, $owner, $includeGlobal);
-        $billables = $billablesQuery->select($billableKeyName);
+    /**
+     * @return Builder<Model>
+     */
+    private static function ownerScopedKeys(
+        Model $model,
+        OwnerScopeConfig $config,
+        ?Model $owner,
+        bool $includeGlobal,
+    ): Builder {
+        /** @var Builder<Model> $query */
+        $query = $model->newQuery();
 
-        return $query
-            ->where('billable_type', $billable->getMorphClass())
-            ->whereIn('billable_id', $billables);
+        return BillingOwnerScope::constrainQuery($query, $owner, $config, $includeGlobal)
+            ->select($model->getKeyName());
+    }
+
+    private static function applyOwnerTuple(
+        Builder $query,
+        OwnerScopeConfig $config,
+        ?Model $owner,
+        bool $includeGlobal,
+    ): Builder {
+        return BillingOwnerScope::constrainQuery($query, $owner, $config, $includeGlobal);
     }
 
     private static function empty(Builder $query): Builder
     {
-        $model = $query->getModel();
-
-        if (method_exists($model, 'scopeWithoutOwnerScope')) {
-            $model->scopeWithoutOwnerScope($query);
-
-            return $query->whereRaw('1 = 0');
-        }
-
-        return $query->whereRaw('1 = 0');
+        return $query->withoutGlobalScope(OwnerScope::class)->whereRaw('1 = 0');
     }
 }

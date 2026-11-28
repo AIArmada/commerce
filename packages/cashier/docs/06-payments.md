@@ -348,7 +348,26 @@ $payment = $user->chargeWithGateway(1000, $paymentMethodId, 'stripe', [
 Mutable Stripe operations are also protected by `cashier.payment_operations.rate_limiting`. Tune the
 attempt window in [Configuration](03-configuration.md) for your gateway quota and checkout traffic.
 
-### 4. Keep Gateway-Native APIs for Gateway-Native Features
+### 4. CHIP Purchase Lifecycle
+
+`ChipGateway` exposes cancel, capture, and release for CHIP purchases:
+
+```php
+use AIArmada\Cashier\Facades\Cashier;
+
+$gateway = Cashier::gateway('chip');
+
+$gateway->cancelPurchase($purchaseId);
+$gateway->capturePurchase($purchaseId, 5000);
+$gateway->releasePurchase($purchaseId);
+```
+
+Each operation verifies that the purchase belongs to the current owner before mutating the
+provider, and each call counts once against the configured payment-operation limiter. Capture
+amounts must be positive, must not exceed `billing.max_amount_minor`, and must not exceed the
+authorized purchase total.
+
+### 5. Keep Gateway-Native APIs for Gateway-Native Features
 
 The wrapper is great for unified reads and common write flows. For gateway-specific setup intents,
 payment-method attachment flows, or advanced refund controls, call the installed gateway package directly.

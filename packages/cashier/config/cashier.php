@@ -17,7 +17,7 @@ return [
     |--------------------------------------------------------------------------
     */
     'models' => [
-        'billable' => env('CASHIER_MODEL', config('auth.providers.users.model')),
+        'billable' => env('CASHIER_MODEL'),
     ],
 
     'default' => env('CASHIER_GATEWAY', 'stripe'),

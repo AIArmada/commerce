@@ -16,6 +16,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 uses(CashierTestCase::class);
 
 it('rejects a foreign billable at direct gateway entry points before provider calls', function (string $driver): void {
+    config()->set('cashier.models.billable', OwnerScopedBillableUser::class);
     config()->set('cashier.tests.owner.enabled', true);
 
     $owner = Tenant::query()->create(['name' => 'Billing owner']);
@@ -51,6 +52,7 @@ it('rejects a foreign billable at direct gateway entry points before provider ca
 })->with([StripeGateway::class, ChipGateway::class]);
 
 it('rechecks ownership when a checkout or subscription builder is executed', function (): void {
+    config()->set('cashier.models.billable', OwnerScopedBillableUser::class);
     config()->set('cashier.tests.owner.enabled', true);
 
     $owner = Tenant::query()->create(['name' => 'Builder owner']);
@@ -69,6 +71,7 @@ it('rechecks ownership when a checkout or subscription builder is executed', fun
         expect(fn () => $stripe->create())->toThrow(AuthorizationException::class)
             ->and(fn () => $chip->create())->toThrow(AuthorizationException::class)
             ->and(fn () => $subscription->create())->toThrow(AuthorizationException::class)
-            ->and(fn () => $subscription->checkout())->toThrow(AuthorizationException::class);
+            ->and(fn () => $subscription->checkout())->toThrow(AuthorizationException::class)
+            ->and(fn () => $subscription->add())->toThrow(AuthorizationException::class);
     });
 });

@@ -9,6 +9,7 @@ use AIArmada\Cashier\Contracts\PaymentMethodContract;
 use AIArmada\Cashier\Facades\Cashier;
 use AIArmada\Cashier\Queries\CustomerPaymentMethodsQuery;
 use AIArmada\Cashier\Support\ActionGuard;
+use AIArmada\Cashier\Support\BillingOwnerScope;
 use AIArmada\Cashier\Support\GatewayDetector;
 use AIArmada\Cashier\Support\OwnerScopedQuery;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -19,11 +20,12 @@ final class CreateCustomerSubscription
 {
     public function handle(array $data): Model
     {
-        $billableModel = (string) config('cashier.models.billable');
+        $billableModel = BillingOwnerScope::requireBillableModel();
 
-        if (! class_exists($billableModel) || ! is_a($billableModel, Model::class, true)) {
+        if (! is_a($billableModel, Model::class, true)) {
             throw new RuntimeException('Configured cashier billable model must be an Eloquent model.');
         }
+
         $billable = OwnerScopedQuery::apply($billableModel::query())
             ->whereKey($data['billable_id'])
             ->first();

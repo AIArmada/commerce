@@ -10,11 +10,13 @@ use AIArmada\Cashier\Drivers\GatewayHealthDriver;
 use AIArmada\Cashier\Drivers\StripeGateway;
 use AIArmada\Cashier\EntryPoints\Console\WebhookReplayCommand;
 use AIArmada\Cashier\Facades\Cashier as CashierFacade;
+use AIArmada\Cashier\Support\BillingOwnerScope;
 use AIArmada\Cashier\Support\CartIntegrationRegistrar;
 use AIArmada\Cashier\Support\GatewayDetector;
 use AIArmada\Cashier\Support\OwnerScopedQuery;
 use AIArmada\CommerceSupport\Support\ConditionalMigrationLoader;
 use Laravel\Octane\Events\RequestReceived;
+use RuntimeException;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
 
@@ -65,7 +67,19 @@ final class CashierServiceProvider extends PackageServiceProvider
         $this->registerOctaneListeners();
 
         $this->app->booted(static function (): void {
-            Cashier::useCustomerModel((string) config('cashier.models.billable'));
+            $billableModel = BillingOwnerScope::billableModel();
+
+            if ($billableModel === null) {
+                if (BillingOwnerScope::ownerModeEnabled()) {
+                    throw new RuntimeException('Cashier requires a configured billable Eloquent model when owner mode is enabled.');
+                }
+
+                Cashier::rememberOctaneDefaults();
+
+                return;
+            }
+
+            Cashier::useCustomerModel($billableModel);
             Cashier::rememberOctaneDefaults();
         });
 
@@ -131,7 +145,6 @@ final class CashierServiceProvider extends PackageServiceProvider
             Cashier::restoreOctaneDefaults();
             app(GatewayManager::class)->forgetDrivers();
             CashierFacade::clearResolvedInstance(GatewayManager::class);
-            OwnerScopedQuery::flushColumnCache();
         });
     }
 }

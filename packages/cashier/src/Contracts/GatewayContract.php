@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Cashier\Contracts;
 
 use Illuminate\Support\Collection;
+use Symfony\Component\HttpFoundation\HeaderBag;
 
 /**
  * Contract for payment gateway implementations.
@@ -163,24 +164,21 @@ interface GatewayContract
     public function findInvoice(BillableContract $billable, string $invoiceId): ?InvoiceContract;
 
     /**
-     * Handle an incoming webhook payload.
+     * Handle an incoming webhook request.
      *
-     * When the raw request body is supplied, the signature must be verified
-     * against it before handling. A null raw body marks trusted internal
-     * replays (e.g. events re-fetched from the gateway API) that carry no
-     * HTTP signature to verify.
+     * The raw request body is mandatory. Implementations must verify the
+     * signature against it before decoding or dispatching anything.
      *
-     * @param  array<string, mixed>  $payload
-     * @param  array<string, mixed>  $headers
+     * @param  array<string, mixed>|HeaderBag  $headers
      */
-    public function handleWebhook(array $payload, array $headers = [], ?string $rawPayload = null): mixed;
+    public function handleWebhook(string $payload, array | HeaderBag $headers = []): mixed;
 
     /**
      * Verify a webhook signature.
      *
-     * @param  array<string, mixed>  $headers
+     * @param  array<string, mixed>|HeaderBag  $headers
      */
-    public function verifyWebhookSignature(string $payload, array $headers): bool;
+    public function verifyWebhookSignature(string $payload, array | HeaderBag $headers): bool;
 
     /**
      * Get the webhook secret for this gateway.

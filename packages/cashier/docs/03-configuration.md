@@ -26,14 +26,34 @@ These keys control the package-wide billing defaults:
 | `currency` | Shared fallback currency |
 | `locale` | Shared locale for presentation helpers |
 
+When `models.billable` is empty, Cashier falls back to
+`auth.providers.users.model` at runtime. The resolved class must be an Eloquent model; owner
+scoping additionally requires that model to expose an owner tuple (see below).
+
+## Owner scoping
+
+Cashier resolves the effective owner mode from two sources:
+
+1. `commerce-support.owner.enabled`, the application-wide owner switch.
+2. The billable model's own `ownerScopeConfig()`, including the default tuple supplied by
+   `HasOwner` when the model does not define a custom config.
+
+Owner mode is enabled when either source is enabled. Custom `ownerTypeColumn` and
+`ownerIdColumn` values from the model config are preserved. When owner mode is enabled,
+Cashier requires a resolved owner or an explicit global context. Missing context fails closed
+for reads and throws for writes; `OwnerContext::withOwner(null, ...)` selects global-only
+records. When both sources are disabled, Cashier keeps single-tenant reads and writes
+functional without owner filtering.
+
 ## Billing limits
 
 | Key | Purpose |
 | --- | --- |
-| `billing.max_amount_minor` | Upper bound for a single charge or refund in minor units (default 100,000,000) |
+| `billing.max_amount_minor` | Upper bound for a single charge, refund, or capture in minor units (default 100,000,000) |
 
-`RefundPayment` and the built-in gateways reject refund amounts above this bound before calling
-the provider.
+`RefundPayment`, CHIP capture callers, and the built-in gateways reject amounts above this
+bound before calling the provider. CHIP captures also reject amounts above the authorized
+purchase total.
 
 ## Credentials and gateways
 

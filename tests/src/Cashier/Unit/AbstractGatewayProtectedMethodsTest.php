@@ -18,6 +18,7 @@ use AIArmada\Commerce\Tests\Cashier\Fixtures\Tenant;
 use AIArmada\Commerce\Tests\Cashier\Fixtures\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Support\Collection;
+use Symfony\Component\HttpFoundation\HeaderBag;
 
 uses(CashierTestCase::class);
 
@@ -31,12 +32,12 @@ class TestableGateway extends AbstractGateway
         return 'testable';
     }
 
-    public function verifyWebhookSignature(string $payload, array $headers): bool
+    public function verifyWebhookSignature(string $payload, array | HeaderBag $headers): bool
     {
         return true;
     }
 
-    public function handleWebhook(array $payload, array $headers = [], ?string $rawPayload = null): mixed
+    public function handleWebhook(string $payload, array | HeaderBag $headers = []): mixed
     {
         return ['handled' => true];
     }
@@ -206,9 +207,9 @@ describe('AbstractGateway Protected Methods', function (): void {
 
     describe('billableModel', function (): void {
         it('returns configured model from gateway config', function (): void {
-            $gateway = new TestableGateway(['model' => 'App\\Models\\Customer']);
+            $gateway = new TestableGateway(['model' => OwnerScopedBillableUser::class]);
 
-            expect($gateway->testBillableModel())->toBe('App\\Models\\Customer');
+            expect($gateway->testBillableModel())->toBe(OwnerScopedBillableUser::class);
         });
 
         it('returns global cashier config as fallback', function (): void {
@@ -257,6 +258,16 @@ describe('AbstractGateway Protected Methods', function (): void {
             $resolved = $gateway->findBillable('cus_123');
 
             expect($resolved)->toBeNull();
+        });
+
+        it('fails closed when owner mode is enabled without a billable owner tuple', function (): void {
+            config()->set('commerce-support.owner.enabled', true);
+
+            $gateway = new TestableGateway(['model' => User::class]);
+
+            $billable = $gateway->findBillable('cus_nonexistent');
+
+            expect($billable)->toBeNull();
         });
 
         it('resolves billable within the active owner context only', function (): void {
