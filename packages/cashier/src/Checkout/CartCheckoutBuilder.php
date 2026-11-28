@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\Cashier\Checkout;
 
 use AIArmada\Cart\Cart;
-use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\Cashier\Contracts\BillableContract;
 use AIArmada\Cashier\Contracts\CheckoutBuilderContract;
 use AIArmada\Cashier\Contracts\CheckoutContract;
@@ -16,8 +15,9 @@ use AIArmada\Cashier\Exceptions\InsufficientStockException;
 use AIArmada\Cashier\Support\ActionGuard;
 use AIArmada\Cashier\Support\CartPaymentMetadata;
 use AIArmada\CommerceSupport\Contracts\Payment\LineItemInterface;
-use AIArmada\Inventory\Features\Reservations\EntryPoints\Cart\CartManagerWithInventory;
+use AIArmada\Inventory\Features\Reservations\Api\CartStockAllocation;
 use AIArmada\Inventory\Features\Reservations\Api\CartStockReservations;
+use AIArmada\Inventory\Features\Reservations\Api\CartStockValidation;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
@@ -197,13 +197,11 @@ final class CartCheckoutBuilder
 
     private function performStockValidation(): void
     {
-        $manager = $this->inventoryManager();
-
-        if ($manager === null) {
+        if (! app()->bound(CartStockValidation::class)) {
             return;
         }
 
-        $validation = $manager->validateInventory($this->cart);
+        $validation = app(CartStockValidation::class)->validate($this->cart);
 
         if (! $validation['available']) {
             throw new InsufficientStockException('Insufficient stock for some items', $validation['issues']);
@@ -212,7 +210,9 @@ final class CartCheckoutBuilder
 
     private function performInventoryAllocation(): void
     {
-        $this->inventoryManager()?->allocateAllInventory($this->inventoryTtl, $this->cart);
+        if (app()->bound(CartStockAllocation::class)) {
+            app(CartStockAllocation::class)->reserve($this->cart, $this->inventoryTtl);
+        }
     }
 
     private function releaseInventoryAllocation(): void
@@ -230,21 +230,9 @@ final class CartCheckoutBuilder
         app(CartStockReservations::class)->releaseAllForCart(mb_trim($id));
     }
 
-    private function inventoryManager(): ?CartManagerWithInventory
-    {
-        if (! app()->bound(CartStockReservations::class) || ! app()->bound('cart')) {
-            return null;
-        }
-
-        /** @var CartManagerInterface $manager */
-        $manager = app('cart');
-
-        return CartManagerWithInventory::fromCartManager($manager);
-    }
-
     private function assertPersistedCartForInventoryAllocation(): void
     {
-        if (! $this->allocateInventory || ! app()->bound(CartStockReservations::class)) {
+        if (! $this->allocateInventory || ! app()->bound(CartStockAllocation::class)) {
             return;
         }
 

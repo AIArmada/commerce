@@ -12,9 +12,12 @@ use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\CashierChip\Events\PaymentSucceeded;
 use AIArmada\Inventory\Contracts\BatchReservationInvalidator;
 use AIArmada\Inventory\Contracts\CheckoutReservationServiceInterface;
+use AIArmada\Inventory\Features\Reservations\Actions\AllocateCartInventory;
 use AIArmada\Inventory\Features\Reservations\Actions\InvalidateBatchReservations;
 use AIArmada\Inventory\Features\Reservations\Api\ActiveAllocationCount;
+use AIArmada\Inventory\Features\Reservations\Api\CartStockAllocation;
 use AIArmada\Inventory\Features\Reservations\Api\CartStockReservations;
+use AIArmada\Inventory\Features\Reservations\Api\CartStockValidation;
 use AIArmada\Inventory\Features\Reservations\Api\ReservationReconciliation;
 use AIArmada\Inventory\Features\Reservations\EntryPoints\Cart\CartManagerWithInventory;
 use AIArmada\Inventory\Features\Reservations\EntryPoints\Listeners\CommitInventoryOnPayment;
@@ -25,6 +28,7 @@ use AIArmada\Inventory\Features\Reservations\EntryPoints\Listeners\ValidateInven
 use AIArmada\Inventory\Features\Reservations\Persistence\CheckoutReservationService;
 use AIArmada\Inventory\Features\Reservations\Persistence\InventoryAllocationService;
 use AIArmada\Inventory\Features\Reservations\Queries\ActiveAllocationCountQuery;
+use AIArmada\Inventory\Features\Reservations\Queries\CartStockValidationQuery;
 use AIArmada\Inventory\Features\Reservations\Queries\ReservationReconciliationQuery;
 use AIArmada\Inventory\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Orders\Events\InventoryDeductionRequired;
@@ -38,6 +42,8 @@ final class FeatureModule implements FeatureModuleContract
     {
         $app->singleton(InventoryAllocationService::class);
         $app->alias(InventoryAllocationService::class, CartStockReservations::class);
+        $app->bind(CartStockAllocation::class, AllocateCartInventory::class);
+        $app->bind(CartStockValidation::class, CartStockValidationQuery::class);
         $app->singleton(ActiveAllocationCount::class, ActiveAllocationCountQuery::class);
         $app->singleton(ReservationReconciliation::class, ReservationReconciliationQuery::class);
         $app->alias(InventoryAllocationService::class, 'inventory.allocations');

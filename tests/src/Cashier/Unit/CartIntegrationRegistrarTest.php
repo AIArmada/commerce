@@ -15,6 +15,7 @@ use AIArmada\Cashier\Events\PaymentSucceeded;
 use AIArmada\Cashier\Support\CartIntegrationRegistrar;
 use AIArmada\Commerce\Tests\Cashier\CashierTestCase;
 use AIArmada\Commerce\Tests\Cashier\Fixtures\User;
+use AIArmada\Inventory\Features\Reservations\Api\CartStockAllocation;
 use AIArmada\Inventory\Features\Reservations\Api\CartStockReservations;
 use Illuminate\Support\Facades\Log;
 
@@ -229,15 +230,18 @@ it('keeps the original gateway exception when inventory cleanup fails', function
     };
     app()->instance(CartStockReservations::class, $inventory);
 
+    $allocation = Mockery::mock(CartStockAllocation::class);
+    $allocation->shouldReceive('reserve')->once()->with($cart, Mockery::type('int'));
+    app()->instance(CartStockAllocation::class, $allocation);
+
     $gateway = Mockery::mock(GatewayContract::class);
     $gateway->shouldReceive('name')->andReturn('stripe');
     $gateway->shouldReceive('checkout')->once()->andThrow(new RuntimeException('gateway exploded'));
 
-    $customer = new User([
+    $customer = User::query()->create([
         'name' => 'Checkout Customer',
         'email' => 'checkout-cleanup@example.com',
     ]);
-    $customer->exists = true;
 
     Log::shouldReceive('error')->once()->withArgs(
         fn (string $message): bool => str_contains($message, 'cleanup failed')

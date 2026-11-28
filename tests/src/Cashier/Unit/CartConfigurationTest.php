@@ -12,7 +12,8 @@ use AIArmada\Cashier\Contracts\GatewayContract;
 use AIArmada\Cashier\Exceptions\CheckoutException;
 use AIArmada\Commerce\Tests\Cashier\CashierTestCase;
 use AIArmada\Commerce\Tests\Cashier\Fixtures\User;
-use AIArmada\Inventory\Features\Reservations\Api\CartStockReservations;
+use AIArmada\Inventory\Features\Reservations\Api\CartStockAllocation;
+use AIArmada\Inventory\Features\Reservations\Api\CartStockValidation;
 
 uses(CashierTestCase::class);
 
@@ -50,8 +51,8 @@ it('rejects inventory allocation when the cart has no persisted identity', funct
     config()->set('checkout.integrations.inventory.enabled', true);
 
     app()->instance(
-        CartStockReservations::class,
-        Mockery::mock(CartStockReservations::class),
+        CartStockAllocation::class,
+        Mockery::mock(CartStockAllocation::class),
     );
 
     $customer = new User;
@@ -106,4 +107,38 @@ it('permits non-allocating checkout without a persisted cart', function (): void
         ->process();
 
     expect($result)->toBe($checkout);
+});
+
+it('validates and reserves the explicit checkout cart through inventory contracts without an ambient cart manager', function (): void {
+    config()->set('checkout.integrations.inventory.enabled', true);
+    config()->set('checkout.integrations.inventory.validate_stock', true);
+    config()->set('checkout.integrations.inventory.reservation_ttl', 601);
+
+    $cart = new Cart(
+        new InMemoryStorage(new ArrayObject([
+            'explicit-checkout:default' => ['id' => 'explicit-cart-id'],
+        ])),
+        'explicit-checkout',
+        events: null,
+        conditionResolver: new CartConditionResolver,
+    );
+
+    $validation = Mockery::mock(CartStockValidation::class);
+    $validation->shouldReceive('validate')->once()->with($cart)->andReturn(['available' => true, 'issues' => []]);
+    app()->instance(CartStockValidation::class, $validation);
+
+    $allocation = Mockery::mock(CartStockAllocation::class);
+    $allocation->shouldReceive('reserve')->once()->with($cart, 11);
+    app()->instance(CartStockAllocation::class, $allocation);
+
+    $customer = User::query()->create(['name' => 'Explicit Cart Customer', 'email' => 'explicit-cart@example.com']);
+    $checkout = Mockery::mock(CheckoutContract::class);
+    $checkoutBuilder = Mockery::mock(CheckoutBuilderContract::class);
+    $checkoutBuilder->shouldReceive('mode')->once()->andReturnSelf();
+    $checkoutBuilder->shouldReceive('metadata')->once();
+    $checkoutBuilder->shouldReceive('create')->once()->andReturn($checkout);
+    $gateway = Mockery::mock(GatewayContract::class);
+    $gateway->shouldReceive('checkout')->once()->with($customer)->andReturn($checkoutBuilder);
+
+    expect((new CartCheckoutBuilder($cart, $gateway))->customer($customer)->process())->toBe($checkout);
 });

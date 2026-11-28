@@ -11,7 +11,7 @@ use AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation;
 use AIArmada\Inventory\Features\Reservations\Persistence\InventoryAllocationService;
 use AIArmada\Inventory\Features\Reservations\Queries\CartReservationIdentity;
 use AIArmada\Inventory\Features\Stock\Api\CommittedStockMovement;
-use AIArmada\Inventory\Queries\InventoryDemandResolver;
+use AIArmada\Inventory\Features\Reservations\Queries\CartStockValidationQuery;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 
@@ -227,44 +227,7 @@ final class CartManagerWithInventory implements CartManagerInterface
     public function validateInventory(?Cart $cart = null): array
     {
         $cart ??= $this->getCurrentCart();
-        $issues = [];
-        $allAvailable = true;
-        $cartIdentifier = CartReservationIdentity::fromCart($cart);
-
-        foreach (InventoryDemandResolver::forCart($cart->getItems()) as $entry) {
-            $model = $entry['model'];
-            $effectiveAvailable = $this->getAllocationService()->effectiveAvailable($model, $cartIdentifier);
-
-            if ($effectiveAvailable >= $entry['quantity']) {
-                continue;
-            }
-
-            $allAvailable = false;
-
-            $ownAllocations = $this->getAllocationService()->getAllocations($model, $cartIdentifier);
-            $locationBreakdown = [];
-            foreach ($ownAllocations as $allocation) {
-                $locationBreakdown[] = [
-                    'location_id' => $allocation->location_id,
-                    'location_name' => $allocation->location->name ?? 'Unknown',
-                    'quantity' => $allocation->quantity,
-                ];
-            }
-
-            foreach ($entry['sources'] as $itemId => $source) {
-                $issues[$itemId] = [
-                    'name' => $source['name'],
-                    'requested' => $entry['quantity'],
-                    'available' => $effectiveAvailable,
-                    'allocations' => $locationBreakdown,
-                ];
-            }
-        }
-
-        return [
-            'available' => $allAvailable,
-            'issues' => $issues,
-        ];
+        return (new CartStockValidationQuery($this->getAllocationService()))->validate($cart);
     }
 
     /**
