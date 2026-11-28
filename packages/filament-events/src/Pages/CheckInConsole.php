@@ -9,7 +9,7 @@ use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\Events\Contracts\EventAdministrativeCheckIn;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Platform\ModelResolver;
-use AIArmada\Ticketing\Models\Pass;
+use AIArmada\Ticketing\Features\Passes\Models\Pass;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;

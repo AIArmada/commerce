@@ -20,7 +20,7 @@ use AIArmada\FilamentEvents\Actions\Exporter\Jobs\OwnerAwarePrepareCsvExport;
 use AIArmada\FilamentEvents\Contracts\EventFormExtension;
 use AIArmada\FilamentEvents\Extensions\ConfiguredFormExtensions;
 use AIArmada\FilamentEvents\Support\OwnerContextOptions;
-use AIArmada\Ticketing\Enums\PricingMode;
+use AIArmada\Ticketing\Data\PricingMode;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;

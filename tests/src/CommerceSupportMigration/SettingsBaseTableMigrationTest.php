@@ -5,8 +5,8 @@ declare(strict_types=1);
 use AIArmada\CommerceSupport\SupportServiceProvider;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Pricing\PricingServiceProvider;
-use AIArmada\Ticketing\Enums\PricingMode;
-use AIArmada\Ticketing\Models\TicketType;
+use AIArmada\Ticketing\Data\PricingMode;
+use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use AIArmada\Ticketing\Support\PricingModeResolver;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\DB;
@@ -158,8 +158,8 @@ PHP);
 });
 
 it('resolves free, paid, and mixed ticket and event pricing modes', function (): void {
-    $freeTicket = TicketType::factory()->make(['price' => null]);
-    $paidTicket = TicketType::factory()->make(['price' => 1500]);
+    $freeTicket = TicketType::factory()->forHost(new Event)->make(['price' => null]);
+    $paidTicket = TicketType::factory()->forHost(new Event)->make(['price' => 1500]);
 
     expect($freeTicket->effectivePricingMode())->toBe(PricingMode::Free)
         ->and($paidTicket->effectivePricingMode())->toBe(PricingMode::Paid)
@@ -179,7 +179,7 @@ it('resolves free, paid, and mixed ticket and event pricing modes', function ():
         $event->setRelation(
             'ticketTypes',
             new EloquentCollection(array_map(
-                static fn (?int $price): TicketType => TicketType::factory()->make(['price' => $price]),
+                static fn (?int $price): TicketType => TicketType::factory()->forHost(new Event)->make(['price' => $price]),
                 $prices,
             )),
         );

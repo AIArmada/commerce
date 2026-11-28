@@ -38,8 +38,8 @@ use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use AIArmada\Events\Platform\EventTicketScope;
-use AIArmada\Ticketing\Models\Pass;
-use AIArmada\Ticketing\Models\TicketType;
+use AIArmada\Ticketing\Features\Passes\Models\Pass;
+use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use Filament\Notifications\NotificationMailbox;
 use Illuminate\Support\Facades\DB;
 
@@ -318,6 +318,15 @@ function createTestAffiliate(array $attributes = []): Affiliate
         'commission_rate' => 1000,
         'currency' => 'USD',
     ], $attributes));
+}
+
+function ticketingHost(): User
+{
+    if (! app()->bound('ticketing.test.host')) {
+        app()->instance('ticketing.test.host', User::factory()->create());
+    }
+
+    return app('ticketing.test.host');
 }
 
 function createEventTicketType(Event | EventOccurrence | EventSession $target, array $attributes = []): TicketType

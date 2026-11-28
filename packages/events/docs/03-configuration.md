@@ -150,7 +150,7 @@ relation; Spatie's file relation remains `media()`.
 
 ```php
 'defaults' => [
-    'currency' => env('EVENTS_DEFAULT_CURRENCY', env('TICKETING_DEFAULT_CURRENCY', 'MYR')),
+    'currency' => env('EVENTS_DEFAULT_CURRENCY', env('TICKETING_CURRENCY', env('COMMERCE_CURRENCY', 'MYR'))),
     'timezone' => env('EVENTS_TIMEZONE', env('APP_TIMEZONE', 'UTC')),
 ]
 ```

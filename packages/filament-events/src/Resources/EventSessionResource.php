@@ -21,7 +21,7 @@ use AIArmada\FilamentEvents\Actions\Exporter\Jobs\OwnerAwarePrepareCsvExport;
 use AIArmada\FilamentEvents\Actions\Importer\EventSessionImporter;
 use AIArmada\FilamentEvents\Actions\Importer\Jobs\OwnerAwareImportCsv;
 use AIArmada\FilamentEvents\Support\OwnerContextOptions;
-use AIArmada\Ticketing\Enums\PricingMode;
+use AIArmada\Ticketing\Data\PricingMode;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
