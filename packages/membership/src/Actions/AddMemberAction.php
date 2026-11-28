@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 final class AddMemberAction
 {
@@ -47,7 +48,7 @@ final class AddMemberAction
 
             $existingMember = $this->members->find($subject, $user);
 
-            $this->persist($subject, $user, $role, $existingMember, false);
+            $this->persist($subject, $user, $role, $existingMember);
         });
 
         if (app()->bound(MembershipHook::class)) {
@@ -55,16 +56,43 @@ final class AddMemberAction
         }
     }
 
-    /**
-     * Persist a membership when the caller already resolved the member row.
-     * This keeps role-change workflows from issuing the same membership read twice.
-     * Role changes suppress the added hook because they dispatch a role-changed hook instead.
-     */
-    public function handleResolvedMember(Model $subject, Model $user, MemberRole $role, ?Model $existingMember, bool $notifyAdded = true): void
+    public function changeExistingRole(Model $subject, Model $user, MemberRole $role): void
     {
         $this->subjectGuard->validate($subject);
 
-        $this->persist($subject, $user, $role, $existingMember, $notifyAdded);
+        $oldRole = DB::transaction(function () use ($subject, $user, $role): ?MemberRole {
+            $subject->newQuery()->whereKey($subject->getKey())->lockForUpdate()->firstOrFail();
+
+            $member = $this->members->find($subject, $user);
+
+            if ($member === null) {
+                throw new RuntimeException('Cannot change the role of a non-member.');
+            }
+
+            $oldRole = MemberRole::fromSpatieRoleName((string) $this->members->role($member));
+
+            if ($subject instanceof MembershipMutationGuard) {
+                $subject->assertMemberRoleCanChange(MembershipIdentityMapper::fromModel($member), $role->value, $oldRole?->value);
+            }
+
+            $this->persist($subject, $user, $role, $member);
+
+            return $oldRole;
+        });
+
+        if ($oldRole !== null && $oldRole !== $role && app()->bound(MembershipHook::class)) {
+            $subjectIdentity = MembershipIdentityMapper::fromModel($subject);
+            $userIdentity = MembershipIdentityMapper::fromModel($user);
+
+            DB::afterCommit(static function () use ($subjectIdentity, $userIdentity, $oldRole, $role): void {
+                app(MembershipHook::class)->onMemberRoleChanged(
+                    $subjectIdentity,
+                    $userIdentity,
+                    $oldRole->value,
+                    $role->value,
+                );
+            });
+        }
     }
 
     public static function flushPivotIdColumnCache(): void
@@ -72,7 +100,7 @@ final class AddMemberAction
         self::$pivotIdColumnCache = [];
     }
 
-    private function persist(Model $subject, Model $user, MemberRole $role, ?Model $existingMember, bool $notifyAdded = true): void
+    private function persist(Model $subject, Model $user, MemberRole $role, ?Model $existingMember): void
     {
         $relation = $this->members->relationForMember($subject, $user);
 
@@ -121,10 +149,6 @@ final class AddMemberAction
             }
 
             throw new AuthorizationException('The membership already exists or was created concurrently.');
-        }
-
-        if ($notifyAdded && app()->bound(MembershipHook::class)) {
-            $this->notifyAdded($subject, $user, $role);
         }
     }
 

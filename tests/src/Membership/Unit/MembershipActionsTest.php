@@ -211,3 +211,15 @@ it('rejects a different model with the same key as a member', function (): void 
 
     expect($this->subject->members()->first()?->pivot->role)->toBe(MemberRole::Viewer->spatieRoleName());
 });
+
+it('does not resurrect a removed membership when changing its role', function (): void {
+    AddMemberAction::make()->handle($this->subject, $this->user, MemberRole::Viewer);
+
+    $staleMember = $this->subject->members()->firstOrFail();
+    RemoveMemberAction::make()->handle($this->subject, $this->user);
+
+    expect(fn () => ChangeMemberRoleAction::make()->handle($this->subject, $staleMember, MemberRole::Admin))
+        ->toThrow(RuntimeException::class, 'Cannot change the role of a non-member.');
+
+    expect($this->subject->members()->count())->toBe(0);
+});
