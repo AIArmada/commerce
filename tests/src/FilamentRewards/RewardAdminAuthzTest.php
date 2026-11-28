@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\FilamentRewards\Queries\RewardProgramOwnerQuery;
 use AIArmada\FilamentRewards\Queries\RewardProgramScopeQuery;
 use AIArmada\FilamentRewards\Resources\RewardAppealResource\Pages\ListRewardAppeals;
 use AIArmada\FilamentRewards\Resources\RewardAppealResource\Pages\ViewRewardAppeal;
@@ -555,5 +556,31 @@ it('projects program titles without exposing titles from another owner', functio
             ->firstOrFail();
 
         expect($projected->getAttribute('program_title'))->toBeNull();
+    });
+});
+
+it('restricts owner picker search labels and submitted identities to the active owner', function (): void {
+    config()->set('filament-rewards.owners.types', [
+        'member' => ['model' => User::class, 'label' => 'Member', 'name_column' => 'name'],
+        'platform' => ['model' => User::class, 'label' => 'Invalid alias', 'name_column' => 'name'],
+    ]);
+
+    $owner = User::factory()->create(['name' => 'Current Owner']);
+    $other = User::factory()->create(['name' => 'Foreign Owner']);
+    $query = app(RewardProgramOwnerQuery::class);
+
+    OwnerContext::withOwner($owner, function () use ($query, $owner, $other): void {
+        expect($query->options()['platform'])->toBe('Platform')
+            ->and($query->search('member', null))->toBe([(string) $owner->getKey() => 'Current Owner'])
+            ->and($query->search('member', 'Foreign'))->toBe([])
+            ->and($query->label('member', (string) $other->getKey()))->toBeNull()
+            ->and($query->find('member', (string) $other->getKey()))->toBeNull()
+            ->and($query->find('member', (string) $owner->getKey())?->is($owner))->toBeTrue()
+            ->and($query->search('platform', null))->toBe([]);
+    });
+
+    OwnerContext::withOwner(null, function () use ($query, $owner): void {
+        expect($query->search('member', null))->toBe([])
+            ->and($query->find('member', (string) $owner->getKey()))->toBeNull();
     });
 });

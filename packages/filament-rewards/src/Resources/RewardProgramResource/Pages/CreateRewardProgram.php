@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentRewards\Resources\RewardProgramResource\Pages;
 
+use AIArmada\FilamentRewards\Queries\RewardProgramOwnerQuery;
 use AIArmada\FilamentRewards\Resources\RewardProgramResource\RewardProgramResource;
 use AIArmada\Rewards\Features\Programs\Actions\CreateRewardProgramAction;
 use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
@@ -58,17 +59,7 @@ class CreateRewardProgram extends CreateRecord
             return null;
         }
 
-        $types = config('filament-rewards.owners.types', []);
-        $model = is_array($types) && is_array($types[$ownerType] ?? null) ? ($types[$ownerType]['model'] ?? null) : null;
-
-        if (! is_string($model) || ! class_exists($model) || ! is_subclass_of($model, Model::class)) {
-            throw ValidationException::withMessages([
-                'owner_record_id' => 'The selected owner type is not configured for this panel.',
-            ]);
-        }
-
-        $ownerId = (string) ($data['owner_record_id'] ?? '');
-        $owner = $ownerId === '' ? null : $model::query()->whereKey($ownerId)->first();
+        $owner = app(RewardProgramOwnerQuery::class)->find($ownerType, (string) ($data['owner_record_id'] ?? ''));
 
         if (! $owner instanceof Model) {
             throw ValidationException::withMessages([
