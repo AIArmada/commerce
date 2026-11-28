@@ -10,7 +10,9 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 final readonly class ManageEventTaxonomyAction
@@ -35,7 +37,24 @@ final readonly class ManageEventTaxonomyAction
 
             Gate::forUser($actor)->authorize($taxonomyId === null ? 'create' : 'update', $subject);
 
-            $taxonomy->fill(Arr::only($data, ['code', 'name', 'description', 'is_hierarchical', 'is_active', 'metadata']));
+            $attributes = Arr::only($data, ['code', 'name', 'description', 'is_hierarchical', 'is_active', 'metadata']);
+
+            Validator::make($attributes, [
+                'code' => [
+                    $taxonomyId === null ? 'required' : 'sometimes',
+                    'required',
+                    'string',
+                    'max:100',
+                    Rule::unique($taxonomy->getTable(), 'code')->ignore($taxonomyId),
+                ],
+                'name' => [$taxonomyId === null ? 'required' : 'sometimes', 'required', 'string', 'max:255'],
+                'description' => ['sometimes', 'nullable', 'string'],
+                'is_hierarchical' => ['sometimes', 'boolean'],
+                'is_active' => ['sometimes', 'boolean'],
+                'metadata' => ['sometimes', 'nullable', 'array'],
+            ])->validate();
+
+            $taxonomy->fill($attributes);
 
             if ($taxonomy->exists && $taxonomy->isDirty('is_hierarchical') && ! $taxonomy->is_hierarchical
                 && $taxonomy->terms()->whereNotNull('parent_id')->exists()) {

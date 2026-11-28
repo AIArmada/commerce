@@ -60,7 +60,7 @@ final class CloneEventContentsAction
     ];
 
     /**
-     * @param  array<int, string>  $relations
+     * @param  array<int, string>|null  $relations  Null clones the full blueprint; an explicit list clones only those relations.
      * @param  array<string, mixed>  $options
      */
     public function handle(
@@ -70,14 +70,14 @@ final class CloneEventContentsAction
         ?string $targetOccurrenceId = null,
         ?string $sourceSessionId = null,
         ?string $targetSessionId = null,
-        array $relations = [],
+        ?array $relations = null,
         array $options = [],
     ): Collection {
-        $relations = $relations !== [] ? $relations : self::BLUEPRINT_RELATIONS;
+        $relations ??= self::BLUEPRINT_RELATIONS;
 
         foreach ($relations as $relation) {
-            if (! array_key_exists($relation, self::modelMap())) {
-                throw new InvalidArgumentException(sprintf('Unknown cloneable event relation [%s].', $relation));
+            if (! is_string($relation) || ! array_key_exists($relation, self::modelMap())) {
+                throw new InvalidArgumentException(sprintf('Unknown cloneable event relation [%s].', is_scalar($relation) ? (string) $relation : get_debug_type($relation)));
             }
         }
 

@@ -11,7 +11,9 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 final readonly class ManageEventTermAction
@@ -30,10 +32,32 @@ final readonly class ManageEventTermAction
                 : EventTerm::query()->where('event_taxonomy_id', $taxonomyId)->whereKey($termId)->lockForUpdate()->firstOrFail();
 
             $this->authorize($actor, $termId === null ? 'create' : 'update', $termId === null ? EventTerm::class : $term);
+
+            $attributes = Arr::only($data, ['code', 'name', 'description', 'sort_order', 'is_active', 'metadata']);
+
+            Validator::make($attributes, [
+                'code' => [
+                    $termId === null ? 'required' : 'sometimes',
+                    'required',
+                    'string',
+                    'max:100',
+                    Rule::unique($term->getTable(), 'code')->where('event_taxonomy_id', $taxonomyId)->ignore($termId),
+                ],
+                'name' => [$termId === null ? 'required' : 'sometimes', 'required', 'string', 'max:255'],
+                'description' => ['sometimes', 'nullable', 'string'],
+                'sort_order' => ['sometimes', 'integer', 'min:0'],
+                'is_active' => ['sometimes', 'boolean'],
+                'metadata' => ['sometimes', 'nullable', 'array'],
+            ])->validate();
+
+            if (isset($attributes['metadata']) && is_array($attributes['metadata'])) {
+                $attributes['metadata'] = array_replace_recursive($term->metadata ?? [], $attributes['metadata']);
+            }
+
             $parentId = array_key_exists('parent_id', $data) ? $data['parent_id'] : $term->parent_id;
             $this->validateParent($taxonomy, $termId, $parentId);
 
-            $term->fill(Arr::only($data, ['code', 'name', 'description', 'sort_order', 'is_active', 'metadata']));
+            $term->fill($attributes);
             $term->parent_id = $parentId;
             $term->save();
 

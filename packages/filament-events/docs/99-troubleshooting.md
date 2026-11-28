@@ -70,6 +70,11 @@ the media uploads. Extensions that do not implement the matching contract
 (`EventFormExtension`, `EventOccurrenceFormExtension`, `TermFormExtension`)
 are skipped.
 
+Event and occurrence extension values are saved only for attributes listed in
+the configured model's `$fillable`; owner columns, system IDs, lifecycle
+states, and lifecycle timestamps are intentionally rejected. A `default_venue_id`
+must reference an existing venue. Term extensions cannot add model columns
+because `EventTerm` is final; bind them to dotted `metadata.*` fields instead.
 
 ## Async imports or exports fail with an owner context error
 

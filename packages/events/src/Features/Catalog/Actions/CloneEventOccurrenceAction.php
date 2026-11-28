@@ -28,8 +28,9 @@ final class CloneEventOccurrenceAction
         EventWriteGuard::findOrFail($occurrence->event_id);
         $targetEvent = $this->resolveEvent($occurrence, $options);
         $cloneSessions = $options['clone_sessions'] ?? true;
+        $relations = $this->relations($options);
 
-        return DB::transaction(function () use ($occurrence, $options, $targetEvent, $cloneSessions): EventOccurrence {
+        return DB::transaction(function () use ($occurrence, $options, $targetEvent, $cloneSessions, $relations): EventOccurrence {
             $title = blank($options['title'] ?? null)
                 ? $occurrence->title . ' (Copy)'
                 : (string) $options['title'];
@@ -57,6 +58,7 @@ final class CloneEventOccurrenceAction
                 targetEventId: $targetEvent->getKey(),
                 sourceOccurrenceId: $occurrence->getKey(),
                 targetOccurrenceId: $clone->getKey(),
+                relations: $relations,
                 options: $options,
             );
 
@@ -65,6 +67,7 @@ final class CloneEventOccurrenceAction
 
                 foreach ($occurrence->sessions as $session) {
                     $this->cloneSession->handle($session, [
+                        ...$options,
                         'event_id' => $targetEvent->getKey(),
                         'event_occurrence_id' => $clone->getKey(),
                         'status' => 'scheduled',
@@ -90,5 +93,30 @@ final class CloneEventOccurrenceAction
         }
 
         return $resolved;
+    }
+
+    /**
+     * @param  array<string, mixed>  $options
+     * @return array<int, string>|null
+     */
+    private function relations(array $options): ?array
+    {
+        $relations = $options['relations'] ?? null;
+
+        if ($relations === null) {
+            return null;
+        }
+
+        if (! is_array($relations)) {
+            throw new InvalidArgumentException('Clone relations must be a list of relation names.');
+        }
+
+        foreach ($relations as $relation) {
+            if (! is_string($relation)) {
+                throw new InvalidArgumentException('Clone relations must be a list of relation names.');
+            }
+        }
+
+        return array_values($relations);
     }
 }

@@ -27,3 +27,26 @@ it('prevents cross-taxonomy parents, cycles, and flattening a populated hierarch
     expect(fn () => app(ManageEventTaxonomyAction::class)->save($taxonomy->id, ['is_hierarchical' => false], $actor))->toThrow(ValidationException::class);
     expect($root->refresh()->parent_id)->toBeNull();
 });
+
+it('validates required taxonomy and term identity for direct callers', function (): void {
+    $actor = User::factory()->create();
+    Gate::define('manageSharedEventCatalog', fn (User $user): bool => $user->is($actor));
+
+    $taxonomyAction = app(ManageEventTaxonomyAction::class);
+    $termAction = app(ManageEventTermAction::class);
+
+    expect(fn () => $taxonomyAction->save(null, ['name' => 'Missing Code'], $actor))
+        ->toThrow(ValidationException::class);
+
+    $taxonomy = $taxonomyAction->save(null, ['code' => 'direct-taxonomy', 'name' => 'Direct Taxonomy'], $actor);
+
+    expect(fn () => $taxonomyAction->save(null, ['code' => 'direct-taxonomy', 'name' => 'Duplicate Taxonomy'], $actor))
+        ->toThrow(ValidationException::class)
+        ->and(fn () => $termAction->save($taxonomy->id, null, ['name' => 'Missing Term Code'], $actor))
+        ->toThrow(ValidationException::class);
+
+    $termAction->save($taxonomy->id, null, ['code' => 'direct-term', 'name' => 'Direct Term'], $actor);
+
+    expect(fn () => $termAction->save($taxonomy->id, null, ['code' => 'direct-term', 'name' => 'Duplicate Term'], $actor))
+        ->toThrow(ValidationException::class);
+});

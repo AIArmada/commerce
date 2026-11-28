@@ -22,6 +22,7 @@ use InvalidArgumentException;
  * @property string $id
  * @property string|null $venue_id
  * @property string $name
+ * @property string $slug
  * @property string|null $code
  * @property string|null $space_type
  * @property string|null $level
@@ -104,7 +105,7 @@ class VenueSpace extends Model
      */
     public function facilities(): HasMany
     {
-        return $this->hasMany(VenueFacility::class);
+        return $this->hasMany(VenueFacility::class, 'venue_space_id');
     }
 
     /**

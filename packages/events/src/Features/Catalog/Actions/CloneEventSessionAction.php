@@ -28,8 +28,9 @@ final class CloneEventSessionAction
     public function handle(EventSession $session, array $options = []): EventSession
     {
         $this->resolveEventForWrite($session->event_id);
+        $relations = $this->relations($options);
 
-        return DB::transaction(function () use ($session, $options): EventSession {
+        return DB::transaction(function () use ($session, $options, $relations): EventSession {
             $targetEvent = $this->resolveEventForWrite($options['event_id'] ?? $session->event_id);
             $targetOccurrence = ModelResolver::occurrenceClass()::query()
                 ->where('event_id', $targetEvent->getKey())
@@ -83,6 +84,7 @@ final class CloneEventSessionAction
                     targetOccurrenceId: $targetOccurrence->getKey(),
                     sourceSessionId: $session->getKey(),
                     targetSessionId: $clone->getKey(),
+                    relations: $relations,
                     options: $options,
                 );
             }
@@ -106,5 +108,30 @@ final class CloneEventSessionAction
         }
 
         return $resolved;
+    }
+
+    /**
+     * @param  array<string, mixed>  $options
+     * @return array<int, string>|null
+     */
+    private function relations(array $options): ?array
+    {
+        $relations = $options['relations'] ?? null;
+
+        if ($relations === null) {
+            return null;
+        }
+
+        if (! is_array($relations)) {
+            throw new InvalidArgumentException('Clone relations must be a list of relation names.');
+        }
+
+        foreach ($relations as $relation) {
+            if (! is_string($relation)) {
+                throw new InvalidArgumentException('Clone relations must be a list of relation names.');
+            }
+        }
+
+        return array_values($relations);
     }
 }

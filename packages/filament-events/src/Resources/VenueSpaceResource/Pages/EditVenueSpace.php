@@ -18,7 +18,10 @@ class EditVenueSpace extends EditRecord
     /** @param array<string, mixed> $data */
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        return app(ManageVenueSpaceAction::class)->save((string) $record->getKey(), $data, Filament::auth()->user());
+        $updated = app(ManageVenueSpaceAction::class)->save((string) $record->getKey(), $data, Filament::auth()->user());
+        $this->record = $updated;
+
+        return $updated;
     }
 
     protected function getHeaderActions(): array

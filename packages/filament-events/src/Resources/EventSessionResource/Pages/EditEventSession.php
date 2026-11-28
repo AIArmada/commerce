@@ -31,7 +31,10 @@ final class EditEventSession extends EditRecord
 
         Gate::forUser(Filament::auth()->user())->authorize('update', $record);
 
-        return app(UpdateEventSessionAction::class)->handle($record, $data)['session'];
+        $updated = app(UpdateEventSessionAction::class)->handle($record, $data)['session'];
+        $this->record = $updated;
+
+        return $updated;
     }
 
     protected function getHeaderActions(): array

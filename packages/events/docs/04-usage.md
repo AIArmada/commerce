@@ -321,6 +321,14 @@ $eventId = app(EventTemplateService::class)->createFromTemplate($templateId, [
 ]);
 ```
 
+Pass `relations` in the options array to clone only selected catalog relations
+(`involvements`, `materials`, `links`, `mediaRecords`, `languages`,
+`audiences`, `audienceProfiles`, `eligibilityRules`, `timeExpressions`,
+`accessPolicies`, `referenceRecords`). Omitting `relations` clones the full
+blueprint; an explicit empty list clones no catalog relations. The subset is
+forwarded to nested occurrence and session clones, while authoritative target
+event/occurrence/session IDs always override caller-supplied IDs.
+
 Cloning delegates scope work to the `events.clone-scope` extension slot, so
 each feature clones exactly the records it owns. Catalog media files are copied
 only after the outer database transaction commits. A rolled-back clone never

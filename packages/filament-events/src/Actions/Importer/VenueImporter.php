@@ -88,12 +88,6 @@ final class VenueImporter extends Importer
 
     public function saveRecord(): void
     {
-        $record = $this->record;
-
-        if (! $record instanceof Venue) {
-            throw new LogicException('Venue importer did not resolve a Venue record.');
-        }
-
         try {
             $this->record = app(ImportVenueAction::class)->handle(null, $this->mappedImportData(), $this->resolveImportUser());
         } catch (AuthorizationException | ModelNotFoundException) {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Catalog\Actions;
 
+use AIArmada\Events\Data\RegistrationMode;
 use AIArmada\Events\Events\EventOccurrenceCreated;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
@@ -11,13 +12,35 @@ use AIArmada\Events\Features\Catalog\Support\ScheduleLifecycle;
 use AIArmada\Events\Platform\EventContentNormalizer;
 use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\ModelResolver;
+use AIArmada\Ticketing\Enums\PricingMode;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use InvalidArgumentException;
 
 final class CreateEventOccurrenceAction
 {
+    private const array PROTECTED_ATTRIBUTES = [
+        'id',
+        'event_id',
+        'status',
+        'status_reason',
+        'published_at',
+        'delayed_at',
+        'postponed_at',
+        'rescheduled_at',
+        'cancelled_at',
+        'completed_at',
+        'archived_at',
+        'rescheduled_from_occurrence_id',
+        'rescheduled_to_occurrence_id',
+        'created_at',
+        'updated_at',
+    ];
+
     public function __construct(
         private readonly EventContentNormalizer $contentNormalizer,
     ) {}
@@ -49,6 +72,15 @@ final class CreateEventOccurrenceAction
             ? EventOccurrence::SCHEDULED
             : ScheduleLifecycle::assertStatus($attributes['status']);
 
+        Validator::make($attributes, [
+            'capacity' => ['sometimes', 'nullable', 'integer', 'min:0'],
+            'is_featured' => ['sometimes', 'boolean'],
+            'metadata' => ['sometimes', 'nullable', 'array'],
+            'pricing_mode' => ['sometimes', 'nullable', Rule::enum(PricingMode::class)],
+            'registration_mode' => ['sometimes', 'nullable', Rule::enum(RegistrationMode::class)],
+            'issue_passes_for_free' => ['sometimes', 'nullable', 'boolean'],
+        ])->validate();
+
         $lifecycleTimestamps = [];
 
         if (($timestampColumn = ScheduleLifecycle::timestampColumn($status)) !== null) {
@@ -59,8 +91,13 @@ final class CreateEventOccurrenceAction
             ? Str::slug($title)
             : (string) $attributes['slug'];
 
+        $class = ModelResolver::occurrenceClass();
+        $fillable = array_values(array_diff((new $class)->getFillable(), self::PROTECTED_ATTRIBUTES));
+        $extensionAttributes = Arr::only($attributes, $fillable);
+
         /** @var EventOccurrence $occurrence */
-        $occurrence = ModelResolver::occurrenceClass()::query()->create([
+        $occurrence = $class::query()->create([
+            ...$extensionAttributes,
             'event_id' => $event->id,
             'title' => $title,
             'slug' => $slug,

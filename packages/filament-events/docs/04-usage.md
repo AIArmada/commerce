@@ -157,6 +157,11 @@ The Event Public Preview page shows an event as the public would see it. Accesse
 - Pinned updates and notices
 - Ticket types
 
+Mounting and every later Livewire request re-check both the owner scope and
+the configured event model's `view` policy. A denied `view` ability aborts with
+404 and clears the guarded `event` property on refresh, matching the
+cross-owner response so permissions do not leak record existence.
+
 The page uses `VerifiesRecordOwnerContext` (from `commerce-support`,
 guarding its `event` prop): the event is re-verified against the current
 owner scope on every Livewire request, and a mid-session owner change clears

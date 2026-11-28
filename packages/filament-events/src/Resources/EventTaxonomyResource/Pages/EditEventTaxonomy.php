@@ -17,6 +17,9 @@ final class EditEventTaxonomy extends EditRecord
     /** @param array<string, mixed> $data */
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        return app(ManageEventTaxonomyAction::class)->save((string) $record->getKey(), $data, Filament::auth()->user());
+        $updated = app(ManageEventTaxonomyAction::class)->save((string) $record->getKey(), $data, Filament::auth()->user());
+        $this->record = $updated;
+
+        return $updated;
     }
 }

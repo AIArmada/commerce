@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEvents\Actions\Importer;
 
-use AIArmada\Events\Contracts\EventImportScopeValidator;
 use AIArmada\Events\Features\Catalog\Actions\ImportEventSessionAction;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\OccurrenceStatus;
@@ -98,13 +97,6 @@ final class EventSessionImporter extends Importer
     public function beforeCreate(): void
     {
         $this->authorizeRecordCreate();
-        $data = $this->mappedImportData();
-        $this->assertEventScope($data['event_id'] ?? null, $data['event_occurrence_id'] ?? null);
-    }
-
-    private function assertEventScope(mixed $eventId, mixed $occurrenceId): void
-    {
-        app(EventImportScopeValidator::class)->validate($eventId, $occurrenceId, $this->resolveImportUser(), 'update');
     }
 
     public function saveRecord(): void

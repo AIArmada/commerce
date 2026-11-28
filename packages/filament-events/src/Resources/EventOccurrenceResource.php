@@ -264,7 +264,7 @@ final class EventOccurrenceResource extends Resource
                         TextInput::make('title')->required()->maxLength(255),
                         TextInput::make('slug')->maxLength(255),
                         DateTimePicker::make('starts_at')->required(),
-                        DateTimePicker::make('ends_at')->required(),
+                        DateTimePicker::make('ends_at')->required()->after('starts_at'),
                         TextInput::make('timezone')
                             ->required()
                             ->maxLength(64),

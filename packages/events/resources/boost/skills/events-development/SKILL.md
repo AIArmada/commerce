@@ -41,7 +41,16 @@ under `packages/events/`.
 - Read package configuration via `config('events.*')`.
 - Resolve models through `AIArmada\Events\Platform\ModelResolver` instead of
   importing concrete model classes when the host may override
-  `events.models.*`.
+  `events.models.*`. Non-final bindings must extend the package base; final
+  models (`EventTemplate`, `EventTaxonomy`, `EventTerm`, classification,
+  approval/escalation, participant, change-log/update, search-document,
+  walk-in/headcount) use metadata/API seams instead.
+- Register policies against configured subclasses; Laravel policy lookup is by
+  concrete class, not inherited from the package base.
+- Host form extensions persist event/occurrence fields only when they appear in
+  the configured model's `$fillable`; domain actions still protect owner
+  columns, system IDs, lifecycle states, and lifecycle timestamps and validate
+  `default_venue_id`. Term extensions use dotted `metadata.*`.
 - Type-hint interfaces from `AIArmada\Events\Contracts\` and feature `Api`
   interfaces so drivers and queries remain swappable in tests.
 - Prefer immutable value objects from `AIArmada\Events\Data\` across

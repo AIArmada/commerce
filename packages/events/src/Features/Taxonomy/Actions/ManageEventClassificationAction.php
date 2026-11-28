@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -25,12 +26,21 @@ final readonly class ManageEventClassificationAction
     /** @param array<string, mixed> $data */
     public function save(string $eventId, ?string $classificationId, array $data, mixed $actor): EventClassification
     {
+        if ($classificationId !== null && ! Str::isUuid($classificationId)) {
+            throw ValidationException::withMessages(['event_classification_id' => 'A valid classification ID is required.']);
+        }
+
         return DB::transaction(function () use ($eventId, $classificationId, $data, $actor): EventClassification {
             $this->authorize($eventId, $actor);
 
             $classification = $classificationId === null
                 ? new EventClassification(['event_id' => $eventId])
                 : $this->records($eventId)->whereKey($classificationId)->lockForUpdate()->firstOrFail();
+
+            Validator::make($data, [
+                'is_primary' => ['sometimes', 'boolean'],
+                'sort_order' => ['sometimes', 'integer', 'min:0'],
+            ])->validate();
 
             $taxonomyId = $classification->event_taxonomy_id ?? $data['event_taxonomy_id'] ?? null;
             $termId = $data['event_term_id'] ?? $classification->event_term_id;

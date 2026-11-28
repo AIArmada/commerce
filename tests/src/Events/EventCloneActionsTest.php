@@ -14,6 +14,8 @@ use AIArmada\Events\Features\Catalog\Actions\CloneEventSessionAction;
 use AIArmada\Events\Features\Catalog\Actions\SaveEventTemplateAction;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventInvolvement;
+use AIArmada\Events\Features\Catalog\Models\EventLink;
+use AIArmada\Events\Features\Catalog\Models\EventMaterial;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
@@ -750,4 +752,104 @@ it('keeps explicit relationship keys when configured models have different class
     expect($configuredOccurrence->event?->getKey())->toBe($event->id)
         ->and($configuredSession->event?->getKey())->toBe($event->id)
         ->and($configuredSession->occurrence?->getKey())->toBe($occurrence->id);
+});
+
+it('clones only explicitly selected event relations', function (): void {
+    $event = Event::factory()->create();
+    $link = EventLink::factory()->create(['event_id' => $event->id]);
+    EventMaterial::factory()->create(['event_id' => $event->id]);
+
+    $clone = app(CloneEventAction::class)->handle($event, ['relations' => ['links']]);
+
+    expect(EventLink::query()->where('event_id', $clone->id)->pluck('url')->all())
+        ->toBe([$link->url])
+        ->and(EventMaterial::query()->where('event_id', $clone->id)->exists())->toBeFalse();
+});
+
+it('clones no catalog relations when an explicit empty relation list is requested', function (): void {
+    $event = Event::factory()->create();
+    $target = Event::factory()->create();
+    EventLink::factory()->create(['event_id' => $event->id]);
+    EventMaterial::factory()->create(['event_id' => $event->id]);
+
+    $cloned = app(CloneEventContentsAction::class)->handle($event->id, $target->id, relations: []);
+
+    expect($cloned)->toBeEmpty()
+        ->and(EventLink::query()->where('event_id', $target->id)->exists())->toBeFalse()
+        ->and(EventMaterial::query()->where('event_id', $target->id)->exists())->toBeFalse();
+});
+
+it('forwards relation options through nested occurrence and session clones', function (): void {
+    $event = Event::factory()->create();
+    $occurrence = EventOccurrence::factory()->create(['event_id' => $event->id]);
+    $session = EventSession::factory()->create([
+        'event_id' => $event->id,
+        'event_occurrence_id' => $occurrence->id,
+    ]);
+
+    EventLink::factory()->create(['event_id' => $event->id]);
+    EventLink::factory()->create(['event_id' => $event->id, 'event_occurrence_id' => $occurrence->id]);
+    EventLink::factory()->create([
+        'event_id' => $event->id,
+        'event_occurrence_id' => $occurrence->id,
+        'event_session_id' => $session->id,
+    ]);
+    EventMaterial::factory()->create(['event_id' => $event->id]);
+    EventMaterial::factory()->create(['event_id' => $event->id, 'event_occurrence_id' => $occurrence->id]);
+    EventMaterial::factory()->create([
+        'event_id' => $event->id,
+        'event_occurrence_id' => $occurrence->id,
+        'event_session_id' => $session->id,
+    ]);
+
+    $clone = app(CloneEventAction::class)->handle($event, [
+        'clone_occurrences' => true,
+        'relations' => ['links'],
+    ]);
+
+    $clonedOccurrence = $clone->occurrences()->sole();
+    $clonedSession = $clonedOccurrence->sessions()->sole();
+
+    expect(EventLink::query()->where('event_id', $clone->id)->count())->toBe(3)
+        ->and(EventLink::query()->where('event_session_id', $clonedSession->id)->count())->toBe(1)
+        ->and(EventMaterial::query()->where('event_id', $clone->id)->exists())->toBeFalse();
+});
+
+it('lets authoritative nested scope keys override forwarded occurrence and session options', function (): void {
+    $event = Event::factory()->create();
+    $targetEvent = Event::factory()->create();
+    $thirdEvent = Event::factory()->create();
+    $occurrence = EventOccurrence::factory()->create(['event_id' => $event->id]);
+    $targetOccurrence = EventOccurrence::factory()->create(['event_id' => $targetEvent->id]);
+    $session = EventSession::factory()->create([
+        'event_id' => $event->id,
+        'event_occurrence_id' => $occurrence->id,
+    ]);
+    EventLink::factory()->create([
+        'event_id' => $event->id,
+        'event_occurrence_id' => $occurrence->id,
+        'event_session_id' => $session->id,
+    ]);
+    EventMaterial::factory()->create([
+        'event_id' => $event->id,
+        'event_occurrence_id' => $occurrence->id,
+        'event_session_id' => $session->id,
+    ]);
+
+    $cloneId = app(EventCloneService::class)->cloneOccurrence($occurrence->id, [
+        'target_event_id' => $targetEvent->id,
+        'event_id' => $thirdEvent->id,
+        'event_occurrence_id' => $targetOccurrence->id,
+        'relations' => ['links'],
+        'clone_sessions' => true,
+    ]);
+
+    $clone = EventOccurrence::query()->findOrFail($cloneId);
+    $clonedSession = EventSession::query()->where('event_occurrence_id', $cloneId)->sole();
+
+    expect($clone->event_id)->toBe($targetEvent->id)
+        ->and($clonedSession->event_id)->toBe($targetEvent->id)
+        ->and($clonedSession->event_occurrence_id)->toBe($cloneId)
+        ->and(EventLink::query()->where('event_session_id', $clonedSession->id)->count())->toBe(1)
+        ->and(EventMaterial::query()->where('event_session_id', $clonedSession->id)->exists())->toBeFalse();
 });

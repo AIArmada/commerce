@@ -41,10 +41,16 @@ final class ScheduleLifecycle
 
     public static function parseTime(mixed $value, string $field): CarbonImmutable
     {
+        if ($value instanceof DateTimeInterface) {
+            return CarbonImmutable::createFromInterface($value);
+        }
+
+        if (! is_string($value) || mb_trim($value) === '') {
+            throw ValidationException::withMessages([$field => 'The selected schedule time is invalid.']);
+        }
+
         try {
-            return $value instanceof DateTimeInterface
-                ? CarbonImmutable::createFromInterface($value)
-                : CarbonImmutable::parse((string) $value);
+            return CarbonImmutable::parse($value);
         } catch (InvalidFormatException) {
             throw ValidationException::withMessages([$field => 'The selected schedule time is invalid.']);
         }

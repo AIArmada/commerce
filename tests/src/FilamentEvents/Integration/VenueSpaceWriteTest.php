@@ -20,9 +20,12 @@ it('validates capacity and actor when saving venue spaces', function (): void {
 
     expect(fn () => $action->save(null, $data, null))->toThrow(AuthorizationException::class);
     expect(fn () => $action->save(null, [...$data, 'capacity' => 0], $actor))->toThrow(ValidationException::class);
+    expect(fn () => $action->save(null, ['name' => 'Missing Slug', 'status' => 'active', 'visibility' => 'public'], $actor))->toThrow(ValidationException::class);
 
     $space = $action->save(null, $data, $actor);
     $updated = $action->save($space->id, ['capacity' => 100], $actor);
+
+    expect(fn () => $action->save(null, [...$data, 'slug' => 'main-hall'], $actor))->toThrow(ValidationException::class);
 
     expect($updated->capacity)->toBe(100);
     expect($action->delete($space->id, $actor))->toBeTrue();
@@ -44,6 +47,8 @@ it('deletes selected venue spaces all or nothing', function (): void {
         ]);
 
         expect(fn () => $action->deleteMany([$first->id, $second->id], $actor))
+            ->toThrow(ValidationException::class);
+        expect(fn () => $action->deleteMany([$first->id, 'invalid'], $actor))
             ->toThrow(ValidationException::class);
 
         expect(VenueSpace::query()->whereKey([$first->id, $second->id])->count())->toBe(2);

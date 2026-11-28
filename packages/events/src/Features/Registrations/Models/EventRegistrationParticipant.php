@@ -186,7 +186,7 @@ final class EventRegistrationParticipant extends Model
      */
     public function registration(): BelongsTo
     {
-        return $this->belongsTo(EventRegistration::class, 'event_registration_id');
+        return $this->belongsTo(ModelResolver::registrationClass(), 'event_registration_id');
     }
 
     protected static function eventOwnerRelation(): string

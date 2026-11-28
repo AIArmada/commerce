@@ -288,7 +288,8 @@ final class EventSessionResource extends Resource
                         DateTimePicker::make('starts_at')
                             ->required(),
                         DateTimePicker::make('ends_at')
-                            ->required(),
+                            ->required()
+                            ->after('starts_at'),
                         TextInput::make('timezone')
                             ->required()
                             ->maxLength(64),

@@ -31,7 +31,10 @@ final class EditEventOccurrence extends EditRecord
 
         Gate::forUser(Filament::auth()->user())->authorize('update', $record);
 
-        return app(UpdateEventOccurrenceAction::class)->handle($record, $data)['occurrence'];
+        $updated = app(UpdateEventOccurrenceAction::class)->handle($record, $data)['occurrence'];
+        $this->record = $updated;
+
+        return $updated;
     }
 
     protected function getHeaderActions(): array

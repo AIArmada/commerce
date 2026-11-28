@@ -40,7 +40,9 @@ final readonly class ManageEventTemplateAction
             Gate::forUser($actor)->authorize($templateId === null ? 'create' : 'update', $subject);
 
             $attributes = Validator::make(Arr::only($data, ['name', 'code', 'description', 'template_type', 'status', 'visibility']), [
-                'name' => ['sometimes', 'required', 'string', 'max:255'],
+                'name' => $templateId === null
+                    ? ['required', 'string', 'max:255']
+                    : ['sometimes', 'required', 'string', 'max:255'],
                 'code' => ['sometimes', 'nullable', 'string', 'max:100'],
                 'description' => ['sometimes', 'nullable', 'string'],
                 'template_type' => ['sometimes', 'in:event,occurrence,session'],
@@ -57,17 +59,19 @@ final readonly class ManageEventTemplateAction
                 unset($attributes['template_type']);
             }
 
+            if ($template->status === 'archived' && isset($attributes['status']) && $attributes['status'] !== 'archived') {
+                throw ValidationException::withMessages(['status' => 'Archived templates cannot change status.']);
+            }
+
             $template->fill($attributes);
 
             if ($template->isDirty('status')) {
                 if ($template->status === 'published') {
                     $template->published_at = CarbonImmutable::now();
-                    $template->archived_at = null;
                 } elseif ($template->status === 'archived') {
                     $template->archived_at = CarbonImmutable::now();
                 } else {
                     $template->published_at = null;
-                    $template->archived_at = null;
                 }
             }
 

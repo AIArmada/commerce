@@ -31,8 +31,9 @@ final class CloneEventAction
         }
 
         $cloneOccurrences = $options['clone_occurrences'] ?? false;
+        $relations = $this->relations($options);
 
-        return DB::transaction(function () use ($event, $options, $cloneOccurrences): Event {
+        return DB::transaction(function () use ($event, $options, $cloneOccurrences, $relations): Event {
             $title = blank($options['title'] ?? null)
                 ? $event->title . ' (Copy)'
                 : $this->contentNormalizer->normalizeTitle((string) $options['title']);
@@ -68,6 +69,7 @@ final class CloneEventAction
             $this->cloneContents->handle(
                 sourceEventId: $event->getKey(),
                 targetEventId: $clone->getKey(),
+                relations: $relations,
                 options: $options,
             );
 
@@ -76,6 +78,7 @@ final class CloneEventAction
 
                 foreach ($event->occurrences as $occurrence) {
                     $this->cloneOccurrence->handle($occurrence, [
+                        ...$options,
                         'target_event_id' => $clone->getKey(),
                         'clone_sessions' => true,
                     ]);
@@ -84,5 +87,30 @@ final class CloneEventAction
 
             return $clone;
         });
+    }
+
+    /**
+     * @param  array<string, mixed>  $options
+     * @return array<int, string>|null
+     */
+    private function relations(array $options): ?array
+    {
+        $relations = $options['relations'] ?? null;
+
+        if ($relations === null) {
+            return null;
+        }
+
+        if (! is_array($relations)) {
+            throw new InvalidArgumentException('Clone relations must be a list of relation names.');
+        }
+
+        foreach ($relations as $relation) {
+            if (! is_string($relation)) {
+                throw new InvalidArgumentException('Clone relations must be a list of relation names.');
+            }
+        }
+
+        return array_values($relations);
     }
 }

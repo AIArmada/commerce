@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEvents\Resources;
 
-use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\LikeSearch;
-use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Features\Registrations\Models\EventRegistrationParticipant;
 use AIArmada\Events\Platform\ModelResolver;
 use BackedEnum;
@@ -20,7 +18,6 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class EventRegistrationParticipantResource extends Resource
@@ -51,14 +48,13 @@ final class EventRegistrationParticipantResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        $owner = OwnerContext::resolve();
+        if (! static::canViewAny()) {
+            return null;
+        }
 
-        return (string) OwnerCache::remember(
-            $owner instanceof Model ? $owner : null,
-            'filament-events.participant-nav-badge',
-            30,
-            fn (): int => static::getEloquentQuery()->count()
-        );
+        $count = static::getEloquentQuery()->count();
+
+        return $count > 0 ? (string) $count : null;
     }
 
     public static function getEloquentQuery(): Builder

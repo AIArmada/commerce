@@ -36,6 +36,8 @@ keywords:
 - Public surface is scalar-ID based: `Contracts` interfaces (`RegistrationServiceInterface`, `EventLifecycleWorkflow`, `EventCheckInService`, …), feature `Api` contracts (`CatalogApi`, `RegistrationsApi`, `AttendanceApi`, `ChangesApi`, `GovernanceApi`), and immutable `Data` DTOs/enums. Never return Eloquent models from `Api`/`Contracts`.
 - `src/Platform` owns `ModelResolver`, `ExtensionRegistry` (slots `events.cascade-delete`, `events.clone-scope`), `EventWriteGuard`, `FeatureCatalog`, and the ownership scoping traits; `Platform` must never import concrete `Features` or `Drivers`.
 - `EventOrganizer` is an event-scoped organizer role/profile, not a tenant organization or a replacement for shared `persons.Person`.
+- `events.models.*` bindings must extend their non-final package base; `EventTemplate`, `EventTaxonomy`, `EventTerm`, `EventClassification`, approval/escalation, participant, change-log/update, search-document, walk-in/headcount models are final and use metadata or API seams. Register policies against each configured subclass because Laravel resolves policies by concrete class.
+- Form-extension fields persist through `ManageEventAction`/occurrence actions only when declared on the configured model's `$fillable`; owner/system IDs and lifecycle states/timestamps stay protected. `EventTerm` extensions use dotted `metadata.*`, merged on edit.
 - Keep `composer arch:check` (AST boundaries + Larastan `OwnedWriteRule`) green; `tools/architecture.json` must stay at `"exceptions": []`.
 - If admin UI changes too, audit `filament-events`.
 - Update `docs/*.md` in the same pass when public behavior or config changes.

@@ -162,7 +162,7 @@ class Venue extends Model implements HasMedia
         /** @var class-string<TSpace> $spaceClass */
         $spaceClass = ModelResolver::venueSpaceClass();
 
-        return $this->hasMany($spaceClass);
+        return $this->hasMany($spaceClass, 'venue_id');
     }
 
     /**
@@ -175,7 +175,7 @@ class Venue extends Model implements HasMedia
      */
     public function facilities(): HasMany
     {
-        return $this->hasMany(VenueFacility::class);
+        return $this->hasMany(VenueFacility::class, 'venue_id');
     }
 
     /**

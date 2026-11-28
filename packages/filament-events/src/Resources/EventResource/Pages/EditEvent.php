@@ -20,7 +20,10 @@ final class EditEvent extends EditRecord
      */
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        return app(ManageEventAction::class)->save((string) $record->getKey(), $data, Filament::auth()->user());
+        $updated = app(ManageEventAction::class)->save((string) $record->getKey(), $data, Filament::auth()->user());
+        $this->record = $updated;
+
+        return $updated;
     }
 
     protected function getHeaderActions(): array

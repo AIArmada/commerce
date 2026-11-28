@@ -14,7 +14,10 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Unique;
 use Illuminate\Validation\ValidationException;
 use LogicException;
 
@@ -26,12 +29,32 @@ final readonly class ManageVenueSpaceAction
         return DB::transaction(function () use ($spaceId, $data, $actor): VenueSpace {
             $space = $this->resolve($spaceId);
             $this->authorize($actor, $spaceId === null ? 'create' : 'update', $spaceId === null ? $space::class : $space);
-            $space->fill(Arr::only($data, $space->getFillable()));
 
-            if ($space->capacity !== null && $space->capacity < 1) {
-                throw ValidationException::withMessages(['capacity' => 'Capacity must be at least one.']);
+            $attributes = Arr::only($data, $space->getFillable());
+            $venueId = array_key_exists('venue_id', $attributes) ? $attributes['venue_id'] : $space->venue_id;
+            $venueClass = ModelResolver::venueClass();
+
+            if (array_key_exists('venue_id', $attributes) && ! array_key_exists('slug', $attributes) && $spaceId !== null) {
+                $attributes['slug'] = $space->slug;
             }
 
+            Validator::make($attributes, [
+                'venue_id' => ['sometimes', 'nullable', 'uuid', Rule::exists((new $venueClass)->getTable(), 'id')],
+                'name' => [$spaceId === null ? 'required' : 'sometimes', 'required', 'string', 'max:255'],
+                'slug' => [$spaceId === null ? 'required' : 'sometimes', 'required', 'string', 'max:255', $this->slugRule($space, $venueId, $spaceId === null)],
+                'code' => ['sometimes', 'nullable', 'string', 'max:255'],
+                'space_type' => ['sometimes', 'nullable', 'string', 'max:255'],
+                'level' => ['sometimes', 'nullable', 'string', 'max:255'],
+                'unit_no' => ['sometimes', 'nullable', 'string', 'max:255'],
+                'block' => ['sometimes', 'nullable', 'string', 'max:255'],
+                'wing' => ['sometimes', 'nullable', 'string', 'max:255'],
+                'capacity' => ['sometimes', 'nullable', 'integer', 'min:1'],
+                'status' => [$spaceId === null ? 'required' : 'sometimes', 'string', Rule::in(['active', 'inactive'])],
+                'visibility' => [$spaceId === null ? 'required' : 'sometimes', 'string', Rule::in(['public', 'unlisted', 'private'])],
+                'metadata' => ['sometimes', 'nullable', 'array'],
+            ])->validate();
+
+            $space->fill($attributes);
             $space->save();
 
             return $space;
@@ -52,7 +75,11 @@ final readonly class ManageVenueSpaceAction
     /** @param list<string> $spaceIds */
     public function deleteMany(array $spaceIds, mixed $actor): int
     {
-        $spaceIds = array_values(array_unique(array_map(static fn (mixed $id): string => (string) $id, $spaceIds)));
+        Validator::make(['venue_space_ids' => $spaceIds], [
+            'venue_space_ids.*' => ['required', 'uuid'],
+        ])->validate();
+
+        $spaceIds = array_values(array_unique($spaceIds));
 
         if ($spaceIds === []) {
             return 0;
@@ -73,13 +100,13 @@ final readonly class ManageVenueSpaceAction
                 $this->assertDeletable($space);
             }
 
-            $deleted = 0;
-
             foreach ($spaces as $space) {
-                $deleted += $space->delete() ? 1 : 0;
+                if (! $space->delete()) {
+                    throw ValidationException::withMessages(['venue_space_id' => 'A selected venue space could not be deleted.']);
+                }
             }
 
-            return $deleted;
+            return $spaces->count();
         });
     }
 
@@ -105,6 +132,21 @@ final readonly class ManageVenueSpaceAction
         }
 
         return $space;
+    }
+
+    private function slugRule(VenueSpace $space, mixed $venueId, bool $creating): Unique
+    {
+        $rule = Rule::unique($space->getTable(), 'slug');
+
+        if (! $creating) {
+            $rule->ignore((string) $space->getKey());
+        }
+
+        if ($venueId === null || $venueId === '') {
+            return $rule->whereNull('venue_id');
+        }
+
+        return is_string($venueId) && Str::isUuid($venueId) ? $rule->where('venue_id', $venueId) : $rule;
     }
 
     /** @param class-string<VenueSpace>|VenueSpace $subject */

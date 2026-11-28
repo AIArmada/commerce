@@ -19,6 +19,9 @@ final class EditEventTemplate extends EditRecord
      */
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        return app(ManageEventTemplateAction::class)->save((string) $record->getKey(), $data, Filament::auth()->user());
+        $updated = app(ManageEventTemplateAction::class)->save((string) $record->getKey(), $data, Filament::auth()->user());
+        $this->record = $updated;
+
+        return $updated;
     }
 }

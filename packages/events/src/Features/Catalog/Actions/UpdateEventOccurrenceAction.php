@@ -13,6 +13,7 @@ use AIArmada\Events\Platform\EventContentNormalizer;
 use AIArmada\Events\Platform\EventWriteGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use InvalidArgumentException;
 
 final class UpdateEventOccurrenceAction
@@ -55,7 +56,14 @@ final class UpdateEventOccurrenceAction
                 $allowed['archived_at'],
                 $allowed['rescheduled_from_occurrence_id'],
                 $allowed['rescheduled_to_occurrence_id'],
+                $allowed['status_reason'],
             );
+
+            Validator::make($allowed, [
+                'capacity' => ['sometimes', 'nullable', 'integer', 'min:0'],
+                'is_featured' => ['sometimes', 'boolean'],
+                'metadata' => ['sometimes', 'nullable', 'array'],
+            ])->validate();
 
             if (array_key_exists('title', $allowed) && blank($allowed['title'])) {
                 throw new InvalidArgumentException('Occurrence title is required.');
