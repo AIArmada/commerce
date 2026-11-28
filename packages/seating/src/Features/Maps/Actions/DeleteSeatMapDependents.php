@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Seating\Features\Maps\Actions;
 
+use AIArmada\Seating\Features\Maps\Models\Seat;
 use AIArmada\Seating\Features\Maps\Models\SeatMap;
 use AIArmada\Seating\Features\Maps\Models\SeatSection;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -13,16 +14,42 @@ final readonly class DeleteSeatMapDependents
 {
     public function handle(SeatMap $seatMap): void
     {
-        $this->assertSameOwner($seatMap);
+        $seatMap->getConnection()->transaction(function () use ($seatMap): void {
+            if (SeatMap::ownerScopeConfig()->enabled) {
+                $this->assertSameOwner($seatMap);
+            }
 
-        SeatSection::query()
-            ->where('seat_map_id', $seatMap->getKey())
-            ->orderBy('id')
-            ->chunkById(500, function (iterable $sections): void {
+            $sectionIds = SeatSection::query()
+                ->where('seat_map_id', $seatMap->getKey())
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->pluck('id')
+                ->all();
+
+            if ($sectionIds === []) {
+                return;
+            }
+
+            Seat::query()
+                ->whereIn('seat_section_id', $sectionIds)
+                ->orderBy('seat_section_id')
+                ->orderBy('row_number')
+                ->orderBy('column_number')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get(['id']);
+
+            foreach (array_chunk($sectionIds, 500) as $chunk) {
+                $sections = SeatSection::query()
+                    ->whereKey($chunk)
+                    ->orderBy('id')
+                    ->get();
+
                 foreach ($sections as $section) {
                     $section->delete();
                 }
-            });
+            }
+        });
     }
 
     private function assertSameOwner(SeatMap $seatMap): void

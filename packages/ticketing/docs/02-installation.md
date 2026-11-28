@@ -46,10 +46,20 @@ This creates the following tables:
 | `ticket_pass_holders` | Pass holder records |
 | `ticket_pass_transfers` | Pass transfer audit log |
 
-Only the `passes`, `pass_holders`, and `pass_transfers` tables are prefixed with
-`ticketing.database.table_prefix`; the four ticket-type tables are unprefixed by default.
+All seven tables use `ticketing.database.table_prefix` (`ticket_` by default),
+so the default type tables are `ticket_types`, `ticket_type_components`,
+`ticket_type_products`, and `ticket_type_seating_options`. Override any
+individual table with the matching `ticketing.database.tables.*` config key or
+its environment variable.
 
-Table names can be overridden via config or environment variables.
+> [!warning]
+> This release is a breaking Modular Dune reorganization. Legacy namespaces
+> directly under `AIArmada\Ticketing` (the old `Actions`, `Console`, `Enums`,
+> `Jobs`, `Listeners`, `Models`, `Policies`, `Services`, and `Support`
+> directories) no longer exist, and `Support\PassIssuanceContext` moved to
+> `Data\PassIssuanceContext`. Update imports before upgrading. See
+> [Troubleshooting](99-troubleshooting.md#legacy-namespaces-and-persisted-polymorphic-types)
+> for the full mapping and the required queue and stored-morph cutover.
 
 ## Publish Config
 

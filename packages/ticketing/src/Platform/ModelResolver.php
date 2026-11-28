@@ -20,22 +20,6 @@ final class ModelResolver
     /**
      * @return class-string<Model>
      */
-    public static function passClass(): string
-    {
-        return self::resolve('pass');
-    }
-
-    /**
-     * @return class-string<Model>
-     */
-    public static function passHolderClass(): string
-    {
-        return self::resolve('pass_holder');
-    }
-
-    /**
-     * @return class-string<Model>
-     */
     public static function resolve(string $key): string
     {
         $model = config('ticketing.models.' . $key);

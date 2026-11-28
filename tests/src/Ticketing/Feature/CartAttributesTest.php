@@ -10,7 +10,7 @@ use Tests\Support\Cart\InMemoryStorage;
 
 beforeEach(function (): void {
     $this->cart = new Cart(new InMemoryStorage, 'ticket-attributes-test');
-    $this->ticketType = TicketType::factory()->create([
+    $this->ticketType = TicketType::factory()->forHost(ticketingHost())->create([
         'status' => 'active',
         'visibility' => 'public',
         'price' => 5000,

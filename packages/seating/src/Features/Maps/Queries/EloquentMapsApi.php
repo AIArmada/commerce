@@ -5,16 +5,24 @@ declare(strict_types=1);
 namespace AIArmada\Seating\Features\Maps\Queries;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\Seating\Data\SeatMapRef;
+use AIArmada\Seating\Data\SeatMapSnapshot;
+use AIArmada\Seating\Data\SeatSectionSnapshot;
 use AIArmada\Seating\Data\SeatSelectionData;
+use AIArmada\Seating\Data\SeatSnapshot;
+use AIArmada\Seating\Enums\SeatStatus;
 use AIArmada\Seating\Features\Maps\Api\MapsApi;
 use AIArmada\Seating\Features\Maps\Models\Seat;
 use AIArmada\Seating\Features\Maps\Models\SeatMap;
+use AIArmada\Seating\Features\Maps\Models\SeatSection;
 use AIArmada\Seating\Features\Maps\Persistence\SeatMapLayoutCache;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use RuntimeException;
 
 final readonly class EloquentMapsApi implements MapsApi
 {
@@ -90,13 +98,20 @@ final readonly class EloquentMapsApi implements MapsApi
     public function layout(string $mapId, ?string $sectionId = null): array
     {
         $scope = SeatMap::ownerScopeConfig();
-        $owner = OwnerContext::resolveConfigured($scope);
-        OwnerContext::assertResolvedOrExplicitGlobal($owner);
+        $owner = null;
 
-        $includeGlobal = ! OwnerScopeOverride::suppressIncludeGlobal() && $scope->includeGlobal;
+        if ($scope->enabled) {
+            $owner = OwnerContext::resolveConfigured($scope);
+            OwnerContext::assertResolvedOrExplicitGlobal($owner);
+        }
+
+        $includeGlobal = $scope->enabled
+            && ! OwnerScopeOverride::suppressIncludeGlobal()
+            && $scope->includeGlobal;
         $map = SeatMap::query()->findOrFail($mapId);
         $logicalKey = sprintf(
-            'seating.layout.%s.%d.%s.%s',
+            'seating.layout.%s.%s.%d.%s.%s',
+            $scope->enabled ? 'owner' : 'disabled',
             (string) $map->getKey(),
             $map->version,
             $sectionId ?? 'all',
@@ -104,6 +119,144 @@ final readonly class EloquentMapsApi implements MapsApi
         );
 
         return $this->cache->remember($owner, $logicalKey, fn (): array => $this->buildLayout($map, $sectionId));
+    }
+
+    public function lockActiveMap(string $mapId): ?SeatMapSnapshot
+    {
+        $map = SeatMap::query()
+            ->whereKey($mapId)
+            ->where('status', 'active')
+            ->lockForUpdate()
+            ->first();
+
+        if (! $map instanceof SeatMap) {
+            return null;
+        }
+
+        return new SeatMapSnapshot(
+            id: (string) $map->getKey(),
+            name: $map->name,
+            slug: $map->slug,
+            version: $map->version,
+            status: $map->status,
+        );
+    }
+
+    public function lockSeatCandidates(
+        string $mapId,
+        int $limit,
+        array $categoryPreferences = [],
+        array $excludedSeatIds = [],
+    ): array {
+        if ($limit <= 0) {
+            return [];
+        }
+
+        $now = CarbonImmutable::now();
+
+        $query = Seat::query()
+            ->with('section')
+            ->whereHas('section', fn (Builder $query): Builder => $query->where('seat_map_id', $mapId))
+            ->where('status', SeatStatus::Available->value)
+            ->whereDoesntHave('holds', fn (Builder $query): Builder => $query
+                ->withoutGlobalScope(OwnerScope::class)
+                ->where('expires_at', '>', $now)
+                ->whereNull('converted_at'))
+            ->whereDoesntHave('activeAllocation', fn (Builder $query): Builder => $query
+                ->withoutGlobalScope(OwnerScope::class))
+            ->when($excludedSeatIds !== [], fn (Builder $query): Builder => $query->whereNotIn('id', $excludedSeatIds));
+
+        if ($categoryPreferences !== []) {
+            $placeholders = implode(',', array_fill(0, count($categoryPreferences), '?'));
+            $query->orderByRaw("CASE WHEN category IN ({$placeholders}) THEN 0 ELSE 1 END", array_values($categoryPreferences));
+        }
+
+        $seats = $query
+            ->orderBy('seat_section_id')
+            ->orderBy('row_number')
+            ->orderBy('column_number')
+            ->orderBy('id')
+            ->limit($limit)
+            ->lock('for update skip locked')
+            ->get();
+
+        return $seats
+            ->map(fn (Seat $seat): SeatSnapshot => $this->seatSnapshot($seat))
+            ->values()
+            ->all();
+    }
+
+    public function seats(array $seatIds): array
+    {
+        if ($seatIds === []) {
+            return [];
+        }
+
+        $seats = Seat::query()
+            ->with('section')
+            ->whereKey($seatIds)
+            ->orderBy('seat_section_id')
+            ->orderBy('row_number')
+            ->orderBy('column_number')
+            ->orderBy('id')
+            ->get();
+
+        return $seats
+            ->map(fn (Seat $seat): SeatSnapshot => $this->seatSnapshot($seat))
+            ->values()
+            ->all();
+    }
+
+    public function lockSeats(array $seatIds): array
+    {
+        if ($seatIds === []) {
+            return [];
+        }
+
+        $seats = Seat::query()
+            ->with('section')
+            ->whereKey($seatIds)
+            ->orderBy('seat_section_id')
+            ->orderBy('row_number')
+            ->orderBy('column_number')
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+
+        return $seats
+            ->map(fn (Seat $seat): SeatSnapshot => $this->seatSnapshot($seat))
+            ->values()
+            ->all();
+    }
+
+    public function lockSections(array $sectionIds): array
+    {
+        if ($sectionIds === []) {
+            return [];
+        }
+
+        $sections = SeatSection::query()
+            ->whereKey($sectionIds)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+
+        return $sections
+            ->map(fn (SeatSection $section): SeatSectionSnapshot => $this->sectionSnapshot($section))
+            ->values()
+            ->all();
+    }
+
+    public function lockSection(string $sectionId): ?SeatSectionSnapshot
+    {
+        $section = SeatSection::query()
+            ->whereKey($sectionId)
+            ->lockForUpdate()
+            ->first();
+
+        return $section instanceof SeatSection
+            ? $this->sectionSnapshot($section)
+            : null;
     }
 
     /**
@@ -161,6 +314,45 @@ final readonly class EloquentMapsApi implements MapsApi
                 'cols' => $maxCols,
             ],
         ];
+    }
+
+    private function seatSnapshot(Seat $seat): SeatSnapshot
+    {
+        $section = $seat->getRelationValue('section');
+
+        if (! $section instanceof SeatSection) {
+            throw new RuntimeException(sprintf('Seat %s does not belong to a seat section.', $seat->getKey()));
+        }
+
+        return new SeatSnapshot(
+            id: (string) $seat->getKey(),
+            sectionId: (string) $section->getKey(),
+            sectionCode: $section->code,
+            sectionName: $section->name,
+            sectionCapacity: $section->capacity,
+            status: $seat->status->value,
+            category: $seat->category,
+            rowLabel: $seat->row_label,
+            seatLabel: $seat->seat_label,
+            rowNumber: $seat->row_number,
+            columnNumber: $seat->column_number,
+            ownerType: $seat->getAttribute('owner_type'),
+            ownerId: $seat->getAttribute('owner_id'),
+        );
+    }
+
+    private function sectionSnapshot(SeatSection $section): SeatSectionSnapshot
+    {
+        return new SeatSectionSnapshot(
+            id: (string) $section->getKey(),
+            seatMapId: (string) $section->seat_map_id,
+            name: $section->name,
+            code: $section->code,
+            sortOrder: $section->sort_order,
+            capacity: $section->capacity,
+            ownerType: $section->getAttribute('owner_type'),
+            ownerId: $section->getAttribute('owner_id'),
+        );
     }
 
     private function normaliseMorphType(?string $type): ?string

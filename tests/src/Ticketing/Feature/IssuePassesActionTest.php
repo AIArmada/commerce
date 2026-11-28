@@ -17,9 +17,9 @@ use Illuminate\Support\Str;
 
 function createTicketTypeForTest(): TicketType
 {
-    return TicketType::factory()->create([
+    return TicketType::factory()->forHost(ticketingHost())->create([
         'ticketable_type' => TicketType::class,
-        'ticketable_id' => TicketType::factory()->create()->getKey(),
+        'ticketable_id' => TicketType::factory()->forHost(ticketingHost())->create()->getKey(),
     ]);
 }
 
@@ -27,9 +27,11 @@ it('rolls back all passes when issuance fails partway through the issuer loop', 
     $ticketType = createTicketTypeForTest();
     $countBefore = Pass::count();
 
-    $failingIssuer = new class implements PassIssuerInterface
+    $failingIssuer = new class($ticketType) implements PassIssuerInterface
     {
         public int $callCount = 0;
+
+        public function __construct(private readonly TicketType $ticketType) {}
 
         public function issuePassesFor(PassIssuanceContext $context): array
         {
@@ -37,8 +39,8 @@ it('rolls back all passes when issuance fails partway through the issuer loop', 
 
             for ($i = 0; $i < $context->quantity; $i++) {
                 $pass = new Pass;
-                $pass->ticketable_type = (string) config('ticketing.testing.ticketable_type');
-                $pass->ticketable_id = (string) config('ticketing.testing.ticketable_id');
+                $pass->ticketable_type = $this->ticketType->ticketable_type;
+                $pass->ticketable_id = $this->ticketType->ticketable_id;
                 $pass->ticket_type_id = $context->ticketTypeId;
                 $pass->pass_no = 'PASS-FAIL-' . $this->callCount . '-' . $i;
                 $pass->status = 'issued';
@@ -77,8 +79,8 @@ it('commits all passes on successful issuance', function (): void {
     $passes = new Collection;
     for ($i = 0; $i < 3; $i++) {
         $pass = new Pass;
-        $pass->ticketable_type = (string) config('ticketing.testing.ticketable_type');
-        $pass->ticketable_id = (string) config('ticketing.testing.ticketable_id');
+        $pass->ticketable_type = $ticketType->ticketable_type;
+        $pass->ticketable_id = $ticketType->ticketable_id;
         $pass->ticket_type_id = $ticketType->getKey();
         $pass->pass_no = 'PASS-SUCCESS-' . $i;
         $pass->status = 'issued';
@@ -138,7 +140,7 @@ it('generates pass numbers that are unique across owners', function (): void {
         'password' => 'secret',
     ]);
 
-    OwnerContext::withOwner($ownerA, fn (): Pass => Pass::factory()->create([
+    OwnerContext::withOwner($ownerA, fn (): Pass => Pass::factory()->forHost(ticketingHost())->create([
         'pass_no' => 'PASS-DUPLICAT',
     ]));
 

@@ -27,7 +27,7 @@ it('adds required variant merchandise with the real variant identity and reconci
         'is_enabled' => true,
     ]);
 
-    $ticketType = TicketType::factory()->create([
+    $ticketType = TicketType::factory()->forHost(ticketingHost())->create([
         'status' => 'active',
         'visibility' => 'public',
         'price' => 5000,
@@ -81,7 +81,7 @@ it('preserves separate required bundle rows pointing to the same product', funct
         'tracks_inventory' => false,
     ]);
 
-    $ticket = TicketType::factory()->create(['status' => 'active', 'visibility' => 'public', 'currency' => 'USD']);
+    $ticket = TicketType::factory()->forHost(ticketingHost())->create(['status' => 'active', 'visibility' => 'public', 'currency' => 'USD']);
     foreach ([2, 3] as $quantity) {
         $ticket->bundleProducts()->create([
             'product_type' => Product::class,

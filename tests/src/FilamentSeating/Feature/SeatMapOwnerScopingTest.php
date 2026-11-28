@@ -127,6 +127,21 @@ it('denies seat map access without granted abilities', function (): void {
         ->and(SeatMapResource::shouldRegisterNavigation())->toBeTrue();
 });
 
+it('denies viewing seat maps owned by another tenant', function (): void {
+    $ownerA = TestOwner::query()->create(['name' => 'Owner A']);
+    $ownerB = TestOwner::query()->create(['name' => 'Owner B']);
+    $foreignMap = createSeatMapWithSeats($ownerB, 'Foreign Map', 1);
+
+    Gate::define('seat-map.view', static fn (): bool => true);
+    $this->be(User::factory()->create());
+
+    resolveSeatingOwner($ownerB);
+    expect(SeatMapResource::canView($foreignMap))->toBeTrue();
+
+    resolveSeatingOwner($ownerA);
+    expect(SeatMapResource::canView($foreignMap))->toBeFalse();
+});
+
 it('rejects unknown and cross-owner seat map ids on the editor pages', function (): void {
     $ownerA = TestOwner::query()->create(['name' => 'Owner A']);
     $ownerB = TestOwner::query()->create(['name' => 'Owner B']);

@@ -13,9 +13,9 @@ use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 
 function createRegistrationMorphTicketType(): TicketType
 {
-    return TicketType::factory()->create([
+    return TicketType::factory()->forHost(ticketingHost())->create([
         'ticketable_type' => TicketType::class,
-        'ticketable_id' => TicketType::factory()->create()->getKey(),
+        'ticketable_id' => TicketType::factory()->forHost(ticketingHost())->create()->getKey(),
     ]);
 }
 
@@ -60,7 +60,7 @@ it('round-trips a custom uuid registration id on a non-owner-scoped morph target
     ]);
     $registrationId = (string) $registration->getKey();
 
-    $pass = OwnerContext::withOwner($owner, fn (): Pass => Pass::factory()->create([
+    $pass = OwnerContext::withOwner($owner, fn (): Pass => Pass::factory()->forHost(ticketingHost())->create([
         'registration_type' => User::class,
         'registration_id' => $registrationId,
     ]));

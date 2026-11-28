@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Seating\Features\Reservations\Models\SeatAllocation;
 use AIArmada\Seating\Features\Reservations\Models\SeatHold;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
@@ -16,40 +17,78 @@ final readonly class SeatReservationCleaner
     public function deleteForSeat(string $seatId, ?string $ownerType, string | int | null $ownerId): int
     {
         return DB::transaction(function () use ($seatId, $ownerType, $ownerId): int {
-            $holds = SeatHold::query()->withoutOwnerScope()->where('seat_id', $seatId)->get();
-            $allocations = SeatAllocation::query()->withoutOwnerScope()->where('seat_id', $seatId)->get();
+            $holds = SeatHold::query()
+                ->withoutOwnerScope()
+                ->where('seat_id', $seatId)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+            $allocations = SeatAllocation::query()
+                ->withoutOwnerScope()
+                ->where('seat_id', $seatId)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
 
-            $this->assertSameOwner($holds, $ownerType, $ownerId);
-            $this->assertSameOwner($allocations, $ownerType, $ownerId);
-
-            $deleted = 0;
-
-            foreach ($holds as $hold) {
-                $deleted += (int) $hold->delete();
+            if (SeatHold::ownerScopeConfig()->enabled) {
+                $this->assertSameOwner($holds, $ownerType, $ownerId);
+                $this->assertSameOwner($allocations, $ownerType, $ownerId);
             }
 
-            foreach ($allocations as $allocation) {
-                $deleted += (int) $allocation->delete();
-            }
-
-            return $deleted;
+            return $this->deleteRows($holds, $allocations);
         });
     }
 
-    public function deleteForSection(string $sectionId, ?string $ownerType, string | int | null $ownerId): int
+    /**
+     * @param  array<int, string>  $seatIds
+     */
+    public function deleteForSection(string $sectionId, array $seatIds, ?string $ownerType, string | int | null $ownerId): int
     {
-        return DB::transaction(function () use ($sectionId, $ownerType, $ownerId): int {
-            $allocations = SeatAllocation::query()->withoutOwnerScope()->where('seat_section_id', $sectionId)->get();
-            $this->assertSameOwner($allocations, $ownerType, $ownerId);
+        return DB::transaction(function () use ($sectionId, $seatIds, $ownerType, $ownerId): int {
+            $holds = SeatHold::query()
+                ->withoutOwnerScope()
+                ->when($seatIds !== [], fn (Builder $query): Builder => $query->whereIn('seat_id', $seatIds))
+                ->when($seatIds === [], fn (Builder $query): Builder => $query->whereRaw('1 = 0'))
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+            $allocations = SeatAllocation::query()
+                ->withoutOwnerScope()
+                ->where(function (Builder $query) use ($sectionId, $seatIds): Builder {
+                    $query->where('seat_section_id', $sectionId);
 
-            $deleted = 0;
+                    return $seatIds !== [] ? $query->orWhereIn('seat_id', $seatIds) : $query;
+                })
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
 
-            foreach ($allocations as $allocation) {
-                $deleted += (int) $allocation->delete();
+            if (SeatHold::ownerScopeConfig()->enabled) {
+                $this->assertSameOwner($holds, $ownerType, $ownerId);
+                $this->assertSameOwner($allocations, $ownerType, $ownerId);
             }
 
-            return $deleted;
+            return $this->deleteRows($holds, $allocations);
         });
+    }
+
+    /**
+     * @param  iterable<Model>  $holds
+     * @param  iterable<Model>  $allocations
+     */
+    private function deleteRows(iterable $holds, iterable $allocations): int
+    {
+        $deleted = 0;
+
+        foreach ($holds as $hold) {
+            $deleted += (int) $hold->delete();
+        }
+
+        foreach ($allocations as $allocation) {
+            $deleted += (int) $allocation->delete();
+        }
+
+        return $deleted;
     }
 
     /**

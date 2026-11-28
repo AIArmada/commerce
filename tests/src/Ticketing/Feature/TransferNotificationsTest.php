@@ -31,8 +31,8 @@ function transferData(Pass $pass, PassHolder $previous, PassHolder $new, bool $b
 it('attributes each bulk email to that pass previous holder', function (): void {
     Notification::fake();
 
-    $passA = Pass::factory()->create();
-    $passB = Pass::factory()->create();
+    $passA = Pass::factory()->forHost(ticketingHost())->create();
+    $passB = Pass::factory()->forHost(ticketingHost())->create();
 
     $previousA = PassHolder::factory()->create([
         'pass_id' => $passA->getKey(), 'name' => 'Previous A', 'email' => 'previous-a@example.com', 'is_current' => false,
@@ -78,7 +78,7 @@ it('attributes each bulk email to that pass previous holder', function (): void 
 it('loads bulk notification holders in one query', function (): void {
     Notification::fake();
 
-    $passes = Pass::factory()->count(3)->create();
+    $passes = Pass::factory()->forHost(ticketingHost())->count(3)->create();
     $transfers = [];
 
     foreach ($passes as $pass) {
@@ -115,7 +115,7 @@ it('loads bulk notification holders in one query', function (): void {
 it('skips transfer emails when holder emails are blank', function (): void {
     Notification::fake();
 
-    $pass = Pass::factory()->create();
+    $pass = Pass::factory()->forHost(ticketingHost())->create();
     $previous = PassHolder::factory()->make(['email' => null]);
     $new = PassHolder::factory()->make(['email' => '']);
 
@@ -127,7 +127,7 @@ it('skips transfer emails when holder emails are blank', function (): void {
 it('sends both transfer emails when holder emails are present', function (): void {
     Notification::fake();
 
-    $pass = Pass::factory()->create();
+    $pass = Pass::factory()->forHost(ticketingHost())->create();
     $previous = PassHolder::factory()->create([
         'pass_id' => $pass->getKey(), 'email' => 'old-holder@example.com', 'is_current' => false,
     ]);
@@ -150,7 +150,7 @@ it('sends both transfer emails when holder emails are present', function (): voi
 it('does not send a stale transfer notification to a subsequent holder', function (): void {
     Notification::fake();
 
-    $pass = Pass::factory()->create();
+    $pass = Pass::factory()->forHost(ticketingHost())->create();
     $recipient = PassHolder::factory()->create(['pass_id' => $pass->getKey(), 'is_current' => true]);
     $transfer = transferData($pass, $recipient, $recipient);
 
@@ -171,7 +171,7 @@ it('does not send a stale transfer notification to a subsequent holder', functio
 it('round-trips the bulk notification job through serialization outside tenant context', function (): void {
     Notification::fake();
 
-    $pass = Pass::factory()->create();
+    $pass = Pass::factory()->forHost(ticketingHost())->create();
     $previous = PassHolder::factory()->create([
         'pass_id' => $pass->getKey(), 'email' => 'serialized-old@example.com', 'is_current' => false,
     ]);
@@ -200,7 +200,7 @@ it('round-trips the bulk notification job through serialization outside tenant c
 it('does not duplicate bulk transfer notices through the configured single-transfer listener', function (): void {
     Notification::fake();
 
-    $pass = Pass::factory()->create();
+    $pass = Pass::factory()->forHost(ticketingHost())->create();
     $previous = PassHolder::factory()->create(['pass_id' => $pass->getKey(), 'is_current' => false, 'email' => 'bulk-old@example.com']);
     $current = PassHolder::factory()->create(['pass_id' => $pass->getKey(), 'is_current' => true, 'email' => 'bulk-new@example.com']);
 

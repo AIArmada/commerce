@@ -7,8 +7,6 @@ namespace AIArmada\Ticketing;
 use AIArmada\Ticketing\Contracts\PassDeliveryServiceInterface;
 use AIArmada\Ticketing\Contracts\PassIssuerInterface;
 use AIArmada\Ticketing\Contracts\PassTransferServiceInterface;
-use AIArmada\Ticketing\Features\Passes\Models\Pass;
-use AIArmada\Ticketing\Features\Passes\Models\PassHolder;
 use AIArmada\Ticketing\Features\Passes\Services\DefaultPassDeliveryService;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use AIArmada\Ticketing\Platform\ExtensionRegistry;
@@ -38,8 +36,6 @@ final class TicketingServiceProvider extends PackageServiceProvider
     {
         $modelDefaults = [
             'ticketing.models.ticket_type' => TicketType::class,
-            'ticketing.models.pass' => Pass::class,
-            'ticketing.models.pass_holder' => PassHolder::class,
         ];
 
         foreach ($modelDefaults as $key => $model) {

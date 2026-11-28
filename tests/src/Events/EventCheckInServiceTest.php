@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Contracts\EventCheckInService;
 use AIArmada\Events\Events\EventAttendanceCheckedIn;
 use AIArmada\Events\Events\RegistrationCheckedIn;
@@ -31,6 +32,66 @@ it('checks in an attendee', function (): void {
     expect($attendance->id)->not->toBeNull()
         ->and($attendance->checkedInAt)->not->toBeNull()
         ->and($model->logs()->count())->toBe(1);
+});
+
+it('infers the earliest check-in occurrence without a registration or explicit occurrence', function (): void {
+    $event = Event::factory()->create();
+    $later = EventOccurrence::factory()->create([
+        'event_id' => $event->id,
+        'starts_at' => now()->addDays(2),
+    ]);
+    $earlier = EventOccurrence::factory()->create([
+        'event_id' => $event->id,
+        'starts_at' => now()->addDay(),
+    ]);
+
+    $attendance = app(EventCheckInService::class)->checkIn([
+        'event_id' => $event->id,
+        'attendance_type' => 'walk_in',
+        'check_in_source' => 'kiosk',
+    ]);
+
+    expect($attendance->occurrenceId)->toBe($earlier->id)
+        ->and($attendance->occurrenceId)->not->toBe($later->id);
+});
+
+it('infers the session from a session-ticketable pass without masking the occurrence', function (): void {
+    $event = Event::factory()->create();
+    $occurrence = EventOccurrence::factory()->create(['event_id' => $event->id]);
+    $session = EventSession::factory()->create([
+        'event_id' => $event->id,
+        'event_occurrence_id' => $occurrence->id,
+    ]);
+    $registration = EventRegistration::factory()->create([
+        'event_id' => $event->id,
+        'event_occurrence_id' => $occurrence->id,
+    ]);
+    $pass = createEventPass(createEventTicketType($session), $registration, [
+        'session_id' => null,
+        'occurrence_id' => null,
+        'status' => 'issued',
+    ]);
+
+    $attendance = app(EventCheckInService::class)->checkIn([
+        'event_id' => $event->id,
+        'event_registration_id' => $registration->id,
+        'pass_id' => $pass->id,
+    ]);
+
+    expect($attendance->sessionId)->toBe($session->id)
+        ->and($attendance->occurrenceId)->toBe($occurrence->id);
+});
+
+it('infers the occurrence for a global attendee in explicit global context', function (): void {
+    $event = OwnerContext::withOwner(null, fn () => Event::factory()->create());
+    $occurrence = OwnerContext::withOwner(null, fn () => EventOccurrence::factory()->create(['event_id' => $event->id]));
+
+    $attendance = OwnerContext::withOwner(null, fn () => app(EventCheckInService::class)->checkIn([
+        'event_id' => $event->id,
+        'attendance_type' => 'walk_in',
+    ]));
+
+    expect($attendance->occurrenceId)->toBe($occurrence->id);
 });
 
 it('infers the occurrence from the participant registration', function (): void {

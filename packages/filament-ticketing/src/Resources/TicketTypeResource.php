@@ -50,7 +50,7 @@ final class TicketTypeResource extends Resource
 
     public static function canView(Model $record): bool
     {
-        return FilamentPermission::hasAbility('ticket-type.view');
+        return FilamentPermission::hasAbility('ticket-type.view') && OwnerUiScope::canAccessRecord($record);
     }
 
     public static function canCreate(): bool

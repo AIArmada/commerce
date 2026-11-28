@@ -16,22 +16,40 @@ final readonly class DeleteSeatSectionDependents
 
     public function handle(SeatSection $section): void
     {
-        $this->assertSameOwner($section);
+        $section->getConnection()->transaction(function () use ($section): void {
+            $lockedSection = SeatSection::query()
+                ->whereKey($section->getKey())
+                ->lockForUpdate()
+                ->first();
 
-        $this->reservations->deleteForSection(
-            sectionId: (string) $section->getKey(),
-            ownerType: $section->owner_type,
-            ownerId: $section->owner_id,
-        );
+            if (! $lockedSection instanceof SeatSection) {
+                return;
+            }
 
-        Seat::query()
-            ->where('seat_section_id', $section->getKey())
-            ->orderBy('id')
-            ->chunkById(500, function (iterable $seats): void {
-                foreach ($seats as $seat) {
-                    $seat->delete();
-                }
-            });
+            if (SeatSection::ownerScopeConfig()->enabled) {
+                $this->assertSameOwner($lockedSection);
+            }
+
+            $seats = Seat::query()
+                ->where('seat_section_id', $lockedSection->getKey())
+                ->orderBy('seat_section_id')
+                ->orderBy('row_number')
+                ->orderBy('column_number')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            $this->reservations->deleteForSection(
+                sectionId: (string) $lockedSection->getKey(),
+                seatIds: $seats->modelKeys(),
+                ownerType: $lockedSection->owner_type,
+                ownerId: $lockedSection->owner_id,
+            );
+
+            foreach ($seats as $seat) {
+                $seat->delete();
+            }
+        });
     }
 
     private function assertSameOwner(SeatSection $section): void

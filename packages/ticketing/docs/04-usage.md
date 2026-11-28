@@ -156,6 +156,31 @@ Each pass receives:
 - A UUID `qr_code` and a 16-character random `barcode`
 - Its initial state (`Issued`)
 
+### Test factories
+
+Ticket-type and pass factories require an explicit persisted ticketable host.
+Use the `forHost()` state so the factory writes the host's morph class and key:
+
+```php
+use AIArmada\Events\Features\Catalog\Models\Event;
+use AIArmada\Ticketing\Features\Passes\Models\Pass;
+use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+
+$event = Event::factory()->create();
+
+$ticketType = TicketType::factory()->forHost($event)->create([
+    'code' => 'GENERAL',
+]);
+
+$pass = Pass::factory()->forHost($event)->create([
+    'ticket_type_id' => $ticketType->getKey(),
+]);
+```
+
+Any registered Eloquent morph host is accepted. Calling either factory without
+a host or explicit `ticketable_type` / `ticketable_id` throws instead of
+inventing a placeholder morph target.
+
 ## Transferring a Pass
 
 ### Single Transfer

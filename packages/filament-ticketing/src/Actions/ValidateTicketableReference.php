@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentTicketing\Actions;
 
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Ticketing\Support\TicketableTypeRegistry;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -42,9 +43,9 @@ final readonly class ValidateTicketableReference
 
         $record = $query->whereKey((string) $id)->first();
 
-        if (! $record instanceof Model) {
+        if (! $record instanceof Model || ! OwnerUiScope::canMutateHost($record)) {
             throw ValidationException::withMessages([
-                'ticketable' => 'The selected ticketable record is not accessible.',
+                'ticketable' => 'The selected ticketable record is not writable in the current owner scope.',
             ]);
         }
 

@@ -12,7 +12,7 @@ beforeEach(function (): void {
 });
 
 it('casts seating_mode to SeatingMode enum', function (): void {
-    $ticketType = TicketType::factory()->create([
+    $ticketType = TicketType::factory()->forHost(ticketingHost())->create([
         'seating_mode' => 'assigned',
         'price' => 0,
     ]);
@@ -22,7 +22,7 @@ it('casts seating_mode to SeatingMode enum', function (): void {
 });
 
 it('allows null seating_mode', function (): void {
-    $ticketType = TicketType::factory()->create([
+    $ticketType = TicketType::factory()->forHost(ticketingHost())->create([
         'seating_mode' => null,
         'price' => 0,
     ]);
@@ -32,7 +32,7 @@ it('allows null seating_mode', function (): void {
 
 it('allows each SeatingMode value', function (): void {
     foreach (SeatingMode::cases() as $i => $mode) {
-        $tt = TicketType::factory()->create([
+        $tt = TicketType::factory()->forHost(ticketingHost())->create([
             'seating_mode' => $mode->value,
             'price' => 0,
             'name' => 'seat-cast-' . $i,

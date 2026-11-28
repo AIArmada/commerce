@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Event;
 
 beforeEach(function (): void {
     Relation::morphMap(['workshop' => User::class]);
-    $this->pass = Pass::factory()->create(['status' => 'issued']);
+    $this->pass = Pass::factory()->forHost(ticketingHost())->create(['status' => 'issued']);
 });
 
 it('fires PassRevoked on revoke', function (): void {
@@ -35,7 +35,7 @@ it('fires PassCancelled on cancel', function (): void {
 });
 
 it('fires PassVoided on void (from revoked)', function (): void {
-    $pass = Pass::factory()->create(['status' => 'issued']);
+    $pass = Pass::factory()->forHost(ticketingHost())->create(['status' => 'issued']);
     app(RevokePassAction::class)->handle($pass, 'prep for void');
 
     Event::fake([PassVoided::class]);
@@ -45,7 +45,7 @@ it('fires PassVoided on void (from revoked)', function (): void {
 });
 
 it('fires PassExpired on expire', function (): void {
-    $pass = Pass::factory()->create(['status' => 'activated']);
+    $pass = Pass::factory()->forHost(ticketingHost())->create(['status' => 'activated']);
 
     Event::fake([PassExpired::class]);
     app(ExpirePassAction::class)->handle($pass);

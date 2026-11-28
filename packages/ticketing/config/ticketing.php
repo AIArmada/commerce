@@ -24,8 +24,6 @@ return [
     ],
     'models' => [
         'ticket_type' => null,
-        'pass' => null,
-        'pass_holder' => null,
     ],
     'ticketable_types' => [],
     'allowed_ticketable_types' => [],

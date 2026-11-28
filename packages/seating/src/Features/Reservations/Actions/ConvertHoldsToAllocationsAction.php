@@ -5,21 +5,24 @@ declare(strict_types=1);
 namespace AIArmada\Seating\Features\Reservations\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Seating\Data\SeatSectionSnapshot;
+use AIArmada\Seating\Data\SeatSnapshot;
 use AIArmada\Seating\Enums\SeatStatus;
 use AIArmada\Seating\Exceptions\SectionCapacityExceededException;
 use AIArmada\Seating\Exceptions\StaleSeatHoldException;
+use AIArmada\Seating\Features\Maps\Api\MapsApi;
 use AIArmada\Seating\Features\Reservations\Models\SeatAllocation;
 use AIArmada\Seating\Features\Reservations\Models\SeatHold;
-use AIArmada\Seating\Platform\ModelResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 final readonly class ConvertHoldsToAllocationsAction
 {
+    public function __construct(private MapsApi $maps) {}
+
     /**
      * @param  iterable<SeatHold>  $holds
      * @return Collection<int, SeatAllocation>
@@ -51,16 +54,24 @@ final readonly class ConvertHoldsToAllocationsAction
             }
 
             $seatIds = $initialHolds->map(fn (SeatHold $hold): string => (string) $hold->seat_id)->unique()->sort()->values()->all();
-            $seatClass = ModelResolver::seatClass();
-            $seats = $seatClass::query()
-                ->whereKey($seatIds)
-                ->orderBy('seat_section_id')
-                ->orderBy('row_number')
-                ->orderBy('column_number')
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->get()
-                ->keyBy(fn (Model $seat): string => (string) $seat->getKey());
+            $initialSeats = collect($this->maps->seats($seatIds))->keyBy(fn (SeatSnapshot $seat): string => $seat->id);
+
+            $sectionIds = $initialSeats
+                ->map(fn (SeatSnapshot $seat): string => $seat->sectionId)
+                ->unique()
+                ->sort()
+                ->values()
+                ->all();
+            $sections = collect($this->maps->lockSections($sectionIds))->keyBy(fn (SeatSectionSnapshot $section): string => $section->id);
+            $seats = collect($this->maps->lockSeats($seatIds))->keyBy(fn (SeatSnapshot $seat): string => $seat->id);
+
+            foreach ($initialSeats as $seatId => $initialSeat) {
+                $lockedSeat = $seats->get($seatId);
+
+                if (! $lockedSeat instanceof SeatSnapshot || $lockedSeat->sectionId !== $initialSeat->sectionId) {
+                    throw new StaleSeatHoldException('Seat hold targets changed while converting.');
+                }
+            }
 
             $lockedHolds = SeatHold::query()
                 ->whereKey($requestedIds)
@@ -74,15 +85,6 @@ final readonly class ConvertHoldsToAllocationsAction
             if ($lockedHolds->count() !== count($requestedIds) || $lockedSeatIds !== $seatIds) {
                 throw new StaleSeatHoldException('Seat hold targets changed while converting.');
             }
-
-            $sectionIds = $seats->map(fn (Model $seat): string => (string) $seat->getAttribute('seat_section_id'))->unique()->sort()->values()->all();
-            $sectionClass = ModelResolver::seatSectionClass();
-            $sections = $sectionClass::query()
-                ->whereKey($sectionIds)
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->get()
-                ->keyBy(fn (Model $section): string => (string) $section->getKey());
 
             $activeAllocations = SeatAllocation::query()
                 ->withoutOwnerScope()
@@ -113,13 +115,13 @@ final readonly class ConvertHoldsToAllocationsAction
                 }
 
                 $seat = $seats->get((string) $hold->seat_id);
-                $section = $seat instanceof Model ? $sections->get((string) $seat->getAttribute('seat_section_id')) : null;
+                $section = $seat instanceof SeatSnapshot ? $sections->get($seat->sectionId) : null;
 
-                if (! $seat instanceof Model || ! $section instanceof Model) {
+                if (! $seat instanceof SeatSnapshot || ! $section instanceof SeatSectionSnapshot) {
                     throw new StaleSeatHoldException("SeatHold {$holdId} references an unavailable seat.");
                 }
 
-                if ($hold->isExpired() || $seat->getAttribute('status') !== SeatStatus::Available) {
+                if ($hold->isExpired() || $seat->status !== SeatStatus::Available->value) {
                     throw new StaleSeatHoldException("SeatHold {$holdId} is no longer eligible for conversion.");
                 }
 
@@ -133,12 +135,11 @@ final readonly class ConvertHoldsToAllocationsAction
                     throw new StaleSeatHoldException("SeatHold {$holdId} conflicts with an active allocation.");
                 }
 
-                $sectionId = (string) $section->getKey();
-                $capacity = (int) $section->getAttribute('capacity');
+                $sectionId = $section->id;
 
-                if (($sectionCounts[$sectionId] ?? 0) >= $capacity) {
+                if (($sectionCounts[$sectionId] ?? 0) >= $section->capacity) {
                     throw new SectionCapacityExceededException(
-                        "Section {$section->getAttribute('name')} is at capacity ({$capacity})."
+                        "Section {$section->name} is at capacity ({$section->capacity})."
                     );
                 }
 

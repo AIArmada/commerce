@@ -6,8 +6,7 @@ title: Seating Configuration
 
 Published to `config/seating.php`.
 
-Keys from `config/seating.php` (the file also ships a commented-out, empty `modes` array
-that documents the accepted `SeatingMode` values):
+Keys from `config/seating.php`:
 
 ```php
 'database' => [

@@ -38,16 +38,21 @@ The ticketing package configuration is located in `config/ticketing.php`.
 Override any table name via environment variables:
 
 ```
-TICKETING_TICKET_TYPES_TABLE=my_ticket_types
-TICKETING_PASSES_TABLE=my_passes
 TICKETING_TABLE_PREFIX=festival_
+TICKETING_TICKET_TYPES_TABLE=my_ticket_types
+TICKETING_TICKET_TYPE_COMPONENTS_TABLE=my_ticket_type_components
+TICKETING_TICKET_TYPE_PRODUCTS_TABLE=my_ticket_type_products
+TICKETING_TICKET_TYPE_SEATING_OPTIONS_TABLE=my_ticket_type_seating_options
+TICKETING_PASSES_TABLE=my_passes
+TICKETING_PASS_HOLDERS_TABLE=my_pass_holders
+TICKETING_PASS_TRANSFERS_TABLE=my_pass_transfers
 ```
 
 ### JSON Column Type
 
 Use the `commerce_json_column_type('ticketing', 'json')` helper in migrations.
 
-- The package config defaults to `json`; set `TICKETING_JSON_COLUMN_TYPE=json` for PostgreSQL indexing
+- The package config defaults to `json`; use `TICKETING_JSON_COLUMN_TYPE=jsonb` on PostgreSQL when you need GIN indexing
 
 ## Defaults
 
@@ -129,7 +134,7 @@ registrations.
 
 ## Model mappings
 
-`ticketing.models` maps the ticket-type, pass, and holder model classes used by cross-feature relations. The service provider binds the package defaults; override a value only when replacing that model with a compatible subclass.
+`ticketing.models.ticket_type` selects the model class used by cross-feature ticket-type relations. The service provider binds the package default; override it only when replacing that model with a compatible subclass.
 
 ## Notifications
 
@@ -189,8 +194,10 @@ TICKETING_BULK_TRANSFER_MAX=100
 TICKETING_AUTO_ISSUE_PASSES=true
 TICKETING_OWNER_ENABLED=true
 TICKETING_OWNER_AUTO_ASSIGN=true
-TICKETING_PRICING_CONSISTENCY_CHECK=true
 ```
+
+`TICKETING_PRICING_CONSISTENCY_CHECK` was removed; the package no longer reads
+it. Delete it from deployed `.env` files.
 
 ## Accessing Configuration
 

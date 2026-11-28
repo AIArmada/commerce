@@ -18,9 +18,9 @@ use Illuminate\Support\Str;
 
 function createIssuanceTicketType(): TicketType
 {
-    return TicketType::factory()->create([
+    return TicketType::factory()->forHost(ticketingHost())->create([
         'ticketable_type' => TicketType::class,
-        'ticketable_id' => TicketType::factory()->create()->getKey(),
+        'ticketable_id' => TicketType::factory()->forHost(ticketingHost())->create()->getKey(),
     ]);
 }
 
@@ -46,7 +46,7 @@ it('issues batches up to the configured maximum', function (): void {
 });
 
 it('regenerates colliding qr codes instead of failing', function (): void {
-    $existing = Pass::factory()->create(['qr_code' => 'QR-COLLIDE-VALUE']);
+    $existing = Pass::factory()->forHost(ticketingHost())->create(['qr_code' => 'QR-COLLIDE-VALUE']);
     $ticketType = createIssuanceTicketType();
 
     Str::createUuidsUsingSequence(['QR-COLLIDE-VALUE', 'QR-FRESH-VALUE']);
@@ -102,7 +102,7 @@ it('rejects holder types outside the configured allow-list', function (): void {
     expect(fn () => app(IssuePassesAction::class)->handle(new PassIssuanceContext(
         ticketTypeId: (string) createIssuanceTicketType()->getKey(),
         quantity: 1,
-        holderAttributes: ['holder_type' => Pass::class, 'holder_id' => Pass::factory()->create()->getKey()],
+        holderAttributes: ['holder_type' => Pass::class, 'holder_id' => Pass::factory()->forHost(ticketingHost())->create()->getKey()],
     )))->toThrow(InvalidArgumentException::class, 'not allowed');
 });
 
@@ -110,7 +110,7 @@ it('rejects holder links to rows outside the current owner scope', function (): 
     $ownerA = User::query()->create(['name' => 'Scope A', 'email' => 'scope-a@example.com', 'password' => 'secret']);
     $ownerB = User::query()->create(['name' => 'Scope B', 'email' => 'scope-b@example.com', 'password' => 'secret']);
 
-    $foreignPass = OwnerContext::withOwner($ownerB, fn (): Pass => Pass::factory()->create());
+    $foreignPass = OwnerContext::withOwner($ownerB, fn (): Pass => Pass::factory()->forHost(ticketingHost())->create());
 
     expect(fn () => OwnerContext::withOwner($ownerA, fn () => app(IssuePassesAction::class)->handle(
         new PassIssuanceContext(
@@ -125,7 +125,7 @@ it('accepts holder links within the current owner scope', function (): void {
     $owner = User::query()->create(['name' => 'Scope C', 'email' => 'scope-c@example.com', 'password' => 'secret']);
 
     $passes = OwnerContext::withOwner($owner, function (): Collection {
-        $linked = Pass::factory()->create();
+        $linked = Pass::factory()->forHost(ticketingHost())->create();
 
         return app(IssuePassesAction::class)->handle(new PassIssuanceContext(
             ticketTypeId: (string) createIssuanceTicketType()->getKey(),
@@ -138,7 +138,7 @@ it('accepts holder links within the current owner scope', function (): void {
 });
 
 it('rejects invalid holder emails on the transfer path', function (): void {
-    $pass = Pass::factory()->create();
+    $pass = Pass::factory()->forHost(ticketingHost())->create();
 
     expect(fn () => app(TransferPassToHolderAction::class)->handle(
         $pass,
@@ -192,7 +192,7 @@ it('assigns the resolved tenant owner to bulk passes when model auto-assignment 
     $owner = User::factory()->create();
 
     $ids = OwnerContext::withOwner($owner, function () use ($owner): array {
-        $ticketType = TicketType::factory()->create([
+        $ticketType = TicketType::factory()->forHost(ticketingHost())->create([
             'ticketable_type' => User::class,
             'ticketable_id' => (string) $owner->getKey(),
             'owner_type' => $owner->getMorphClass(),

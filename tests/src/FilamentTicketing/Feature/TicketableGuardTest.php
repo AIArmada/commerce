@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
+use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\FilamentTicketing\Actions\ValidateTicketableReference;
 use AIArmada\FilamentTicketing\Support\TicketablePickerColumns;
 use AIArmada\FilamentTicketing\Tests\Fixtures\OwnedTicketable;
@@ -129,6 +130,66 @@ it('keeps the ticket type attached to its original host', function (): void {
 
         expect(app(DeleteTicketType::class)->handle($type, $first))->toBeTrue();
     });
+});
+
+it('authorizes inherited event session hosts for ticket-type writes', function (): void {
+    $owner = ticketableOwner('ticketable-session@example.com');
+    $other = ticketableOwner('ticketable-session-other@example.com');
+
+    $event = OwnerContext::withOwner($owner, fn () => Event::factory()->create());
+    $occurrence = OwnerContext::withOwner($owner, fn () => EventOccurrence::factory()->create(['event_id' => $event->id]));
+    $session = OwnerContext::withOwner($owner, fn () => EventSession::factory()->create([
+        'event_id' => $event->id,
+        'event_occurrence_id' => $occurrence->id,
+    ]));
+
+    $data = [
+        'name' => 'Session Admission',
+        'code' => 'SESSION',
+        'access_type' => 'general',
+        'admits_quantity' => 1,
+        'status' => 'active',
+        'visibility' => 'public',
+        'price' => 1000,
+    ];
+
+    $type = OwnerContext::withOwner($owner, fn () => app(SaveTicketType::class)->handle($session, $data));
+
+    expect($type->ticketable_type)->toBe($session->getMorphClass())
+        ->and((string) $type->ticketable_id)->toBe((string) $session->getKey());
+
+    expect(fn () => OwnerContext::withOwner($other, fn () => app(SaveTicketType::class)->handle($session, $data)))
+        ->toThrow(AuthorizationException::class);
+});
+
+it('authorizes global inherited hosts only in explicit global context', function (): void {
+    $event = OwnerContext::withOwner(null, fn () => Event::factory()->create());
+    $occurrence = OwnerContext::withOwner(null, fn () => EventOccurrence::factory()->create(['event_id' => $event->id]));
+    $session = OwnerContext::withOwner(null, fn () => EventSession::factory()->create([
+        'event_id' => $event->id,
+        'event_occurrence_id' => $occurrence->id,
+    ]));
+
+    $owner = ticketableOwner('ticketable-global-session@example.com');
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
+
+    $data = [
+        'name' => 'Global Session Admission',
+        'code' => 'GLOBAL-SESSION',
+        'access_type' => 'general',
+        'admits_quantity' => 1,
+        'status' => 'active',
+        'visibility' => 'public',
+        'price' => 1000,
+    ];
+
+    expect(fn () => OwnerContext::withOwner($owner, fn () => app(SaveTicketType::class)->handle($session, $data)))
+        ->toThrow(AuthorizationException::class);
+
+    $type = OwnerContext::withOwner(null, fn () => app(SaveTicketType::class)->handle($session, $data));
+
+    expect($type->ticketable_type)->toBe($session->getMorphClass())
+        ->and((string) $type->ticketable_id)->toBe((string) $session->getKey());
 });
 
 it('authorizes inherited event occurrence hosts for ticket-type writes', function (): void {

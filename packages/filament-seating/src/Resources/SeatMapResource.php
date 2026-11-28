@@ -52,7 +52,7 @@ final class SeatMapResource extends Resource
 
     public static function canView(Model $record): bool
     {
-        return FilamentPermission::hasAbility('seat-map.view');
+        return FilamentPermission::hasAbility('seat-map.view') && OwnerUiScope::canAccessRecord($record);
     }
 
     public static function canCreate(): bool

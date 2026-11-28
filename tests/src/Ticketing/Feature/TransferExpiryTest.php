@@ -10,7 +10,7 @@ use Carbon\CarbonImmutable;
 
 it('blocks transfer at and after the deadline without scheduled cleanup', function (): void {
     $deadline = CarbonImmutable::now()->startOfSecond()->addHour();
-    $pass = Pass::factory()->create(['transfer_expires_at' => $deadline]);
+    $pass = Pass::factory()->forHost(ticketingHost())->create(['transfer_expires_at' => $deadline]);
 
     $this->travelTo($deadline);
 
@@ -29,7 +29,7 @@ it('blocks transfer at and after the deadline without scheduled cleanup', functi
 });
 
 it('allows a valid pass with no configured transfer deadline', function (): void {
-    $pass = Pass::factory()->create(['transfer_expires_at' => null]);
+    $pass = Pass::factory()->forHost(ticketingHost())->create(['transfer_expires_at' => null]);
 
     expect(app(PassTransferServiceInterface::class)->canTransfer((string) $pass->getKey()))->toBeTrue();
 });

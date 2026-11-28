@@ -320,6 +320,15 @@ function createTestAffiliate(array $attributes = []): Affiliate
     ], $attributes));
 }
 
+function ticketingHost(): User
+{
+    if (! app()->bound('ticketing.test.host')) {
+        app()->instance('ticketing.test.host', User::factory()->create());
+    }
+
+    return app('ticketing.test.host');
+}
+
 function createEventTicketType(Event | EventOccurrence | EventSession $target, array $attributes = []): TicketType
 {
     return TicketType::factory()->create(array_merge([

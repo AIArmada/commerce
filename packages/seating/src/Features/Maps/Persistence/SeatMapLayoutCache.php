@@ -13,7 +13,7 @@ final readonly class SeatMapLayoutCache
      * @param  callable(): array<string, mixed>  $callback
      * @return array<string, mixed>
      */
-    public function remember(Model $owner, string $logicalKey, callable $callback): array
+    public function remember(?Model $owner, string $logicalKey, callable $callback): array
     {
         return OwnerCache::remember($owner, $logicalKey, 60, $callback);
     }

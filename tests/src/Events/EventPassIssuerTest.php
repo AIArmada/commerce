@@ -96,7 +96,7 @@ it('revokes unused passes and releases their seats even when the registration is
         'event_id' => $event->getKey(),
         'status' => $status,
     ]);
-    $pass = Pass::factory()->create([
+    $pass = Pass::factory()->forHost(ticketingHost())->create([
         'ticketable_type' => $event->getMorphClass(),
         'ticketable_id' => $event->getKey(),
         'ticket_type_id' => $ticketType->getKey(),
@@ -136,7 +136,7 @@ it('does not allocate seats for a revoked pass on delayed issuance', function ()
     $section = SeatSection::factory()->create(['seat_map_id' => $map->getKey()]);
     Seat::factory()->available()->create(['seat_section_id' => $section->getKey()]);
 
-    $pass = Pass::factory()->create([
+    $pass = Pass::factory()->forHost(ticketingHost())->create([
         'ticketable_type' => $event->getMorphClass(),
         'ticketable_id' => $event->getKey(),
         'ticket_type_id' => $ticketType->getKey(),

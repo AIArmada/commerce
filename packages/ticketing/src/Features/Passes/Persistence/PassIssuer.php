@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Ticketing\Features\Passes\Persistence;
 
-use AIArmada\CommerceSupport\Data\OwnerScopeConfig;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Ticketing\Contracts\PassIssuerInterface;
 use AIArmada\Ticketing\Data\PassIssuanceContext;
@@ -46,11 +45,19 @@ final readonly class PassIssuer implements PassIssuerInterface
         }
 
         $ticketType = $this->ticketTypes->issuanceData($context->ticketTypeId);
+        $scope = Pass::ownerScopeConfig();
+        $owner = null;
+
+        if ($scope->enabled) {
+            $owner = OwnerContext::resolveConfigured($scope);
+            OwnerContext::assertResolvedOrExplicitGlobal($owner);
+        }
+
         $passNumbers = $this->generatePassNumbers($context->quantity);
         $passes = new Collection;
 
         foreach ($passNumbers as $passNumber) {
-            $passes->push($this->makePass($context, $ticketType, $passNumber));
+            $passes->push($this->makePass($context, $ticketType, $passNumber, $owner));
         }
 
         $attempts = 0;
@@ -61,16 +68,22 @@ final readonly class PassIssuer implements PassIssuerInterface
             }
 
             try {
-                return (new Pass)->getConnection()->transaction(function () use ($context, $passes): array {
+                return (new Pass)->getConnection()->transaction(function () use ($context, $passes, $scope, $owner): array {
                     $this->assertHomogeneousBatch($passes);
 
                     /** @var Pass $firstPass */
                     $firstPass = $passes->first();
-                    TicketingOwnerGuard::assertRelations($firstPass, [
+                    $guard = fn () => TicketingOwnerGuard::assertRelations($firstPass, [
                         ['relation' => 'ticketType'],
                         ['relation' => 'ticketable', 'required' => true],
                         ['relation' => 'registration'],
                     ]);
+
+                    if ($scope->enabled) {
+                        OwnerContext::withOwner($owner, $guard);
+                    } else {
+                        $guard();
+                    }
 
                     $this->insertPasses($passes);
 
@@ -151,19 +164,6 @@ final readonly class PassIssuer implements PassIssuerInterface
         }
     }
 
-    private function resolveOwner(PassIssuanceContext $context, OwnerScopeConfig $scope): ?Model
-    {
-        if ($context->ownerType !== null && $context->ownerId !== null) {
-            $explicit = OwnerContext::fromTypeAndIdOrFail($context->ownerType, $context->ownerId);
-
-            if ($explicit !== null) {
-                return $explicit;
-            }
-        }
-
-        return OwnerContext::resolveConfigured($scope);
-    }
-
     private function generatePassNo(): string
     {
         return (string) config('ticketing.defaults.pass_no_prefix', 'PASS-')
@@ -174,6 +174,7 @@ final readonly class PassIssuer implements PassIssuerInterface
         PassIssuanceContext $context,
         TicketTypeIssuanceData $ticketType,
         string $passNumber,
+        ?Model $owner,
     ): Pass {
         $pass = new Pass;
         $pass->setUniqueIds();
@@ -193,15 +194,8 @@ final readonly class PassIssuer implements PassIssuerInterface
         $pass->created_at = Carbon::instance($context->issuedAt);
         $pass->updated_at = Carbon::instance($context->issuedAt);
 
-        $scope = Pass::ownerScopeConfig();
-
-        if ($scope->enabled) {
-            $owner = $this->resolveOwner($context, $scope);
-            OwnerContext::assertResolvedOrExplicitGlobal($owner);
-
-            if ($owner !== null) {
-                $pass->assignOwner($owner);
-            }
+        if ($owner !== null) {
+            $pass->assignOwner($owner);
         }
 
         $pass->transfer_expires_at = $ticketType->transferWindowEndsAt;

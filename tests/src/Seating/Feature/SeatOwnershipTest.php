@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Seating\Contracts\SeatingMode;
 use AIArmada\Seating\EntryPoints\Livewire\SeatMap as SeatMapComponent;
@@ -17,6 +18,8 @@ use AIArmada\Seating\Features\Reservations\Actions\EnsureSeatHoldAction;
 use AIArmada\Seating\Features\Reservations\Actions\EnsureSectionAllocationAction;
 use AIArmada\Seating\Features\Reservations\Models\SeatAllocation;
 use AIArmada\Seating\Features\Reservations\Models\SeatHold;
+use AIArmada\Seating\Features\Reservations\Persistence\SeatReservationCleaner;
+use AIArmada\Seating\Services\SeatLayoutRenderer;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -347,6 +350,65 @@ it('isolates cached layouts for different owners viewing a shared seat map', fun
         ->and(array_column($layoutFor($ownerA)['seats'], 'id'))->toBe([$seatA->id]);
 });
 
+it('renders layouts without an owner resolver when owner scoping is disabled', function (): void {
+    config()->set('seating.owner.enabled', false);
+    Model::clearBootedModels();
+    app()->forgetInstance(OwnerResolverInterface::class);
+
+    $map = SeatMap::factory()->create();
+    $section = SeatSection::factory()->create(['seat_map_id' => $map->id]);
+    $seat = Seat::factory()->available()->create(['seat_section_id' => $section->id]);
+
+    $layout = app(SeatLayoutRenderer::class)->describe((string) $map->getKey());
+
+    expect(array_column($layout['seats'], 'id'))->toBe([$seat->id]);
+});
+
+it('renders layouts in explicit global context without an owner resolver', function (): void {
+    config()->set('seating.owner.enabled', true);
+    Model::clearBootedModels();
+    app()->forgetInstance(OwnerResolverInterface::class);
+
+    $map = OwnerContext::withOwner(null, function (): SeatMap {
+        $map = SeatMap::factory()->create();
+        $section = SeatSection::factory()->create(['seat_map_id' => $map->id]);
+        Seat::factory()->available()->create(['seat_section_id' => $section->id]);
+
+        return $map;
+    });
+
+    $layout = OwnerContext::withOwner(null, fn (): array => app(SeatLayoutRenderer::class)->describe((string) $map->getKey()));
+
+    expect($layout['seats'])->toHaveCount(1)
+        ->and($layout['map']['id'])->toBe($map->id);
+});
+
+it('partitions disabled-owner layout cache entries from scoped owner entries', function (): void {
+    config()->set('seating.owner.enabled', false);
+    Model::clearBootedModels();
+
+    $map = SeatMap::factory()->create();
+    $globalSection = SeatSection::factory()->create(['seat_map_id' => $map->id]);
+    Seat::factory()->available()->create(['seat_section_id' => $globalSection->id]);
+
+    expect(app(SeatLayoutRenderer::class)->describe((string) $map->getKey())['seats'])->toHaveCount(1);
+
+    config()->set('seating.owner.enabled', true);
+    config()->set('seating.owner.include_global', true);
+    Model::clearBootedModels();
+
+    $owner = User::factory()->create();
+    $ownerSeat = OwnerContext::withOwner($owner, function () use ($map): Seat {
+        $section = SeatSection::factory()->create(['seat_map_id' => $map->id, 'code' => 'OWNER']);
+
+        return Seat::factory()->available()->create(['seat_section_id' => $section->id]);
+    });
+
+    $layout = OwnerContext::withOwner($owner, fn (): array => app(SeatLayoutRenderer::class)->describe((string) $map->getKey()));
+
+    expect(array_column($layout['seats'], 'id'))->toContain($ownerSeat->id);
+});
+
 it('refuses to delete a shared map that has cross-owner sections', function (): void {
     config()->set('seating.owner.include_global', true);
     Model::clearBootedModels();
@@ -362,4 +424,67 @@ it('refuses to delete a shared map that has cross-owner sections', function (): 
 
     expect(SeatMap::query()->withoutOwnerScope()->whereKey($map->getKey())->exists())->toBeTrue()
         ->and(SeatSection::query()->withoutOwnerScope()->whereKey($section->getKey())->exists())->toBeTrue();
+});
+
+it('refuses to delete a section that has cross-owner seats', function (): void {
+    $owner = User::factory()->create();
+    $other = User::factory()->create();
+    $map = SeatMap::factory()->create();
+    $section = SeatSection::factory()->create(['seat_map_id' => $map->getKey()]);
+    $seat = Seat::factory()->available()->create(['seat_section_id' => $section->getKey()]);
+
+    Seat::query()->withoutOwnerScope()->whereKey($seat->getKey())->update([
+        'owner_type' => $other->getMorphClass(),
+        'owner_id' => $other->getKey(),
+    ]);
+
+    expect(fn () => OwnerContext::withOwner($owner, fn () => $section->delete()))
+        ->toThrow(AuthorizationException::class);
+
+    expect(SeatSection::query()->withoutOwnerScope()->whereKey($section->getKey())->exists())->toBeTrue()
+        ->and(Seat::query()->withoutOwnerScope()->whereKey($seat->getKey())->exists())->toBeTrue();
+});
+
+it('deletes maps and reservations without owner context when owner scoping is disabled', function (): void {
+    config()->set('seating.owner.enabled', false);
+    Model::clearBootedModels();
+    app()->forgetInstance(OwnerResolverInterface::class);
+
+    $map = SeatMap::factory()->create();
+    $section = SeatSection::factory()->create(['seat_map_id' => $map->getKey()]);
+    $seat = Seat::factory()->available()->create(['seat_section_id' => $section->getKey()]);
+    SeatHold::factory()->create(['seat_id' => $seat->getKey()]);
+    SeatAllocation::factory()->create(['seat_id' => $seat->getKey()]);
+
+    $map->delete();
+
+    expect(SeatMap::query()->withoutOwnerScope()->whereKey($map->getKey())->exists())->toBeFalse()
+        ->and(SeatSection::query()->withoutOwnerScope()->whereKey($section->getKey())->exists())->toBeFalse()
+        ->and(Seat::query()->withoutOwnerScope()->whereKey($seat->getKey())->exists())->toBeFalse()
+        ->and(SeatHold::query()->withoutOwnerScope()->where('seat_id', $seat->getKey())->count())->toBe(0)
+        ->and(SeatAllocation::query()->withoutOwnerScope()->where('seat_id', $seat->getKey())->count())->toBe(0);
+});
+
+it('refuses cross-owner reservation cleanup without deleting residue', function (): void {
+    $owner = User::factory()->create();
+    $other = User::factory()->create();
+    $map = SeatMap::factory()->create();
+    $section = SeatSection::factory()->create(['seat_map_id' => $map->getKey()]);
+    $seat = Seat::factory()->available()->create(['seat_section_id' => $section->getKey()]);
+    $hold = SeatHold::factory()->create(['seat_id' => $seat->getKey()]);
+    $allocation = SeatAllocation::factory()->create(['seat_id' => $seat->getKey()]);
+
+    SeatHold::query()->withoutOwnerScope()->whereKey($hold->getKey())->update([
+        'owner_type' => $other->getMorphClass(),
+        'owner_id' => $other->getKey(),
+    ]);
+
+    expect(fn () => OwnerContext::withOwner($owner, fn (): int => app(SeatReservationCleaner::class)->deleteForSeat(
+        seatId: (string) $seat->getKey(),
+        ownerType: $owner->getMorphClass(),
+        ownerId: $owner->getKey(),
+    )))->toThrow(AuthorizationException::class);
+
+    expect(SeatHold::query()->withoutOwnerScope()->whereKey($hold->getKey())->exists())->toBeTrue()
+        ->and(SeatAllocation::query()->withoutOwnerScope()->whereKey($allocation->getKey())->exists())->toBeTrue();
 });

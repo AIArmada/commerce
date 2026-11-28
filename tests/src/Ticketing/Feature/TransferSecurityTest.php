@@ -37,7 +37,7 @@ function linkPassToUser(Pass $pass, User $user): PassHolder
 
 it('authorizes the current holder when an acting user is given', function (): void {
     $owner = createUserHolder('Holder A', 'holder-a@example.com');
-    $pass = Pass::factory()->create();
+    $pass = Pass::factory()->forHost(ticketingHost())->create();
     linkPassToUser($pass, $owner);
 
     $result = app(TransferPassToHolderAction::class)->handle(
@@ -52,7 +52,7 @@ it('authorizes the current holder when an acting user is given', function (): vo
 it('denies transfer for a different user than the current holder', function (): void {
     $owner = createUserHolder('Holder B', 'holder-b@example.com');
     $intruder = createUserHolder('Intruder', 'intruder@example.com');
-    $pass = Pass::factory()->create();
+    $pass = Pass::factory()->forHost(ticketingHost())->create();
     linkPassToUser($pass, $owner);
 
     expect(fn () => app(TransferPassToHolderAction::class)->handle(
@@ -64,7 +64,7 @@ it('denies transfer for a different user than the current holder', function (): 
 
 it('denies expired passes when an acting user is given', function (): void {
     $owner = createUserHolder('Holder C', 'holder-c@example.com');
-    $pass = Pass::factory()->create(['transfer_expires_at' => now()->subDay()]);
+    $pass = Pass::factory()->forHost(ticketingHost())->create(['transfer_expires_at' => now()->subDay()]);
     linkPassToUser($pass, $owner);
 
     expect(fn () => app(TransferPassToHolderAction::class)->handle(
@@ -75,7 +75,7 @@ it('denies expired passes when an acting user is given', function (): void {
 });
 
 it('allows machine transfers without an acting user', function (): void {
-    $pass = Pass::factory()->create();
+    $pass = Pass::factory()->forHost(ticketingHost())->create();
 
     $result = app(TransferPassToHolderAction::class)->handle(
         $pass,
@@ -86,8 +86,8 @@ it('allows machine transfers without an acting user', function (): void {
 });
 
 it('rejects a persisted holder that belongs to another pass', function (): void {
-    $passA = Pass::factory()->create();
-    $passB = Pass::factory()->create();
+    $passA = Pass::factory()->forHost(ticketingHost())->create();
+    $passB = Pass::factory()->forHost(ticketingHost())->create();
     $holderOfA = PassHolder::factory()->create(['pass_id' => $passA->getKey()]);
 
     expect(fn () => app(TransferPassToHolderAction::class)->handle($passB, $holderOfA))
@@ -97,7 +97,7 @@ it('rejects a persisted holder that belongs to another pass', function (): void 
 });
 
 it('leaves no orphan holder when the transfer fails', function (): void {
-    $pass = Pass::factory()->create(['transfer_expires_at' => now()->subDay()]);
+    $pass = Pass::factory()->forHost(ticketingHost())->create(['transfer_expires_at' => now()->subDay()]);
     $holdersBefore = PassHolder::query()->count();
 
     try {
@@ -115,7 +115,7 @@ it('leaves no orphan holder when the transfer fails', function (): void {
 });
 
 it('gives every bulk-transferred pass its own holder row', function (): void {
-    $passes = Pass::factory()->count(3)->create();
+    $passes = Pass::factory()->forHost(ticketingHost())->count(3)->create();
 
     $results = app(BulkTransferPassesAction::class)->handle(
         $passes->pluck('id')->all(),
@@ -139,8 +139,8 @@ it('rejects bulk batches that mix owners', function (): void {
     $ownerA = createUserHolder('Bulk Mix A', 'bulk-mix-a@example.com');
     $ownerB = createUserHolder('Bulk Mix B', 'bulk-mix-b@example.com');
 
-    $passA = OwnerContext::withOwner($ownerA, fn (): Pass => Pass::factory()->create());
-    $passB = OwnerContext::withOwner($ownerB, fn (): Pass => Pass::factory()->create());
+    $passA = OwnerContext::withOwner($ownerA, fn (): Pass => Pass::factory()->forHost(ticketingHost())->create());
+    $passB = OwnerContext::withOwner($ownerB, fn (): Pass => Pass::factory()->forHost(ticketingHost())->create());
 
     // Owner scoping snapshots at model boot; reboot models so the disabled
     // flag takes effect, then restore boot state for subsequent tests.
@@ -159,7 +159,7 @@ it('rejects bulk batches that mix owners', function (): void {
 
 it('leaves exactly one current holder with a correct from/to record', function (): void {
     $owner = createUserHolder('Current A', 'current-a@example.com');
-    $pass = Pass::factory()->create();
+    $pass = Pass::factory()->forHost(ticketingHost())->create();
     $oldHolder = linkPassToUser($pass, $owner);
     $newUser = createUserHolder('Current B', 'current-b@example.com');
 
@@ -184,7 +184,7 @@ it('leaves exactly one current holder with a correct from/to record', function (
 
 it('binds the new holder and transfer record to the pass owner', function (): void {
     $owner = createUserHolder('Pass Owner', 'pass-owner@example.com');
-    $pass = OwnerContext::withOwner($owner, fn (): Pass => Pass::factory()->create());
+    $pass = OwnerContext::withOwner($owner, fn (): Pass => Pass::factory()->forHost(ticketingHost())->create());
     $newUser = createUserHolder('Owner Inherit', 'owner-inherit@example.com');
 
     $result = OwnerContext::withOwner($owner, fn (): PassHolder => app(TransferPassToHolderAction::class)->handle($pass, $newUser));
@@ -200,7 +200,7 @@ it('binds the new holder and transfer record to the pass owner', function (): vo
 
 it('fails closed when transferring an owned pass outside its owner scope', function (): void {
     $owner = createUserHolder('Scope Owner', 'scope-owner@example.com');
-    $pass = OwnerContext::withOwner($owner, fn (): Pass => Pass::factory()->create());
+    $pass = OwnerContext::withOwner($owner, fn (): Pass => Pass::factory()->forHost(ticketingHost())->create());
     $newUser = createUserHolder('Scope Stranger', 'scope-stranger@example.com');
 
     // The default test owner context does not match the pass owner.
@@ -212,8 +212,8 @@ it('rejects model holders outside the configured allow-list', function (): void 
     $allowedUser = createUserHolder('Allow A', 'allow-a@example.com');
     config()->set('ticketing.holders.allowed_types', [$allowedUser->getMorphClass()]);
 
-    $pass = Pass::factory()->create();
-    $otherPass = Pass::factory()->create();
+    $pass = Pass::factory()->forHost(ticketingHost())->create();
+    $otherPass = Pass::factory()->forHost(ticketingHost())->create();
 
     expect(fn () => app(TransferPassToHolderAction::class)->handle($pass, $otherPass))
         ->toThrow(InvalidArgumentException::class, 'not allowed');
@@ -221,7 +221,7 @@ it('rejects model holders outside the configured allow-list', function (): void 
 
 it('does not authorize an arbitrary user to transfer an unlinked holder', function (): void {
     $intruder = createUserHolder('Unlinked Intruder', 'unlinked-intruder@example.com');
-    $pass = Pass::factory()->create();
+    $pass = Pass::factory()->forHost(ticketingHost())->create();
     PassHolder::factory()->create([
         'pass_id' => $pass->getKey(),
         'holder_type' => null,
@@ -239,7 +239,7 @@ it('does not authorize an arbitrary user to transfer an unlinked holder', functi
 it('reauthorizes a transfer against the current holder rather than a stale relation', function (): void {
     $original = createUserHolder('Original Holder', 'original-holder@example.com');
     $replacement = createUserHolder('Replacement Holder', 'replacement-holder@example.com');
-    $pass = Pass::factory()->create();
+    $pass = Pass::factory()->forHost(ticketingHost())->create();
     linkPassToUser($pass, $original);
     $pass->load('holder');
 
@@ -253,8 +253,8 @@ it('reauthorizes a transfer against the current holder rather than a stale relat
 });
 
 it('does not allow a stale or foreign holder id to be used through the transfer contract', function (): void {
-    $first = Pass::factory()->create();
-    $second = Pass::factory()->create();
+    $first = Pass::factory()->forHost(ticketingHost())->create();
+    $second = Pass::factory()->forHost(ticketingHost())->create();
     $holder = PassHolder::factory()->create(['pass_id' => $first->getKey()]);
 
     expect(fn () => app(PassTransferServiceInterface::class)->transfer(
@@ -271,7 +271,7 @@ it('does not let an owner transfer a readable global pass', function (): void {
 
     try {
         $owner = User::factory()->create();
-        $pass = OwnerContext::withOwner(null, fn (): Pass => Pass::factory()->create());
+        $pass = OwnerContext::withOwner(null, fn (): Pass => Pass::factory()->forHost(ticketingHost())->create());
 
         OwnerContext::withOwner($owner, function () use ($pass): void {
             expect(Pass::query()->whereKey($pass->getKey())->exists())->toBeTrue();

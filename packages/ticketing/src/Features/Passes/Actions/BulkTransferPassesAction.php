@@ -6,7 +6,6 @@ namespace AIArmada\Ticketing\Features\Passes\Actions;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Ticketing\Data\PassTransferData;
-use AIArmada\Ticketing\Events\PassesBulkTransferred;
 use AIArmada\Ticketing\Exceptions\BulkTransferSizeExceededException;
 use AIArmada\Ticketing\Features\Passes\EntryPoints\Jobs\BulkSendTransferNotificationsJob;
 use AIArmada\Ticketing\Features\Passes\Models\Pass;
@@ -92,7 +91,6 @@ final readonly class BulkTransferPassesAction
                 );
             }
 
-            $event = new PassesBulkTransferred($transfers, $now);
             $ownerType = $passes->first()?->owner_type;
             $ownerId = $passes->first()?->owner_id;
 

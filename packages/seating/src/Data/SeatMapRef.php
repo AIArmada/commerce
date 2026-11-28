@@ -9,7 +9,7 @@ final readonly class SeatMapRef
     public function __construct(
         public string $id,
         public string $name,
-        public string $slug,
+        public ?string $slug,
         public int $version,
     ) {}
 }

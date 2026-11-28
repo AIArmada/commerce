@@ -21,9 +21,9 @@ use Illuminate\Support\Facades\Event;
 
 function createDedupTicketType(): TicketType
 {
-    return TicketType::factory()->create([
+    return TicketType::factory()->forHost(ticketingHost())->create([
         'ticketable_type' => TicketType::class,
-        'ticketable_id' => TicketType::factory()->create()->getKey(),
+        'ticketable_id' => TicketType::factory()->forHost(ticketingHost())->create()->getKey(),
     ]);
 }
 

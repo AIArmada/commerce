@@ -11,7 +11,7 @@ use AIArmada\Ticketing\Features\Passes\Models\PassHolder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 it('transfers multiple passes', function (): void {
-    $passes = Pass::factory()->count(3)->create();
+    $passes = Pass::factory()->forHost(ticketingHost())->count(3)->create();
     $newHolder = PassHolder::factory()->make(['name' => 'Bulk Recipient']);
 
     $results = app(BulkTransferPassesAction::class)->handle(
@@ -29,7 +29,7 @@ it('transfers multiple passes', function (): void {
 it('throws exception when exceeding max size', function (): void {
     config()->set('ticketing.transfers.bulk_max_size', 2);
 
-    $passes = Pass::factory()->count(3)->create();
+    $passes = Pass::factory()->forHost(ticketingHost())->count(3)->create();
 
     expect(fn () => app(BulkTransferPassesAction::class)->handle(
         $passes->pluck('id')->all(),
@@ -57,8 +57,8 @@ it('fails when any pass id is outside the current owner scope', function (): voi
         'password' => 'secret',
     ]);
 
-    $ownedPass = OwnerContext::withOwner($ownerA, fn (): Pass => Pass::factory()->create());
-    $crossTenantPass = OwnerContext::withOwner($ownerB, fn (): Pass => Pass::factory()->create());
+    $ownedPass = OwnerContext::withOwner($ownerA, fn (): Pass => Pass::factory()->forHost(ticketingHost())->create());
+    $crossTenantPass = OwnerContext::withOwner($ownerB, fn (): Pass => Pass::factory()->forHost(ticketingHost())->create());
 
     expect(fn () => OwnerContext::withOwner($ownerA, fn () => app(BulkTransferPassesAction::class)->handle(
         [$ownedPass->id, $crossTenantPass->id],

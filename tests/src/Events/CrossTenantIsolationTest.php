@@ -144,7 +144,7 @@ it('keeps ticketable event children owner guarded', function (): void {
     });
 
     $ticketType = OwnerContext::withOwner($ownerA, function () use ($occurrenceA): TicketType {
-        return TicketType::factory()->create([
+        return TicketType::factory()->forHost(ticketingHost())->create([
             'ticketable_type' => $occurrenceA->getMorphClass(),
             'ticketable_id' => $occurrenceA->getKey(),
         ]);
@@ -152,7 +152,7 @@ it('keeps ticketable event children owner guarded', function (): void {
 
     expect($ticketType->exists)->toBeTrue()
         ->and(fn () => OwnerContext::withOwner($ownerB, function () use ($occurrenceA): TicketType {
-            return TicketType::factory()->create([
+            return TicketType::factory()->forHost(ticketingHost())->create([
                 'ticketable_type' => $occurrenceA->getMorphClass(),
                 'ticketable_id' => $occurrenceA->getKey(),
             ]);

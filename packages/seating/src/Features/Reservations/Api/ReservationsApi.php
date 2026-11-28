@@ -34,5 +34,6 @@ interface ReservationsApi
 
     public function deleteForSeat(string $seatId, ?string $ownerType, string | int | null $ownerId): int;
 
-    public function deleteForSection(string $sectionId, ?string $ownerType, string | int | null $ownerId): int;
+    /** @param array<int, string> $seatIds */
+    public function deleteForSection(string $sectionId, array $seatIds, ?string $ownerType, string | int | null $ownerId): int;
 }

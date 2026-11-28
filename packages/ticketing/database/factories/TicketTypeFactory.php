@@ -6,6 +6,8 @@ namespace AIArmada\Ticketing\Database\Factories;
 
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Database\Eloquent\Model;
+use RuntimeException;
 
 /**
  * @extends Factory<TicketType>
@@ -14,11 +16,28 @@ final class TicketTypeFactory extends Factory
 {
     protected $model = TicketType::class;
 
+    public function forHost(Model $host): static
+    {
+        return $this->state(fn (): array => [
+            'ticketable_type' => $host->getMorphClass(),
+            'ticketable_id' => (string) $host->getKey(),
+        ]);
+    }
+
+    public function configure(): static
+    {
+        return $this->afterMaking(function (TicketType $ticketType): void {
+            if ($ticketType->getAttribute('ticketable_type') === 'missing-ticketable-host') {
+                throw new RuntimeException('TicketTypeFactory requires a ticketable host. Use TicketType::factory()->forHost($host).');
+            }
+        });
+    }
+
     public function definition(): array
     {
         return [
-            'ticketable_type' => config('ticketing.testing.ticketable_type', 'workshop'),
-            'ticketable_id' => config('ticketing.testing.ticketable_id', $this->faker->uuid()),
+            'ticketable_type' => 'missing-ticketable-host',
+            'ticketable_id' => $this->faker->uuid(),
             'name' => $this->faker->words(3, true),
             'code' => $this->faker->unique()->word(),
             'description' => $this->faker->sentence(),

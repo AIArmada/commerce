@@ -22,27 +22,27 @@ beforeEach(function (): void {
 });
 
 it('issues a pass', function (): void {
-    $pass = Pass::factory()->create(['status' => 'issued']);
+    $pass = Pass::factory()->forHost(ticketingHost())->create(['status' => 'issued']);
     app(ActivatePassAction::class)->handle($pass);
 
     expect((string) $pass->fresh()->status)->toBe('activated');
 });
 
 it('receives owner assignment from HasOwner trait', function (): void {
-    $pass = Pass::factory()->create();
+    $pass = Pass::factory()->forHost(ticketingHost())->create();
 
     expect($pass->owner_type)->not->toBeNull();
     expect($pass->owner_id)->not->toBeNull();
 });
 
 it('prevents transfer on used pass', function (): void {
-    $pass = Pass::factory()->create(['status' => 'used']);
+    $pass = Pass::factory()->forHost(ticketingHost())->create(['status' => 'used']);
 
     expect($pass->isValid())->toBeFalse();
 });
 
 it('transitions from issued to cancelled', function (): void {
-    $pass = Pass::factory()->create(['status' => 'issued']);
+    $pass = Pass::factory()->forHost(ticketingHost())->create(['status' => 'issued']);
     app(CancelPassAction::class)->handle($pass, 'cancelled by organiser');
 
     expect((string) $pass->fresh()->status)->toBe('cancelled')
@@ -50,42 +50,42 @@ it('transitions from issued to cancelled', function (): void {
 });
 
 it('transitions from issued to revoked', function (): void {
-    $pass = Pass::factory()->create(['status' => 'issued']);
+    $pass = Pass::factory()->forHost(ticketingHost())->create(['status' => 'issued']);
     app(RevokePassAction::class)->handle($pass, 'revoked for fraud');
 
     expect((string) $pass->fresh()->status)->toBe('revoked');
 });
 
 it('transitions from activated to used', function (): void {
-    $pass = Pass::factory()->create(['status' => 'activated']);
+    $pass = Pass::factory()->forHost(ticketingHost())->create(['status' => 'activated']);
     app(UsePassAction::class)->handle($pass);
 
     expect((string) $pass->fresh()->status)->toBe('used');
 });
 
 it('transitions from activated to expired', function (): void {
-    $pass = Pass::factory()->create(['status' => 'activated']);
+    $pass = Pass::factory()->forHost(ticketingHost())->create(['status' => 'activated']);
     app(ExpirePassAction::class)->handle($pass);
 
     expect((string) $pass->fresh()->status)->toBe('expired');
 });
 
 it('blocks invalid transition', function (): void {
-    $pass = Pass::factory()->create(['status' => 'issued']);
+    $pass = Pass::factory()->forHost(ticketingHost())->create(['status' => 'issued']);
 
     expect(fn () => app(UsePassAction::class)->handle($pass))
         ->toThrow(TransitionNotFound::class);
 });
 
 it('returns isValid false for expired pass', function (): void {
-    $pass = Pass::factory()->create(['status' => 'expired']);
+    $pass = Pass::factory()->forHost(ticketingHost())->create(['status' => 'expired']);
 
     expect($pass->isValid())->toBeFalse();
 });
 
 it('returns isValid false when its registration has been refunded', function (): void {
     $registration = EventRegistration::factory()->create(['status' => 'refunded']);
-    $pass = Pass::factory()->create([
+    $pass = Pass::factory()->forHost(ticketingHost())->create([
         'registration_type' => $registration->getMorphClass(),
         'registration_id' => $registration->getKey(),
         'status' => 'activated',
@@ -97,7 +97,7 @@ it('returns isValid false when its registration has been refunded', function ():
 
 it('refuses activation when the associated registration has been refunded', function (): void {
     $registration = EventRegistration::factory()->create(['status' => 'refunded']);
-    $pass = Pass::factory()->create([
+    $pass = Pass::factory()->forHost(ticketingHost())->create([
         'registration_type' => $registration->getMorphClass(),
         'registration_id' => $registration->getKey(),
         'status' => 'issued',
@@ -111,7 +111,7 @@ it('refuses activation when the associated registration has been refunded', func
 
 it('refuses redemption when the associated registration has been refunded', function (): void {
     $registration = EventRegistration::factory()->create(['status' => 'refunded']);
-    $pass = Pass::factory()->create([
+    $pass = Pass::factory()->forHost(ticketingHost())->create([
         'registration_type' => $registration->getMorphClass(),
         'registration_id' => $registration->getKey(),
         'status' => 'activated',
@@ -124,14 +124,14 @@ it('refuses redemption when the associated registration has been refunded', func
 });
 
 it('does not consider pending passes valid or transferable', function (): void {
-    $pass = Pass::factory()->create(['status' => 'pending']);
+    $pass = Pass::factory()->forHost(ticketingHost())->create(['status' => 'pending']);
 
     expect($pass->isValid())->toBeFalse()
         ->and(app(PassTransferServiceInterface::class)->canTransfer((string) $pass->getKey()))->toBeFalse();
 });
 
 it('rejects passes whose linked registration is missing', function (): void {
-    $pass = Pass::factory()->make([
+    $pass = Pass::factory()->forHost(ticketingHost())->make([
         'registration_type' => User::class,
         'registration_id' => (string) Str::uuid(),
         'status' => 'issued',
@@ -148,7 +148,7 @@ it('rejects passes whose linked registration is missing', function (): void {
 });
 
 it('rejects incomplete registration references but permits standalone issued passes', function (): void {
-    $pass = Pass::factory()->create(['status' => 'issued']);
+    $pass = Pass::factory()->forHost(ticketingHost())->create(['status' => 'issued']);
 
     expect($pass->isValid())->toBeTrue();
 
@@ -158,7 +158,7 @@ it('rejects incomplete registration references but permits standalone issued pas
 });
 
 it('rejects half-specified registration morph references', function (): void {
-    expect(fn () => Pass::factory()->create([
+    expect(fn () => Pass::factory()->forHost(ticketingHost())->create([
         'registration_type' => User::class,
         'registration_id' => null,
     ]))->toThrow(InvalidArgumentException::class, 'type and id must both be present');
