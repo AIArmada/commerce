@@ -4,30 +4,22 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCashier\Resources\UnifiedSubscriptionResource\Pages;
 
+use AIArmada\Cashier\Queries\OwnerSubscriptionsQuery;
 use AIArmada\Cashier\Support\GatewayDetector;
-use AIArmada\Cashier\Support\OwnerScopedQuery;
 use AIArmada\Cashier\Support\SubscriptionStatus;
 use AIArmada\Cashier\Support\UnifiedSubscription;
-use AIArmada\CashierChip\Billing\Cashier as CashierChip;
 use AIArmada\FilamentCashier\Resources\UnifiedSubscriptionResource;
+use AIArmada\FilamentCashier\Resources\UnifiedSubscriptionResource\UnifiedSubscriptionRecord;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Tables\Table;
-use Illuminate\Contracts\Pagination\CursorPaginator;
-use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
-use Laravel\Cashier\Subscription;
-use Throwable;
 
 final class ListSubscriptions extends ListRecords
 {
     protected static string $resource = UnifiedSubscriptionResource::class;
-
-    protected ?string $activeGatewayFilter = null;
-
-    protected ?SubscriptionStatus $activeStatusFilter = null;
 
     /**
      * @var Collection<int, UnifiedSubscription>|null
@@ -38,30 +30,24 @@ final class ListSubscriptions extends ListRecords
     {
         $table = parent::makeTable();
 
-        return $table->recordAction(function ($record, Table $table): ?string {
-            foreach (['view', 'edit'] as $action) {
-                $action = $table->getAction($action);
+        return $table
+            ->records(fn (?array $filters, ?string $search, array $sort): array => $this->recordsForTable($filters ?? [], $search, $sort))
+            ->paginated(false)
+            ->recordUrl(fn (UnifiedSubscriptionRecord $record): string => UnifiedSubscriptionResource::getUrl('view', ['record' => $record]))
+            ->defaultSort('createdAt', 'desc');
+    }
 
-                if (! $action) {
-                    continue;
-                }
+    public function getTableRecordKey(Model | array | UnifiedSubscription $record): string
+    {
+        if (is_array($record)) {
+            return ($record['gateway'] ?? 'unknown') . '-' . ($record['id'] ?? 'unknown');
+        }
 
-                $action->record($record);
-                $action->getGroup()?->record($record);
+        if ($record instanceof UnifiedSubscription) {
+            return $record->gateway . '-' . $record->id;
+        }
 
-                if ($action->isHidden()) {
-                    continue;
-                }
-
-                if ($action->getUrl()) {
-                    continue;
-                }
-
-                return $action->getName();
-            }
-
-            return null;
-        });
+        return parent::getTableRecordKey($record);
     }
 
     public function getTabs(): array
@@ -93,32 +79,6 @@ final class ListSubscriptions extends ListRecords
         return $tabs;
     }
 
-    /**
-     * Override to use gateway-backed collection records instead of Eloquent.
-     *
-     * @return Collection<int, UnifiedSubscription>|Paginator|CursorPaginator
-     */
-    public function getTableRecords(): Collection | Paginator | CursorPaginator
-    {
-        return $this->getFilteredSubscriptions();
-    }
-
-    /**
-     * Get table record key.
-     */
-    public function getTableRecordKey(Model | array | UnifiedSubscription $record): string
-    {
-        if (is_array($record)) {
-            return ($record['gateway'] ?? 'unknown') . '-' . ($record['id'] ?? 'unknown');
-        }
-
-        if ($record instanceof UnifiedSubscription) {
-            return $record->gateway . '-' . $record->id;
-        }
-
-        return (string) $record->getKey();
-    }
-
     protected function getHeaderActions(): array
     {
         return [
@@ -129,10 +89,6 @@ final class ListSubscriptions extends ListRecords
     /**
      * Get all subscriptions across all gateways in the current owner scope.
      *
-     * Owner-wide: queries the gateway subscription models directly instead of
-     * fanning out per-billable gateway calls as the authenticated user, so
-     * admins see every billable's subscriptions in scope.
-     *
      * @return Collection<int, UnifiedSubscription>
      */
     protected function getAllSubscriptions(): Collection
@@ -141,52 +97,62 @@ final class ListSubscriptions extends ListRecords
             return $this->allSubscriptions;
         }
 
-        $subscriptions = collect();
-        $detector = app(GatewayDetector::class);
+        $user = auth()->user();
 
-        if ($detector->isAvailable('stripe') && class_exists(Subscription::class)) {
-            try {
-                $models = OwnerScopedQuery::apply(Subscription::query())
-                    ->with('items')
-                    ->limit(100)
-                    ->get();
-            } catch (Throwable) {
-                $models = collect();
-            }
+        if (! $user instanceof Model) {
+            $this->allSubscriptions = collect();
 
-            foreach ($models as $model) {
-                $subscriptions->push(UnifiedSubscription::fromStripe($model));
-            }
+            return $this->allSubscriptions;
         }
 
-        if ($detector->isAvailable('chip')) {
-            $subscriptionModel = CashierChip::$subscriptionModel;
-
-            try {
-                $models = OwnerScopedQuery::apply($subscriptionModel::query())
-                    ->with('items')
-                    ->limit(100)
-                    ->get();
-            } catch (Throwable) {
-                $models = collect();
-            }
-
-            foreach ($models as $model) {
-                $subscriptions->push(UnifiedSubscription::fromChip($model));
-            }
-        }
-
-        $this->allSubscriptions = $subscriptions->sortByDesc(fn (UnifiedSubscription $subscription): int => $subscription->createdAt->getTimestamp())->values();
+        $this->allSubscriptions = app(OwnerSubscriptionsQuery::class)->all(100, $user);
 
         return $this->allSubscriptions;
     }
 
     /**
+     * @param  array<string, mixed>  $filters
+     * @param  array{0: string|null, 1: string|null}  $sort
+     * @return array<int, UnifiedSubscriptionRecord>
+     */
+    protected function recordsForTable(array $filters, ?string $search, array $sort): array
+    {
+        $subscriptions = $this->getFilteredSubscriptions($filters);
+        $search = is_string($search) ? mb_trim(mb_strtolower($search)) : '';
+
+        if ($search !== '') {
+            $subscriptions = $subscriptions->filter(fn (UnifiedSubscription $subscription): bool => str_contains(
+                mb_strtolower(implode(' ', [
+                    $subscription->userId,
+                    $subscription->gateway,
+                    $subscription->type,
+                    $subscription->planId,
+                ])),
+                $search,
+            ));
+        }
+
+        [$sortColumn, $sortDirection] = [$sort[0] ?? null, $sort[1] ?? null];
+
+        if (is_string($sortColumn) && in_array($sortColumn, ['createdAt', 'userId', 'type', 'planId'], true)) {
+            $subscriptions = $sortDirection === 'desc'
+                ? $subscriptions->sortByDesc(fn (UnifiedSubscription $subscription): mixed => $subscription->{$sortColumn})
+                : $subscriptions->sortBy(fn (UnifiedSubscription $subscription): mixed => $subscription->{$sortColumn});
+        }
+
+        return $subscriptions
+            ->values()
+            ->map(fn (UnifiedSubscription $subscription): UnifiedSubscriptionRecord => UnifiedSubscriptionRecord::fromUnified($subscription))
+            ->all();
+    }
+
+    /**
      * Filter subscriptions based on active tab and filters.
      *
+     * @param  array<string, mixed>  $filters
      * @return Collection<int, UnifiedSubscription>
      */
-    protected function getFilteredSubscriptions(): Collection
+    protected function getFilteredSubscriptions(array $filters = []): Collection
     {
         $subscriptions = $this->getAllSubscriptions();
         $activeTab = $this->activeTab;
@@ -200,17 +166,17 @@ final class ListSubscriptions extends ListRecords
             $subscriptions = $subscriptions->filter(fn (UnifiedSubscription $sub) => $this->isAttentionRequired($this->getStatus($sub)));
         }
 
-        // Apply filters from filter form
-        $filterData = $this->tableFilters ?? [];
+        $gateway = $filters['gateway']['value'] ?? null;
 
-        if (isset($filterData['gateway']['value']) && $filterData['gateway']['value']) {
-            $gateway = $filterData['gateway']['value'];
+        if (is_string($gateway) && $gateway !== '') {
             $subscriptions = $subscriptions->filter(fn (UnifiedSubscription $subscription): bool => $subscription->gateway === $gateway);
         }
 
-        if (isset($filterData['status']['value']) && $filterData['status']['value']) {
+        $status = $filters['status']['value'] ?? null;
+
+        if (is_string($status) && $status !== '') {
             $subscriptions = $subscriptions->filter(
-                fn (UnifiedSubscription $sub) => $this->getStatus($sub)->value === $filterData['status']['value']
+                fn (UnifiedSubscription $sub) => $this->getStatus($sub)->value === $status
             );
         }
 

@@ -17,7 +17,7 @@ return [
     |--------------------------------------------------------------------------
     */
     'models' => [
-        'billable' => env('CASHIER_MODEL', 'App\\Models\\User'),
+        'billable' => env('CASHIER_MODEL'),
     ],
 
     'default' => env('CASHIER_GATEWAY', 'stripe'),
@@ -32,7 +32,6 @@ return [
     'gateways' => [
         'stripe' => [
             'driver' => 'stripe',
-            'secret' => env('STRIPE_SECRET'),
             'webhook_secret' => env('STRIPE_WEBHOOK_SECRET'),
             'currency' => $stripeCurrency,
             'currency_locale' => $stripeCurrencyLocale,

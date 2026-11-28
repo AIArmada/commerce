@@ -9,22 +9,35 @@ use AIArmada\CashierChip\Billing\Cashier as CashierChip;
 use AIArmada\CashierChip\Features\Subscriptions\Models\Subscription as ChipSubscription;
 use AIArmada\Chip\Features\Collect\Models\Purchase;
 use AIArmada\Commerce\Tests\FilamentCashier\Fixtures\ChipBillableUser;
+use AIArmada\FilamentCashier\FilamentCashierPlugin;
+use AIArmada\FilamentCashier\Resources\UnifiedInvoiceResource;
 use AIArmada\FilamentCashier\Resources\UnifiedInvoiceResource\Pages\ListInvoices;
+use AIArmada\FilamentCashier\Resources\UnifiedInvoiceResource\UnifiedInvoiceRecord;
+use Filament\Panel;
+use Filament\PanelRegistry;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
+use Livewire\Livewire;
 
-if (! function_exists('filamentCashier_setProtectedProperty')) {
-    function filamentCashier_setProtectedProperty(object $object, string $property, mixed $value): void
+if (! function_exists('listInvoicesRuntimePanel')) {
+    function listInvoicesRuntimePanel(): void
     {
-        $reflection = new ReflectionObject($object);
+        $panel = Panel::make()
+            ->id('cashier-invoice-list')
+            ->path('cashier-invoice-list');
 
-        while (! $reflection->hasProperty($property) && ($parent = $reflection->getParentClass())) {
-            $reflection = $parent;
-        }
+        $panel->plugin(FilamentCashierPlugin::make());
+        app(PanelRegistry::class)->register($panel);
 
-        $prop = $reflection->getProperty($property);
-        $prop->setValue($object, $value);
+        Route::name('filament.' . $panel->getId() . '.')
+            ->prefix($panel->getPath())
+            ->group(function () use ($panel): void {
+                UnifiedInvoiceResource::registerRoutes($panel);
+            });
+
+        filament()->setCurrentPanel($panel);
     }
 }
 
@@ -50,6 +63,8 @@ beforeEach(function (): void {
 });
 
 it('lists CHIP purchases as unified invoices and applies tabs and filters', function (): void {
+    listInvoicesRuntimePanel();
+
     config()->set('cashier.models.billable', ChipBillableUser::class);
 
     CashierChip::useSubscriptionModel(ChipSubscription::class);
@@ -174,7 +189,8 @@ it('lists CHIP purchases as unified invoices and applies tabs and filters', func
     ]);
     $purchaseB->save();
 
-    $page = app(ListInvoices::class);
+    $component = Livewire::test(ListInvoices::class)->assertOk();
+    $page = $component->instance();
 
     $tabs = $page->getTabs();
     expect($tabs)->toHaveKeys(['all', 'chip']);
@@ -183,38 +199,34 @@ it('lists CHIP purchases as unified invoices and applies tabs and filters', func
     expect($records)->toHaveCount(2);
     expect($page->getTableRecordKey($records->first()))->toContain('chip-');
 
-    filamentCashier_setProtectedProperty($page, 'activeTab', 'chip');
-    $chipOnly = $page->getTableRecords();
-    expect($chipOnly)->toHaveCount(2);
+    $component->set('activeTab', 'chip');
+    $component->instance()->flushCachedTableRecords();
+    expect($component->instance()->getTableRecords())->toHaveCount(2);
 
-    filamentCashier_setProtectedProperty($page, 'activeTab', 'all');
-    filamentCashier_setProtectedProperty($page, 'tableFilters', [
-        'status' => ['value' => 'paid'],
-    ]);
+    $component->set('activeTab', 'all');
+    $component->filterTable('status', 'paid');
 
-    $filtered = $page->getTableRecords();
+    $filtered = $component->instance()->getTableRecords();
     expect($filtered)->toHaveCount(1);
-    expect($filtered->first()->id)->toBe('chip_inv_2');
+    expect($filtered->first()['id'])->toBe('chip_inv_2');
 
-    filamentCashier_setProtectedProperty($page, 'tableFilters', [
-        'gateway' => ['value' => 'chip'],
-    ]);
+    $component->resetTableFilters();
+    $component->filterTable('gateway', 'chip');
 
-    $gatewayFiltered = $page->getTableRecords();
+    $gatewayFiltered = $component->instance()->getTableRecords();
     expect($gatewayFiltered)->toHaveCount(2);
     expect($gatewayFiltered->pluck('id')->all())->toContain('chip_inv_1', 'chip_inv_2');
 });
 
 it('returns no invoices when the configured billable model does not exist', function (): void {
+    listInvoicesRuntimePanel();
+
     config()->set('cashier.models.billable', 'App\\Models\\User');
 
-    $page = app(ListInvoices::class);
-    expect($page->getTableRecords())->toHaveCount(0);
+    expect(Livewire::test(ListInvoices::class)->instance()->getTableRecords())->toHaveCount(0);
 });
 
 it('returns a stable key for unified invoice DTO records', function (): void {
-    $page = app(ListInvoices::class);
-
     $invoice = new UnifiedInvoice(
         id: 'inv_123',
         gateway: 'stripe',
@@ -230,5 +242,7 @@ it('returns a stable key for unified invoice DTO records', function (): void {
         original: (object) ['id' => 'inv_123'],
     );
 
-    expect($page->getTableRecordKey($invoice))->toBe('stripe-inv_123');
+    $record = UnifiedInvoiceRecord::fromUnified($invoice);
+
+    expect($record->getKey())->toBe('stripe-inv_123');
 });
