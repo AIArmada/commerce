@@ -12,7 +12,6 @@ use AIArmada\Inventory\Data\AllocationStrategy;
 use AIArmada\Inventory\Database\Factories\InventoryLevelFactory;
 use AIArmada\Inventory\Enums\AlertStatus;
 use AIArmada\Inventory\Features\Reservations\Api\ActiveAllocationCount;
-use AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation;
 use AIArmada\Inventory\Features\Stock\Persistence\AtomicInventoryLevelPersistence;
 use AIArmada\Inventory\Features\Stock\Persistence\InventoryLevelStore;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
@@ -58,7 +57,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property-read int $min_quantity
  * @property-read InventoryLocation $location
  * @property-read Model $inventoryable
- * @property-read Collection<int, InventoryAllocation> $allocations
+ * @property-read Collection<int, \AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation> $allocations
  *
  * @method \Illuminate\Database\Eloquent\Relations\HasMany<\AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation, $this> allocations()
  */

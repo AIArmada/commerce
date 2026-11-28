@@ -12,9 +12,7 @@ use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Inventory\Database\Factories\InventoryCostLayerFactory;
 use AIArmada\Inventory\Enums\CostingMethod;
 use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Traceability\Api\BatchIdentity;
-use AIArmada\Inventory\Features\Traceability\Models\InventoryBatch;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -46,8 +44,8 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property-read int $units
  * @property-read int $value
  * @property-read Model $inventoryable
- * @property-read InventoryLocation|null $location
- * @property-read InventoryBatch|null $batch
+ * @property-read \AIArmada\Inventory\Features\Stock\Models\InventoryLocation|null $location
+ * @property-read \AIArmada\Inventory\Features\Traceability\Models\InventoryBatch|null $batch
  *
  * @method \Illuminate\Database\Eloquent\Relations\BelongsTo<\AIArmada\Inventory\Features\Stock\Models\InventoryLocation, $this> location()
  * @method \Illuminate\Database\Eloquent\Relations\BelongsTo<\AIArmada\Inventory\Features\Traceability\Models\InventoryBatch, $this> batch()
