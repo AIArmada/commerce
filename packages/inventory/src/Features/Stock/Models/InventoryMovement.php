@@ -10,7 +10,6 @@ use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Inventory\Database\Factories\InventoryMovementFactory;
 use AIArmada\Inventory\Enums\MovementType;
-use AIArmada\Inventory\Features\Traceability\Models\InventoryBatch;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -53,6 +52,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property-read InventoryLocation|null $toLocation
  * @property-read Model $inventoryable
  * @property-read User|null $user
+ * @method \Illuminate\Database\Eloquent\Relations\BelongsTo<\AIArmada\Inventory\Features\Traceability\Models\InventoryBatch, $this> batch()
  */
 final class InventoryMovement extends Model implements Auditable
 {
@@ -126,13 +126,6 @@ final class InventoryMovement extends Model implements Auditable
         return $this->belongsTo(InventoryLocation::class, 'to_location_id');
     }
 
-    /**
-     * @return BelongsTo<InventoryBatch, $this>
-     */
-    public function batch(): BelongsTo
-    {
-        return $this->belongsTo(InventoryBatch::class, 'batch_id');
-    }
 
     /**
      * Get the user who performed the movement.

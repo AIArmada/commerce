@@ -14,7 +14,6 @@ use AIArmada\Inventory\Features\Backorders\States\BackorderStatus;
 use AIArmada\Inventory\Features\Backorders\States\PartiallyFulfilled;
 use AIArmada\Inventory\Features\Backorders\States\Pending;
 use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -23,7 +22,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use OwenIt\Auditing\Contracts\Auditable;
 use Spatie\ModelStates\HasStates;
@@ -51,7 +49,8 @@ use Spatie\ModelStates\HasStates;
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  * @property-read Model $inventoryable
- * @property-read InventoryLocation|null $location
+ * @property-read \AIArmada\Inventory\Features\Stock\Models\InventoryLocation|null $location
+ * @method \Illuminate\Database\Eloquent\Relations\BelongsTo<\AIArmada\Inventory\Features\Stock\Models\InventoryLocation, $this> location()
  */
 final class InventoryBackorder extends Model implements Auditable
 {
@@ -155,13 +154,6 @@ final class InventoryBackorder extends Model implements Auditable
         return $this->morphTo();
     }
 
-    /**
-     * @return BelongsTo<InventoryLocation, $this>
-     */
-    public function location(): BelongsTo
-    {
-        return $this->belongsTo(InventoryLocation::class, 'location_id');
-    }
 
     /**
      * @return list<string>

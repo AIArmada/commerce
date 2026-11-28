@@ -55,6 +55,7 @@ final class InventoryServiceProvider extends PackageServiceProvider
     public function packageRegistered(): void
     {
         $this->registerFeatureModules();
+        $this->app->register(InventoryRelationsServiceProvider::class);
     }
 
     public function packageBooted(): void

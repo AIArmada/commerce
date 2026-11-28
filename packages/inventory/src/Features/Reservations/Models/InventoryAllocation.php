@@ -10,10 +10,7 @@ use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Inventory\Database\Factories\InventoryAllocationFactory;
 use AIArmada\Inventory\Features\Stock\Api\StockIdentity;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Traceability\Api\BatchIdentity;
-use AIArmada\Inventory\Features\Traceability\Models\InventoryBatch;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -41,10 +38,13 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property CarbonImmutable $expires_at
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
- * @property-read InventoryLocation $location
- * @property-read InventoryLevel $level
+ * @property-read \AIArmada\Inventory\Features\Stock\Models\InventoryLocation $location
+ * @property-read \AIArmada\Inventory\Features\Stock\Models\InventoryLevel $level
  * @property-read Model $inventoryable
  * @property-read InventoryReservation|null $reservationGroup
+ * @method \Illuminate\Database\Eloquent\Relations\BelongsTo<\AIArmada\Inventory\Features\Stock\Models\InventoryLevel, $this> level()
+ * @method \Illuminate\Database\Eloquent\Relations\BelongsTo<\AIArmada\Inventory\Features\Stock\Models\InventoryLocation, $this> location()
+ * @method \Illuminate\Database\Eloquent\Relations\BelongsTo<\AIArmada\Inventory\Features\Traceability\Models\InventoryBatch, $this> batch()
  */
 final class InventoryAllocation extends Model implements Auditable
 {
@@ -91,34 +91,6 @@ final class InventoryAllocation extends Model implements Auditable
     public function inventoryable(): MorphTo
     {
         return $this->morphTo();
-    }
-
-    /**
-     * Get the location for this allocation.
-     *
-     * @return BelongsTo<InventoryLocation, $this>
-     */
-    public function location(): BelongsTo
-    {
-        return $this->belongsTo(InventoryLocation::class, 'location_id');
-    }
-
-    /**
-     * Get the inventory level for this allocation.
-     *
-     * @return BelongsTo<InventoryLevel, $this>
-     */
-    public function level(): BelongsTo
-    {
-        return $this->belongsTo(InventoryLevel::class, 'level_id');
-    }
-
-    /**
-     * @return BelongsTo<InventoryBatch, $this>
-     */
-    public function batch(): BelongsTo
-    {
-        return $this->belongsTo(InventoryBatch::class, 'batch_id');
     }
 
     /**

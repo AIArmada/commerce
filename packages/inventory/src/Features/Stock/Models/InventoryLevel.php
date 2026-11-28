@@ -12,7 +12,6 @@ use AIArmada\Inventory\Data\AllocationStrategy;
 use AIArmada\Inventory\Database\Factories\InventoryLevelFactory;
 use AIArmada\Inventory\Enums\AlertStatus;
 use AIArmada\Inventory\Features\Reservations\Api\ActiveAllocationCount;
-use AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation;
 use AIArmada\Inventory\Features\Stock\Persistence\AtomicInventoryLevelPersistence;
 use AIArmada\Inventory\Features\Stock\Persistence\InventoryLevelStore;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
@@ -24,7 +23,6 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use InvalidArgumentException;
 use OwenIt\Auditing\Contracts\Auditable;
@@ -59,7 +57,8 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property-read int $min_quantity
  * @property-read InventoryLocation $location
  * @property-read Model $inventoryable
- * @property-read Collection<int, InventoryAllocation> $allocations
+ * @property-read Collection<int, \AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation> $allocations
+ * @method \Illuminate\Database\Eloquent\Relations\HasMany<\AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation, $this> allocations()
  */
 final class InventoryLevel extends AtomicInventoryLevelPersistence implements Auditable
 {
@@ -139,15 +138,6 @@ final class InventoryLevel extends AtomicInventoryLevelPersistence implements Au
         return $this->morphTo();
     }
 
-    /**
-     * Get allocations for this inventory level.
-     *
-     * @return HasMany<InventoryAllocation, $this>
-     */
-    public function allocations(): HasMany
-    {
-        return $this->hasMany(InventoryAllocation::class, 'level_id');
-    }
 
     /**
      * Get the available quantity (on_hand - reserved).

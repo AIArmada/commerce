@@ -8,7 +8,6 @@ use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Inventory\Enums\SerialEventType;
 use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -39,9 +38,11 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  * @property-read InventorySerial $serial
- * @property-read InventoryLocation|null $fromLocation
- * @property-read InventoryLocation|null $toLocation
+ * @property-read \AIArmada\Inventory\Features\Stock\Models\InventoryLocation|null $fromLocation
+ * @property-read \AIArmada\Inventory\Features\Stock\Models\InventoryLocation|null $toLocation
  * @property-read Model|null $relatedTo
+ * @method \Illuminate\Database\Eloquent\Relations\BelongsTo<\AIArmada\Inventory\Features\Stock\Models\InventoryLocation, $this> fromLocation()
+ * @method \Illuminate\Database\Eloquent\Relations\BelongsTo<\AIArmada\Inventory\Features\Stock\Models\InventoryLocation, $this> toLocation()
  */
 final class InventorySerialHistory extends Model
 {
@@ -89,26 +90,6 @@ final class InventorySerialHistory extends Model
     public function serial(): BelongsTo
     {
         return $this->belongsTo(InventorySerial::class, 'serial_id');
-    }
-
-    /**
-     * Get the from location.
-     *
-     * @return BelongsTo<InventoryLocation, $this>
-     */
-    public function fromLocation(): BelongsTo
-    {
-        return $this->belongsTo(InventoryLocation::class, 'from_location_id');
-    }
-
-    /**
-     * Get the to location.
-     *
-     * @return BelongsTo<InventoryLocation, $this>
-     */
-    public function toLocation(): BelongsTo
-    {
-        return $this->belongsTo(InventoryLocation::class, 'to_location_id');
     }
 
     /**

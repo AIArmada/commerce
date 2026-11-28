@@ -12,7 +12,6 @@ use AIArmada\Inventory\Database\Factories\InventoryReorderSuggestionFactory;
 use AIArmada\Inventory\Enums\ReorderSuggestionStatus;
 use AIArmada\Inventory\Enums\ReorderUrgency;
 use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -51,8 +50,9 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read Model $inventoryable
- * @property-read InventoryLocation|null $location
+ * @property-read \AIArmada\Inventory\Features\Stock\Models\InventoryLocation|null $location
  * @property-read InventorySupplierLeadtime|null $supplierLeadtime
+ * @method \Illuminate\Database\Eloquent\Relations\BelongsTo<\AIArmada\Inventory\Features\Stock\Models\InventoryLocation, $this> location()
  */
 final class InventoryReorderSuggestion extends Model implements Auditable
 {
@@ -189,13 +189,6 @@ final class InventoryReorderSuggestion extends Model implements Auditable
         return $this->morphTo();
     }
 
-    /**
-     * @return BelongsTo<InventoryLocation, $this>
-     */
-    public function location(): BelongsTo
-    {
-        return $this->belongsTo(InventoryLocation::class, 'location_id');
-    }
 
     /**
      * @return BelongsTo<InventorySupplierLeadtime, $this>
