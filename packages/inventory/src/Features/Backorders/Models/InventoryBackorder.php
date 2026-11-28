@@ -13,6 +13,7 @@ use AIArmada\Inventory\Enums\BackorderPriority;
 use AIArmada\Inventory\Features\Backorders\States\BackorderStatus;
 use AIArmada\Inventory\Features\Backorders\States\PartiallyFulfilled;
 use AIArmada\Inventory\Features\Backorders\States\Pending;
+use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
@@ -111,22 +112,20 @@ final class InventoryBackorder extends Model implements Auditable
             }
 
             if ($backorder->location_id !== null) {
-                $location = InventoryLocation::query()
-                    ->select(['id', 'owner_type', 'owner_id'])
-                    ->find($backorder->location_id);
+                $location = app(LocationVisibility::class)->scopedOwner($backorder->location_id);
 
-                if (! $location instanceof InventoryLocation) {
+                if ($location === null) {
                     throw new AuthorizationException('Invalid location for backorder in current owner context.');
                 }
 
-                if ($location->owner_type === null || $location->owner_id === null) {
+                if ($location['owner_type'] === null || $location['owner_id'] === null) {
                     $backorder->removeOwner();
 
                     return;
                 }
 
-                $backorder->owner_type = $location->owner_type;
-                $backorder->owner_id = $location->owner_id;
+                $backorder->owner_type = $location['owner_type'];
+                $backorder->owner_id = $location['owner_id'];
 
                 return;
             }

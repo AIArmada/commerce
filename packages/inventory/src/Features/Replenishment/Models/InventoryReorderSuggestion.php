@@ -11,6 +11,7 @@ use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Inventory\Database\Factories\InventoryReorderSuggestionFactory;
 use AIArmada\Inventory\Enums\ReorderSuggestionStatus;
 use AIArmada\Inventory\Enums\ReorderUrgency;
+use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
@@ -135,19 +136,17 @@ final class InventoryReorderSuggestion extends Model implements Auditable
             }
 
             if ($suggestion->location_id !== null) {
-                $location = InventoryLocation::query()
-                    ->select(['id', 'owner_type', 'owner_id'])
-                    ->find($suggestion->location_id);
+                $location = app(LocationVisibility::class)->scopedOwner($suggestion->location_id);
 
-                if (! $location instanceof InventoryLocation) {
+                if ($location === null) {
                     throw new AuthorizationException('Invalid location for reorder suggestion in current owner context.');
                 }
 
-                if ($location->owner_type === null || $location->owner_id === null) {
+                if ($location['owner_type'] === null || $location['owner_id'] === null) {
                     $suggestion->removeOwner();
                 } else {
-                    $suggestion->owner_type = $location->owner_type;
-                    $suggestion->owner_id = $location->owner_id;
+                    $suggestion->owner_type = $location['owner_type'];
+                    $suggestion->owner_id = $location['owner_id'];
                 }
             }
 

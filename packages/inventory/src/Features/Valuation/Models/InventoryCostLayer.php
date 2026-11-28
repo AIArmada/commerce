@@ -11,6 +11,7 @@ use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Inventory\Database\Factories\InventoryCostLayerFactory;
 use AIArmada\Inventory\Enums\CostingMethod;
+use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Traceability\Models\InventoryBatch;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
@@ -93,16 +94,14 @@ final class InventoryCostLayer extends Model implements Auditable
             $ownerResolvedFromRelation = false;
 
             if ($layer->location_id !== null) {
-                $location = InventoryOwnerScope::forMutation(InventoryLocation::query())
-                    ->whereKey($layer->location_id)
-                    ->first();
+                $location = app(LocationVisibility::class)->writableOwner($layer->location_id);
 
                 if ($location === null) {
                     throw new AuthorizationException('Invalid location for current owner context.');
                 }
 
-                $resolvedOwnerType = $location->owner_type;
-                $resolvedOwnerId = $location->owner_id;
+                $resolvedOwnerType = $location['owner_type'];
+                $resolvedOwnerId = $location['owner_id'];
                 $ownerResolvedFromRelation = true;
             }
 

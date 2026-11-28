@@ -12,6 +12,29 @@ use LogicException;
 
 final readonly class LocationVisibilityQuery implements LocationVisibility
 {
+    public function visibleOwner(string $locationId): ?array
+    {
+        $location = InventoryOwnerScope::applyToLocationQuery(InventoryLocation::query())
+            ->whereKey($locationId)->first(['owner_type', 'owner_id']);
+
+        return $location === null ? null : ['owner_type' => $location->owner_type, 'owner_id' => $location->owner_id];
+    }
+
+    public function writableOwner(string $locationId): ?array
+    {
+        $location = InventoryOwnerScope::forMutation(InventoryLocation::query())
+            ->whereKey($locationId)->first(['owner_type', 'owner_id']);
+
+        return $location === null ? null : ['owner_type' => $location->owner_type, 'owner_id' => $location->owner_id];
+    }
+
+    public function scopedOwner(string $locationId): ?array
+    {
+        $location = InventoryLocation::query()->find($locationId, ['owner_type', 'owner_id']);
+
+        return $location === null ? null : ['owner_type' => $location->owner_type, 'owner_id' => $location->owner_id];
+    }
+
     public function isVisible(string $locationId): bool
     {
         return InventoryOwnerScope::applyToLocationQuery(InventoryLocation::query())

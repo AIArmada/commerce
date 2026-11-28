@@ -12,6 +12,7 @@ use AIArmada\CommerceSupport\Traits\HasOwnerScopeKey;
 use AIArmada\Inventory\Database\Factories\InventoryBatchFactory;
 use AIArmada\Inventory\Enums\BatchStatus;
 use AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation;
+use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Stock\Models\InventoryMovement;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
@@ -356,21 +357,19 @@ final class InventoryBatch extends Model implements Auditable
                 return;
             }
 
-            $location = InventoryOwnerScope::forMutation(InventoryLocation::query())
-                ->whereKey($batch->location_id)
-                ->first();
+            $location = app(LocationVisibility::class)->writableOwner($batch->location_id);
 
             if ($location === null) {
                 throw new AuthorizationException('Invalid location for current owner context.');
             }
 
             if (($batch->owner_type !== null || $batch->owner_id !== null)
-                && ($batch->owner_type !== $location->owner_type || $batch->owner_id !== $location->owner_id)) {
+                && ($batch->owner_type !== $location['owner_type'] || $batch->owner_id !== $location['owner_id'])) {
                 throw new AuthorizationException('Owner mismatch between inventory batch and location.');
             }
 
-            $batch->owner_type = $location->owner_type;
-            $batch->owner_id = $location->owner_id;
+            $batch->owner_type = $location['owner_type'];
+            $batch->owner_id = $location['owner_id'];
         });
 
         self::deleting(function (InventoryBatch $batch): bool {

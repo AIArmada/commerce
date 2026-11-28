@@ -11,6 +11,7 @@ use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeKey;
 use AIArmada\Inventory\Database\Factories\InventorySerialFactory;
 use AIArmada\Inventory\Enums\SerialCondition;
+use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\States\Available;
 use AIArmada\Inventory\States\Reserved;
@@ -400,16 +401,14 @@ final class InventorySerial extends Model implements Auditable
             $ownerResolvedFromRelation = false;
 
             if ($serial->location_id !== null) {
-                $location = InventoryOwnerScope::forMutation(InventoryLocation::query())
-                    ->whereKey($serial->location_id)
-                    ->first();
+                $location = app(LocationVisibility::class)->writableOwner($serial->location_id);
 
                 if ($location === null) {
                     throw new AuthorizationException('Invalid location for current owner context.');
                 }
 
-                $resolvedOwnerType = $location->owner_type;
-                $resolvedOwnerId = $location->owner_id;
+                $resolvedOwnerType = $location['owner_type'];
+                $resolvedOwnerId = $location['owner_id'];
                 $ownerResolvedFromRelation = true;
             }
 

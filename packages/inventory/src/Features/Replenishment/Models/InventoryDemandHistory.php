@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Inventory\Database\Factories\InventoryDemandHistoryFactory;
 use AIArmada\Inventory\Enums\DemandPeriodType;
+use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
@@ -82,22 +83,20 @@ final class InventoryDemandHistory extends Model
             }
 
             if ($demandHistory->location_id !== null) {
-                $location = InventoryLocation::query()
-                    ->select(['id', 'owner_type', 'owner_id'])
-                    ->find($demandHistory->location_id);
+                $location = app(LocationVisibility::class)->scopedOwner($demandHistory->location_id);
 
-                if (! $location instanceof InventoryLocation) {
+                if ($location === null) {
                     throw new AuthorizationException('Invalid location for demand history in current owner context.');
                 }
 
-                if ($location->owner_type === null || $location->owner_id === null) {
+                if ($location['owner_type'] === null || $location['owner_id'] === null) {
                     $demandHistory->removeOwner();
 
                     return;
                 }
 
-                $demandHistory->owner_type = $location->owner_type;
-                $demandHistory->owner_id = $location->owner_id;
+                $demandHistory->owner_type = $location['owner_type'];
+                $demandHistory->owner_id = $location['owner_id'];
 
                 return;
             }

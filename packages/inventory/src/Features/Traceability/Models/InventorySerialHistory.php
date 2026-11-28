@@ -7,6 +7,7 @@ namespace AIArmada\Inventory\Features\Traceability\Models;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Inventory\Enums\SerialEventType;
+use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
@@ -164,29 +165,25 @@ final class InventorySerialHistory extends Model
             }
 
             if ($history->from_location_id !== null) {
-                $from = InventoryOwnerScope::applyToLocationQuery(InventoryLocation::query())
-                    ->whereKey($history->from_location_id)
-                    ->first();
+                $from = app(LocationVisibility::class)->visibleOwner($history->from_location_id);
 
                 if ($from === null) {
                     throw new AuthorizationException('Invalid from_location_id for current owner context.');
                 }
 
-                if ($serial->owner_type !== $from->owner_type || $serial->owner_id !== $from->owner_id) {
+                if ($serial->owner_type !== $from['owner_type'] || $serial->owner_id !== $from['owner_id']) {
                     throw new AuthorizationException('Serial owner does not match from location owner.');
                 }
             }
 
             if ($history->to_location_id !== null) {
-                $to = InventoryOwnerScope::applyToLocationQuery(InventoryLocation::query())
-                    ->whereKey($history->to_location_id)
-                    ->first();
+                $to = app(LocationVisibility::class)->visibleOwner($history->to_location_id);
 
                 if ($to === null) {
                     throw new AuthorizationException('Invalid to_location_id for current owner context.');
                 }
 
-                if ($serial->owner_type !== $to->owner_type || $serial->owner_id !== $to->owner_id) {
+                if ($serial->owner_type !== $to['owner_type'] || $serial->owner_id !== $to['owner_id']) {
                     throw new AuthorizationException('Serial owner does not match to location owner.');
                 }
             }
