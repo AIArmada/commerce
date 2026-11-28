@@ -52,6 +52,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property-read InventoryLocation|null $toLocation
  * @property-read Model $inventoryable
  * @property-read User|null $user
+ *
  * @method \Illuminate\Database\Eloquent\Relations\BelongsTo<\AIArmada\Inventory\Features\Traceability\Models\InventoryBatch, $this> batch()
  */
 final class InventoryMovement extends Model implements Auditable
@@ -125,7 +126,6 @@ final class InventoryMovement extends Model implements Auditable
     {
         return $this->belongsTo(InventoryLocation::class, 'to_location_id');
     }
-
 
     /**
      * Get the user who performed the movement.

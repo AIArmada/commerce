@@ -12,6 +12,7 @@ use AIArmada\CommerceSupport\Traits\HasOwnerScopeKey;
 use AIArmada\Inventory\Database\Factories\InventorySerialFactory;
 use AIArmada\Inventory\Enums\SerialCondition;
 use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
+use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Traceability\States\Available;
 use AIArmada\Inventory\Features\Traceability\States\Reserved;
 use AIArmada\Inventory\Features\Traceability\States\SerialStatus;
@@ -58,10 +59,11 @@ use Spatie\ModelStates\HasStates;
  * @property CarbonImmutable $updated_at
  * @property-read bool $is_warranty_active
  * @property-read int|null $days_until_warranty_expires
- * @property-read \AIArmada\Inventory\Features\Stock\Models\InventoryLocation|null $location
+ * @property-read InventoryLocation|null $location
  * @property-read InventoryBatch|null $batch
  * @property-read Model $inventoryable
  * @property-read Collection<int, InventorySerialHistory> $history
+ *
  * @method \Illuminate\Database\Eloquent\Relations\BelongsTo<\AIArmada\Inventory\Features\Stock\Models\InventoryLocation, $this> location()
  */
 final class InventorySerial extends Model implements Auditable
@@ -152,7 +154,6 @@ final class InventorySerial extends Model implements Auditable
     {
         return $this->morphTo();
     }
-
 
     /**
      * Get the batch.

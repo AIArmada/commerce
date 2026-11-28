@@ -12,6 +12,7 @@ use AIArmada\CommerceSupport\Traits\HasOwnerScopeKey;
 use AIArmada\Inventory\Contracts\LocationReferenceCheck;
 use AIArmada\Inventory\Database\Factories\InventoryLocationFactory;
 use AIArmada\Inventory\Enums\TemperatureZone;
+use AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation;
 use AIArmada\Inventory\Features\Stock\Models\Concerns\HasLocationHierarchy;
 use AIArmada\Inventory\Features\Stock\Persistence\LocationTreeService;
 use AIArmada\Inventory\Platform\ExtensionRegistry;
@@ -59,12 +60,13 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property-read Collection<int, InventoryLevel> $inventoryLevels
  * @property-read Collection<int, InventoryMovement> $movementsFrom
  * @property-read Collection<int, InventoryMovement> $movementsTo
- * @property-read Collection<int, \AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation> $allocations
+ * @property-read Collection<int, InventoryAllocation> $allocations
  * @property-read InventoryLocation|null $parent
  * @property-read Collection<int, InventoryLocation> $children
  * @property-read Collection<int, InventoryLocation> $descendants
  * @property-read Collection<int, InventoryLocation> $ancestors
  * @property-read string|null $owner_display_name
+ *
  * @method \Illuminate\Database\Eloquent\Relations\HasMany<\AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation, $this> allocations()
  */
 final class InventoryLocation extends Model implements Auditable
@@ -159,7 +161,6 @@ final class InventoryLocation extends Model implements Auditable
     {
         return $this->hasMany(InventoryMovement::class, 'to_location_id');
     }
-
 
     /**
      * Scope query to the specified owner.

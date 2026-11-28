@@ -10,8 +10,8 @@ use AIArmada\Inventory\Features\Reservations\Actions\AllocateCartInventory;
 use AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation;
 use AIArmada\Inventory\Features\Reservations\Persistence\InventoryAllocationService;
 use AIArmada\Inventory\Features\Reservations\Queries\CartReservationIdentity;
-use AIArmada\Inventory\Features\Stock\Api\CommittedStockMovement;
 use AIArmada\Inventory\Features\Reservations\Queries\CartStockValidationQuery;
+use AIArmada\Inventory\Features\Stock\Api\CommittedStockMovement;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 
@@ -227,6 +227,7 @@ final class CartManagerWithInventory implements CartManagerInterface
     public function validateInventory(?Cart $cart = null): array
     {
         $cart ??= $this->getCurrentCart();
+
         return (new CartStockValidationQuery($this->getAllocationService()))->validate($cart);
     }
 

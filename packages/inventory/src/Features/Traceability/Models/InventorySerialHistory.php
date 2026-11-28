@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Inventory\Enums\SerialEventType;
 use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
+use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -38,9 +39,10 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  * @property-read InventorySerial $serial
- * @property-read \AIArmada\Inventory\Features\Stock\Models\InventoryLocation|null $fromLocation
- * @property-read \AIArmada\Inventory\Features\Stock\Models\InventoryLocation|null $toLocation
+ * @property-read InventoryLocation|null $fromLocation
+ * @property-read InventoryLocation|null $toLocation
  * @property-read Model|null $relatedTo
+ *
  * @method \Illuminate\Database\Eloquent\Relations\BelongsTo<\AIArmada\Inventory\Features\Stock\Models\InventoryLocation, $this> fromLocation()
  * @method \Illuminate\Database\Eloquent\Relations\BelongsTo<\AIArmada\Inventory\Features\Stock\Models\InventoryLocation, $this> toLocation()
  */
