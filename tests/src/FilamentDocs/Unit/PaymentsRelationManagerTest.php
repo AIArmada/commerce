@@ -173,3 +173,30 @@ it('rejects cross-owner payment writes in the relation manager (H3)', function (
 
     expect(DocPayment::query()->where('doc_id', $doc->id)->count())->toBe(0);
 });
+
+it('validates raw minor-unit input on relation-manager creation and editing', function (): void {
+    $doc = Doc::factory()->create([
+        'status' => Sent::class,
+        'total_minor' => 100,
+        'currency' => 'MYR',
+    ]);
+
+    foreach (['25.5', 25.5, '1e1', (string) PHP_INT_MAX . '0'] as $amount) {
+        expect(fn () => PaymentsRelationManager::recordPaymentForDoc($doc, [
+            'amount_minor' => $amount,
+            'payment_method' => 'cash',
+        ]))->toThrow(ValidationException::class);
+    }
+
+    expect($doc->payments()->count())->toBe(0);
+
+    $payment = PaymentsRelationManager::recordPaymentForDoc($doc, [
+        'amount_minor' => '25',
+        'payment_method' => 'cash',
+    ]);
+
+    expect(fn () => PaymentsRelationManager::updatePaymentForDoc($doc, $payment, ['amount_minor' => '25.5']))
+        ->toThrow(ValidationException::class);
+
+    expect($payment->refresh()->amount_minor)->toBe(25);
+});

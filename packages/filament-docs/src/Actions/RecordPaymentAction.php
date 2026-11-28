@@ -14,6 +14,7 @@ use AIArmada\Docs\States\Sent;
 use AIArmada\FilamentDocs\Queries\DocumentPaymentTotals;
 use AIArmada\FilamentDocs\Support\DocPermissions;
 use AIArmada\FilamentDocs\Support\DocsOwnerScope;
+use AIArmada\FilamentDocs\Support\PaymentAmount;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DateTimePicker;
@@ -67,12 +68,11 @@ final class RecordPaymentAction
             TextInput::make('amount_minor')
                 ->label('Payment Amount (minor units)')
                 ->required()
-                ->numeric()
+                ->integer()
                 ->minValue(1)
                 ->step(1)
                 ->default($remainingMinor)
                 ->maxValue($remainingMinor)
-                ->dehydrateStateUsing(static fn (mixed $state): int => (int) $state)
                 ->helperText('Outstanding: ' . MoneyFormatter::formatMinor($remainingMinor, $record->currency)),
 
             Select::make('payment_method')
@@ -109,7 +109,7 @@ final class RecordPaymentAction
     {
         DocsOwnerScope::assertCanMutateRecord($record, 'Document not found.');
 
-        $amountMinor = (int) $data['amount_minor'];
+        $amountMinor = PaymentAmount::parse($data['amount_minor'] ?? null);
 
         try {
             app(DocumentPaymentRecorder::class)->record((string) $record->getKey(), [

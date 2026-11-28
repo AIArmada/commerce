@@ -12,6 +12,7 @@ use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\Features\Payments\Models\DocPayment;
 use AIArmada\FilamentDocs\Support\DocPermissions;
 use AIArmada\FilamentDocs\Support\DocsOwnerScope;
+use AIArmada\FilamentDocs\Support\PaymentAmount;
 use Carbon\CarbonImmutable;
 use Filament\Actions\CreateAction;
 use Filament\Actions\EditAction;
@@ -42,10 +43,9 @@ final class PaymentsRelationManager extends RelationManager
                 TextInput::make('amount_minor')
                     ->label('Amount (minor units)')
                     ->required()
-                    ->numeric()
+                    ->integer()
                     ->minValue(1)
-                    ->step(1)
-                    ->dehydrateStateUsing(static fn (mixed $state): int => (int) $state),
+                    ->step(1),
 
                 Select::make('payment_method')
                     ->options(config('docs.payment_methods', [
@@ -128,6 +128,8 @@ final class PaymentsRelationManager extends RelationManager
     {
         DocsOwnerScope::assertCanMutateRecord($doc, 'Document not found.');
 
+        $data['amount_minor'] = PaymentAmount::parse($data['amount_minor'] ?? null);
+
         try {
             $id = app(DocumentPaymentRecorder::class)->record((string) $doc->getKey(), array_merge($data, [
                 'currency' => $doc->currency,
@@ -153,6 +155,10 @@ final class PaymentsRelationManager extends RelationManager
             throw ValidationException::withMessages([
                 'doc_id' => __('Invalid payment record.'),
             ]);
+        }
+
+        if (array_key_exists('amount_minor', $data)) {
+            $data['amount_minor'] = PaymentAmount::parse($data['amount_minor']);
         }
 
         app(DocumentPaymentEditor::class)->edit((string) $doc->getKey(), (string) $payment->getKey(), $data);
