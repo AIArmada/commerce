@@ -236,10 +236,10 @@ final readonly class ManageDocumentRecords implements DocumentRecords
                         'total_minor' => $source->total_minor,
                     ]);
                     $this->assertValidStoredTotals($docData);
-                } elseif (isset($data['items'])) {
-                    if (! is_array($data['items'])) {
-                        throw new InvalidArgumentException('Document field `items` must be an array.');
-                    }
+                } elseif (isset($data['items']) && ! is_array($data['items'])) {
+                    throw new InvalidArgumentException('Document field `items` must be an array.');
+                } elseif (! empty($data['items'])) {
+                    $this->assertValidStoredTotals($docData);
 
                     $discountAmountMinor = $data['discount_amount_minor'] ?? 0;
 
@@ -252,6 +252,10 @@ final readonly class ManageDocumentRecords implements DocumentRecords
                         $discountAmountMinor,
                         $docData['currency']
                     );
+                    foreach ($totals as $field => $computed) {
+                        $this->assertMatchesComputed($field, $docData[$field] ?? null, $computed);
+                    }
+
                     $docData = array_merge($docData, $totals);
                 } else {
                     $this->assertValidStoredTotals($docData);

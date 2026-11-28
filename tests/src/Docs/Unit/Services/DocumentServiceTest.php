@@ -267,3 +267,40 @@ test('typed draft creation cannot inject lifecycle timestamps', function (): voi
         ->and($doc->refunded_at)->toBeNull()
         ->and($doc->overdue_at)->toBeNull();
 });
+
+test('typed creation preserves itemless header amounts when an empty item list is supplied', function (): void {
+    $doc = $this->service->createFromType(DocType::Invoice, [
+        'items' => [],
+        'subtotal_minor' => 1000,
+        'tax_amount_minor' => 60,
+        'discount_amount_minor' => 100,
+        'total_minor' => 960,
+    ]);
+
+    expect($doc->fresh()->subtotal_minor)->toBe(1000)
+        ->and($doc->tax_amount_minor)->toBe(60)
+        ->and($doc->discount_amount_minor)->toBe(100)
+        ->and($doc->total_minor)->toBe(960);
+});
+
+test('typed creation rejects conflicting or invalid supplied line totals', function (): void {
+    $data = [
+        'items' => [['quantity' => 2, 'unit_price_minor' => 100, 'tax_amount_minor' => 10]],
+    ];
+
+    foreach (['subtotal_minor' => 100, 'tax_amount_minor' => 0, 'total_minor' => 1] as $field => $amount) {
+        expect(fn () => $this->service->createFromType(DocType::Invoice, array_merge($data, [$field => $amount])))
+            ->toThrow(InvalidArgumentException::class, 'does not match');
+    }
+
+    expect(fn () => $this->service->createFromType(DocType::Invoice, array_merge($data, ['total_minor' => '210'])))
+        ->toThrow(InvalidArgumentException::class, 'non-negative integer');
+
+    $doc = $this->service->createFromType(DocType::Invoice, array_merge($data, [
+        'subtotal_minor' => 200,
+        'tax_amount_minor' => 10,
+        'total_minor' => 210,
+    ]));
+
+    expect($doc->total_minor)->toBe(210);
+});
