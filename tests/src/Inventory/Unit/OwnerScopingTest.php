@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
+use AIArmada\Inventory\Enums\CostingMethod;
 use AIArmada\Inventory\Exceptions\InsufficientInventoryException;
 use AIArmada\Inventory\Features\Reservations\Persistence\InventoryAllocationService;
 use AIArmada\Inventory\Features\Stock\Api\StockBalances;
@@ -16,6 +17,9 @@ use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Stock\Models\InventoryMovement;
 use AIArmada\Inventory\Features\Stock\Services\InventoryService;
+use AIArmada\Inventory\Features\Valuation\Api\InventoryValues;
+use AIArmada\Inventory\Features\Valuation\Models\InventoryCostLayer;
+use AIArmada\Inventory\Features\Valuation\Persistence\ValuationService;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
@@ -286,7 +290,7 @@ it('treats a null resolved owner as global-only (never owner_type-only corrupt r
     expect(fn () => $service->getTotalAvailable($inventoryable))
         ->toThrow(NoCurrentOwnerException::class);
 
-    OwnerContext::withOwner(null, function () use ($service, $inventoryable, $globalLocation): void {
+    OwnerContext::withOwner(null, function () use ($service, $inventoryable, $globalLocation, $corruptLocation): void {
         expect($service->getTotalAvailable($inventoryable))->toBe(11);
         expect($service->getAvailability($inventoryable))->toMatchArray([
             $globalLocation->id => 11,
@@ -300,6 +304,31 @@ it('treats a null resolved owner as global-only (never owner_type-only corrupt r
             expect($rows)->toHaveCount(1)
                 ->and($rows[0]['location_id'])->toBe($globalLocation->id)
                 ->and($rows[0]['quantity'])->toBe(11);
+        }
+
+        foreach ([CostingMethod::Fifo, CostingMethod::WeightedAverage] as $method) {
+            $layer = InventoryCostLayer::factory()->create([
+                'inventoryable_type' => $inventoryable->getMorphClass(),
+                'inventoryable_id' => $inventoryable->getKey(),
+                'location_id' => $globalLocation->id,
+                'costing_method' => $method,
+                'quantity' => 11,
+                'remaining_quantity' => 11,
+                'unit_cost_minor' => 100,
+                'total_cost_minor' => 1100,
+            ]);
+
+            DB::table($layer->getTable())->insert(array_replace($layer->getAttributes(), [
+                'id' => (string) Str::uuid(),
+                'location_id' => $corruptLocation->id,
+            ]));
+
+            $valuation = app(ValuationService::class);
+
+            expect(app(InventoryValues::class)->total($method->value, 'MYR'))->toBe(1100)
+                ->and($valuation->getTotalValuation($method)['total_value'])->toBe(1100)
+                ->and($valuation->calculateValuation($inventoryable, $method)['value'])->toBe(1100)
+                ->and($valuation->createSnapshot($method)->total_value_minor)->toBe(1100);
         }
     });
 });

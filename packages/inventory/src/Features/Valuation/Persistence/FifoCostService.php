@@ -88,7 +88,7 @@ final class FifoCostService
 
         return DB::transaction(function () use ($model, $quantity, $locationId): array {
             $query = InventoryOwnerScope::forMutation(
-                InventoryCostLayer::query()
+                InventoryCostLayer::query()->withVisibleLocation(exactOwner: true)
                     ->forModel($model)
                     ->withRemainingQuantity()
                     ->usingMethod(CostingMethod::Fifo)
@@ -156,7 +156,7 @@ final class FifoCostService
     public function calculateValuation(Model $model, ?string $locationId = null): array
     {
         $query = InventoryOwnerScope::applyToLocationQuery(
-            InventoryCostLayer::query()
+            InventoryCostLayer::query()->withVisibleLocation()
                 ->forModel($model)
                 ->withRemainingQuantity()
                 ->usingMethod(CostingMethod::Fifo)
@@ -202,7 +202,7 @@ final class FifoCostService
     public function estimateCogs(Model $model, int $quantity, ?string $locationId = null): int
     {
         $query = InventoryOwnerScope::applyToLocationQuery(
-            InventoryCostLayer::query()
+            InventoryCostLayer::query()->withVisibleLocation()
                 ->forModel($model)
                 ->withRemainingQuantity()
                 ->usingMethod(CostingMethod::Fifo)
@@ -256,7 +256,7 @@ final class FifoCostService
     public function getActiveLayers(Model $model, ?string $locationId = null): Collection
     {
         $query = InventoryOwnerScope::applyToLocationQuery(
-            InventoryCostLayer::query()
+            InventoryCostLayer::query()->withVisibleLocation()
                 ->forModel($model)
                 ->withRemainingQuantity()
                 ->usingMethod(CostingMethod::Fifo)
@@ -293,7 +293,7 @@ final class FifoCostService
     public function getOldestLayer(Model $model, ?string $locationId = null): ?InventoryCostLayer
     {
         $query = InventoryOwnerScope::applyToLocationQuery(
-            InventoryCostLayer::query()
+            InventoryCostLayer::query()->withVisibleLocation()
                 ->forModel($model)
                 ->withRemainingQuantity()
                 ->usingMethod(CostingMethod::Fifo)
@@ -330,7 +330,7 @@ final class FifoCostService
     public function hasAvailableQuantity(Model $model, int $quantity, ?string $locationId = null): bool
     {
         $query = InventoryOwnerScope::applyToLocationQuery(
-            InventoryCostLayer::query()
+            InventoryCostLayer::query()->withVisibleLocation()
                 ->forModel($model)
                 ->withRemainingQuantity()
                 ->usingMethod(CostingMethod::Fifo)

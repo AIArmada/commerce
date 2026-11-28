@@ -114,7 +114,7 @@ final class WeightedAverageCostService
             $unitCost = $valuation['average_cost'];
 
             $query = InventoryOwnerScope::forMutation(
-                InventoryCostLayer::query()
+                InventoryCostLayer::query()->withVisibleLocation(exactOwner: true)
                     ->forModel($model)
                     ->withRemainingQuantity()
                     ->usingMethod(CostingMethod::WeightedAverage)
@@ -177,7 +177,7 @@ final class WeightedAverageCostService
     {
         $scope = $forMutation ? InventoryOwnerScope::forMutation(...) : InventoryOwnerScope::applyToLocationQuery(...);
         $query = $scope(
-            InventoryCostLayer::query()
+            InventoryCostLayer::query()->withVisibleLocation(exactOwner: $forMutation)
                 ->forModel($model)
                 ->withRemainingQuantity()
                 ->usingMethod(CostingMethod::WeightedAverage)
@@ -250,7 +250,7 @@ final class WeightedAverageCostService
     public function hasAvailableQuantity(Model $model, int $quantity, ?string $locationId = null): bool
     {
         $query = InventoryOwnerScope::applyToLocationQuery(
-            InventoryCostLayer::query()
+            InventoryCostLayer::query()->withVisibleLocation()
                 ->forModel($model)
                 ->withRemainingQuantity()
                 ->usingMethod(CostingMethod::WeightedAverage)
@@ -286,7 +286,7 @@ final class WeightedAverageCostService
     private function updateExistingLayers(Model $model, int $newAverageCost, ?string $locationId = null): void
     {
         $query = InventoryOwnerScope::forMutation(
-            InventoryCostLayer::query()
+            InventoryCostLayer::query()->withVisibleLocation(exactOwner: true)
                 ->forModel($model)
                 ->withRemainingQuantity()
                 ->usingMethod(CostingMethod::WeightedAverage)

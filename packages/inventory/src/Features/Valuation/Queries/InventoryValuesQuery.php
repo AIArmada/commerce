@@ -180,7 +180,7 @@ final readonly class InventoryValuesQuery implements InventoryValues
         }
 
         $query = InventoryOwnerScope::applyToLocationQuery(
-            InventoryCostLayer::query()->withRemainingQuantity()->usingMethod($method)
+            InventoryCostLayer::query()->withVisibleLocation()->withRemainingQuantity()->usingMethod($method)
         )->where('currency', $currency);
 
         if (InventoryOwnerScope::isEnabled() && ! InventoryOwnerScope::includeGlobal() && ! InventoryOwnerScope::isCurrentContextGlobalOnly()) {

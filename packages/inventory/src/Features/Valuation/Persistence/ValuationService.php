@@ -299,7 +299,7 @@ final class ValuationService
                 ? InventoryOwnerScope::forMutation(InventoryCostLayer::query())
                 : InventoryOwnerScope::applyToLocationQuery(InventoryCostLayer::query());
 
-            $query->withRemainingQuantity()->usingMethod($method)->where('currency', $currency);
+            $query->withVisibleLocation(exactOwner: $exactOwner)->withRemainingQuantity()->usingMethod($method)->where('currency', $currency);
 
             if ($locationId !== null) {
                 $query->where('location_id', $locationId);

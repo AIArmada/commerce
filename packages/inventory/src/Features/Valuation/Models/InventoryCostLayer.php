@@ -186,6 +186,24 @@ final class InventoryCostLayer extends Model implements Auditable
         return $this->morphTo();
     }
 
+    /**
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeWithVisibleLocation(Builder $query, bool $exactOwner = false): Builder
+    {
+        if (! InventoryOwnerScope::isEnabled()) {
+            return $query;
+        }
+
+        return $query->where(function (Builder $layers) use ($exactOwner): void {
+            $layers->whereNull('location_id')
+                ->orWhereHas('location', fn (Builder $location): Builder => $exactOwner
+                    ? InventoryOwnerScope::forMutation($location)
+                    : InventoryOwnerScope::applyToLocationQuery($location));
+        });
+    }
+
     public function scopeWithRemainingQuantity(Builder $query): Builder
     {
         return $query->where('remaining_quantity', '>', 0);
