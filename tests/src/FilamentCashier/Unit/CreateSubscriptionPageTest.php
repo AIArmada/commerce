@@ -151,7 +151,7 @@ it('builds customer options, plans, payment methods, and can create a subscripti
         'quantity' => 3,
         'has_trial' => true,
         'trial_days' => 7,
-        'payment_method' => 'chip_pm_1',
+        'payment_method' => ' chip_pm_1 ',
     ]]);
 
     expect($created)->toBeInstanceOf(ChipBillableUser::class);

@@ -54,9 +54,15 @@ final class CreateCustomerSubscription
         $paymentMethod = $data['payment_method'] ?? null;
 
         if ($paymentMethod !== null && $paymentMethod !== '') {
-            if (! is_string($paymentMethod) || app(CustomerPaymentMethodsQuery::class)->find($billable, $gateway, $paymentMethod, $actor) === null) {
+            $ownedMethod = is_string($paymentMethod)
+                ? app(CustomerPaymentMethodsQuery::class)->find($billable, $gateway, $paymentMethod, $actor)
+                : null;
+
+            if ($ownedMethod === null) {
                 throw new AuthorizationException('Selected payment method is not accessible.');
             }
+
+            $paymentMethod = $ownedMethod->id();
         }
 
         $builder = Cashier::gateway($gateway)
