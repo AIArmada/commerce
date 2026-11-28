@@ -18,7 +18,7 @@ use AIArmada\Events\Features\Registrations\Api\RegistrationSummary;
 use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\LifecyclePolicy;
 use AIArmada\Events\Platform\ModelResolver;
-use AIArmada\Ticketing\Models\Pass;
+use AIArmada\Ticketing\Features\Passes\Models\Pass;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use DateTimeInterface;
@@ -93,12 +93,23 @@ final class DefaultEventCheckInService implements EventCheckInService
             throw new InvalidArgumentException('The selected pass is not valid for check-in.');
         }
 
-        $session = $this->resolveSession($eventId, $data['event_session_id'] ?? null);
+        $passScope = $this->passScopeIds($pass);
+        $passSessionId = $passScope['sessionId'];
+        $passOccurrenceId = $passScope['occurrenceId'];
+
+        $session = $this->resolveSession(
+            $eventId,
+            $data['event_session_id'] ?? $passSessionId ?? $registration?->sessionId ?? $participant?->sessionId,
+        );
+
+        if ($passSessionId !== null && (string) $session?->getKey() !== (string) $passSessionId) {
+            throw new InvalidArgumentException('The selected pass does not belong to the selected event session.');
+        }
 
         $occurrenceId = $data['event_occurrence_id']
             ?? $session?->getAttribute('event_occurrence_id')
             ?? $registration?->occurrenceId
-            ?? $pass?->occurrence_id
+            ?? $passOccurrenceId
             ?? $participant?->occurrenceId
             ?? null;
 
@@ -113,7 +124,7 @@ final class DefaultEventCheckInService implements EventCheckInService
             throw new InvalidArgumentException('The selected registration does not belong to the selected event occurrence.');
         }
 
-        if ($pass !== null && $pass->occurrence_id !== null && (string) $pass->occurrence_id !== $occurrenceId) {
+        if ($passOccurrenceId !== null && (string) $passOccurrenceId !== $occurrenceId) {
             throw new InvalidArgumentException('The selected pass does not belong to the selected event occurrence.');
         }
 
@@ -133,12 +144,26 @@ final class DefaultEventCheckInService implements EventCheckInService
             $registration,
             $session,
         ): array {
-            $this->lockCheckInIdentity(
+            $sessionId = $session !== null ? (string) $session->getKey() : null;
+
+            [$lockedPass, $lockedParticipant, $lockedRegistration] = $this->lockCheckInIdentity(
                 $pass,
                 $participant,
                 $registration,
+                $eventId,
+                $occurrenceId,
+                $sessionId,
                 $data['attendee_type'] ?? null,
                 $data['attendee_id'] ?? null,
+            );
+
+            $this->revalidateLockedScope(
+                $lockedPass,
+                $lockedParticipant,
+                $lockedRegistration,
+                $eventId,
+                $occurrenceId,
+                $sessionId,
             );
 
             $existing = $this->findActiveAttendance(
@@ -371,36 +396,163 @@ final class DefaultEventCheckInService implements EventCheckInService
         }
     }
 
+    /**
+     * @return array{0: ?Pass, 1: ?Model, 2: ?Model}
+     */
     private function lockCheckInIdentity(
         ?Pass $pass,
         ?EventRegistrationParticipantData $participant,
         ?RegistrationSummary $registration,
+        string $eventId,
+        string $occurrenceId,
+        ?string $sessionId,
         mixed $attendeeType = null,
         mixed $attendeeId = null,
-    ): void {
-        if ($pass !== null) {
-            Pass::query()->whereKey($pass->getKey())->lockForUpdate()->firstOrFail();
+    ): array {
+        $lockedPass = null;
+        $lockedParticipant = null;
+        $lockedRegistration = null;
 
-            return;
+        if ($pass !== null) {
+            $lockedPass = Pass::query()
+                ->with(['ticketable', 'registration'])
+                ->whereKey($pass->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (! $lockedPass->isValid()) {
+                throw new InvalidArgumentException('The selected pass is no longer valid for check-in.');
+            }
+
+            if (! $this->passBelongsToEvent($lockedPass, $eventId)) {
+                throw new InvalidArgumentException('The selected pass does not belong to the selected event.');
+            }
+
+            $passScope = $this->passScopeIds($lockedPass);
+
+            if ($passScope['occurrenceId'] !== null && (string) $passScope['occurrenceId'] !== $occurrenceId) {
+                throw new InvalidArgumentException('The selected pass no longer belongs to the selected event occurrence.');
+            }
+
+            if ($passScope['sessionId'] !== null && (string) $passScope['sessionId'] !== $sessionId) {
+                throw new InvalidArgumentException('The selected pass no longer belongs to the selected event session.');
+            }
         }
 
         if ($participant !== null) {
             $participantClass = ModelResolver::registrationParticipantClass();
-            $participantClass::query()->whereKey($participant->id)->lockForUpdate()->firstOrFail();
-
-            return;
+            $lockedParticipant = $participantClass::query()->whereKey($participant->id)->lockForUpdate()->firstOrFail();
         }
 
         if ($registration !== null) {
             $registrationClass = ModelResolver::registrationClass();
-            $registrationClass::query()->whereKey($registration->id)->lockForUpdate()->firstOrFail();
-
-            return;
+            $lockedRegistration = $registrationClass::query()->whereKey($registration->id)->lockForUpdate()->firstOrFail();
         }
 
         if (is_string($attendeeType) && $attendeeType !== '' && $attendeeId !== null) {
             $attendeeClass = $this->resolveModelClass($attendeeType, 'attendee_type');
             $attendeeClass::query()->whereKey($attendeeId)->lockForUpdate()->firstOrFail();
+        }
+
+        return [$lockedPass, $lockedParticipant, $lockedRegistration];
+    }
+
+    private function revalidateLockedScope(
+        ?Pass $lockedPass,
+        ?Model $lockedParticipant,
+        ?Model $lockedRegistration,
+        string $eventId,
+        string $occurrenceId,
+        ?string $sessionId,
+    ): void {
+        if ($lockedPass instanceof Pass) {
+            $passScope = $this->passScopeIds($lockedPass);
+
+            if ($passScope['occurrenceId'] !== null && (string) $passScope['occurrenceId'] !== $occurrenceId) {
+                throw new InvalidArgumentException('The selected pass no longer belongs to the selected event occurrence.');
+            }
+
+            if ($passScope['sessionId'] !== null && (string) $passScope['sessionId'] !== $sessionId) {
+                throw new InvalidArgumentException('The selected pass no longer belongs to the selected event session.');
+            }
+        }
+
+        $this->assertLockedScope($lockedParticipant, 'event_occurrence_id', $occurrenceId, 'The selected participant no longer belongs to the selected event occurrence.');
+        $this->assertLockedScope($lockedParticipant, 'event_session_id', $sessionId, 'The selected participant no longer belongs to the selected event session.');
+        $this->assertLockedScope($lockedRegistration, 'event_occurrence_id', $occurrenceId, 'The selected registration no longer belongs to the selected event occurrence.');
+        $this->assertLockedScope($lockedRegistration, 'event_session_id', $sessionId, 'The selected registration no longer belongs to the selected event session.');
+
+        $sessionClass = ModelResolver::sessionClass();
+        $occurrenceClass = ModelResolver::occurrenceClass();
+
+        if ($sessionId !== null) {
+            $session = $sessionClass::query()
+                ->whereKey($sessionId)
+                ->where('event_id', $eventId)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $session instanceof Model) {
+                throw new InvalidArgumentException('The selected session does not belong to the selected event.');
+            }
+
+            $this->assertLockedScope($session, 'event_occurrence_id', $occurrenceId, 'The selected session no longer belongs to the selected event occurrence.');
+        }
+
+        $occurrence = $occurrenceClass::query()
+            ->whereKey($occurrenceId)
+            ->where('event_id', $eventId)
+            ->lockForUpdate()
+            ->first();
+
+        if (! $occurrence instanceof Model) {
+            throw new InvalidArgumentException('The selected occurrence does not belong to the selected event.');
+        }
+
+        if (! $this->lifecycle->canCheckIn($this->statusValue($occurrence))) {
+            throw new InvalidArgumentException('The selected occurrence is not accepting check-ins.');
+        }
+    }
+
+    /**
+     * @return array{sessionId: ?string, occurrenceId: ?string}
+     */
+    private function passScopeIds(?Pass $pass): array
+    {
+        if (! $pass instanceof Pass) {
+            return ['sessionId' => null, 'occurrenceId' => null];
+        }
+
+        $sessionClass = ModelResolver::sessionClass();
+        $occurrenceClass = ModelResolver::occurrenceClass();
+        $sessionId = $pass->session_id;
+        $occurrenceId = $pass->occurrence_id;
+        $ticketable = $pass->ticketable;
+
+        if ($sessionId === null && $ticketable instanceof $sessionClass) {
+            $sessionId = (string) $ticketable->getKey();
+        }
+
+        if ($occurrenceId === null && $ticketable instanceof $occurrenceClass) {
+            $occurrenceId = (string) $ticketable->getKey();
+        }
+
+        return [
+            'sessionId' => $sessionId !== null ? (string) $sessionId : null,
+            'occurrenceId' => $occurrenceId !== null ? (string) $occurrenceId : null,
+        ];
+    }
+
+    private function assertLockedScope(?Model $model, string $column, ?string $expectedId, string $message): void
+    {
+        if (! $model instanceof Model) {
+            return;
+        }
+
+        $actualId = $model->getAttribute($column);
+
+        if ($actualId !== null && (string) $actualId !== (string) $expectedId) {
+            throw new InvalidArgumentException($message);
         }
     }
 
