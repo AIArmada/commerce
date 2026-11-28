@@ -31,5 +31,6 @@ return new class extends Migration
         });
 
         ProductIdentityIndexes::owner($tableName, 'code');
+        ProductIdentityIndexes::defaultAttributeSet($tableName);
     }
 };

@@ -6,6 +6,7 @@ use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Tests\Fixtures\TestOwner;
+use AIArmada\Products\Actions\SaveAttributeSet;
 use AIArmada\Products\Actions\SetDefaultAttributeSet;
 use AIArmada\Products\Models\AttributeSet;
 use Illuminate\Database\Schema\Blueprint;
@@ -142,4 +143,32 @@ it('preserves the existing default when the replacement update is cancelled', fu
 
     expect($default->fresh()->is_default)->toBeTrue()
         ->and($candidate->fresh()->is_default)->toBeFalse();
+});
+
+it('selects exactly one default through attribute set creation and editing', function (): void {
+    config(['products.features.owner.enabled' => false]);
+
+    $save = app(SaveAttributeSet::class);
+    $first = $save->create(['name' => 'First', 'code' => 'first', 'is_default' => true]);
+    $second = $save->create(['name' => 'Second', 'code' => 'second', 'is_default' => true]);
+
+    expect($first->fresh()->is_default)->toBeFalse()
+        ->and($second->is_default)->toBeTrue()
+        ->and(AttributeSet::query()->default()->count())->toBe(1);
+
+    $updated = $save->update($first, ['name' => 'Updated first', 'is_default' => true]);
+
+    expect($updated->is_default)->toBeTrue()
+        ->and($updated->name)->toBe('Updated first')
+        ->and($second->fresh()->is_default)->toBeFalse()
+        ->and(AttributeSet::query()->default()->count())->toBe(1);
+});
+
+it('rejects duplicate defaults at the database boundary', function (): void {
+    config(['products.features.owner.enabled' => false]);
+
+    AttributeSet::query()->create(['name' => 'First', 'code' => 'first', 'is_default' => true]);
+
+    expect(fn () => AttributeSet::query()->create(['name' => 'Second', 'code' => 'second', 'is_default' => true]))
+        ->toThrow(\Illuminate\Database\UniqueConstraintViolationException::class);
 });

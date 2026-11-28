@@ -33,6 +33,18 @@ final class ProductIdentityIndexes
         );
     }
 
+    public static function defaultAttributeSet(string $tableName): void
+    {
+        $driver = self::driver();
+        $default = self::wrap('is_default') . ' = TRUE';
+        $type = self::wrap('owner_type');
+        $id = self::wrap('owner_id');
+        $prefix = self::name($tableName, 'default');
+
+        self::partial($tableName, $prefix . '_owner_unique', ['owner_type', 'owner_id'], "{$default} AND {$type} IS NOT NULL AND {$id} IS NOT NULL", $driver);
+        self::partial($tableName, $prefix . '_global_unique', ['is_default'], "{$default} AND {$type} IS NULL AND {$id} IS NULL", $driver);
+    }
+
     public static function categories(string $tableName): void
     {
         $driver = self::driver();

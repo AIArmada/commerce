@@ -12,6 +12,8 @@ use RuntimeException;
 
 final readonly class SaveAttributeSet
 {
+    public function __construct(private SetDefaultAttributeSet $setDefault) {}
+
     /** @param array<string, mixed> $attributes */
     public function create(array $attributes): AttributeSet
     {
@@ -25,14 +27,22 @@ final readonly class SaveAttributeSet
                 $data['owner_id'] = $owner?->getKey();
             }
 
+            $makeDefault = (bool) ($data['is_default'] ?? false);
+            $data['is_default'] = false;
+
             $created = AttributeSet::query()->create($data);
 
             if (! $created->exists) {
                 throw new RuntimeException('Catalog record creation was cancelled.');
             }
 
+            if ($makeDefault) {
+                $this->setDefault->execute($created);
+                $created->refresh();
+            }
+
             return $created;
-        });
+        }, 3);
     }
 
     /** @param array<string, mixed> $attributes */
@@ -47,8 +57,14 @@ final readonly class SaveAttributeSet
                 $query->forOwner($owner, false);
             }
 
-            $locked = $query->whereKey($record->getKey())->lockForUpdate()->firstOrFail();
             $data = Arr::except($attributes, ['id', 'owner_type', 'owner_id', 'setAttributes', 'groups']);
+
+            if ((bool) ($data['is_default'] ?? false)) {
+                $this->setDefault->execute($record);
+                unset($data['is_default']);
+            }
+
+            $locked = $query->whereKey($record->getKey())->lockForUpdate()->firstOrFail();
             if (! $locked->update($data)) {
                 throw new RuntimeException('Catalog record update was cancelled.');
             }
