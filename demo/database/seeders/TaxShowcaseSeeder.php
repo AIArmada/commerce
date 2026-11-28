@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
-use AIArmada\Tax\Enums\ExemptionStatus;
 use AIArmada\Tax\Models\TaxClass;
 use AIArmada\Tax\Models\TaxExemption;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
+use AIArmada\Tax\States\TaxExemptionState\ApprovedState;
+use AIArmada\Tax\States\TaxExemptionState\PendingState;
+use AIArmada\Tax\States\TaxExemptionState\RejectedState;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 
@@ -363,15 +365,14 @@ final class TaxShowcaseSeeder extends Seeder
             // Approved exemption - Government organization
             TaxExemption::create([
                 'exemptable_id' => $user->id,
-                'exemptable_type' => User::class,
+                'exemptable_type' => $user->getMorphClass(),
                 'tax_zone_id' => $malaysiaZone->id,
                 'reason' => 'Government Educational Institution',
                 'certificate_number' => 'GOV-EDU-2024-001234',
                 'document_path' => null,
-                'status' => ExemptionStatus::Approved,
+                'status' => ApprovedState::class,
                 'rejection_reason' => null,
                 'verified_at' => now()->subDays(30),
-                'verified_by' => null,
                 'starts_at' => now()->subDays(30),
                 'expires_at' => now()->addYear(),
             ]);
@@ -379,15 +380,14 @@ final class TaxShowcaseSeeder extends Seeder
             // Pending exemption - Business
             TaxExemption::create([
                 'exemptable_id' => $user->id,
-                'exemptable_type' => User::class,
+                'exemptable_type' => $user->getMorphClass(),
                 'tax_zone_id' => null, // All zones
                 'reason' => 'Registered Non-Profit Organization',
                 'certificate_number' => 'NPO-2024-005678',
                 'document_path' => null,
-                'status' => ExemptionStatus::Pending,
+                'status' => PendingState::class,
                 'rejection_reason' => null,
                 'verified_at' => null,
-                'verified_by' => null,
                 'starts_at' => now(),
                 'expires_at' => now()->addYears(2),
             ]);
@@ -395,15 +395,14 @@ final class TaxShowcaseSeeder extends Seeder
             // Rejected exemption
             TaxExemption::create([
                 'exemptable_id' => $user->id,
-                'exemptable_type' => User::class,
+                'exemptable_type' => $user->getMorphClass(),
                 'tax_zone_id' => $singaporeZone->id,
                 'reason' => 'Diplomatic Mission',
                 'certificate_number' => 'DIP-2024-INVALID',
                 'document_path' => null,
-                'status' => ExemptionStatus::Rejected,
+                'status' => RejectedState::class,
                 'rejection_reason' => 'Certificate number could not be verified with issuing authority. Please provide a valid diplomatic ID.',
                 'verified_at' => now()->subDays(7),
-                'verified_by' => null,
                 'starts_at' => now(),
                 'expires_at' => now()->addYear(),
             ]);
@@ -411,15 +410,14 @@ final class TaxShowcaseSeeder extends Seeder
             // Expired exemption (Approved but past expiry)
             TaxExemption::create([
                 'exemptable_id' => $user->id,
-                'exemptable_type' => User::class,
+                'exemptable_type' => $user->getMorphClass(),
                 'tax_zone_id' => $malaysiaZone->id,
                 'reason' => 'Pioneer Status (Expired)',
                 'certificate_number' => 'PIONEER-2022-001',
                 'document_path' => null,
-                'status' => ExemptionStatus::Approved,
+                'status' => ApprovedState::class,
                 'rejection_reason' => null,
                 'verified_at' => now()->subYears(2),
-                'verified_by' => null,
                 'starts_at' => now()->subYears(2),
                 'expires_at' => now()->subMonths(6), // Already expired
             ]);
