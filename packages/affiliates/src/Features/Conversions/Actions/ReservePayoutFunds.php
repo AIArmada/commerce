@@ -43,7 +43,7 @@ final readonly class ReservePayoutFunds implements PayoutReservation
                 ->whereIn('id', $ids)
                 ->whereRaw('UPPER(commission_currency) = ?', [$currency])
                 ->where('status', ApprovedConversion::value())
-                ->where('commission_minor', '>', 0);
+                ->where(static fn ($query) => $query->where('commission_minor', '>', 0)->orWhere(static fn ($adjustments) => $adjustments->where('conversion_type', 'adjustment')->where('commission_minor', '<', 0)));
 
             $linked = (clone $query)->whereNull('affiliate_payout_id')->update(['affiliate_payout_id' => $payoutId]);
 
