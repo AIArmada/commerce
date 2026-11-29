@@ -75,6 +75,18 @@ final class RecordingNetworkLedgerFake implements NetworkLedger
         return null;
     }
 
+    public function adjustPosting(
+        string $sourceRef,
+        string $externalReference,
+        string $adjustmentReference,
+        int $deltaRevenueMinor,
+        int $deltaCommissionMinor,
+        string $reason,
+        string $eventType = 'purchase',
+    ): ?NetworkPostedConversion {
+        return null;
+    }
+
     public function rowsForLink(string $linkId): array
     {
         return [];
