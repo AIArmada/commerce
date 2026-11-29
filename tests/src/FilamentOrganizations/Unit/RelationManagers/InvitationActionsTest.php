@@ -127,3 +127,23 @@ it('refuses cross-subject revocation through the abstract invitation manager', f
 
     expect($foreign->fresh()->status)->toBe(InvitationStatus::Pending);
 });
+
+it('rejects an unregistered invitation channel', function (): void {
+    [$org, $owner, $manager] = invitationOrganization();
+
+    expect(fn () => invitationAction('invite', $manager)->call([
+        'data' => ['channel' => 'not-registered', 'recipient' => 'recipient@example.com', 'role' => MemberRole::Viewer->value],
+    ]))->toThrow(HttpException::class)
+        ->and($org->invitations()->exists())->toBeFalse();
+});
+
+it('renders expired pending invitations as expired', function (): void {
+    [$org, $owner, $manager] = invitationOrganization();
+    $invitation = app(InviteMemberAction::class)->handle($org, 'expired@example.com', MemberRole::Viewer, $owner, now()->addMinute());
+
+    $this->travel(2)->minutes();
+
+    expect($invitation->status)->toBe(InvitationStatus::Pending)
+        ->and(InvitationsRelationManager::effectiveStatus($invitation))->toBe(InvitationStatus::Expired);
+    expect(fn () => invitationAction('revoke', $manager)->record($invitation)->call())->toThrow(HttpException::class);
+});
