@@ -96,7 +96,7 @@ final class PerformanceOverviewWidget extends StatsOverviewWidget
         $thisMonthRows = $baseConversionQuery()
             ->toBase()
             ->where('occurred_at', '>=', $startOfMonth)
-            ->selectRaw('commission_currency as currency, COUNT(*) as conversions')
+            ->selectRaw('commission_currency as currency, COUNT(CASE WHEN parent_conversion_id IS NULL THEN 1 END) as conversions')
             ->selectRaw('COALESCE(SUM(COALESCE(NULLIF(value_minor, 0), 0)), 0) as revenue')
             ->selectRaw('COALESCE(SUM(commission_minor), 0) as commission')
             ->groupBy('commission_currency')
@@ -105,7 +105,7 @@ final class PerformanceOverviewWidget extends StatsOverviewWidget
         $lastMonthRows = $baseConversionQuery()
             ->toBase()
             ->whereBetween('occurred_at', [$lastMonthStart, $lastMonthEnd])
-            ->selectRaw('commission_currency as currency, COUNT(*) as conversions')
+            ->selectRaw('commission_currency as currency, COUNT(CASE WHEN parent_conversion_id IS NULL THEN 1 END) as conversions')
             ->selectRaw('COALESCE(SUM(COALESCE(NULLIF(value_minor, 0), 0)), 0) as revenue')
             ->groupBy('commission_currency')
             ->get();

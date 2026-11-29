@@ -403,6 +403,34 @@ describe('PerformanceBonusQueries', function (): void {
             expect($entry['avg_order_value'])->toBe(13000.0);
         });
 
+        test('leaderboard counts roots and calculates net average order value with adjustments', function (): void {
+            $attributes = [
+                'commission_currency' => 'USD',
+                'affiliate_id' => $this->affiliate->id,
+                'affiliate_code' => $this->affiliate->code,
+                'status' => ApprovedConversion::class,
+                'occurred_at' => CarbonImmutable::now(),
+            ];
+            $root = AffiliateConversion::create($attributes + [
+                'conversion_type' => 'external',
+                'value_minor' => 10000,
+                'commission_minor' => 1000,
+            ]);
+            AffiliateConversion::create($attributes + [
+                'conversion_type' => 'adjustment',
+                'parent_conversion_id' => $root->getKey(),
+                'value_minor' => -4000,
+                'commission_minor' => -400,
+            ]);
+
+            $entry = $this->service->getLeaderboard()[0];
+
+            expect($entry['total_conversions'])->toBe(1)
+                ->and($entry['total_revenue'])->toBe(6000)
+                ->and($entry['total_commissions'])->toBe(600)
+                ->and($entry['avg_order_value'])->toBe(6000.0);
+        });
+
         test('filters by date range', function (): void {
             // Conversion in range
             AffiliateConversion::create([

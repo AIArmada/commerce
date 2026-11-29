@@ -249,7 +249,7 @@ final readonly class ReadConversionReporting implements ConversionReportingReade
 
     private function moneyExpression(): string
     {
-        return 'commission_currency AS currency, COUNT(*) AS conversions, COALESCE(SUM(value_minor), 0) AS revenue_minor, COALESCE(SUM(commission_minor), 0) AS commission_minor';
+        return 'commission_currency AS currency, COUNT(CASE WHEN parent_conversion_id IS NULL THEN 1 END) AS conversions, COALESCE(SUM(value_minor), 0) AS revenue_minor, COALESCE(SUM(commission_minor), 0) AS commission_minor';
     }
 
     /**
