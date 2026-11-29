@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Checkout\Actions\HandleCheckoutPaymentCallback;
 use AIArmada\Checkout\Contracts\CheckoutServiceInterface;
 use AIArmada\Checkout\Data\CheckoutResult;
 use AIArmada\Checkout\EntryPoints\Http\Controllers\PaymentCallbackController;
@@ -130,5 +131,30 @@ it('rate-limits callback attempts per session before token processing', function
 
     expect($firstResponse->getTargetUrl())->toContain('/checkout/failed')
         ->and($secondResponse->getTargetUrl())->toContain('/checkout/failed')
+        ->and($session->fresh()->status)->toBeInstanceOf(AwaitingPayment::class);
+});
+
+it('rejects a replaced browser callback token under the session lock', function (): void {
+    $checkoutService = mock(CheckoutServiceInterface::class);
+    $checkoutService->shouldReceive('handlePaymentCallback')->never();
+    app()->instance(CheckoutServiceInterface::class, $checkoutService);
+
+    $session = CheckoutSession::forceCreate([
+        'cart_id' => 'replaced-browser-token',
+        'status' => AwaitingPayment::class,
+        'selected_payment_gateway' => 'chip',
+        'payment_data' => [
+            'callback_token' => 'replacement-token',
+            'callback_token_created_at' => CarbonImmutable::now()->toIso8601String(),
+        ],
+    ]);
+
+    $outcome = app(HandleCheckoutPaymentCallback::class)->handle(
+        sessionId: (string) $session->getKey(),
+        callbackType: 'failure',
+        callbackToken: 'superseded-token',
+    );
+
+    expect($outcome->sessionNotFound)->toBeTrue()
         ->and($session->fresh()->status)->toBeInstanceOf(AwaitingPayment::class);
 });

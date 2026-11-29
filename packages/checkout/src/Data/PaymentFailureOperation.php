@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\Checkout\Data;
 
 use AIArmada\Checkout\Enums\PaymentStatus;
-use Spatie\LaravelData\Data;
 
 /**
  * Durable permission for one failing execution to compensate and fail the
@@ -15,7 +14,7 @@ use Spatie\LaravelData\Data;
  * notification write. A replacement claim clears the token, so the stale
  * operation can observe the replacement but can never write over it.
  */
-final class PaymentFailureOperation extends Data
+final readonly class PaymentFailureOperation
 {
     public function __construct(
         public string $token,

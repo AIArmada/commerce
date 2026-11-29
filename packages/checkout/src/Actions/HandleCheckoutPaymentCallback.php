@@ -9,6 +9,7 @@ use AIArmada\Checkout\Data\CheckoutCallbackResult;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Services\PaymentAttemptManager;
 use AIArmada\Checkout\Support\CheckoutCallbackStatePolicy;
+use AIArmada\Checkout\Support\CheckoutCallbackTokenPolicy;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -29,14 +30,19 @@ final readonly class HandleCheckoutPaymentCallback
         string $callbackType,
         array $payload = [],
         ?array $expectedGateways = null,
+        ?string $callbackToken = null,
     ): CheckoutCallbackResult {
-        return DB::transaction(function () use ($sessionId, $callbackType, $payload, $expectedGateways): CheckoutCallbackResult {
+        return DB::transaction(function () use ($sessionId, $callbackType, $payload, $expectedGateways, $callbackToken): CheckoutCallbackResult {
             $session = CheckoutSession::withoutOwnerScope()
                 ->whereKey($sessionId)
                 ->lockForUpdate()
                 ->first();
 
             if ($session === null) {
+                return CheckoutCallbackResult::notFound();
+            }
+
+            if ($callbackToken !== null && ! app(CheckoutCallbackTokenPolicy::class)->isValid($session, $callbackToken)) {
                 return CheckoutCallbackResult::notFound();
             }
 

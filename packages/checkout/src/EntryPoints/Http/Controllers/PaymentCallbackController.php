@@ -8,8 +8,7 @@ use AIArmada\Checkout\Actions\BuildCheckoutSessionViewData;
 use AIArmada\Checkout\Actions\HandleCheckoutPaymentCallback;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Services\PaymentAttemptManager;
-use AIArmada\Checkout\States\Completed;
-use Carbon\CarbonImmutable;
+use AIArmada\Checkout\Support\CheckoutCallbackTokenPolicy;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,7 +16,6 @@ use Illuminate\Routing\Controller;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
-use Throwable;
 
 final class PaymentCallbackController extends Controller
 {
@@ -38,6 +36,7 @@ final class PaymentCallbackController extends Controller
             sessionId: $callback['id'],
             callbackType: 'success',
             expectedGateways: $callback['gateway'] !== null ? [$callback['gateway']] : null,
+            callbackToken: $callback['token'],
         );
 
         $session = $outcome->session;
@@ -69,6 +68,7 @@ final class PaymentCallbackController extends Controller
             sessionId: $callback['id'],
             callbackType: 'failure',
             expectedGateways: $callback['gateway'] !== null ? [$callback['gateway']] : null,
+            callbackToken: $callback['token'],
         );
 
         $session = $outcome->session;
@@ -96,6 +96,7 @@ final class PaymentCallbackController extends Controller
             sessionId: $callback['id'],
             callbackType: 'cancel',
             expectedGateways: $callback['gateway'] !== null ? [$callback['gateway']] : null,
+            callbackToken: $callback['token'],
         );
 
         $session = $outcome->session;
@@ -112,7 +113,7 @@ final class PaymentCallbackController extends Controller
     }
 
     /**
-     * @return array{id: string, gateway: string|null}|null
+     * @return array{id: string, gateway: string|null, token: string}|null
      */
     private function resolveCallback(Request $request): ?array
     {
@@ -150,7 +151,11 @@ final class PaymentCallbackController extends Controller
         // Only failed token validations consume the budget. Counting every
         // hit up front lets anyone holding a session id burn the budget and
         // block legitimate gateway callbacks.
-        if (! $this->callbackTokenValid($request, $session)) {
+        $token = $request->query('checkout_callback_token')
+            ?? $request->query('callback_token')
+            ?? $request->query('token');
+
+        if (! is_string($token) || ! app(CheckoutCallbackTokenPolicy::class)->isValid($session, $token)) {
             RateLimiter::hit($rateLimitKey, $decaySeconds);
 
             return null;
@@ -158,46 +163,9 @@ final class PaymentCallbackController extends Controller
 
         return [
             'id' => $sessionId,
+            'token' => $token,
             'gateway' => $route['matched'] ? $route['gateway'] : null,
         ];
-    }
-
-    private function callbackTokenValid(Request $request, CheckoutSession $session): bool
-    {
-        $providedToken = $request->query('checkout_callback_token')
-            ?? $request->query('callback_token')
-            ?? $request->query('token');
-
-        if (! is_string($providedToken)) {
-            return false;
-        }
-
-        $paymentData = $session->payment_data ?? [];
-        $expectedToken = $paymentData['callback_token'] ?? null;
-        $createdAt = $paymentData['callback_token_created_at'] ?? null;
-        $consumedAt = $paymentData['callback_token_consumed_at'] ?? null;
-
-        if (! is_string($expectedToken)
-            || $expectedToken === ''
-            || ! is_string($createdAt)
-            || $createdAt === ''
-            || (is_string($consumedAt) && ! ($session->status instanceof Completed))
-        ) {
-            return false;
-        }
-
-        try {
-            $expiresAt = CarbonImmutable::parse($createdAt)
-                ->addSeconds((int) config('checkout.payment.callback_token_ttl', 0));
-        } catch (Throwable) {
-            return false;
-        }
-
-        if ($expiresAt->isPast()) {
-            return false;
-        }
-
-        return hash_equals($expectedToken, $providedToken);
     }
 
     /**
