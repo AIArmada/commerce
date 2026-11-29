@@ -2,13 +2,16 @@
 
 declare(strict_types=1);
 
+use AIArmada\Chip\Features\WebhookDelivery\Actions\CleanWebhooks;
 use AIArmada\Chip\Features\WebhookDelivery\Actions\WebhookRetryManager;
 use AIArmada\Chip\Features\WebhookDelivery\EntryPoints\Commands\CleanWebhooksCommand;
 use AIArmada\Chip\Features\WebhookDelivery\EntryPoints\Commands\RetryWebhooksCommand;
 use AIArmada\Chip\Features\WebhookDelivery\Models\Webhook;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Spatie\WebhookClient\Models\WebhookCall;
 
 describe('CleanWebhooksCommand', function (): void {
     it('rejects nonpositive retention periods and unknown statuses', function (): void {
@@ -307,7 +310,7 @@ it('prunes old duplicate deliveries only for the requested owner', function (): 
 
     $rows = [];
     foreach ([$owner, $other] as $tenant) {
-        $rows[] = \Spatie\WebhookClient\Models\WebhookCall::query()->forceCreate([
+        $rows[] = WebhookCall::query()->forceCreate([
             'name' => Webhook::WEBHOOK_NAME,
             'url' => 'https://example.test/webhook',
             'payload' => [],
@@ -319,8 +322,8 @@ it('prunes old duplicate deliveries only for the requested owner', function (): 
         ]);
     }
 
-    $cleaner = app(\AIArmada\Chip\Features\WebhookDelivery\Actions\CleanWebhooks::class);
-    $cutoff = \Carbon\CarbonImmutable::now()->subDays(30);
+    $cleaner = app(CleanWebhooks::class);
+    $cutoff = CarbonImmutable::now()->subDays(30);
 
     expect(OwnerContext::withOwner($owner, fn () => $cleaner->handle($cutoff, 'processed', $owner)))->toBe(1)
         ->and($rows[0]->fresh())->toBeNull()

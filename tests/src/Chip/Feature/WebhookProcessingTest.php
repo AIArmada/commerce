@@ -518,6 +518,10 @@ describe('ProcessChipWebhook', function (): void {
 
         (new ProcessChipWebhook($firstWebhookCall))->handle();
 
+        expect($firstWebhookCall->fresh()?->status)->toBe('processed')
+            ->and((bool) $firstWebhookCall->fresh()?->getAttribute('verified'))->toBeTrue()
+            ->and((bool) $firstWebhookCall->fresh()?->getAttribute('processed'))->toBeTrue();
+
         $secondWebhookCall = WebhookCall::create([
             'name' => Webhook::WEBHOOK_NAME,
             'url' => 'https://example.test/chip/webhooks',

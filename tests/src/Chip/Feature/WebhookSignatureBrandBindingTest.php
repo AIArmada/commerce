@@ -7,6 +7,7 @@ use AIArmada\Chip\Exceptions\WebhookVerificationException;
 use AIArmada\Chip\Features\WebhookDelivery\Api\PublicKeyCache;
 use AIArmada\Chip\Services\WebhookService;
 use AIArmada\Chip\Webhooks\ChipSpatieSignatureValidator;
+use AIArmada\Chip\Webhooks\VerifiedChipWebhookSignature;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -198,4 +199,30 @@ it('scopes dynamic public key cache keys to the owner and credential context', f
 
     expect($cache->keys)->toHaveCount(2)
         ->and($cache->keys[0])->not->toBe($cache->keys[1]);
+});
+
+it('binds the verified signature proof to its configuration and configured header', function (): void {
+    $key = chipWebhookKeyPair();
+    config()->set('chip.owner.enabled', false);
+    config()->set('chip.webhooks.verify_signature', true);
+    config()->set('chip.webhooks.collect.webhook_keys', ['webhook-a' => $key['public']]);
+    $config = clone app(WebhookConfigRepository::class)->getConfig('chip.webhook');
+    $config->signatureHeaderName = 'X-Custom-Signature';
+    $request = chipWebhookRequest('{"id":"proof","event_type":"purchase.paid"}', $key['private']);
+    $request->headers->set('X-Custom-Signature', $request->headers->get('X-Signature'));
+    $request->headers->remove('X-Signature');
+    $proof = VerifiedChipWebhookSignature::verify($request, $config);
+
+    expect($proof)->not->toBeNull()
+        ->and($proof->isValid($request, $config))->toBeTrue();
+
+    $other = clone $config;
+    $other->name = 'another.webhook';
+    expect($proof->isValid($request, $other))->toBeFalse();
+    $other = clone $config;
+    $other->signatureHeaderName = 'X-Other-Signature';
+    expect($proof->isValid($request, $other))->toBeFalse();
+
+    $request->headers->set('X-Custom-Signature', 'tampered');
+    expect($proof->isValid($request, $config))->toBeFalse();
 });

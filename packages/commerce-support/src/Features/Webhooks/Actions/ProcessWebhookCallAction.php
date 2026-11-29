@@ -141,6 +141,12 @@ final class ProcessWebhookCallAction
     public static function finishClaim(WebhookCall $call, array $attributes): bool
     {
         $token = $call->getAttribute('claim_token');
+
+        if (! is_string($token) || $token === '') {
+            return false;
+        }
+
+        $call = clone $call;
         $call->forceFill(array_merge($attributes, ['claim_token' => null]));
 
         return WebhookCall::query()

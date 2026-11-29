@@ -7,6 +7,7 @@ use AIArmada\Chip\EntryPoints\Http\Middleware\VerifyWebhookSignature;
 use AIArmada\Chip\EntryPoints\Listeners\StoreWebhookData;
 use AIArmada\Chip\Events\WebhookReceived;
 use AIArmada\Chip\Features\Collect\Models\Purchase;
+use AIArmada\Chip\Features\WebhookDelivery\EntryPoints\Jobs\ProcessChipWebhook;
 use AIArmada\Chip\Features\WebhookDelivery\Models\Webhook;
 use AIArmada\Chip\Testing\WebhookFactory;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
@@ -15,6 +16,7 @@ use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
+use Spatie\WebhookClient\Models\WebhookCall;
 
 beforeEach(function (): void {
     config()->set('chip.webhooks.verify_signature', false);
@@ -203,4 +205,33 @@ it('stores matching webhook payloads separately for different owners', function 
     expect($webhooks)->toHaveCount(2)
         ->and($webhooks->pluck('owner_id')->sort()->values()->all())
         ->toBe(collect([(string) $ownerOne->getKey(), (string) $ownerTwo->getKey()])->sort()->values()->all());
+});
+
+it('persists a mismatched queued CHIP owner as an unattributed failure', function (): void {
+    config()->set('chip.owner.enabled', true);
+    $owner = User::query()->create(['name' => 'Trusted Owner', 'email' => 'trusted-webhook-owner@example.com', 'password' => 'secret']);
+    config()->set('chip.owner.webhook_brand_id_map', [
+        'trusted-brand' => ['owner_type' => $owner->getMorphClass(), 'owner_id' => (string) $owner->getKey()],
+    ]);
+
+    $call = WebhookCall::query()->create([
+        'name' => Webhook::WEBHOOK_NAME,
+        'url' => 'https://example.test/webhook',
+        'payload' => [
+            'event_type' => 'purchase.paid',
+            'id' => 'owner-mismatch',
+            'brand_id' => 'trusted-brand',
+            '__owner_type' => $owner->getMorphClass(),
+            '__owner_id' => 'forged-owner',
+        ],
+    ]);
+
+    expect(fn () => (new ProcessChipWebhook($call))->handle())->toThrow(RuntimeException::class, 'Owner metadata does not match');
+    $failed = $call->fresh();
+
+    expect($failed?->status)->toBe('failed')
+        ->and($failed?->getAttribute('owner_type'))->toBeNull()
+        ->and($failed?->getAttribute('owner_id'))->toBeNull()
+        ->and($failed?->exception['message'])->toBe('Owner metadata does not match the trusted brand owner.')
+        ->and($failed?->getAttribute('last_error'))->toBe('Owner metadata does not match the trusted brand owner.');
 });

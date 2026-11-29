@@ -37,6 +37,10 @@ class WebhookRetryManager
 
     public function shouldRetry(Webhook $webhook): bool
     {
+        if ($webhook->event_type === null || $webhook->processed_at !== null) {
+            return false;
+        }
+
         if ($webhook->status === 'processing' && $this->isStaleProcessingClaim($webhook)) {
             return $webhook->retry_count < count($this->backoffSchedule);
         }
