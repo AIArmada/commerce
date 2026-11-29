@@ -253,3 +253,53 @@ it('memoizes rates without an explicit calculation timestamp and refreshes after
         DB::disableQueryLog();
     }
 });
+
+it('calculates the new country standard rates in transaction minor units', function (string $country, string $currency, int $rate): void {
+    app(InstallCountryTaxAction::class)->execute($country);
+    $zone = TaxZone::query()->where('code', $country)->firstOrFail();
+    $calculator = app(TaxCalculator::class);
+    $context = ['currency' => $currency];
+    $inclusive = $calculator->calculateTax(10000 + $rate, 'standard', $zone->id, $context);
+    $exclusive = $calculator->calculateTax(10000, 'standard', $zone->id, $context + ['prices_include_tax' => false]);
+
+    expect($inclusive->taxAmount)->toBe($rate)
+        ->and($inclusive->includedInPrice)->toBeTrue()
+        ->and($inclusive->currency)->toBe($currency)
+        ->and($exclusive->taxAmount)->toBe($rate)
+        ->and($exclusive->includedInPrice)->toBeFalse();
+})->with([
+    ['KR', 'KRW', 1000],
+    ['TW', 'TWD', 500],
+    ['KH', 'KHR', 1000],
+    ['LA', 'LAK', 1000],
+    ['AE', 'AED', 500],
+    ['SA', 'SAR', 1500],
+    ['BH', 'BHD', 1000],
+    ['OM', 'OMR', 500],
+    ['CH', 'CHF', 810],
+    ['NO', 'NOK', 2500],
+    ['ZA', 'ZAR', 1500],
+]);
+
+it('calculates the correct tax at each food relief transition', function (string $country, string $class, string $start, string $end, int $ordinary, int $relief): void {
+    app(InstallCountryTaxAction::class)->execute($country);
+    $zone = TaxZone::query()->where('code', $country)->firstOrFail();
+    $calculator = app(TaxCalculator::class);
+    $startsAt = new DateTimeImmutable($start);
+    $endsAt = new DateTimeImmutable($end);
+    $context = ['prices_include_tax' => false];
+
+    foreach ([
+        [$startsAt->modify('-1 second'), $ordinary],
+        [$startsAt, $relief],
+        [$endsAt->modify('-1 second'), $relief],
+        [$endsAt, $ordinary],
+    ] as [$instant, $expected]) {
+        expect($calculator->calculateTax(10000, $class, $zone->id, $context + [
+            'calculated_at' => $instant,
+        ])->taxAmount)->toBe($expected);
+    }
+})->with([
+    ['SE', 'food', '2026-03-31T22:00:00Z', '2027-12-31T23:00:00Z', 1200, 600],
+    ['LV', 'essential-food', '2026-06-30T21:00:00Z', '2027-06-30T21:00:00Z', 2100, 1200],
+]);
