@@ -333,7 +333,7 @@ public function compensate(CheckoutSession $session): StepResult
 
     $reference = data_get($session->pricing_data ?? [], 'inventory_reservation.reference');
     if (is_string($reference) && $reference !== '') {
-        app(\AIArmada\Checkout\Integrations\InventoryAdapter::class)->release($reference);
+        app(\AIArmada\Checkout\Drivers\InventoryAdapter::class)->release($reference);
     }
 
     return StepResult::compensated($this->getIdentifier(), 'Reservation released');

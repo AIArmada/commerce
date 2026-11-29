@@ -6,9 +6,9 @@ namespace AIArmada\Checkout\Support;
 
 use AIArmada\Checkout\Contracts\MutableStepRegistryInterface;
 use AIArmada\Checkout\Contracts\ScopedCapacityCheckoutProviderInterface;
-use AIArmada\Checkout\Integrations\InventoryAdapter;
+use AIArmada\Checkout\Drivers\InventoryAdapter;
 use AIArmada\Checkout\Integrations\PromotionsAdapter;
-use AIArmada\Checkout\Integrations\TaxAdapter;
+use AIArmada\Checkout\Drivers\TaxAdapter;
 use AIArmada\Checkout\Integrations\VouchersAdapter;
 use AIArmada\Checkout\Steps\ApplyDiscountsStep;
 use AIArmada\Checkout\Steps\CalculateTaxStep;

@@ -59,7 +59,7 @@ This allows checkout to work standalone without inventory management.
 
 ### Manual Inventory Integration
 
-`AIArmada\Checkout\Integrations\InventoryAdapter` is `final`, so it is not
+`AIArmada\Checkout\Drivers\InventoryAdapter` is `final`, so it is not
 extensible. For custom inventory systems, bind your own implementation of the
 inventory package's reservation contract and let the adapter resolve it:
 

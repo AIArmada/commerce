@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Checkout\Steps;
 
 use AIArmada\Checkout\Data\StepResult;
-use AIArmada\Checkout\Integrations\ShippingAdapter;
+use AIArmada\Checkout\Drivers\ShippingAdapter;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Orders\Support\CartLineSnapshot;
 use Carbon\CarbonImmutable;

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Checkout\Steps;
 
 use AIArmada\Checkout\Data\StepResult;
-use AIArmada\Checkout\Integrations\TaxAdapter;
+use AIArmada\Checkout\Drivers\TaxAdapter;
 use AIArmada\Checkout\Models\CheckoutSession;
 use Carbon\CarbonImmutable;
 

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Checkout\Integrations;
+namespace AIArmada\Checkout\Drivers;
 
 use AIArmada\Checkout\Contracts\InventoryCompensationInterface;
 use AIArmada\Inventory\Contracts\CheckoutReservationServiceInterface;
