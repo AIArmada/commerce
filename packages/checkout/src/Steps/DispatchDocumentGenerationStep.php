@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\Checkout\Steps;
 
 use AIArmada\Checkout\Data\StepResult;
-use AIArmada\Checkout\Events\DocumentsDispatched;
 use AIArmada\Checkout\EntryPoints\Jobs\GenerateCheckoutDocumentsJob;
+use AIArmada\Checkout\Events\DocumentsDispatched;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Docs\Contracts\DocServiceInterface;

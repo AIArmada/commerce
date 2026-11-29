@@ -6,8 +6,8 @@ namespace AIArmada\Checkout\Steps;
 
 use AIArmada\Checkout\Contracts\CheckoutStepRegistryInterface;
 use AIArmada\Checkout\Data\StepResult;
-use AIArmada\Checkout\Exceptions\InventoryException;
 use AIArmada\Checkout\Drivers\InventoryAdapter;
+use AIArmada\Checkout\Exceptions\InventoryException;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Support\CompositeCartRevalidator;
 use AIArmada\Inventory\Data\ReservationLine;

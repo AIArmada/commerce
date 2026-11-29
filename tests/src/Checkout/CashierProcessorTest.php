@@ -7,8 +7,8 @@ use AIArmada\Cashier\Contracts\GatewayContract;
 use AIArmada\Cashier\Contracts\PaymentContract;
 use AIArmada\Cashier\GatewayManager;
 use AIArmada\Checkout\Data\PaymentRequest;
-use AIArmada\Checkout\Enums\PaymentStatus;
 use AIArmada\Checkout\Drivers\Payment\CashierProcessor;
+use AIArmada\Checkout\Enums\PaymentStatus;
 use AIArmada\Checkout\Models\CheckoutSession;
 use Mockery\Expectation;
 

@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use AIArmada\Checkout\Data\PaymentRequest;
-use AIArmada\Checkout\Enums\PaymentStatus;
 use AIArmada\Checkout\Drivers\Payment\CashierChipProcessor;
+use AIArmada\Checkout\Enums\PaymentStatus;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Chip\Data\PaymentData;
 use AIArmada\Chip\Data\PurchaseData;

@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use AIArmada\Checkout\Data\PaymentRequest;
-use AIArmada\Checkout\Enums\PaymentStatus;
 use AIArmada\Checkout\Drivers\Payment\CashierProcessor;
+use AIArmada\Checkout\Enums\PaymentStatus;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Commerce\Tests\Cashier\CashierTestCase;
 use AIArmada\Commerce\Tests\Cashier\Fixtures\OwnerScopedBillableUser;
