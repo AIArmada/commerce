@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-use AIArmada\Inventory\Models\InventorySerial;
-use AIArmada\Inventory\States\Available;
-use AIArmada\Inventory\States\Disposed;
-use AIArmada\Inventory\States\Lost;
-use AIArmada\Inventory\States\Reserved;
-use AIArmada\Inventory\States\Returned;
-use AIArmada\Inventory\States\SerialStatus;
-use AIArmada\Inventory\States\Shipped;
-use AIArmada\Inventory\States\Sold;
+use AIArmada\Inventory\Features\Traceability\Models\InventorySerial;
+use AIArmada\Inventory\Features\Traceability\States\Available;
+use AIArmada\Inventory\Features\Traceability\States\Disposed;
+use AIArmada\Inventory\Features\Traceability\States\Lost;
+use AIArmada\Inventory\Features\Traceability\States\Reserved;
+use AIArmada\Inventory\Features\Traceability\States\Returned;
+use AIArmada\Inventory\Features\Traceability\States\SerialStatus;
+use AIArmada\Inventory\Features\Traceability\States\Shipped;
+use AIArmada\Inventory\Features\Traceability\States\Sold;
 use Illuminate\Support\Facades\DB;
 
 test('every former enum value round-trips through the serial state cast', function (): void {

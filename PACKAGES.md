@@ -43,7 +43,8 @@ Machine index: `docs/ai/package-index.json` (grep keywords/triggers). Full manif
 
 | Package      | 1-line                                                                                            | Triggers                                | Pair |
 | ------------ | ------------------------------------------------------------------------------------------------- | --------------------------------------- | ---- |
-| `references` | Bibliographic references: sources, slugs, parent/child hierarchy, structured parts, media covers. | reference, citation, bibliography, slug | `—`  |
+| `references` | Bibliographic references: sources, slugs, parent/child hierarchy, structured parts, media covers. | reference, citation, bibliography, slug | `filament-references`  |
+| `filament-references` | Filament v5 reference admin: works, editions, parts, contributors, covers and gallery. | filament, reference-ui, bibliography | `references` |
 
 ## Catalog and identity
 

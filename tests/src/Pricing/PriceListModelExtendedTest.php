@@ -4,19 +4,15 @@ declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Pricing\Actions\SavePrice;
+use AIArmada\Pricing\Actions\SavePriceTier;
 use AIArmada\Pricing\Models\Price;
 use AIArmada\Pricing\Models\PriceList;
 use AIArmada\Pricing\Models\PriceTier;
-use AIArmada\Pricing\Tests\Concerns\EnsuresPricingSchema;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use OwenIt\Auditing\Contracts\Auditable;
-
-uses(EnsuresPricingSchema::class);
-
-beforeEach(function (): void {
-    $this->ensurePricingSchema();
-});
 
 describe('PriceList Model - Extended Tests', function (): void {
     it('is auditable using commerce audit trait', function (): void {
@@ -448,3 +444,121 @@ describe('PriceList Model - Extended Tests', function (): void {
         });
     });
 });
+
+it('rolls back default demotion when a later saving listener cancels a price list write', function (): void {
+    config(['pricing.features.owner.enabled' => false]);
+
+    $default = PriceList::query()->create([
+        'name' => 'Existing Default',
+        'slug' => 'existing-default-' . uniqid(),
+        'currency' => 'MYR',
+        'is_default' => true,
+    ]);
+
+    $candidate = PriceList::query()->create([
+        'name' => 'Candidate Default',
+        'slug' => 'candidate-default-' . uniqid(),
+        'currency' => 'MYR',
+    ]);
+
+    PriceList::saving(static fn (PriceList $list): ?bool => $list->is($candidate) ? false : null);
+
+    $candidate->is_default = true;
+
+    expect($candidate->save())->toBeFalse()
+        ->and($default->fresh()->is_default)->toBeTrue()
+        ->and($candidate->fresh()->is_default)->toBeFalse();
+});
+
+it('rolls back child deletion when a later deleting listener cancels a price list write', function (): void {
+    config(['pricing.features.owner.enabled' => false]);
+
+    $list = PriceList::query()->create([
+        'name' => 'Protected List',
+        'slug' => 'protected-list-' . uniqid(),
+    ]);
+
+    $price = Price::query()->create([
+        'price_list_id' => $list->id,
+        'priceable_type' => 'TestProduct',
+        'priceable_id' => 'protected-price-' . uniqid(),
+        'amount' => 5000,
+    ]);
+
+    $tier = PriceTier::query()->create([
+        'price_list_id' => $list->id,
+        'tierable_type' => 'TestProduct',
+        'tierable_id' => 'protected-tier-' . uniqid(),
+        'amount' => 4000,
+        'min_quantity' => 10,
+    ]);
+
+    PriceList::deleting(static fn (PriceList $record): ?bool => $record->is($list) ? false : null);
+
+    expect($list->delete())->toBeFalse()
+        ->and(PriceList::query()->find($list->id))->not->toBeNull()
+        ->and(Price::query()->find($price->id))->not->toBeNull()
+        ->and(PriceTier::query()->find($tier->id))->not->toBeNull();
+});
+
+it('rejects an inverted price-list schedule without demoting the current default', function (): void {
+    config(['pricing.features.owner.enabled' => false]);
+
+    $existing = PriceList::query()->create([
+        'name' => 'Existing Default',
+        'slug' => 'existing-schedule-default',
+        'currency' => 'MYR',
+        'is_default' => true,
+    ]);
+
+    expect(fn () => PriceList::query()->create([
+        'name' => 'Invalid Default',
+        'slug' => 'invalid-schedule-default',
+        'currency' => 'MYR',
+        'is_default' => true,
+        'starts_at' => Carbon::now()->addDay(),
+        'ends_at' => Carbon::now()->subDay(),
+    ]))->toThrow(InvalidArgumentException::class, 'Price list starts_at must not be after ends_at.');
+
+    expect($existing->fresh()->is_default)->toBeTrue()
+        ->and(PriceList::query()->where('slug', 'invalid-schedule-default')->exists())->toBeFalse();
+});
+
+it('rolls back side effects when a price or tier deletion is cancelled', function (string $type): void {
+    config(['pricing.features.owner.enabled' => false]);
+
+    $list = PriceList::query()->create(['name' => 'Protected List', 'slug' => 'protected-deletion-list']);
+    $price = Price::query()->create([
+        'price_list_id' => $list->id,
+        'priceable_type' => 'TestProduct',
+        'priceable_id' => 'protected-deletion-price',
+        'amount' => 5000,
+    ]);
+    $tier = PriceTier::query()->create([
+        'price_list_id' => $list->id,
+        'tierable_type' => 'TestProduct',
+        'tierable_id' => 'protected-deletion-tier',
+        'amount' => 4000,
+        'min_quantity' => 10,
+    ]);
+
+    $record = $type === 'price' ? $price : $tier;
+
+    $record::deleting(static function (Model $candidate) use ($record, $list): ?bool {
+        if (! $candidate->is($record)) {
+            return null;
+        }
+
+        DB::table($list->getTable())->where('id', $list->id)->update(['name' => 'Cancelled change']);
+
+        return false;
+    });
+
+    expect(fn () => $type === 'price'
+        ? app(SavePrice::class)->delete($price)
+        : app(SavePriceTier::class)->delete($tier))
+        ->toThrow(RuntimeException::class, 'Pricing record deletion was cancelled.');
+
+    expect($record->fresh())->not->toBeNull()
+        ->and($list->fresh()->name)->toBe('Protected List');
+})->with(['price', 'tier']);

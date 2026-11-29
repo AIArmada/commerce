@@ -104,6 +104,8 @@ Leave either value as `null` to use the corresponding `AIArmada\Products` model.
 
 When enabled, all inventory operations are automatically scoped to the current owner (tenant/team). You must bind `OwnerResolverInterface` to resolve the current owner.
 
+Tenant writes may only reference locations and batches they own. Global locations remain visible for reporting when `include_global` is enabled, but they are read-only for tenant-scoped stock writes: a tenant cannot create or move records onto a global location. Pre-owned inventory rows are also revalidated against the active owner before every save, so updating a row loaded outside the owner scope is rejected.
+
 ## Cart Integration
 
 ```php

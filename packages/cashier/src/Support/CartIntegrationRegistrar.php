@@ -10,7 +10,7 @@ use AIArmada\Cart\Cart;
 use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\Cashier\Events\PaymentFailed;
 use AIArmada\Cashier\Events\PaymentSucceeded;
-use AIArmada\Inventory\Services\Stock\InventoryAllocationService;
+use AIArmada\Inventory\Features\Reservations\Api\CartStockReservations;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\DB;
@@ -112,8 +112,8 @@ final class CartIntegrationRegistrar
                 return;
             }
 
-            if ($this->app->bound(InventoryAllocationService::class)) {
-                $this->app->make(InventoryAllocationService::class)->commit(
+            if ($this->app->bound(CartStockReservations::class)) {
+                $this->app->make(CartStockReservations::class)->commit(
                     mb_trim($persistedCartId),
                     CartPaymentMetadata::extractOrderId($event),
                 );
@@ -158,8 +158,8 @@ final class CartIntegrationRegistrar
 
     private function releaseInventoryAllocations(string $cartId): void
     {
-        if ($this->app->bound(InventoryAllocationService::class)) {
-            $this->app->make(InventoryAllocationService::class)->releaseAllForCart($cartId);
+        if ($this->app->bound(CartStockReservations::class)) {
+            $this->app->make(CartStockReservations::class)->releaseAllForCart($cartId);
         }
     }
 

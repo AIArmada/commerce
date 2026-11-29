@@ -7,6 +7,7 @@ use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Products\Actions\SaveOption;
 use AIArmada\Products\Models\Option;
 use AIArmada\Products\Models\OptionValue;
 use AIArmada\Products\Models\Product;
@@ -347,4 +348,38 @@ it('rejects owner-protected creates without a resolvable owner context', functio
     expect(Option::query()->withoutOwnerScope()->count())->toBe(1)
         ->and(OptionValue::query()->withoutOwnerScope()->count())->toBe(0)
         ->and(OwnerContext::withOwner($owner, fn (): int => Option::query()->count()))->toBe(0);
+});
+
+it('rolls back option deletion when a later listener cancels the parent deletion', function (): void {
+    config(['products.features.owner.enabled' => false]);
+
+    $product = Product::query()->create(['name' => 'Protected Option Product', 'price' => 1000]);
+    $option = $product->options()->create(['name' => 'Color']);
+    $value = $option->values()->create(['name' => 'Red']);
+
+    Option::deleting(static fn (Option $record): ?bool => $record->is($option) ? false : null);
+
+    expect(fn () => app(SaveOption::class)->delete($product, $option))
+        ->toThrow(RuntimeException::class, 'Catalog record deletion was cancelled.');
+
+    expect($option->fresh())->not->toBeNull()
+        ->and($value->fresh())->not->toBeNull();
+});
+
+it('rolls back option deletion when a child deletion is cancelled', function (): void {
+    config(['products.features.owner.enabled' => false]);
+
+    $product = Product::query()->create(['name' => 'Protected Value Product', 'price' => 1000]);
+    $option = $product->options()->create(['name' => 'Color']);
+    $first = $option->values()->create(['name' => 'Red']);
+    $second = $option->values()->create(['name' => 'Blue']);
+
+    OptionValue::deleting(static fn (OptionValue $value): ?bool => $value->is($second) ? false : null);
+
+    expect(fn () => app(SaveOption::class)->delete($product, $option))
+        ->toThrow(RuntimeException::class, 'Option value deletion was cancelled.');
+
+    expect($option->fresh())->not->toBeNull()
+        ->and($first->fresh())->not->toBeNull()
+        ->and($second->fresh())->not->toBeNull();
 });

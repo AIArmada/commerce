@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentInventory\Policies;
 
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
 use Illuminate\Foundation\Auth\User;
 
 final class InventoryLevelPolicy
@@ -16,7 +18,8 @@ final class InventoryLevelPolicy
 
     public function view(User $user, mixed $model): bool
     {
-        return FilamentPermission::hasAbility('inventory-level.view');
+        return FilamentPermission::hasAbility('inventory-level.view')
+            && $this->canAccess($model);
     }
 
     public function create(User $user): bool
@@ -26,11 +29,25 @@ final class InventoryLevelPolicy
 
     public function update(User $user, mixed $model): bool
     {
-        return FilamentPermission::hasAbility('inventory-level.update');
+        return FilamentPermission::hasAbility('inventory-level.update')
+            && $this->canMutate($model);
     }
 
     public function delete(User $user, mixed $model): bool
     {
-        return FilamentPermission::hasAbility('inventory-level.delete');
+        return FilamentPermission::hasAbility('inventory-level.delete')
+            && $this->canMutate($model);
+    }
+
+    private function canAccess(mixed $model): bool
+    {
+        return $model instanceof InventoryLevel
+            && OwnerUiScope::canAccessRecord($model);
+    }
+
+    private function canMutate(mixed $model): bool
+    {
+        return $model instanceof InventoryLevel
+            && OwnerUiScope::canMutateRecord($model);
     }
 }

@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentInventory\Widgets;
 
-use AIArmada\Inventory\Reports\StockLevelReport;
+use AIArmada\Inventory\Features\Stock\Queries\StockLevelReport;
 use Filament\Widgets\ChartWidget;
+use Illuminate\Support\Collection;
 
 final class AbcAnalysisChart extends ChartWidget
 {
@@ -17,6 +18,9 @@ final class AbcAnalysisChart extends ChartWidget
 
     protected ?string $maxHeight = '300px';
 
+    /** @var Collection<int, array<string, mixed>>|null */
+    private ?Collection $analysis = null;
+
     public static function canView(): bool
     {
         return config('filament-inventory.features.abc_analysis_chart', true);
@@ -24,28 +28,26 @@ final class AbcAnalysisChart extends ChartWidget
 
     public function getDescription(): string
     {
-        $report = app(StockLevelReport::class);
-        $analysis = $report->getAbcAnalysis();
+        $analysis = $this->analysis();
 
-        $classAPercent = $analysis->count() > 0
-            ? round(($analysis->where('classification', 'A')->count() / $analysis->count()) * 100, 1)
-            : 0;
+        if ($analysis->isEmpty()) {
+            return 'No valued inventory in the reporting currency.';
+        }
 
-        return "Class A items: {$classAPercent}% of SKUs, 80% of value";
+        $classA = $analysis->where('classification', 'A');
+        $classAPercent = round(($classA->count() / $analysis->count()) * 100, 1);
+        $classAValuePercent = round((float) ($classA->last()['cumulative_percentage'] ?? 0), 1);
+
+        return "Class A: {$classAPercent}% of displayed valued SKUs, {$classAValuePercent}% of total recorded value.";
     }
 
     protected function getData(): array
     {
-        $report = app(StockLevelReport::class);
-        $analysis = $report->getAbcAnalysis();
+        $analysis = $this->analysis();
 
         $classACounts = $analysis->where('classification', 'A')->count();
         $classBCounts = $analysis->where('classification', 'B')->count();
         $classCCounts = $analysis->where('classification', 'C')->count();
-
-        $classAValue = $analysis->where('classification', 'A')->sum('total_value');
-        $classBValue = $analysis->where('classification', 'B')->sum('total_value');
-        $classCValue = $analysis->where('classification', 'C')->sum('total_value');
 
         return [
             'datasets' => [
@@ -56,9 +58,9 @@ final class AbcAnalysisChart extends ChartWidget
                 ],
             ],
             'labels' => [
-                'Class A (80% value)',
-                'Class B (15% value)',
-                'Class C (5% value)',
+                'Class A',
+                'Class B',
+                'Class C',
             ],
         ];
     }
@@ -66,6 +68,12 @@ final class AbcAnalysisChart extends ChartWidget
     protected function getType(): string
     {
         return 'doughnut';
+    }
+
+    /** @return Collection<int, array<string, mixed>> */
+    private function analysis(): Collection
+    {
+        return $this->analysis ??= app(StockLevelReport::class)->getAbcAnalysis();
     }
 
     protected function getOptions(): array

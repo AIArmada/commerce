@@ -19,11 +19,6 @@
             "AIArmada\\CashierChip\\Database\\Factories\\": "database/factories/"
         }
     },
-    "autoload-dev": {
-        "psr-4": {
-            "AIArmada\\CashierChip\\Tests\\": "tests/"
-        }
-    },
     "extra": {
         "laravel": {
             "providers": [

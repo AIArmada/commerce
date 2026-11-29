@@ -13,6 +13,9 @@ use AIArmada\Promotions\Enums\PromotionType;
 use AIArmada\Promotions\Models\Promotion;
 use AIArmada\Promotions\Runtime\PromotionServiceInterface;
 use AIArmada\Promotions\Services\PromotionService;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Str;
 
 beforeEach(function (): void {
@@ -48,6 +51,53 @@ it('matches category rules against the real priceable model', function (): void 
     expect($result)->not->toBeNull()
         ->and($result['name'])->toBe('Category Deal')
         ->and($result['price'])->toBe(9000);
+});
+
+it('matches category rules for registered priceable morph aliases', function (): void {
+    $category = Category::factory()->create();
+    $product = Product::factory()->create(['price' => 10000]);
+    $product->categories()->attach($category->getKey());
+
+    Promotion::create([
+        'name' => 'Alias Category Deal',
+        'type' => PromotionType::Percentage,
+        'discount_value' => 10,
+        'is_active' => true,
+        'conditions' => [
+            'mode' => 'all',
+            'rules' => [
+                ['type' => 'category_in_cart', 'operator' => 'in', 'values' => [$category->slug]],
+            ],
+        ],
+    ]);
+
+    $previousMorphMap = Relation::morphMap();
+
+    try {
+        Relation::morphMap(['pricing-test-product' => Product::class]);
+
+        $result = app(ApplyPromotionalAdjustment::class)->apply(
+            'pricing-test-product',
+            (string) $product->getKey(),
+            10000,
+            1,
+            now()->toImmutable(),
+        );
+
+        expect($result)->toBe(['price' => 9000, 'name' => 'Alias Category Deal']);
+    } finally {
+        Relation::morphMap($previousMorphMap, false);
+    }
+});
+
+it('rejects promotion subtotals outside the integer monetary range', function (): void {
+    $action = app(ApplyPromotionalAdjustment::class);
+    $effectiveAt = now()->toImmutable();
+
+    expect(fn () => $action->apply('unresolved', 'item', PHP_INT_MAX, 2, $effectiveAt))
+        ->toThrow(InvalidArgumentException::class, 'monetary range')
+        ->and(fn () => $action->apply('unresolved', 'item', -1, 1, $effectiveAt))
+        ->toThrow(InvalidArgumentException::class, 'monetary range');
 });
 
 it('keeps id-only matching when the priceable cannot be resolved', function (): void {
@@ -159,3 +209,17 @@ it('keeps activation flags in sync through the transition helpers', function ():
         ->and($list->deactivated_at)->toBeNull()
         ->and($list->isActive())->toBeTrue();
 });
+
+it('treats invalid priceable morph references as unresolvable instead of crashing', function (): void {
+    $adjustment = new ApplyPromotionalAdjustment;
+    $effectiveAt = CarbonImmutable::now();
+
+    expect($adjustment->apply('Missing\\PromotionalPriceable', 'reference', 1000, 1, $effectiveAt))->toBeNull()
+        ->and($adjustment->apply(AbstractPromotionalPriceable::class, 'reference', 1000, 1, $effectiveAt))->toBeNull()
+        ->and($adjustment->apply(Product::class, 'not-a-valid-uuid', 1000, 1, $effectiveAt))->toBeNull();
+});
+
+abstract class AbstractPromotionalPriceable extends Model
+{
+    protected $table = 'products';
+}

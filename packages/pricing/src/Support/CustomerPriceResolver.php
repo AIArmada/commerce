@@ -6,7 +6,7 @@ namespace AIArmada\Pricing\Support;
 
 use AIArmada\Pricing\Contracts\CustomerPriceResolverInterface;
 use AIArmada\Pricing\Models\Price;
-use AIArmada\Pricing\Models\PriceList;
+use AIArmada\Pricing\Queries\EligiblePriceLists;
 use Illuminate\Support\Arr;
 
 final class CustomerPriceResolver implements CustomerPriceResolverInterface
@@ -27,37 +27,26 @@ final class CustomerPriceResolver implements CustomerPriceResolverInterface
 
         $effectiveAt = $this->resolveEffectiveAt($context);
         $currency = $this->resolveCurrency($context);
+        $priceTable = (new Price)->getTable();
+
+        $eligibleLists = EligiblePriceLists::query($context, $effectiveAt, $currency)
+            ->where('customer_id', $customerId)
+            ->select(['id', 'priority']);
 
         $price = Price::query()
-            ->where('priceable_type', $priceableType)
-            ->where('priceable_id', $priceableId)
-            ->where('currency', $currency)
-            ->whereNull('deactivated_at')
+            ->select($priceTable . '.*')
+            ->joinSub($eligibleLists, 'customer_price_lists', $priceTable . '.price_list_id', '=', 'customer_price_lists.id')
+            ->where($priceTable . '.priceable_type', $priceableType)
+            ->where($priceTable . '.priceable_id', $priceableId)
+            ->where($priceTable . '.currency', $currency)
+            ->active($effectiveAt)
             ->forQuantity($quantity)
-            ->where(function ($q) use ($effectiveAt): void {
-                $q->whereNull('starts_at')->orWhere('starts_at', '<=', $effectiveAt);
-            })
-            ->where(function ($q) use ($effectiveAt): void {
-                $q->whereNull('ends_at')->orWhere('ends_at', '>=', $effectiveAt);
-            })
-            ->whereIn(
-                'price_list_id',
-                PriceList::query()
-                    ->where('is_active', true)
-                    ->whereNull('deactivated_at')
-                    ->where('currency', $currency)
-                    ->where(function ($q) use ($effectiveAt): void {
-                        $q->whereNull('starts_at')->orWhere('starts_at', '<=', $effectiveAt);
-                    })
-                    ->where(function ($q) use ($effectiveAt): void {
-                        $q->whereNull('ends_at')->orWhere('ends_at', '>=', $effectiveAt);
-                    })
-                    ->where('customer_id', $customerId)
-                    ->select('id')
-            )
-            ->orderByDesc('min_quantity')
-            ->first();
+            ->orderByDesc('customer_price_lists.priority')
+            ->orderByDesc($priceTable . '.min_quantity')
+            ->orderBy($priceTable . '.amount')
+            ->orderBy($priceTable . '.id')
+            ->value($priceTable . '.amount');
 
-        return $price?->amount;
+        return $price === null ? null : (int) $price;
     }
 }
