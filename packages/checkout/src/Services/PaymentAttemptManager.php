@@ -1130,6 +1130,28 @@ final class PaymentAttemptManager
             'revision' => $revision,
         ];
 
+        // The prior outcome remains available as generation-specific evidence,
+        // but its mutable settlement fields must never drive compensation or
+        // fulfillment for the new attempt before its provider responds.
+        unset(
+            $paymentData['payment_id'],
+            $paymentData['transaction_id'],
+            $paymentData['status'],
+            $paymentData['amount'],
+            $paymentData['currency'],
+            $paymentData['reference'],
+            $paymentData['gateway_response'],
+            $paymentData['processed_at'],
+            $paymentData['verification_status'],
+            $paymentData['verified_at'],
+            $paymentData['amount_reconciliation'],
+            $paymentData['order_reconciliation'],
+            $paymentData['reference_reconciliation'],
+            $paymentData['free_order_reconciliation'],
+            $paymentData['type'],
+        );
+        $paymentData['gateway'] = $gateway;
+        $paymentData['provider'] = $identity['provider'];
         $paymentData['payment_attempt'] = $identity;
         // Rotate the callback token for every new attempt generation so a
         // prior attempt's token cannot authorize a newer attempt's transition.

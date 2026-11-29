@@ -1271,6 +1271,12 @@ describe('callback generation binding', function (): void {
         expect((int) $fresh->payment_attempts)->toBe(2)
             ->and($fresh->payment_id)->toBeNull()
             ->and($fresh->payment_redirect_url)->toBeNull()
+            ->and(data_get($fresh->payment_data, 'payment_id'))->toBeNull()
+            ->and(data_get($fresh->payment_data, 'transaction_id'))->toBeNull()
+            ->and(data_get($fresh->payment_data, 'status'))->toBeNull()
+            ->and(data_get($fresh->payment_data, 'amount'))->toBeNull()
+            ->and(data_get($fresh->payment_data, 'currency'))->toBeNull()
+            ->and(data_get($fresh->payment_data, 'gateway_response'))->toBeNull()
             ->and(data_get($fresh->payment_data, 'payment_attempt_outcome.number'))->toBe(1)
             ->and(data_get($fresh->payment_data, 'payment_attempt_outcome.payment_id'))->toBe('pay_old');
     });
