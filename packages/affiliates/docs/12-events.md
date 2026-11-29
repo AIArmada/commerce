@@ -127,7 +127,7 @@ use AIArmada\Affiliates\Events\HoldingShortfallDetected;
 // Affiliate created (model hook) / activated (model hook)
 AffiliateCreated::class;        // (AffiliateLifecycleReference $affiliate)
 AffiliateActivated::class;      // (AffiliateLifecycleReference $affiliate)
-AffiliateConversionReversed::class; // (?string $origin, ?string $sourceRef, ?string $externalReference, string $reason)
+AffiliateConversionReversed::class; // (?string $origin, ?string $sourceRef, ?string $externalReference, string $reason, string $eventType)
 
 // Program membership changes
 AffiliateProgramJoined::class;  // (ProgramJoinReference $reference)
