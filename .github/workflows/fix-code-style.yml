@@ -71,6 +71,7 @@ jobs:
           git commit -m "chore(style): apply Pint and Rector"
           git push origin "HEAD:refs/heads/$TARGET_REF"
       - name: Remove auto-fix label
+        continue-on-error: true
         if: ${{ always() && github.event_name == 'pull_request' }}
         env:
           GH_TOKEN: ${{ github.token }}
