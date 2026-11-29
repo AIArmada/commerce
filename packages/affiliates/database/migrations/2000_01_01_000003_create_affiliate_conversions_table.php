@@ -31,11 +31,13 @@ return new class extends Migration
             $table->string('external_reference', 120)->nullable();
             $table->string('idempotency_key', 64)->nullable()->unique();
             $table->string('conversion_type', 64)->nullable();
+            $table->string('event_type', 64)->default('purchase')->index();
+            $table->foreignUuid('parent_conversion_id')->nullable()->index();
             $table->string('performance_bonus_key', 160)->nullable()->unique();
-            $table->unsignedBigInteger('subtotal_minor')->default(0);
+            $table->bigInteger('subtotal_minor')->default(0);
             $table->bigInteger('commission_minor')->default(0);
             $table->bigInteger('held_minor')->default(0);
-            $table->unsignedBigInteger('value_minor')->default(0);
+            $table->bigInteger('value_minor')->default(0);
             $table->string('commission_currency', 3)->index();
             $table->decimal('commission_rate_to_base', 20, 8)->nullable();
             $table->string('commission_rate_base', 3)->nullable();
