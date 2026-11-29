@@ -4,22 +4,50 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentVouchers\Resources\VoucherResource\Tables;
 
-use AIArmada\Vouchers\Models\VoucherWallet;
+use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\FilamentVouchers\Resources\VoucherWalletResource;
+use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherWalletReader;
+use AIArmada\Vouchers\Features\Lifecycle\Api\WalletVoucherState;
+use AIArmada\Vouchers\Features\Wallet\Api\WalletEntryDeletion;
+use AIArmada\Vouchers\Features\Wallet\Api\WalletTimestampTransition;
+use AIArmada\Vouchers\Features\Wallet\Models\VoucherWallet;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Collection;
+use WeakMap;
 
 final class WalletEntriesTable
 {
     public static function configure(Table $table): Table
     {
+        $walletStates = new WeakMap;
+
+        $stateFor = static function (VoucherWallet $record, HasTable $livewire) use ($walletStates): ?WalletVoucherState {
+            $records = $livewire->getTableRecords();
+
+            if (! isset($walletStates[$records])) {
+                $voucherIds = [];
+
+                foreach ($records as $wallet) {
+                    if ($wallet instanceof VoucherWallet) {
+                        $voucherIds[] = $wallet->voucher_id;
+                    }
+                }
+
+                $walletStates[$records] = app(VoucherWalletReader::class)->readMany(array_values(array_unique($voucherIds)));
+            }
+
+            return $walletStates[$records][(string) $record->voucher_id] ?? null;
+        };
+
         return $table
             ->defaultSort('created_at', 'desc')
             ->columns([
@@ -89,14 +117,14 @@ final class WalletEntriesTable
 
                 IconColumn::make('is_expired')
                     ->label('Expired?')
-                    ->state(fn (VoucherWallet $record): bool => $record->isExpired())
+                    ->state(fn (VoucherWallet $record, HasTable $livewire): bool => $stateFor($record, $livewire)?->expired ?? false)
                     ->boolean()
                     ->trueIcon(Heroicon::OutlinedXCircle)
                     ->falseIcon(Heroicon::OutlinedCheckCircle)
                     ->trueColor('danger')
                     ->falseColor('success')
                     ->tooltip(
-                        fn (VoucherWallet $record): string => $record->isExpired()
+                        fn (VoucherWallet $record, HasTable $livewire): string => ($stateFor($record, $livewire)?->expired ?? false)
                         ? 'This voucher has expired'
                         : 'This voucher is still valid'
                     )
@@ -132,11 +160,13 @@ final class WalletEntriesTable
             ->filters([
                 SelectFilter::make('holder_type')
                     ->label('Holder Type')
-                    ->options([
-                        'App\\Models\\User' => 'User',
-                        'App\\Models\\Store' => 'Store',
-                        'App\\Models\\Team' => 'Team',
-                    ])
+                    ->options(static fn (): array => VoucherWalletResource::getEloquentQuery()
+                        ->whereNotNull('holder_type')
+                        ->distinct()
+                        ->orderBy('holder_type')
+                        ->pluck('holder_type')
+                        ->mapWithKeys(static fn (string $type): array => [$type => class_basename($type)])
+                        ->all())
                     ->native(false),
 
                 TernaryFilter::make('claimed_at')
@@ -164,6 +194,7 @@ final class WalletEntriesTable
             ->actions([
                 Action::make('markAsRedeemed')
                     ->label('Mark Redeemed')
+                    ->authorize(fn (): bool => FilamentPermission::hasAbility('voucher.update'))
                     ->icon(Heroicon::OutlinedCheckBadge)
                     ->color('success')
                     ->requiresConfirmation()
@@ -177,8 +208,9 @@ final class WalletEntriesTable
                     ->icon(Heroicon::OutlinedTrash)
                     ->color('danger')
                     ->requiresConfirmation()
+                    ->authorize(fn (): bool => FilamentPermission::hasAbility('voucher.delete'))
                     ->action(function (VoucherWallet $record): void {
-                        $record->delete();
+                        app(WalletEntryDeletion::class)->handle((string) $record->getKey());
                     }),
 
                 Action::make('viewMetadata')
@@ -196,18 +228,20 @@ final class WalletEntriesTable
             ->bulkActions([
                 BulkAction::make('markAsRedeemed')
                     ->label('Mark as Redeemed')
+                    ->authorize(fn (): bool => FilamentPermission::hasAbility('voucher.update'))
                     ->icon(Heroicon::OutlinedCheckBadge)
                     ->color('success')
                     ->requiresConfirmation()
                     ->action(function (Collection $records): void {
-                        /** @var Collection<int, VoucherWallet> $records */
-                        $records->each(function (VoucherWallet $record): void {
-                            $record->markAsRedeemed();
-                        });
+                        app(WalletTimestampTransition::class)->handleMany($records->map(static fn (VoucherWallet $record): string => (string) $record->getKey())->values()->all(), true);
                     }),
 
                 DeleteBulkAction::make()
-                    ->label('Remove from Wallets'),
+                    ->label('Remove from Wallets')
+                    ->authorize(fn (): bool => FilamentPermission::hasAbility('voucher.delete'))
+                    ->action(function (Collection $records): void {
+                        app(WalletEntryDeletion::class)->handleMany($records->map(static fn (VoucherWallet $record): string => (string) $record->getKey())->values()->all());
+                    }),
             ])
             ->recordUrl(null);
     }

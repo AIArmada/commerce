@@ -135,7 +135,7 @@ final class ConditionPresets
     // =========================================================================
 
     /**
-     * Free shipping (100% discount on shipping).
+     * Free shipping: waives the shipping charge for the current calculation.
      *
      * @param  string  $name  Optional condition name
      */
@@ -144,7 +144,7 @@ final class ConditionPresets
         return new CartCondition(
             name: $name,
             type: 'shipping_discount',
-            target: Target::cart()->phase(ConditionPhase::SHIPPING)->applyAggregate()->build(),
+            target: Target::cart()->phase(ConditionPhase::SHIPPING)->applyFreeShipping()->build(),
             value: '-100%',
             attributes: ['preset' => 'free_shipping'],
             order: 100
@@ -164,7 +164,7 @@ final class ConditionPresets
         return new CartCondition(
             name: $name,
             type: 'shipping_discount',
-            target: Target::cart()->phase(ConditionPhase::SHIPPING)->applyAggregate()->build(),
+            target: Target::cart()->phase(ConditionPhase::SHIPPING)->applyFreeShipping()->build(),
             value: '-100%',
             attributes: [
                 'preset' => 'free_shipping_over',

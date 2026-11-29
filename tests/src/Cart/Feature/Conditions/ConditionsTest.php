@@ -210,6 +210,52 @@ describe('Condition Calculations', function (): void {
 
         expect(Cart::total()->getAmount())->toBeGreaterThanOrEqual(0.00);
     });
+
+    it('applies a maximum discount through lazy and eager cart pipelines', function (bool $lazy): void {
+        config()->set('cart.performance.lazy_pipeline', $lazy);
+
+        Cart::add('item', 'Item', 100.00, 1);
+        Cart::addCondition(new CartCondition(
+            name: 'Capped Discount',
+            type: 'discount',
+            target: 'cart@cart_subtotal/aggregate',
+            value: '-50%',
+            maxDiscount: 1500,
+        ));
+
+        expect(Cart::total()->getAmount())->toBe(8500)
+            ->and(Cart::getConditions()->get('Capped Discount')->getMaxDiscount())->toBe(1500);
+    })->with([
+        'lazy pipeline' => [true],
+        'eager pipeline' => [false],
+    ]);
+
+    it('caps only the voucher condition in a mixed condition set', function (): void {
+        Cart::add('item', 'Item', 100.00, 1);
+        Cart::addCondition(new CartCondition(
+            name: 'Capped Discount',
+            type: 'discount',
+            target: 'cart@cart_subtotal/aggregate',
+            value: '-50%',
+            maxDiscount: 1500,
+        ));
+        Cart::addTax('VAT', '10%');
+
+        expect(Cart::total()->getAmount())->toBe(9350);
+    });
+
+    it('caps an item-level condition at its own application base', function (): void {
+        Cart::add('item', 'Item', 100.00, 1);
+        Cart::addItemCondition('item', new CartCondition(
+            name: 'Item Capped Discount',
+            type: 'discount',
+            target: 'items@item_discount/per-item',
+            value: '-50%',
+            maxDiscount: 1500,
+        ));
+
+        expect(Cart::get('item')->getSubtotal()->getAmount())->toBe(8500);
+    });
 });
 
 describe('Condition totals', function (): void {
