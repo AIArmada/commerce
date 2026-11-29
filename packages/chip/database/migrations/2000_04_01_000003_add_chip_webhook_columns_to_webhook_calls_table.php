@@ -34,7 +34,7 @@ return new class extends Migration
             }
 
             if (! Schema::hasColumn('webhook_calls', 'callback')) {
-                $table->string('callback', 500)->nullable()->index();
+                $table->string('callback', 500)->nullable();
             }
 
             if (! Schema::hasColumn('webhook_calls', 'public_key')) {
@@ -50,15 +50,11 @@ return new class extends Migration
             }
 
             if (! Schema::hasColumn('webhook_calls', 'verified')) {
-                $table->boolean('verified')->default(false)->index();
+                $table->boolean('verified')->default(false);
             }
 
             if (! Schema::hasColumn('webhook_calls', 'processed')) {
-                $table->boolean('processed')->default(false)->index();
-            }
-
-            if (! Schema::hasColumn('webhook_calls', 'processing_error')) {
-                $table->text('processing_error')->nullable();
+                $table->boolean('processed')->default(false);
             }
 
             if (! Schema::hasColumn('webhook_calls', 'status')) {
@@ -66,7 +62,7 @@ return new class extends Migration
             }
 
             if (! Schema::hasColumn('webhook_calls', 'retry_count')) {
-                $table->unsignedInteger('retry_count')->default(0)->index();
+                $table->unsignedInteger('retry_count')->default(0);
             }
 
             if (! Schema::hasColumn('webhook_calls', 'last_retry_at')) {
@@ -82,7 +78,7 @@ return new class extends Migration
             }
 
             if (! Schema::hasColumn('webhook_calls', 'created_on')) {
-                $table->bigInteger('created_on')->nullable()->index();
+                $table->bigInteger('created_on')->nullable();
             }
 
             if (! Schema::hasColumn('webhook_calls', 'updated_on')) {
@@ -105,8 +101,8 @@ return new class extends Migration
                 }
             }
 
-            $this->addIndexIfMissing($table, ['event_type', 'processed'], 'webhook_calls_event_type_processed_idx');
-            $this->addIndexIfMissing($table, ['verified', 'processed'], 'webhook_calls_verified_processed_idx');
+            $this->addIndexIfMissing($table, ['owner_type', 'owner_id', 'created_at'], 'webhook_calls_owner_created_at_idx');
+            $this->addIndexIfMissing($table, ['name', 'created_at'], 'webhook_calls_name_created_at_idx');
             $this->addIndexIfMissing($table, ['status', 'retry_count'], 'webhook_calls_status_retry_count_idx');
         });
     }

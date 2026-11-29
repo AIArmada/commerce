@@ -65,7 +65,7 @@ class WebhookRetryManager
 
         $executeRetry = function () use ($webhook, $retryOwner): WebhookResult {
             $claimed = DB::transaction(function () use ($webhook): ?Webhook {
-                $current = Webhook::query()->forOwner(OwnerContext::CURRENT, false)->lockForUpdate()->find($webhook->getKey());
+                $current = Webhook::query()->forOwner(OwnerContext::CURRENT, false)->whereNotNull('event_type')->lockForUpdate()->find($webhook->getKey());
 
                 if (! $current instanceof Webhook || ! $this->shouldRetry($current) || ! $this->isEligibleForRetry($current, CarbonImmutable::now())) {
                     return null;
@@ -151,6 +151,7 @@ class WebhookRetryManager
 
         return Webhook::query()
             ->forOwner(OwnerContext::CURRENT, false)
+            ->whereNotNull('event_type')
             ->where('retry_count', '<', $maxAttempts)
             ->where(function ($query) use ($now, $maxAttempts, $backoffSchedule, $staleCutoff): void {
                 $query->where('status', 'failed')

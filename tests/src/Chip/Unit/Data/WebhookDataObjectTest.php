@@ -108,7 +108,6 @@ describe('Webhook data object', function (): void {
             'processed' => true,
             'processed_at' => '2024-01-02T12:05:00Z',
             'processing_attempts' => 1,
-            'processing_error' => null,
         ]);
 
         expect($webhook->handlesEvent('purchase.paid'))->toBeTrue();

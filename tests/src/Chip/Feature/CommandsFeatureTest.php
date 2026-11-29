@@ -299,3 +299,30 @@ describe('RetryWebhooksCommand', function (): void {
             ->assertSuccessful();
     });
 });
+
+it('prunes old duplicate deliveries only for the requested owner', function (): void {
+    config()->set('chip.owner.enabled', true);
+    $owner = User::query()->create(['name' => 'Cleanup Owner', 'email' => 'cleanup-owner@example.com', 'password' => 'secret']);
+    $other = User::query()->create(['name' => 'Other Cleanup Owner', 'email' => 'other-cleanup-owner@example.com', 'password' => 'secret']);
+
+    $rows = [];
+    foreach ([$owner, $other] as $tenant) {
+        $rows[] = \Spatie\WebhookClient\Models\WebhookCall::query()->forceCreate([
+            'name' => Webhook::WEBHOOK_NAME,
+            'url' => 'https://example.test/webhook',
+            'payload' => [],
+            'status' => 'processed',
+            'processed_at' => now()->subDays(40),
+            'created_at' => now()->subDays(40),
+            'owner_type' => $tenant->getMorphClass(),
+            'owner_id' => (string) $tenant->getKey(),
+        ]);
+    }
+
+    $cleaner = app(\AIArmada\Chip\Features\WebhookDelivery\Actions\CleanWebhooks::class);
+    $cutoff = \Carbon\CarbonImmutable::now()->subDays(30);
+
+    expect(OwnerContext::withOwner($owner, fn () => $cleaner->handle($cutoff, 'processed', $owner)))->toBe(1)
+        ->and($rows[0]->fresh())->toBeNull()
+        ->and($rows[1]->fresh())->not->toBeNull();
+});
