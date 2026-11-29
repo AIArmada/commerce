@@ -43,8 +43,14 @@ final class DiscountCompositionService
         $totalDiscount = 0;
 
         foreach ($proposals as $proposal) {
+            if ($proposal->requestedAmount === 0 && ($proposal->meta['free_shipping'] ?? false) === true) {
+                $allocated[] = $proposal;
+
+                continue;
+            }
+
             if ($remainingCap <= 0) {
-                break;
+                continue;
             }
 
             $allocate = min($proposal->requestedAmount, $remainingCap);

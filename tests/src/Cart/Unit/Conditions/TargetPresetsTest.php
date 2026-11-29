@@ -36,6 +36,16 @@ describe('built-in target compositions', function (): void {
             ->and($target->application)->toBe(ConditionApplication::AGGREGATE);
     });
 
+    it('creates cart free shipping target', function (): void {
+        $target = Target::cart()->phase(ConditionPhase::SHIPPING)->applyFreeShipping()->build();
+
+        expect($target)->toBeInstanceOf(ConditionTarget::class)
+            ->and($target->scope)->toBe(ConditionScope::CART)
+            ->and($target->phase)->toBe(ConditionPhase::SHIPPING)
+            ->and($target->application)->toBe(ConditionApplication::FREE_SHIPPING)
+            ->and(ConditionTarget::fromDsl($target->toDsl())->application)->toBe(ConditionApplication::FREE_SHIPPING);
+    });
+
     it('creates cart taxable target', function (): void {
         $target = Target::cart()->phase(ConditionPhase::TAXABLE)->applyAggregate()->build();
 

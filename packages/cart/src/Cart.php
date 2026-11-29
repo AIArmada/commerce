@@ -374,6 +374,7 @@ final class Cart implements CheckoutableInterface
             attributes: $attributes,
             order: $condition->getOrder(),
             rules: $condition->getRules(),
+            maxDiscount: $condition->getMaxDiscount(),
         );
     }
 

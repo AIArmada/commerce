@@ -25,7 +25,8 @@ scope@phase/application
 
 Examples:
 - `cart@CART_SUBTOTAL/aggregate` - Apply once to subtotal
-- `items@ITEM_DISCOUNT/per_item` - Apply to each item
+- `cart@SHIPPING/free-shipping` - Waive the current shipping charge
+- `items@ITEM_DISCOUNT/per_item` - Record per-item targeting metadata
 - `cart@TAX/aggregate` - Apply to taxable amount
 
 ## Creating Conditions
@@ -128,24 +129,41 @@ $fee = new CartCondition(
 
 ```php
 use AIArmada\Cart\Conditions\Enums\ConditionApplication;
+use AIArmada\Cart\Conditions\Enums\ConditionPhase;
 
-// AGGREGATE: Apply once to total amount
+// AGGREGATE: Apply once to the running cart amount
 Target::cart()->applyAggregate()->build();
 
-// PER_ITEM: Apply to each line item's total
+// FREE_SHIPPING: Waive the current shipping charge at the shipping phase
+Target::cart()->phase(ConditionPhase::SHIPPING)->applyFreeShipping()->build();
+
+// PER_ITEM: Record per-item targeting metadata
 Target::items()->applyPerItem()->build();
 
-// PER_UNIT: Apply to each unit (quantity)
+// PER_UNIT: Record per-unit targeting metadata
 Target::items()->applyPerUnit()->build();
 
-// PER_GROUP: Apply to grouped items
+// PER_GROUP: Record grouped targeting metadata
 // applyPerGroup() takes no arguments; pick the grouping field with groupBy().
 Target::items()->applyPerGroup()->groupBy('category')->build();
 ```
 
+> **warning**
+> `PER_ITEM`, `PER_UNIT`, and `PER_GROUP` are targeting metadata only. The
+> pipeline evaluates cart-scope conditions once against the running cart amount
+> and does not multiply them per item, unit, or group. Use
+> `Cart::addItemCondition()` when a discount must differ per item. The
+> `ConditionPresets::itemPercentageDiscount()` and `itemFixedDiscount()` presets
+> only build that metadata; attach them with `addItemCondition()` to discount
+> individual lines.
+
 ### Application Examples
 
 ```php
+use AIArmada\Cart\Conditions\CartCondition;
+use AIArmada\Cart\Conditions\Target;
+use AIArmada\Cart\Facades\Cart;
+
 // $5 off total
 $condition = new CartCondition(
     name: 'Cart Discount',
@@ -154,21 +172,28 @@ $condition = new CartCondition(
     value: '-500'
 );
 
-// $1 off each item
-$condition = new CartCondition(
-    name: 'Per Item Discount',
+// $1 off a specific item
+Cart::addItemCondition('SKU-001', new CartCondition(
+    name: 'Item Discount',
     type: 'discount',
     target: Target::items()->applyPerItem()->build(),
     value: '-100'
-);
+));
+```
 
-// $0.50 off each unit
-$condition = new CartCondition(
-    name: 'Per Unit Discount',
-    type: 'discount',
-    target: Target::items()->applyPerUnit()->build(),
-    value: '-50'
-);
+### Free Shipping
+
+A free shipping condition carries the `free-shipping` application. The cart
+waives the shipping charge produced by the same calculation, so the result
+follows shipping added, changed, or removed after the condition is registered.
+It never discounts merchandise, and stacked free shipping conditions cannot
+waive more than the current shipping charge.
+
+```php
+use AIArmada\Cart\Conditions\ConditionPresets;
+use AIArmada\Cart\Facades\Cart;
+
+Cart::addCondition(ConditionPresets::freeShipping());
 ```
 
 ## Fixed-Value Syntax
@@ -184,6 +209,28 @@ Fixed (non-percentage) values follow one contract with no exceptions:
 > (500 minor) differ by 100x. This cliff is intentional: it keeps whole-number
 > money exact instead of routing it through float parsing. Always write the
 > decimal form when you mean major units.
+
+## Discount Caps
+
+Pass `maxDiscount` in integer minor units to cap how much a condition may
+reduce the amount at each application. The value stays truthful, so percentage
+discounts recalculate when the cart changes.
+
+```php
+use AIArmada\Cart\Conditions\CartCondition;
+
+$condition = new CartCondition(
+    name: 'Capped 50% Off',
+    type: 'discount',
+    target: 'cart@cart_subtotal/aggregate',
+    value: '-50%',
+    maxDiscount: 1500,
+);
+```
+
+A 2000 minor base applies 1000, a 3000 base applies the 1500 cap, and a 10000
+base applies the 1500 cap. The cap is serialized as `max_discount` and survives
+array normalization, cart storage, dynamic-condition metadata, and JSON.
 
 ## Condition Scopes
 

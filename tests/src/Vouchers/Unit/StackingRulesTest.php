@@ -8,7 +8,7 @@ use AIArmada\Cart\Cart;
 use AIArmada\Cart\Testing\InMemoryStorage;
 use AIArmada\Vouchers\Conditions\VoucherCondition;
 use AIArmada\Vouchers\Data\VoucherData;
-use AIArmada\Vouchers\Enums\VoucherType;
+use AIArmada\Vouchers\Data\VoucherType;
 use AIArmada\Vouchers\Stacking\Rules\CampaignExclusionRule;
 use AIArmada\Vouchers\Stacking\Rules\CategoryExclusionRule;
 use AIArmada\Vouchers\Stacking\Rules\MaxDiscountPercentageRule;
@@ -17,7 +17,7 @@ use AIArmada\Vouchers\Stacking\Rules\MaxVouchersRule;
 use AIArmada\Vouchers\Stacking\Rules\MutualExclusionRule;
 use AIArmada\Vouchers\Stacking\Rules\TypeRestrictionRule;
 use AIArmada\Vouchers\Stacking\Rules\ValueThresholdRule;
-use AIArmada\Vouchers\States\Active;
+use AIArmada\Vouchers\Stacking\StackingContext;
 
 function createStackingTestCart(int $subtotalCents = 10000): Cart
 {
@@ -65,7 +65,7 @@ function createVoucherCondition(
         'owner_type' => null,
         'starts_at' => null,
         'expires_at' => null,
-        'status' => Active::class,
+        'status' => 'active',
         'target_definition' => null,
         'metadata' => $metadata,
     ]);
@@ -80,7 +80,7 @@ describe('MaxVouchersRule', function (): void {
         $existing = collect([createVoucherCondition('EXISTING')]);
         $cart = createStackingTestCart();
 
-        $decision = $rule->evaluate($newVoucher, $existing, $cart, ['value' => 3]);
+        $decision = $rule->evaluate($newVoucher, $existing, StackingContext::fromCart($cart), ['value' => 3]);
 
         expect($decision->isAllowed())->toBeTrue();
     });
@@ -95,7 +95,7 @@ describe('MaxVouchersRule', function (): void {
         ]);
         $cart = createStackingTestCart();
 
-        $decision = $rule->evaluate($newVoucher, $existing, $cart, ['value' => 3]);
+        $decision = $rule->evaluate($newVoucher, $existing, StackingContext::fromCart($cart), ['value' => 3]);
 
         expect($decision->isDenied())->toBeTrue();
         expect($decision->reason)->toContain('Maximum of 3 voucher(s)');
@@ -110,7 +110,7 @@ describe('MaxVouchersRule', function (): void {
         ));
         $cart = createStackingTestCart();
 
-        $decision = $rule->evaluate($newVoucher, $existing, $cart, ['value' => -1]);
+        $decision = $rule->evaluate($newVoucher, $existing, StackingContext::fromCart($cart), ['value' => -1]);
 
         expect($decision->isAllowed())->toBeTrue();
     });
@@ -130,7 +130,7 @@ describe('MutualExclusionRule', function (): void {
         $existing = collect([createVoucherCondition('EXISTING', metadata: ['exclusion_groups' => ['group_b']])]);
         $cart = createStackingTestCart();
 
-        $decision = $rule->evaluate($newVoucher, $existing, $cart, ['groups' => ['group_a', 'group_b']]);
+        $decision = $rule->evaluate($newVoucher, $existing, StackingContext::fromCart($cart), ['groups' => ['group_a', 'group_b']]);
 
         expect($decision->isAllowed())->toBeTrue();
     });
@@ -141,7 +141,7 @@ describe('MutualExclusionRule', function (): void {
         $existing = collect([createVoucherCondition('EXISTING', metadata: ['exclusion_groups' => ['flash_sale']])]);
         $cart = createStackingTestCart();
 
-        $decision = $rule->evaluate($newVoucher, $existing, $cart, ['groups' => ['flash_sale']]);
+        $decision = $rule->evaluate($newVoucher, $existing, StackingContext::fromCart($cart), ['groups' => ['flash_sale']]);
 
         expect($decision->isDenied())->toBeTrue();
         expect($decision->reason)->toContain('same exclusion group');
@@ -154,7 +154,7 @@ describe('MutualExclusionRule', function (): void {
         $existing = collect([createVoucherCondition('EXISTING', metadata: ['exclusion_groups' => ['flash_sale']])]);
         $cart = createStackingTestCart();
 
-        $decision = $rule->evaluate($newVoucher, $existing, $cart, ['groups' => ['flash_sale']]);
+        $decision = $rule->evaluate($newVoucher, $existing, StackingContext::fromCart($cart), ['groups' => ['flash_sale']]);
 
         expect($decision->isAllowed())->toBeTrue();
     });
@@ -174,7 +174,7 @@ describe('TypeRestrictionRule', function (): void {
         $existing = collect();
         $cart = createStackingTestCart();
 
-        $decision = $rule->evaluate($newVoucher, $existing, $cart, [
+        $decision = $rule->evaluate($newVoucher, $existing, StackingContext::fromCart($cart), [
             'max_per_type' => ['percentage' => 1, 'fixed' => 2],
         ]);
 
@@ -187,7 +187,7 @@ describe('TypeRestrictionRule', function (): void {
         $existing = collect([createVoucherCondition('EXISTING', VoucherType::Percentage, 500)]);
         $cart = createStackingTestCart();
 
-        $decision = $rule->evaluate($newVoucher, $existing, $cart, [
+        $decision = $rule->evaluate($newVoucher, $existing, StackingContext::fromCart($cart), [
             'max_per_type' => ['percentage' => 1, 'fixed' => 2],
         ]);
 
@@ -212,7 +212,7 @@ describe('MaxDiscountRule', function (): void {
         $existing = collect();
         $cart = createStackingTestCart(10000);
 
-        $decision = $rule->evaluate($newVoucher, $existing, $cart, ['value' => 2000]);
+        $decision = $rule->evaluate($newVoucher, $existing, StackingContext::fromCart($cart), ['value' => 2000]);
 
         expect($decision->isAllowed())->toBeTrue();
     });
@@ -224,7 +224,7 @@ describe('MaxDiscountRule', function (): void {
         $existing = collect();
         $cart = createStackingTestCart(10000);
 
-        $decision = $rule->evaluate($newVoucher, $existing, $cart, ['value' => 2000]);
+        $decision = $rule->evaluate($newVoucher, $existing, StackingContext::fromCart($cart), ['value' => 2000]);
 
         expect($decision->isDenied())->toBeTrue()
             ->and($decision->reason)->toContain('exceed maximum');
@@ -236,7 +236,7 @@ describe('MaxDiscountRule', function (): void {
         $existing = collect();
         $cart = createStackingTestCart(10000);
 
-        $decision = $rule->evaluate($newVoucher, $existing, $cart, []);
+        $decision = $rule->evaluate($newVoucher, $existing, StackingContext::fromCart($cart), []);
 
         expect($decision->isAllowed())->toBeTrue();
     });
@@ -249,7 +249,7 @@ describe('MaxDiscountRule', function (): void {
         $cart = createStackingTestCart(10000);
 
         // Total would be 2000 cents, max is 1500
-        $decision = $rule->evaluate($newVoucher, $existing, $cart, ['value' => 1500]);
+        $decision = $rule->evaluate($newVoucher, $existing, StackingContext::fromCart($cart), ['value' => 1500]);
 
         expect($decision->isDenied())->toBeTrue();
     });
@@ -270,7 +270,7 @@ describe('MaxDiscountPercentageRule', function (): void {
         $existing = collect();
         $cart = createStackingTestCart(10000);
 
-        $decision = $rule->evaluate($newVoucher, $existing, $cart, ['value' => 50]);
+        $decision = $rule->evaluate($newVoucher, $existing, StackingContext::fromCart($cart), ['value' => 50]);
 
         expect($decision->isAllowed())->toBeTrue();
     });
@@ -282,7 +282,7 @@ describe('MaxDiscountPercentageRule', function (): void {
         $existing = collect();
         $cart = createStackingTestCart(10000);
 
-        $decision = $rule->evaluate($newVoucher, $existing, $cart, ['value' => 50]);
+        $decision = $rule->evaluate($newVoucher, $existing, StackingContext::fromCart($cart), ['value' => 50]);
 
         expect($decision->isDenied())->toBeTrue()
             ->and($decision->reason)->toContain('50%');
@@ -295,7 +295,7 @@ describe('MaxDiscountPercentageRule', function (): void {
         $cart = createStackingTestCart(10000);
 
         // Invalid percentage (>100)
-        $decision = $rule->evaluate($newVoucher, $existing, $cart, ['value' => 150]);
+        $decision = $rule->evaluate($newVoucher, $existing, StackingContext::fromCart($cart), ['value' => 150]);
 
         expect($decision->isAllowed())->toBeTrue();
     });
@@ -306,7 +306,7 @@ describe('MaxDiscountPercentageRule', function (): void {
         $existing = collect();
         $cart = createEmptyStackingTestCart();
 
-        $decision = $rule->evaluate($newVoucher, $existing, $cart, ['value' => 50]);
+        $decision = $rule->evaluate($newVoucher, $existing, StackingContext::fromCart($cart), ['value' => 50]);
 
         expect($decision->isAllowed())->toBeTrue();
     });
@@ -326,7 +326,7 @@ describe('ValueThresholdRule', function (): void {
         $existing = collect([createVoucherCondition('EXISTING')]);
         $cart = createStackingTestCart(10000);
 
-        $decision = $rule->evaluate($newVoucher, $existing, $cart, ['minimum' => 5000]);
+        $decision = $rule->evaluate($newVoucher, $existing, StackingContext::fromCart($cart), ['minimum' => 5000]);
 
         expect($decision->isAllowed())->toBeTrue();
     });
@@ -337,7 +337,7 @@ describe('ValueThresholdRule', function (): void {
         $existing = collect([createVoucherCondition('EXISTING')]);
         $cart = createStackingTestCart(3000);
 
-        $decision = $rule->evaluate($newVoucher, $existing, $cart, ['minimum' => 5000]);
+        $decision = $rule->evaluate($newVoucher, $existing, StackingContext::fromCart($cart), ['minimum' => 5000]);
 
         expect($decision->isDenied())->toBeTrue()
             ->and($decision->reason)->toContain('at least');
@@ -349,7 +349,7 @@ describe('ValueThresholdRule', function (): void {
         $existing = collect(); // No existing vouchers
         $cart = createStackingTestCart(1000);
 
-        $decision = $rule->evaluate($newVoucher, $existing, $cart, ['minimum' => 5000]);
+        $decision = $rule->evaluate($newVoucher, $existing, StackingContext::fromCart($cart), ['minimum' => 5000]);
 
         expect($decision->isAllowed())->toBeTrue();
     });
@@ -360,7 +360,7 @@ describe('ValueThresholdRule', function (): void {
         $existing = collect([createVoucherCondition('EXISTING')]);
         $cart = createStackingTestCart(1000);
 
-        $decision = $rule->evaluate($newVoucher, $existing, $cart, []);
+        $decision = $rule->evaluate($newVoucher, $existing, StackingContext::fromCart($cart), []);
 
         expect($decision->isAllowed())->toBeTrue();
     });
@@ -380,7 +380,7 @@ describe('CampaignExclusionRule', function (): void {
         $existing = collect([createVoucherCondition('EXISTING', metadata: ['campaign_id' => 'campaign-b'])]);
         $cart = createStackingTestCart();
 
-        $decision = $rule->evaluate($newVoucher, $existing, $cart, []);
+        $decision = $rule->evaluate($newVoucher, $existing, StackingContext::fromCart($cart), []);
 
         expect($decision->isAllowed())->toBeTrue();
     });
@@ -391,7 +391,7 @@ describe('CampaignExclusionRule', function (): void {
         $existing = collect([createVoucherCondition('EXISTING', metadata: ['campaign_id' => 'campaign-a'])]);
         $cart = createStackingTestCart();
 
-        $decision = $rule->evaluate($newVoucher, $existing, $cart, []);
+        $decision = $rule->evaluate($newVoucher, $existing, StackingContext::fromCart($cart), []);
 
         expect($decision->isDenied())->toBeTrue();
     });
@@ -402,7 +402,7 @@ describe('CampaignExclusionRule', function (): void {
         $existing = collect([createVoucherCondition('EXISTING', metadata: ['campaign_id' => 'campaign-a'])]);
         $cart = createStackingTestCart();
 
-        $decision = $rule->evaluate($newVoucher, $existing, $cart, []);
+        $decision = $rule->evaluate($newVoucher, $existing, StackingContext::fromCart($cart), []);
 
         expect($decision->isAllowed())->toBeTrue();
     });
@@ -422,7 +422,7 @@ describe('CategoryExclusionRule', function (): void {
         $existing = collect([createVoucherCondition('EXISTING', metadata: ['target_categories' => ['clothing']])]);
         $cart = createStackingTestCart();
 
-        $decision = $rule->evaluate($newVoucher, $existing, $cart, []);
+        $decision = $rule->evaluate($newVoucher, $existing, StackingContext::fromCart($cart), []);
 
         expect($decision->isAllowed())->toBeTrue();
     });
@@ -433,7 +433,7 @@ describe('CategoryExclusionRule', function (): void {
         $existing = collect([createVoucherCondition('EXISTING', metadata: ['target_categories' => ['electronics']])]);
         $cart = createStackingTestCart();
 
-        $decision = $rule->evaluate($newVoucher, $existing, $cart, []);
+        $decision = $rule->evaluate($newVoucher, $existing, StackingContext::fromCart($cart), []);
 
         expect($decision->isDenied())->toBeTrue();
     });
@@ -444,7 +444,7 @@ describe('CategoryExclusionRule', function (): void {
         $existing = collect([createVoucherCondition('EXISTING', metadata: ['target_categories' => ['electronics']])]);
         $cart = createStackingTestCart();
 
-        $decision = $rule->evaluate($newVoucher, $existing, $cart, []);
+        $decision = $rule->evaluate($newVoucher, $existing, StackingContext::fromCart($cart), []);
 
         expect($decision->isAllowed())->toBeTrue();
     });

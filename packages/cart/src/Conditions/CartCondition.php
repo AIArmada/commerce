@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace AIArmada\Cart\Conditions;
 
 use AIArmada\Cart\Cart;
+use AIArmada\Cart\Conditions\Enums\ConditionApplication;
+use AIArmada\Cart\Conditions\Enums\ConditionPhase;
+use AIArmada\Cart\Conditions\Enums\ConditionScope;
 use AIArmada\Cart\Exceptions\InvalidCartConditionException;
 use AIArmada\Cart\Models\CartItem;
 use AIArmada\Cart\Support\CartMoney;
@@ -39,7 +42,8 @@ final class CartCondition implements Arrayable, Jsonable, JsonSerializable
         private array $attributes = [],
         private int $order = 0,
         ?array $rules = null,
-        private ?self $staticConditionCache = null
+        private ?self $staticConditionCache = null,
+        private ?int $maxDiscount = null
     ) {
         $this->target = ConditionTarget::from($target);
         $this->value = $this->normalizeValue($value);
@@ -75,6 +79,7 @@ final class CartCondition implements Arrayable, Jsonable, JsonSerializable
         }
 
         $target = ConditionTarget::from($targetData);
+        $maxDiscount = self::normalizeMaxDiscount($data['max_discount'] ?? null);
 
         return new self(
             name: $data['name'] ?? throw new InvalidCartConditionException('Condition name is required'),
@@ -83,7 +88,8 @@ final class CartCondition implements Arrayable, Jsonable, JsonSerializable
             value: $data['value'] ?? throw new InvalidCartConditionException('Condition value is required'),
             attributes: $data['attributes'] ?? [],
             order: $data['order'] ?? 0,
-            rules: $data['rules'] ?? null
+            rules: $data['rules'] ?? null,
+            maxDiscount: $maxDiscount
         );
     }
 
@@ -153,6 +159,16 @@ final class CartCondition implements Arrayable, Jsonable, JsonSerializable
         return $this->order;
     }
 
+    public function getMaxDiscount(): ?int
+    {
+        return $this->maxDiscount;
+    }
+
+    public function waivesShipping(): bool
+    {
+        return $this->target->application === ConditionApplication::FREE_SHIPPING;
+    }
+
     /**
      * Apply condition to a value using integer arithmetic.
      *
@@ -161,6 +177,10 @@ final class CartCondition implements Arrayable, Jsonable, JsonSerializable
      */
     public function apply(int $amountCents): int
     {
+        if ($this->waivesShipping()) {
+            return $amountCents;
+        }
+
         $roundingMode = $this->getRoundingMode();
 
         $result = match ($this->getOperator()) {
@@ -171,6 +191,10 @@ final class CartCondition implements Arrayable, Jsonable, JsonSerializable
             '%' => $this->applyPercentage($amountCents, $roundingMode),
             default => $amountCents,
         };
+
+        if ($this->maxDiscount !== null && $result < $amountCents) {
+            $result = max($result, $amountCents - $this->maxDiscount);
+        }
 
         return max(0, $result);
     }
@@ -237,6 +261,10 @@ final class CartCondition implements Arrayable, Jsonable, JsonSerializable
         $targetInput = $changes['target_definition']
             ?? $this->target;
 
+        $maxDiscount = array_key_exists('max_discount', $changes)
+            ? self::normalizeMaxDiscount($changes['max_discount'])
+            : $this->maxDiscount;
+
         return new static(
             name: $changes['name'] ?? $this->name,
             type: $changes['type'] ?? $this->type,
@@ -244,7 +272,8 @@ final class CartCondition implements Arrayable, Jsonable, JsonSerializable
             value: $changes['value'] ?? $this->value,
             attributes: $changes['attributes'] ?? $this->attributes,
             order: $changes['order'] ?? $this->order,
-            rules: $changes['rules'] ?? $this->rules
+            rules: $changes['rules'] ?? $this->rules,
+            maxDiscount: $maxDiscount
         );
     }
 
@@ -301,7 +330,8 @@ final class CartCondition implements Arrayable, Jsonable, JsonSerializable
                 value: $this->value,
                 attributes: $this->attributes,
                 order: $this->order,
-                rules: null
+                rules: null,
+                maxDiscount: $this->maxDiscount
             );
         }
 
@@ -316,7 +346,8 @@ final class CartCondition implements Arrayable, Jsonable, JsonSerializable
             value: $this->value,
             attributes: $this->attributes,
             order: $this->order,
-            rules: null
+            rules: null,
+            maxDiscount: $this->maxDiscount
         );
 
         return $this->staticConditionCache;
@@ -349,6 +380,7 @@ final class CartCondition implements Arrayable, Jsonable, JsonSerializable
             'type' => $this->type,
             'target_definition' => $this->target->toArray(),
             'value' => $this->value,
+            'max_discount' => $this->maxDiscount,
             'attributes' => $this->attributes,
             'order' => $this->order,
             'rules' => $this->rules,
@@ -407,6 +439,19 @@ final class CartCondition implements Arrayable, Jsonable, JsonSerializable
         return $value;
     }
 
+    private static function normalizeMaxDiscount(mixed $value): ?int
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        if (! is_int($value)) {
+            throw new InvalidCartConditionException('Condition max_discount must be an integer in minor units');
+        }
+
+        return $value;
+    }
+
     /**
      * Validate condition data
      */
@@ -422,6 +467,15 @@ final class CartCondition implements Arrayable, Jsonable, JsonSerializable
 
         if ($this->value === '') {
             throw new InvalidCartConditionException('Condition value cannot be empty');
+        }
+
+        if ($this->maxDiscount !== null && $this->maxDiscount < 0) {
+            throw new InvalidCartConditionException('Condition max_discount cannot be negative');
+        }
+
+        if ($this->waivesShipping()
+            && ($this->target->scope !== ConditionScope::CART || $this->target->phase !== ConditionPhase::SHIPPING)) {
+            throw new InvalidCartConditionException('Free shipping conditions must target the cart at the shipping phase');
         }
 
         if ($this->isPercentage()) {

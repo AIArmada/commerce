@@ -1,5 +1,8 @@
 parameters:
     customRulesetUsed: true
+    configDirectories:
+        - %currentWorkingDirectory%/config
+        - %currentWorkingDirectory%/packages/cashier-chip/config
     paths:
         - ../src
     excludePaths:
@@ -12,6 +15,6 @@ services:
     -
         class: PackageArchitecture\StaticAnalysis\PackageOwnedWriteRule
         arguments:
-            projectRoot: %currentWorkingDirectory%
+            projectRoot: %currentWorkingDirectory%/packages/cashier-chip
         tags:
             - phpstan.rules.rule
