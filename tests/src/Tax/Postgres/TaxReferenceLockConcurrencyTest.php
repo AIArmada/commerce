@@ -432,7 +432,6 @@ it('leaves an owner class alone when a global class with the same slug is delete
     }
 });
 
-
 it('serializes partial rate updates on the current row while preserving parent lock order', function (): void {
     $context = taxPostgresSetup();
 

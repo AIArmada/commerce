@@ -30,6 +30,9 @@ function validateExemptableBindOwner(?Model $owner): void
 }
 
 beforeEach(function (): void {
+    $taxConfig = require dirname(__DIR__, 5) . '/packages/tax/config/tax.php';
+    config()->set('tax.features.exemptions.entities', $taxConfig['features']['exemptions']['entities']);
+
     $this->originalMorphMap = Relation::morphMap();
 });
 

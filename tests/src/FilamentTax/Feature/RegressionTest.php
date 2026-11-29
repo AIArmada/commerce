@@ -52,6 +52,9 @@ use Livewire\Component as LivewireComponent;
 uses(TestCase::class);
 
 beforeEach(function (): void {
+    $taxConfig = require dirname(__DIR__, 4) . '/packages/tax/config/tax.php';
+    config()->set('tax.features.exemptions.entities', $taxConfig['features']['exemptions']['entities']);
+
     Gate::policy(TaxZone::class, TaxZonePolicy::class);
     Gate::policy(TaxRate::class, TaxRatePolicy::class);
     Gate::policy(TaxClass::class, TaxClassPolicy::class);
@@ -404,7 +407,7 @@ it('scopes exemptable customer search to the current owner', function (): void {
     roundTwoBindOwner($ownerA);
 
     [$host, $schema] = roundTwoExemptionForm();
-    $schema->fill(['exemptable_type' => Customer::class]);
+    $schema->fill(['exemptable_type' => (new Customer)->getMorphClass()]);
 
     $select = roundTwoFindComponent($schema->getComponents(), 'exemptable_id');
 
@@ -432,7 +435,7 @@ it('scopes exemptable customer group search to the current owner', function (): 
     roundTwoBindOwner($ownerA);
 
     [$host, $schema] = roundTwoExemptionForm();
-    $schema->fill(['exemptable_type' => CustomerGroup::class]);
+    $schema->fill(['exemptable_type' => (new CustomerGroup)->getMorphClass()]);
 
     $select = roundTwoFindComponent($schema->getComponents(), 'exemptable_id');
 
@@ -454,7 +457,7 @@ it('rejects duplicate certificate numbers within the same owner', function (): v
     $customer = Customer::query()->create(['first_name' => 'Cert', 'last_name' => 'Holder']);
 
     TaxExemption::query()->create([
-        'exemptable_type' => Customer::class,
+        'exemptable_type' => (new Customer)->getMorphClass(),
         'exemptable_id' => $customer->getKey(),
         'reason' => 'Existing',
         'status' => 'approved',
@@ -463,7 +466,7 @@ it('rejects duplicate certificate numbers within the same owner', function (): v
 
     [$host, $schema] = roundTwoExemptionForm();
     $schema->fill([
-        'exemptable_type' => Customer::class,
+        'exemptable_type' => (new Customer)->getMorphClass(),
         'exemptable_id' => (string) $customer->getKey(),
         'certificate_number' => 'R2-DUP-1',
         'reason' => 'Duplicate',
@@ -491,7 +494,7 @@ it('allows duplicate certificate numbers across owners', function (): void {
     $customer = Customer::query()->create(['first_name' => 'Cert', 'last_name' => 'Across']);
 
     TaxExemption::query()->create([
-        'exemptable_type' => Customer::class,
+        'exemptable_type' => (new Customer)->getMorphClass(),
         'exemptable_id' => $customer->getKey(),
         'reason' => 'Existing',
         'status' => 'approved',
@@ -504,7 +507,7 @@ it('allows duplicate certificate numbers across owners', function (): void {
 
     [$host, $schema] = roundTwoExemptionForm();
     $schema->fill([
-        'exemptable_type' => Customer::class,
+        'exemptable_type' => (new Customer)->getMorphClass(),
         'exemptable_id' => (string) $ownCustomer->getKey(),
         'certificate_number' => 'R2-DUP-2',
         'reason' => 'Cross owner',
