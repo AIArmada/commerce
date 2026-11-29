@@ -24,24 +24,37 @@ abstract class ApplicationsRelationManager extends MembershipRelationManager
 
     public function table(Table $table): Table
     {
+        $labels = static::roleLabels();
+
         return $table
+            ->defaultSort('created_at', 'desc')
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['applicant', 'reviewer']))
             ->columns([
                 TextColumn::make('applicant.name')->searchable(),
-                TextColumn::make('status')->badge(),
+                TextColumn::make('applicant.email')->searchable(),
+                TextColumn::make('status')->badge()
+                    ->formatStateUsing(static fn (ApplicationStatus $state): string => $state->label())
+                    ->color(static fn (ApplicationStatus $state): string => match ($state) {
+                        ApplicationStatus::Pending => 'warning',
+                        ApplicationStatus::Approved => 'success',
+                        ApplicationStatus::Rejected => 'danger',
+                        ApplicationStatus::Cancelled => 'gray',
+                    }),
                 TextColumn::make('justification')->limit(100)->wrap(),
-                TextColumn::make('granted_role')->badge(),
+                TextColumn::make('granted_role')->badge()
+                    ->formatStateUsing(static fn (string $state): string => $labels[$state] ?? $state),
                 TextColumn::make('reviewer.name'),
                 TextColumn::make('created_at')->dateTime()->sortable(),
                 TextColumn::make('reviewed_at')->dateTime(),
             ])
             ->filters([
                 SelectFilter::make('status')->options(collect(ApplicationStatus::cases())->mapWithKeys(
-                    static fn (ApplicationStatus $status): array => [$status->value => ucfirst($status->value)],
+                    static fn (ApplicationStatus $status): array => [$status->value => $status->label()],
                 )->all()),
             ])
             ->actions([
                 Action::make('approve')
+                    ->authorize(fn (): bool => $this->canMutate())
                     ->color('success')
                     ->visible(fn (MembershipApplication $record): bool => $record->status === ApplicationStatus::Pending)
                     ->form([
@@ -49,26 +62,33 @@ abstract class ApplicationsRelationManager extends MembershipRelationManager
                         Textarea::make('note')->maxLength(5000),
                     ])
                     ->requiresConfirmation()
-                    ->action(function (MembershipApplication $record, array $data): void {
-                        static::assertSubject($this->authorizedSubject(), $record);
-                        app(ApproveMembershipApplicationAction::class)->handle($record, $this->actor(), static::assignableRole($data['role'] ?? null), $data['note'] ?? null);
+                    ->action(function (ApplicationsRelationManager $livewire, MembershipApplication $record, array $data): void {
+                        static::assertSubject($livewire->authorizedSubject(), $record);
+                        $role = static::assignableRole($data['role'] ?? null);
+                        $note = $data['note'] ?? null;
+                        abort_unless($note === null || is_string($note), 422);
+                        $livewire->runMutation(fn () => app(ApproveMembershipApplicationAction::class)->handle($record, $livewire->actor(), $role, $note));
                     }),
                 Action::make('reject')
+                    ->authorize(fn (): bool => $this->canMutate())
                     ->color('danger')
                     ->visible(fn (MembershipApplication $record): bool => $record->status === ApplicationStatus::Pending)
                     ->form([Textarea::make('note')->maxLength(5000)])
                     ->requiresConfirmation()
-                    ->action(function (MembershipApplication $record, array $data): void {
-                        static::assertSubject($this->authorizedSubject(), $record);
-                        app(RejectMembershipApplicationAction::class)->handle($record, $this->actor(), $data['note'] ?? null);
+                    ->action(function (ApplicationsRelationManager $livewire, MembershipApplication $record, array $data): void {
+                        static::assertSubject($livewire->authorizedSubject(), $record);
+                        $note = $data['note'] ?? null;
+                        abort_unless($note === null || is_string($note), 422);
+                        $livewire->runMutation(fn () => app(RejectMembershipApplicationAction::class)->handle($record, $livewire->actor(), $note));
                     }),
                 Action::make('cancel')
+                    ->authorize(fn (): bool => $this->canMutate())
                     ->color('danger')
                     ->visible(fn (MembershipApplication $record): bool => $record->status === ApplicationStatus::Pending)
                     ->requiresConfirmation()
-                    ->action(function (MembershipApplication $record): void {
-                        static::assertSubject($this->authorizedSubject(), $record);
-                        app(CancelMembershipApplicationAction::class)->handle($record, $this->actor());
+                    ->action(function (ApplicationsRelationManager $livewire, MembershipApplication $record): void {
+                        static::assertSubject($livewire->authorizedSubject(), $record);
+                        $livewire->runMutation(fn () => app(CancelMembershipApplicationAction::class)->handle($record, $livewire->actor()));
                     }),
             ]);
     }
