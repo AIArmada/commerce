@@ -89,6 +89,11 @@ final class CalculateShippingStep extends AbstractCheckoutStep
         if ($cartShipping !== null) {
             $shippingTotal = $cartShipping['value'];
 
+            if ($this->hasCommittedFreeShippingVoucher($session)) {
+                $shippingTotal = 0;
+                $shippingData['free_shipping_voucher'] = true;
+            }
+
             $shippingData = array_merge($shippingData, [
                 'source' => 'cart_condition',
                 'condition_name' => $cartShipping['name'],
@@ -138,6 +143,11 @@ final class CalculateShippingStep extends AbstractCheckoutStep
 
         $shippingTotal = $selectedRate['rate'] ?? 0;
 
+        if ($this->hasCommittedFreeShippingVoucher($session)) {
+            $shippingTotal = 0;
+            $shippingData['free_shipping_voucher'] = true;
+        }
+
         $shippingData = array_merge($shippingData, [
             'source' => 'shipping_adapter',
             'available_rates' => $rates,
@@ -164,6 +174,52 @@ final class CalculateShippingStep extends AbstractCheckoutStep
             'rates_count' => count($rates),
             'source' => 'shipping_adapter',
         ]);
+    }
+
+    private function hasCommittedFreeShippingVoucher(CheckoutSession $session): bool
+    {
+        $allocations = $session->discount_data['allocations'] ?? [];
+        $commitments = $session->discount_data['commitments'] ?? [];
+
+        if (! is_array($allocations) || ! is_array($commitments)) {
+            return false;
+        }
+
+        $allocatedCodes = [];
+
+        foreach ($allocations as $allocation) {
+            if (! is_array($allocation)
+                || ($allocation['provider_key'] ?? null) !== 'vouchers'
+                || data_get($allocation, 'meta.free_shipping') !== true) {
+                continue;
+            }
+
+            $code = $allocation['code'] ?? null;
+
+            if (is_string($code) && $code !== '') {
+                $allocatedCodes[$code] = true;
+            }
+        }
+
+        if ($allocatedCodes === []) {
+            return false;
+        }
+
+        foreach ($commitments as $commitment) {
+            if (! is_array($commitment)
+                || ($commitment['provider_key'] ?? null) !== 'vouchers'
+                || data_get($commitment, 'meta.free_shipping') !== true) {
+                continue;
+            }
+
+            $token = $commitment['reservation_token'] ?? null;
+
+            if (is_string($token) && isset($allocatedCodes[$token])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function isShippingNotRequired(CheckoutSession $session): bool

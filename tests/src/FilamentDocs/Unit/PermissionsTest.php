@@ -6,15 +6,19 @@ use AIArmada\Authz\Features\Authorization\Models\Permission;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\Docs\Enums\DocApprovalStatus;
+use AIArmada\Docs\Features\Approvals\Models\DocApproval;
 use AIArmada\Docs\Models\Doc;
-use AIArmada\Docs\Models\DocApproval;
+use AIArmada\FilamentDocs\Actions\RecordPaymentAction;
+use AIArmada\FilamentDocs\Actions\SendEmailAction;
 use AIArmada\FilamentDocs\Pages\AgingReportPage;
 use AIArmada\FilamentDocs\Pages\PendingApprovalsPage;
 use AIArmada\FilamentDocs\Resources\DocEmailTemplateResource;
 use AIArmada\FilamentDocs\Resources\DocResource;
 use AIArmada\FilamentDocs\Resources\DocResource\RelationManagers\ApprovalsRelationManager;
+use AIArmada\FilamentDocs\Resources\DocResource\RelationManagers\VersionsRelationManager;
 use AIArmada\FilamentDocs\Resources\DocSequenceResource;
 use AIArmada\FilamentDocs\Resources\DocTemplateResource;
+use Filament\Tables\Table;
 
 uses(TestCase::class);
 
@@ -182,4 +186,26 @@ it('still lets the assigned user act without the approval ability (M5)', functio
     $this->actingAs($other);
 
     expect($method->invoke(null, $assigned))->toBeFalse();
+});
+
+it('requires document update permission for custom payment and email actions', function (): void {
+    $this->actingAs(filamentDocs_userWithAbilities(['document.viewAny', 'document.view']));
+
+    expect(RecordPaymentAction::make()->isAuthorized())->toBeFalse()
+        ->and(SendEmailAction::make()->isAuthorized())->toBeFalse();
+
+    $this->actingAs(filamentDocs_userWithAbilities(['document.update']));
+
+    expect(RecordPaymentAction::make()->isAuthorized())->toBeTrue()
+        ->and(SendEmailAction::make()->isAuthorized())->toBeTrue();
+});
+
+it('requires document update permission to restore a document version', function (): void {
+    $manager = new VersionsRelationManager;
+    $manager->ownerRecord = Doc::factory()->make();
+    $this->actingAs(filamentDocs_userWithAbilities(['document.viewAny', 'document.view']));
+    expect($manager->table(Table::make($manager))->getAction('restore')->isAuthorized())->toBeFalse();
+
+    $this->actingAs(filamentDocs_userWithAbilities(['document.update']));
+    expect($manager->table(Table::make($manager))->getAction('restore')->isAuthorized())->toBeTrue();
 });

@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use AIArmada\Cart\Conditions\ConditionPresets;
+use AIArmada\Cart\Exceptions\InvalidCartConditionException;
 use AIArmada\Cart\Facades\Cart;
 
 describe('Shipping Conditions', function (): void {
@@ -99,6 +101,58 @@ describe('Multiple Shipping Scenarios', function (): void {
         Cart::addShipping('Free Shipping', 0.00);
 
         expect(Cart::total()->getAmount())->toBe(10000);
+    });
+
+    it('waives the current shipping charge through lazy and eager pipelines', function (bool $lazy): void {
+        config()->set('cart.performance.lazy_pipeline', $lazy);
+
+        Cart::add('item', 'Item', 100.00, 1);
+        Cart::addCondition(ConditionPresets::freeShipping());
+
+        expect(Cart::total()->getAmount())->toBe(10000);
+
+        Cart::addShipping('Standard Shipping', 8.00);
+
+        expect(Cart::total()->getAmount())->toBe(10000)
+            ->and(Cart::subtotalWithoutConditions()->getAmount())->toBe(10000);
+
+        Cart::addShipping('Express Shipping', 15.00);
+
+        expect(Cart::total()->getAmount())->toBe(10000);
+
+        Cart::addShipping('Economy Shipping', 5.00);
+
+        expect(Cart::total()->getAmount())->toBe(10000);
+
+        Cart::removeShipping();
+
+        expect(Cart::total()->getAmount())->toBe(10000);
+    })->with([
+        'lazy pipeline' => [true],
+        'eager pipeline' => [false],
+    ]);
+
+    it('waives percentage-based shipping without touching merchandise', function (): void {
+        Cart::add('item', 'Item', 100.00, 1);
+        Cart::addShipping('Calculated Shipping', '10%');
+        Cart::addCondition(ConditionPresets::freeShipping());
+
+        expect(Cart::total()->getAmount())->toBe(10000);
+    });
+
+    it('waives shipping only once when free shipping conditions stack', function (): void {
+        Cart::add('item', 'Item', 100.00, 1);
+        Cart::addShipping('Standard Shipping', 8.00);
+        Cart::addCondition(ConditionPresets::freeShipping('First Free Shipping'));
+        Cart::addCondition(ConditionPresets::freeShipping('Second Free Shipping'));
+
+        expect(Cart::total()->getAmount())->toBe(10000);
+    });
+
+    it('rejects a free shipping condition outside the shipping phase', function (): void {
+        expect(fn () => ConditionPresets::freeShipping()->with([
+            'target_definition' => 'cart@cart_subtotal/free-shipping',
+        ]))->toThrow(InvalidCartConditionException::class, 'Free shipping conditions must target the cart at the shipping phase');
     });
 });
 

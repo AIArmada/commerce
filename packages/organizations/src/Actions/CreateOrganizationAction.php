@@ -13,7 +13,6 @@ use AIArmada\Organizations\Models\Organization;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
@@ -40,7 +39,7 @@ final class CreateOrganizationAction
 
         $member = (new Organization)->members()->getRelated()->newQuery()->whereKey($creator->getKey())->first();
 
-        if ($member === null || ! $member->is($creator)) {
+        if ($member === null || ! $member->is($creator) || ! is_a($creator, $member::class)) {
             throw new InvalidArgumentException('The creator must use the organization member model and be persisted.');
         }
 
@@ -74,7 +73,7 @@ final class CreateOrganizationAction
 
         for ($attempt = 0; $attempt < 3; $attempt++) {
             try {
-                return DB::transaction(function () use ($creator, $description, $name, $slug): Organization {
+                return (new Organization)->getConnection()->transaction(function () use ($creator, $description, $name, $slug): Organization {
                     $slug = $this->uniqueSlug($slug ?? Str::slug($name));
                     $now = CarbonImmutable::now();
 
@@ -93,8 +92,8 @@ final class CreateOrganizationAction
                         throw new RuntimeException('Organization save was cancelled.');
                     }
 
-                    $this->addMember->handleLocked($organization, $creator, MemberRole::Owner);
-                    DB::afterCommit(fn () => $this->lifecycleHook->created($organization, $creator));
+                    $this->addMember->handle($organization, $creator, MemberRole::Owner);
+                    $organization->getConnection()->afterCommit(fn () => $this->lifecycleHook->created($organization, $creator));
 
                     return $organization;
                 });

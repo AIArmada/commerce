@@ -162,14 +162,14 @@ final class CheckoutTaxSnapshot
         }
 
         if ($rawLines === []) {
-            if ((int) $session->tax_total !== 0 || $shippingTax !== 0) {
+            if ($shippingTax !== (int) $session->tax_total || ($shippingTax > 0 && $discounts !== [])) {
                 throw new InvalidArgumentException('Order tax snapshot is missing canonical line data.');
             }
 
             return [
                 'lines' => [],
                 'discounts' => $discounts,
-                'shipping_additional_tax' => 0,
+                'shipping_additional_tax' => $shippingTax,
             ];
         }
 

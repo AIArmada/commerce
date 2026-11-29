@@ -1,0 +1,17 @@
+parameters:
+    customRulesetUsed: true
+    configDirectories:
+        - %currentWorkingDirectory%/config
+        - %currentWorkingDirectory%/packages/pricing/config
+    paths:
+        - ../src
+        - ../config
+    tmpDir: ../../../build/phpstan-arch-pricing
+
+services:
+    -
+        class: PackageArchitecture\StaticAnalysis\PackageOwnedWriteRule
+        arguments:
+            projectRoot: null
+        tags:
+            - phpstan.rules.rule

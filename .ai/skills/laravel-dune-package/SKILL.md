@@ -5,6 +5,8 @@ description: Build a fresh Laravel Composer package (src/ + Spatie package-skele
 
 # Laravel Dune — Composer Packages (`src/`)
 
+> **Monorepo tests:** All Pest/PHPUnit tests belong in `tests/src/<PackageNamespace>/` at the commerce repository root, including `Arch/PackageArchTest.php`. The scaffolder detects this monorepo and routes generated tests there. Do not add `packages/<pkg>/tests/` or package-local test autoload mappings.
+
 > **Monorepo root:** Point `--root` to `packages/<pkg>`, run verification with the root binaries (`./vendor/bin/pest --parallel <affected-test-path>`, `./vendor/bin/phpstan analyse packages/<pkg>/src --level=6`, `./vendor/bin/pint --test` on changed files), and follow the monorepo model/database/multitenancy contracts in `.ai/guidelines/`.
 
 Build or convert reusable Laravel 11 / 12 / 13 packages (e.g., `spatie/package-skeleton-laravel` / `spatie/laravel-package-tools`) using Dune’s mechanical boundaries and strict package-safety laws. Read [references/package-architecture.md](references/package-architecture.md) for layout contracts and [references/converting-existing-package.md](references/converting-existing-package.md) when migrating an existing package.

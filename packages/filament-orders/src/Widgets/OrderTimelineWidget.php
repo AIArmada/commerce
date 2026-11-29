@@ -6,6 +6,7 @@ namespace AIArmada\FilamentOrders\Widgets;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRecordOwnerContext;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use AIArmada\Orders\Contracts\OrderNotes;
 use AIArmada\Orders\Models\Order;
 use Filament\Facades\Filament;
 use Filament\Forms;
@@ -185,11 +186,12 @@ final class OrderTimelineWidget extends Widget implements HasForms
         }
 
         try {
-            $this->record->orderNotes()->create([
-                'content' => $note['content'],
-                'visibility' => $note['visibility'],
-                'user_id' => Filament::auth()->id(),
-            ]);
+            app(OrderNotes::class)->add(
+                (string) $this->record->getKey(),
+                $note['content'],
+                $note['visibility'],
+                (string) $user->getAuthIdentifier(),
+            );
         } catch (Throwable $e) {
             report($e);
 

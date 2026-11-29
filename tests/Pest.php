@@ -25,6 +25,7 @@ use AIArmada\Commerce\Tests\FilamentAddressing\FilamentAddressingTestCase;
 use AIArmada\Commerce\Tests\FilamentAffiliateNetwork\FilamentAffiliateNetworkTestCase;
 use AIArmada\Commerce\Tests\FilamentAuthz\FilamentAuthzTestCase;
 use AIArmada\Commerce\Tests\FilamentInventory\FilamentInventoryTestCase;
+use AIArmada\Commerce\Tests\FilamentReferences\FilamentReferencesTestCase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Inventory\InventoryTestCase;
 use AIArmada\Commerce\Tests\Jnt\JntTestCase;
@@ -179,6 +180,7 @@ pest()->extend(TaxTestCase::class)->in('src/Tax');
 pest()->extend(FilamentInventoryTestCase::class)->in('src/FilamentInventory');
 
 pest()->extend(FilamentAddressingTestCase::class)->in('src/FilamentAddressing');
+pest()->extend(FilamentReferencesTestCase::class)->in('src/FilamentReferences');
 
 pest()->extend(FilamentAuthzTestCase::class)->in('src/FilamentAuthzScoped');
 
@@ -362,25 +364,31 @@ beforeEach(function (): void {
 })->in('src/Customers'); // @phpstan-ignore method.notFound
 
 /**
- * Capture DB::afterCommit callbacks so tests can invoke them on demand
- * instead of letting them fire on transaction/savepoint release.
+ * Capture after-commit callbacks at the transaction manager, including
+ * those registered directly on the model's database connection.
  *
  * @return Closure(): void
  */
 function captureAfterCommitHooks(): Closure
 {
     $afterCommitCallbacks = [];
+    $connection = DB::connection();
+    $manager = app('db.transactions');
 
-    $spy = Mockery::mock(DB::getFacadeRoot())->makePartial();
-    $spy->shouldReceive('afterCommit')->andReturnUsing(
+    $spy = Mockery::mock($manager)->makePartial();
+    $spy->shouldReceive('addCallback')->andReturnUsing(
         function (callable $callback) use (&$afterCommitCallbacks): void {
             $afterCommitCallbacks[] = $callback;
         }
     );
-    DB::swap($spy);
+    $connection->setTransactionManager($spy);
 
-    return function () use (&$afterCommitCallbacks): void {
-        foreach ($afterCommitCallbacks as $callback) {
+    return function () use (&$afterCommitCallbacks, $connection, $manager): void {
+        $connection->setTransactionManager($manager);
+        $callbacks = $afterCommitCallbacks;
+        $afterCommitCallbacks = [];
+
+        foreach ($callbacks as $callback) {
             $callback();
         }
     };

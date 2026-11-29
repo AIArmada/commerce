@@ -15,6 +15,8 @@ return new class extends Migration
         Schema::create(config('rewards.database.tables.funding_sources', 'reward_funding_sources'), function (Blueprint $table) use ($jsonType): void {
 
             $table->uuid('id')->primary();
+            $table->nullableMorphs('owner');
+            $table->string('owner_key', 191);
             $table->string('source_ref', 191);
             $table->char('currency', 3)->index();
             $table->unsignedBigInteger('amount_minor');
@@ -24,7 +26,8 @@ return new class extends Migration
             $table->string('funded_by_role', 16);
             $table->timestampTz('funded_at');
             $table->timestampsTz();
-            $table->unique(['source_ref', 'currency']);
+            $table->index(['owner_type', 'owner_id', 'source_ref', 'currency'], 'reward_funding_sources_owner_ref_idx');
+            $table->unique(['owner_key', 'source_ref', 'currency']);
         });
     }
 };

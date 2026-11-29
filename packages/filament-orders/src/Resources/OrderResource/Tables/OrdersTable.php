@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentOrders\Resources\OrderResource\Tables;
 
+use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\FilamentOrders\Resources\OrderResource;
+use AIArmada\Orders\Contracts\OrderAdministration;
 use AIArmada\Orders\Models\Order;
+use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -15,6 +18,7 @@ use Filament\Forms;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 
 class OrdersTable
 {
@@ -55,7 +59,7 @@ class OrdersTable
 
                 Tables\Columns\TextColumn::make('grand_total')
                     ->label('Total')
-                    ->money(fn (Order $record): string => $record->currency, divideBy: 100)
+                    ->formatStateUsing(fn (int $state, Order $record): string => MoneyFormatter::formatMinor($state, $record->currency))
                     ->sortable()
                     ->alignEnd(),
 
@@ -96,11 +100,11 @@ class OrdersTable
                         return $query
                             ->when(
                                 $data['from'],
-                                fn (Builder $query, $date) => $query->whereDate('created_at', '>=', $date)
+                                fn (Builder $query, $date) => $query->where('created_at', '>=', CarbonImmutable::parse($date)->startOfDay())
                             )
                             ->when(
                                 $data['until'],
-                                fn (Builder $query, $date) => $query->whereDate('created_at', '<=', $date)
+                                fn (Builder $query, $date) => $query->where('created_at', '<', CarbonImmutable::parse($date)->addDay()->startOfDay())
                             );
                     }),
             ])
@@ -116,7 +120,9 @@ class OrdersTable
             ])
             ->bulkActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make()
+                        ->authorizeIndividualRecords('delete')
+                        ->action(fn (Collection $records) => app(OrderAdministration::class)->deleteDrafts(array_map('strval', $records->modelKeys()))),
                 ]),
             ]);
     }

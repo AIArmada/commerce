@@ -7,9 +7,10 @@ namespace AIArmada\FilamentPricing\Resources\PriceListResource\RelationManagers;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
-use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\CommerceSupport\Support\OwnerQuery;
+use AIArmada\FilamentPricing\Actions\DeletePricingBulkAction;
 use AIArmada\FilamentPricing\Support\CatalogReference;
+use AIArmada\Pricing\Actions\SavePriceTier;
+use AIArmada\Pricing\Models\PriceTier;
 use AIArmada\Products\Models\Product;
 use AIArmada\Products\Models\Variant;
 use Filament\Actions;
@@ -35,11 +36,6 @@ final class TiersRelationManager extends RelationManager
 
     protected static ?string $recordTitleAttribute = 'min_quantity';
 
-    private function resolveOwner(): ?Model
-    {
-        return OwnerContext::resolve();
-    }
-
     public function form(Schema $schema): Schema
     {
         return $schema
@@ -63,14 +59,8 @@ final class TiersRelationManager extends RelationManager
                             ->getSearchResultsUsing(function (string $search, Get $get): array {
                                 $type = $get('tierable_type');
 
-                                $owner = $this->resolveOwner();
-
                                 if ($type === Product::class) {
-                                    $query = OwnerQuery::applyToEloquentBuilder(
-                                        Product::query(),
-                                        $owner,
-                                        (bool) config('products.features.owner.include_global', false)
-                                    );
+                                    $query = CatalogReference::applyOwnerScope(Product::query(), 'products');
 
                                     return LikeSearch::whereLike($query, 'name', LikeSearch::contains($search))
                                         ->limit(50)
@@ -83,12 +73,8 @@ final class TiersRelationManager extends RelationManager
 
                                     return $variantQuery
                                         ->with('product')
-                                        ->whereHas('product', function ($query) use ($owner): void {
-                                            OwnerQuery::applyToEloquentBuilder(
-                                                $query,
-                                                $owner,
-                                                (bool) config('products.features.owner.include_global', false)
-                                            );
+                                        ->whereHas('product', function ($query): void {
+                                            CatalogReference::applyOwnerScope($query, 'products');
                                         })
                                         ->where(function ($query) use ($search): void {
                                             $pattern = LikeSearch::contains($search);
@@ -110,19 +96,12 @@ final class TiersRelationManager extends RelationManager
 
                                 $type = $get('tierable_type');
 
-                                $owner = $this->resolveOwner();
-
                                 if (! in_array($type, CatalogReference::allowedTypes(), true)) {
                                     return null;
                                 }
 
                                 /** @var Builder<Model> $query */
-                                $query = $type::query();
-                                $query = OwnerQuery::applyToEloquentBuilder(
-                                    $query,
-                                    $owner,
-                                    (bool) config('products.features.owner.include_global', false)
-                                );
+                                $query = CatalogReference::applyOwnerScope($type::query(), 'products');
 
                                 $record = $query->whereKey($value)->first();
 
@@ -279,16 +258,19 @@ final class TiersRelationManager extends RelationManager
             ])
             ->headerActions([
                 Actions\CreateAction::make()
-                    ->mutateFormDataUsing(fn (array $data): array => CatalogReference::validateFormData($data, 'tierable_type', 'tierable_id')),
+                    ->mutateFormDataUsing(fn (array $data): array => CatalogReference::validateFormData($data, 'tierable_type', 'tierable_id'))
+                    ->using(fn (array $data): PriceTier => app(SavePriceTier::class)->create([...$data, 'price_list_id' => $this->getOwnerRecord()->getKey()])),
             ])
             ->actions([
                 Actions\EditAction::make()
-                    ->mutateFormDataUsing(fn (array $data): array => CatalogReference::validateFormData($data, 'tierable_type', 'tierable_id')),
-                Actions\DeleteAction::make(),
+                    ->mutateFormDataUsing(fn (array $data): array => CatalogReference::validateFormData($data, 'tierable_type', 'tierable_id'))
+                    ->using(fn (PriceTier $record, array $data): PriceTier => app(SavePriceTier::class)->update($record, [...$data, 'price_list_id' => $this->getOwnerRecord()->getKey()])),
+                Actions\DeleteAction::make()
+                    ->using(fn (PriceTier $record): bool => app(SavePriceTier::class)->delete($record)),
             ])
             ->bulkActions([
                 Actions\BulkActionGroup::make([
-                    Actions\DeleteBulkAction::make(),
+                    DeletePricingBulkAction::make(),
                 ]),
             ]);
     }

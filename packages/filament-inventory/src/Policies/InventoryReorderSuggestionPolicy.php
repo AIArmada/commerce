@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentInventory\Policies;
 
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\Inventory\Features\Replenishment\Models\InventoryReorderSuggestion;
 use Illuminate\Foundation\Auth\User;
 
 final class InventoryReorderSuggestionPolicy
@@ -16,7 +18,8 @@ final class InventoryReorderSuggestionPolicy
 
     public function view(User $user, mixed $model): bool
     {
-        return FilamentPermission::hasAbility('inventory-reorder-suggestion.view');
+        return FilamentPermission::hasAbility('inventory-reorder-suggestion.view')
+            && $this->canAccess($model);
     }
 
     public function create(User $user): bool
@@ -26,11 +29,25 @@ final class InventoryReorderSuggestionPolicy
 
     public function update(User $user, mixed $model): bool
     {
-        return FilamentPermission::hasAbility('inventory-reorder-suggestion.update');
+        return FilamentPermission::hasAbility('inventory-reorder-suggestion.update')
+            && $this->canMutate($model);
     }
 
     public function delete(User $user, mixed $model): bool
     {
-        return FilamentPermission::hasAbility('inventory-reorder-suggestion.delete');
+        return FilamentPermission::hasAbility('inventory-reorder-suggestion.delete')
+            && $this->canMutate($model);
+    }
+
+    private function canAccess(mixed $model): bool
+    {
+        return $model instanceof InventoryReorderSuggestion
+            && OwnerUiScope::canAccessRecord($model);
+    }
+
+    private function canMutate(mixed $model): bool
+    {
+        return $model instanceof InventoryReorderSuggestion
+            && OwnerUiScope::canMutateRecord($model);
     }
 }

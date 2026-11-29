@@ -105,6 +105,76 @@ it('can apply fixed amount discount', function (): void {
     expect($result)->toBe(9500);
 });
 
+it('caps a discount at its maximum discount', function (int $base, int $expected): void {
+    $condition = new CartCondition(
+        name: 'Capped Discount',
+        type: 'discount',
+        target: 'cart@cart_subtotal/aggregate',
+        value: '-50%',
+        maxDiscount: 1500,
+    );
+
+    expect($condition->apply($base))->toBe($expected)
+        ->and($condition->getCalculatedValue($base))->toBe($expected - $base);
+})->with([
+    'below cap' => [2000, 1000],
+    'at cap' => [3000, 1500],
+    'above cap' => [10000, 8500],
+]);
+
+it('does not apply a discount cap to zero or increasing amounts', function (): void {
+    $discount = new CartCondition(
+        name: 'Fixed Cap',
+        type: 'discount',
+        target: 'cart@cart_subtotal/aggregate',
+        value: '-5000',
+        maxDiscount: 1500,
+    );
+
+    $charge = new CartCondition(
+        name: 'Charge',
+        type: 'fee',
+        target: 'cart@cart_subtotal/aggregate',
+        value: '+10%',
+        maxDiscount: 1500,
+    );
+
+    expect($discount->apply(0))->toBe(0)
+        ->and($discount->apply(1000))->toBe(0)
+        ->and($charge->apply(1000))->toBe(1100);
+});
+
+it('roundtrips the maximum discount through arrays, copies, and static conditions', function (): void {
+    $condition = new CartCondition(
+        name: 'Capped Discount',
+        type: 'discount',
+        target: 'cart@cart_subtotal/aggregate',
+        value: '-50%',
+        maxDiscount: 1500,
+        rules: [static fn (): bool => true],
+    );
+
+    $restored = CartCondition::fromArray($condition->toArray());
+    $copied = $condition->with(['name' => 'Copied']);
+    $static = $condition->withoutRules();
+
+    expect($condition->toArray()['max_discount'])->toBe(1500)
+        ->and($restored->getMaxDiscount())->toBe(1500)
+        ->and($copied->getMaxDiscount())->toBe(1500)
+        ->and($static->getMaxDiscount())->toBe(1500)
+        ->and($static->apply(3000))->toBe(1500);
+});
+
+it('rejects a negative maximum discount', function (): void {
+    expect(fn () => new CartCondition(
+        name: 'Invalid Cap',
+        type: 'discount',
+        target: 'cart@cart_subtotal/aggregate',
+        value: '-10%',
+        maxDiscount: -1,
+    ))->toThrow(InvalidCartConditionException::class, 'Condition max_discount cannot be negative');
+});
+
 it('can apply percentage charge to value', function (): void {
     $condition = new CartCondition(
         name: '8% Tax',

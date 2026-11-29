@@ -9,16 +9,16 @@ use AIArmada\Chip\Events\PurchasePaid;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Jnt\Features\Orders\Models\JntOrder;
 use AIArmada\Jnt\Features\Tracking\Models\JntTrackingEvent;
+use AIArmada\Orders\Contracts\OrderMetadataWriter;
+use AIArmada\Orders\Contracts\OrderPaymentConfirmation;
 use AIArmada\Orders\Models\Order;
-use AIArmada\Orders\Services\OrderService;
-use AIArmada\Vouchers\Models\Voucher;
-use AIArmada\Vouchers\Models\VoucherUsage;
 use Illuminate\Support\Facades\Log;
 
 final class HandleChipPaymentSuccess
 {
     public function __construct(
-        private readonly OrderService $orderService,
+        private readonly OrderPaymentConfirmation $payments,
+        private readonly OrderMetadataWriter $metadata,
     ) {}
 
     /**
@@ -45,8 +45,7 @@ final class HandleChipPaymentSuccess
             return;
         }
 
-        // Don't process if already paid
-        if ($order->isPaid() || $order->payments()->where('transaction_id', $event->getPurchaseId())->exists()) {
+        if ($order->isPaid()) {
             $this->ensureShipmentCreated($order);
 
             Log::info('Order already marked as paid', [
@@ -57,8 +56,12 @@ final class HandleChipPaymentSuccess
             return;
         }
 
-        $this->orderService->confirmPayment(
-            order: $order,
+        if ($order->payments()->where('transaction_id', $event->getPurchaseId())->exists()) {
+            return;
+        }
+
+        $this->payments->confirm(
+            orderId: (string) $order->getKey(),
             transactionId: $event->getPurchaseId(),
             gateway: 'chip',
             amount: $event->getAmount(),
@@ -69,23 +72,26 @@ final class HandleChipPaymentSuccess
             ],
         );
 
-        $order->metadata = array_merge($order->metadata ?? [], [
+        $this->metadata->merge((string) $order->getKey(), [
             'chip_purchase_id' => $event->getPurchaseId(),
             'chip_payment_method' => $event->getPaymentMethod(),
             'chip_paid_at' => now()->toISOString(),
         ]);
-        $order->save();
+        $order->refresh();
 
         Log::info('Order updated to paid status', [
             'order_id' => $order->id,
             'order_number' => $order->order_number,
         ]);
 
+        if (! $order->isPaid()) {
+            return;
+        }
+
         $this->ensureShipmentCreated($order);
 
         // Process post-payment actions
         $this->trackAffiliateConversion($order, $event);
-        $this->updateVoucherUsage($order);
     }
 
     /**
@@ -146,55 +152,6 @@ final class HandleChipPaymentSuccess
             'order_id' => $order->id,
             'affiliate_code' => $affiliateCode,
             'commission' => $affiliate->calculateCommission($order->subtotal),
-        ]);
-    }
-
-    /**
-     * Update voucher usage if applicable.
-     */
-    private function updateVoucherUsage(Order $order): void
-    {
-        $voucherCode = $order->metadata['voucher_code'] ?? null;
-
-        if (! is_string($voucherCode) || $voucherCode === '') {
-            return;
-        }
-
-        $voucher = Voucher::where('code', $voucherCode)->first();
-
-        if (! $voucher) {
-            Log::warning('Voucher not found for usage tracking', [
-                'order_id' => $order->id,
-                'voucher_code' => $voucherCode,
-            ]);
-
-            return;
-        }
-
-        // Create a VoucherUsage record for redemption tracking
-        VoucherUsage::create([
-            'voucher_id' => $voucher->id,
-            'discount_amount' => $order->discount_total,
-            'currency' => $order->currency ?? 'MYR',
-            'channel' => VoucherUsage::CHANNEL_AUTOMATIC,
-            'notes' => null,
-            'metadata' => [
-                'customer_id' => $order->customer_id,
-                'customer_type' => $order->customer_type,
-                'subtotal' => $order->subtotal,
-                'grand_total' => $order->grand_total,
-            ],
-            'redeemed_by_type' => 'order',
-            'redeemed_by_id' => $order->id,
-            'used_at' => now(),
-        ]);
-
-        Log::info('Voucher usage recorded', [
-            'order_id' => $order->id,
-            'voucher_code' => $voucherCode,
-            'voucher_id' => $voucher->id,
-            'discount_amount' => $order->discount_total,
-            'new_applied_count' => $voucher->applied_count,
         ]);
     }
 

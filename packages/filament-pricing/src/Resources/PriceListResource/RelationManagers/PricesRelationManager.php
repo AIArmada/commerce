@@ -7,9 +7,10 @@ namespace AIArmada\FilamentPricing\Resources\PriceListResource\RelationManagers;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
-use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\CommerceSupport\Support\OwnerQuery;
+use AIArmada\FilamentPricing\Actions\DeletePricingBulkAction;
 use AIArmada\FilamentPricing\Support\CatalogReference;
+use AIArmada\Pricing\Actions\SavePrice;
+use AIArmada\Pricing\Models\Price;
 use AIArmada\Products\Models\Product;
 use AIArmada\Products\Models\Variant;
 use Filament\Actions;
@@ -29,11 +30,6 @@ final class PricesRelationManager extends RelationManager
     protected static string $relationship = 'prices';
 
     protected static ?string $title = 'Prices';
-
-    private function resolveOwner(): ?Model
-    {
-        return OwnerContext::resolve();
-    }
 
     public function form(Schema $schema): Schema
     {
@@ -56,14 +52,8 @@ final class PricesRelationManager extends RelationManager
                     ->getSearchResultsUsing(function (string $search, Get $get): array {
                         $type = $get('priceable_type');
 
-                        $owner = $this->resolveOwner();
-
                         if ($type === Product::class) {
-                            $query = OwnerQuery::applyToEloquentBuilder(
-                                Product::query(),
-                                $owner,
-                                (bool) config('products.features.owner.include_global', false)
-                            );
+                            $query = CatalogReference::applyOwnerScope(Product::query(), 'products');
 
                             return LikeSearch::whereLike($query, 'name', LikeSearch::contains($search))
                                 ->limit(50)
@@ -76,12 +66,8 @@ final class PricesRelationManager extends RelationManager
 
                             return $variantQuery
                                 ->with('product')
-                                ->whereHas('product', function ($query) use ($owner): void {
-                                    OwnerQuery::applyToEloquentBuilder(
-                                        $query,
-                                        $owner,
-                                        (bool) config('products.features.owner.include_global', false)
-                                    );
+                                ->whereHas('product', function ($query): void {
+                                    CatalogReference::applyOwnerScope($query, 'products');
                                 })
                                 ->where(function ($query) use ($search): void {
                                     $pattern = LikeSearch::contains($search);
@@ -103,18 +89,16 @@ final class PricesRelationManager extends RelationManager
 
                         $type = $get('priceable_type');
 
-                        $owner = $this->resolveOwner();
-
-                        if ($type !== Product::class && $type !== Variant::class) {
+                        if (! in_array($type, CatalogReference::allowedTypes(), true)) {
                             return null;
                         }
 
-                        $includeGlobal = (bool) config('products.features.owner.include_global', false);
-                        $query = $type === Product::class
-                            ? OwnerQuery::applyToEloquentBuilder(Product::query(), $owner, $includeGlobal)
-                            : Variant::query()->whereHas('product', static function (Builder $query) use ($owner, $includeGlobal): void {
-                                OwnerQuery::applyToEloquentBuilder($query, $owner, $includeGlobal);
-                            });
+                        /** @var Builder<Model> $query */
+                        $query = $type === Variant::class
+                            ? Variant::query()->whereHas('product', static function (Builder $query): void {
+                                CatalogReference::applyOwnerScope($query, 'products');
+                            })
+                            : CatalogReference::applyOwnerScope(Product::query(), 'products');
 
                         $record = $query
                             ->whereKey($value)
@@ -181,7 +165,23 @@ final class PricesRelationManager extends RelationManager
 
                 Tables\Columns\TextColumn::make('priceable.name')
                     ->label('Product')
-                    ->searchable(),
+                    ->searchable(query: function (Builder $query, string $search): Builder {
+                        $pattern = LikeSearch::contains($search);
+
+                        return $query->whereHasMorph(
+                            'priceable',
+                            [Product::class, Variant::class],
+                            static function (Builder $inner, string $type) use ($pattern): void {
+                                if ($type === Product::class) {
+                                    LikeSearch::whereLike($inner, 'name', $pattern);
+
+                                    return;
+                                }
+
+                                LikeSearch::whereLike($inner, 'sku', $pattern);
+                            },
+                        );
+                    }),
 
                 Tables\Columns\TextColumn::make('amount')
                     ->label('Price')
@@ -209,16 +209,19 @@ final class PricesRelationManager extends RelationManager
             ])
             ->headerActions([
                 Actions\CreateAction::make()
-                    ->mutateFormDataUsing(fn (array $data): array => CatalogReference::validateFormData($data, 'priceable_type', 'priceable_id')),
+                    ->mutateFormDataUsing(fn (array $data): array => CatalogReference::validateFormData($data, 'priceable_type', 'priceable_id'))
+                    ->using(fn (array $data): Price => app(SavePrice::class)->create([...$data, 'price_list_id' => $this->getOwnerRecord()->getKey()])),
             ])
             ->actions([
                 Actions\EditAction::make()
-                    ->mutateFormDataUsing(fn (array $data): array => CatalogReference::validateFormData($data, 'priceable_type', 'priceable_id')),
-                Actions\DeleteAction::make(),
+                    ->mutateFormDataUsing(fn (array $data): array => CatalogReference::validateFormData($data, 'priceable_type', 'priceable_id'))
+                    ->using(fn (Price $record, array $data): Price => app(SavePrice::class)->update($record, [...$data, 'price_list_id' => $this->getOwnerRecord()->getKey()])),
+                Actions\DeleteAction::make()
+                    ->using(fn (Price $record): bool => app(SavePrice::class)->delete($record)),
             ])
             ->bulkActions([
                 Actions\BulkActionGroup::make([
-                    Actions\DeleteBulkAction::make(),
+                    DeletePricingBulkAction::make(),
                 ]),
             ]);
     }

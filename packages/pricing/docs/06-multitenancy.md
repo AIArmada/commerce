@@ -158,6 +158,8 @@ $price = Price::create([
 ]);
 ```
 
+Owner-scoped price and tier writes fail closed when the morph type is missing or cannot be resolved to an installed model class. A tenant price may reference an owned record from the same owner, or a global record when `include_global` is enabled. A global price may reference only global records; tenant-owned references are rejected. Non-Eloquent `Priceable` implementations remain valid shared types.
+
 ## Global Records
 
 Global records (where `owner_type` and `owner_id` are `null`) are shared only when a query opts in via `include_global`. Plain owner-scoped reads never see them, and `owner = null` never means "all owners":

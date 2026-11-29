@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerConte
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
 use AIArmada\Products\Actions\GenerateVariants;
+use AIArmada\Products\Actions\SaveVariant;
 use AIArmada\Products\Exceptions\VariantGenerationLimitExceeded;
 use AIArmada\Products\Models\Product;
 use AIArmada\Products\Models\Variant;
@@ -30,7 +31,9 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\LazyCollection;
 use Illuminate\Validation\Rules\Unique;
+use Throwable;
 
 final class VariantsRelationManager extends RelationManager
 {
@@ -193,7 +196,8 @@ final class VariantsRelationManager extends RelationManager
                         }
 
                         return $data;
-                    }),
+                    })
+                    ->using(fn (array $data): Variant => app(SaveVariant::class)->create($this->catalogProduct(), $data)),
             ])
             ->actions([
                 EditAction::make()
@@ -224,19 +228,42 @@ final class VariantsRelationManager extends RelationManager
                         }
 
                         return $data;
-                    }),
-                DeleteAction::make(),
+                    })
+                    ->using(fn (Variant $record, array $data): Variant => app(SaveVariant::class)->update($this->catalogProduct(), $record, $data)),
+                DeleteAction::make()
+                    ->using(fn (Variant $record): bool => app(SaveVariant::class)->delete($this->catalogProduct(), $record)),
             ])
             ->bulkActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make()
+                        ->authorizeIndividualRecords('delete')
+                        ->using(function (DeleteBulkAction $action, Collection | LazyCollection $records): void {
+                            $reported = false;
+                            $product = $this->catalogProduct();
+
+                            foreach ($records as $record) {
+                                try {
+                                    if (! $record instanceof Variant
+                                        || ! app(SaveVariant::class)->delete($product, $record)) {
+                                        $action->reportBulkProcessingFailure();
+                                    }
+                                } catch (Throwable $exception) {
+                                    $action->reportBulkProcessingFailure();
+
+                                    if (! $reported) {
+                                        report($exception);
+                                        $reported = true;
+                                    }
+                                }
+                            }
+                        }),
                     BulkAction::make('enable')
                         ->label('Enable')
                         ->icon('heroicon-o-check-circle')
                         ->action(function (Collection $records): void {
                             /** @var Collection<int, Variant> $records */
                             $records->each(function (Variant $record): void {
-                                $record->update(['is_enabled' => true]);
+                                app(SaveVariant::class)->update($this->catalogProduct(), $record, ['is_enabled' => true]);
                             });
                         }),
                     BulkAction::make('disable')
@@ -245,10 +272,18 @@ final class VariantsRelationManager extends RelationManager
                         ->action(function (Collection $records): void {
                             /** @var Collection<int, Variant> $records */
                             $records->each(function (Variant $record): void {
-                                $record->update(['is_enabled' => false]);
+                                app(SaveVariant::class)->update($this->catalogProduct(), $record, ['is_enabled' => false]);
                             });
                         }),
                 ]),
             ]);
+    }
+
+    private function catalogProduct(): Product
+    {
+        $product = $this->getOwnerRecord();
+        abort_unless($product instanceof Product, 404);
+
+        return $product;
     }
 }

@@ -29,6 +29,7 @@ beforeEach(function (): void {
         $table->timestamps();
     });
 
+    config()->set('orders.currency.default', 'MYR');
     config()->set('orders.owner.enabled', true);
     config()->set('orders.owner.include_global', true);
     config()->set('orders.owner.auto_assign_on_create', false);
@@ -101,6 +102,19 @@ it('calculates stats using an owner-scoped query', function (): void {
         return $order;
     });
 
+    OwnerContext::withOwner($ownerA, function () use ($ownerA): void {
+        $order = Order::query()->make([
+            'status' => Created::class,
+            'currency' => 'JPY',
+            'subtotal' => 12345,
+            'grand_total' => 12345,
+            'paid_at' => now(),
+        ]);
+
+        $order->assignOwner($ownerA);
+        $order->save();
+    });
+
     // Yesterday (owner A): 1 paid order
     $orderYesterday = OwnerContext::withOwner($ownerA, function () use ($ownerA): Order {
         $order = Order::query()->make([
@@ -134,11 +148,12 @@ it('calculates stats using an owner-scoped query', function (): void {
     $scopedTodayOrders = Order::query()->forOwner(includeGlobal: true)->whereDate('created_at', $today)->count();
     $unscopedTodayOrders = Order::query()->withoutOwnerScope()->whereDate('created_at', $today)->count();
 
-    $scopedTodayRevenue = Order::query()->forOwner(includeGlobal: true)->whereDate('created_at', $today)->whereNotNull('paid_at')->sum('grand_total');
+    $scopedTodayRevenue = Order::query()->forOwner(includeGlobal: true)->whereDate('created_at', $today)->whereNotNull('paid_at')->where('currency', 'MYR')->sum('grand_total');
     $unscopedTodayRevenue = Order::query()->withoutOwnerScope()->whereDate('created_at', $today)->whereNotNull('paid_at')->sum('grand_total');
 
     expect($scopedTodayOrders)->toBeLessThan($unscopedTodayOrders);
-    expect($scopedTodayRevenue)->toBeLessThan($unscopedTodayRevenue);
+    expect($scopedTodayRevenue)->toBeLessThan($unscopedTodayRevenue)
+        ->and((int) $scopedTodayRevenue)->toBe(12500);
 
     $widget = app(OrderStatsWidget::class);
 

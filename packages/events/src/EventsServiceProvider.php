@@ -41,7 +41,8 @@ use AIArmada\Events\Platform\FeatureCatalog;
 use AIArmada\Events\Platform\FeatureModule;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Events\Platform\Queries\OwnerScopedEventAdministrationStats;
-use AIArmada\Orders\Contracts\OrderServiceInterface;
+use AIArmada\Orders\Contracts\OrderItemFulfillmentMarker;
+use AIArmada\Orders\Contracts\OrderRefunds;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use RuntimeException;
@@ -130,7 +131,8 @@ final class EventsServiceProvider extends PackageServiceProvider
         $this->app->bind(EventTicketingDriver::class, TicketingDriver::class);
         $this->app->bind(EventSeatingDriver::class, SeatingDriver::class);
         $this->app->bind(EventOrderDriver::class, static fn (Application $app): OrdersDriver => new OrdersDriver(
-            orders: $app->bound(OrderServiceInterface::class) ? $app->make(OrderServiceInterface::class) : null,
+            orders: $app->bound(OrderRefunds::class) ? $app->make(OrderRefunds::class) : null,
+            itemMarkers: $app->bound(OrderItemFulfillmentMarker::class) ? $app->make(OrderItemFulfillmentMarker::class) : null,
             gateways: $app->bound(PaymentGatewayResolverInterface::class) ? $app->make(PaymentGatewayResolverInterface::class) : null,
         ));
         $this->app->bind(EventCartDriver::class, CartCheckoutDriver::class);

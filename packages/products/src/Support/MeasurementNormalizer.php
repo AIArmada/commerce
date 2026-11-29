@@ -61,7 +61,7 @@ final class MeasurementNormalizer
             throw new InvalidArgumentException(sprintf('Unsupported weight unit [%s].', $unit));
         }
 
-        return (int) round((float) $weight * $factor);
+        return (int) round(self::normalizeMeasurement($weight, $factor));
     }
 
     public static function dimensionToCentimetres(float | int | string | null $dimension, ?string $unit): ?float
@@ -77,7 +77,22 @@ final class MeasurementNormalizer
             throw new InvalidArgumentException(sprintf('Unsupported dimension unit [%s].', $unit));
         }
 
-        return round((float) $dimension * $factor, 2);
+        return round(self::normalizeMeasurement($dimension, $factor), 2);
+    }
+
+    private static function normalizeMeasurement(float | int | string $value, float $factor): float
+    {
+        if (! is_numeric($value)) {
+            throw new InvalidArgumentException('Measurement must be numeric.');
+        }
+
+        $normalized = (float) $value * $factor;
+
+        if (! is_finite($normalized) || $normalized < 0 || $normalized >= (float) PHP_INT_MAX) {
+            throw new InvalidArgumentException('Measurement is outside the supported range.');
+        }
+
+        return $normalized;
     }
 
     private static function normalizeUnit(?string $unit, string $default): string

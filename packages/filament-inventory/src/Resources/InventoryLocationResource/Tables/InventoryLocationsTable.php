@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentInventory\Resources\InventoryLocationResource\Tables;
 
+use AIArmada\FilamentInventory\Actions\DeleteInventoryLocationBulkAction;
+use AIArmada\Inventory\Features\Stock\Actions\SaveInventoryLocation;
+use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
-use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Support\Icons\Heroicon;
@@ -85,12 +87,13 @@ final class InventoryLocationsTable
                     ->icon(Heroicon::OutlinedPencil),
 
                 DeleteAction::make()
+                    ->using(fn (InventoryLocation $record): bool => app(SaveInventoryLocation::class)->delete($record))
                     ->icon(Heroicon::OutlinedTrash)
                     ->requiresConfirmation(),
             ])
             ->bulkActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make()
+                    DeleteInventoryLocationBulkAction::make()
                         ->label('Delete selected')
                         ->icon(Heroicon::OutlinedTrash)
                         ->requiresConfirmation(),

@@ -43,9 +43,9 @@ final class ReferralsServiceProvider extends PackageServiceProvider
         if (is_array($configuredDrivers['voucher'] ?? null)
             && ($configuredDrivers['voucher']['enabled'] ?? false)
             && $this->symbolsExist([
-                'AIArmada\\Vouchers\\Actions\\CreateVoucher',
-                'AIArmada\\Vouchers\\Actions\\ExpireVoucher',
-                'AIArmada\\Vouchers\\Models\\Voucher',
+                'AIArmada\\Vouchers\\Features\\Lifecycle\\Api\\VoucherCreator',
+                'AIArmada\\Vouchers\\Features\\Lifecycle\\Api\\VoucherExpiry',
+                'AIArmada\\Vouchers\\Features\\Lifecycle\\Models\\Voucher',
             ])) {
             $this->app->singleton(VouchersReferralFulfillment::class);
             $drivers['voucher'] = VouchersReferralFulfillment::class;
@@ -65,10 +65,9 @@ final class ReferralsServiceProvider extends PackageServiceProvider
         if (is_array($configuredDrivers['reward_points'] ?? null)
             && ($configuredDrivers['reward_points']['enabled'] ?? false)
             && $this->symbolsExist([
-                'AIArmada\\Rewards\\Jobs\\EvaluateRewardEntitlementJob',
+                'AIArmada\\Rewards\\Features\\Entitlements\\Api\\RewardPointsEntitlementApi',
                 'AIArmada\\Rewards\\Contracts\\RewardSourceFactReader',
-                'AIArmada\\Rewards\\Support\\RewardSourceFact',
-                'AIArmada\\Rewards\\Models\\RewardAward',
+                'AIArmada\\Rewards\\Data\\RewardSourceFact',
             ])) {
             $this->app->singleton(RewardsPointsFulfillment::class);
             $drivers['reward_points'] = RewardsPointsFulfillment::class;

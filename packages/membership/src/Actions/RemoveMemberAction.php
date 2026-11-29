@@ -7,63 +7,54 @@ namespace AIArmada\Membership\Actions;
 use AIArmada\Membership\Contracts\MembershipHook;
 use AIArmada\Membership\Contracts\MembershipMutationGuard;
 use AIArmada\Membership\Enums\MemberRole;
-use AIArmada\Membership\Services\MembershipRoleSyncService;
+use AIArmada\Membership\Queries\MembershipIdentityMapper;
+use AIArmada\Membership\Queries\MembershipMembersQuery;
+use AIArmada\Membership\Support\LockedMembershipSubject;
 use AIArmada\Membership\Support\MembershipSubjectGuard;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 final class RemoveMemberAction
 {
     use AsAction;
 
-    public function handle(Model $subject, Model $user): void
+    public function __construct(
+        private readonly MembershipMembersQuery $members,
+        private readonly MembershipSubjectGuard $subjectGuard,
+        private readonly SyncMembershipRolesAction $roleSync,
+    ) {}
+
+    public function handle(Model | LockedMembershipSubject $subject, Model $user): void
     {
-        app(MembershipSubjectGuard::class)->validate($subject);
+        LockedMembershipSubject::run($subject, function (LockedMembershipSubject $locked) use ($user): void {
+            $subject = $locked->subject();
+            $this->subjectGuard->validate($subject);
+            $member = $this->members->find($subject, $user);
 
-        DB::transaction(function () use ($subject, $user): void {
-            $subject->newQuery()->whereKey($subject->getKey())->lockForUpdate()->firstOrFail();
-            $this->handleLocked($subject, $user);
-        });
-    }
+            if ($member === null) {
+                return;
+            }
 
-    public function handleLocked(Model $subject, Model $user, ?Model $existingMember = null): bool
-    {
-        if ($subject->getConnection()->transactionLevel() === 0) {
-            $this->handle($subject, $user);
+            $role = MemberRole::fromSpatieRoleName((string) $this->members->role($member));
 
-            return true;
-        }
+            if ($subject instanceof MembershipMutationGuard) {
+                $subject->assertMemberCanBeRemoved(MembershipIdentityMapper::fromModel($member), $role?->value);
+            }
 
-        app(MembershipSubjectGuard::class)->validate($subject);
+            $this->members->relationForMember($subject, $user)->detach($user->getKey());
 
-        /** @phpstan-ignore method.notFound */
-        $member = $existingMember ?? $subject->members()->whereKey($user->getKey())->first();
+            if ($role !== null) {
+                $this->roleSync->revokeFromUser($subject, $user, $role);
+            }
 
-        if ($member === null) {
-            return false;
-        }
-
-        /** @phpstan-ignore property.notFound */
-        $role = MemberRole::fromSpatieRoleName((string) $member->pivot?->role);
-
-        if ($subject instanceof MembershipMutationGuard) {
-            $subject->assertMemberCanBeRemoved($member);
-        }
-
-        /** @phpstan-ignore method.notFound */
-        $subject->members()->detach($user->getKey());
-
-        if ($role !== null) {
-            app(MembershipRoleSyncService::class)->revokeFromUser($subject, $user, $role);
-        }
-
-        DB::afterCommit(static function () use ($subject, $user, $role): void {
             if (app()->bound(MembershipHook::class)) {
-                app(MembershipHook::class)->onMemberRemoved($subject, $user, $role);
+                $subjectIdentity = MembershipIdentityMapper::fromModel($subject);
+                $userIdentity = MembershipIdentityMapper::fromModel($user);
+
+                $subject->getConnection()->afterCommit(static function () use ($subjectIdentity, $userIdentity, $role): void {
+                    app(MembershipHook::class)->onMemberRemoved($subjectIdentity, $userIdentity, $role?->value);
+                });
             }
         });
-
-        return true;
     }
 }

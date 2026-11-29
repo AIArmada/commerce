@@ -59,6 +59,11 @@ final class ConditionTargetBuilder
         return $this->apply(ConditionApplication::PER_GROUP);
     }
 
+    public function applyFreeShipping(): self
+    {
+        return $this->apply(ConditionApplication::FREE_SHIPPING);
+    }
+
     public function where(string $field, ConditionFilterOperator | string $operator, mixed $value): self
     {
         $operator = $operator instanceof ConditionFilterOperator

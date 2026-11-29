@@ -4,12 +4,17 @@ declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\FilamentOrganizations\FilamentOrganizationsTestCase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\FilamentOrganizations\RelationManagers\AbstractMemberInvitationsRelationManager;
 use AIArmada\FilamentOrganizations\Resources\OrganizationResource\RelationManagers\InvitationsRelationManager;
 use AIArmada\Membership\Actions\InviteMemberAction;
+use AIArmada\Membership\Actions\RevokeInvitationAction;
 use AIArmada\Membership\Enums\InvitationStatus;
 use AIArmada\Membership\Enums\MemberRole;
+use AIArmada\Membership\Models\MembershipInvitation;
 use AIArmada\Organizations\Actions\CreateOrganizationAction;
+use Carbon\CarbonInterface;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 uses(FilamentOrganizationsTestCase::class);
@@ -71,7 +76,7 @@ it('hides revoke for settled invitations', function (): void {
 
     $pending = app(InviteMemberAction::class)->handle($org, 'pending-one@example.com', MemberRole::Viewer, $owner);
     $revoked = app(InviteMemberAction::class)->handle($org, 'settled-one@example.com', MemberRole::Viewer, $owner);
-    $revoked->transitionStatus(InvitationStatus::Revoked, $owner);
+    $revoked->transitionTo(InvitationStatus::Revoked, $owner)->save();
     $revoked->save();
 
     expect(invitationAction('revoke', $manager)->record($pending)->isVisible())->toBeTrue()
@@ -87,6 +92,53 @@ it('refuses to revoke invitations from other organizations', function (): void {
 
     try {
         invitationAction('revoke', $manager)->record($foreign)->call();
+
+        $this->fail('Expected an HttpException for a foreign invitation.');
+    } catch (HttpException $exception) {
+        expect($exception->getStatusCode())->toBe(404);
+    }
+
+    expect($foreign->fresh()->status)->toBe(InvitationStatus::Pending);
+});
+
+it('refuses cross-subject revocation through the abstract invitation manager', function (): void {
+    [$org, $owner] = invitationOrganization('Abstract Revoke Home');
+
+    $manager = new class extends AbstractMemberInvitationsRelationManager
+    {
+        protected function createInvitation(
+            Model $owner,
+            string $recipient,
+            string $role,
+            Model $actor,
+            ?CarbonInterface $expiresAt,
+            string $channel,
+        ): void {}
+
+        protected function revokeInvitation(
+            Model $owner,
+            MembershipInvitation $invitation,
+            Model $actor,
+        ): void {
+            app(RevokeInvitationAction::class)->handle($invitation, $actor);
+        }
+
+        protected function authorizeInvitationMutation(string $ability, Model $owner): void {}
+    };
+
+    $manager->ownerRecord = $org;
+
+    $otherOwner = User::factory()->create();
+    $otherOrg = CreateOrganizationAction::make()->handle($otherOwner, ['name' => 'Abstract Revoke Other']);
+    $foreign = app(InviteMemberAction::class)->handle($otherOrg, 'foreign-abstract@example.com', MemberRole::Viewer, $otherOwner);
+
+    $table = $manager->table(Table::make($manager));
+    $action = collect($table->getActions())->firstWhere(fn ($candidate): bool => $candidate->getName() === 'revokeInvitation');
+
+    expect($action)->not->toBeNull();
+
+    try {
+        $action->livewire($manager)->record($foreign)->call();
 
         $this->fail('Expected an HttpException for a foreign invitation.');
     } catch (HttpException $exception) {

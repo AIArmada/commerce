@@ -286,9 +286,13 @@ When the `aiarmada/vouchers` package is installed, checkout can redeem voucher c
 
 3. **Discount calculation**: Valid vouchers are priced through `VoucherDiscountCalculator`, which keeps voucher math consistent with the vouchers package.
 
-4. **Events**: When a live cart is available, checkout dispatches `VoucherApplied` so downstream listeners can attach attribution or other side effects immediately.
+4. **Stacking and caps**: When `allow_multiple` is enabled, codes are evaluated sequentially against the remaining subtotal and against the same `StackingPolicy` used by cart application. The composed discount is clamped to the checkout subtotal.
 
-5. **Recording**: Voucher usage is recorded after successful checkout.
+5. **Free shipping**: A valid `free_shipping` voucher is retained as an applied proposal even though its monetary discount is zero. Committing that proposal waives `shipping_total` during shipping calculation while the voucher is still reserved and recorded.
+
+6. **Events**: When a live cart is available, checkout dispatches `VoucherApplied` so downstream listeners can attach attribution or other side effects immediately.
+
+7. **Recording**: Voucher usage is recorded after successful checkout.
 
 ### Recorded Voucher Usage Metadata
 

@@ -38,7 +38,7 @@ final class MembersRelationManager extends RelationManager
                 Action::make('addMember')
                     ->form([
                         TextInput::make('email')->email()->required(),
-                        Select::make('role')->options(collect(MemberRole::cases())->reject(fn (MemberRole $role): bool => $role === MemberRole::Owner)->mapWithKeys(fn (MemberRole $role): array => [$role->value => $role->label()])->all())->default(MemberRole::Viewer->value)->required(),
+                        Select::make('role')->options(collect(MemberRole::cases())->reject(static fn (MemberRole $role): bool => $role === MemberRole::Owner)->mapWithKeys(fn (MemberRole $role): array => [$role->value => $role->label()])->all())->default(MemberRole::Viewer->value)->required(),
                     ])
                     ->action(function (MembersRelationManager $livewire, array $data): void {
                         $organization = self::ownerOrganization($livewire);
@@ -55,7 +55,7 @@ final class MembersRelationManager extends RelationManager
             ->actions([
                 Action::make('changeRole')
                     ->form([
-                        Select::make('role')->options(collect(MemberRole::cases())->reject(fn (MemberRole $role): bool => $role === MemberRole::Owner)->mapWithKeys(fn (MemberRole $role): array => [$role->value => $role->label()])->all())->required(),
+                        Select::make('role')->options(collect(MemberRole::cases())->reject(static fn (MemberRole $role): bool => $role === MemberRole::Owner)->mapWithKeys(fn (MemberRole $role): array => [$role->value => $role->label()])->all())->required(),
                     ])
                     ->fillForm(fn (Model $record): array => ['role' => MemberRole::fromSpatieRoleName((string) data_get($record->getRelationValue('pivot'), 'role'))?->value])
                     ->action(function (MembersRelationManager $livewire, Model $record, array $data): void {

@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 namespace AIArmada\Membership\Actions;
 
-use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
-use AIArmada\Membership\Channels\InvitationChannelManager;
 use AIArmada\Membership\Data\InvitationActorData;
 use AIArmada\Membership\Enums\InvitationStatus;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Events\MembershipInvitationAccepted;
 use AIArmada\Membership\Models\MembershipInvitation;
+use AIArmada\Membership\Support\InvitationChannelManager;
+use AIArmada\Membership\Support\LockedMembershipSubject;
+use AIArmada\Membership\Support\MembershipSubjectGuard;
+use AIArmada\Membership\Support\MembershipUserModel;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
@@ -22,20 +23,36 @@ final class AcceptInvitationAction
 
     public function __construct(
         private readonly InvitationChannelManager $channels,
+        private readonly MembershipSubjectGuard $guard,
     ) {}
 
     public function handle(MembershipInvitation $invitation, Model $user, ?string $token = null): void
     {
-        $acceptedInvitation = DB::transaction(function () use ($invitation, $token, $user): MembershipInvitation {
-            $guardedInvitation = OwnerWriteGuard::findOrFailForOwner(
-                MembershipInvitation::class,
-                (string) $invitation->getKey(),
-            );
+        MembershipUserModel::assertPersisted($user);
 
-            $lockedInvitation = MembershipInvitation::query()
+        $guardedInvitation = $this->guard->findInvitationOrFail((string) $invitation->getKey());
+        $subject = $guardedInvitation->subject;
+
+        if (! $subject instanceof Model) {
+            throw new RuntimeException('Cannot accept an invitation whose subject no longer exists.');
+        }
+
+        LockedMembershipSubject::run($subject, function (LockedMembershipSubject $locked) use ($guardedInvitation, $token, $user): void {
+            $lockedSubject = $locked->subject();
+            $this->guard->validate($lockedSubject);
+
+            if ($guardedInvitation->getConnection() !== $lockedSubject->getConnection()) {
+                throw new RuntimeException('Membership invitations and their subject must share a database connection.');
+            }
+
+            $lockedInvitation = $guardedInvitation->newQuery()
                 ->lockForUpdate()
                 ->whereKey($guardedInvitation->getKey())
                 ->firstOrFail();
+
+            if ($lockedInvitation->subject_type !== $lockedSubject->getMorphClass() || (string) $lockedInvitation->subject_id !== (string) $lockedSubject->getKey()) {
+                throw new RuntimeException('Membership request subject changed during processing.');
+            }
 
             if (! $lockedInvitation->isValid()) {
                 throw new RuntimeException('Invitation is no longer valid.');
@@ -60,18 +77,16 @@ final class AcceptInvitationAction
                 throw new RuntimeException('Invitation contains an invalid membership role.');
             }
 
-            $lockedInvitation->transitionStatus(InvitationStatus::Accepted, $user);
+            if (! $lockedInvitation->transitionTo(InvitationStatus::Accepted, $user)->save()) {
+                throw new RuntimeException('Membership invitation acceptance was cancelled.');
+            }
 
-            AddMemberAction::make()->handle(
-                $lockedInvitation->subject,
-                $user,
-                $role,
-            );
+            AddMemberAction::make()->handle($locked, $user, $role);
 
-            return $lockedInvitation;
+            $lockedSubject->getConnection()->afterCommit(static function () use ($lockedInvitation): void {
+                MembershipInvitationAccepted::dispatch($lockedInvitation);
+            });
         });
-
-        MembershipInvitationAccepted::dispatch($acceptedInvitation->fresh());
     }
 
     private function emailFor(Model $user): ?string

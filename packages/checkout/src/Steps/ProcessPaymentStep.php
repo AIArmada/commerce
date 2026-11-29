@@ -98,6 +98,12 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
 
     public function handle(CheckoutSession $session): StepResult
     {
+        try {
+            CheckoutTaxSnapshot::reconcile($session);
+        } catch (InvalidArgumentException $e) {
+            return $this->failed('Checkout tax snapshot is invalid', ['tax' => $e->getMessage()]);
+        }
+
         // Handle free orders (e.g., 100% discount)
         if ($session->grand_total <= 0) {
             $paymentData = array_merge($session->payment_data ?? [], [

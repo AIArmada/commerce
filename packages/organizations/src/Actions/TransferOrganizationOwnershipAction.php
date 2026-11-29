@@ -5,13 +5,12 @@ declare(strict_types=1);
 namespace AIArmada\Organizations\Actions;
 
 use AIArmada\Membership\Enums\MemberRole;
-use AIArmada\Membership\Services\MembershipRoleSyncService;
+use AIArmada\Membership\Actions\SyncMembershipRolesAction;
 use AIArmada\Organizations\Authorization\OrganizationAuthorization;
 use AIArmada\Organizations\Extensions\OrganizationLifecycleHook;
 use AIArmada\Organizations\Models\Organization;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
@@ -23,12 +22,12 @@ final class TransferOrganizationOwnershipAction
     public function __construct(
         private readonly OrganizationAuthorization $authorization,
         private readonly OrganizationLifecycleHook $lifecycleHook,
-        private readonly MembershipRoleSyncService $roleSync,
+        private readonly SyncMembershipRolesAction $roleSync,
     ) {}
 
     public function handle(Organization $organization, Model $actor, Model $newOwner): Organization
     {
-        return DB::transaction(function () use ($actor, $newOwner, $organization): Organization {
+        return $organization->getConnection()->transaction(function () use ($actor, $newOwner, $organization): Organization {
             $organization = $organization->newQuery()->whereKey($organization->getKey())->lockForUpdate()->firstOrFail();
             $this->authorization->authorize($actor, $organization, 'organization.transfer-ownership');
 
@@ -54,7 +53,7 @@ final class TransferOrganizationOwnershipAction
                 throw new RuntimeException('The new owner must already be an organization member.');
             }
 
-            if (! $target->is($newOwner)) {
+            if (! $newOwner->exists || ! $target->is($newOwner) || ! is_a($newOwner, $target::class)) {
                 throw new InvalidArgumentException('The new owner must use the organization member model.');
             }
 
@@ -79,7 +78,7 @@ final class TransferOrganizationOwnershipAction
 
             $this->roleSync->assignToUser($organization, $target, MemberRole::Owner);
 
-            DB::afterCommit(fn () => $this->lifecycleHook->ownershipTransferred($organization, $currentOwner, $target, $actor));
+            $organization->getConnection()->afterCommit(fn () => $this->lifecycleHook->ownershipTransferred($organization, $currentOwner, $target, $actor));
 
             return $organization;
         });

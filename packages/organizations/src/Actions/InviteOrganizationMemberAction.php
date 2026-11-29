@@ -7,11 +7,11 @@ namespace AIArmada\Organizations\Actions;
 use AIArmada\Membership\Actions\InviteMemberAction;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Models\MembershipInvitation;
+use AIArmada\Membership\Support\LockedMembershipSubject;
 use AIArmada\Organizations\Authorization\OrganizationAuthorization;
 use AIArmada\Organizations\Models\Organization;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 
 final readonly class InviteOrganizationMemberAction
 {
@@ -22,15 +22,16 @@ final readonly class InviteOrganizationMemberAction
 
     public function handle(Organization $organization, Model $actor, string $recipient, MemberRole $role, ?string $channel = null): MembershipInvitation
     {
-        return DB::transaction(function () use ($organization, $actor, $recipient, $role, $channel): MembershipInvitation {
-            $organization = $organization->newQuery()->whereKey($organization->getKey())->lockForUpdate()->firstOrFail();
+        return LockedMembershipSubject::run($organization, function (LockedMembershipSubject $locked) use ($actor, $recipient, $role, $channel): MembershipInvitation {
+            $organization = $locked->subject();
+            assert($organization instanceof Organization);
             $this->authorization->authorize($actor, $organization, 'organization.manage-members');
 
             if ($role === MemberRole::Owner) {
                 throw new AuthorizationException('Use the ownership transfer workflow to assign an owner.');
             }
 
-            return $this->action->handleLocked($organization, $recipient, $role, $actor, null, $channel);
+            return $this->action->handle($locked, $recipient, $role, $actor, null, $channel);
         });
     }
 }

@@ -15,7 +15,8 @@ use AIArmada\Cashier\Events\PaymentSucceeded;
 use AIArmada\Cashier\Support\CartIntegrationRegistrar;
 use AIArmada\Commerce\Tests\Cashier\CashierTestCase;
 use AIArmada\Commerce\Tests\Cashier\Fixtures\User;
-use AIArmada\Inventory\Services\Stock\InventoryAllocationService;
+use AIArmada\Inventory\Features\Reservations\Api\CartStockAllocation;
+use AIArmada\Inventory\Features\Reservations\Api\CartStockReservations;
 use Illuminate\Support\Facades\Log;
 
 uses(CashierTestCase::class);
@@ -25,10 +26,15 @@ it('commits inventory against the persisted cart identity from getById', functio
     config()->set('cashier.cart.order_id_key', 'order_ref');
     config()->set('cashier.cart.clear_on_success', false);
 
-    $inventory = new class
+    $inventory = new class implements CartStockReservations
     {
         /** @var list<array{cart: string, order: string|null}> */
         public array $commits = [];
+
+        public function releaseAllForCart(string $cartId): int
+        {
+            return 0;
+        }
 
         public function commit(string $cartId, ?string $orderId = null): array
         {
@@ -37,7 +43,7 @@ it('commits inventory against the persisted cart identity from getById', functio
             return [];
         }
     };
-    app()->instance(InventoryAllocationService::class, $inventory);
+    app()->instance(CartStockReservations::class, $inventory);
 
     $cart = new Cart(
         new InMemoryStorage(new ArrayObject([
@@ -114,10 +120,15 @@ it('commits inventory and retains a persisted cart when clear_on_success is disa
     config()->set('cashier.cart.clear_on_success', false);
     config()->set('checkout.integrations.inventory.release_on_failure', true);
 
-    $inventory = new class
+    $inventory = new class implements CartStockReservations
     {
         /** @var list<string> */
         public array $commits = [];
+
+        public function releaseAllForCart(string $cartId): int
+        {
+            return 0;
+        }
 
         public function commit(string $cartId, ?string $orderId = null): array
         {
@@ -126,7 +137,7 @@ it('commits inventory and retains a persisted cart when clear_on_success is disa
             return [];
         }
     };
-    app()->instance(InventoryAllocationService::class, $inventory);
+    app()->instance(CartStockReservations::class, $inventory);
 
     $cart = new Cart(
         new InMemoryStorage(new ArrayObject([
@@ -161,10 +172,15 @@ it('commits inventory and retains a persisted cart when clear_on_success is disa
 it('does not release inventory for a cart id that is not persisted in the current owner scope', function (): void {
     config()->set('checkout.integrations.inventory.release_on_failure', true);
 
-    $inventory = new class
+    $inventory = new class implements CartStockReservations
     {
         /** @var list<string> */
         public array $releases = [];
+
+        public function commit(string $cartId, ?string $orderId = null): array
+        {
+            return [];
+        }
 
         public function releaseAllForCart(string $cartId): int
         {
@@ -173,7 +189,7 @@ it('does not release inventory for a cart id that is not persisted in the curren
             return 0;
         }
     };
-    app()->instance(InventoryAllocationService::class, $inventory);
+    app()->instance(CartStockReservations::class, $inventory);
 
     $manager = Mockery::mock(CartManagerInterface::class);
     $manager->shouldReceive('getById')->once()->with('foreign-cart-id')->andReturnNull();
@@ -200,28 +216,32 @@ it('keeps the original gateway exception when inventory cleanup fails', function
         conditionResolver: new CartConditionResolver,
     );
 
-    $manager = Mockery::mock(CartManagerInterface::class);
-    $manager->shouldReceive('getCurrentCart')->andReturn($cart);
-    app()->instance('cart', $manager);
-
-    $inventory = new class
+    $inventory = new class implements CartStockReservations
     {
+        public function commit(string $cartId, ?string $orderId = null): array
+        {
+            return [];
+        }
+
         public function releaseAllForCart(string $cartId): int
         {
             throw new RuntimeException('cleanup exploded');
         }
     };
-    app()->instance(InventoryAllocationService::class, $inventory);
+    app()->instance(CartStockReservations::class, $inventory);
+
+    $allocation = Mockery::mock(CartStockAllocation::class);
+    $allocation->shouldReceive('reserve')->once()->with($cart, Mockery::type('int'));
+    app()->instance(CartStockAllocation::class, $allocation);
 
     $gateway = Mockery::mock(GatewayContract::class);
     $gateway->shouldReceive('name')->andReturn('stripe');
     $gateway->shouldReceive('checkout')->once()->andThrow(new RuntimeException('gateway exploded'));
 
-    $customer = new User([
+    $customer = User::query()->create([
         'name' => 'Checkout Customer',
         'email' => 'checkout-cleanup@example.com',
     ]);
-    $customer->exists = true;
 
     Log::shouldReceive('error')->once()->withArgs(
         fn (string $message): bool => str_contains($message, 'cleanup failed')

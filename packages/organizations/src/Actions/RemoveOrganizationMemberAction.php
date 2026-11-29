@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\Organizations\Actions;
 
 use AIArmada\Membership\Actions\RemoveMemberAction;
+use AIArmada\Membership\Support\LockedMembershipSubject;
 use AIArmada\Organizations\Authorization\OrganizationAuthorization;
 use AIArmada\Organizations\Models\Organization;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 final readonly class RemoveOrganizationMemberAction
@@ -20,17 +20,18 @@ final readonly class RemoveOrganizationMemberAction
 
     public function handle(Organization $organization, Model $actor, Model $member): void
     {
-        DB::transaction(function () use ($organization, $actor, $member): void {
-            $organization = $organization->newQuery()->whereKey($organization->getKey())->lockForUpdate()->firstOrFail();
+        LockedMembershipSubject::run($organization, function (LockedMembershipSubject $locked) use ($actor, $member): void {
+            $organization = $locked->subject();
+            assert($organization instanceof Organization);
             $this->authorization->authorize($actor, $organization, 'organization.manage-members');
 
             $resolved = $organization->members()->whereKey($member->getKey())->first();
 
-            if ($resolved === null || ! $resolved->is($member)) {
+            if (! $member->exists || $resolved === null || ! $resolved->is($member) || ! is_a($member, $resolved::class)) {
                 throw new InvalidArgumentException('The member must use the organization member model.');
             }
 
-            $this->action->handleLocked($organization, $resolved, existingMember: $resolved);
+            $this->action->handle($locked, $resolved);
         });
     }
 }

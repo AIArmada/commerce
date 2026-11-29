@@ -11,6 +11,8 @@ use AIArmada\Checkout\Steps\ProcessPaymentStep;
 use AIArmada\Customers\Models\Customer;
 use AIArmada\Orders\Contracts\OrderServiceInterface;
 use AIArmada\Orders\Models\Order;
+use AIArmada\Orders\Data\OrderIntakeData;
+use AIArmada\Orders\Contracts\OrderMetadataWriter;
 use AIArmada\Tax\Contracts\TaxCalculatorInterface;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
@@ -48,7 +50,9 @@ function canonicalOrderService(): MockInterface
 
     $service = Mockery::mock(OrderServiceInterface::class);
     $service->shouldReceive('createFromCart')->never();
-    $service->shouldReceive('confirmFreeOrder')->andReturn($order);
+    $metadataWriter = Mockery::mock(OrderMetadataWriter::class);
+    $metadataWriter->shouldReceive('merge')->andReturnNull();
+    app()->instance(OrderMetadataWriter::class, $metadataWriter);
 
     app()->instance(OrderServiceInterface::class, $service);
 
@@ -61,23 +65,27 @@ it('caps oversized checkout discounts to the frozen line bases during order crea
     $service = canonicalOrderService();
     $service->shouldReceive('createOrder')
         ->once()
-        ->andReturnUsing(function (array $orderData, array $items): Order {
-            expect($orderData['subtotal'])->toBe(3000)
-                ->and($orderData['discount_total'])->toBe(5000)
-                ->and($orderData['grand_total'])->toBe(0)
-                ->and(array_column($items, 'discount_amount'))->toBe([3000])
+        ->andReturnUsing(function (array $orderData, array $items): OrderIntakeData {
+            expect($orderData['subtotal'])->toBe(4000)
+                ->and($orderData['discount_total'])->toBe(4200)
+                ->and($orderData['grand_total'])->toBe(300)
+                ->and(array_column($items, 'discount_amount'))->toBe([4000])
                 ->and(array_column($items, 'tax_amount'))->toBe([0]);
 
             $order = new Order;
             $order->forceFill(['id' => (string) Str::uuid(), 'order_number' => 'ORD-OVERSIZED']);
 
-            return $order;
+            return new OrderIntakeData(id: (string) $order->getKey(), orderNumber: $order->order_number, grandTotal: 300, currency: 'MYR', paidTotal: 0);
         });
 
     $session = canonicalCheckoutSession([
-        'discount_total' => 5000,
-        'grand_total' => 0,
-        'payment_data' => ['type' => 'free_order'],
+        'pricing_data' => ['items' => [
+            ['item_id' => 'line-1', 'quantity' => 1, 'unit_price' => 3000, 'original_unit_price' => 4000, 'line_total' => 3000],
+        ]],
+        'discount_total' => 3200,
+        'shipping_total' => 500,
+        'grand_total' => 300,
+        'payment_data' => ['status' => PaymentStatus::Completed->value],
         'tax_data' => [
             'lines' => [
                 'line-1' => ['discount' => 3000, 'additional_tax' => 0, 'included_tax' => 0],

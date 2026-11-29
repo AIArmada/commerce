@@ -6,9 +6,9 @@ namespace AIArmada\Docs\Rendering;
 
 use AIArmada\CommerceSupport\Support\PublicHttpUrlGuard;
 use AIArmada\Docs\Contracts\RichContentRendererInterface;
+use AIArmada\Docs\Support\RichContentUrlGuard;
 use Illuminate\Support\Arr;
 use Illuminate\Support\HtmlString;
-use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 final class TiptapJsonRenderer implements RichContentRendererInterface
@@ -16,8 +16,6 @@ final class TiptapJsonRenderer implements RichContentRendererInterface
     private const MAX_DEPTH = 32;
 
     private const MAX_NODES = 2000;
-
-    private int $renderedNodes = 0;
 
     public function __construct(
         private readonly PublicHttpUrlGuard $urlGuard = new PublicHttpUrlGuard,
@@ -33,24 +31,24 @@ final class TiptapJsonRenderer implements RichContentRendererInterface
             return new HtmlString('');
         }
 
-        $this->renderedNodes = 0;
+        $renderedNodes = 0;
 
-        return new HtmlString($this->renderNode($content, $mergeTags));
+        return new HtmlString($this->renderNode($content, $mergeTags, 0, $renderedNodes));
     }
 
     /**
      * @param  array<string, mixed>  $node
      * @param  array<string, mixed>  $mergeTags
      */
-    private function renderNode(array $node, array $mergeTags, int $depth = 0): string
+    private function renderNode(array $node, array $mergeTags, int $depth, int &$renderedNodes): string
     {
         if ($depth > self::MAX_DEPTH) {
             throw new InvalidArgumentException('Rich content exceeds the maximum nesting depth.');
         }
 
-        $this->renderedNodes++;
+        $renderedNodes++;
 
-        if ($this->renderedNodes > self::MAX_NODES) {
+        if ($renderedNodes > self::MAX_NODES) {
             throw new InvalidArgumentException('Rich content exceeds the maximum node count.');
         }
 
@@ -60,7 +58,7 @@ final class TiptapJsonRenderer implements RichContentRendererInterface
             return $this->renderText($node, $mergeTags);
         }
 
-        $children = $this->renderChildren($node, $mergeTags, $depth);
+        $children = $this->renderChildren($node, $mergeTags, $depth, $renderedNodes);
 
         return match ($type) {
             'doc' => $children,
@@ -86,14 +84,17 @@ final class TiptapJsonRenderer implements RichContentRendererInterface
      * @param  array<string, mixed>  $node
      * @param  array<string, mixed>  $mergeTags
      */
-    private function renderChildren(array $node, array $mergeTags, int $depth): string
+    private function renderChildren(array $node, array $mergeTags, int $depth, int &$renderedNodes): string
     {
-        $children = Arr::wrap($node['content'] ?? []);
+        $html = '';
 
-        return collect($children)
-            ->filter(static fn (mixed $child): bool => is_array($child))
-            ->map(fn (array $child): string => $this->renderNode($child, $mergeTags, $depth + 1))
-            ->implode('');
+        foreach (Arr::wrap($node['content'] ?? []) as $child) {
+            if (is_array($child)) {
+                $html .= $this->renderNode($child, $mergeTags, $depth + 1, $renderedNodes);
+            }
+        }
+
+        return $html;
     }
 
     /**
@@ -153,7 +154,7 @@ final class TiptapJsonRenderer implements RichContentRendererInterface
     {
         $href = (string) data_get($mark, 'attrs.href', '');
 
-        if (! $this->isSafeUrl($href)) {
+        if (! RichContentUrlGuard::allows($href, $this->urlGuard)) {
             return $text;
         }
 
@@ -178,7 +179,7 @@ final class TiptapJsonRenderer implements RichContentRendererInterface
     {
         $src = (string) data_get($node, 'attrs.src', '');
 
-        if (! $this->isSafeUrl($src)) {
+        if (! RichContentUrlGuard::allows($src, $this->urlGuard)) {
             return '';
         }
 
@@ -205,25 +206,5 @@ final class TiptapJsonRenderer implements RichContentRendererInterface
         }
 
         return $attrs;
-    }
-
-    private function isSafeUrl(string $url): bool
-    {
-        if ($url === '') {
-            return false;
-        }
-
-        if (Str::startsWith($url, '/') && ! Str::startsWith($url, '//') && ! str_contains($url, '..')) {
-            return true;
-        }
-
-        if (! Str::startsWith(Str::lower($url), ['https://', 'http://'])) {
-            return false;
-        }
-
-        // Rendered HTML is fetched server-side during PDF generation, so
-        // absolute embeds must resolve exclusively to public IPs (no
-        // link-local/cloud-metadata targets).
-        return $this->urlGuard->isAllowed($url);
     }
 }

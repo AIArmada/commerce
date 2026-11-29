@@ -6,6 +6,7 @@ namespace AIArmada\FilamentOrganizations\RelationManagers;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\Membership\Enums\MemberRole;
+use AIArmada\Membership\Support\MembershipUserModel;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Resources\RelationManagers\RelationManager;
@@ -14,7 +15,6 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Pivot;
-use Illuminate\Foundation\Auth\User;
 
 abstract class AbstractMembersRelationManager extends RelationManager
 {
@@ -101,16 +101,7 @@ abstract class AbstractMembersRelationManager extends RelationManager
      */
     protected function userModelClass(): string
     {
-        $configured = config('auth.providers.users.model');
-
-        if (is_string($configured) && class_exists($configured) && is_subclass_of($configured, Model::class)) {
-            return $configured;
-        }
-
-        /** @var class-string<Model> $fallback */
-        $fallback = User::class;
-
-        return $fallback;
+        return MembershipUserModel::resolve();
     }
 
     /**
@@ -169,7 +160,7 @@ abstract class AbstractMembersRelationManager extends RelationManager
         if ($pivot instanceof Pivot) {
             $role = $pivot->getAttribute('role');
 
-            return is_string($role) && $role !== '' ? $role : null;
+            return is_string($role) ? MemberRole::fromSpatieRoleName($role)?->value : null;
         }
 
         return null;
@@ -179,7 +170,7 @@ abstract class AbstractMembersRelationManager extends RelationManager
     {
         $role = $this->getMemberRoleValue($member);
 
-        return in_array($role, [MemberRole::Owner->value, MemberRole::Owner->spatieRoleName()], true);
+        return $role === MemberRole::Owner->value;
     }
 
     /**
@@ -188,6 +179,7 @@ abstract class AbstractMembersRelationManager extends RelationManager
     protected function searchUsers(string $search): array
     {
         $this->authorizeMutation('add');
+
         $trimmed = mb_trim($search);
         $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower($trimmed));
         $userClass = $this->userModelClass();
@@ -212,7 +204,7 @@ abstract class AbstractMembersRelationManager extends RelationManager
     {
         $this->authorizeMutation('add');
 
-        if (! is_string($value) || $value === '') {
+        if ((! is_string($value) && ! is_int($value)) || $value === '') {
             return null;
         }
 

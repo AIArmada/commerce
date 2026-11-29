@@ -4,20 +4,23 @@ declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Rewards\Contracts\RewardSourceFactReader;
-use AIArmada\Rewards\Enums\RewardBeneficiaryRole;
+use AIArmada\Rewards\Data\RewardBeneficiaryRole;
+use AIArmada\Rewards\Data\RewardSourceFact;
+use AIArmada\Rewards\Data\RewardVerificationLevel;
+use AIArmada\Rewards\Drivers\CompositeRewardSourceFactReader;
+use AIArmada\Rewards\Drivers\VouchersRewardBenefitCouponFulfillment;
 use AIArmada\Rewards\Enums\RewardBenefitGrantStatus;
 use AIArmada\Rewards\Enums\RewardBenefitItemStatus;
 use AIArmada\Rewards\Enums\RewardProgramMode;
-use AIArmada\Rewards\Enums\RewardVerificationLevel;
-use AIArmada\Rewards\Fulfillment\VouchersRewardBenefitCouponFulfillment;
-use AIArmada\Rewards\Models\RewardBenefitGrant;
-use AIArmada\Rewards\Models\RewardBenefitItem;
-use AIArmada\Rewards\Models\RewardProgram;
-use AIArmada\Rewards\Models\RewardProgramVersion;
-use AIArmada\Rewards\Support\CompositeRewardSourceFactReader;
+use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitGrant;
+use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitItem;
+use AIArmada\Rewards\Features\Benefits\Queries\RewardCouponMapper;
+use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
+use AIArmada\Rewards\Features\Programs\Models\RewardProgramVersion;
+use AIArmada\Rewards\Features\Programs\Queries\RewardVersionResolver;
 use AIArmada\Rewards\Support\RewardMaterialTerms;
-use AIArmada\Rewards\Support\RewardSourceFact;
-use AIArmada\Rewards\Support\RewardVersionResolver;
+use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
+use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 
@@ -85,6 +88,17 @@ test('composite reward source fact reader dispatches by key prefix', function ()
             {
                 return $this->fact;
             }
+
+            public function readMany(array $sourceBusinessKeys): array
+            {
+                $facts = [];
+
+                foreach ($sourceBusinessKeys as $sourceBusinessKey) {
+                    $facts[$sourceBusinessKey] = $this->fact;
+                }
+
+                return $facts;
+            }
         },
     ]);
 
@@ -128,6 +142,45 @@ test('vouchers reward benefit coupon fulfillment fails closed when voucher terms
         'reserved_at' => CarbonImmutable::now('UTC'),
     ]);
 
-    expect(fn () => (new VouchersRewardBenefitCouponFulfillment)->issue($grant, $item, CarbonImmutable::now('UTC')))
+    expect(fn () => (new VouchersRewardBenefitCouponFulfillment)->issue(RewardCouponMapper::grant($grant), RewardCouponMapper::terms($item), CarbonImmutable::now('UTC')))
         ->toThrow(InvalidArgumentException::class);
 });
+
+test('coupon consumption and revocation reject a voucher bound to a different grant or recipient', function (string $mismatch): void {
+    config()->set('vouchers.owner.enabled', false);
+
+    $user = User::factory()->create();
+    $grant = new RewardBenefitGrant([
+        'grant_key' => 'expected-grant',
+        'quantity' => 1,
+        'recipient_type' => $user->getMorphClass(),
+        'recipient_id' => (string) $user->getKey(),
+        'external_ref' => 'RB-IDENTITY',
+    ]);
+
+    $voucher = Voucher::query()->create([
+        'code' => 'RB-IDENTITY',
+        'name' => 'Reward coupon',
+        'type' => 'fixed',
+        'value' => 100,
+        'currency' => 'MYR',
+        'usage_limit' => 1,
+        'usage_limit_per_user' => 1,
+        'metadata' => [
+            'grant_key' => $mismatch === 'grant' ? 'other-grant' : $grant->grant_key,
+            'assignee' => [
+                'type' => $grant->recipient_type,
+                'id' => $mismatch === 'recipient' ? (string) Str::uuid() : $grant->recipient_id,
+            ],
+        ],
+    ]);
+
+    $adapter = new VouchersRewardBenefitCouponFulfillment;
+
+    expect(fn () => $adapter->assertCanonicalUsage(RewardCouponMapper::grant($grant), []))
+        ->toThrow(InvalidArgumentException::class, 'Issued coupon does not belong to this benefit grant.')
+        ->and(fn () => $adapter->revoke(RewardCouponMapper::grant($grant)))
+        ->toThrow(InvalidArgumentException::class, 'Issued coupon does not belong to this benefit grant.')
+        ->and($voucher->fresh()->isExpired())->toBeFalse()
+        ->and(VoucherUsage::query()->where('voucher_id', $voucher->getKey())->count())->toBe(0);
+})->with(['grant', 'recipient']);

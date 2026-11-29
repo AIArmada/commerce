@@ -14,6 +14,9 @@ permissions:
 jobs:
   baseline:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
     services:
       postgres:
         image: postgres:18
@@ -24,6 +27,8 @@ jobs:
         ports:
           - 5432:5432
         options: >-
+          --tmpfs /var/lib/postgresql:rw,size=1g
+          --shm-size=256m
           --health-cmd pg_isready
           --health-interval 10s
           --health-timeout 5s
@@ -40,38 +45,26 @@ jobs:
       # and Pest refuses to persist the TIA graph on a detached HEAD
       # (saveGraph/deleteState are no-ops), which would upload a
       # graph-less baseline that every fetch discards.
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           ref: ${{ github.ref_name }}
+          persist-credentials: false
 
-      - uses: shivammathur/setup-php@v2
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
         with:
-          php-version: '8.5'
-          extensions: intl, curl, json, mbstring, dom, pdo, pgsql, zip
-          coverage: xdebug
-          tools: composer:v2
-
-      - name: Get Composer cache directory
-        id: composer-cache
-        run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
-
-      - name: Cache Composer dependencies
-        uses: actions/cache@v5
-        with:
-          path: ${{ steps.composer-cache.outputs.dir }}
-          key: ${{ runner.os }}-tia-baseline-${{ hashFiles('**/composer.lock') }}
-          restore-keys: ${{ runner.os }}-tia-baseline-
-
-      - name: Install dependencies
-        env:
-          COMPOSER_AUTH: '{"http-basic":{"packages.filamentphp.com":{"username":"${{ secrets.COMPOSER_AUTH_USERNAME }}","password":"${{ secrets.COMPOSER_AUTH_PASSWORD }}"}}}'
-        run: composer install --prefer-dist --no-interaction --no-progress
-
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+          coverage: pcov
       # NOTE: plain `--tia` on purpose — Pest 5 skips TIA recording when a
       # coverage report is active ("narrows the edges it could record").
-      # TIA still uses the coverage driver (xdebug) internally to record.
+      # TIA still uses the coverage driver (PCOV) internally to record.
       - name: Run tests
+        env:
+          ENGAGEMENT_POSTGRES_CONCURRENCY: 'true'
+          EVENTS_POSTGRES_CONCURRENCY: 'true'
+          ORDERS_POSTGRES_FULFILLMENT_CONCURRENCY: 'true'
         run: ./vendor/bin/pest --parallel --tia --fresh
 
       - name: Resolve TIA baseline path
@@ -79,9 +72,10 @@ jobs:
         run: echo "path=$(./vendor/bin/pest --baseline)" >> "$GITHUB_OUTPUT"
 
       - name: Upload TIA baseline
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: pest-tia-baseline
           path: ${{ steps.baseline.outputs.path }}
           include-hidden-files: true
+          if-no-files-found: error
           retention-days: 30

@@ -7,7 +7,9 @@ namespace AIArmada\Rewards\Enums;
 enum RewardBenefitGrantStatus: string
 {
     case Reserved = 'reserved';
+    case Issuing = 'issuing';
     case Issued = 'issued';
+    case Revoking = 'revoking';
     case Consumed = 'consumed';
     case Revoked = 'revoked';
     case Expired = 'expired';
@@ -18,8 +20,10 @@ enum RewardBenefitGrantStatus: string
     public function allowedTransitions(): array
     {
         return match ($this) {
-            self::Reserved => [self::Issued, self::Revoked, self::Expired],
-            self::Issued => [self::Consumed, self::Revoked, self::Expired],
+            self::Reserved => [self::Issuing, self::Issued, self::Revoked, self::Expired],
+            self::Issuing => [self::Issued],
+            self::Issued => [self::Consumed, self::Revoking, self::Revoked, self::Expired],
+            self::Revoking => [self::Issued, self::Revoked],
             self::Consumed, self::Revoked, self::Expired => [],
         };
     }

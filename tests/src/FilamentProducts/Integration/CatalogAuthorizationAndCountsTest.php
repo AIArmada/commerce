@@ -152,3 +152,13 @@ it('eager loads variant counts for the recent products widget', function (): voi
 
     expect($records[0]->getAttribute('variants_count'))->toBe(1);
 });
+
+it('uses the canonical catalog schema in the shared integration harness', function (): void {
+    expect(Schema::hasColumn('product_variants', 'combination_key'))->toBeTrue()
+        ->and(Schema::hasColumn('product_variants', 'stock_quantity'))->toBeFalse()
+        ->and(Schema::hasIndex('products', 'products_slug_owner_unique'))->toBeTrue()
+        ->and(Schema::hasIndex('products', 'products_slug_global_unique'))->toBeTrue()
+        ->and(Schema::hasIndex('product_variants', 'product_variants_combination_key_owner_unique'))->toBeTrue()
+        ->and(Schema::hasIndex('product_attribute_sets', 'product_attribute_sets_default_global_unique'))->toBeTrue()
+        ->and(Schema::hasIndex('product_attribute_values', 'product_attribute_values_identity_default_locale_unique'))->toBeTrue();
+});

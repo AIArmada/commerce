@@ -280,6 +280,33 @@ it('restores conditions with custom metadata values', function (): void {
     expect($restoredCondition->getValue())->toBe('-25%');
 });
 
+it('persists and restores the maximum discount', function (): void {
+    $this->cart->setRulesFactory($this->rulesFactory);
+
+    $condition = new CartCondition(
+        name: 'capped_discount',
+        type: 'discount',
+        target: 'cart@cart_subtotal/aggregate',
+        value: '-50%',
+        order: 100,
+        rules: [fn ($cart) => true],
+        maxDiscount: 1500,
+    );
+
+    $this->cart->registerDynamicCondition($condition, null, 'min_order_discount');
+
+    expect($this->cart->getDynamicConditionMetadata()['capped_discount']['max_discount'])->toBe(1500);
+
+    $newCart = new Cart($this->storage, 'test-identifier');
+    $newCart->withRulesFactory($this->rulesFactory);
+
+    $restored = $newCart->getDynamicConditions()->get('capped_discount');
+
+    expect($restored)->not->toBeNull()
+        ->and($restored->getValue())->toBe('-50%')
+        ->and($restored->getMaxDiscount())->toBe(1500);
+});
+
 it('throws exception when registering non-dynamic condition with factory key', function (): void {
     $this->cart->setRulesFactory($this->rulesFactory);
 

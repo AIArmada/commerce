@@ -91,3 +91,7 @@ publishing clears `privatized_at`. Creation input is validated up front
 (name required within 255 characters, string slug and description), and
 lifecycle fields (`status`, `visibility`, timestamps, `created_by`) are not
 mass-assignable: use the lifecycle actions, which write them explicitly.
+
+### Member email resolution
+
+Member additions by email compare the trimmed, lowercased address against `LOWER(email)`. Ambiguous matches are rejected even if one matches the supplied casing exactly. Hosts should enforce case-insensitive email uniqueness and provide an index supporting this expression (for example, a PostgreSQL unique expression index on `LOWER(email)`). Configure the equivalent index for the host database; do not rely on an ordinary case-sensitive unique index.

@@ -6,11 +6,11 @@ namespace AIArmada\Organizations\Actions;
 
 use AIArmada\Membership\Actions\ChangeMemberRoleAction;
 use AIArmada\Membership\Enums\MemberRole;
+use AIArmada\Membership\Support\LockedMembershipSubject;
 use AIArmada\Organizations\Authorization\OrganizationAuthorization;
 use AIArmada\Organizations\Models\Organization;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 final readonly class ChangeOrganizationMemberRoleAction
@@ -22,8 +22,9 @@ final readonly class ChangeOrganizationMemberRoleAction
 
     public function handle(Organization $organization, Model $actor, Model $member, MemberRole $role): void
     {
-        DB::transaction(function () use ($organization, $actor, $member, $role): void {
-            $organization = $organization->newQuery()->whereKey($organization->getKey())->lockForUpdate()->firstOrFail();
+        LockedMembershipSubject::run($organization, function (LockedMembershipSubject $locked) use ($actor, $member, $role): void {
+            $organization = $locked->subject();
+            assert($organization instanceof Organization);
             $this->authorization->authorize($actor, $organization, 'organization.manage-members');
 
             if ($role === MemberRole::Owner) {
@@ -32,11 +33,11 @@ final readonly class ChangeOrganizationMemberRoleAction
 
             $resolved = $organization->members()->whereKey($member->getKey())->first();
 
-            if ($resolved === null || ! $resolved->is($member)) {
+            if (! $member->exists || $resolved === null || ! $resolved->is($member) || ! is_a($member, $resolved::class)) {
                 throw new InvalidArgumentException('The member must use the organization member model.');
             }
 
-            $this->action->handleLocked($organization, $resolved, $role, existingMember: $resolved);
+            $this->action->handle($locked, $resolved, $role);
         });
     }
 }

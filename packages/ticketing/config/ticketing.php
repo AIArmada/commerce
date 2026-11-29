@@ -49,6 +49,7 @@ return [
     ],
     'features' => [
         'auto_issue_passes' => env('TICKETING_AUTO_ISSUE_PASSES', true),
+        'auto_revoke_passes_on_order_terminal' => env('TICKETING_AUTO_REVOKE_PASSES_ON_ORDER_TERMINAL', true),
     ],
     'owner' => [
         'enabled' => env('TICKETING_OWNER_ENABLED', true),

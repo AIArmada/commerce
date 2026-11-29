@@ -371,3 +371,29 @@ it('defers membership hooks until the outermost transaction commits and drops th
     expect($organization->members()->whereKey($member->getKey())->first()?->pivot?->role)
         ->toBe(MemberRole::Admin->spatieRoleName());
 });
+
+it('rejects an organization actor with a colliding member primary key', function (): void {
+    $creator = User::factory()->create();
+    $target = User::factory()->create();
+    $organization = CreateOrganizationAction::make()->handle($creator, ['name' => 'Actor Identity Circle']);
+    AddMemberAction::make()->handle($organization, $target, MemberRole::Admin);
+
+    $impostor = new Organization;
+    $impostor->setAttribute($impostor->getKeyName(), $creator->getKey());
+    $impostor->exists = true;
+
+    expect(fn () => app(OrganizationAuthorization::class)->authorize($impostor, $organization, 'organization.manage-members'))
+        ->toThrow(AuthorizationException::class)
+        ->and(fn () => TransferOrganizationOwnershipAction::make()->handle($organization, $impostor, $target))
+        ->toThrow(AuthorizationException::class);
+
+    expect($organization->ownerMember()->first()?->is($creator))->toBeTrue();
+});
+
+it('rejects reuse of a membership subject lock after its operation', function (): void {
+    $creator = User::factory()->create();
+    $organization = CreateOrganizationAction::make()->handle($creator, ['name' => 'Expired Lock']);
+    $lock = \AIArmada\Membership\Support\LockedMembershipSubject::run($organization, fn ($locked) => $locked);
+
+    expect(fn () => $lock->subject())->toThrow(LogicException::class);
+});

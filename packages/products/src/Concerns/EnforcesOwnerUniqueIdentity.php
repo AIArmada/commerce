@@ -22,7 +22,8 @@ trait EnforcesOwnerUniqueIdentity
                     return;
                 }
 
-                $slug = $model->getAttribute('slug');
+                $columns = $model->uniqueIdentityColumns();
+                $slug = in_array('slug', $columns, true) ? ($model->getAttributes()['slug'] ?? null) : null;
                 $slugMaxLength = (int) config('products.seo.slug_max_length', 100);
 
                 if (is_string($slug) && mb_strlen($slug) > $slugMaxLength) {
@@ -32,9 +33,21 @@ trait EnforcesOwnerUniqueIdentity
                     ));
                 }
 
-                $owner = $model->isGlobal() ? null : OwnerContext::resolve();
+                $ownerType = $model->getAttribute('owner_type');
+                $ownerId = $model->getAttribute('owner_id');
 
-                foreach ($model->uniqueIdentityColumns() as $column) {
+                if ($ownerType === null || $ownerId === null) {
+                    $ownerType = null;
+                    $ownerId = null;
+
+                    if (! $model->exists) {
+                        $owner = OwnerContext::resolve();
+                        $ownerType = $owner?->getMorphClass();
+                        $ownerId = $owner?->getKey();
+                    }
+                }
+
+                foreach ($columns as $column) {
                     $value = $model->getAttribute($column);
 
                     if ($value === null || $value === '') {
@@ -49,20 +62,18 @@ trait EnforcesOwnerUniqueIdentity
                         $query = $model->modifyUniqueIdentityQuery($query);
                     }
 
-                    if ($owner === null) {
+                    if ($ownerType === null || $ownerId === null) {
                         $query->whereNull('owner_type')->whereNull('owner_id');
                     } else {
-                        $query->where('owner_type', $owner->getMorphClass())
-                            ->where('owner_id', $owner->getKey());
+                        $query->where('owner_type', $ownerType)
+                            ->where('owner_id', $ownerId);
                     }
 
                     if ($model->exists) {
                         $query->where($model->getKeyName(), '!=', $model->getKey());
                     }
 
-                    $existing = $query->first();
-
-                    if ($existing !== null) {
+                    if ($query->exists()) {
                         // Friendly pre-check only; the partial unique indexes
                         // are the real enforcers under concurrency.
                         throw new InvalidArgumentException(sprintf(

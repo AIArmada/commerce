@@ -11,7 +11,7 @@ final readonly class MapTicketTypeData
 {
     public function handle(TicketType $ticketType): TicketTypeData
     {
-        $quota = class_exists('AIArmada\\Inventory\\Models\\InventoryLevel')
+        $quota = class_exists('AIArmada\\Inventory\\Features\\Stock\\Models\\InventoryLevel')
             ? $ticketType->inventoryLevels()->selectRaw('SUM(quantity_on_hand) as quota')->value('quota')
             : null;
         $quota = $quota === null ? null : (int) $quota;

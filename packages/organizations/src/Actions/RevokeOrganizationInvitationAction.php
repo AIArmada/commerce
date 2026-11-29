@@ -9,7 +9,6 @@ use AIArmada\Membership\Models\MembershipInvitation;
 use AIArmada\Organizations\Authorization\OrganizationAuthorization;
 use AIArmada\Organizations\Models\Organization;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 
 final readonly class RevokeOrganizationInvitationAction
 {
@@ -20,7 +19,7 @@ final readonly class RevokeOrganizationInvitationAction
 
     public function handle(Organization $organization, Model $actor, MembershipInvitation $invitation): void
     {
-        DB::transaction(function () use ($organization, $actor, $invitation): void {
+        $organization->getConnection()->transaction(function () use ($organization, $actor, $invitation): void {
             $organization = $organization->newQuery()->whereKey($organization->getKey())->lockForUpdate()->firstOrFail();
             $this->authorization->authorize($actor, $organization, 'organization.manage-members');
 

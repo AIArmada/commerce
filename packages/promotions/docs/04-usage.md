@@ -192,6 +192,8 @@ Defaults applied by the action:
 - active status
 - generated voucher codes using the promotion code/name or a custom prefix
 
+In single-tenant installations where `promotions.features.owner.enabled` is `false`, a global promotion issues vouchers without requiring `OwnerContext::withOwner(null, ...)`. When owner scoping is enabled, global promotions still require explicit global context. Generated codes retry up to five times on a unique collision; a code supplied explicitly through `$overrides['code']` is never retried.
+
 ## Conditions payload shape
 
 Promotion `conditions` are validated against the commerce-support targeting engine.
@@ -200,11 +202,13 @@ Empty conditions are treated as no conditions (`null`). Invalid payloads are rej
 
 ## Per-customer limits fail closed
 
-Promotions with a `per_customer_limit` only match contexts that carry a customer identity. Guest checkouts (no `customer_id` and no user) and unreadable order histories exclude the promotion instead of ignoring the limit. During a single evaluation the customer's order history is scanned once and shared across all candidates.
+Promotions with a `per_customer_limit` only match contexts that carry a customer identity. Guest checkouts (no `customer_id` and no user) and unreadable order histories exclude the promotion instead of ignoring the limit. During a single evaluation the customer's order history is scanned once and shared across all candidates. Orders in `canceled`, `payment_failed`, `refunded`, `fraud`, or `returned` states do not consume the customer's allowance.
 
 ## Code uniqueness is per owner
 
 Promotion codes are unique within an owner scope (`owner_type`, `owner_id`, `code`), so different owners may reuse the same code. `CreatePromotion` validates input (type, discount ranges, non-negative limits, `ends_at` after `starts_at`) and rejects duplicate codes inside the caller's scope with an `InvalidArgumentException`. When owner mode is enabled the action requires a resolved owner or explicit global context.
+
+Ownerless codes are protected by a portable generated unique key, so PostgreSQL, SQLite, MySQL, and MariaDB deployments reject duplicate global promotion codes under concurrent inserts.
 
 ## Deactivation bookkeeping
 

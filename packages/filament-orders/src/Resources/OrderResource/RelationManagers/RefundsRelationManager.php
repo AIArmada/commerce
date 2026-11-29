@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\FilamentOrders\Resources\OrderResource\RelationManagers;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
-use AIArmada\Orders\Enums\PaymentStatus;
+use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use AIArmada\Orders\Enums\RefundStatus;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -44,13 +45,13 @@ final class RefundsRelationManager extends RelationManager
 
                 Tables\Columns\TextColumn::make('amount')
                     ->label('Amount')
-                    ->money(fn (): string => $this->resolveCurrency(), divideBy: 100)
+                    ->formatStateUsing(fn (int $state): string => MoneyFormatter::formatMinor($state, $this->resolveCurrency()))
                     ->alignEnd(),
 
                 Tables\Columns\TextColumn::make('status')
                     ->label('Status')
                     ->badge()
-                    ->color(fn (PaymentStatus $state) => $state->color()),
+                    ->color(fn (RefundStatus $state) => $state->color()),
 
                 Tables\Columns\TextColumn::make('reason')
                     ->label('Reason')
