@@ -35,7 +35,6 @@ final class GenerateMerchantStatement
                     ->where('commission_currency', $currency)
                     ->where('status', LegStatus::Posted)
                     ->whereNull('statement_id')
-                    ->whereNull('parent_leg_id')
                     ->whereBetween('occurred_at', [$periodStart, $periodEnd])
                     ->orderBy('occurred_at')
                     ->lockForUpdate()
@@ -48,7 +47,7 @@ final class GenerateMerchantStatement
                     'currency' => $currency,
                     'period_start' => $periodStart,
                     'period_end' => $periodEnd,
-                    'leg_count' => $legs->count(),
+                    'leg_count' => $legs->whereNull('parent_leg_id')->count(),
                     'gross_revenue_minor' => (int) $legs->sum('revenue_minor'),
                     'commission_minor' => (int) $legs->sum('commission_minor'),
                     'fee_minor' => (int) $legs->sum('fee_minor'),
