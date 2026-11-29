@@ -229,7 +229,7 @@ it('dispatches voucher applied events for live cart checkout voucher application
     );
 });
 
-it('does not dispatch voucher application events during discount evaluation', function (): void {
+it('reuses validated voucher evidence when committing without dispatching during evaluation', function (): void {
     Cart::clear();
     Cart::clearConditions();
     Cart::clearMetadata();
@@ -237,7 +237,7 @@ it('does not dispatch voucher application events during discount evaluation', fu
 
     Cart::add('sku-evaluate-voucher', 'Evaluate Voucher Product', 10000, 1, ['sku' => 'EVALUATE-001']);
 
-    Voucher::query()->create([
+    $voucher = Voucher::query()->create([
         'code' => 'EVALUATE10',
         'name' => 'Evaluate Voucher',
         'type' => VoucherType::Percentage,
@@ -259,16 +259,29 @@ it('does not dispatch voucher application events during discount evaluation', fu
     $liveCart = app('cart')->getCurrentCart();
     $cartManager = mock(CartManagerInterface::class);
     $cartManager->shouldReceive('getById')
-        ->once()
+        ->twice()
         ->with('cart-evaluate-voucher')
         ->andReturn($liveCart);
 
     Event::fake([VoucherApplied::class]);
 
-    $result = (new VouchersAdapter)->evaluate($session, ['voucher_codes' => ['EVALUATE10']]);
+    $adapter = new VouchersAdapter;
+    $result = $adapter->evaluate($session, ['voucher_codes' => ['EVALUATE10']]);
 
     expect($result)->toHaveCount(1);
     Event::assertNotDispatched(VoucherApplied::class);
+
+    $service = mock(VoucherServiceInterface::class);
+    $service->shouldNotReceive('find');
+    $service->shouldReceive('reserve')->once()->with('EVALUATE10', $session->id, $voucher->id);
+    app()->instance(VoucherServiceInterface::class, $service);
+
+    $commitments = $adapter->commit($session, [$result[0]->withAllocatedAmount(500)]);
+
+    expect($commitments)->toHaveCount(1)
+        ->and(array_values($commitments)[0]->appliedAmount)->toBe(500)
+        ->and($result[0]->toArray()['meta'])->not->toHaveKey('voucher');
+    Event::assertDispatched(VoucherApplied::class, fn (VoucherApplied $event): bool => $event->voucher->id === $voucher->id);
 });
 
 it('reserves and redeems the committed voucher identity when a tenant shadows a global code', function (): void {
@@ -310,7 +323,14 @@ it('reserves and redeems the committed voucher identity when a tenant shadows a 
 
         $adapter = new VouchersAdapter;
         $commitments = $adapter->commit($session, [
-            new DiscountProposal('vouchers', 'voucher:CHECKOUT-IDENTITY', 100, code: 'CHECKOUT-IDENTITY', meta: ['voucher_id' => $global->id]),
+            new DiscountProposal(
+                'vouchers',
+                'voucher:CHECKOUT-IDENTITY',
+                100,
+                code: 'CHECKOUT-IDENTITY',
+                meta: ['voucher_id' => $global->id],
+                providerContext: ['voucher' => app(VoucherServiceInterface::class)->find('CHECKOUT-IDENTITY', $global->id)],
+            ),
         ]);
 
         $ownerKey = OwnerScopeKey::forOwner($owner);

@@ -15,6 +15,8 @@ final readonly class DiscountProposal
         public int $priority = 0,
         /** @var array<string, mixed> */
         public array $meta = [],
+        /** @var array<string, mixed> Transient provider evidence for commit; not persisted. */
+        public array $providerContext = [],
     ) {}
 
     public function withAllocatedAmount(int $amount): self
@@ -27,6 +29,7 @@ final readonly class DiscountProposal
             code: $this->code,
             priority: $this->priority,
             meta: $this->meta,
+            providerContext: $this->providerContext,
         );
     }
 

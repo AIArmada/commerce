@@ -40,8 +40,19 @@ final class VouchersAdapter implements DiscountProvider
      */
     public function applyVouchers(CheckoutSession $session, array $codes, bool $reserve = true): array
     {
+        $result = $this->collectVouchers($session, $codes, $reserve);
+
+        return ['applied' => $result['applied'], 'discount' => $result['discount']];
+    }
+
+    /**
+     * @param  array<string>  $codes
+     * @return array{applied: array<array<string, mixed>>, discount: int, snapshots: array<string, VoucherData>}
+     */
+    private function collectVouchers(CheckoutSession $session, array $codes, bool $reserve): array
+    {
         if (! interface_exists(VoucherServiceInterface::class)) {
-            return ['applied' => [], 'discount' => 0];
+            return ['applied' => [], 'discount' => 0, 'snapshots' => []];
         }
 
         $voucherService = app(VoucherServiceInterface::class);
@@ -53,6 +64,7 @@ final class VouchersAdapter implements DiscountProvider
         $acceptedConditions = collect();
 
         $applied = [];
+        $snapshots = [];
         $seenVoucherIds = [];
         $totalDiscount = 0;
         $subtotal = max(0, (int) $session->subtotal);
@@ -134,6 +146,7 @@ final class VouchersAdapter implements DiscountProvider
                 'promotion_id' => $voucher['promotion_id'] ?? null,
             ];
 
+            $snapshots[$voucherData->id] = $voucherData;
             $totalDiscount += $discount;
             $this->reduceAmounts($amounts, $target, $discount);
             $acceptedConditions = $acceptedConditions->push($voucherCondition);
@@ -144,7 +157,7 @@ final class VouchersAdapter implements DiscountProvider
             }
         }
 
-        return ['applied' => $applied, 'discount' => min($totalDiscount, $subtotal)];
+        return ['applied' => $applied, 'discount' => min($totalDiscount, $subtotal), 'snapshots' => $snapshots];
     }
 
     /**
@@ -315,7 +328,7 @@ final class VouchersAdapter implements DiscountProvider
     public function evaluate(CheckoutSession $session, array $discountData): array
     {
         $codes = $discountData['voucher_codes'] ?? [];
-        $result = $this->applyVouchers($session, is_array($codes) ? $codes : [], reserve: false);
+        $result = $this->collectVouchers($session, is_array($codes) ? $codes : [], reserve: false);
         $proposals = [];
 
         foreach ($result['applied'] as $applied) {
@@ -330,6 +343,7 @@ final class VouchersAdapter implements DiscountProvider
                     'voucher_id' => $applied['voucher_id'] ?? null,
                     'free_shipping' => (bool) ($applied['free_shipping'] ?? false),
                 ],
+                providerContext: ['voucher' => $result['snapshots'][$applied['voucher_id']]],
             );
         }
 
@@ -347,7 +361,13 @@ final class VouchersAdapter implements DiscountProvider
                 throw new InvalidArgumentException('Voucher commitments require an exact voucher identity.');
             }
 
-            $vouchers[$voucherId] = $proposal->code;
+            $voucher = $proposal->providerContext['voucher'] ?? null;
+
+            if (! $voucher instanceof VoucherData || $voucher->id !== $voucherId || $voucher->code !== $proposal->code) {
+                throw new InvalidArgumentException('Voucher commitments require the validated voucher snapshot.');
+            }
+
+            $vouchers[$voucherId] = $voucher;
         }
 
         if ($vouchers === []) {
@@ -358,9 +378,9 @@ final class VouchersAdapter implements DiscountProvider
         $reservedVouchers = [];
 
         try {
-            foreach ($vouchers as $voucherId => $code) {
-                $this->voucherService()->reserve($code, $sessionId, (string) $voucherId);
-                $reservedVouchers[$voucherId] = $code;
+            foreach ($vouchers as $voucherId => $voucher) {
+                $this->voucherService()->reserve($voucher->code, $sessionId, (string) $voucherId);
+                $reservedVouchers[$voucherId] = $voucher->code;
             }
 
             $this->dispatchVoucherAppliedEvents($session, $vouchers);
@@ -390,7 +410,7 @@ final class VouchersAdapter implements DiscountProvider
     /**
      * Dispatch cart-application events after a checkout commitment is reserved.
      *
-     * @param  array<string, string>  $vouchers
+     * @param  array<string, VoucherData>  $vouchers
      */
     private function dispatchVoucherAppliedEvents(CheckoutSession $session, array $vouchers): void
     {
@@ -404,14 +424,8 @@ final class VouchersAdapter implements DiscountProvider
             return;
         }
 
-        $voucherService = $this->voucherService();
-
-        foreach ($vouchers as $voucherId => $code) {
-            $voucher = $voucherService->find($code, $voucherId);
-
-            if ($voucher instanceof VoucherData) {
-                Event::dispatch(new VoucherApplied($cart, $voucher));
-            }
+        foreach ($vouchers as $voucher) {
+            Event::dispatch(new VoucherApplied($cart, $voucher));
         }
     }
 
