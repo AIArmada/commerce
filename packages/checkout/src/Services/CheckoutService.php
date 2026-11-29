@@ -1262,6 +1262,21 @@ final class CheckoutService implements CheckoutServiceInterface
 
     private function withSessionOwnerContext(CheckoutSession $session, callable $callback): mixed
     {
+        $config = CheckoutSession::ownerScopeConfig();
+
+        if ($config->enabled) {
+            $owner = OwnerContext::resolveConfigured($config);
+            $authorized = $session->hasOwner()
+                ? $owner instanceof Model && $session->belongsToOwner($owner)
+                : $owner === null && OwnerContext::isExplicitGlobal();
+
+            if (! $authorized) {
+                throw InvalidCheckoutStateException::sessionNotFound((string) $session->getKey());
+            }
+
+            return $callback();
+        }
+
         /** @var Model|null $owner */
         $owner = $session->hasOwner() ? $session->owner : null;
 

@@ -11,7 +11,9 @@ use AIArmada\Checkout\Services\PaymentAttemptManager;
 use AIArmada\Checkout\Support\CheckoutCallbackResult;
 use AIArmada\Checkout\Support\CheckoutCallbackStatePolicy;
 use AIArmada\Checkout\Support\CheckoutCallbackTokenPolicy;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
 final readonly class HandleCheckoutPaymentCallback
@@ -47,14 +49,6 @@ final readonly class HandleCheckoutPaymentCallback
                 return CheckoutCallbackResult::notFound();
             }
 
-            if ($this->statePolicy->isCallbackIdempotent($session)) {
-                return CheckoutCallbackResult::alreadyCompleted($session);
-            }
-
-            if (! $this->statePolicy->canHandleCallback($session, $callbackType)) {
-                return CheckoutCallbackResult::notFound();
-            }
-
             // Revalidate the route/notification gateway against the locked
             // current attempt. An outer unlocked read cannot authorize a
             // callback for a generation that changed after that read.
@@ -66,17 +60,33 @@ final readonly class HandleCheckoutPaymentCallback
                 }
             }
 
-            $result = $this->checkoutService->handlePaymentCallback($session, $callbackType, $payload);
-            $processedSession = $session->fresh() ?? $session;
-
-            if ($callbackType === 'success' && $result->success) {
-                $paymentData = $processedSession->payment_data ?? [];
-                $paymentData['callback_token_consumed_at'] = CarbonImmutable::now()->toIso8601String();
-                CheckoutSessionStore::persist($processedSession, ['payment_data' => $paymentData]);
-                $processedSession->refresh();
+            if ($this->statePolicy->isCallbackIdempotent($session)) {
+                return CheckoutCallbackResult::alreadyCompleted($session);
             }
 
-            return CheckoutCallbackResult::processed($processedSession, $result);
+            if (! $this->statePolicy->canHandleCallback($session, $callbackType)) {
+                return CheckoutCallbackResult::notFound();
+            }
+
+            $owner = $session->hasOwner() ? $session->owner : null;
+
+            if ($session->hasOwner() && ! $owner instanceof Model) {
+                return CheckoutCallbackResult::notFound();
+            }
+
+            return OwnerContext::withOwner($owner, function () use ($session, $callbackType, $payload): CheckoutCallbackResult {
+                $result = $this->checkoutService->handlePaymentCallback($session, $callbackType, $payload);
+                $processedSession = $session->fresh() ?? $session;
+
+                if ($callbackType === 'success' && $result->success) {
+                    $paymentData = $processedSession->payment_data ?? [];
+                    $paymentData['callback_token_consumed_at'] = CarbonImmutable::now()->toIso8601String();
+                    CheckoutSessionStore::persist($processedSession, ['payment_data' => $paymentData]);
+                    $processedSession->refresh();
+                }
+
+                return CheckoutCallbackResult::processed($processedSession, $result);
+            });
         }, 3);
     }
 
