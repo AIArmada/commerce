@@ -8,7 +8,7 @@ use AIArmada\Checkout\Actions\ProcessCheckoutPaymentNotification;
 use AIArmada\Checkout\Contracts\CheckoutStepInterface;
 use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Enums\PaymentStatus;
-use AIArmada\Checkout\Integrations\Payment\ChipProcessor;
+use AIArmada\Checkout\Drivers\Payment\ChipProcessor;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Services\CheckoutService;
 use AIArmada\Checkout\Services\CheckoutStepRegistry;

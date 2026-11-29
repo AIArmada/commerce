@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Checkout\Integrations\Payment;
+namespace AIArmada\Checkout\Drivers\Payment;
 
 use AIArmada\Checkout\Contracts\PaymentCompensationInterface;
 use AIArmada\Checkout\Contracts\PaymentProcessorInterface;

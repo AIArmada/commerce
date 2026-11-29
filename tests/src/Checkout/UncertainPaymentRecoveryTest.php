@@ -24,7 +24,7 @@ use AIArmada\Checkout\Events\CheckoutStepFailed;
 use AIArmada\Checkout\Exceptions\PaymentException;
 use AIArmada\Checkout\Drivers\Payment\CashierChipProcessor;
 use AIArmada\Checkout\Drivers\Payment\CashierProcessor;
-use AIArmada\Checkout\Integrations\Payment\ChipProcessor;
+use AIArmada\Checkout\Drivers\Payment\ChipProcessor;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Services\CheckoutService;
 use AIArmada\Checkout\Services\CheckoutStepRegistry;

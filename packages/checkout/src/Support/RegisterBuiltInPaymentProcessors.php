@@ -8,7 +8,7 @@ use AIArmada\Cashier\GatewayManager;
 use AIArmada\CashierChip\Billing\Cashier;
 use AIArmada\Checkout\Drivers\Payment\CashierChipProcessor;
 use AIArmada\Checkout\Drivers\Payment\CashierProcessor;
-use AIArmada\Checkout\Integrations\Payment\ChipProcessor;
+use AIArmada\Checkout\Drivers\Payment\ChipProcessor;
 use AIArmada\Checkout\Services\PaymentGatewayResolver;
 use AIArmada\Chip\Facades\Chip;
 
