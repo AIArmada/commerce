@@ -128,7 +128,7 @@ it('leaves registrations pending when the event owner does not match the persist
         ->and($registration->fresh()->payment_status)->toBe('paid');
 });
 
-it('fails closed when registrations use a different database connection', function (): void {
+it('fails closed when a split-connection listener starts inside an outer transaction', function (): void {
     config()->set('database.connections.secondary', config('database.connections.testing'));
     config()->set('events.models.registration', CrossConnectionEventRegistration::class);
 
@@ -137,7 +137,7 @@ it('fails closed when registrations use a different database connection', functi
 
     expect(fn (): mixed => app(SyncEventOrderRegistrationsOnFulfillment::class)->handle(
         new OrderFulfillmentRequired($order, 'txn-connection', 'stripe')
-    ))->toThrow(RuntimeException::class, 'same database connection');
+    ))->toThrow(LogicException::class, 'must start outside an existing transaction');
 
     expect($registration->fresh()->status->getValue())->toBe('pending');
 });

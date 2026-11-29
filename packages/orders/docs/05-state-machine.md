@@ -463,12 +463,22 @@ Violations throw `InvalidArgumentException` before any state change. State rejec
 ### Fulfillment Ordering
 
 Consumers of `OrderFulfillmentRequired` that write child records re-read and lock
-the order row in the same transaction as their child writes, then re-check the
-owner tuple and terminal states before writing. A cancel, full refund, or fraud
-transition that commits first therefore suppresses event registration activation
-and pass issuance instead of racing them. The order and the consumer's child
-models must use one database connection; split-connection configurations fail
-closed instead of writing unprotected records.
+the order row on the order connection, then re-check the owner tuple and terminal
+states before writing. A cancel, full refund, or fraud transition that commits
+first therefore suppresses event registration activation and pass issuance
+instead of racing them.
+
+The order and the consumer's child models may use different connections. In a
+split configuration the child write runs in a transaction on the child
+connection and commits while the order row lock is still held; child after-commit
+callbacks and notifications are released only after the lock commits. This is
+not distributed atomicity: if the process dies after the child commit but before
+the order lock releases, the committed child rows remain and the order outbox
+replays the fulfillment event, which is idempotent. Starting a split fulfillment
+inside an outer transaction on either connection fails closed.
+
+The supported shape is a dedicated Orders connection (`ORDERS_DB_CONNECTION`)
+with Events, Ticketing, and other child writes on their own connection.
 
 ### Release (Order Canceled)
 

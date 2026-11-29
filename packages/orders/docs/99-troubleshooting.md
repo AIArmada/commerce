@@ -6,6 +6,31 @@ title: Troubleshooting
 
 ## Common Issues
 
+### Orders tables missing after enabling `ORDERS_DB_CONNECTION`
+
+**Cause**: `orders.database.connection` points at a connection whose migrations
+have not run.
+
+**Solution**: Run the Orders migrations on that connection before serving
+requests:
+
+```bash
+php artisan migrate --database=orders
+```
+
+The outbox table lives on the same connection as the order tables.
+
+### Fulfillment fails closed inside an outer transaction
+
+**Cause**: A split fulfillment (Orders on one connection, Events or Ticketing on
+another) was dispatched while the order or child connection already had an open
+transaction. The listener cannot commit the child write without risking a later
+rollback of the order transaction.
+
+**Solution**: Dispatch `OrderFulfillmentRequired` and terminal order events
+outside an application transaction, or keep the order and child models on one
+connection for that path.
+
 ### "Order not found" when owner scoping is enabled
 
 **Cause**: The order exists but belongs to a different owner context.

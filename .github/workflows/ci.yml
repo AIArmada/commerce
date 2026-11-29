@@ -378,6 +378,7 @@ jobs:
         env:
           ENGAGEMENT_POSTGRES_CONCURRENCY: 'true'
           EVENTS_POSTGRES_CONCURRENCY: 'true'
+          PR43_POSTGRES_CONCURRENCY: 'true'
         run: vendor/bin/pest --no-tia --colors=always --parallel --shard=${{ matrix.shard }}/20
 
       - name: Setup Node for real affiliate PDF verification

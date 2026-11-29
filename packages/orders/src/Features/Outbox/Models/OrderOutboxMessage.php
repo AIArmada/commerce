@@ -11,6 +11,7 @@ use AIArmada\Orders\Data\OutboxStatus;
 use AIArmada\Orders\Events\OrderFulfillmentRequired;
 use AIArmada\Orders\Events\OrderProcessingStarted;
 use AIArmada\Orders\Models\Order;
+use AIArmada\Orders\Support\UsesOrdersConnection;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -48,6 +49,7 @@ final class OrderOutboxMessage extends Model
     use HasOwner;
     use HasOwnerScopeConfig;
     use HasUuids;
+    use UsesOrdersConnection;
 
     protected static string $ownerScopeConfigKey = 'orders.owner';
 

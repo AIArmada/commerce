@@ -39,11 +39,11 @@ use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use InvalidArgumentException;
 
@@ -71,7 +71,7 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
         $this->validateParticipants($data);
         $this->validateAnswers($data['answers'] ?? null, 'answers');
 
-        $registration = DB::transaction(function () use ($data): EventRegistration {
+        $registration = $this->connection()->transaction(function () use ($data): EventRegistration {
             $registrationClass = ModelResolver::registrationClass();
             $initialStatus = $data['status'] ?? Pending::class;
 
@@ -200,7 +200,7 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
 
     public function approve(string $registrationId, mixed $actor = null): void
     {
-        DB::transaction(function () use ($registrationId): void {
+        $this->connection()->transaction(function () use ($registrationId): void {
             $registration = $this->lockedRegistration($registrationId);
 
             if ($registration->status instanceof Confirmed) {
@@ -229,7 +229,7 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
                 $this->nullableString($registration->getAttribute('registrant_id')),
             );
 
-            DB::afterCommit(static function () use ($approved, $owner, $welcome): void {
+            $registration->getConnection()->afterCommit(static function () use ($approved, $owner, $welcome): void {
                 OwnerContext::withOwner($owner, static function () use ($approved, $welcome): void {
                     event($approved);
 
@@ -243,7 +243,7 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
 
     public function cancel(string $registrationId, ?string $reason = null, mixed $actor = null): void
     {
-        DB::transaction(function () use ($registrationId, $reason): void {
+        $this->connection()->transaction(function () use ($registrationId, $reason): void {
             $registration = $this->lockedRegistration($registrationId);
 
             if ($registration->status instanceof Cancelled) {
@@ -272,7 +272,7 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
 
     public function reject(string $registrationId, string $reason, mixed $actor = null): void
     {
-        DB::transaction(function () use ($registrationId, $reason): void {
+        $this->connection()->transaction(function () use ($registrationId, $reason): void {
             $registration = $this->lockedRegistration($registrationId);
 
             if ($registration->status instanceof Rejected) {
@@ -301,7 +301,7 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
 
     public function waitlist(string $registrationId): void
     {
-        DB::transaction(function () use ($registrationId): void {
+        $this->connection()->transaction(function () use ($registrationId): void {
             $registration = $this->lockedRegistration($registrationId);
 
             if ($registration->status instanceof Waitlisted) {
@@ -325,7 +325,7 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
 
     public function complete(string $registrationId): void
     {
-        DB::transaction(function () use ($registrationId): void {
+        $this->connection()->transaction(function () use ($registrationId): void {
             $registration = $this->lockedRegistration($registrationId);
 
             if ($registration->status instanceof Completed) {
@@ -349,7 +349,7 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
 
     public function refund(string $registrationId, ?string $reason = null): void
     {
-        DB::transaction(function () use ($registrationId, $reason): void {
+        $this->connection()->transaction(function () use ($registrationId, $reason): void {
             $registration = $this->lockedRegistration($registrationId);
 
             if ($registration->status instanceof Refunded) {
@@ -379,7 +379,7 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
 
     public function markRefundPending(string $registrationId, ?string $reason = null): void
     {
-        DB::transaction(function () use ($registrationId, $reason): void {
+        $this->connection()->transaction(function () use ($registrationId, $reason): void {
             $registration = $this->lockedRegistration($registrationId);
 
             if ($registration->status instanceof RefundPending) {
@@ -409,7 +409,7 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
 
     public function restoreFromRefundPending(string $registrationId, ?string $reason = null): void
     {
-        DB::transaction(function () use ($registrationId, $reason): void {
+        $this->connection()->transaction(function () use ($registrationId, $reason): void {
             $registration = $this->lockedRegistration($registrationId);
 
             if (! $registration->status instanceof RefundPending) {
@@ -452,7 +452,7 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
         $this->validateScopeLinkage($orderItemData);
         $this->validateOrderItemRegistration($orderItemData);
 
-        DB::transaction(function () use ($orderItemData): void {
+        $this->connection()->transaction(function () use ($orderItemData): void {
             $registrationClass = ModelResolver::registrationClass();
             /** @var EventRegistration $registration */
             $registration = new $registrationClass;
@@ -505,6 +505,13 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
             'registrant',
             true,
         );
+    }
+
+    private function connection(): ConnectionInterface
+    {
+        $registrationClass = ModelResolver::registrationClass();
+
+        return (new $registrationClass)->getConnection();
     }
 
     private function lockedRegistration(string $registrationId): EventRegistration

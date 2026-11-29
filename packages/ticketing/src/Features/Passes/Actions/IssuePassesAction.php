@@ -66,6 +66,7 @@ final readonly class IssuePassesAction
         HolderAttributesValidator::validateAttributes($holderAttributes);
 
         $holder = new PassHolder;
+        $holder->setConnection($pass->getConnectionName());
         $holder->pass_id = $pass->getKey();
         $holder->name = $holderAttributes['name'] ?? null;
         $holder->email = $holderAttributes['email'] ?? null;

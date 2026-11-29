@@ -14,6 +14,7 @@ use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Orders\Contracts\OrderAccountingTotals;
 use AIArmada\Orders\Enums\RefundStatus;
+use AIArmada\Orders\Support\UsesOrdersConnection;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -55,6 +56,7 @@ final class OrderRefund extends Model implements Auditable
     use HasOwnerScopeConfig;
     use HasUuids;
     use LogsCommerceActivity;
+    use UsesOrdersConnection;
 
     protected static string $ownerScopeConfigKey = 'orders.owner';
 

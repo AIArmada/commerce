@@ -12,6 +12,7 @@ use AIArmada\CommerceSupport\Traits\FormatsMoney;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Orders\Enums\OrderItemStatus;
+use AIArmada\Orders\Support\UsesOrdersConnection;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -58,6 +59,7 @@ class OrderItem extends Model implements Auditable
     use HasOwnerScopeConfig;
     use HasUuids;
     use LogsCommerceActivity;
+    use UsesOrdersConnection;
 
     protected static string $ownerScopeConfigKey = 'orders.owner';
 

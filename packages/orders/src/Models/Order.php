@@ -16,6 +16,7 @@ use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Orders\Database\Factories\OrderFactory;
 use AIArmada\Orders\Runtime\OrderDeletion;
 use AIArmada\Orders\States\OrderStatus;
+use AIArmada\Orders\Support\UsesOrdersConnection;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -95,6 +96,7 @@ class Order extends Model implements Auditable
     use HasUuids;
     use LogsCommerceActivity;
     use Notifiable;
+    use UsesOrdersConnection;
 
     private bool $allowUnsafeDelete = false;
 
