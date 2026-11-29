@@ -36,6 +36,7 @@ use AIArmada\Checkout\States\PaymentProcessing;
 use AIArmada\Checkout\States\Pending;
 use AIArmada\Checkout\States\Processing;
 use AIArmada\Checkout\Support\CheckoutProcessGuard;
+use AIArmada\Checkout\Support\CheckoutResultFactory;
 use AIArmada\Checkout\Transformers\NullSessionDataTransformer;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
@@ -154,11 +155,11 @@ final class CheckoutService implements CheckoutServiceInterface
                 });
 
                 if ($verdict === 'completed') {
-                    return CheckoutResult::success($session);
+                    return CheckoutResultFactory::success($session);
                 }
 
                 if ($verdict === 'redirect') {
-                    return CheckoutResult::awaitingPayment($session, (string) $session->payment_redirect_url);
+                    return CheckoutResultFactory::awaitingPayment($session, (string) $session->payment_redirect_url);
                 }
 
                 if ($verdict === 'rejected') {
@@ -289,7 +290,7 @@ final class CheckoutService implements CheckoutServiceInterface
             }
 
             if ($session->payment_redirect_url !== null) {
-                return CheckoutResult::awaitingPayment($session, $session->payment_redirect_url);
+                return CheckoutResultFactory::awaitingPayment($session, $session->payment_redirect_url);
             }
 
             if ($result->isSuccessful()) {
@@ -298,7 +299,7 @@ final class CheckoutService implements CheckoutServiceInterface
 
             return $this->handleCheckoutFailureResult(
                 $session,
-                CheckoutResult::failed(
+                CheckoutResultFactory::failed(
                     $session,
                     $result->message ?? 'Payment failed',
                     $result->errors,
@@ -351,7 +352,7 @@ final class CheckoutService implements CheckoutServiceInterface
 
                 if ($callbackType === 'cancel') {
                     if ($session->status->is(Completed::class)) {
-                        return CheckoutResult::success($session);
+                        return CheckoutResultFactory::success($session);
                     }
 
                     // Fence: the callback must belong to the current attempt
@@ -366,7 +367,7 @@ final class CheckoutService implements CheckoutServiceInterface
                     );
 
                     if (! $ownership->owned) {
-                        return CheckoutResult::failed($session, $ownership->reason);
+                        return CheckoutResultFactory::failed($session, $ownership->reason);
                     }
 
                     if ($session->status->canCancel()) {
@@ -375,12 +376,12 @@ final class CheckoutService implements CheckoutServiceInterface
                         $this->events->dispatch(new CheckoutCancelled($session));
                     }
 
-                    return CheckoutResult::failed($session, 'Payment was cancelled');
+                    return CheckoutResultFactory::failed($session, 'Payment was cancelled');
                 }
 
                 if ($callbackType === 'failure') {
                     if ($session->status->is(Completed::class)) {
-                        return CheckoutResult::success($session);
+                        return CheckoutResultFactory::success($session);
                     }
 
                     // Gateway retries re-deliver failure callbacks. A repeat for an
@@ -388,7 +389,7 @@ final class CheckoutService implements CheckoutServiceInterface
                     // re-dispatch failure notifications. (The cancel branch below
                     // is already idempotent via canCancel().)
                     if ($session->status->is(PaymentFailed::class)) {
-                        return CheckoutResult::failed(
+                        return CheckoutResultFactory::failed(
                             $session,
                             $session->error_message ?? 'Payment failed at gateway',
                         );
@@ -409,7 +410,7 @@ final class CheckoutService implements CheckoutServiceInterface
                     );
 
                     if (! $ownership->owned) {
-                        return CheckoutResult::failed($session, $ownership->reason);
+                        return CheckoutResultFactory::failed($session, $ownership->reason);
                     }
 
                     // A verified failure is the attempt's durable outcome: record
@@ -420,7 +421,7 @@ final class CheckoutService implements CheckoutServiceInterface
 
                     return $this->handleCheckoutFailureResult(
                         $session,
-                        CheckoutResult::failed(
+                        CheckoutResultFactory::failed(
                             $session,
                             'Payment failed at gateway',
                             failureOrigin: $origin,
@@ -434,7 +435,7 @@ final class CheckoutService implements CheckoutServiceInterface
 
                 return $this->handleCheckoutFailureResult(
                     $session,
-                    CheckoutResult::failed(
+                    CheckoutResultFactory::failed(
                         $session,
                         'Unknown callback type',
                         failureOrigin: $this->attemptManager()->captureFailureOrigin($session),
@@ -608,13 +609,13 @@ final class CheckoutService implements CheckoutServiceInterface
         }
 
         if ($session->payment_redirect_url !== null) {
-            return CheckoutResult::awaitingPayment($session, $session->payment_redirect_url);
+            return CheckoutResultFactory::awaitingPayment($session, $session->payment_redirect_url);
         }
 
         if (! $stepResult->isSuccessful()) {
             return $this->handleCheckoutFailureResult(
                 $session,
-                CheckoutResult::failed(
+                CheckoutResultFactory::failed(
                     $session,
                     $stepResult->message ?? 'Payment failed',
                     $stepResult->errors,
@@ -663,22 +664,22 @@ final class CheckoutService implements CheckoutServiceInterface
         });
 
         if ($session->status->is(Completed::class)) {
-            return CheckoutResult::success($session);
+            return CheckoutResultFactory::success($session);
         }
 
         if ($session->status->is(AwaitingPayment::class) && $session->payment_redirect_url !== null) {
-            return CheckoutResult::awaitingPayment($session, (string) $session->payment_redirect_url);
+            return CheckoutResultFactory::awaitingPayment($session, (string) $session->payment_redirect_url);
         }
 
         if ($classification === PaymentAttemptOutcome::Reconcile) {
-            return CheckoutResult::reconciliation($session);
+            return CheckoutResultFactory::reconciliation($session);
         }
 
         if ($session->status->is(Processing::class)
             || $session->status->is(PaymentProcessing::class)
             || $session->status->is(AwaitingPayment::class)
         ) {
-            return CheckoutResult::processing($session);
+            return CheckoutResultFactory::processing($session);
         }
 
         return $this->quietInterruptionResult($session, null);
@@ -748,10 +749,10 @@ final class CheckoutService implements CheckoutServiceInterface
         }
 
         if ($session->status->is(Completed::class)) {
-            return CheckoutResult::success($session);
+            return CheckoutResultFactory::success($session);
         }
 
-        return CheckoutResult::failed(
+        return CheckoutResultFactory::failed(
             $session,
             'Checkout was updated by another process before completion',
             ['interrupted' => 'A concurrent callback completed, failed, or cancelled this checkout while payment was in flight.'],
@@ -895,7 +896,7 @@ final class CheckoutService implements CheckoutServiceInterface
 
         $this->events->dispatch(new CheckoutFailed($session, $message));
 
-        return CheckoutResult::failed($session, $message, $result->errors);
+        return CheckoutResultFactory::failed($session, $message, $result->errors);
     }
 
     /**
@@ -973,7 +974,7 @@ final class CheckoutService implements CheckoutServiceInterface
                     ]);
                 }
 
-                return CheckoutResult::failed($session, $ownership->reason);
+                return CheckoutResultFactory::failed($session, $ownership->reason);
             }
 
             // Fence: a different payment id must not silently replace a known
@@ -988,7 +989,7 @@ final class CheckoutService implements CheckoutServiceInterface
                     $this->recordVerificationFailure($session);
                 }
 
-                return CheckoutResult::failed($session, 'Payment identity mismatch');
+                return CheckoutResultFactory::failed($session, 'Payment identity mismatch');
             }
 
             $paymentVerified = $paymentResult->status === PaymentStatus::Completed;
@@ -996,8 +997,8 @@ final class CheckoutService implements CheckoutServiceInterface
 
             if ($session->status->is(Completed::class)) {
                 return $paymentVerified && $hasPaymentEvidence
-                    ? CheckoutResult::success($session)
-                    : CheckoutResult::failed($session, 'Payment could not be verified');
+                    ? CheckoutResultFactory::success($session)
+                    : CheckoutResultFactory::failed($session, 'Payment could not be verified');
             }
 
             if ($paymentVerified && $hasPaymentEvidence) {
@@ -1048,7 +1049,7 @@ final class CheckoutService implements CheckoutServiceInterface
                 $this->recordVerificationFailure($session);
             }
 
-            return CheckoutResult::failed($session, 'Payment could not be verified');
+            return CheckoutResultFactory::failed($session, 'Payment could not be verified');
         }
 
         // Atomicity comes from HandleCheckoutPaymentCallback's transaction,

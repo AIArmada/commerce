@@ -31,6 +31,7 @@ use AIArmada\Checkout\Steps\CreateOrderStep;
 use AIArmada\Checkout\Steps\ProcessPaymentStep;
 use AIArmada\Checkout\Steps\ReserveInventoryStep;
 use AIArmada\Checkout\Support\CheckoutPaymentReference;
+use AIArmada\Checkout\Support\CheckoutResultFactory;
 use AIArmada\Chip\Data\PurchaseData;
 use AIArmada\Chip\Events\PurchaseCancelled;
 use AIArmada\Chip\Events\PurchasePaid;
@@ -333,7 +334,7 @@ describe('PaymentCallbackController', function (): void {
                     'payment_redirect_url' => null,
                 ]);
 
-                return CheckoutResult::success($session->fresh() ?? $session, $orderId);
+                return CheckoutResultFactory::success($session->fresh() ?? $session, $orderId);
             });
 
         app()->instance(CheckoutServiceInterface::class, $checkoutService);
@@ -1290,7 +1291,7 @@ describe('CheckoutService', function (): void {
 
                 return true;
             })
-            ->andReturn(CheckoutResult::success($session));
+            ->andReturn(CheckoutResultFactory::success($session));
 
         app()->instance(CheckoutServiceInterface::class, $checkoutService);
 
@@ -1317,7 +1318,7 @@ describe('CheckoutService', function (): void {
 
                 return true;
             })
-            ->andReturn(CheckoutResult::failed($session, 'Payment failed'));
+            ->andReturn(CheckoutResultFactory::failed($session, 'Payment failed'));
 
         app()->instance(CheckoutServiceInterface::class, $checkoutService);
 
@@ -1344,7 +1345,7 @@ describe('CheckoutService', function (): void {
 
                 return true;
             })
-            ->andReturn(CheckoutResult::failed($session, 'Payment was cancelled'));
+            ->andReturn(CheckoutResultFactory::failed($session, 'Payment was cancelled'));
 
         app()->instance(CheckoutServiceInterface::class, $checkoutService);
 

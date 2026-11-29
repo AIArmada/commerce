@@ -14,7 +14,6 @@ use AIArmada\Checkout\Contracts\CheckoutStepInterface;
 use AIArmada\Checkout\Contracts\PaymentCompensationInterface;
 use AIArmada\Checkout\Contracts\PaymentProcessorInterface;
 use AIArmada\Checkout\Contracts\ProviderAwarePaymentProcessorInterface;
-use AIArmada\Checkout\Data\CheckoutResult;
 use AIArmada\Checkout\Data\PaymentRequest;
 use AIArmada\Checkout\Data\PaymentResult;
 use AIArmada\Checkout\Data\StepResult;
@@ -39,6 +38,7 @@ use AIArmada\Checkout\States\Pending;
 use AIArmada\Checkout\States\Processing;
 use AIArmada\Checkout\Steps\ProcessPaymentStep;
 use AIArmada\Checkout\Support\CheckoutPaymentReference;
+use AIArmada\Checkout\Support\CheckoutResultFactory;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -1033,7 +1033,7 @@ describe('inbound callback routing uses the frozen attempt gateway', function ()
         $checkoutService->shouldReceive('handlePaymentCallback')
             ->once()
             ->withArgs(fn (CheckoutSession $candidate, string $type): bool => $candidate->id === $session->id && $type === $callbackType)
-            ->andReturn(CheckoutResult::failed($session, 'Frozen gateway verification stub'));
+            ->andReturn(CheckoutResultFactory::failed($session, 'Frozen gateway verification stub'));
         app()->instance(CheckoutServiceInterface::class, $checkoutService);
 
         $controller = app(PaymentCallbackController::class);
@@ -1080,7 +1080,7 @@ describe('inbound callback routing uses the frozen attempt gateway', function ()
         $checkoutService->shouldReceive('handlePaymentCallback')
             ->once()
             ->withArgs(fn (CheckoutSession $candidate, string $type): bool => $candidate->id === $session->id && $type === 'success')
-            ->andReturn(CheckoutResult::success($session));
+            ->andReturn(CheckoutResultFactory::success($session));
         app()->instance(CheckoutServiceInterface::class, $checkoutService);
         app()->forgetInstance(ProcessCheckoutPaymentNotification::class);
 

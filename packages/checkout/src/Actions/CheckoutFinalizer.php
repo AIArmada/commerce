@@ -11,6 +11,7 @@ use AIArmada\Checkout\Events\CheckoutCompleted;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\States\Completed;
 use AIArmada\Checkout\States\Processing;
+use AIArmada\Checkout\Support\CheckoutResultFactory;
 use AIArmada\Checkout\Support\CompositeCartRevalidator;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Support\Facades\DB;
@@ -26,7 +27,7 @@ final class CheckoutFinalizer
     public function finalize(CheckoutSession $session): CheckoutResult
     {
         if ($session->status->is(Completed::class)) {
-            return CheckoutResult::success($session);
+            return CheckoutResultFactory::success($session);
         }
 
         if (! $session->status->is(Processing::class)) {
@@ -50,7 +51,7 @@ final class CheckoutFinalizer
             }
         }
 
-        return CheckoutResult::success($session);
+        return CheckoutResultFactory::success($session);
     }
 
     private function clearCart(string $cartId, ?CartRevision $revision): void

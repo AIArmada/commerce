@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace AIArmada\Checkout\Actions;
 
 use AIArmada\Checkout\Contracts\CheckoutServiceInterface;
-use AIArmada\Checkout\Data\CheckoutCallbackResult;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Services\PaymentAttemptManager;
+use AIArmada\Checkout\Support\CheckoutCallbackResult;
 use AIArmada\Checkout\Support\CheckoutCallbackStatePolicy;
 use AIArmada\Checkout\Support\CheckoutCallbackTokenPolicy;
 use Carbon\CarbonImmutable;

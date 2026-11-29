@@ -9,6 +9,7 @@ use AIArmada\Checkout\EntryPoints\Http\Controllers\PaymentCallbackController;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\States\AwaitingPayment;
 use AIArmada\Checkout\States\Completed;
+use AIArmada\Checkout\Support\CheckoutResultFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -57,7 +58,7 @@ it('consumes a successful callback token without reprocessing a replay', functio
                 'payment_redirect_url' => null,
             ]);
 
-            return CheckoutResult::success($session, $orderId);
+            return CheckoutResultFactory::success($session, $orderId);
         });
     app()->instance(CheckoutServiceInterface::class, $checkoutService);
 

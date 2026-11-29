@@ -3,15 +3,13 @@
 declare(strict_types=1);
 
 use AIArmada\Checkout\Data\CheckoutResult;
+use AIArmada\Checkout\Data\CheckoutStatus;
 use AIArmada\Checkout\Data\PaymentRequest;
 use AIArmada\Checkout\Data\PaymentResult;
 use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Enums\PaymentStatus;
 use AIArmada\Checkout\Enums\StepStatus;
 use AIArmada\Checkout\Models\CheckoutSession;
-use AIArmada\Checkout\States\AwaitingPayment;
-use AIArmada\Checkout\States\Completed;
-use AIArmada\Checkout\States\PaymentFailed;
 use AIArmada\Checkout\Support\ChipPurchasePayloadBuilder;
 
 describe('StepResult', function (): void {
@@ -309,10 +307,9 @@ describe('ChipPurchasePayloadBuilder', function (): void {
 
 describe('CheckoutResult', function (): void {
     it('can be created with success status', function (): void {
-        $session = new CheckoutSession;
         $result = new CheckoutResult(
             success: true,
-            status: new Completed($session),
+            status: CheckoutStatus::Completed,
             sessionId: 'session_123',
             orderId: 'order_456',
             paymentId: 'pay_789',
@@ -320,49 +317,46 @@ describe('CheckoutResult', function (): void {
         );
 
         expect($result->success)->toBeTrue()
-            ->and($result->status)->toBeInstanceOf(Completed::class)
+            ->and($result->status)->toBe(CheckoutStatus::Completed)
             ->and($result->sessionId)->toBe('session_123')
             ->and($result->orderId)->toBe('order_456')
             ->and($result->paymentId)->toBe('pay_789');
     });
 
     it('can be created with failed status', function (): void {
-        $session = new CheckoutSession;
         $result = new CheckoutResult(
             success: false,
-            status: new PaymentFailed($session),
+            status: CheckoutStatus::PaymentFailed,
             sessionId: 'session_123',
             message: 'Payment failed',
             errors: ['payment' => 'declined'],
         );
 
         expect($result->success)->toBeFalse()
-            ->and($result->status)->toBeInstanceOf(PaymentFailed::class)
+            ->and($result->status)->toBe(CheckoutStatus::PaymentFailed)
             ->and($result->message)->toBe('Payment failed')
             ->and($result->errors)->toBe(['payment' => 'declined']);
     });
 
     it('can be created with awaiting payment status', function (): void {
-        $session = new CheckoutSession;
         $result = new CheckoutResult(
             success: false,
-            status: new AwaitingPayment($session),
+            status: CheckoutStatus::AwaitingPayment,
             sessionId: 'session_123',
             redirectUrl: 'https://pay.example.com',
             message: 'Awaiting payment completion',
         );
 
         expect($result->success)->toBeFalse()
-            ->and($result->status)->toBeInstanceOf(AwaitingPayment::class)
+            ->and($result->status)->toBe(CheckoutStatus::AwaitingPayment)
             ->and($result->redirectUrl)->toBe('https://pay.example.com')
             ->and($result->requiresRedirect())->toBeTrue();
     });
 
     it('does not require redirect when successful', function (): void {
-        $session = new CheckoutSession;
         $result = new CheckoutResult(
             success: true,
-            status: new Completed($session),
+            status: CheckoutStatus::Completed,
             sessionId: 'session_123',
         );
 
@@ -370,10 +364,9 @@ describe('CheckoutResult', function (): void {
     });
 
     it('does not require redirect when no redirect url', function (): void {
-        $session = new CheckoutSession;
         $result = new CheckoutResult(
             success: false,
-            status: new AwaitingPayment($session),
+            status: CheckoutStatus::AwaitingPayment,
             sessionId: 'session_123',
         );
 
@@ -381,10 +374,9 @@ describe('CheckoutResult', function (): void {
     });
 
     it('stores metadata', function (): void {
-        $session = new CheckoutSession;
         $result = new CheckoutResult(
             success: true,
-            status: new Completed($session),
+            status: CheckoutStatus::Completed,
             sessionId: 'session_123',
             metadata: ['source' => 'web', 'version' => '1.0'],
         );

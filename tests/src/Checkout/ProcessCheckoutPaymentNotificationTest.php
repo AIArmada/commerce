@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use AIArmada\Checkout\Actions\ProcessCheckoutPaymentNotification;
 use AIArmada\Checkout\Contracts\CheckoutServiceInterface;
-use AIArmada\Checkout\Data\CheckoutResult;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\States\AwaitingPayment;
 use AIArmada\Checkout\States\Cancelled;
@@ -14,6 +13,7 @@ use AIArmada\Checkout\States\PaymentProcessing;
 use AIArmada\Checkout\States\Pending;
 use AIArmada\Checkout\States\Processing;
 use AIArmada\Checkout\Support\CheckoutPaymentReference;
+use AIArmada\Checkout\Support\CheckoutResultFactory;
 use Illuminate\Support\Str;
 
 use function Pest\Laravel\mock;
@@ -69,7 +69,7 @@ describe('ProcessCheckoutPaymentNotification', function (): void {
         $checkoutService->shouldReceive('handlePaymentCallback')
             ->once()
             ->withArgs(fn (CheckoutSession $s, string $type): bool => $s->id === $session->id && $type === 'success')
-            ->andReturn(CheckoutResult::success($session));
+            ->andReturn(CheckoutResultFactory::success($session));
         app()->instance(CheckoutServiceInterface::class, $checkoutService);
 
         $action = app(ProcessCheckoutPaymentNotification::class);
@@ -110,7 +110,7 @@ describe('ProcessCheckoutPaymentNotification', function (): void {
         $checkoutService->shouldReceive('handlePaymentCallback')
             ->once()
             ->withArgs(fn (CheckoutSession $s, string $type): bool => $s->id === $session->id && $type === 'failure')
-            ->andReturn(CheckoutResult::failed($session, 'Payment failed'));
+            ->andReturn(CheckoutResultFactory::failed($session, 'Payment failed'));
         app()->instance(CheckoutServiceInterface::class, $checkoutService);
 
         $action = app(ProcessCheckoutPaymentNotification::class);
@@ -132,7 +132,7 @@ describe('ProcessCheckoutPaymentNotification', function (): void {
         $checkoutService->shouldReceive('handlePaymentCallback')
             ->once()
             ->withArgs(fn (CheckoutSession $s, string $type): bool => $s->id === $session->id && $type === 'cancel')
-            ->andReturn(CheckoutResult::failed($session, 'Payment cancelled'));
+            ->andReturn(CheckoutResultFactory::failed($session, 'Payment cancelled'));
         app()->instance(CheckoutServiceInterface::class, $checkoutService);
 
         $action = app(ProcessCheckoutPaymentNotification::class);
@@ -182,7 +182,7 @@ describe('ProcessCheckoutPaymentNotification', function (): void {
         $checkoutService->shouldReceive('handlePaymentCallback')
             ->once()
             ->withArgs(fn (CheckoutSession $s, string $type): bool => $s->id === $session->id && $type === 'success')
-            ->andReturn(CheckoutResult::success($session));
+            ->andReturn(CheckoutResultFactory::success($session));
         app()->instance(CheckoutServiceInterface::class, $checkoutService);
 
         $action = app(ProcessCheckoutPaymentNotification::class);
@@ -225,7 +225,7 @@ describe('ProcessCheckoutPaymentNotification', function (): void {
         $checkoutService->shouldReceive('handlePaymentCallback')
             ->once()
             ->withArgs(fn (CheckoutSession $s, string $type): bool => $s->id === $session->id && $type === 'success')
-            ->andReturn(CheckoutResult::success($session));
+            ->andReturn(CheckoutResultFactory::success($session));
         app()->instance(CheckoutServiceInterface::class, $checkoutService);
 
         $action = app(ProcessCheckoutPaymentNotification::class);
@@ -247,7 +247,7 @@ describe('ProcessCheckoutPaymentNotification', function (): void {
         $checkoutService->shouldReceive('handlePaymentCallback')
             ->once()
             ->withArgs(fn (CheckoutSession $s): bool => $s->id === $session->id)
-            ->andReturn(CheckoutResult::success($session));
+            ->andReturn(CheckoutResultFactory::success($session));
         app()->instance(CheckoutServiceInterface::class, $checkoutService);
 
         $action = app(ProcessCheckoutPaymentNotification::class);

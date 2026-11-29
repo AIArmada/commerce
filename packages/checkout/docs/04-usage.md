@@ -296,11 +296,11 @@ $result = Checkout::processCheckout($session);
 $result->success;        // bool
 
 // Status
-$result->status;         // CheckoutState state object
+$result->status;         // CheckoutStatus enum
 
 // Check specific status
-use AIArmada\Checkout\States\Completed;
-if ($result->status instanceof Completed) {
+use AIArmada\Checkout\Data\CheckoutStatus;
+if ($result->status === CheckoutStatus::Completed) {
     // Checkout was successful
 }
 

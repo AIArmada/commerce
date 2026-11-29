@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Checkout\Data;
+namespace AIArmada\Checkout\Support;
+
+use AIArmada\Checkout\Data\CheckoutResult;
 
 use AIArmada\Checkout\Models\CheckoutSession;
 
