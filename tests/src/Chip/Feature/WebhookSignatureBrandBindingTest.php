@@ -108,8 +108,7 @@ it('verifies an incoming collect webhook exactly once before owner resolution', 
 
     config()->set('chip.owner.enabled', false);
     config()->set('chip.webhooks.verify_signature', true);
-    config()->set('chip.webhooks.collect.brand_keys', ['brand-a' => $brandA['public']]);
-    config()->set('chip.collect.public_key', $brandA['public']);
+    config()->set('chip.webhooks.collect.webhook_keys', ['webhook-a' => $brandA['public']]);
     config()->set('queue.default', 'sync');
 
     $service = new CountingChipWebhookService;
