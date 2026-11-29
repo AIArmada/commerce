@@ -43,6 +43,7 @@ return new class extends Migration
 
             // Indexes
             $table->index('code');
+            $table->index(['owner_type', 'owner_id', 'code']);
             $table->index(['is_active', 'priority']);
             $table->index('is_default');
 

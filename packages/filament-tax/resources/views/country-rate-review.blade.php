@@ -7,7 +7,13 @@
         <p class="text-sm">Bundled review: {{ $review['reviewed_on'] }} ({{ $review['coverage'] }})</p>
         <ul class="list-disc pl-5 text-sm">
             @foreach ($review['sources'] as $source)
-                <li><a class="break-all underline" href="{{ $source }}" target="_blank" rel="noopener noreferrer">{{ $source }}</a></li>
+                <li>
+                    @if (is_string($source) && str_starts_with($source, 'https://'))
+                        <a class="break-all underline" href="{{ $source }}" target="_blank" rel="noopener noreferrer">{{ $source }}</a>
+                    @else
+                        {{ $source }}
+                    @endif
+                </li>
             @endforeach
         </ul>
     @endif

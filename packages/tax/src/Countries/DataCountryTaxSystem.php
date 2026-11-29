@@ -65,7 +65,14 @@ class DataCountryTaxSystem extends BaseCountryTaxSystem
         return true;
     }
 
+    private ?CountryTaxPresetData $cachedPreset = null;
+
     public function preset(): CountryTaxPresetData
+    {
+        return $this->cachedPreset ??= $this->buildPreset();
+    }
+
+    protected function buildPreset(): CountryTaxPresetData
     {
         $classes = [];
         $rates = [];
@@ -140,6 +147,10 @@ class DataCountryTaxSystem extends BaseCountryTaxSystem
             ];
 
             foreach ($region['rates'] as $slug => $rate) {
+                if (! in_array($slug, array_column($classes, 'slug'), true)) {
+                    $classes[] = ['slug' => $slug, 'name' => ucfirst($slug), 'position' => count($classes), 'is_default' => false];
+                }
+
                 $rates[] = [
                     'zone_code' => $code,
                     'tax_class' => $slug,

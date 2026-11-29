@@ -65,6 +65,26 @@ final class TaxOwnerScope
         );
     }
 
+    /**
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @param  array<string, mixed>  $context
+     * @return Builder<TModel>
+     */
+    public static function applyStrict(Builder $query, array $context = []): Builder
+    {
+        if (! config('tax.features.owner.enabled', false)) {
+            return $query;
+        }
+
+        return OwnerQuery::applyToEloquentBuilder(
+            $query->withoutGlobalScope(OwnerScope::class),
+            self::resolve($context),
+            includeGlobal: false,
+        );
+    }
+
     public static function includesGlobal(): bool
     {
         return ! OwnerScopeOverride::suppressIncludeGlobal()

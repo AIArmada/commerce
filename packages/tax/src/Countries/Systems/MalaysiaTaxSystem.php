@@ -38,9 +38,9 @@ final class MalaysiaTaxSystem extends DataCountryTaxSystem
         return $rates;
     }
 
-    public function preset(): CountryTaxPresetData
+    protected function buildPreset(): CountryTaxPresetData
     {
-        $preset = parent::preset();
+        $preset = parent::buildPreset();
         $zones = $preset->zones;
         $rates = $preset->rates;
         $zones[] = [

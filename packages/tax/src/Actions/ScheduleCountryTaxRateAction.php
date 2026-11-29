@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Tax\Actions;
 
-use AIArmada\CommerceSupport\Support\OwnerQuery;
-use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\Tax\Models\TaxClass;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
@@ -13,8 +11,6 @@ use AIArmada\Tax\Queries\TaxOwnerScope;
 use AIArmada\Tax\Services\TaxCountryRegistry;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -96,10 +92,13 @@ final readonly class ScheduleCountryTaxRateAction
         $connection = (new TaxZone)->getConnection();
 
         return $connection->transaction(function () use ($owner, $definition, $zoneCode, $taxClass, $rateId, $expectedRate, $boundary, $previous, $next): string {
-            $zone = $this->owned(TaxZone::query(), $owner)
+            $zone = TaxOwnerScope::applyStrict(TaxZone::query())
                 ->where('code', $zoneCode)
+                ->orderBy('id')
                 ->lockForUpdate()
-                ->first();
+                ->get();
+
+            $zone = $zone->count() === 1 ? $zone->first() : null;
 
             if ($zone === null || ! $zone->is_active || $zone->type->value !== $definition['type']
                 || ! $this->sameGeography($zone->countries ?? [], $definition['countries'])
@@ -109,7 +108,7 @@ final readonly class ScheduleCountryTaxRateAction
                 throw new InvalidArgumentException('Installed zone differs from the preset or is not accessible.');
             }
 
-            $class = $this->owned(TaxClass::query(), $owner)
+            $class = TaxOwnerScope::applyStrict(TaxClass::query())
                 ->where('slug', $taxClass)
                 ->lockForUpdate()
                 ->first();
@@ -118,7 +117,7 @@ final readonly class ScheduleCountryTaxRateAction
                 throw new InvalidArgumentException('An active, owner-specific tax class is required.');
             }
 
-            $records = $this->owned(TaxRate::query(), $owner)
+            $records = TaxOwnerScope::applyStrict(TaxRate::query())
                 ->where('zone_id', $zone->id)
                 ->where('tax_class', $taxClass)
                 ->orderBy('id')
@@ -160,7 +159,7 @@ final readonly class ScheduleCountryTaxRateAction
 
             unset($next['zone_code']);
             $replacement = new TaxRate;
-            $replacement->fill($next + ['zone_id' => $zone->id]);
+            $replacement->fill(array_replace($next, ['zone_id' => $zone->id]));
 
             if ($owner !== null) {
                 $replacement->assignOwner($owner);
@@ -180,20 +179,12 @@ final readonly class ScheduleCountryTaxRateAction
      */
     private function sameGeography(array $installed, array $preset): bool
     {
+        $installed = TaxZone::normalizeGeography($installed) ?? [];
+        $preset = TaxZone::normalizeGeography($preset) ?? [];
         sort($installed);
         sort($preset);
 
         return $installed === $preset;
     }
 
-    /**
-     * @template TModel of Model
-     *
-     * @param  Builder<TModel>  $query
-     * @return Builder<TModel>
-     */
-    private function owned(Builder $query, ?Model $owner): Builder
-    {
-        return OwnerQuery::applyToEloquentBuilder($query->withoutGlobalScope(OwnerScope::class), $owner, includeGlobal: false);
-    }
 }

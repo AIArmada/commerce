@@ -4,14 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\Tax\Queries;
 
-use AIArmada\CommerceSupport\Support\OwnerQuery;
-use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
 use AIArmada\Tax\Services\TaxCountryRegistry;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
 final readonly class ReviewCountryTaxRates
@@ -21,7 +17,7 @@ final readonly class ReviewCountryTaxRates
     /**
      * @return list<array{zone: string, tax_class: string, installed: string, baseline: string, status: string, rate_ids: string}>
      */
-    public function execute(string $countryCode, ?string $zoneCode = null): array
+    public function execute(string $countryCode, ?string $zoneCode = null, ?string $zoneId = null): array
     {
         $preset = $this->registry->forCountry($countryCode)->preset();
 
@@ -29,23 +25,37 @@ final readonly class ReviewCountryTaxRates
             throw new InvalidArgumentException('No country tax preset is available for ' . $countryCode . '.');
         }
 
-        $owner = TaxOwnerScope::resolve([]);
+        TaxOwnerScope::resolve([]);
         $definitions = array_values(array_filter($preset->zones, static fn (array $zone): bool => $zoneCode === null || $zone['code'] === $zoneCode));
-        $zones = $this->owned(TaxZone::query(), $owner)
+        if ($definitions === []) {
+            return [];
+        }
+
+        $zones = TaxOwnerScope::applyStrict(TaxZone::query())
             ->whereIn('code', array_column($definitions, 'code'))
-            ->get()
-            ->keyBy('code');
-        $rates = $this->owned(TaxRate::query(), $owner)
-            ->whereIn('zone_id', $zones->pluck('id')->all())
-            ->get()
+            ->when($zoneId !== null, fn ($query) => $query->whereKey($zoneId))
+            ->get(['id', 'code', 'type', 'countries', 'states', 'postcodes', 'priority', 'is_active'])
+            ->groupBy('code');
+        $rates = $zones->isEmpty() ? collect() : TaxOwnerScope::applyStrict(TaxRate::query())
+            ->whereIn('zone_id', $zones->flatten(1)->pluck('id')->all())
+            ->get(['id', 'zone_id', 'tax_class', 'rate', 'is_shipping', 'is_compound', 'priority', 'is_active', 'effective_from', 'effective_until'])
             ->groupBy('zone_id');
+        $presetRates = collect($preset->rates)->groupBy('zone_code');
 
         $rows = [];
 
         foreach ($definitions as $definition) {
             $code = $definition['code'];
 
-            $zone = $zones->get($code);
+            $matches = $zones->get($code);
+
+            if ($matches !== null && $matches->count() > 1) {
+                $rows[] = $this->row($code, '—', 'Multiple installed zones', 'Unique zone', 'ambiguous-zone');
+
+                continue;
+            }
+
+            $zone = $matches?->first();
 
             if ($zone === null) {
                 $rows[] = $this->row($code, '—', 'Not installed', 'Preset zone', 'missing-zone');
@@ -76,11 +86,7 @@ final readonly class ReviewCountryTaxRates
 
             $expected = [];
 
-            foreach ($preset->rates as $rate) {
-                if ($rate['zone_code'] !== $code) {
-                    continue;
-                }
-
+            foreach ($presetRates->get($code, []) as $rate) {
                 $expected[$rate['tax_class']][] = $this->describe(
                     $rate['rate'],
                     $rate['is_shipping'] ?? true,
@@ -102,8 +108,8 @@ final readonly class ReviewCountryTaxRates
             $ids = [];
 
             foreach ($rates->get($zone->id, []) as $rate) {
-                $ids[$rate->tax_class ?? 'standard'][] = $rate->id;
-                $actual[$rate->tax_class ?? 'standard'][] = $this->describe(
+                $ids[$rate->tax_class ?? ''][] = $rate->id;
+                $actual[$rate->tax_class ?? ''][] = $this->describe(
                     $rate->requiredRate(),
                     $rate->is_shipping,
                     $rate->is_compound,
@@ -153,6 +159,9 @@ final readonly class ReviewCountryTaxRates
      */
     private function geography(string $type, array $countries, array $states, array $postcodes, int $priority, bool $active): string
     {
+        $countries = TaxZone::normalizeGeography($countries) ?? [];
+        $states = TaxZone::normalizeGeography($states) ?? [];
+        $postcodes = TaxZone::normalizeGeography($postcodes) ?? [];
         sort($countries);
         sort($states);
         sort($postcodes);
@@ -188,14 +197,4 @@ final readonly class ReviewCountryTaxRates
         return ['zone' => $zone, 'tax_class' => $class, 'installed' => $installed, 'baseline' => $baseline, 'status' => $status, 'rate_ids' => $rateIds];
     }
 
-    /**
-     * @template TModel of Model
-     *
-     * @param  Builder<TModel>  $query
-     * @return Builder<TModel>
-     */
-    private function owned(Builder $query, ?Model $owner): Builder
-    {
-        return OwnerQuery::applyToEloquentBuilder($query->withoutGlobalScope(OwnerScope::class), $owner, includeGlobal: false);
-    }
 }

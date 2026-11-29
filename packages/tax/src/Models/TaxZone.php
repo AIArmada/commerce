@@ -295,7 +295,7 @@ class TaxZone extends Model implements Auditable
     }
 
     /** @return list<string>|null */
-    private static function normalizeGeography(mixed $values): ?array
+    public static function normalizeGeography(mixed $values): ?array
     {
         if (! is_array($values)) {
             return null;

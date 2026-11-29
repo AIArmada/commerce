@@ -15,6 +15,9 @@ final class TaxCountryRegistry
     /** @var array<string, CountryTaxSystemInterface> */
     private array $systems = [];
 
+    /** @var array<string, array{coverage: string, reviewed_on: string, sources: list<string>}>|null */
+    private ?array $bundledReviews = null;
+
     public function __construct(private readonly GenericCountryTaxSystem $fallback)
     {
         /** @var array<string, array{name: string, type: string, currency: string, tax_id_label: string, prices_include_tax: bool, shipping_taxable: bool, tax_id_pattern?: string, rates: array<string, int>, regions?: array<string, array{name: string, states: list<string>, rates: array<string, int>}>, rate_windows?: array<string, list<array{rate: int, effective_from?: string, effective_until?: string}>>, rate_changes?: array<string, array{previous_rate: int, effective_from: string}>, temporary_rates?: array<string, array{rate: int, effective_from: ?string, effective_until: string}>, eu?: bool}> $definitions */
@@ -85,10 +88,9 @@ final class TaxCountryRegistry
      */
     public function bundledReview(string $countryCode): ?array
     {
-        /** @var array<string, array{coverage: string, reviewed_on: string, sources: list<string>}> $reviews */
-        $reviews = require __DIR__ . '/../../resources/country-reviews.php';
+        $this->bundledReviews ??= require __DIR__ . '/../../resources/country-reviews.php';
 
-        return $reviews[mb_strtoupper(mb_trim($countryCode))] ?? null;
+        return $this->bundledReviews[mb_strtoupper(mb_trim($countryCode))] ?? null;
     }
 
     /** @return list<string> */

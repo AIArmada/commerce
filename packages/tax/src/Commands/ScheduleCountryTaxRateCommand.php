@@ -7,9 +7,12 @@ namespace AIArmada\Tax\Commands;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Tax\Actions\ScheduleCountryTaxRateAction;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
+use RuntimeException;
 
 final class ScheduleCountryTaxRateCommand extends Command
 {
@@ -46,7 +49,8 @@ final class ScheduleCountryTaxRateCommand extends Command
         }
 
         try {
-            if (($ownerType === null) !== ($ownerId === null) || ($global && $ownerType !== null)) {
+            if (($ownerType === null) !== ($ownerId === null) || ($global && $ownerType !== null)
+                || (is_string($ownerType) && mb_trim($ownerType) === '') || (is_string($ownerId) && mb_trim($ownerId) === '')) {
                 throw new InvalidArgumentException('Use either --global or both --owner-type and --owner-id.');
             }
 
@@ -73,8 +77,13 @@ final class ScheduleCountryTaxRateCommand extends Command
 
                 $id = $schedule();
             }
-        } catch (InvalidArgumentException | ModelNotFoundException $exception) {
+        } catch (InvalidArgumentException | ModelNotFoundException | AuthorizationException | ValidationException $exception) {
             $this->error($exception->getMessage());
+
+            return self::FAILURE;
+        } catch (RuntimeException $exception) {
+            report($exception);
+            $this->error('Tax operation failed; no changes were committed.');
 
             return self::FAILURE;
         }

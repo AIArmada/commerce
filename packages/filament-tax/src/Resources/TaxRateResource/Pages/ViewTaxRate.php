@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
+use RuntimeException;
 
 class ViewTaxRate extends ViewRecord
 {
@@ -69,7 +70,9 @@ class ViewTaxRate extends ViewRecord
 
                     $gate->authorize('view', $zone);
 
-                    if (count($zone->countries ?? []) !== 1) {
+                    $countries = array_values($zone->countries ?? []);
+
+                    if (count($countries) !== 1) {
                         throw ValidationException::withMessages(['transition' => 'A single-country zone is required.']);
                     }
 
@@ -83,9 +86,9 @@ class ViewTaxRate extends ViewRecord
 
                     try {
                         app(ScheduleCountryTaxRateAction::class)->execute(
-                            $zone->countries[0],
+                            $countries[0],
                             $zone->code,
-                            $record->tax_class ?? 'standard',
+                            $record->tax_class,
                             $record->id,
                             (float) $previous,
                             (float) $next,
@@ -93,6 +96,10 @@ class ViewTaxRate extends ViewRecord
                         );
                     } catch (InvalidArgumentException $exception) {
                         throw ValidationException::withMessages(['transition' => $exception->getMessage()]);
+                    } catch (RuntimeException $exception) {
+                        report($exception);
+
+                        throw ValidationException::withMessages(['transition' => 'Scheduling failed; no changes were committed.']);
                     }
 
                     Notification::make()->title('Country rate transition scheduled')->success()->send();
@@ -140,7 +147,7 @@ class ViewTaxRate extends ViewRecord
         $record ??= $pageRecord instanceof TaxRate ? $pageRecord : null;
 
         if (! $record instanceof TaxRate || ! $record->is_active || $record->is_compound
-            || $record->effective_until !== null || $record->rate === null) {
+            || $record->effective_until !== null || $record->rate === null || $record->tax_class === null) {
             return [];
         }
 
@@ -150,7 +157,7 @@ class ViewTaxRate extends ViewRecord
             return [];
         }
 
-        $preset = app(TaxCountryRegistry::class)->forCountry($zone->countries[0])->preset();
+        $preset = app(TaxCountryRegistry::class)->forCountry(array_values($zone->countries ?? [])[0])->preset();
 
         if ($preset === null) {
             return [];
@@ -163,7 +170,7 @@ class ViewTaxRate extends ViewRecord
         }
 
         $rates = array_values(array_filter($preset->rates, static fn (array $rate): bool => $rate['zone_code'] === $zone->code
-            && $rate['tax_class'] === ($record->tax_class ?? 'standard')));
+            && $rate['tax_class'] === ($record->tax_class)));
         $options = [];
 
         foreach ($rates as $successor) {
