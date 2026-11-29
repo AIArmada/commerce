@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Checkout\Events\DocumentsDispatched;
-use AIArmada\Checkout\Jobs\GenerateCheckoutDocumentsJob;
+use AIArmada\Checkout\EntryPoints\Jobs\GenerateCheckoutDocumentsJob;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Steps\DispatchDocumentGenerationStep;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;

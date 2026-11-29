@@ -2,56 +2,26 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Checkout\Jobs;
+namespace AIArmada\Checkout\Actions;
 
 use AIArmada\Checkout\Models\CheckoutSession;
-use AIArmada\CommerceSupport\Contracts\OwnerScopedJob;
-use AIArmada\CommerceSupport\Data\OwnerJobContext;
-use AIArmada\CommerceSupport\Traits\OwnerContextJob;
 use AIArmada\Orders\Contracts\OrderDocuments;
 use AIArmada\Orders\Models\Order;
-use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Foundation\Bus\Dispatchable;
-use Illuminate\Queue\InteractsWithQueue;
 
-final class GenerateCheckoutDocumentsJob implements OwnerScopedJob, ShouldQueue
+final readonly class GenerateCheckoutDocuments
 {
-    use Dispatchable;
-    use InteractsWithQueue;
-    use OwnerContextJob;
-    use Queueable;
-
     /**
      * @param  array<string>  $documentTypes
      */
-    public function __construct(
-        public readonly string $sessionId,
-        public readonly string $orderId,
-        public readonly array $documentTypes,
-        public readonly ?string $ownerType = null,
-        public readonly string | int | null $ownerId = null,
-        public readonly bool $ownerIsGlobal = false,
-    ) {}
-
-    public function ownerContext(): OwnerJobContext
+    public function handle(string $sessionId, string $orderId, array $documentTypes): void
     {
-        return new OwnerJobContext(
-            ownerType: $this->ownerType,
-            ownerId: $this->ownerId,
-            ownerIsGlobal: $this->ownerIsGlobal,
-        );
-    }
-
-    protected function performJob(): void
-    {
-        $session = CheckoutSession::query()->forOwner(includeGlobal: false)->find($this->sessionId);
+        $session = CheckoutSession::query()->forOwner(includeGlobal: false)->find($sessionId);
 
         if ($session === null) {
             return;
         }
 
-        $order = $this->resolveOrder($session);
+        $order = $this->resolveOrder($session, $orderId);
 
         if (! $order instanceof Order || ! $order->isFullyPaid()) {
             return;
@@ -60,17 +30,17 @@ final class GenerateCheckoutDocumentsJob implements OwnerScopedJob, ShouldQueue
         $transactionId = $this->resolveTransactionId($session);
         $gateway = $this->resolveGateway($session);
 
-        foreach ($this->documentTypes as $type) {
+        foreach ($documentTypes as $type) {
             if (in_array($type, ['invoice', 'receipt'], true)) {
                 app(OrderDocuments::class)->issue((string) $order->getKey(), $type, $transactionId, $gateway);
             }
         }
     }
 
-    private function resolveOrder(CheckoutSession $session): ?Order
+    private function resolveOrder(CheckoutSession $session, string $orderId): ?Order
     {
         $order = $session->order()
-            ->whereKey($this->orderId)
+            ->whereKey($orderId)
             ->first();
 
         if (! $order instanceof Order) {
