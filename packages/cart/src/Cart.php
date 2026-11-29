@@ -145,7 +145,7 @@ final class Cart implements CheckoutableInterface
     }
 
     /**
-     * Subtotal over the yielded line items (price x quantity).
+     * Exact subtotal over the yielded line items, including rounding remainders.
      */
     public function getCheckoutSubtotal(): Money
     {
@@ -222,7 +222,7 @@ final class Cart implements CheckoutableInterface
         $minor = 0;
 
         foreach ($this->getCheckoutLineItems() as $item) {
-            $minor += (int) $item->getLineItemPrice()->getAmount() * $item->getLineItemQuantity();
+            $minor += (int) $item->getLineItemSubtotal()->getAmount();
         }
 
         return $minor;

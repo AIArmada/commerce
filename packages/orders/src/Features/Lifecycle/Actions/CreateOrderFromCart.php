@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\Orders\Features\Lifecycle\Actions;
 
 use AIArmada\Cart\Cart;
-use AIArmada\Cart\Conditions\CartCondition;
-use AIArmada\Cart\Conditions\Enums\ConditionPhase;
 use AIArmada\Cart\Contracts\BuyablePriceResolver;
 use AIArmada\Cart\Models\CartItem;
 use AIArmada\Cart\Runtime\CartManagerInterface;
@@ -82,14 +80,11 @@ final readonly class CreateOrderFromCart
             ];
         }
 
-        $cartSubtotal = $cart->getRawSubtotal();
-        $cartDiscount = $cart->getConditionsByType('discount')
-            ->filter(static fn (CartCondition $condition): bool => $condition->getTargetDefinition()->phase !== ConditionPhase::SHIPPING)
-            ->getTotalDiscount($cartSubtotal);
-        $shippingTotal = $cart->getRawShippingTotal();
-        $cartTotal = $cart->getRawTotal();
-        $knownTotal = $lineSubtotal - $lineDiscount - $cartDiscount + $lineTax + $shippingTotal;
-        $cartTax = $cart->getConditionsByType('tax')->isNotEmpty() ? max(0, $cartTotal - $knownTotal) : 0;
+        $pricing = $cart->getPricingResult();
+        $cartDiscount = $pricing->discountTotal(includeAttached: false);
+        $shippingTotal = $pricing->shippingTotal();
+        $cartTotal = $pricing->total();
+        $cartTax = $pricing->taxTotal(includeAttached: false);
 
         $orderData = [
             'customer_id' => $customer->getKey(),
@@ -131,7 +126,7 @@ final readonly class CreateOrderFromCart
         }
 
         $preTax = $preTaxItem->getRawSubtotal();
-        $tax = $item->getConditions()->byType('tax')->getTotalCharges($preTax);
+        $tax = max(0, $item->getRawSubtotal() - $preTax);
 
         return [
             'unit_price' => $unitPrice,

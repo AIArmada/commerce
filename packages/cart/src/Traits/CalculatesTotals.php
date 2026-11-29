@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Cart\Traits;
 
 use AIArmada\Cart\Models\CartItem;
+use AIArmada\Cart\Runtime\Conditions\Pipeline\ConditionPipelineResult;
 use AIArmada\Cart\Support\CartMoney;
 use Akaunting\Money\Currency;
 use Akaunting\Money\Money;
@@ -91,7 +92,12 @@ trait CalculatesTotals
 
     public function getRawShippingTotal(): int
     {
-        return $this->evaluatePipelineWithCaching()->shippingTotal();
+        return $this->getPricingResult()->shippingTotal();
+    }
+
+    public function getPricingResult(): ConditionPipelineResult
+    {
+        return $this->evaluatePipelineWithCaching();
     }
 
     /**

@@ -16,6 +16,13 @@ final class ConditionSelectorMatcher
         foreach ($selector?->filters() ?? [] as $filter) {
             $actual = $this->field($item, $filter->field, $subtotal);
             $expected = $filter->value;
+
+            if (in_array($filter->field, ['id', 'sku'], true)) {
+                $expected = is_array($expected)
+                    ? array_map(self::normalizeIdentifier(...), $expected)
+                    : self::normalizeIdentifier($expected);
+            }
+
             $numeric = (is_int($actual) || is_float($actual)) && (is_int($expected) || is_float($expected));
             $strings = is_string($actual) && is_string($expected);
             $comparable = $numeric || $strings;
@@ -44,6 +51,11 @@ final class ConditionSelectorMatcher
         }
 
         return true;
+    }
+
+    private static function normalizeIdentifier(mixed $value): mixed
+    {
+        return is_int($value) || is_float($value) ? (string) $value : $value;
     }
 
     public function field(CartItem $item, string $field, ?int $subtotal = null): mixed
