@@ -2,21 +2,24 @@
 
 declare(strict_types=1);
 
+use AIArmada\Cart\Cart;
 use AIArmada\Cart\Runtime\CartManagerInterface;
+use AIArmada\Cart\Testing\InMemoryStorage;
 use AIArmada\Checkout\Actions\CheckoutFinalizer;
-use AIArmada\Checkout\Contracts\CheckoutServiceInterface;
-use AIArmada\Checkout\Contracts\CheckoutStepInterface;
-use AIArmada\Checkout\Contracts\CheckoutStepRegistryInterface;
-use AIArmada\Checkout\Contracts\PaymentGatewayResolverInterface;
-use AIArmada\Checkout\Contracts\PaymentProcessorInterface;
 use AIArmada\Checkout\Data\CheckoutResult;
 use AIArmada\Checkout\Data\PaymentResult;
+use AIArmada\Checkout\Data\PaymentStatus;
 use AIArmada\Checkout\Data\StepResult;
-use AIArmada\Checkout\Enums\PaymentStatus;
+use AIArmada\Checkout\Drivers\VouchersAdapter;
+use AIArmada\Checkout\EntryPoints\Http\Controllers\PaymentCallbackController;
 use AIArmada\Checkout\Events\CheckoutCompleted;
-use AIArmada\Checkout\Http\Controllers\PaymentCallbackController;
-use AIArmada\Checkout\Integrations\VouchersAdapter;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
+use AIArmada\Checkout\Runtime\CheckoutServiceInterface;
+use AIArmada\Checkout\Runtime\CheckoutStepInterface;
+use AIArmada\Checkout\Runtime\CheckoutStepRegistryInterface;
+use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
+use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
 use AIArmada\Checkout\Services\CheckoutService;
 use AIArmada\Checkout\Services\CheckoutStepRegistry;
 use AIArmada\Checkout\Services\PaymentAttemptManager;
@@ -31,6 +34,7 @@ use AIArmada\Checkout\Steps\CreateOrderStep;
 use AIArmada\Checkout\Steps\ProcessPaymentStep;
 use AIArmada\Checkout\Steps\ReserveInventoryStep;
 use AIArmada\Checkout\Support\CheckoutPaymentReference;
+use AIArmada\Checkout\Support\CheckoutResultFactory;
 use AIArmada\Chip\Data\PurchaseData;
 use AIArmada\Chip\Events\PurchaseCancelled;
 use AIArmada\Chip\Events\PurchasePaid;
@@ -327,13 +331,13 @@ describe('PaymentCallbackController', function (): void {
                 return true;
             })
             ->andReturnUsing(function (CheckoutSession $session) use ($orderId): CheckoutResult {
-                $session->transitionStatus(Completed::class);
-                $session->persistState([
+                CheckoutSessionStore::transitionStatus($session, Completed::class);
+                CheckoutSessionStore::persist($session, [
                     'order_id' => $orderId,
                     'payment_redirect_url' => null,
                 ]);
 
-                return CheckoutResult::success($session->fresh() ?? $session, $orderId);
+                return CheckoutResultFactory::success($session->fresh() ?? $session, $orderId);
             });
 
         app()->instance(CheckoutServiceInterface::class, $checkoutService);
@@ -429,7 +433,7 @@ describe('ProcessPaymentStep', function (): void {
             'currency' => 'USD',
         ]);
 
-        $session->transitionStatus(Processing::class);
+        CheckoutSessionStore::transitionStatus($session, Processing::class);
 
         $step = app(ProcessPaymentStep::class);
         $result = $step->handle($session);
@@ -451,7 +455,7 @@ describe('ProcessPaymentStep', function (): void {
             ],
         ]);
 
-        $session->transitionStatus(Processing::class);
+        CheckoutSessionStore::transitionStatus($session, Processing::class);
 
         $step = app(ProcessPaymentStep::class);
         $result = $step->handle($session);
@@ -484,7 +488,7 @@ describe('ProcessPaymentStep', function (): void {
             'grand_total' => 1000,
             'currency' => 'MYR',
         ]);
-        $session->transitionStatus(Processing::class);
+        CheckoutSessionStore::transitionStatus($session, Processing::class);
 
         $step = app(ProcessPaymentStep::class);
         $result = $step->handle($session);
@@ -543,7 +547,7 @@ describe('CreateOrderStep', function (): void {
             'grand_total' => 0,
             'currency' => 'USD',
         ]);
-        $session = $session->transitionStatus(Processing::class);
+        $session = CheckoutSessionStore::transitionStatus($session, Processing::class);
 
         $step = app(CreateOrderStep::class);
         $result = $step->handle($session);
@@ -596,7 +600,7 @@ describe('CreateOrderStep', function (): void {
             'grand_total' => 1000,
             'currency' => 'USD',
         ]);
-        $session = $session->transitionStatus(Processing::class);
+        $session = CheckoutSessionStore::transitionStatus($session, Processing::class);
 
         $result = app(CreateOrderStep::class)->handle($session);
 
@@ -658,7 +662,7 @@ describe('CreateOrderStep', function (): void {
             'grand_total' => 1000,
             'currency' => 'USD',
         ]);
-        $session = $session->transitionStatus(Processing::class);
+        $session = CheckoutSessionStore::transitionStatus($session, Processing::class);
 
         // First attempt — payment fails
         $firstResult = app(CreateOrderStep::class)->handle($session);
@@ -738,7 +742,7 @@ describe('CreateOrderStep', function (): void {
             'grand_total' => 1000,
             'currency' => 'USD',
         ]);
-        $session = $session->transitionStatus(Processing::class);
+        $session = CheckoutSessionStore::transitionStatus($session, Processing::class);
 
         $step = app(CreateOrderStep::class);
 
@@ -799,7 +803,7 @@ describe('CreateOrderStep', function (): void {
             'grand_total' => 1000,
             'currency' => 'USD',
         ]);
-        $session = $session->transitionStatus(Processing::class);
+        $session = CheckoutSessionStore::transitionStatus($session, Processing::class);
 
         $step = app(CreateOrderStep::class);
 
@@ -852,7 +856,7 @@ describe('CreateOrderStep', function (): void {
             'grand_total' => 0,
             'currency' => 'USD',
         ]);
-        $session = $session->transitionStatus(Processing::class);
+        $session = CheckoutSessionStore::transitionStatus($session, Processing::class);
 
         $step = app(CreateOrderStep::class);
 
@@ -949,7 +953,7 @@ describe('CreateOrderStep', function (): void {
             'grand_total' => 800,
             'currency' => 'USD',
         ]);
-        $session = $session->transitionStatus(Processing::class);
+        $session = CheckoutSessionStore::transitionStatus($session, Processing::class);
 
         $step = app(CreateOrderStep::class);
 
@@ -1007,7 +1011,7 @@ describe('CreateOrderStep', function (): void {
             'grand_total' => 1000,
             'currency' => 'USD',
         ]);
-        $session = $session->transitionStatus(Processing::class);
+        $session = CheckoutSessionStore::transitionStatus($session, Processing::class);
         $session->refresh();
 
         $step = new CreateOrderStep(new VouchersAdapter);
@@ -1068,7 +1072,7 @@ describe('CreateOrderStep', function (): void {
             'grand_total' => 1000,
             'currency' => 'USD',
         ]);
-        $session = $session->transitionStatus(Processing::class);
+        $session = CheckoutSessionStore::transitionStatus($session, Processing::class);
 
         $step = app(CreateOrderStep::class);
 
@@ -1128,7 +1132,7 @@ describe('CreateOrderStep', function (): void {
             'grand_total' => 1000,
             'currency' => 'USD',
         ]);
-        $session = $session->transitionStatus(Processing::class);
+        $session = CheckoutSessionStore::transitionStatus($session, Processing::class);
 
         $step = app(CreateOrderStep::class);
 
@@ -1258,7 +1262,7 @@ describe('CreateOrderStep', function (): void {
             'grand_total' => 0,
             'currency' => 'USD',
         ]);
-        $session->transitionStatus(Processing::class);
+        CheckoutSessionStore::transitionStatus($session, Processing::class);
 
         $step = app(CreateOrderStep::class);
 
@@ -1290,7 +1294,7 @@ describe('CheckoutService', function (): void {
 
                 return true;
             })
-            ->andReturn(CheckoutResult::success($session));
+            ->andReturn(CheckoutResultFactory::success($session));
 
         app()->instance(CheckoutServiceInterface::class, $checkoutService);
 
@@ -1317,7 +1321,7 @@ describe('CheckoutService', function (): void {
 
                 return true;
             })
-            ->andReturn(CheckoutResult::failed($session, 'Payment failed'));
+            ->andReturn(CheckoutResultFactory::failed($session, 'Payment failed'));
 
         app()->instance(CheckoutServiceInterface::class, $checkoutService);
 
@@ -1344,7 +1348,7 @@ describe('CheckoutService', function (): void {
 
                 return true;
             })
-            ->andReturn(CheckoutResult::failed($session, 'Payment was cancelled'));
+            ->andReturn(CheckoutResultFactory::failed($session, 'Payment was cancelled'));
 
         app()->instance(CheckoutServiceInterface::class, $checkoutService);
 
@@ -1408,7 +1412,7 @@ describe('CheckoutService', function (): void {
 
             public function handle(CheckoutSession $session): StepResult
             {
-                $session->transitionStatus(Completed::class);
+                CheckoutSessionStore::transitionStatus($session, Completed::class);
 
                 return StepResult::success($this->getIdentifier());
             }
@@ -1752,6 +1756,7 @@ describe('CheckoutService', function (): void {
 
         $session = CheckoutSession::forceCreate([
             'cart_id' => 'test-cart-clear',
+            'cart_snapshot' => ['version' => 1],
         ]);
 
         $result = $finalizer->finalize($session);
@@ -1887,3 +1892,36 @@ function intakeSnapshotForPaymentFlow(Order $order): OrderIntakeData
         paidTotal: $order->getTotalPaid(),
     );
 }
+
+it('clears only the purchased cart revision when checkout completes', function (bool $changed): void {
+    $cart = new Cart(new InMemoryStorage, 'checkout-revision-fence', events: null, eventsEnabled: false);
+    $cart->add('purchased', 'Purchased item', 1000, 1);
+
+    $cartId = $cart->getId();
+    $version = $cart->getVersion();
+    expect($cartId)->toBeString()->and($version)->toBeInt();
+
+    $session = CheckoutSession::forceCreate([
+        'cart_id' => $cartId,
+        'cart_snapshot' => ['version' => $version],
+    ]);
+
+    if ($changed) {
+        $cart->add('new-item', 'New item', 2000, 1);
+    }
+
+    $manager = mock(CartManagerInterface::class);
+    $manager->shouldReceive('getById')->once()->with($cartId)->andReturn($cart);
+    $finalizer = new CheckoutFinalizer(app(Dispatcher::class), $manager);
+
+    expect($finalizer->finalize($session)->success)->toBeTrue()
+        ->and($cart->isEmpty())->toBe(! $changed);
+})->with([false, true]);
+
+it('does not clear a cart when its purchased revision is unknown', function (): void {
+    $session = CheckoutSession::forceCreate(['cart_id' => 'unknown-cart-revision']);
+    $manager = mock(CartManagerInterface::class);
+    $manager->shouldNotReceive('getById');
+
+    expect((new CheckoutFinalizer(app(Dispatcher::class), $manager))->finalize($session)->success)->toBeTrue();
+});

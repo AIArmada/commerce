@@ -6,7 +6,7 @@ use AIArmada\Cart\Cart;
 use AIArmada\Cart\Contracts\CartValidationResult;
 use AIArmada\Cart\Contracts\ContextualBuyableValidatorInterface;
 use AIArmada\Cart\Runtime\CartManagerInterface;
-use AIArmada\Checkout\Enums\StepStatus;
+use AIArmada\Checkout\Data\StepStatus;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Steps\ValidateCartStep;
 use AIArmada\CommerceSupport\Contracts\Buyable;

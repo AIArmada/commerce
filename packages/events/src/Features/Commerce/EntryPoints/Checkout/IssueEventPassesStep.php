@@ -6,6 +6,7 @@ namespace AIArmada\Events\Features\Commerce\EntryPoints\Checkout;
 
 use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\Steps\AbstractCheckoutStep;
 use AIArmada\Events\Contracts\EventOrderDriver;
 use AIArmada\Events\Contracts\EventTicketingDriver;
@@ -94,7 +95,7 @@ final class IssueEventPassesStep extends AbstractCheckoutStep
                     ...$passIds,
                 ]));
 
-                $session->setStepData($this->getIdentifier(), $stepData);
+                CheckoutSessionStore::setStepData($session, $this->getIdentifier(), $stepData);
 
                 $pendingDelivery = array_values(array_diff(
                     $passIds,
@@ -109,7 +110,7 @@ final class IssueEventPassesStep extends AbstractCheckoutStep
                         ...$pendingDelivery,
                     ]));
 
-                    $session->setStepData($this->getIdentifier(), $stepData);
+                    CheckoutSessionStore::setStepData($session, $this->getIdentifier(), $stepData);
                 }
 
                 $issued += count($newPassIds);

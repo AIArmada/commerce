@@ -152,8 +152,8 @@ Via Tinker:
 
 ```php
 // Check service binding
-app(\AIArmada\Checkout\Contracts\CheckoutServiceInterface::class);
+app(\AIArmada\Checkout\Runtime\CheckoutServiceInterface::class);
 
 // Check payment gateways
-app(\AIArmada\Checkout\Contracts\PaymentGatewayResolverInterface::class)->getAvailable();
+app(\AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface::class)->getAvailable();
 ```

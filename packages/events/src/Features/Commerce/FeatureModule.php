@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Commerce;
 
-use AIArmada\Checkout\Contracts\StepContributor;
+use AIArmada\Checkout\Runtime\StepContributor;
 use AIArmada\CommerceSupport\Events\PaymentRefunded;
 use AIArmada\Events\Contracts\EventCheckoutIntentResolver;
 use AIArmada\Events\Contracts\EventOrderItemFulfillmentResolver;

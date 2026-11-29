@@ -4,17 +4,19 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Data;
 
-final class DiscountProposal
+final readonly class DiscountProposal
 {
     public function __construct(
-        public readonly string $providerKey,
-        public readonly string $candidateKey,
-        public readonly int $requestedAmount,
-        public readonly ?string $label = null,
-        public readonly ?string $code = null,
-        public readonly int $priority = 0,
+        public string $providerKey,
+        public string $candidateKey,
+        public int $requestedAmount,
+        public ?string $label = null,
+        public ?string $code = null,
+        public int $priority = 0,
         /** @var array<string, mixed> */
-        public readonly array $meta = [],
+        public array $meta = [],
+        /** @var array<string, mixed> Transient provider evidence for commit; not persisted. */
+        public array $providerContext = [],
     ) {}
 
     public function withAllocatedAmount(int $amount): self
@@ -27,6 +29,7 @@ final class DiscountProposal
             code: $this->code,
             priority: $this->priority,
             meta: $this->meta,
+            providerContext: $this->providerContext,
         );
     }
 

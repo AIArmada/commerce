@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Actions;
 
-use AIArmada\Checkout\Contracts\CheckoutServiceInterface;
-use AIArmada\Checkout\Data\CheckoutCallbackResult;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Runtime\CheckoutServiceInterface;
 use AIArmada\Checkout\Services\PaymentAttemptManager;
+use AIArmada\Checkout\Support\CheckoutCallbackResult;
 use AIArmada\Checkout\Support\CheckoutCallbackStatePolicy;
-use Carbon\CarbonImmutable;
+use AIArmada\Checkout\Support\CheckoutCallbackTokenPolicy;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
 final readonly class HandleCheckoutPaymentCallback
@@ -29,22 +31,19 @@ final readonly class HandleCheckoutPaymentCallback
         string $callbackType,
         array $payload = [],
         ?array $expectedGateways = null,
+        ?string $callbackToken = null,
     ): CheckoutCallbackResult {
-        return DB::transaction(function () use ($sessionId, $callbackType, $payload, $expectedGateways): CheckoutCallbackResult {
+        $authorized = DB::transaction(function () use ($sessionId, $callbackType, $payload, $expectedGateways, $callbackToken): CheckoutCallbackResult | CheckoutSession {
             $session = CheckoutSession::withoutOwnerScope()
                 ->whereKey($sessionId)
                 ->lockForUpdate()
                 ->first();
 
-            if ($session === null) {
+            if ($session === null || ! in_array($callbackType, ['success', 'failure', 'cancel'], true)) {
                 return CheckoutCallbackResult::notFound();
             }
 
-            if ($this->statePolicy->isCallbackIdempotent($session)) {
-                return CheckoutCallbackResult::alreadyCompleted($session);
-            }
-
-            if (! $this->statePolicy->canHandleCallback($session, $callbackType)) {
+            if ($callbackToken !== null && ! app(CheckoutCallbackTokenPolicy::class)->isValid($session, $callbackToken)) {
                 return CheckoutCallbackResult::notFound();
             }
 
@@ -59,18 +58,50 @@ final readonly class HandleCheckoutPaymentCallback
                 }
             }
 
-            $result = $this->checkoutService->handlePaymentCallback($session, $callbackType, $payload);
-            $processedSession = $session->fresh() ?? $session;
-
-            if ($callbackType === 'success' && $result->success) {
-                $paymentData = $processedSession->payment_data ?? [];
-                $paymentData['callback_token_consumed_at'] = CarbonImmutable::now()->toIso8601String();
-                $processedSession->persistState(['payment_data' => $paymentData]);
-                $processedSession->refresh();
+            if (($session->owner_type === null) !== ($session->owner_id === null)) {
+                return CheckoutCallbackResult::notFound();
             }
 
-            return CheckoutCallbackResult::processed($processedSession, $result);
+            $owner = $session->hasOwner() ? $session->owner : null;
+
+            if ($session->hasOwner() && ! $owner instanceof Model) {
+                return CheckoutCallbackResult::notFound();
+            }
+
+            if ($this->statePolicy->isCallbackIdempotent($session)) {
+                return CheckoutCallbackResult::alreadyCompleted($session);
+            }
+
+            if (! $this->statePolicy->canHandleCallback($session, $callbackType)) {
+                return CheckoutCallbackResult::notFound();
+            }
+
+            // A browser return must query the provider outside this lock.
+            // The service checks the captured attempt identity again before
+            // accepting the result under a new lock.
+            if ($callbackType === 'success' && $payload === [] && $session->payment_id !== null) {
+                return $session;
+            }
+
+            return OwnerContext::withOwner($owner, fn (): CheckoutCallbackResult => $this->processAuthorizedCallback($session, $callbackType, $payload));
         }, 3);
+
+        if ($authorized instanceof CheckoutCallbackResult) {
+            return $authorized;
+        }
+
+        return OwnerContext::withOwner(
+            $authorized->hasOwner() ? $authorized->owner : null,
+            fn (): CheckoutCallbackResult => $this->processAuthorizedCallback($authorized, $callbackType, $payload),
+        );
+    }
+
+    /** @param array<string, mixed> $payload */
+    private function processAuthorizedCallback(CheckoutSession $session, string $callbackType, array $payload): CheckoutCallbackResult
+    {
+        $result = $this->checkoutService->handlePaymentCallback($session, $callbackType, $payload);
+
+        return CheckoutCallbackResult::processed($session, $result);
     }
 
     private function attemptManager(): PaymentAttemptManager

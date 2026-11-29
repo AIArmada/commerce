@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Support;
 
-use AIArmada\Checkout\Contracts\CheckoutStepRegistryInterface;
+use AIArmada\Checkout\Runtime\CheckoutStepRegistryInterface;
 
 final readonly class CheckoutStepOrderPolicy
 {

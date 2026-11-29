@@ -69,6 +69,7 @@ return new class extends Migration
             $table->timestampsTz();
 
             // Indexes for common queries
+            $table->index(['owner_type', 'owner_id', 'cart_id', 'created_at', 'id'], 'checkout_sessions_owner_cart_latest_idx');
             $table->index(['status', 'created_at']);
             $table->index(['customer_id', 'status']);
         });

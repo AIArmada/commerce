@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Services;
 
-use AIArmada\Checkout\Contracts\PaymentGatewayResolverInterface;
-use AIArmada\Checkout\Contracts\PaymentProcessorInterface;
 use AIArmada\Checkout\Exceptions\MissingPaymentGatewayException;
+use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
+use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
 use InvalidArgumentException;
 
 final class PaymentGatewayResolver implements PaymentGatewayResolverInterface

@@ -9,13 +9,14 @@ use AIArmada\Checkout\Data\PaymentCallbackOwnership;
 use AIArmada\Checkout\Data\PaymentFailureOperation;
 use AIArmada\Checkout\Data\PaymentFailureOrigin;
 use AIArmada\Checkout\Data\PaymentResult;
+use AIArmada\Checkout\Data\PaymentStatus;
 use AIArmada\Checkout\Data\StepResult;
+use AIArmada\Checkout\Data\StepStatus;
 use AIArmada\Checkout\Enums\PaymentAttemptOutcome;
-use AIArmada\Checkout\Enums\PaymentStatus;
-use AIArmada\Checkout\Enums\StepStatus;
 use AIArmada\Checkout\Exceptions\InvalidCheckoutStateException;
 use AIArmada\Checkout\Exceptions\PaymentException;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\States\AwaitingPayment;
 use AIArmada\Checkout\States\Cancelled;
 use AIArmada\Checkout\States\Completed;
@@ -71,6 +72,10 @@ final class PaymentAttemptManager
                 return PaymentAttemptClaim::rejected();
             }
 
+            if ($this->hasPendingCompensation($session)) {
+                return PaymentAttemptClaim::observed();
+            }
+
             $classification = $this->outcomeClassification($session);
 
             if ($classification === PaymentAttemptOutcome::Recorded) {
@@ -94,6 +99,44 @@ final class PaymentAttemptManager
 
             return $this->claimNewAttempt($session, $gateway, $provider);
         });
+    }
+
+    /**
+     * A submitted refund or void must settle before the current payment can
+     * authorize fulfillment or a replacement charge.
+     */
+    public function hasPendingCompensation(CheckoutSession $session): bool
+    {
+        return $this->currentCompensationStatus($session) === StepStatus::Processing;
+    }
+
+    public function hasConfirmedCompensation(CheckoutSession $session): bool
+    {
+        return $this->currentCompensationStatus($session) === StepStatus::RolledBack;
+    }
+
+    private function currentCompensationStatus(CheckoutSession $session): ?StepStatus
+    {
+        $paymentId = $session->payment_id ?? data_get($session->payment_data ?? [], 'payment_id');
+
+        if (! is_string($paymentId) || $paymentId === '') {
+            return null;
+        }
+
+        foreach (array_reverse($session->getCompensationLog()) as $entry) {
+            if (($entry['step_identifier'] ?? null) !== 'process_payment'
+                || ($entry['data']['payment_id'] ?? null) !== $paymentId
+                || ! in_array($entry['data']['operation'] ?? null, ['refund', 'void'], true)
+            ) {
+                continue;
+            }
+
+            $status = $entry['status'] ?? null;
+
+            return is_string($status) ? StepStatus::tryFrom($status) : null;
+        }
+
+        return null;
     }
 
     /**
@@ -187,6 +230,10 @@ final class PaymentAttemptManager
 
         if ($attempts === 0) {
             return PaymentAttemptOutcome::NewGeneration;
+        }
+
+        if ($this->hasConfirmedCompensation($session)) {
+            return PaymentAttemptOutcome::DefinitiveFailure;
         }
 
         $paymentData = $session->payment_data ?? [];
@@ -355,7 +402,7 @@ final class PaymentAttemptManager
                 is_string($claim['provider'] ?? null) ? $claim['provider'] : null,
             );
 
-            $session->persistState(['payment_data' => $paymentData]);
+            CheckoutSessionStore::persist($session, ['payment_data' => $paymentData]);
         });
     }
 
@@ -397,7 +444,7 @@ final class PaymentAttemptManager
 
             $paymentData['obsolete_attempt_receipts'] = array_slice($receipts, -10);
 
-            $session->persistState(['payment_data' => $paymentData]);
+            CheckoutSessionStore::persist($session, ['payment_data' => $paymentData]);
         });
     }
 
@@ -492,7 +539,7 @@ final class PaymentAttemptManager
                 'recorded_at' => CarbonImmutable::now()->toIso8601String(),
             ];
 
-            $session->persistState(['payment_data' => $paymentData]);
+            CheckoutSessionStore::persist($session, ['payment_data' => $paymentData]);
 
             return new PaymentFailureOrigin($attempts, $revision, claimed: true);
         });
@@ -600,15 +647,14 @@ final class PaymentAttemptManager
             );
 
             $paymentData['payment_failure_operation'] = $operation->toRecord();
-            $locked->persistState(['payment_data' => $paymentData]);
+            CheckoutSessionStore::persist($locked, ['payment_data' => $paymentData]);
 
             // A claimed-attempt failure has no rolled-back step writes to
             // preserve, so hand the caller the locked row for reporting. A
             // non-attempt failure keeps its in-memory step map for
             // compensation and only receives the durable operation token.
             if ($origin->claimed) {
-                $session->setRawAttributes($locked->getAttributes(), true);
-                $session->syncOriginal();
+                CheckoutSessionStore::syncFromLocked($session, $locked);
             } else {
                 $session->setAttribute('payment_data', $paymentData);
                 $session->syncOriginalAttribute('payment_data');
@@ -691,10 +737,10 @@ final class PaymentAttemptManager
                 return false;
             }
 
-            $locked->recordCompensation($stepIdentifier, $result);
+            CheckoutSessionStore::recordCompensation($locked, $stepIdentifier, $result);
 
             if ($result->isCompensated()) {
-                $locked->setStepState($stepIdentifier, StepStatus::RolledBack);
+                CheckoutSessionStore::setStepState($locked, $stepIdentifier, StepStatus::RolledBack);
             }
 
             return true;
@@ -722,7 +768,7 @@ final class PaymentAttemptManager
             }
 
             if (! $locked->status->isTerminal() && ! $locked->status->is(PaymentFailed::class)) {
-                $locked->transitionStatus(PaymentFailed::class);
+                CheckoutSessionStore::transitionStatus($locked, PaymentFailed::class);
             }
 
             $paymentData = $locked->payment_data ?? [];
@@ -732,15 +778,14 @@ final class PaymentAttemptManager
             $record['finished_at'] = CarbonImmutable::now()->toIso8601String();
             $paymentData['payment_failure_operation'] = $record;
 
-            $locked->persistState([
+            CheckoutSessionStore::persist($locked, [
                 'payment_data' => $paymentData,
                 'error_message' => $message,
             ]);
 
             // Hand the caller the committed failure snapshot for its event
             // without refreshing away the attempt identity it observed.
-            $session->setRawAttributes($locked->getAttributes(), true);
-            $session->syncOriginal();
+            CheckoutSessionStore::syncFromLocked($session, $locked);
 
             return true;
         });
@@ -817,7 +862,7 @@ final class PaymentAttemptManager
 
         $paymentData['superseded_failure_compensations'] = array_slice($evidence, -20);
 
-        $session->persistState(['payment_data' => $paymentData]);
+        CheckoutSessionStore::persist($session, ['payment_data' => $paymentData]);
     }
 
     /**
@@ -864,28 +909,28 @@ final class PaymentAttemptManager
             $revision = $this->bumpAttemptRevision($paymentData);
             $origin = new PaymentFailureOrigin($claim->number, $revision, claimed: true);
 
-            $session->persistState([
+            $attributes = [
                 'payment_id' => $result->paymentId,
                 'payment_data' => $paymentData,
-            ]);
+            ];
 
             if ($result->requiresRedirect()) {
-                $session->persistState(['payment_redirect_url' => $result->redirectUrl]);
-                $session->transitionStatus(AwaitingPayment::class);
+                $attributes['payment_redirect_url'] = $result->redirectUrl;
+                CheckoutSessionStore::persistAndTransition($session, $attributes, AwaitingPayment::class);
 
                 return $origin;
             }
 
             if ($result->isSuccessful()) {
-                if (! $session->status->is(Processing::class)) {
-                    $session->transitionStatus(Processing::class);
-                }
+                CheckoutSessionStore::persistAndTransition($session, $attributes, Processing::class);
 
                 return $origin;
             }
 
             if ($result->status->isFinal()) {
-                $session->transitionStatus(PaymentFailed::class);
+                CheckoutSessionStore::persistAndTransition($session, $attributes, PaymentFailed::class);
+            } else {
+                CheckoutSessionStore::persist($session, $attributes);
             }
 
             // Unknown or known non-terminal outcomes (an uncertain creation
@@ -922,8 +967,8 @@ final class PaymentAttemptManager
                 return false;
             }
 
-            $locked->beginStep($stepIdentifier);
-            $this->syncSessionWithLocked($session, $locked);
+            CheckoutSessionStore::beginStep($locked, $stepIdentifier);
+            CheckoutSessionStore::syncFromLocked($session, $locked);
 
             return true;
         });
@@ -953,8 +998,8 @@ final class PaymentAttemptManager
                 return false;
             }
 
-            $locked->setStepState($stepIdentifier, $status);
-            $this->syncSessionWithLocked($session, $locked);
+            CheckoutSessionStore::setStepState($locked, $stepIdentifier, $status);
+            CheckoutSessionStore::syncFromLocked($session, $locked);
 
             return true;
         });
@@ -1018,41 +1063,11 @@ final class PaymentAttemptManager
      * alone: a later generation, a definitive failure recorded by another
      * flow, or a terminal state all mean the execution lost ownership.
      */
-    private function ownsFailure(CheckoutSession $session, ?int $attemptNumber): bool
-    {
-        if ($session->status->is(Completed::class) || $session->status->is(AwaitingPayment::class)) {
-            return false;
-        }
-
-        if ($attemptNumber === null) {
-            return true;
-        }
-
-        if ((int) $session->payment_attempts !== $attemptNumber) {
-            return false;
-        }
-
-        if ($session->status->isTerminal()) {
-            return false;
-        }
-
-        // Only an unrecorded (reconcilable) generation can still be failed
-        // by the execution that claims it. A recorded outcome — including a
-        // definitive failure recorded by a callback — belongs to that flow.
-        return $this->outcomeClassification($session) === PaymentAttemptOutcome::Reconcile;
-    }
-
     private function claimNewAttempt(CheckoutSession $session, string $gateway, ?string $provider = null): PaymentAttemptClaim
     {
         $retryLimit = max(0, (int) config('checkout.payment.retry_limit', 3));
 
-        $updated = $session->newQuery()
-            ->whereKey($session->getKey())
-            ->where('payment_attempts', '<', $retryLimit)
-            ->update([
-                'payment_attempts' => DB::raw('payment_attempts + 1'),
-                'selected_payment_gateway' => $gateway,
-            ]);
+        $updated = CheckoutSessionStore::incrementAttempt($session, $gateway, $retryLimit);
 
         if ($updated !== 1) {
             $attempts = (int) ($session->newQuery()
@@ -1089,6 +1104,28 @@ final class PaymentAttemptManager
             'revision' => $revision,
         ];
 
+        // The prior outcome remains available as generation-specific evidence,
+        // but its mutable settlement fields must never drive compensation or
+        // fulfillment for the new attempt before its provider responds.
+        unset(
+            $paymentData['payment_id'],
+            $paymentData['transaction_id'],
+            $paymentData['status'],
+            $paymentData['amount'],
+            $paymentData['currency'],
+            $paymentData['reference'],
+            $paymentData['gateway_response'],
+            $paymentData['processed_at'],
+            $paymentData['verification_status'],
+            $paymentData['verified_at'],
+            $paymentData['amount_reconciliation'],
+            $paymentData['order_reconciliation'],
+            $paymentData['reference_reconciliation'],
+            $paymentData['free_order_reconciliation'],
+            $paymentData['type'],
+        );
+        $paymentData['gateway'] = $gateway;
+        $paymentData['provider'] = $identity['provider'];
         $paymentData['payment_attempt'] = $identity;
         // Rotate the callback token for every new attempt generation so a
         // prior attempt's token cannot authorize a newer attempt's transition.
@@ -1107,7 +1144,7 @@ final class PaymentAttemptManager
         // The previous generation's payment identity is evidence for that
         // attempt, not authorization for this one. Clear it so the pre-response
         // window cannot accept an obsolete receipt by id alone.
-        $session->persistState([
+        CheckoutSessionStore::persist($session, [
             'payment_data' => $paymentData,
             'payment_id' => null,
             'payment_redirect_url' => null,
@@ -1180,7 +1217,7 @@ final class PaymentAttemptManager
             throw PaymentException::incompleteAttemptIdentity((string) $session->getKey(), $number);
         }
 
-        $session->persistState(['payment_data' => $paymentData]);
+        CheckoutSessionStore::persist($session, ['payment_data' => $paymentData]);
 
         $this->transitionToPaymentProcessing($session);
 
@@ -1195,10 +1232,10 @@ final class PaymentAttemptManager
     private function transitionToPaymentProcessing(CheckoutSession $session): void
     {
         if (! $session->status->is(Processing::class)) {
-            $session->transitionStatus(Processing::class);
+            CheckoutSessionStore::transitionStatus($session, Processing::class);
         }
 
-        $session->transitionStatus(PaymentProcessing::class);
+        CheckoutSessionStore::transitionStatus($session, PaymentProcessing::class);
     }
 
     private function explicitProvider(CheckoutSession $session): ?string
@@ -1255,12 +1292,6 @@ final class PaymentAttemptManager
         return $revision;
     }
 
-    private function syncSessionWithLocked(CheckoutSession $session, CheckoutSession $locked): void
-    {
-        $session->setRawAttributes($locked->getAttributes(), true);
-        $session->syncOriginal();
-    }
-
     /**
      * Run the callback in a transaction, or directly when the caller already
      * owns one. This keeps callback handling free of redundant savepoints
@@ -1289,6 +1320,7 @@ final class PaymentAttemptManager
             throw InvalidCheckoutStateException::sessionNotFound((string) $session->getKey());
         }
 
-        $session->refresh();
+        CheckoutSessionStore::syncFromLocked($session, $locked);
+        $session->setRelations([]);
     }
 }

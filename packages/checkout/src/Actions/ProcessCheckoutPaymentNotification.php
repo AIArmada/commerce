@@ -4,11 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Actions;
 
-use AIArmada\Checkout\Models\CheckoutSession;
-use AIArmada\Checkout\Services\PaymentAttemptManager;
 use AIArmada\Checkout\Support\CheckoutNotificationCallbackResolver;
 use AIArmada\Checkout\Support\CheckoutPaymentReference;
-use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -21,7 +18,6 @@ final class ProcessCheckoutPaymentNotification
     public function __construct(
         private readonly HandleCheckoutPaymentCallback $handleCallback,
         private readonly CheckoutNotificationCallbackResolver $callbackResolver,
-        private readonly ?PaymentAttemptManager $attemptManager = null,
     ) {}
 
     /**
@@ -59,56 +55,19 @@ final class ProcessCheckoutPaymentNotification
             return;
         }
 
-        $session = CheckoutSession::withoutOwnerScope()
-            ->whereKey($sessionId)
-            ->first();
+        $result = $this->handleCallback->handle(
+            sessionId: $sessionId,
+            callbackType: $callbackType,
+            payload: $payload,
+            expectedGateways: $expectedGateways,
+        );
 
-        if ($session === null) {
-            Log::warning('Checkout payment notification session not found', $this->logContext($context, [
+        if ($result->sessionNotFound) {
+            Log::info('Checkout payment notification did not match an eligible session', $this->logContext($context, [
                 'session_id' => $sessionId,
-            ]));
-
-            return;
-        }
-
-        OwnerContext::withOwner($session->hasOwner() ? $session->owner : null, function () use ($session, $sessionId, $expectedGateways, $context, $callbackType, $payload): void {
-            if (! $this->gatewayMatches($session, $expectedGateways, $context)) {
-                return;
-            }
-
-            $this->handleCallback->handle(
-                sessionId: $sessionId,
-                callbackType: $callbackType,
-                payload: $payload,
-                expectedGateways: $expectedGateways,
-            );
-        });
-    }
-
-    /**
-     * @param  array<int, string>  $expectedGateways
-     * @param  array<string, mixed>  $context
-     */
-    private function gatewayMatches(CheckoutSession $session, array $expectedGateways, array $context): bool
-    {
-        $gateway = $this->attemptManager()->currentAttemptGateway($session);
-
-        if ($gateway === null || ! in_array($gateway, $expectedGateways, true)) {
-            Log::info('Checkout payment notification ignored for unexpected payment gateway', $this->logContext($context, [
-                'session_id' => $session->getKey(),
-                'current_attempt_gateway' => $gateway,
                 'expected_gateways' => $expectedGateways,
             ]));
-
-            return false;
         }
-
-        return true;
-    }
-
-    private function attemptManager(): PaymentAttemptManager
-    {
-        return $this->attemptManager ?? app(PaymentAttemptManager::class);
     }
 
     /**

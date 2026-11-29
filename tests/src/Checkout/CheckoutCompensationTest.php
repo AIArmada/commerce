@@ -3,18 +3,22 @@
 declare(strict_types=1);
 
 use AIArmada\Checkout\Actions\CheckoutFinalizer;
-use AIArmada\Checkout\Contracts\CheckoutStepInterface;
 use AIArmada\Checkout\Contracts\PaymentCompensationInterface;
-use AIArmada\Checkout\Contracts\PaymentGatewayResolverInterface;
-use AIArmada\Checkout\Contracts\PaymentProcessorInterface;
+use AIArmada\Checkout\Data\PaymentClaimStatus;
 use AIArmada\Checkout\Data\PaymentRequest;
 use AIArmada\Checkout\Data\PaymentResult;
+use AIArmada\Checkout\Data\PaymentStatus;
 use AIArmada\Checkout\Data\StepResult;
-use AIArmada\Checkout\Enums\PaymentStatus;
-use AIArmada\Checkout\Enums\StepStatus;
+use AIArmada\Checkout\Data\StepStatus;
+use AIArmada\Checkout\Enums\PaymentAttemptOutcome;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
+use AIArmada\Checkout\Runtime\CheckoutStepInterface;
+use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
+use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
 use AIArmada\Checkout\Services\CheckoutService;
 use AIArmada\Checkout\Services\CheckoutStepRegistry;
+use AIArmada\Checkout\Services\PaymentAttemptManager;
 use AIArmada\Checkout\Services\StepExecutor;
 use AIArmada\Checkout\States\PaymentFailed;
 use AIArmada\Checkout\Steps\ProcessPaymentStep;
@@ -223,6 +227,16 @@ describe('checkout compensation', function (): void {
 
             public int $voidCount = 0;
 
+            public int $refundAmount = 0;
+
+            public bool $refundPending = false;
+
+            public bool $refundConfirmed = false;
+
+            public bool $refundThrows = false;
+
+            public bool $refundFails = false;
+
             public function getIdentifier(): string
             {
                 return 'test';
@@ -256,8 +270,21 @@ describe('checkout compensation', function (): void {
             public function refund(string $paymentId, int $amount, ?string $reason = null): PaymentResult
             {
                 $this->refundCount++;
+                $this->refundAmount = $amount;
 
-                return new PaymentResult(PaymentStatus::Refunded, paymentId: $paymentId, amount: $amount);
+                if ($this->refundThrows) {
+                    throw new RuntimeException('Connection lost during refund');
+                }
+
+                if ($this->refundFails) {
+                    return PaymentResult::failed('Provider did not confirm refund');
+                }
+
+                return new PaymentResult(
+                    $this->refundPending ? PaymentStatus::Processing : PaymentStatus::Refunded,
+                    paymentId: $paymentId,
+                    amount: $amount,
+                );
             }
 
             public function voidPayment(string $paymentId, ?string $reason = null): PaymentResult
@@ -269,11 +296,13 @@ describe('checkout compensation', function (): void {
 
             public function checkStatus(string $paymentId): PaymentResult
             {
-                return PaymentResult::processing($paymentId);
+                return $this->refundConfirmed
+                    ? new PaymentResult(PaymentStatus::Refunded, paymentId: $paymentId)
+                    : PaymentResult::processing($paymentId);
             }
         };
         $resolver = mock(PaymentGatewayResolverInterface::class);
-        $resolver->shouldReceive('resolve')->twice()->with('test')->andReturn($processor);
+        $resolver->shouldReceive('resolve')->times(8)->with('test')->andReturn($processor);
         $step = new ProcessPaymentStep($resolver);
 
         $completed = CheckoutSession::forceCreate([
@@ -301,6 +330,77 @@ describe('checkout compensation', function (): void {
             ->and($step->compensate($pending)->isCompensated())->toBeTrue()
             ->and($processor->refundCount)->toBe(1)
             ->and($processor->voidCount)->toBe(1);
+
+        $processor->refundPending = true;
+        $async = CheckoutSession::forceCreate([
+            'cart_id' => 'checkout-async-refund',
+            'selected_payment_gateway' => 'test',
+            'payment_id' => 'payment-async',
+            'grand_total' => 1800,
+            'payment_data' => [
+                'payment_id' => 'payment-async',
+                'status' => PaymentStatus::Completed->value,
+                'amount' => 1500,
+            ],
+        ]);
+
+        $initial = $step->compensate($async);
+        expect($initial->isCompensated())->toBeFalse()
+            ->and($initial->isObserved())->toBeTrue()
+            ->and($processor->refundAmount)->toBe(1500);
+
+        CheckoutSessionStore::recordCompensation($async, 'process_payment', $initial);
+        $manager = app(PaymentAttemptManager::class);
+        expect($manager->hasPendingCompensation($async))->toBeTrue()
+            ->and($manager->claim($async, 'test')->status)->toBe(PaymentClaimStatus::Observed);
+
+        $processor->refundConfirmed = true;
+        $confirmed = $step->compensate($async);
+
+        expect($confirmed->isCompensated())->toBeTrue()
+            ->and($processor->refundCount)->toBe(2);
+
+        CheckoutSessionStore::recordCompensation($async, 'process_payment', $confirmed);
+
+        expect($manager->hasPendingCompensation($async))->toBeFalse()
+            ->and($manager->hasConfirmedCompensation($async))->toBeTrue();
+
+        foreach (['refundThrows', 'refundFails'] as $failure) {
+            $processor->{$failure} = true;
+            $uncertain = CheckoutSession::forceCreate([
+                'cart_id' => 'checkout-compensation-' . $failure,
+                'selected_payment_gateway' => 'test',
+                'payment_id' => 'payment-' . $failure,
+                'grand_total' => 1500,
+                'payment_data' => [
+                    'payment_id' => 'payment-' . $failure,
+                    'status' => PaymentStatus::Completed->value,
+                    'amount' => 1500,
+                ],
+            ]);
+
+            $result = $step->compensate($uncertain);
+            expect($result->isObserved())->toBeTrue();
+            CheckoutSessionStore::recordCompensation($uncertain, 'process_payment', $result);
+
+            expect($manager->hasPendingCompensation($uncertain))->toBeTrue()
+                ->and($manager->claim($uncertain, 'test')->status)->toBe(PaymentClaimStatus::Observed);
+
+            $refundCount = $processor->refundCount;
+            expect($step->compensate($uncertain)->isCompensated())->toBeTrue()
+                ->and($processor->refundCount)->toBe($refundCount);
+
+            $processor->{$failure} = false;
+        }
+
+        $async->forceFill(['payment_attempts' => 1])->save();
+
+        expect($manager->outcomeClassification($async))->toBe(PaymentAttemptOutcome::DefinitiveFailure)
+            ->and(checkoutCompensationService(new CheckoutStepRegistry)->handlePaymentCallback($async, 'success')->success)->toBeFalse();
+
+        $async->forceFill(['payment_id' => 'replacement-payment'])->save();
+
+        expect($manager->hasConfirmedCompensation($async))->toBeFalse();
     });
 });
 

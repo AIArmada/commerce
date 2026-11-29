@@ -86,8 +86,8 @@ optional steps: `reserve_scoped_capacity` before payment and
 `commit_scoped_capacity` after `create_order`.
 
 ```php
-use AIArmada\Checkout\Contracts\ScopedCapacityCheckoutProviderInterface;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Runtime\ScopedCapacityCheckoutProviderInterface;
 use AIArmada\Inventory\Data\ScopedCapacityLine;
 
 final class CheckoutCapacityProvider implements ScopedCapacityCheckoutProviderInterface
@@ -186,7 +186,7 @@ Implement `CheckoutStepInterface`:
 
 namespace App\Checkout\Steps;
 
-use AIArmada\Checkout\Contracts\CheckoutStepInterface;
+use AIArmada\Checkout\Runtime\CheckoutStepInterface;
 use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Models\CheckoutSession;
 
@@ -255,7 +255,7 @@ class CustomValidationStep implements CheckoutStepInterface
 Register step factories by implementing `StepContributor` and tagging your service provider:
 
 ```php
-use AIArmada\Checkout\Contracts\StepContributor;
+use AIArmada\Checkout\Runtime\StepContributor;
 
 final class CustomStepContributor implements StepContributor
 {
@@ -335,7 +335,7 @@ public function compensate(CheckoutSession $session): StepResult
 
     $reference = data_get($session->pricing_data ?? [], 'inventory_reservation.reference');
     if (is_string($reference) && $reference !== '') {
-        app(\AIArmada\Checkout\Integrations\InventoryAdapter::class)->release($reference);
+        app(\AIArmada\Checkout\Drivers\InventoryAdapter::class)->release($reference);
     }
 
     return StepResult::compensated($this->getIdentifier(), 'Reservation released');

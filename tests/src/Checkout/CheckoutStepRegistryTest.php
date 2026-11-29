@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use AIArmada\Checkout\Contracts\CheckoutStepInterface;
 use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Exceptions\CheckoutStepException;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Runtime\CheckoutStepInterface;
 use AIArmada\Checkout\Services\CheckoutStepRegistry;
 
 describe('CheckoutStepRegistry', function (): void {

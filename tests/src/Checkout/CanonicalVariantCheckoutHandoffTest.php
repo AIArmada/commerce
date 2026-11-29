@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Cart\Cart;
 use AIArmada\Cart\Facades\Cart as CartFacade;
-use AIArmada\Checkout\Contracts\CheckoutServiceInterface;
+use AIArmada\Checkout\Runtime\CheckoutServiceInterface;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Orders\Features\Lifecycle\Actions\CreateOrder;
 use AIArmada\Orders\Features\Lifecycle\Actions\CreateOrderFromCart;

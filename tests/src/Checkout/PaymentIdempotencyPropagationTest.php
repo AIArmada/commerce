@@ -9,9 +9,9 @@ use AIArmada\Cashier\Drivers\ChipGateway;
 use AIArmada\Cashier\Drivers\StripeGateway;
 use AIArmada\Cashier\GatewayManager;
 use AIArmada\Checkout\Data\PaymentRequest;
-use AIArmada\Checkout\Enums\PaymentStatus;
-use AIArmada\Checkout\Enums\StepStatus;
-use AIArmada\Checkout\Integrations\Payment\CashierProcessor;
+use AIArmada\Checkout\Data\PaymentStatus;
+use AIArmada\Checkout\Data\StepStatus;
+use AIArmada\Checkout\Drivers\Payment\CashierProcessor;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Services\PaymentAttemptManager;
 use AIArmada\Checkout\Services\PaymentGatewayResolver;
@@ -19,9 +19,8 @@ use AIArmada\Checkout\States\AwaitingPayment;
 use AIArmada\Checkout\States\Pending;
 use AIArmada\Checkout\Steps\ProcessPaymentStep;
 use AIArmada\Checkout\Support\CheckoutPaymentReference;
+use AIArmada\Commerce\Tests\FilamentCashier\Fixtures\ChipBillableUser;
 use Illuminate\Database\Eloquent\Model;
-
-use function Pest\Laravel\mock;
 
 /*
 |--------------------------------------------------------------------------
@@ -251,41 +250,17 @@ final class Chk06GatewayManager extends GatewayManager
     }
 }
 
-/**
- * Checkout session whose pinned relations survive `refresh()`.
- *
- * `PaymentAttemptManager` re-reads the session row under the lock, which
- * reloads relations. The real flow resolves the billable from the persisted
- * morph columns; tests pin the mock billable so it survives that refresh.
- */
-final class Chk06Session extends CheckoutSession
+function chk06Session(string $cartId, string $provider, int $total = 2500): CheckoutSession
 {
-    /** @var array<string, mixed> */
-    private array $pinnedRelations = [];
+    $billable = ChipBillableUser::query()->create([
+        'name' => 'Checkout Billable',
+        'email' => $cartId . '@example.test',
+        'password' => 'test-password',
+    ]);
 
-    public function pinRelation(string $name, mixed $value): self
-    {
-        $this->pinnedRelations[$name] = $value;
-        $this->setRelation($name, $value);
-
-        return $this;
-    }
-
-    public function refresh()
-    {
-        parent::refresh();
-
-        foreach ($this->pinnedRelations as $name => $value) {
-            $this->setRelation($name, $value);
-        }
-
-        return $this;
-    }
-}
-
-function chk06Session(string $cartId, string $provider, int $total = 2500): Chk06Session
-{
-    $session = Chk06Session::forceCreate([
+    return CheckoutSession::forceCreate([
+        'billable_type' => $billable->getMorphClass(),
+        'billable_id' => $billable->getKey(),
         'cart_id' => $cartId,
         'status' => Pending::class,
         'selected_payment_gateway' => 'cashier',
@@ -296,15 +271,6 @@ function chk06Session(string $cartId, string $provider, int $total = 2500): Chk0
             'payment_method' => null,
         ],
     ]);
-
-    return $session->pinRelation('billable', chk06Billable());
-}
-
-function chk06Reload(Chk06Session $session): Chk06Session
-{
-    $billable = $session->billable;
-
-    return $session->fresh()->pinRelation('billable', $billable);
 }
 
 function chk06Step(?PaymentAttemptManager $attemptManager = null): ProcessPaymentStep
@@ -313,11 +279,6 @@ function chk06Step(?PaymentAttemptManager $attemptManager = null): ProcessPaymen
     $resolver->register('cashier', new CashierProcessor);
 
     return new ProcessPaymentStep($resolver, $attemptManager ?? app(PaymentAttemptManager::class));
-}
-
-function chk06Billable(): BillableContract
-{
-    return mock(BillableContract::class);
 }
 
 it('drains the frozen attempt key into the CHIP gateway options with metadata attribution', function (): void {
@@ -370,7 +331,7 @@ it('redrives one attempt with the same key and never posts a second charge', fun
     $step = chk06Step();
 
     $first = $step->handle($session);
-    $second = $step->handle(chk06Reload($session));
+    $second = $step->handle($session->fresh());
 
     expect($first->isSuccessful())->toBeTrue()
         ->and($second->isObserved())->toBeTrue()
@@ -393,7 +354,7 @@ it('issues a new key for a definitively failed attempt and a new charge only the
     $step = chk06Step();
 
     $declined = $step->handle($session);
-    $retried = $step->handle(chk06Reload($session));
+    $retried = $step->handle($session->fresh());
 
     expect($declined->status)->toBe(StepStatus::Failed)
         ->and($retried->isSuccessful())->toBeTrue()

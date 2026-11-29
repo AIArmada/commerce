@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Transformers;
 
-use AIArmada\Checkout\Contracts\SessionDataTransformerInterface;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Runtime\SessionDataTransformerInterface;
 use Illuminate\Support\Facades\Log;
 
 final class NullSessionDataTransformer implements SessionDataTransformerInterface

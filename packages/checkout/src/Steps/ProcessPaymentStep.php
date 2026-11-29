@@ -5,20 +5,21 @@ declare(strict_types=1);
 namespace AIArmada\Checkout\Steps;
 
 use AIArmada\Checkout\Contracts\PaymentCompensationInterface;
-use AIArmada\Checkout\Contracts\PaymentGatewayResolverInterface;
-use AIArmada\Checkout\Contracts\ProviderAwarePaymentProcessorInterface;
 use AIArmada\Checkout\Data\PaymentAttemptClaim;
+use AIArmada\Checkout\Data\PaymentClaimStatus;
 use AIArmada\Checkout\Data\PaymentFailureOrigin;
 use AIArmada\Checkout\Data\PaymentRequest;
 use AIArmada\Checkout\Data\PaymentResult;
+use AIArmada\Checkout\Data\PaymentStatus;
 use AIArmada\Checkout\Data\StepResult;
-use AIArmada\Checkout\Enums\PaymentClaimStatus;
-use AIArmada\Checkout\Enums\PaymentStatus;
-use AIArmada\Checkout\Enums\StepStatus;
+use AIArmada\Checkout\Data\StepStatus;
 use AIArmada\Checkout\Events\CheckoutPaymentCompleted;
 use AIArmada\Checkout\Exceptions\PaymentAttemptExecutionException;
 use AIArmada\Checkout\Exceptions\PaymentException;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
+use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
+use AIArmada\Checkout\Runtime\ProviderAwarePaymentProcessorInterface;
 use AIArmada\Checkout\Services\PaymentAttemptManager;
 use AIArmada\Checkout\States\AwaitingPayment;
 use AIArmada\Checkout\States\Completed;
@@ -111,11 +112,11 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
                 'processed_at' => CarbonImmutable::now()->toIso8601String(),
             ]);
 
-            $session->persistState([
+            CheckoutSessionStore::persist($session, [
                 'payment_data' => $paymentData,
             ]);
             if (! $session->status->is(Processing::class)) {
-                $session->transitionStatus(Processing::class);
+                CheckoutSessionStore::transitionStatus($session, Processing::class);
             }
 
             return $this->success('No payment required - free order');
@@ -316,16 +317,40 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
                 ]);
             }
 
-            $reason = 'Checkout compensation';
-            $result = $operation === 'refund'
-                ? $this->refund($processor, $provider, $paymentId, $session->grand_total, $reason)
-                : $this->void($processor, $provider, $paymentId, $reason);
+            if ($this->attemptManager()->hasPendingCompensation($session)) {
+                $result = is_string($provider)
+                    && $provider !== ''
+                    && $processor instanceof ProviderAwarePaymentProcessorInterface
+                    && $provider !== $processor->getIdentifier()
+                        ? $processor->checkStatusForProvider($provider, $paymentId)
+                        : $processor->checkStatus($paymentId);
+            } else {
+                $reason = 'Checkout compensation';
+                $amount = $paymentData['amount'] ?? $frozenClaim['amount'] ?? $session->grand_total;
+                $amount = is_int($amount) && $amount >= 0 ? $amount : $session->grand_total;
+                $result = $operation === 'refund'
+                    ? $this->refund($processor, $provider, $paymentId, $amount, $reason)
+                    : $this->void($processor, $provider, $paymentId, $reason);
+            }
 
-            if ($result->status === PaymentStatus::Failed) {
+            if ($result->status === PaymentStatus::Failed && $paymentStatus === PaymentStatus::Failed) {
                 return $this->failed(
                     $result->message ?? 'Payment compensation failed',
                     $result->errors,
                 );
+            }
+
+            $confirmed = $operation === 'refund'
+                ? $result->status === PaymentStatus::Refunded
+                : $result->status === PaymentStatus::Cancelled;
+
+            if (! $confirmed) {
+                return $this->observed('Payment compensation requires reconciliation', [
+                    'operation' => $operation,
+                    'payment_id' => $paymentId,
+                    'payment_status' => $result->status->value,
+                    'provider' => $result->provider ?? $provider,
+                ]);
             }
 
             return $this->compensated(
@@ -339,8 +364,19 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
                 ],
             );
         } catch (Throwable $e) {
-            return $this->failed('Payment compensation failed', [
-                'payment' => $e->getMessage(),
+            if ($paymentStatus === PaymentStatus::Failed) {
+                return $this->failed('Payment compensation failed', [
+                    'payment' => $e->getMessage(),
+                ]);
+            }
+
+            // A transport error does not establish whether the provider accepted
+            // the refund or void. Block a replacement charge until reconciled.
+            return $this->observed('Payment compensation requires reconciliation', [
+                'operation' => $operation,
+                'payment_id' => $paymentId,
+                'payment_status' => $paymentStatus->value,
+                'provider' => $provider,
             ]);
         }
     }

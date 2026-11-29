@@ -18,7 +18,7 @@ keywords:
 - Composer: `aiarmada/checkout`
 - Role: Checkout orchestration: session → validate → price/tax → pay → create order → reserve stock → complete.
 - Triggers: checkout, session, steps, payment-resolver, orchestration
-- Search first: `src/Actions, src/Services, src/Support, config, docs`
+- Search first: `src/Actions, src/Persistence, src/Runtime, src/Drivers, src/Services, config, docs`
 - Related: `cart`, `orders`, `shipping`, `chip`, `cashier`, `docs`
 
 ## Read next
@@ -43,7 +43,10 @@ keywords:
 - Owner/security: Sessions are owner-aware; re-enter owner context in webhooks.
 
 ## Key surfaces
-- Models: `CheckoutSession`
+- Models: `CheckoutSession` (runtime persistence model)
+- Persistence: `CheckoutSessionStore` owns computed session writes; extension steps use `setStepData` on that store.
+- Contracts and Data: immutable value types, pure compensation and inventory ports; framework-bound extension interfaces live in `Runtime/`.
+- Drivers: payment, tax, shipping, inventory and discount integrations. Entry points: HTTP, webhook, queue and listener handlers.
 - Actions/Services: `Actions/BuildCheckoutSessionViewData`, `Actions/CheckoutFinalizer`, `Actions/EnsureCheckoutOfferProduct`, `Actions/HandleCheckoutPaymentCallback`, `Actions/ProcessCheckoutPaymentNotification`, `Actions/ValidatePromoCodeAction`, `Services/CheckoutService`, `Services/CheckoutStepRegistry`
 - Config `checkout.php`: `database`, `defaults`, `models`, `transformers`, `steps`, `create_order`, `owner`, `checkout_actor`, `integrations`, `payment`, `routes`, `redirects`, `response_mode`, `views`, `webhooks`, `documents`
 

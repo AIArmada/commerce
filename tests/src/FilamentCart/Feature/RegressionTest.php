@@ -93,9 +93,9 @@ describe('retry URL validation', function (): void {
 
         config(['app.url' => 'https://shop.example.com']);
 
-        $javascript = (new CheckoutSession)->forceFill(['payment_redirect_url' => 'javascript:alert(1)']);
-        $relative = (new CheckoutSession)->forceFill(['payment_redirect_url' => '/evil']);
-        $valid = (new CheckoutSession)->forceFill(['payment_redirect_url' => 'https://pay.example.com/retry/1']);
+        $javascript = 'javascript:alert(1)';
+        $relative = '/evil';
+        $valid = 'https://pay.example.com/retry/1';
 
         expect($method->invoke($listener, $javascript))->toBe('https://shop.example.com');
         expect($method->invoke($listener, $relative))->toBe('https://shop.example.com');
@@ -109,8 +109,8 @@ describe('retry URL validation', function (): void {
         config(['app.url' => 'https://shop.example.com']);
         config(['filament-cart.notifications.abandoned_cart.allowed_retry_hosts' => ['pay.example.com']]);
 
-        $allowed = (new CheckoutSession)->forceFill(['payment_redirect_url' => 'https://pay.example.com/retry/1']);
-        $denied = (new CheckoutSession)->forceFill(['payment_redirect_url' => 'https://evil.example.com/steal']);
+        $allowed = 'https://pay.example.com/retry/1';
+        $denied = 'https://evil.example.com/steal';
 
         expect($method->invoke($listener, $allowed))->toBe('https://pay.example.com/retry/1');
         expect($method->invoke($listener, $denied))->toBe('https://shop.example.com');

@@ -9,25 +9,25 @@ use AIArmada\Cashier\Drivers\ChipGateway;
 use AIArmada\Cashier\GatewayManager;
 use AIArmada\Checkout\Actions\CheckoutFinalizer;
 use AIArmada\Checkout\Actions\ProcessCheckoutPaymentNotification;
-use AIArmada\Checkout\Contracts\CheckoutServiceInterface;
-use AIArmada\Checkout\Contracts\CheckoutStepInterface;
 use AIArmada\Checkout\Contracts\PaymentCompensationInterface;
-use AIArmada\Checkout\Contracts\PaymentProcessorInterface;
-use AIArmada\Checkout\Contracts\ProviderAwarePaymentProcessorInterface;
-use AIArmada\Checkout\Data\CheckoutResult;
 use AIArmada\Checkout\Data\PaymentRequest;
 use AIArmada\Checkout\Data\PaymentResult;
+use AIArmada\Checkout\Data\PaymentStatus;
 use AIArmada\Checkout\Data\StepResult;
-use AIArmada\Checkout\Enums\PaymentStatus;
-use AIArmada\Checkout\Enums\StepStatus;
+use AIArmada\Checkout\Data\StepStatus;
+use AIArmada\Checkout\Drivers\Payment\CashierProcessor;
+use AIArmada\Checkout\EntryPoints\Http\Controllers\PaymentCallbackController;
 use AIArmada\Checkout\Events\CheckoutCancelled;
 use AIArmada\Checkout\Events\CheckoutCompleted;
 use AIArmada\Checkout\Events\CheckoutFailed;
 use AIArmada\Checkout\Events\CheckoutPaymentCompleted;
 use AIArmada\Checkout\Events\CheckoutStepFailed;
-use AIArmada\Checkout\Http\Controllers\PaymentCallbackController;
-use AIArmada\Checkout\Integrations\Payment\CashierProcessor;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
+use AIArmada\Checkout\Runtime\CheckoutServiceInterface;
+use AIArmada\Checkout\Runtime\CheckoutStepInterface;
+use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
+use AIArmada\Checkout\Runtime\ProviderAwarePaymentProcessorInterface;
 use AIArmada\Checkout\Services\CheckoutService;
 use AIArmada\Checkout\Services\CheckoutStepRegistry;
 use AIArmada\Checkout\Services\PaymentGatewayResolver;
@@ -39,6 +39,8 @@ use AIArmada\Checkout\States\Pending;
 use AIArmada\Checkout\States\Processing;
 use AIArmada\Checkout\Steps\ProcessPaymentStep;
 use AIArmada\Checkout\Support\CheckoutPaymentReference;
+use AIArmada\Checkout\Support\CheckoutResultFactory;
+use AIArmada\Commerce\Tests\FilamentCashier\Fixtures\ChipBillableUser;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -378,7 +380,7 @@ function chk03Service(PaymentGatewayResolver $resolver): CheckoutService
  */
 function chk03KeepPrepStepsValid(CheckoutSession $session): CheckoutSession
 {
-    $session->setStepState('calculate_shipping', StepStatus::Completed);
+    CheckoutSessionStore::setStepState($session, 'calculate_shipping', StepStatus::Completed);
 
     return $session;
 }
@@ -392,7 +394,7 @@ function chk03MutateSelection(CheckoutSession $session, string $gateway, ?string
         $paymentData['payment_method'] = $paymentMethod;
     }
 
-    $session->persistState([
+    CheckoutSessionStore::persist($session, [
         'selected_payment_gateway' => $gateway,
         'payment_data' => $paymentData,
     ]);
@@ -400,34 +402,17 @@ function chk03MutateSelection(CheckoutSession $session, string $gateway, ?string
     return $session;
 }
 
-final class Chk03Session extends CheckoutSession
+function chk03BillableSession(string $cartId, string $gateway = 'cashier'): CheckoutSession
 {
-    /** @var array<string, mixed> */
-    private array $pinnedRelations = [];
+    $billable = ChipBillableUser::query()->create([
+        'name' => 'Checkout Billable',
+        'email' => $cartId . '@example.test',
+        'password' => 'test-password',
+    ]);
 
-    public function pinRelation(string $name, mixed $value): self
-    {
-        $this->pinnedRelations[$name] = $value;
-        $this->setRelation($name, $value);
-
-        return $this;
-    }
-
-    public function refresh()
-    {
-        parent::refresh();
-
-        foreach ($this->pinnedRelations as $name => $value) {
-            $this->setRelation($name, $value);
-        }
-
-        return $this;
-    }
-}
-
-function chk03BillableSession(string $cartId, string $gateway = 'cashier'): Chk03Session
-{
-    $session = Chk03Session::forceCreate([
+    return CheckoutSession::forceCreate([
+        'billable_type' => $billable->getMorphClass(),
+        'billable_id' => $billable->getKey(),
         'cart_id' => $cartId,
         'status' => Pending::class,
         'selected_payment_gateway' => $gateway,
@@ -439,15 +424,6 @@ function chk03BillableSession(string $cartId, string $gateway = 'cashier'): Chk0
             'create_order' => 'pending',
         ],
     ]);
-
-    return $session->pinRelation('billable', mock(BillableContract::class));
-}
-
-function chk03Reload(Chk03Session $session): Chk03Session
-{
-    $billable = $session->billable;
-
-    return $session->fresh()->pinRelation('billable', $billable);
 }
 
 final class Chk03FakePayment implements PaymentContract
@@ -836,7 +812,7 @@ describe('frozen gateway and provider selection', function (): void {
         // frozen attempt must replay through the original concrete provider.
         config()->set('cashier.default', 'stripe');
 
-        $recovered = $service->retryPayment(chk03KeepPrepStepsValid(chk03Reload($session)));
+        $recovered = $service->retryPayment(chk03KeepPrepStepsValid($session->fresh()));
 
         expect($recovered->requiresRedirect())->toBeTrue()
             ->and($recovered->redirectUrl)->toBe('https://gateway.example.test/cashier')
@@ -1010,9 +986,9 @@ function chk09FrozenAttemptSession(string $cartId, string $frozenGateway, string
         ],
     ]);
 
-    $session->transitionStatus(Processing::class);
+    CheckoutSessionStore::transitionStatus($session, Processing::class);
     $session = $session->fresh();
-    $session->transitionStatus(PaymentProcessing::class);
+    CheckoutSessionStore::transitionStatus($session, PaymentProcessing::class);
 
     return $session->fresh();
 }
@@ -1033,7 +1009,7 @@ describe('inbound callback routing uses the frozen attempt gateway', function ()
         $checkoutService->shouldReceive('handlePaymentCallback')
             ->once()
             ->withArgs(fn (CheckoutSession $candidate, string $type): bool => $candidate->id === $session->id && $type === $callbackType)
-            ->andReturn(CheckoutResult::failed($session, 'Frozen gateway verification stub'));
+            ->andReturn(CheckoutResultFactory::failed($session, 'Frozen gateway verification stub'));
         app()->instance(CheckoutServiceInterface::class, $checkoutService);
 
         $controller = app(PaymentCallbackController::class);
@@ -1080,7 +1056,7 @@ describe('inbound callback routing uses the frozen attempt gateway', function ()
         $checkoutService->shouldReceive('handlePaymentCallback')
             ->once()
             ->withArgs(fn (CheckoutSession $candidate, string $type): bool => $candidate->id === $session->id && $type === 'success')
-            ->andReturn(CheckoutResult::success($session));
+            ->andReturn(CheckoutResultFactory::success($session));
         app()->instance(CheckoutServiceInterface::class, $checkoutService);
         app()->forgetInstance(ProcessCheckoutPaymentNotification::class);
 

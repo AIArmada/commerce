@@ -6,6 +6,7 @@ namespace AIArmada\Checkout\Steps;
 
 use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Customers\Features\Identity\Services\CustomerResolver;
 use AIArmada\Customers\Models\Customer;
@@ -62,7 +63,7 @@ final class PersistCustomerStep extends AbstractCheckoutStep
                 return $this->success('Proceeding without persisted customer');
             }
 
-            $session->persistState([
+            CheckoutSessionStore::persist($session, [
                 'customer_id' => $customer->id,
                 'billable_type' => $customer->getMorphClass(),
                 'billable_id' => (string) $customer->getKey(),
@@ -80,16 +81,14 @@ final class PersistCustomerStep extends AbstractCheckoutStep
 
     private function resolveActor(CheckoutSession $session): ?Model
     {
-        $authenticatedUser = auth()->check() ? auth()->user() : null;
-
-        if ($authenticatedUser instanceof Model) {
-            return $authenticatedUser;
+        if (array_key_exists('checkout_actor', $session->payment_data ?? [])) {
+            return $this->resolveStoredActor($session);
         }
 
-        $storedActor = $this->resolveStoredActor($session);
+        $authenticatedUser = auth()->check() ? auth()->user() : null;
 
-        if ($storedActor instanceof Model) {
-            return $storedActor;
+        if ($authenticatedUser instanceof Model && $this->actorOwnerConsistent($session, $authenticatedUser)) {
+            return $authenticatedUser;
         }
 
         $billable = $session->billable;
@@ -189,12 +188,14 @@ final class PersistCustomerStep extends AbstractCheckoutStep
         $actorOwnerType = $actor->getAttribute('owner_type');
         $actorOwnerId = $actor->getAttribute('owner_id');
 
-        if ($actorOwnerType === null || $actorOwnerId === null) {
+        if ($actorOwnerType === null && $actorOwnerId === null) {
             return true;
         }
 
-        if ($session->owner_type === null || $session->owner_id === null) {
-            return true;
+        if ($actorOwnerType === null || $actorOwnerId === null
+            || $session->owner_type === null || $session->owner_id === null
+        ) {
+            return false;
         }
 
         return $actorOwnerType === $session->owner_type
