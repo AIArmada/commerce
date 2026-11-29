@@ -16,6 +16,9 @@ inputs:
   install-dependencies:
     default: 'true'
     description: Whether to install dependencies
+  run-scripts:
+    default: 'true'
+    description: Run Composer lifecycle scripts on full installs
   download-only:
     default: 'false'
     description: Download without installing
@@ -56,13 +59,19 @@ runs:
         AUTH_USERNAME: ${{ inputs.composer-auth-username }}
         AUTH_PASSWORD: ${{ inputs.composer-auth-password }}
         DOWNLOAD_ONLY: ${{ inputs.download-only }}
+        RUN_SCRIPTS: ${{ inputs.run-scripts }}
         COMPOSER_MAX_PARALLEL_HTTP: 4
       run: |
         if [[ -n "$AUTH_USERNAME" && -n "$AUTH_PASSWORD" ]]; then
           export COMPOSER_AUTH="$(jq -cn --arg u "$AUTH_USERNAME" --arg p "$AUTH_PASSWORD" '{"http-basic":{"packages.filamentphp.com":{"username":$u,"password":$p}}}')"
         fi
-        args=(install --no-scripts --prefer-dist --no-interaction --no-progress)
-        if [[ "$DOWNLOAD_ONLY" == true ]]; then args+=(--download-only); fi
+        args=(install --prefer-dist --no-interaction --no-progress)
+        # Full application consumers need the post-install Testbench bootstrap.
+        if [[ "$DOWNLOAD_ONLY" == true ]]; then
+          args+=(--download-only --no-scripts)
+        elif [[ "$RUN_SCRIPTS" != true ]]; then
+          args+=(--no-scripts)
+        fi
         for attempt in 1 2 3; do
           if composer "${args[@]}"; then exit 0; fi
           if [[ "$attempt" -lt 3 ]]; then sleep $((attempt * 15)); fi
