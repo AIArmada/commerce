@@ -1,0 +1,433 @@
+<?php
+
+declare(strict_types=1);
+
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Tax\Actions\DeleteTaxClassesAction;
+use AIArmada\Tax\Actions\SaveTaxRateAction;
+use AIArmada\Tax\Models\TaxClass;
+use AIArmada\Tax\Models\TaxRate;
+use AIArmada\Tax\Models\TaxZone;
+use Illuminate\Database\Connection;
+use Illuminate\Database\QueryException;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * @return array{0: Connection, 1: Connection, 2: string, 3: string}
+ */
+function taxPostgresSetup(): array
+{
+    $original = (string) DB::getDefaultConnection();
+    $schema = 'tax_test_' . bin2hex(random_bytes(6));
+    $config = [
+        'driver' => 'pgsql',
+        'host' => getenv('DB_HOST') ?: '127.0.0.1',
+        'port' => getenv('DB_PORT') ?: '5432',
+        'database' => getenv('DB_DATABASE') ?: 'postgres',
+        'username' => getenv('DB_USERNAME') ?: 'postgres',
+        'password' => getenv('DB_PASSWORD') ?: '',
+        'charset' => 'utf8',
+        'prefix' => '',
+        'search_path' => $schema,
+        'sslmode' => 'prefer',
+    ];
+
+    config([
+        'database.connections.tax_pg_first' => $config,
+        'database.connections.tax_pg_second' => $config,
+        'tax.database.json_column_type' => 'jsonb',
+        'tax.features.owner.enabled' => false,
+        'tax.features.owner.include_global' => false,
+        'tax.features.owner.auto_assign_on_create' => true,
+    ]);
+
+    DB::purge('tax_pg_first');
+    DB::purge('tax_pg_second');
+
+    $first = DB::connection('tax_pg_first');
+    $second = DB::connection('tax_pg_second');
+    $first->statement(sprintf('CREATE SCHEMA "%s"', $schema));
+
+    expect(Artisan::call('migrate', [
+        '--database' => 'tax_pg_first',
+        '--path' => dirname(__DIR__, 4) . '/packages/tax/database/migrations',
+        '--realpath' => true,
+        '--force' => true,
+    ]))->toBe(0);
+
+    DB::setDefaultConnection('tax_pg_first');
+
+    return [$first, $second, $schema, $original];
+}
+
+/**
+ * @param  array{0: Connection, 1: Connection, 2: string, 3: string}  $context
+ */
+function taxPostgresTeardown(array $context): void
+{
+    [$first, , $schema, $original] = $context;
+
+    while ($first->transactionLevel() > 0) {
+        $first->rollBack();
+    }
+
+    DB::setDefaultConnection($original);
+    DB::purge('tax_pg_second');
+    $first->statement(sprintf('DROP SCHEMA IF EXISTS "%s" CASCADE', $schema));
+    DB::purge('tax_pg_first');
+}
+
+beforeEach(function (): void {
+    if (getenv('TAX_POSTGRES_CONCURRENCY') !== 'true' || ! extension_loaded('pdo_pgsql')) {
+        $this->markTestSkipped('Set TAX_POSTGRES_CONCURRENCY=true with PostgreSQL DB_* settings.');
+    }
+});
+
+it('holds tax reference locks until the outer transaction commits', function (): void {
+    $context = taxPostgresSetup();
+
+    try {
+        [$first, $second] = $context;
+
+        $zone = TaxZone::query()->create([
+            'name' => 'Commit Zone',
+            'code' => 'PG-COMMIT-ZONE',
+            'is_active' => true,
+        ]);
+
+        $class = TaxClass::query()->create([
+            'name' => 'Commit Class',
+            'slug' => 'pg-commit-class',
+            'is_active' => true,
+        ]);
+
+        $rate = TaxRate::query()->create([
+            'zone_id' => $zone->id,
+            'name' => 'Commit Rate',
+            'rate' => 600,
+            'tax_class' => TaxClass::DEFAULT_SLUG,
+            'is_active' => true,
+        ]);
+
+        $second->statement("SET lock_timeout = '500ms'");
+        $first->beginTransaction();
+
+        $rate = TaxRate::query()->whereKey($rate->id)->firstOrFail();
+        expect($rate->update(['tax_class' => $class->slug]))->toBeTrue();
+
+        DB::setDefaultConnection('tax_pg_second');
+
+        expect(fn () => TaxClass::query()->whereKey($class->id)->lockForUpdate()->first())
+            ->toThrow(QueryException::class, '55P03');
+
+        DB::setDefaultConnection('tax_pg_first');
+        $first->commit();
+
+        DB::setDefaultConnection('tax_pg_second');
+
+        expect(TaxClass::query()->whereKey($class->id)->lockForUpdate()->first()?->getKey())
+            ->toBe($class->id)
+            ->and(TaxRate::query()->whereKey($rate->id)->firstOrFail()->tax_class)
+            ->toBe($class->slug);
+    } finally {
+        taxPostgresTeardown($context);
+    }
+});
+
+it('releases reference locks when the outer transaction rolls back', function (): void {
+    $context = taxPostgresSetup();
+
+    try {
+        [$first, $second] = $context;
+
+        $zone = TaxZone::query()->create([
+            'name' => 'Rollback Zone',
+            'code' => 'PG-ROLLBACK-ZONE',
+            'is_active' => true,
+        ]);
+
+        $class = TaxClass::query()->create([
+            'name' => 'Rollback Class',
+            'slug' => 'pg-rollback-class',
+            'is_active' => true,
+        ]);
+
+        $rate = TaxRate::query()->create([
+            'zone_id' => $zone->id,
+            'name' => 'Rollback Rate',
+            'rate' => 600,
+            'tax_class' => TaxClass::DEFAULT_SLUG,
+            'is_active' => true,
+        ]);
+
+        $second->statement("SET lock_timeout = '500ms'");
+        $first->beginTransaction();
+
+        $rate = TaxRate::query()->whereKey($rate->id)->firstOrFail();
+        $rate->update(['tax_class' => $class->slug]);
+        $first->rollBack();
+
+        DB::setDefaultConnection('tax_pg_second');
+
+        expect(TaxClass::query()->whereKey($class->id)->lockForUpdate()->first()?->getKey())
+            ->toBe($class->id)
+            ->and(TaxRate::query()->whereKey($rate->id)->firstOrFail()->tax_class)
+            ->toBe(TaxClass::DEFAULT_SLUG);
+    } finally {
+        taxPostgresTeardown($context);
+    }
+});
+
+it('reparents a rate without locking the class it is leaving', function (): void {
+    $context = taxPostgresSetup();
+
+    try {
+        [$first, $second] = $context;
+
+        $zone = TaxZone::query()->create([
+            'name' => 'Reparent Zone',
+            'code' => 'PG-REPARENT-ZONE',
+            'is_active' => true,
+        ]);
+
+        $oldClass = TaxClass::query()->create([
+            'name' => 'Old Class',
+            'slug' => 'pg-old-class',
+            'is_active' => true,
+        ]);
+
+        $newClass = TaxClass::query()->create([
+            'name' => 'New Class',
+            'slug' => 'pg-new-class',
+            'is_active' => true,
+        ]);
+
+        $rate = TaxRate::query()->create([
+            'zone_id' => $zone->id,
+            'name' => 'Reparent Rate',
+            'rate' => 600,
+            'tax_class' => $oldClass->slug,
+            'is_active' => true,
+        ]);
+
+        $second->statement("SET lock_timeout = '500ms'");
+        $first->beginTransaction();
+        TaxClass::query()->whereKey($oldClass->id)->lockForUpdate()->first();
+
+        DB::setDefaultConnection('tax_pg_second');
+
+        expect(app(SaveTaxRateAction::class)->execute(['tax_class' => $newClass->slug], $rate->id))
+            ->toBeInstanceOf(TaxRate::class);
+
+        DB::setDefaultConnection('tax_pg_first');
+        $first->rollBack();
+
+        expect(TaxRate::query()->whereKey($rate->id)->firstOrFail()->tax_class)
+            ->toBe($newClass->slug);
+    } finally {
+        taxPostgresTeardown($context);
+    }
+});
+
+it('waits for an in-flight rate write before deleting a referenced class', function (): void {
+    $context = taxPostgresSetup();
+
+    try {
+        [$first, $second] = $context;
+
+        $zone = TaxZone::query()->create([
+            'name' => 'Deletion Zone',
+            'code' => 'PG-DELETION-ZONE',
+            'is_active' => true,
+        ]);
+
+        $class = TaxClass::query()->create([
+            'name' => 'Deletion Class',
+            'slug' => 'pg-deletion-class',
+            'is_active' => true,
+        ]);
+
+        $rate = TaxRate::query()->create([
+            'zone_id' => $zone->id,
+            'name' => 'Deletion Rate',
+            'rate' => 600,
+            'tax_class' => TaxClass::DEFAULT_SLUG,
+            'is_active' => true,
+        ]);
+
+        $second->statement("SET lock_timeout = '500ms'");
+        $first->beginTransaction();
+
+        $rate = TaxRate::query()->whereKey($rate->id)->firstOrFail();
+        $rate->update(['tax_class' => $class->slug]);
+
+        DB::setDefaultConnection('tax_pg_second');
+
+        expect(fn () => app(DeleteTaxClassesAction::class)->execute([$class->id]))
+            ->toThrow(QueryException::class, '55P03');
+
+        DB::setDefaultConnection('tax_pg_first');
+        $first->commit();
+
+        DB::setDefaultConnection('tax_pg_second');
+        app(DeleteTaxClassesAction::class)->execute([$class->id]);
+
+        expect(TaxRate::query()->whereKey($rate->id)->firstOrFail()->tax_class)
+            ->toBe(TaxClass::DEFAULT_SLUG)
+            ->and(TaxClass::query()->whereKey($class->id)->exists())
+            ->toBeFalse();
+    } finally {
+        taxPostgresTeardown($context);
+    }
+});
+
+it('holds the zone lock across the dependent rate cascade until commit', function (): void {
+    $context = taxPostgresSetup();
+
+    try {
+        [$first, $second] = $context;
+
+        $zone = TaxZone::query()->create([
+            'name' => 'Locked Zone',
+            'code' => 'PG-LOCKED-ZONE',
+            'is_active' => true,
+        ]);
+
+        $rate = TaxRate::query()->create([
+            'zone_id' => $zone->id,
+            'name' => 'Locked Rate',
+            'rate' => 600,
+            'tax_class' => TaxClass::DEFAULT_SLUG,
+            'is_active' => true,
+        ]);
+
+        $second->statement("SET lock_timeout = '500ms'");
+        $first->beginTransaction();
+
+        $zone = TaxZone::query()->whereKey($zone->id)->firstOrFail();
+        expect($zone->delete())->toBeTrue();
+
+        DB::setDefaultConnection('tax_pg_second');
+
+        expect(fn () => TaxRate::query()->create([
+            'zone_id' => $zone->id,
+            'name' => 'Blocked Rate',
+            'rate' => 700,
+            'tax_class' => TaxClass::DEFAULT_SLUG,
+            'is_active' => true,
+        ]))->toThrow(QueryException::class, '55P03');
+
+        DB::setDefaultConnection('tax_pg_first');
+        $first->rollBack();
+
+        expect(TaxZone::query()->whereKey($zone->id)->exists())->toBeTrue()
+            ->and(TaxRate::query()->whereKey($rate->id)->exists())->toBeTrue();
+    } finally {
+        taxPostgresTeardown($context);
+    }
+});
+
+it('leaves an owner class alone when a global class with the same slug is deleted', function (): void {
+    $context = taxPostgresSetup();
+
+    try {
+        [$first] = $context;
+
+        config()->set('tax.features.owner.enabled', true);
+        config()->set('tax.features.owner.include_global', true);
+
+        $first->getSchemaBuilder()->create('users', function (Blueprint $table): void {
+            $table->uuid('id')->primary();
+            $table->string('name');
+            $table->string('email')->unique();
+            $table->string('password');
+            $table->timestamps();
+        });
+
+        $ownerWithClass = User::query()->create([
+            'name' => 'Owner With Class',
+            'email' => 'tax-pg-owner-class@example.com',
+            'password' => 'secret',
+        ]);
+
+        $ownerUsingGlobal = User::query()->create([
+            'name' => 'Owner Using Global',
+            'email' => 'tax-pg-owner-global@example.com',
+            'password' => 'secret',
+        ]);
+
+        [, $globalClass] = OwnerContext::withOwner(null, function (): array {
+            $zone = TaxZone::query()->create([
+                'name' => 'Global Shared Zone',
+                'code' => 'PG-GLOBAL-SHARED-ZONE',
+                'is_active' => true,
+            ]);
+
+            $class = TaxClass::query()->create([
+                'name' => 'Global Shared Class',
+                'slug' => 'pg-shared-class',
+                'is_active' => true,
+            ]);
+
+            return [$zone, $class];
+        });
+
+        [$ownedClass, $ownedRate] = OwnerContext::withOwner($ownerWithClass, function (): array {
+            $zone = TaxZone::query()->create([
+                'name' => 'Owned Shared Zone',
+                'code' => 'PG-OWNED-SHARED-ZONE',
+                'is_active' => true,
+            ]);
+
+            $class = TaxClass::query()->create([
+                'name' => 'Owned Shared Class',
+                'slug' => 'pg-shared-class',
+                'is_active' => true,
+            ]);
+
+            $rate = TaxRate::query()->create([
+                'zone_id' => $zone->id,
+                'name' => 'Owned Shared Rate',
+                'rate' => 600,
+                'tax_class' => $class->slug,
+                'is_active' => true,
+            ]);
+
+            return [$class, $rate];
+        });
+
+        $globalReferenceRate = OwnerContext::withOwner($ownerUsingGlobal, function () use ($globalClass): TaxRate {
+            $zone = TaxZone::query()->create([
+                'name' => 'Global Reference Zone',
+                'code' => 'PG-GLOBAL-REFERENCE-ZONE',
+                'is_active' => true,
+            ]);
+
+            return TaxRate::query()->create([
+                'zone_id' => $zone->id,
+                'name' => 'Global Reference Rate',
+                'rate' => 800,
+                'tax_class' => $globalClass->slug,
+                'is_active' => true,
+            ]);
+        });
+
+        OwnerContext::withOwner(null, function () use ($globalClass): void {
+            app(DeleteTaxClassesAction::class)->execute([$globalClass->id]);
+        });
+
+        expect(TaxRate::query()->withoutOwnerScope()->whereKey($ownedRate->id)->firstOrFail()->tax_class)
+            ->toBe($ownedClass->slug)
+            ->and(TaxRate::query()->withoutOwnerScope()->whereKey($globalReferenceRate->id)->firstOrFail()->tax_class)
+            ->toBe(TaxClass::DEFAULT_SLUG)
+            ->and(TaxClass::query()->withoutOwnerScope()->whereKey($ownedClass->id)->exists())
+            ->toBeTrue()
+            ->and(TaxClass::query()->withoutOwnerScope()->whereKey($globalClass->id)->exists())
+            ->toBeFalse();
+    } finally {
+        taxPostgresTeardown($context);
+    }
+});

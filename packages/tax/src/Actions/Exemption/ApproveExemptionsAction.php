@@ -6,7 +6,6 @@ namespace AIArmada\Tax\Actions\Exemption;
 
 use AIArmada\Tax\Models\TaxExemption;
 use AIArmada\Tax\Queries\TaxOwnerScope;
-use Illuminate\Support\Facades\DB;
 
 final readonly class ApproveExemptionsAction
 {
@@ -19,7 +18,7 @@ final readonly class ApproveExemptionsAction
             return;
         }
 
-        DB::transaction(function () use ($ids): void {
+        TaxExemption::query()->getConnection()->transaction(function () use ($ids): void {
             $action = app(ApproveExemptionAction::class);
 
             foreach (TaxOwnerScope::lockWritable(TaxExemption::query(), $ids) as $exemption) {

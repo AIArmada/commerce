@@ -10,12 +10,12 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Tax\Database\Factories\TaxRateFactory;
+use AIArmada\Tax\Persistence\TaxModel;
 use AIArmada\Tax\Queries\TaxReferenceLock;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
@@ -38,7 +38,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property int $priority
  * @property bool $is_active
  */
-class TaxRate extends Model implements Auditable
+class TaxRate extends TaxModel implements Auditable
 {
     use HasCommerceAudit;
 
@@ -69,7 +69,7 @@ class TaxRate extends Model implements Auditable
      * @var array<string, mixed>
      */
     protected $attributes = [
-        'tax_class' => 'standard',
+        'tax_class' => TaxClass::DEFAULT_SLUG,
         'is_compound' => false,
         'is_shipping' => true,
         'priority' => 0,
@@ -98,30 +98,6 @@ class TaxRate extends Model implements Auditable
                 }
             }
 
-            if ($rate->isDirty('zone_id') || ! $rate->exists) {
-                $zoneId = $rate->getAttribute('zone_id');
-
-                if ((! is_string($zoneId) && ! is_int($zoneId)) || (string) $zoneId === '') {
-                    throw new AuthorizationException('Tax zone is not accessible in the current owner scope.');
-                }
-
-                TaxReferenceLock::lockZones([$rate->getOriginal('zone_id'), $zoneId]);
-            }
-
-            if ($rate->isDirty('tax_class') || ! $rate->exists) {
-                $taxClass = $rate->getAttribute('tax_class');
-
-                if (! is_string($taxClass) || mb_trim($taxClass) === '') {
-                    throw ValidationException::withMessages([
-                        'tax_class' => 'A tax class is required.',
-                    ]);
-                }
-
-                $taxClass = mb_trim($taxClass);
-                $rate->setAttribute('tax_class', $taxClass);
-                TaxReferenceLock::lockClasses([$taxClass]);
-            }
-
             if (! config('tax.features.owner.enabled', false)) {
                 return;
             }
@@ -148,6 +124,41 @@ class TaxRate extends Model implements Auditable
                 }
             }
         });
+    }
+
+    protected function lockTaxReferences(): void
+    {
+        if ($this->exists && ! $this->isDirty('zone_id') && ! $this->isDirty('tax_class')) {
+            return;
+        }
+
+        if (! $this->exists || $this->isDirty('zone_id')) {
+            $zoneId = $this->getAttribute('zone_id');
+
+            if ((! is_string($zoneId) && ! is_int($zoneId)) || (string) $zoneId === '') {
+                throw new AuthorizationException('Tax zone is not accessible in the current owner scope.');
+            }
+
+            TaxReferenceLock::lockZones([(string) $zoneId], $this->getConnectionName());
+        }
+
+        if (! $this->exists || $this->isDirty('tax_class')) {
+            $taxClass = $this->getAttribute('tax_class');
+
+            if (! is_string($taxClass) || mb_trim($taxClass) === '') {
+                throw ValidationException::withMessages([
+                    'tax_class' => 'A tax class is required.',
+                ]);
+            }
+
+            $this->setAttribute('tax_class', TaxClass::canonicalSlug($taxClass));
+
+            if ($this->exists && ! $this->isDirty('tax_class')) {
+                return;
+            }
+
+            TaxReferenceLock::lockClasses([(string) $this->getAttribute('tax_class')], $this->getConnectionName());
+        }
     }
 
     // =========================================================================

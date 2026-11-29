@@ -7,7 +7,6 @@ namespace AIArmada\Tax\Actions;
 use AIArmada\Tax\Models\TaxClass;
 use AIArmada\Tax\Queries\TaxOwnerScope;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 final readonly class SaveTaxClassAction
@@ -17,7 +16,7 @@ final readonly class SaveTaxClassAction
      */
     public function execute(array $attributes, int | string | null $id = null): TaxClass
     {
-        return DB::transaction(function () use ($attributes, $id): TaxClass {
+        return TaxClass::query()->getConnection()->transaction(function () use ($attributes, $id): TaxClass {
             TaxOwnerScope::resolve([]);
 
             $record = $id === null

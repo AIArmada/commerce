@@ -6,10 +6,8 @@ namespace AIArmada\Tax\Actions\Exemption;
 
 use AIArmada\Tax\Models\TaxExemption;
 use AIArmada\Tax\Queries\TaxOwnerScope;
-use AIArmada\Tax\Queries\TaxReferenceLock;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 final readonly class UpdateTaxExemptionAction
@@ -19,21 +17,7 @@ final readonly class UpdateTaxExemptionAction
      */
     public function execute(int | string $id, array $attributes): TaxExemption
     {
-        return DB::transaction(function () use ($id, $attributes): TaxExemption {
-            $zoneIds = [];
-
-            if (array_key_exists('tax_zone_id', $attributes)) {
-                $existing = TaxOwnerScope::apply(TaxExemption::query(), [])
-                    ->whereKey($id)
-                    ->first(['id', 'tax_zone_id']);
-
-                if ($existing instanceof TaxExemption) {
-                    $zoneIds = [$existing->tax_zone_id, $attributes['tax_zone_id']];
-                }
-            }
-
-            TaxReferenceLock::lockZones($zoneIds);
-
+        return TaxExemption::query()->getConnection()->transaction(function () use ($id, $attributes): TaxExemption {
             $exemption = TaxOwnerScope::lockWritable(TaxExemption::query(), [$id])->firstOrFail();
             $exemption->fill(Arr::only($attributes, [
                 'exemptable_id',

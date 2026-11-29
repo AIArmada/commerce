@@ -8,14 +8,13 @@ use AIArmada\Tax\Models\TaxExemption;
 use AIArmada\Tax\Queries\TaxOwnerScope;
 use AIArmada\Tax\States\TaxExemptionState\RejectedState;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 final readonly class RejectExemptionAction
 {
     public function execute(TaxExemption $exemption, string $reason): TaxExemption
     {
-        return DB::transaction(function () use ($exemption, $reason): TaxExemption {
+        return TaxExemption::query()->getConnection()->transaction(function () use ($exemption, $reason): TaxExemption {
             $locked = TaxOwnerScope::lockWritable(TaxExemption::query(), [$exemption->getKey()])->firstOrFail();
             $exemption->setRawAttributes($locked->getAttributes(), true)->unsetRelations();
 

@@ -6,7 +6,6 @@ namespace AIArmada\Tax\Actions;
 
 use AIArmada\Tax\Models\TaxZone;
 use AIArmada\Tax\Queries\TaxOwnerScope;
-use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 final readonly class DeleteTaxZonesAction
@@ -16,7 +15,7 @@ final readonly class DeleteTaxZonesAction
      */
     public function execute(array $ids): void
     {
-        DB::transaction(function () use ($ids): void {
+        TaxZone::query()->getConnection()->transaction(function () use ($ids): void {
             foreach (TaxOwnerScope::lockWritable(TaxZone::query(), $ids) as $record) {
                 if ($record->delete() !== true) {
                     throw new RuntimeException('Tax zone deletion was cancelled.');

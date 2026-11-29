@@ -12,6 +12,7 @@ use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Tax\Actions\ReassignDeletedTaxClassRatesAction;
 use AIArmada\Tax\Database\Factories\TaxClassFactory;
+use AIArmada\Tax\Persistence\TaxClassDeletion;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -46,7 +47,9 @@ class TaxClass extends Model implements Auditable
     use HasOwnerScopeConfig;
     use HasUuids;
 
-    public const array RESERVED_SLUGS = ['standard', 'reduced', 'zero', 'exempt'];
+    public const string DEFAULT_SLUG = 'standard';
+
+    public const array RESERVED_SLUGS = [self::DEFAULT_SLUG, 'reduced', 'zero', 'exempt'];
 
     protected static string $ownerScopeConfigKey = 'tax.features.owner';
 
@@ -118,6 +121,10 @@ class TaxClass extends Model implements Auditable
         });
 
         static::deleting(static function (TaxClass $class): void {
+            if (TaxClassDeletion::isPrepared($class)) {
+                return;
+            }
+
             app(ReassignDeletedTaxClassRatesAction::class)->execute($class);
         });
     }
@@ -125,6 +132,13 @@ class TaxClass extends Model implements Auditable
     public static function isReservedSlug(string $slug): bool
     {
         return in_array(mb_strtolower(mb_trim($slug)), self::RESERVED_SLUGS, true);
+    }
+
+    public static function canonicalSlug(string $slug): string
+    {
+        $slug = mb_trim($slug);
+
+        return self::isReservedSlug($slug) ? mb_strtolower($slug) : $slug;
     }
 
     private static function assertSlugIsUnique(self $class): void

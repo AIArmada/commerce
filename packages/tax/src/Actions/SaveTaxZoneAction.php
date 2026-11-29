@@ -7,7 +7,6 @@ namespace AIArmada\Tax\Actions;
 use AIArmada\Tax\Models\TaxZone;
 use AIArmada\Tax\Queries\TaxOwnerScope;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 final readonly class SaveTaxZoneAction
@@ -17,7 +16,7 @@ final readonly class SaveTaxZoneAction
      */
     public function execute(array $attributes, int | string | null $id = null): TaxZone
     {
-        return DB::transaction(function () use ($attributes, $id): TaxZone {
+        return TaxZone::query()->getConnection()->transaction(function () use ($attributes, $id): TaxZone {
             TaxOwnerScope::resolve([]);
 
             $record = $id === null

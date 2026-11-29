@@ -9,14 +9,13 @@ use AIArmada\Tax\Queries\TaxOwnerScope;
 use AIArmada\Tax\States\TaxExemptionState\ApprovedState;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 final readonly class ApproveExemptionAction
 {
     public function execute(TaxExemption $exemption): TaxExemption
     {
-        return DB::transaction(function () use ($exemption): TaxExemption {
+        return TaxExemption::query()->getConnection()->transaction(function () use ($exemption): TaxExemption {
             $locked = TaxOwnerScope::lockWritable(TaxExemption::query(), [$exemption->getKey()])->firstOrFail();
             $exemption->setRawAttributes($locked->getAttributes(), true)->unsetRelations();
 

@@ -8,7 +8,6 @@ use AIArmada\Tax\Models\TaxExemption;
 use AIArmada\Tax\Queries\TaxOwnerScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -16,7 +15,7 @@ final readonly class RenewTaxExemptionAction
 {
     public function execute(int | string $id, string $expiresAt): void
     {
-        DB::transaction(function () use ($id, $expiresAt): void {
+        TaxExemption::query()->getConnection()->transaction(function () use ($id, $expiresAt): void {
             $exemption = TaxOwnerScope::lockWritable(TaxExemption::query(), [$id])->firstOrFail();
             if (! $exemption->isApproved()) {
                 throw new AuthorizationException('Only approved tax exemptions can be renewed.');

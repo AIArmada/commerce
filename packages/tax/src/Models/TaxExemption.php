@@ -16,6 +16,7 @@ use AIArmada\Tax\Actions\Exemption\MarkExemptionUnderReviewAction;
 use AIArmada\Tax\Actions\Exemption\RejectExemptionAction;
 use AIArmada\Tax\Actions\Exemption\RevokeExemptionAction;
 use AIArmada\Tax\Database\Factories\TaxExemptionFactory;
+use AIArmada\Tax\Persistence\TaxModel;
 use AIArmada\Tax\Queries\TaxReferenceLock;
 use AIArmada\Tax\States\TaxExemptionState\ApprovedState;
 use AIArmada\Tax\States\TaxExemptionState\PendingState;
@@ -57,7 +58,7 @@ use Spatie\ModelStates\HasStates;
  * @property-read TaxZone|null $taxZone
  * @property-read Model|null $exemptable
  */
-class TaxExemption extends Model implements Auditable
+class TaxExemption extends TaxModel implements Auditable
 {
     use HasCommerceAudit;
 
@@ -110,13 +111,6 @@ class TaxExemption extends Model implements Auditable
             if ($exemption->starts_at !== null && $exemption->expires_at !== null && $exemption->expires_at->lessThanOrEqualTo($exemption->starts_at)) {
                 throw ValidationException::withMessages([
                     'expires_at' => 'The exemption expiry must be after its start date.',
-                ]);
-            }
-
-            if ($exemption->isDirty('tax_zone_id') || ! $exemption->exists) {
-                TaxReferenceLock::lockZones([
-                    $exemption->getOriginal('tax_zone_id'),
-                    $exemption->tax_zone_id,
                 ]);
             }
 
@@ -188,6 +182,30 @@ class TaxExemption extends Model implements Auditable
                 }
             }
         });
+    }
+
+    protected function locksPersistedRowOnSave(): bool
+    {
+        return false;
+    }
+
+    protected function lockTaxReferences(): void
+    {
+        if ($this->exists && ! $this->isDirty('tax_zone_id')) {
+            return;
+        }
+
+        $zoneId = $this->getAttribute('tax_zone_id');
+
+        if ($zoneId === null || $zoneId === '') {
+            return;
+        }
+
+        if (! is_string($zoneId) && ! is_int($zoneId)) {
+            throw new AuthorizationException('Tax zone is not accessible in the current owner scope.');
+        }
+
+        TaxReferenceLock::lockZones([(string) $zoneId], $this->getConnectionName());
     }
 
     /**

@@ -15,12 +15,17 @@ final readonly class CascadeTaxZoneDeletionAction
 {
     public function execute(TaxZone $zone): void
     {
-        $locked = TaxZone::query()
+        $query = $zone->newQuery()
             ->withoutOwnerScope()
-            ->whereKey($zone->getKey())
-            ->select('id')
-            ->lockForUpdate()
-            ->first();
+            ->whereKey($zone->getKey());
+
+        if ($zone->owner_type === null && $zone->owner_id === null) {
+            $query->whereNull('owner_type')->whereNull('owner_id');
+        } else {
+            $query->where('owner_type', $zone->owner_type)->where('owner_id', $zone->owner_id);
+        }
+
+        $locked = $query->lockForUpdate()->first();
 
         if ($locked === null) {
             throw new AuthorizationException('Tax zone is not accessible in the current owner scope.');

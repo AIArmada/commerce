@@ -6,7 +6,6 @@ namespace AIArmada\Tax\Actions\Exemption;
 
 use AIArmada\Tax\Models\TaxExemption;
 use AIArmada\Tax\Queries\TaxOwnerScope;
-use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 final readonly class DeleteTaxExemptionsAction
@@ -16,7 +15,7 @@ final readonly class DeleteTaxExemptionsAction
      */
     public function execute(array $ids): void
     {
-        DB::transaction(function () use ($ids): void {
+        TaxExemption::query()->getConnection()->transaction(function () use ($ids): void {
             foreach (TaxOwnerScope::lockWritable(TaxExemption::query(), $ids) as $exemption) {
                 if ($exemption->delete() !== true) {
                     throw new RuntimeException('Tax exemption deletion was cancelled.');

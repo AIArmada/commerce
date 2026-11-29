@@ -149,7 +149,18 @@ Schema::create('tax_rates', function (Blueprint $table) {
 | `is_active` | bool | Rate is active |
 
 > **info**
-> `tax_class` accepts the reserved built-in slugs `standard`, `reduced`, `zero`, and `exempt` without a `tax_classes` row. Any other slug must reference an existing `TaxClass` row in the rate's owner scope; rate writes lock that class row so a concurrent class deletion either waits or fails instead of leaving a dangling slug. Deleting a class reassigns its rates to the retained default class (or `standard`).
+> `tax_class` accepts the reserved built-in slugs `standard`, `reduced`, `zero`, and `exempt` without a `tax_classes` row. Built-in slugs are canonicalised to lowercase on write; any other slug must reference at least one `TaxClass` row in the rate's owner scope.
+
+### Reference Write Protection
+
+`TaxRate` writes that create a rate or change `zone_id` or `tax_class` run in a transaction on the model connection. The referenced zone and class rows are locked (`FOR SHARE`) before the rate row is written, in a deterministic order, and the locks are held until the surrounding transaction commits or rolls back. A rate cannot be pointed at a missing or out-of-scope parent, and a concurrent class or zone deletion either waits for the write or the rate write fails.
+
+The same protection applies to direct model writes (`TaxRate::create()`, `$rate->save()`, `$rate->update()`) and to `SaveTaxRateAction`. Reparenting a rate locks only the destination zone and class; it never locks the class or zone being left, so a deletion of the old parent cannot invert the lock order.
+
+`TaxExemption` writes that create an exemption or change `tax_zone_id` use the same parent-first zone lock. Exemption lifecycle and bulk actions lock the exemption row before changing status.
+
+> **warning**
+> Query-builder writes such as `TaxRate::query()->update(...)` and `TaxRate::query()->insert(...)` bypass model events and reference locks. Use model writes or `SaveTaxRateAction` for changes to `zone_id` or `tax_class`.
 
 ### Rate Storage
 
@@ -271,6 +282,18 @@ TaxClass::factory()->create([
     'slug' => 'digital',
 ]);
 ```
+
+### Deleting Classes
+
+Both `$class->delete()` and `DeleteTaxClassesAction` are supported. Deletion runs in one transaction and locks every class in the affected owner scope (`FOR UPDATE`) once, ordered by `is_default` descending, then `position`, then `id`. Rates are reassigned before any class row is removed.
+
+- A bulk deletion never reassigns a rate to another class that is part of the same deletion.
+- Rates move to the first retained class in that order, or to the built-in `standard` slug when no class remains.
+- Deleting an owner class changes only that owner's rates.
+- Deleting a global class changes global rates to the retained global class. Owned rates that reference the global class move to the built-in `standard` slug, while owners that define their own class with the same slug keep their rates unchanged.
+- The built-in slugs always remain valid, so deleting a class row whose slug is reserved cannot leave a dangling reference.
+
+Deleting a global class requires explicit global owner context when owner mode is enabled. See [Multitenancy](07-multitenancy.md).
 
 ---
 
@@ -529,7 +552,7 @@ $this->app->singleton(
 
 ### Zone Deletion
 
-Use `DeleteTaxZonesAction` to delete zones in a transaction. `CascadeTaxZoneDeletionAction` removes eligible rates and refuses to delete a zone referenced by any exemption, including historical records. Deactivate such zones instead to preserve their audit history and exemption boundaries.
+Use `DeleteTaxZonesAction` to delete zones in a transaction. `CascadeTaxZoneDeletionAction` locks the zone row (`FOR UPDATE`) before checking exemptions and deleting dependent rates, and holds that lock until the transaction commits. It refuses to delete a zone referenced by any exemption, including historical records. Deactivate such zones instead to preserve their audit history and exemption boundaries.
 
 Exemption requests and updates reject nonexistent or inaccessible zones and expiry dates at or before the start date.
 

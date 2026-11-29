@@ -7,7 +7,9 @@ namespace AIArmada\Tax\Queries;
 use AIArmada\Tax\Models\TaxClass;
 use AIArmada\Tax\Models\TaxZone;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 
 final class TaxReferenceLock
@@ -15,54 +17,60 @@ final class TaxReferenceLock
     /**
      * @param  list<int|string|null>  $zoneIds
      */
-    public static function lockZones(array $zoneIds): void
+    public static function lockZones(array $zoneIds, ?string $connection = null): void
     {
         $ids = self::normalizeIds($zoneIds);
 
-        foreach ($ids as $id) {
-            $zone = TaxOwnerScope::apply(TaxZone::query(), [])
-                ->whereKey($id)
-                ->select('id')
-                ->sharedLock()
-                ->first();
+        if ($ids === []) {
+            return;
+        }
 
-            if ($zone === null) {
-                throw new AuthorizationException('Tax zone is not accessible in the current owner scope.');
-            }
+        $query = TaxOwnerScope::apply(self::queryFor(new TaxZone, $connection), []);
+        $keyName = $query->getModel()->getQualifiedKeyName();
+
+        $locked = $query
+            ->whereKey($ids)
+            ->orderBy($keyName)
+            ->sharedLock()
+            ->get([$keyName])
+            ->map(static fn (TaxZone $zone): string => (string) $zone->getKey())
+            ->all();
+
+        if (array_diff($ids, $locked) !== []) {
+            throw new AuthorizationException('Tax zone is not accessible in the current owner scope.');
         }
     }
 
     /**
      * @param  list<string|null>  $slugs
      */
-    public static function lockClasses(array $slugs): void
+    public static function lockClasses(array $slugs, ?string $connection = null): void
     {
-        $normalized = [];
+        $normalized = self::normalizeSlugs($slugs);
 
-        foreach ($slugs as $slug) {
-            if (! is_string($slug)) {
-                continue;
-            }
-
-            $slug = mb_trim($slug);
-
-            if ($slug === '' || TaxClass::isReservedSlug($slug)) {
-                continue;
-            }
-
-            $normalized[$slug] = $slug;
+        if ($normalized === []) {
+            return;
         }
 
-        ksort($normalized, SORT_STRING);
+        $query = TaxOwnerScope::apply(self::queryFor(new TaxClass, $connection), []);
+
+        $found = $query
+            ->whereIn('slug', $normalized)
+            ->orderByDesc('is_default')
+            ->orderBy('position')
+            ->orderBy('id')
+            ->sharedLock()
+            ->get(['id', 'slug'])
+            ->pluck('slug')
+            ->map(static fn (mixed $slug): string => (string) $slug)
+            ->all();
 
         foreach ($normalized as $slug) {
-            $class = TaxOwnerScope::apply(TaxClass::query(), [])
-                ->where('slug', $slug)
-                ->select('id')
-                ->sharedLock()
-                ->first();
+            if (TaxClass::isReservedSlug($slug)) {
+                continue;
+            }
 
-            if ($class === null) {
+            if (! in_array($slug, $found, true)) {
                 throw ValidationException::withMessages([
                     'tax_class' => 'The selected tax class does not exist in the current owner scope.',
                 ]);
@@ -73,31 +81,40 @@ final class TaxReferenceLock
     /**
      * @return Collection<int, TaxClass>
      */
-    public static function lockAllClassesForDeletion(?string $ownerType, ?string $ownerId): Collection
-    {
-        $base = TaxClass::query()->withoutOwnerScope();
+    public static function lockClassesForDeletion(
+        ?string $ownerType,
+        ?string $ownerId,
+        ?string $connection = null,
+    ): Collection {
+        $query = self::queryFor(new TaxClass, $connection)->withoutOwnerScope();
 
         if ($ownerType === null && $ownerId === null) {
-            $base->whereNull('owner_type')->whereNull('owner_id');
+            $query->whereNull('owner_type')->whereNull('owner_id');
         } else {
-            $base->where('owner_type', $ownerType)->where('owner_id', $ownerId);
+            $query->where('owner_type', $ownerType)->where('owner_id', $ownerId);
         }
 
-        $slugs = $base->orderBy('slug')->pluck('slug')->all();
-        $classes = new Collection;
+        return $query
+            ->orderByDesc('is_default')
+            ->orderBy('position')
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+    }
 
-        foreach ($slugs as $slug) {
-            $class = (clone $base)
-                ->where('slug', $slug)
-                ->lockForUpdate()
-                ->first();
-
-            if ($class instanceof TaxClass) {
-                $classes->push($class);
-            }
+    /**
+     * @template TModel of Model
+     *
+     * @param  TModel  $model
+     * @return Builder<TModel>
+     */
+    private static function queryFor(Model $model, ?string $connection): Builder
+    {
+        if ($connection !== null) {
+            $model->setConnection($connection);
         }
 
-        return $classes;
+        return $model->newQuery();
     }
 
     /**
@@ -114,7 +131,30 @@ final class TaxReferenceLock
             }
         }
 
-        ksort($normalized, SORT_STRING);
+        return array_values($normalized);
+    }
+
+    /**
+     * @param  list<string|null>  $slugs
+     * @return list<string>
+     */
+    private static function normalizeSlugs(array $slugs): array
+    {
+        $normalized = [];
+
+        foreach ($slugs as $slug) {
+            if (! is_string($slug)) {
+                continue;
+            }
+
+            $slug = mb_trim($slug);
+
+            if ($slug === '') {
+                continue;
+            }
+
+            $normalized[$slug] = $slug;
+        }
 
         return array_values($normalized);
     }
