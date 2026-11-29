@@ -233,6 +233,10 @@ describe('checkout compensation', function (): void {
 
             public bool $refundConfirmed = false;
 
+            public bool $refundThrows = false;
+
+            public bool $refundFails = false;
+
             public function getIdentifier(): string
             {
                 return 'test';
@@ -268,6 +272,14 @@ describe('checkout compensation', function (): void {
                 $this->refundCount++;
                 $this->refundAmount = $amount;
 
+                if ($this->refundThrows) {
+                    throw new RuntimeException('Connection lost during refund');
+                }
+
+                if ($this->refundFails) {
+                    return PaymentResult::failed('Provider did not confirm refund');
+                }
+
                 return new PaymentResult(
                     $this->refundPending ? PaymentStatus::Processing : PaymentStatus::Refunded,
                     paymentId: $paymentId,
@@ -290,7 +302,7 @@ describe('checkout compensation', function (): void {
             }
         };
         $resolver = mock(PaymentGatewayResolverInterface::class);
-        $resolver->shouldReceive('resolve')->times(4)->with('test')->andReturn($processor);
+        $resolver->shouldReceive('resolve')->times(8)->with('test')->andReturn($processor);
         $step = new ProcessPaymentStep($resolver);
 
         $completed = CheckoutSession::forceCreate([
@@ -352,6 +364,34 @@ describe('checkout compensation', function (): void {
 
         expect($manager->hasPendingCompensation($async))->toBeFalse()
             ->and($manager->hasConfirmedCompensation($async))->toBeTrue();
+
+        foreach (['refundThrows', 'refundFails'] as $failure) {
+            $processor->{$failure} = true;
+            $uncertain = CheckoutSession::forceCreate([
+                'cart_id' => 'checkout-compensation-' . $failure,
+                'selected_payment_gateway' => 'test',
+                'payment_id' => 'payment-' . $failure,
+                'grand_total' => 1500,
+                'payment_data' => [
+                    'payment_id' => 'payment-' . $failure,
+                    'status' => PaymentStatus::Completed->value,
+                    'amount' => 1500,
+                ],
+            ]);
+
+            $result = $step->compensate($uncertain);
+            expect($result->isObserved())->toBeTrue();
+            CheckoutSessionStore::recordCompensation($uncertain, 'process_payment', $result);
+
+            expect($manager->hasPendingCompensation($uncertain))->toBeTrue()
+                ->and($manager->claim($uncertain, 'test')->status)->toBe(PaymentClaimStatus::Observed);
+
+            $refundCount = $processor->refundCount;
+            expect($step->compensate($uncertain)->isCompensated())->toBeTrue()
+                ->and($processor->refundCount)->toBe($refundCount);
+
+            $processor->{$failure} = false;
+        }
 
         $async->forceFill(['payment_attempts' => 1])->save();
 

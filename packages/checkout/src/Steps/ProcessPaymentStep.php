@@ -333,7 +333,7 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
                     : $this->void($processor, $provider, $paymentId, $reason);
             }
 
-            if ($result->status === PaymentStatus::Failed) {
+            if ($result->status === PaymentStatus::Failed && $paymentStatus === PaymentStatus::Failed) {
                 return $this->failed(
                     $result->message ?? 'Payment compensation failed',
                     $result->errors,
@@ -364,8 +364,19 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
                 ],
             );
         } catch (Throwable $e) {
-            return $this->failed('Payment compensation failed', [
-                'payment' => $e->getMessage(),
+            if ($paymentStatus === PaymentStatus::Failed) {
+                return $this->failed('Payment compensation failed', [
+                    'payment' => $e->getMessage(),
+                ]);
+            }
+
+            // A transport error does not establish whether the provider accepted
+            // the refund or void. Block a replacement charge until reconciled.
+            return $this->observed('Payment compensation requires reconciliation', [
+                'operation' => $operation,
+                'payment_id' => $paymentId,
+                'payment_status' => $paymentStatus->value,
+                'provider' => $provider,
             ]);
         }
     }
