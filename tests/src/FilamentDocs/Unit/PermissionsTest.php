@@ -15,8 +15,10 @@ use AIArmada\FilamentDocs\Pages\PendingApprovalsPage;
 use AIArmada\FilamentDocs\Resources\DocEmailTemplateResource;
 use AIArmada\FilamentDocs\Resources\DocResource;
 use AIArmada\FilamentDocs\Resources\DocResource\RelationManagers\ApprovalsRelationManager;
+use AIArmada\FilamentDocs\Resources\DocResource\RelationManagers\VersionsRelationManager;
 use AIArmada\FilamentDocs\Resources\DocSequenceResource;
 use AIArmada\FilamentDocs\Resources\DocTemplateResource;
+use Filament\Tables\Table;
 
 uses(TestCase::class);
 
@@ -196,4 +198,14 @@ it('requires document update permission for custom payment and email actions', f
 
     expect(RecordPaymentAction::make()->isAuthorized())->toBeTrue()
         ->and(SendEmailAction::make()->isAuthorized())->toBeTrue();
+});
+
+it('requires document update permission to restore a document version', function (): void {
+    $manager = new VersionsRelationManager;
+    $manager->ownerRecord = Doc::factory()->make();
+    $this->actingAs(filamentDocs_userWithAbilities(['document.viewAny', 'document.view']));
+    expect($manager->table(Table::make($manager))->getAction('restore')->isAuthorized())->toBeFalse();
+
+    $this->actingAs(filamentDocs_userWithAbilities(['document.update']));
+    expect($manager->table(Table::make($manager))->getAction('restore')->isAuthorized())->toBeTrue();
 });

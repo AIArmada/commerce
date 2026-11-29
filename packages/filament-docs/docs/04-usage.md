@@ -79,7 +79,7 @@ The Filament actions keep form presentation and notifications in the adapter. Pa
 - `StatusHistoriesRelationManager`
 - `PaymentsRelationManager` (creates route through `RecordDocPayment`, so balance caps, locks, and status transitions apply; recorded amounts are immutable and payments cannot be deleted from the UI)
 - `EmailsRelationManager`
-- `VersionsRelationManager`
+- `VersionsRelationManager` (restoring a version requires `document.update`)
 - `ApprovalsRelationManager` (requesting and removing pending approvals requires `document.update`; unassigned decisions require `document_approval.approve`; settled approvals cannot be removed)
 
 ## Authorization

@@ -47,8 +47,7 @@ final class HandleChipPaymentSuccess
             return;
         }
 
-        // Don't process if already paid
-        if ($order->isPaid() || $order->payments()->where('transaction_id', $event->getPurchaseId())->exists()) {
+        if ($order->isPaid()) {
             $this->ensureShipmentCreated($order);
 
             Log::info('Order already marked as paid', [
@@ -56,6 +55,10 @@ final class HandleChipPaymentSuccess
                 'order_number' => $order->order_number,
             ]);
 
+            return;
+        }
+
+        if ($order->payments()->where('transaction_id', $event->getPurchaseId())->exists()) {
             return;
         }
 

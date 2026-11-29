@@ -3,13 +3,16 @@
 declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Chip\Events\PurchasePaid;
 use AIArmada\Chip\Facades\Chip;
 use AIArmada\Chip\Features\Collect\Models\Payment as ChipPayment;
 use AIArmada\Chip\Features\Collect\Models\Purchase as ChipPurchase;
 use AIArmada\Chip\Testing\WebhookSimulator;
 use AIArmada\Jnt\Features\Orders\Models\JntOrder;
 use AIArmada\Orders\Contracts\OrderAdministration;
+use AIArmada\Orders\Contracts\OrderPaymentConfirmation;
 use AIArmada\Orders\Models\Order;
+use App\Listeners\HandleChipPaymentSuccess;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 
@@ -153,5 +156,46 @@ test('payment success replays a real CHIP purchase into local storage before ren
         expect(ChipPurchase::query()->find('live-purchase-123'))->not()->toBeNull();
         expect(ChipPayment::query()->where('purchase_id', 'live-purchase-123')->exists())->toBeTrue();
         expect(JntOrder::query()->where('order_id', $order->order_number)->exists())->toBeTrue();
+    });
+});
+
+test('replayed partial CHIP payment does not create a shipment', function (): void {
+    $owner = \App\Models\User::factory()->create();
+
+    OwnerContext::withOwner($owner, function (): void {
+        $order = Order::create([
+            'order_number' => 'ORD-DEMO-PARTIAL-CHIP',
+            'status' => 'pending_payment',
+            'subtotal' => 1000,
+            'grand_total' => 1000,
+            'currency' => 'MYR',
+        ]);
+
+        app(OrderAdministration::class)->addAddress((string) $order->getKey(), [
+            'first_name' => 'Demo',
+            'last_name' => 'Buyer',
+            'line1' => '1 Jalan Demo',
+            'city' => 'Kuala Lumpur',
+            'postcode' => '50000',
+            'country' => 'MY',
+        ], 'shipping');
+
+        app(OrderPaymentConfirmation::class)->confirm(
+            orderId: (string) $order->getKey(),
+            transactionId: 'partial-purchase',
+            gateway: 'chip',
+            amount: 500,
+        );
+
+        $purchase = WebhookSimulator::paid()
+            ->purchaseId('partial-purchase')
+            ->reference($order->order_number)
+            ->amount(500)
+            ->toPurchase();
+
+        app(HandleChipPaymentSuccess::class)->handle(new PurchasePaid($purchase, []));
+
+        expect($order->fresh()->isPaid())->toBeFalse()
+            ->and(JntOrder::query()->where('order_id', $order->order_number)->exists())->toBeFalse();
     });
 });

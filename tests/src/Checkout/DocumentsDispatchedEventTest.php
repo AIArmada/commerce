@@ -117,6 +117,31 @@ describe('DocumentsDispatched event', function (): void {
         });
     });
 
+    it('discards document dispatch events when checkout rolls back', function (): void {
+        Event::fake([DocumentsDispatched::class]);
+        Bus::fake();
+
+        config()->set('checkout.documents.generate_invoice', true);
+
+        $session = CheckoutSession::forceCreate([
+            'cart_id' => 'cart-docs-rollback',
+            'order_id' => 'order-docs-rollback',
+        ]);
+
+        $connection = $session->getConnection();
+        $connection->beginTransaction();
+
+        try {
+            app(DispatchDocumentGenerationStep::class)->handle($session);
+
+            Event::assertNotDispatched(DocumentsDispatched::class);
+        } finally {
+            $connection->rollBack();
+        }
+
+        Event::assertNotDispatched(DocumentsDispatched::class);
+    });
+
     it('does not use a globally visible checkout session from a tenant job', function (): void {
         config()->set('checkout.owner.enabled', true);
         config()->set('checkout.owner.include_global', true);

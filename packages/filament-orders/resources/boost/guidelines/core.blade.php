@@ -7,9 +7,9 @@
 - Keep dashboard cache queries in `Persistence/`; use the actual `RefundStatus` enum for refunds.
 
 ```php
-use AIArmada\Orders\Actions\AssignOrderInvoiceNumber;
+use AIArmada\Orders\Contracts\OrderInvoiceNumber;
 
-$number = app(AssignOrderInvoiceNumber::class)->execute($order);
+$number = app(OrderInvoiceNumber::class)->assign((string) $order->getKey());
 ```
 @endverbatim
 @endif
