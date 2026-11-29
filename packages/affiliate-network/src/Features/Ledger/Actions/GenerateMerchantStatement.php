@@ -35,6 +35,7 @@ final class GenerateMerchantStatement
                     ->where('commission_currency', $currency)
                     ->where('status', LegStatus::Posted)
                     ->whereNull('statement_id')
+                    ->where(static fn ($query) => $query->whereNull('parent_leg_id')->orWhereNotNull('adjustment_sequence'))
                     ->whereBetween('occurred_at', [$periodStart, $periodEnd])
                     ->orderBy('occurred_at')
                     ->lockForUpdate()
