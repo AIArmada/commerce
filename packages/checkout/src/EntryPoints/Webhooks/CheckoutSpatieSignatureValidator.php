@@ -18,6 +18,11 @@ final class CheckoutSpatieSignatureValidator implements SignatureValidator
 {
     public function isValid(Request $request, WebhookConfig $config): bool
     {
+        // The gateway signs the body, not URL query parameters. Spatie stores request input.
+        if ($request->query->count() !== 0) {
+            return false;
+        }
+
         $gateway = $this->resolveGateway($request, $config);
 
         if ($gateway === null || ! $this->hasKnownPayloadShape($request, $gateway)) {
@@ -76,7 +81,7 @@ final class CheckoutSpatieSignatureValidator implements SignatureValidator
         $payload = $request->json()->all();
 
         if (! is_array($payload) || $payload === []) {
-            $payload = $request->all();
+            $payload = $request->request->all();
         }
 
         if ($gateway === 'chip') {

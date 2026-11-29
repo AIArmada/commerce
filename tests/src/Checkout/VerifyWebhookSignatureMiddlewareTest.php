@@ -93,3 +93,39 @@ it('fails closed when the checkout-owned Stripe secret is missing', function ():
     expect($config)->not->toBeNull()
         ->and($validator->isValid($request, $config))->toBeFalse();
 });
+
+it('rejects unsigned query parameters on a correctly signed Stripe webhook', function (): void {
+    config()->set('checkout.webhooks.verify_signature', true);
+    config()->set('checkout.webhooks.stripe.secret', 'checkout-test-signing-secret');
+
+    $payload = json_encode([
+        'id' => 'evt_checkout_signed',
+        'type' => 'checkout.session.completed',
+        'data' => ['object' => ['payment_status' => 'unpaid']],
+    ], JSON_THROW_ON_ERROR);
+    $timestamp = time();
+    $signature = hash_hmac('sha256', $timestamp . '.' . $payload, 'checkout-test-signing-secret');
+    $headers = [
+        'CONTENT_TYPE' => 'application/json',
+        'HTTP_STRIPE_SIGNATURE' => "t={$timestamp},v1={$signature}",
+    ];
+
+    $validator = app(CheckoutSpatieSignatureValidator::class);
+    $config = app(WebhookConfigRepository::class)->getConfig('checkout.webhook.stripe');
+
+    $signed = Request::create('/webhooks/stripe', 'POST', [], [], [], $headers, $payload);
+    $injected = Request::create('/webhooks/stripe?status=paid', 'POST', [], [], [], $headers, $payload);
+
+    expect($validator->isValid($signed, $config))->toBeTrue()
+        ->and($validator->isValid($injected, $config))->toBeFalse();
+});
+
+it('rejects query-only webhook references even when signature verification is disabled', function (): void {
+    config()->set('checkout.webhooks.verify_signature', false);
+
+    $validator = app(CheckoutSpatieSignatureValidator::class);
+    $config = app(WebhookConfigRepository::class)->getConfig('checkout.webhook.chip');
+    $request = Request::create('/webhooks/chip?reference=chk_' . Str::uuid() . '&status=paid', 'POST');
+
+    expect($validator->isValid($request, $config))->toBeFalse();
+});
