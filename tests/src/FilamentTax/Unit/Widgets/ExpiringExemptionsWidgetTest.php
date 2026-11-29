@@ -11,6 +11,8 @@ use AIArmada\Tax\Models\TaxClass;
 use AIArmada\Tax\Models\TaxExemption;
 
 it('queries only exemptions expiring within 30 days', function (): void {
+    config()->set('tax.features.exemptions.entities.' . TaxClass::class, ['label' => 'Tax class']);
+
     TaxExemption::query()->delete();
     TaxClass::query()->delete();
 
@@ -43,6 +45,18 @@ it('queries only exemptions expiring within 30 days', function (): void {
         'status' => 'pending',
         'expires_at' => now()->addDays(10),
     ]);
+
+    foreach (['rejected', 'revoked', 'expired'] as $status) {
+        TaxExemption::create([
+            'exemptable_type' => TaxClass::class,
+            'exemptable_id' => $class->id,
+            'reason' => 'Not renewable',
+            'status' => $status,
+            'expires_at' => now()->addDays(10),
+        ]);
+    }
+
+    TaxExemption::factory()->approved()->create(['expires_at' => now()->addDays(10)]);
 
     $widget = app(ExpiringExemptionsWidget::class);
 

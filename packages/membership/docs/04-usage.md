@@ -95,6 +95,14 @@ AddMemberAction::run($team, $founder, MemberRole::Owner);
 
 `MemberRole` cases: `Owner`, `Admin`, `Editor`, `Viewer`.
 
+Membership mutations acquire an authoritative subject row lock. An owning
+workflow may use `LockedMembershipSubject::run()` and pass its active lock to
+membership actions to share that lock without nested transactions. The lock
+cannot be constructed by callers or reused after the owning operation returns.
+Hooks are delivered on the subject's write connection after the outermost
+transaction commits and are discarded on rollback. The subject and membership
+records must use the same database connection.
+
 Adding an existing member with the same role is an idempotent no-op. A
 different role is an authorized role change: the subject's
 `MembershipMutationGuard::assertMemberRoleCanChange()` runs and the

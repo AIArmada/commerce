@@ -10,12 +10,12 @@ use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Persistence\MembershipUniqueViolation;
 use AIArmada\Membership\Queries\MembershipIdentityMapper;
 use AIArmada\Membership\Queries\MembershipMembersQuery;
+use AIArmada\Membership\Support\LockedMembershipSubject;
 use AIArmada\Membership\Support\MembershipSubjectGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
@@ -32,34 +32,24 @@ final class AddMemberAction
     ) {}
 
     /**
-     * Pivot id-column presence by connection and table. Pivot schemas are
-     * deploy-time constants, so this never varies within a worker lifecycle.
-     *
      * @var array<string, bool>
      */
     private static array $pivotIdColumnCache = [];
 
-    public function handle(Model $subject, Model $user, MemberRole $role, bool $lockSubject = true, bool $requireNew = false): void
+    public function handle(Model | LockedMembershipSubject $subject, Model $user, MemberRole $role, bool $requireNew = false): void
     {
-        $this->subjectGuard->validate($subject);
-
-        $change = ['kind' => 'none', 'from' => null];
-
-        DB::transaction(function () use ($subject, $user, $role, $lockSubject, $requireNew, &$change): void {
-            $lockedSubject = $lockSubject
-                ? $subject->newQuery()->whereKey($subject->getKey())->lockForUpdate()->firstOrFail()
-                : $subject;
-
-            $existingMember = $this->members->find($lockedSubject, $user);
+        LockedMembershipSubject::run($subject, function (LockedMembershipSubject $locked) use ($user, $role, $requireNew): void {
+            $subject = $locked->subject();
+            $this->subjectGuard->validate($subject);
+            $existingMember = $this->members->find($subject, $user);
 
             if ($existingMember === null) {
-                if ($lockedSubject instanceof MembershipMutationGuard) {
-                    $lockedSubject->assertMemberCanBeAdded(MembershipIdentityMapper::fromModel($user), $role->value, null);
+                if ($subject instanceof MembershipMutationGuard) {
+                    $subject->assertMemberCanBeAdded(MembershipIdentityMapper::fromModel($user), $role->value, null);
                 }
 
-                $this->persist($lockedSubject, $user, $role, null);
-
-                $change = ['kind' => 'added', 'from' => null];
+                $this->persist($subject, $user, $role, null);
+                $this->notifyAdded($subject, $user, $role);
 
                 return;
             }
@@ -74,36 +64,30 @@ final class AddMemberAction
                 return;
             }
 
-            if (! $lockedSubject instanceof MembershipMutationGuard) {
+            if (! $subject instanceof MembershipMutationGuard) {
                 throw new InvalidArgumentException('Existing members keep their current role; use an authorized role-change path.');
             }
 
-            $lockedSubject->assertMemberRoleCanChange(
+            $subject->assertMemberRoleCanChange(
                 MembershipIdentityMapper::fromModel($existingMember),
                 $role->value,
                 $existingRole?->value,
             );
 
-            $this->persist($lockedSubject, $user, $role, $existingMember);
+            $this->persist($subject, $user, $role, $existingMember);
 
-            $change = ['kind' => 'changed', 'from' => $existingRole?->value];
+            if ($existingRole !== null) {
+                $this->notifyRoleChanged($subject, $user, $existingRole->value, $role);
+            }
         });
-
-        if ($change['kind'] === 'added') {
-            $this->notifyAdded($subject, $user, $role);
-        } elseif ($change['kind'] === 'changed' && is_string($change['from'])) {
-            $this->notifyRoleChanged($subject, $user, $change['from'], $role);
-        }
     }
 
-    public function changeExistingRole(Model $subject, Model $user, MemberRole $role, bool $protectOwner = false): void
+    public function changeExistingRole(Model | LockedMembershipSubject $subject, Model $user, MemberRole $role, bool $protectOwner = false): void
     {
-        $this->subjectGuard->validate($subject);
-
-        $oldRole = DB::transaction(function () use ($subject, $user, $role, $protectOwner): ?MemberRole {
-            $lockedSubject = $subject->newQuery()->whereKey($subject->getKey())->lockForUpdate()->firstOrFail();
-
-            $member = $this->members->find($lockedSubject, $user);
+        LockedMembershipSubject::run($subject, function (LockedMembershipSubject $locked) use ($user, $role, $protectOwner): void {
+            $subject = $locked->subject();
+            $this->subjectGuard->validate($subject);
+            $member = $this->members->find($subject, $user);
 
             if ($member === null) {
                 if ($protectOwner) {
@@ -119,28 +103,20 @@ final class AddMemberAction
                 throw new AuthorizationException('Protected membership role.');
             }
 
-            if ($lockedSubject instanceof MembershipMutationGuard) {
-                $lockedSubject->assertMemberRoleCanChange(MembershipIdentityMapper::fromModel($member), $role->value, $oldRole?->value);
+            if ($subject instanceof MembershipMutationGuard) {
+                $subject->assertMemberRoleCanChange(MembershipIdentityMapper::fromModel($member), $role->value, $oldRole?->value);
             }
 
-            $this->persist($lockedSubject, $user, $role, $member);
+            if ($oldRole === $role) {
+                return;
+            }
 
-            return $oldRole;
+            $this->persist($subject, $user, $role, $member);
+
+            if ($oldRole !== null) {
+                $this->notifyRoleChanged($subject, $user, $oldRole->value, $role);
+            }
         });
-
-        if ($oldRole !== null && $oldRole !== $role && app()->bound(MembershipHook::class)) {
-            $subjectIdentity = MembershipIdentityMapper::fromModel($subject);
-            $userIdentity = MembershipIdentityMapper::fromModel($user);
-
-            DB::afterCommit(static function () use ($subjectIdentity, $userIdentity, $oldRole, $role): void {
-                app(MembershipHook::class)->onMemberRoleChanged(
-                    $subjectIdentity,
-                    $userIdentity,
-                    $oldRole->value,
-                    $role->value,
-                );
-            });
-        }
     }
 
     public static function flushPivotIdColumnCache(): void
@@ -203,7 +179,7 @@ final class AddMemberAction
         $subjectIdentity = MembershipIdentityMapper::fromModel($subject);
         $userIdentity = MembershipIdentityMapper::fromModel($user);
 
-        DB::afterCommit(static function () use ($subjectIdentity, $userIdentity, $role): void {
+        $subject->getConnection()->afterCommit(static function () use ($subjectIdentity, $userIdentity, $role): void {
             app(MembershipHook::class)->onMemberAdded($subjectIdentity, $userIdentity, $role->value);
         });
     }
@@ -217,7 +193,7 @@ final class AddMemberAction
         $subjectIdentity = MembershipIdentityMapper::fromModel($subject);
         $userIdentity = MembershipIdentityMapper::fromModel($user);
 
-        DB::afterCommit(static function () use ($subjectIdentity, $userIdentity, $oldRole, $role): void {
+        $subject->getConnection()->afterCommit(static function () use ($subjectIdentity, $userIdentity, $oldRole, $role): void {
             app(MembershipHook::class)->onMemberRoleChanged($subjectIdentity, $userIdentity, $oldRole, $role->value);
         });
     }

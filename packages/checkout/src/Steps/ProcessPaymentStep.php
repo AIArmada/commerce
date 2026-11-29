@@ -23,9 +23,11 @@ use AIArmada\Checkout\Services\PaymentAttemptManager;
 use AIArmada\Checkout\States\AwaitingPayment;
 use AIArmada\Checkout\States\Completed;
 use AIArmada\Checkout\States\Processing;
+use AIArmada\Checkout\Support\CheckoutTaxSnapshot;
 use AIArmada\Checkout\Support\CompositeCartRevalidator;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Log;
+use InvalidArgumentException;
 use Throwable;
 
 final class ProcessPaymentStep extends AbstractCheckoutStep
@@ -61,6 +63,12 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
     {
         $errors = [];
 
+        try {
+            CheckoutTaxSnapshot::reconcile($session);
+        } catch (InvalidArgumentException $e) {
+            $errors['tax'] = $e->getMessage();
+        }
+
         if (CompositeCartRevalidator::supports($session)
             && $this->attemptManager()->outcomeClassification($session)->requiresNewAttemptBudget()) {
             $cartErrors = ($this->cartRevalidator ?? app(CompositeCartRevalidator::class))->validate($session);
@@ -90,6 +98,12 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
 
     public function handle(CheckoutSession $session): StepResult
     {
+        try {
+            CheckoutTaxSnapshot::reconcile($session);
+        } catch (InvalidArgumentException $e) {
+            return $this->failed('Checkout tax snapshot is invalid', ['tax' => $e->getMessage()]);
+        }
+
         // Handle free orders (e.g., 100% discount)
         if ($session->grand_total <= 0) {
             $paymentData = array_merge($session->payment_data ?? [], [

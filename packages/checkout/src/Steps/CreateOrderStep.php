@@ -8,6 +8,7 @@ use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Enums\PaymentStatus;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Support\CheckoutCartResolver;
+use AIArmada\Checkout\Support\CheckoutTaxSnapshot;
 use AIArmada\Checkout\Support\CompositeCartRevalidator;
 use AIArmada\Orders\Contracts\OrderFulfillment;
 use AIArmada\Orders\Contracts\OrderMetadataWriter;
@@ -78,6 +79,9 @@ final class CreateOrderStep extends AbstractCheckoutStep
                 return $this->failed('Previously created order not found');
             }
         } else {
+            $lines = CheckoutTaxSnapshot::lines($session, data_get($session->tax_data, 'lines', []) !== []);
+            $reconciled = CheckoutTaxSnapshot::reconcile($session, $lines);
+
             $customer = $session->customer ?? $session->billable;
             $shippingData = $session->shipping_data ?? [];
             $billingData = $session->billing_data ?? [];
@@ -85,7 +89,7 @@ final class CreateOrderStep extends AbstractCheckoutStep
             // A composite checkout is sold from its frozen snapshot. Re-reading
             // the live cart here could swap the reviewed composition or price
             // after payment has already been taken.
-            $liveCart = CompositeCartRevalidator::supports($session)
+            $liveCart = CompositeCartRevalidator::supports($session) || data_get($session->tax_data, 'lines', []) !== [] || (int) data_get($session->tax_data, 'shipping_additional_tax', 0) > 0
                 ? null
                 : app(CheckoutCartResolver::class)->resolveLiveCart($session);
 
@@ -105,9 +109,9 @@ final class CreateOrderStep extends AbstractCheckoutStep
                     sessionId: $session->id,
                 );
             } else {
-                $items = $this->buildOrderItems($session);
+                $items = $this->buildOrderItems($session, $lines, $reconciled);
                 $lineDiscounts = array_sum(array_column($items, 'discount_amount'));
-                $pricingDiscount = max(0, $lineDiscounts - $session->discount_total);
+                $pricingDiscount = max(0, $lineDiscounts - array_sum($reconciled['discounts']));
 
                 $orderData = [
                     'customer_id' => $customer?->getKey(),
@@ -195,100 +199,47 @@ final class CreateOrderStep extends AbstractCheckoutStep
     }
 
     /**
+     * @param  list<array{line_id: string, index: int, cart: array<string, mixed>, pricing: array<string, mixed>, base: int, discount: int}>  $lines
+     * @param  array{lines: array<string, array{discount: int, additional_tax: int, included_tax: int}>, discounts: array<string, int>, shipping_additional_tax: int}  $reconciled
      * @return array<array<string, mixed>>
      */
-    private function buildOrderItems(CheckoutSession $session): array
+    private function buildOrderItems(CheckoutSession $session, array $lines, array $reconciled): array
     {
-        $cartItems = array_values($session->cart_snapshot['items'] ?? []);
-        $pricingItems = array_values($session->pricing_data['items'] ?? []);
-        $pricingByItemId = $this->pricingItemsById($pricingItems);
+        $checkoutDiscountAllocations = $reconciled['discounts'];
+        $taxAllocations = $reconciled['lines'];
 
-        $lineBases = [];
-        $lines = [];
-
-        foreach ($cartItems as $index => $cartItem) {
-            $pricingItem = $pricingByItemId[(string) ($cartItem['id'] ?? '')] ?? [];
-            $line = CartLineSnapshot::fromArray($cartItem);
-            $quantity = max(1, (int) ($pricingItem['quantity'] ?? $line->quantity));
-            $baseUnitPrice = max(
-                (int) ($pricingItem['unit_price'] ?? $line->unitPrice),
-                (int) ($pricingItem['original_unit_price'] ?? 0),
-            );
-
-            $lines[$index] = $line;
-            $lineBases[$index] = $baseUnitPrice * $quantity;
-        }
-
-        $checkoutDiscountAllocations = $this->allocateAmount((int) $session->discount_total, $lineBases);
-
-        $taxBases = [];
-
-        foreach ($cartItems as $index => $cartItem) {
-            $pricingItem = $pricingByItemId[(string) ($cartItem['id'] ?? '')] ?? [];
-            $line = $lines[$index];
-            $quantity = max(1, (int) ($pricingItem['quantity'] ?? $line->quantity));
-            $finalUnitPrice = (int) ($pricingItem['unit_price'] ?? $line->unitPrice);
-            $baseUnitPrice = max($finalUnitPrice, (int) ($pricingItem['original_unit_price'] ?? $finalUnitPrice));
-            $pricingDiscount = max(0, ($baseUnitPrice - $finalUnitPrice) * $quantity);
-
-            $taxBases[$index] = $line->isTaxable
-                ? max(0, ($lineBases[$index] ?? 0) - $pricingDiscount - ($checkoutDiscountAllocations[$index] ?? 0))
-                : 0;
-        }
-
-        $taxAllocations = $this->allocateAmount((int) $session->tax_total, $taxBases);
-
-        return array_map(function (array $cartItem, int $index) use ($session, $pricingByItemId, $lines, $checkoutDiscountAllocations, $taxAllocations): array {
-            $pricingItem = $pricingByItemId[(string) ($cartItem['id'] ?? '')] ?? [];
-            $line = $lines[$index];
-            $quantity = max(1, (int) ($pricingItem['quantity'] ?? $line->quantity));
-            $finalUnitPrice = (int) ($pricingItem['unit_price'] ?? $line->unitPrice);
+        return array_map(function (array $line) use ($session, $checkoutDiscountAllocations, $taxAllocations): array {
+            $cartItem = $line['cart'];
+            $pricingItem = $line['pricing'];
+            $lineId = $line['line_id'];
+            $quantity = max(1, (int) ($pricingItem['quantity'] ?? $cartItem['quantity'] ?? 1));
+            $finalUnitPrice = (int) ($pricingItem['unit_price'] ?? $cartItem['price'] ?? 0);
             $baseUnitPrice = max($finalUnitPrice, (int) ($pricingItem['original_unit_price'] ?? $finalUnitPrice));
             $pricingDiscount = max(0, ($baseUnitPrice - $finalUnitPrice) * $quantity);
             $metadata = is_array($cartItem['metadata'] ?? null) ? $cartItem['metadata'] : [];
+            $snapshot = CartLineSnapshot::fromArray($cartItem);
+            $taxLine = $taxAllocations[$lineId] ?? null;
 
             return [
-                'purchasable_id' => $line->purchasableId,
-                'purchasable_type' => $line->purchasableType,
-                'name' => $cartItem['name'] ?? $line->name,
-                'sku' => $line->sku,
+                'purchasable_id' => $snapshot->purchasableId,
+                'purchasable_type' => $snapshot->purchasableType,
+                'name' => $cartItem['name'] ?? $snapshot->name,
+                'sku' => $snapshot->sku,
                 'quantity' => $quantity,
                 'unit_price' => $baseUnitPrice,
-                'discount_amount' => $pricingDiscount + ($checkoutDiscountAllocations[$index] ?? 0),
-                'tax_amount' => $taxAllocations[$index] ?? 0,
-                'currency' => $line->currency ?? $session->currency,
-                'options' => $line->attributes !== [] ? $line->attributes : ($cartItem['options'] ?? null),
-                'metadata' => $line->orderItemMetadata(array_merge(
+                'discount_amount' => $pricingDiscount + ($checkoutDiscountAllocations[$lineId] ?? 0),
+                'tax_amount' => $taxLine['additional_tax'] ?? 0,
+                'currency' => $snapshot->currency ?? $session->currency,
+                'options' => $snapshot->attributes !== [] ? $snapshot->attributes : ($cartItem['options'] ?? null),
+                'metadata' => $snapshot->orderItemMetadata(array_merge(
                     $metadata,
-                    ['pricing_breakdown' => $pricingItem['pricing_breakdown'] ?? []],
+                    [
+                        'pricing_breakdown' => $pricingItem['pricing_breakdown'] ?? [],
+                        'included_tax_minor' => $taxLine['included_tax'] ?? 0,
+                    ],
                 )),
             ];
-        }, $cartItems, array_keys($cartItems));
-    }
-
-    /**
-     * Join pricing rows to cart lines by item ID.
-     *
-     * @param  array<int, mixed>  $pricingItems
-     * @return array<string, array<string, mixed>>
-     */
-    private function pricingItemsById(array $pricingItems): array
-    {
-        $byId = [];
-
-        foreach ($pricingItems as $pricingItem) {
-            if (! is_array($pricingItem)) {
-                continue;
-            }
-
-            $itemId = $pricingItem['item_id'] ?? null;
-
-            if ((is_string($itemId) || is_int($itemId)) && (string) $itemId !== '') {
-                $byId[(string) $itemId] ??= $pricingItem;
-            }
-        }
-
-        return $byId;
+        }, $lines);
     }
 
     /**
@@ -380,40 +331,6 @@ final class CreateOrderStep extends AbstractCheckoutStep
         $resolved = mb_trim((string) $value);
 
         return $resolved !== '' ? $resolved : null;
-    }
-
-    /**
-     * @param  array<int, int>  $bases
-     * @return array<int, int>
-     */
-    private function allocateAmount(int $amount, array $bases): array
-    {
-        $allocations = array_fill(0, count($bases), 0);
-        $remainingAmount = max(0, $amount);
-        $positiveIndexes = array_values(array_filter(array_keys($bases), fn (int $index): bool => ($bases[$index] ?? 0) > 0));
-
-        if ($positiveIndexes === [] || $remainingAmount === 0) {
-            return $allocations;
-        }
-
-        $remainingBase = array_sum(array_intersect_key($bases, array_flip($positiveIndexes)));
-
-        foreach ($positiveIndexes as $position => $index) {
-            if ($position === array_key_last($positiveIndexes)) {
-                $allocations[$index] = $remainingAmount;
-
-                break;
-            }
-
-            $base = $bases[$index];
-            $allocated = (int) floor(($base / $remainingBase) * $remainingAmount);
-
-            $allocations[$index] = $allocated;
-            $remainingAmount -= $allocated;
-            $remainingBase -= $base;
-        }
-
-        return $allocations;
     }
 
     /**

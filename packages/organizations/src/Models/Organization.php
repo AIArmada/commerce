@@ -96,20 +96,13 @@ class Organization extends Model implements MembershipMutationGuard
 
     public function assertMemberCanBeAdded(MembershipIdentity $member, string $role, ?string $existingRole): void
     {
-        if ($this->exists) {
-            $this->newQuery()
-                ->whereKey($this->getKey())
-                ->lockForUpdate()
-                ->firstOrFail();
-        }
-
         if ($existingRole === MemberRole::Owner->value && $role !== MemberRole::Owner->value) {
             throw new AuthorizationException('Transfer organization ownership before changing the owner role.');
         }
 
         if ($role === MemberRole::Owner->value
             && $existingRole !== MemberRole::Owner->value
-            && $this->ownerMember()->lockForUpdate()->exists()) {
+            && $this->ownerMember()->exists()) {
             throw new AuthorizationException('Transfer organization ownership instead of assigning a second owner.');
         }
     }

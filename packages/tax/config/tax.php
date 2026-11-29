@@ -56,6 +56,10 @@ return [
 
         'exemptions' => [
             'enabled' => true,
+            'entities' => [
+                'AIArmada\\Customers\\Models\\Customer' => ['label' => 'Customer'],
+                'AIArmada\\Customers\\Features\\Segmentation\\Models\\CustomerGroup' => ['label' => 'Customer Group'],
+            ],
         ],
     ],
 ];

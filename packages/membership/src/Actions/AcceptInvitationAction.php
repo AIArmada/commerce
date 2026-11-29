@@ -10,10 +10,10 @@ use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Events\MembershipInvitationAccepted;
 use AIArmada\Membership\Models\MembershipInvitation;
 use AIArmada\Membership\Support\InvitationChannelManager;
+use AIArmada\Membership\Support\LockedMembershipSubject;
 use AIArmada\Membership\Support\MembershipSubjectGuard;
 use AIArmada\Membership\Support\MembershipUserModel;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
@@ -30,18 +30,22 @@ final class AcceptInvitationAction
     {
         MembershipUserModel::assertPersisted($user);
 
-        $acceptedInvitation = DB::transaction(function () use ($invitation, $token, $user): MembershipInvitation {
-            $guardedInvitation = $this->guard->findInvitationOrFail((string) $invitation->getKey());
+        $guardedInvitation = $this->guard->findInvitationOrFail((string) $invitation->getKey());
+        $subject = $guardedInvitation->subject;
 
-            $subject = $guardedInvitation->subject;
+        if (! $subject instanceof Model) {
+            throw new RuntimeException('Cannot accept an invitation whose subject no longer exists.');
+        }
 
-            if (! $subject instanceof Model) {
-                throw new RuntimeException('Cannot accept an invitation whose subject no longer exists.');
+        LockedMembershipSubject::run($subject, function (LockedMembershipSubject $locked) use ($guardedInvitation, $token, $user): void {
+            $lockedSubject = $locked->subject();
+            $this->guard->validate($lockedSubject);
+
+            if ($guardedInvitation->getConnection() !== $lockedSubject->getConnection()) {
+                throw new RuntimeException('Membership invitations and their subject must share a database connection.');
             }
 
-            $lockedSubject = $subject->newQuery()->whereKey($subject->getKey())->lockForUpdate()->firstOrFail();
-
-            $lockedInvitation = MembershipInvitation::query()
+            $lockedInvitation = $guardedInvitation->newQuery()
                 ->lockForUpdate()
                 ->whereKey($guardedInvitation->getKey())
                 ->firstOrFail();
@@ -73,20 +77,15 @@ final class AcceptInvitationAction
                 throw new RuntimeException('Invitation contains an invalid membership role.');
             }
 
-            $lockedInvitation->transitionTo(InvitationStatus::Accepted, $user)->save();
+            if (! $lockedInvitation->transitionTo(InvitationStatus::Accepted, $user)->save()) {
+                throw new RuntimeException('Membership invitation acceptance was cancelled.');
+            }
 
-            AddMemberAction::make()->handle(
-                $lockedSubject,
-                $user,
-                $role,
-                lockSubject: false,
-            );
+            AddMemberAction::make()->handle($locked, $user, $role);
 
-            return $lockedInvitation;
-        });
-
-        DB::afterCommit(static function () use ($acceptedInvitation): void {
-            MembershipInvitationAccepted::dispatch($acceptedInvitation);
+            $lockedSubject->getConnection()->afterCommit(static function () use ($lockedInvitation): void {
+                MembershipInvitationAccepted::dispatch($lockedInvitation);
+            });
         });
     }
 
