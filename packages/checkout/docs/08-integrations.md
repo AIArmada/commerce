@@ -51,7 +51,7 @@ When the inventory package isn't installed:
 
 - `InventoryAdapter::isInventoryPackageInstalled()` returns false and every call
   returns a `ReservationOutcome` with state `not_managed`
-- The `ReserveInventoryStep` is never registered (see `RegisterCheckoutOptionalSteps`)
+- The `ReserveInventoryStep` is never registered (see `CheckoutServiceProvider::registerOptionalSteps()`)
 - No reservations are created
 - `EnsureCheckoutOfferProduct` also skips inventory seeding unless inventory integration is enabled **and** the inventory tables are present
 
@@ -346,8 +346,8 @@ Optional integrations and payment processors are now registered through dedicate
 
 | Registrar | Responsibility |
 |-----------|---------------|
-| `RegisterBuiltInPaymentProcessors` | Registers cashier, cashier-chip, and chip payment processors |
-| `RegisterCheckoutOptionalSteps` | Registers inventory, tax, and discount steps based on package availability and config |
+| `CheckoutServiceProvider::registerBuiltInPaymentProcessors()` | Registers cashier, cashier-chip, and chip payment processors |
+| `CheckoutServiceProvider::registerOptionalSteps()` | Registers inventory, tax, and discount steps based on package availability and config |
 | `ChipIntegrationRegistrar` | Listens to CHIP purchase events and forwards them to the callback flow |
 
 ### Adding a new integration via StepContributor

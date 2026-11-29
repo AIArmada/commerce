@@ -50,3 +50,20 @@ it('compensates only the session that owns the discount commitment', function ()
         [$second->id, $second->id],
     ]);
 });
+
+it('does not evaluate disabled discount providers', function (): void {
+    config()->set('checkout.integrations.promotions.enabled', false);
+    config()->set('checkout.integrations.vouchers.enabled', true);
+
+    $disabled = Mockery::mock(DiscountProvider::class);
+    $disabled->shouldNotReceive('evaluate');
+    $disabled->shouldReceive('providerKey')->andReturn('promotions');
+    $enabled = Mockery::mock(DiscountProvider::class);
+    $enabled->shouldReceive('evaluate')->once()->andReturn([]);
+    $enabled->shouldReceive('providerKey')->andReturn('vouchers');
+
+    $session = CheckoutSession::forceCreate(['cart_id' => 'disabled-discount', 'subtotal' => 1000]);
+    $step = new ApplyDiscountsStep(promotionsAdapter: $disabled, vouchersAdapter: $enabled);
+
+    expect($step->handle($session)->isSuccessful())->toBeTrue();
+});

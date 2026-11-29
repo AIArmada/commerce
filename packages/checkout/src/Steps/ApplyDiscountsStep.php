@@ -24,15 +24,17 @@ final class ApplyDiscountsStep extends AbstractCheckoutStep
         private readonly ?CartManagerInterface $cartManager = null,
     ) {}
 
-    private function compositionService(): DiscountCompositionService
+    private function compositionService(bool $forCompensation = false): DiscountCompositionService
     {
         $providers = [];
 
-        if ($this->promotionsAdapter instanceof DiscountProvider) {
+        if ($this->promotionsAdapter instanceof DiscountProvider
+            && ($forCompensation || config('checkout.integrations.promotions.enabled', true))) {
             $providers[] = $this->promotionsAdapter;
         }
 
-        if ($this->vouchersAdapter instanceof DiscountProvider) {
+        if ($this->vouchersAdapter instanceof DiscountProvider
+            && ($forCompensation || config('checkout.integrations.vouchers.enabled', true))) {
             $providers[] = $this->vouchersAdapter;
         }
 
@@ -119,7 +121,7 @@ final class ApplyDiscountsStep extends AbstractCheckoutStep
         $commitments = $buffer->get($sessionId) ?? $this->persistedCommitments($session);
 
         if ($commitments !== []) {
-            $composition = $this->compositionService();
+            $composition = $this->compositionService(forCompensation: true);
             $composition->release($session, $commitments);
             $buffer->forget($sessionId);
         }

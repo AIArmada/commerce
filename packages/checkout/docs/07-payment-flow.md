@@ -42,7 +42,7 @@ if ($result->requiresRedirect()) {
 }
 ```
 
-The redirect URL includes the configured session query parameter (default `session`) plus a per-session `checkout_callback_token`. `ProcessPaymentStep` preserves that callback token across retries by merging new gateway payload data into the existing `payment_data` instead of overwriting it.
+The redirect URL includes the configured session query parameter (default `session`) plus a per-attempt `checkout_callback_token`. New attempts rotate the token; recovery of the same frozen attempt retains its token. Browser callbacks revalidate it under the session row lock before processing.
 
 ## Payment Attempt Claim and Fencing
 
@@ -403,7 +403,7 @@ When a user returns from a successful payment, the `PaymentCallbackController::s
 
 1. Resolves the checkout session using the configured session query parameter (or `checkout_session_id` as a fallback)
 2. Performs an intentional cross-tenant lookup because gateway redirects do not carry owner context
-3. Guards that lookup with `hash_equals()` against the per-session callback token stored in `payment_data.callback_token`
+3. Guards that lookup with `hash_equals()` against the per-attempt callback token stored in `payment_data.callback_token`
 4. Enforces `payment.callback_token_ttl`, rate-limits attempts per session, and rejects consumed tokens unless the session is already completed
 5. Wraps the callback in a database transaction and locks the session row with `lockForUpdate()` to avoid duplicate completion races
 6. Consumes the token after a successful callback and short-circuits completed-session replays without re-confirming payment

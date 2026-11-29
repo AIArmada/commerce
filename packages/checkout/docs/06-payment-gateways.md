@@ -311,7 +311,7 @@ public function boot(): void
 }
 ```
 
-Built-in processors (cashier, cashier-chip, chip) are registered by `RegisterBuiltInPaymentProcessors` during provider boot. To add a new built-in, extend that registrar instead of editing the provider.
+Built-in processors (cashier, cashier-chip, chip) are registered in `CheckoutServiceProvider`. Custom processors use the tagged registration seam.
 
 ## Webhook Handling
 
