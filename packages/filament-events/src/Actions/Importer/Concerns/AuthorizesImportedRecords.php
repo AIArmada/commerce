@@ -6,11 +6,10 @@ namespace AIArmada\FilamentEvents\Actions\Importer\Concerns;
 
 use Filament\Actions\Imports\Exceptions\RowImportFailedException;
 use Illuminate\Contracts\Auth\Authenticatable;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * Enforces registered Laravel policies for importer create and update rows.
+ * Enforces registered Laravel policies for create-only import rows.
  */
 trait AuthorizesImportedRecords
 {
@@ -18,54 +17,29 @@ trait AuthorizesImportedRecords
     {
         $modelClass = static::getModel();
 
+        $user = $this->resolveImportUser();
+
+        if ($user === null) {
+            throw new RowImportFailedException('You are not authorized to create this record.');
+        }
+
         if (Gate::getPolicyFor($modelClass) === null) {
             return;
         }
-
-        $user = $this->resolveImportUser();
 
         if (! Gate::forUser($user)->allows('create', $modelClass)) {
             throw new RowImportFailedException('You are not authorized to create this record.');
         }
     }
 
-    protected function authorizeRecordUpdate(): void
+    protected function resolveImportUser(): ?Authenticatable
     {
-        $record = $this->record;
-
-        if (! $record instanceof Model || ! $record->exists) {
-            throw new RowImportFailedException('Unable to resolve existing record for update authorization.');
+        if ($this->import->getAttribute('user_id') === null) {
+            return null;
         }
 
-        $persisted = $record->newQuery()->whereKey($record->getKey())->first() ?? $record;
+        $user = $this->import->user;
 
-        if (Gate::getPolicyFor($persisted) === null) {
-            return;
-        }
-
-        $user = $this->resolveImportUser();
-
-        if (! Gate::forUser($user)->allows('update', $persisted)) {
-            throw new RowImportFailedException('You are not authorized to update this record.');
-        }
-    }
-
-    private function resolveImportUser(): ?Authenticatable
-    {
-        if ($this->import->relationLoaded('user')) {
-            $loaded = $this->import->getRelation('user');
-
-            return $loaded instanceof Authenticatable ? $loaded : null;
-        }
-
-        if ($this->import->getAttribute('user_id') !== null) {
-            $resolved = $this->import->user;
-
-            return $resolved instanceof Authenticatable ? $resolved : null;
-        }
-
-        $current = auth()->user();
-
-        return $current instanceof Authenticatable ? $current : null;
+        return $user instanceof Authenticatable ? $user : null;
     }
 }

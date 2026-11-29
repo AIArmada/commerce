@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\FilamentEvents\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
-use AIArmada\Events\Features\Attendance\Models\EventAttendance;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\FilamentEvents\Actions\Exporter\EventAttendanceExporter;
+use AIArmada\FilamentEvents\Actions\Exporter\Jobs\OwnerAwarePrepareCsvExport;
+use AIArmada\FilamentEvents\Support\OwnerContextOptions;
 use BackedEnum;
 use Filament\Actions\ExportAction;
 use Filament\Actions\ViewAction;
@@ -43,10 +44,8 @@ final class EventAttendanceResource extends Resource
         return is_numeric($sort) ? (int) $sort : null;
     }
 
-    /* @phpstan-ignore return.type */
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<EventAttendance> $query */
         $query = parent::getEloquentQuery();
 
         return $query
@@ -79,7 +78,11 @@ final class EventAttendanceResource extends Resource
             ->headerActions([
                 ExportAction::make()
                     ->exporter(EventAttendanceExporter::class)
-                    ->label('Export Attendance'),
+                    ->label('Export Attendance')
+                    ->job(OwnerAwarePrepareCsvExport::class)
+                    ->options(fn (): array => OwnerContextOptions::forCurrentOwner())
+                    ->visible(fn (): bool => static::canViewAny())
+                    ->authorize(fn (): bool => static::canViewAny()),
             ])
             ->actions([
                 ViewAction::make(),

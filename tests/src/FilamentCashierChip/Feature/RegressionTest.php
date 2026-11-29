@@ -40,6 +40,7 @@ use Filament\Schemas\Components\Component;
 use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Schemas\Schema;
 use Filament\Support\Contracts\TranslatableContentDriver;
+use Filament\Support\RawJs;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
@@ -845,8 +846,8 @@ it('chart currency is allowlisted before JS interpolation', function (): void {
 
     $callback = $options['scales']['y']['ticks']['callback'];
 
-    expect($callback)->toContain("'MYR '");
-    expect($callback)->not->toContain('alert');
+    expect($callback)->toBeInstanceOf(RawJs::class);
+    expect($callback->toHtml())->toContain("'MYR '")->not->toContain('alert');
 });
 
 it('list invoices header exposes the reports action', function (): void {

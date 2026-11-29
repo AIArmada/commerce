@@ -50,8 +50,12 @@ use AIArmada\Growth\GrowthServiceProvider;
 use AIArmada\Jnt\JntServiceProvider;
 use AIArmada\Links\LinksServiceProvider;
 use AIArmada\Moderation\ModerationServiceProvider;
+use AIArmada\Orders\Drivers\SpatieOrderDocumentRenderer;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\Models\OrderItem;
+use AIArmada\Orders\Platform\FeatureCatalog as OrdersFeatureCatalog;
+use AIArmada\Orders\Platform\FeatureModule as OrdersFeatureModule;
+use AIArmada\Orders\Runtime\OrderDocumentRenderer;
 use AIArmada\Products\ProductsServiceProvider;
 use AIArmada\References\ReferencesServiceProvider;
 use AIArmada\Rewards\RewardsServiceProvider;
@@ -91,6 +95,7 @@ use Illuminate\Translation\TranslationServiceProvider;
 use Illuminate\Validation\ValidationServiceProvider;
 use Illuminate\View\ViewServiceProvider;
 use Livewire\LivewireServiceProvider;
+use LogicException;
 use Orchestra\Testbench\TestCase as Orchestra;
 use Spatie\LaravelData\Casts\DateTimeInterfaceCast;
 use Spatie\LaravelData\Casts\EnumCast;
@@ -132,6 +137,20 @@ abstract class TestCase extends Orchestra
         $this->setUpDatabase();
 
         $this->bindDefaultOwnerResolver();
+
+        // Most unit tests intentionally do not boot Orders event integrations.
+        // Register the same feature modules as the production provider so
+        // domain contracts are available without enabling those listeners.
+        $catalog = OrdersFeatureCatalog::load(__DIR__ . '/../../packages/orders', 'AIArmada\\Orders');
+        foreach (array_keys($catalog['features']) as $feature) {
+            $module = $this->app->make('AIArmada\\Orders\\Features\\' . $feature . '\\FeatureModule');
+            if (! $module instanceof OrdersFeatureModule) {
+                throw new LogicException('Invalid Orders feature module: ' . $feature);
+            }
+            $module->register($this->app);
+        }
+
+        $this->app->bind(OrderDocumentRenderer::class, SpatieOrderDocumentRenderer::class);
 
         // Enforce deterministic CHIP owner-scoping defaults for tests.
         // Some environments may have CHIP_OWNER_* env vars set, which would otherwise change behavior.
@@ -262,6 +281,7 @@ abstract class TestCase extends Orchestra
             'driver' => 'sqlite',
             'database' => ':memory:',
             'prefix' => '',
+            'foreign_key_constraints' => true,
         ]);
 
         // Configure Spatie Activitylog
@@ -1035,6 +1055,7 @@ abstract class TestCase extends Orchestra
         Schema::create('orders', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('order_number')->unique();
+            $table->string('invoice_number')->nullable()->unique();
             $table->string('intake_source')->nullable();
             $table->string('intake_id')->nullable();
             $table->unique(['owner_type', 'owner_id', 'intake_source', 'intake_id'], 'orders_intake_unique');
@@ -1071,7 +1092,7 @@ abstract class TestCase extends Orchestra
 
         Schema::create('order_items', function (Blueprint $table): void {
             $table->uuid('id')->primary();
-            $table->uuid('order_id');
+            $table->foreignUuid('order_id')->constrained('orders')->cascadeOnDelete();
             $table->nullableUuidMorphs('owner');
             $table->nullableUuidMorphs('purchasable');
             $table->string('name');
@@ -1094,7 +1115,7 @@ abstract class TestCase extends Orchestra
 
         Schema::create('order_payments', function (Blueprint $table): void {
             $table->uuid('id')->primary();
-            $table->uuid('order_id');
+            $table->foreignUuid('order_id')->constrained('orders')->restrictOnDelete();
             $table->nullableUuidMorphs('owner');
             $table->string('gateway', 50);
             $table->string('transaction_id')->nullable();
@@ -1111,7 +1132,7 @@ abstract class TestCase extends Orchestra
 
         Schema::create('order_refunds', function (Blueprint $table): void {
             $table->uuid('id')->primary();
-            $table->uuid('order_id');
+            $table->foreignUuid('order_id')->constrained('orders')->restrictOnDelete();
             $table->nullableUuidMorphs('owner');
             $table->uuid('payment_id')->nullable();
             $table->string('gateway', 50);
@@ -1131,7 +1152,7 @@ abstract class TestCase extends Orchestra
 
         Schema::create('order_notes', function (Blueprint $table): void {
             $table->uuid('id')->primary();
-            $table->uuid('order_id');
+            $table->foreignUuid('order_id')->constrained('orders')->cascadeOnDelete();
             $table->nullableUuidMorphs('owner');
             $table->foreignUuid('user_id')->nullable();
             $table->text('content');

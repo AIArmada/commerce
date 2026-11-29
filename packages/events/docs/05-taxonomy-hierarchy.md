@@ -45,3 +45,12 @@ app(SyncEventClassificationsAction::class)->handle($session, ['topic' => ['Fiqh'
 The same scope rules apply as for involvements and languages: event-level
 syncs carry a null occurrence and session, a nullable session occurrence is
 preserved as null, and only rows owned by that scope are replaced.
+
+## Deleting shared terms and taxonomies
+
+Taxonomies and terms are shared catalog vocabulary, so a term or taxonomy that
+is referenced by any event classification cannot be deleted. The delete
+listener checks classifications across every owner, locks the taxonomy and the
+whole term subtree for the duration of the delete, and throws a validation
+error instead of deleting another owner's classifications. Unreferenced
+taxonomies and terms delete normally, including their term policies.

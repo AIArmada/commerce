@@ -5,9 +5,9 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Docs\Contracts\DocumentPaymentRecorder;
+use AIArmada\Docs\Features\Payments\Models\DocPayment;
 use AIArmada\Docs\Models\Doc;
-use AIArmada\Docs\Models\DocPayment;
-use AIArmada\Docs\Services\DocPaymentRecorder;
 use AIArmada\Docs\States\Sent;
 use AIArmada\FilamentDocs\Actions\RecordPaymentAction;
 use Illuminate\Validation\ValidationException;
@@ -53,7 +53,7 @@ it('notifies instead of throwing when payment recording fails unexpectedly (M1)'
         'currency' => 'MYR',
     ]);
 
-    app()->bind(DocPaymentRecorder::class, fn (): never => throw new RuntimeException('gateway down'));
+    app()->bind(DocumentPaymentRecorder::class, fn (): never => throw new RuntimeException('gateway down'));
 
     filamentDocs_invokeRecordPayment($doc, [
         'amount_minor' => 10,
@@ -96,4 +96,30 @@ it('rejects cross-owner payment recording (M1/L2)', function (): void {
     });
 
     expect(DocPayment::query()->where('doc_id', $doc->id)->count())->toBe(0);
+});
+
+it('rejects fractional and overflowing payment amounts before recording', function (): void {
+    $doc = Doc::factory()->create([
+        'status' => Sent::class,
+        'total_minor' => 100,
+        'currency' => 'MYR',
+    ]);
+
+    foreach ([1.5, '1.5', '1e1', (string) PHP_INT_MAX . '0', true, null] as $amount) {
+        expect(fn () => filamentDocs_invokeRecordPayment($doc, [
+            'amount_minor' => $amount,
+            'payment_method' => 'cash',
+            'paid_at' => now(),
+        ]))->toThrow(ValidationException::class);
+    }
+
+    expect($doc->payments()->count())->toBe(0);
+
+    filamentDocs_invokeRecordPayment($doc, [
+        'amount_minor' => '25',
+        'payment_method' => 'cash',
+        'paid_at' => now(),
+    ]);
+
+    expect($doc->payments()->firstOrFail()->amount_minor)->toBe(25);
 });

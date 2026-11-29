@@ -159,6 +159,7 @@ registrations.
 ```php
 'features' => [
     'auto_issue_passes' => env('TICKETING_AUTO_ISSUE_PASSES', true),
+    'auto_revoke_passes_on_order_terminal' => env('TICKETING_AUTO_REVOKE_PASSES_ON_ORDER_TERMINAL', true),
 ],
 'owner' => [
     'enabled' => env('TICKETING_OWNER_ENABLED', true),
@@ -170,6 +171,7 @@ registrations.
 | Key | Description |
 |-----|-------------|
 | `auto_issue_passes` | Automatically issue passes when an order is paid (requires `aiarmada/orders`) |
+| `auto_revoke_passes_on_order_terminal` | Revoke order-linked passes after cancel, fraud, or full refund (requires `aiarmada/orders`) |
 | `owner.enabled` | Enforce the current `commerce-support` owner context on ticketing models |
 | `owner.include_global` | Whether owner-scoped reads include global rows; ticketing keeps this disabled |
 | `owner.auto_assign_on_create` | Assign the current owner to newly-created ticketing rows |
@@ -192,6 +194,7 @@ TICKETING_CURRENCY=MYR
 TICKETING_PASS_NO_PREFIX=PASS-
 TICKETING_BULK_TRANSFER_MAX=100
 TICKETING_AUTO_ISSUE_PASSES=true
+TICKETING_AUTO_REVOKE_PASSES_ON_ORDER_TERMINAL=true
 TICKETING_OWNER_ENABLED=true
 TICKETING_OWNER_AUTO_ASSIGN=true
 ```

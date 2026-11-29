@@ -25,10 +25,12 @@ final class CloneEventOccurrenceAction
      */
     public function handle(EventOccurrence $occurrence, array $options = []): EventOccurrence
     {
+        EventWriteGuard::findOrFail($occurrence->event_id);
         $targetEvent = $this->resolveEvent($occurrence, $options);
         $cloneSessions = $options['clone_sessions'] ?? true;
+        $relations = $this->relations($options);
 
-        return DB::transaction(function () use ($occurrence, $options, $targetEvent, $cloneSessions): EventOccurrence {
+        return DB::transaction(function () use ($occurrence, $options, $targetEvent, $cloneSessions, $relations): EventOccurrence {
             $title = blank($options['title'] ?? null)
                 ? $occurrence->title . ' (Copy)'
                 : (string) $options['title'];
@@ -39,7 +41,7 @@ final class CloneEventOccurrenceAction
                     ? Str::slug($title) . '-' . Str::random(6)
                     : (string) $options['slug'],
                 'starts_at' => $options['starts_at'] ?? CarbonImmutable::parse($occurrence->starts_at),
-                'ends_at' => $options['ends_at'] ?? CarbonImmutable::parse($occurrence->ends_at),
+                'ends_at' => array_key_exists('ends_at', $options) ? $options['ends_at'] : $occurrence->ends_at,
                 'timezone' => $options['timezone'] ?? $occurrence->timezone,
                 'status' => 'scheduled',
                 'visibility' => $options['visibility'] ?? $occurrence->visibility,
@@ -56,27 +58,20 @@ final class CloneEventOccurrenceAction
                 targetEventId: $targetEvent->getKey(),
                 sourceOccurrenceId: $occurrence->getKey(),
                 targetOccurrenceId: $clone->getKey(),
+                relations: $relations,
+                options: $options,
             );
 
             if ($cloneSessions) {
                 $occurrence->loadMissing('sessions');
 
                 foreach ($occurrence->sessions as $session) {
-                    $clonedSession = $this->cloneSession->handle($session, [
+                    $this->cloneSession->handle($session, [
+                        ...$options,
                         'event_id' => $targetEvent->getKey(),
                         'event_occurrence_id' => $clone->getKey(),
                         'status' => 'scheduled',
-                        'clone_children' => false,
                     ]);
-
-                    $this->cloneContents->handle(
-                        sourceEventId: $occurrence->event_id,
-                        targetEventId: $targetEvent->getKey(),
-                        sourceSessionId: $session->getKey(),
-                        targetSessionId: $clonedSession->getKey(),
-                        sourceOccurrenceId: $occurrence->getKey(),
-                        targetOccurrenceId: $clone->getKey(),
-                    );
                 }
             }
 
@@ -98,5 +93,30 @@ final class CloneEventOccurrenceAction
         }
 
         return $resolved;
+    }
+
+    /**
+     * @param  array<string, mixed>  $options
+     * @return array<int, string>|null
+     */
+    private function relations(array $options): ?array
+    {
+        $relations = $options['relations'] ?? null;
+
+        if ($relations === null) {
+            return null;
+        }
+
+        if (! is_array($relations)) {
+            throw new InvalidArgumentException('Clone relations must be a list of relation names.');
+        }
+
+        foreach ($relations as $relation) {
+            if (! is_string($relation)) {
+                throw new InvalidArgumentException('Clone relations must be a list of relation names.');
+            }
+        }
+
+        return array_values($relations);
     }
 }

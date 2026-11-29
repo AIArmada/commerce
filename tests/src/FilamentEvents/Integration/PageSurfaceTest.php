@@ -8,11 +8,14 @@ use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
+use AIArmada\Events\Platform\ModelResolver;
+use AIArmada\FilamentEvents\Pages\ApprovalQueue;
 use AIArmada\FilamentEvents\Pages\CheckInConsole;
 use AIArmada\FilamentEvents\Pages\EventPublicPreview;
 use AIArmada\FilamentEvents\Resources\EventResource\Pages\ViewEvent;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 afterEach(function (): void {
@@ -110,4 +113,37 @@ it('builds the special page header actions', function (): void {
 
         expect($method->invoke($page))->toBeArray()->not->toBeEmpty();
     }
+});
+
+final class DenyPageViewAnyPolicy
+{
+    public function viewAny(): bool
+    {
+        return false;
+    }
+}
+
+final class AllowPageViewAnyPolicy
+{
+    public function viewAny(): bool
+    {
+        return true;
+    }
+}
+
+it('authorizes special page access through configured class policies', function (): void {
+    $user = User::factory()->create();
+    $this->actingAs($user);
+
+    Gate::policy(ModelResolver::registrationClass(), DenyPageViewAnyPolicy::class);
+    Gate::policy(ModelResolver::submissionClass(), DenyPageViewAnyPolicy::class);
+
+    expect(CheckInConsole::canAccess())->toBeFalse()
+        ->and(ApprovalQueue::canAccess())->toBeFalse();
+
+    Gate::policy(ModelResolver::registrationClass(), AllowPageViewAnyPolicy::class);
+    Gate::policy(ModelResolver::submissionClass(), AllowPageViewAnyPolicy::class);
+
+    expect(CheckInConsole::canAccess())->toBeTrue()
+        ->and(ApprovalQueue::canAccess())->toBeTrue();
 });

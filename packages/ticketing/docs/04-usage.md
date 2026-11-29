@@ -302,7 +302,42 @@ Lifecycle Actions persist the transition and timestamps atomically. Repeated req
 
 ## Pass Delivery
 
-The package dispatches `PassIssued` and `PassTransferred` events. When `aiarmada/orders` is installed, passes are automatically issued when an order transitions to `paid`.
+The package dispatches `PassIssued` and `PassTransferred` events. When `aiarmada/orders` is installed, passes are automatically issued when an order transitions to `paid`. Issuance re-reads and locks the order before writing passes, so a cancel, full refund, or fraud transition that commits first wins and issues nothing.
+
+Orders and passes may use different connections when Orders are moved to a
+dedicated `ORDERS_DB_CONNECTION` and passes stay on the default connection.
+Issuance locks the order on the Orders connection, writes passes and holders in
+a transaction on the pass connection, and commits that child transaction while
+the order row lock is still held. Pass events and notifications are deferred
+until the order lock releases. A split issuance that starts inside an outer
+transaction on either connection fails closed. Passes and pass holders must
+share one connection.
+
+### Order terminal pass revocation
+
+When `aiarmada/orders` is installed and
+`ticketing.features.auto_revoke_passes_on_order_terminal` is enabled (default),
+these order events revoke passes created for that order:
+
+- `OrderCanceled` revokes passes for a canceled order.
+- `OrderFlaggedAsFraud` revokes passes for a fraudulent order.
+- `OrderRefunded` revokes passes only after the live order reaches `Refunded`
+  (a full refund); partial refunds leave passes untouched.
+
+Revocation is owner-scoped and matches passes by `metadata.order_id`. It runs
+through `RevokePassesForOrderAction` and `RevokePassAction`, so it is idempotent,
+releases seat allocations, records `revoked_at`, and emits `PassRevoked` after
+commit. Eligible states are `issued`, `activated`, `used`, and `cancelled`;
+`pending`, `expired`, `voided`, and already `revoked` passes are skipped. Used
+passes keep their `used_at` timestamp for audit history.
+
+The listener re-reads and locks the order before revoking, so it serializes with
+in-flight fulfillment. It does not introduce external I/O while the order lock
+is held: pass, holder, and seat writes stay on their database connections, and
+child after-commit callbacks are released after the order lock commits. Terminal
+order events are after-commit notifications; replaying the same event is safe,
+but applications that need guaranteed delivery after a process crash must replay
+the terminal transition themselves.
 
 To send passes via email, implement `PassDeliveryServiceInterface`. Holder contact data
 lives on the pass's current `PassHolder` row, not on the pass itself:

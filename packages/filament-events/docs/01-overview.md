@@ -60,7 +60,7 @@ Use this package for:
 | `EventTaxonomyResource` | `AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy` | Classification taxonomies |
 | `EventTermResource` | `AIArmada\Events\Features\Taxonomy\Models\EventTerm` | Taxonomy terms |
 
-Venue, venue space, taxonomy, and term resources resolve their model through `AIArmada\Events\Platform\ModelResolver`, so host overrides of `events.models.*` are respected.
+Venue and venue space resources resolve their model through `AIArmada\Events\Platform\ModelResolver`, so host overrides of `events.models.*` are respected. Taxonomy and term resources use their final models.
 
 Bulk import/export is supported via `Actions\Importer\*` (registrations, sessions, venues) and `Actions\Exporter\*` (events, occurrences, sessions, registrations, attendances, venues).
 

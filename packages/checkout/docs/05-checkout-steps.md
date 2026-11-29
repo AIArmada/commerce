@@ -139,8 +139,8 @@ Creates the order record:
 Dispatches document generation:
 
 - Queues invoice generation when checkout document generation is explicitly enabled
-- Triggers receipt creation when checkout document generation is explicitly enabled
-- Dispatches notifications
+- Queues receipt creation when checkout document generation is explicitly enabled
+- Queues generation and emits `DocumentsDispatched` after the checkout transaction commits
 
 ### Optional Package-Contributed Steps
 

@@ -27,7 +27,10 @@ the legacy-name mapping.
 ## Resolving models
 
 Application code that may run with model overrides resolves classes through
-`ModelResolver`:
+`ModelResolver`. The event, occurrence, and session bindings must extend the
+Catalog Event, EventOccurrence, and EventSession models. Invalid bindings are
+rejected during resolution rather than allowing different models to be used
+for reads and writes.
 
 ```php
 use AIArmada\Events\Platform\ModelResolver;
@@ -318,8 +321,20 @@ $eventId = app(EventTemplateService::class)->createFromTemplate($templateId, [
 ]);
 ```
 
+Pass `relations` in the options array to clone only selected catalog relations
+(`involvements`, `materials`, `links`, `mediaRecords`, `languages`,
+`audiences`, `audienceProfiles`, `eligibilityRules`, `timeExpressions`,
+`accessPolicies`, `referenceRecords`). Omitting `relations` clones the full
+blueprint; an explicit empty list clones no catalog relations. The subset is
+forwarded to nested occurrence and session clones, while authoritative target
+event/occurrence/session IDs always override caller-supplied IDs.
+
 Cloning delegates scope work to the `events.clone-scope` extension slot, so
-each feature clones exactly the records it owns.
+each feature clones exactly the records it owns. Catalog media files are copied
+only after the outer database transaction commits. A rolled-back clone never
+starts copying media. Storage failures after commit are reported through the
+application exception handler; the committed clone remains available and may
+need its missing media restored.
 
 ## Free registration
 
@@ -676,6 +691,14 @@ $address = Address::query()->create([
 
 $venue->attachAddress($address, type: 'primary', isPrimary: true);
 ```
+
+Venue addresses and contact methods are shared catalog data. Import writes
+run in explicit global context after the shared-catalog policy allows the
+create or update, so only global addresses can be attached and venue phone,
+email, and website values stay global while remaining private
+(`is_public = false`) until an application explicitly publishes them.
+Repeated imports update the existing primary phone and email instead of
+adding duplicates.
 
 Venues without a physical address, such as digital or virtual venues, simply
 omit the attachment. The canonical attachment is the write path, and venue
@@ -1288,7 +1311,21 @@ registration is checked in,
 `FulfillEventOrderItemAction`. Payment and cancellation transitions
 (`SyncEventOrderRegistrationsOnFulfillment`, `…OnOrderCanceled`,
 `…OnOrderRefunded`, `…OnOrderRefundFailed`) drive the same fulfilment for
-order-backed registrations.
+order-backed registrations. Fulfillment re-reads and locks the order before
+writing registrations, so a cancel, full refund, or fraud transition that
+commits first wins and leaves the registrations unchanged.
+
+Orders and registrations may use different connections. The supported
+deployment keeps Orders on `ORDERS_DB_CONNECTION` and Events and Ticketing
+together on the default connection. The listener locks the order on the Orders
+connection, runs registration writes in a transaction on the registration
+connection, and commits that child transaction while the order row lock is
+held. Registration after-commit events and notifications are deferred
+until the order lock releases. This is not distributed atomicity: a crash after
+the child commit leaves the registrations committed, and the Orders outbox
+replays the fulfillment event, which re-locks and re-validates the order and is
+idempotent. A split listener that starts inside an outer transaction on either
+connection fails closed. See the [Orders fulfillment ordering contract](../orders/docs/05-state-machine.md#fulfillment-ordering).
 
 Per-scope finalization is available to applications through the action,
 which must run inside a resolved owner context:

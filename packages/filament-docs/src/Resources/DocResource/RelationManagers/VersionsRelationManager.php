@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace AIArmada\FilamentDocs\Resources\DocResource\RelationManagers;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
-use AIArmada\Docs\Models\DocVersion;
+use AIArmada\Docs\Contracts\DocumentVersions;
+use AIArmada\Docs\Features\Versioning\Models\DocVersion;
+use AIArmada\FilamentDocs\Resources\DocResource;
 use Filament\Actions\Action;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
@@ -60,6 +62,7 @@ final class VersionsRelationManager extends RelationManager
                         ]);
                     }),
                 Action::make('restore')
+                    ->authorize(fn (): bool => DocResource::canEdit($this->getOwnerRecord()))
                     ->icon('heroicon-o-arrow-uturn-left')
                     ->color('warning')
                     ->requiresConfirmation()
@@ -72,7 +75,9 @@ final class VersionsRelationManager extends RelationManager
                             throw new NotFoundHttpException('Document not found.');
                         }
 
-                        $record->restore();
+                        abort_unless(DocResource::canEdit($doc), 403);
+
+                        app(DocumentVersions::class)->restore((string) $record->getKey());
                         $this->dispatch('refresh');
                     }),
             ])

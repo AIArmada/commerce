@@ -103,7 +103,7 @@ class EventSubmission extends Model
      */
     public function event(): BelongsTo
     {
-        return $this->belongsTo(ModelResolver::eventClass());
+        return $this->belongsTo(ModelResolver::eventClass(), 'event_id');
     }
 
     /**
@@ -127,7 +127,7 @@ class EventSubmission extends Model
      */
     public function logs(): HasMany
     {
-        return $this->hasMany(EventSubmissionLog::class);
+        return $this->hasMany(EventSubmissionLog::class, 'event_submission_id');
     }
 
     /**
@@ -135,7 +135,7 @@ class EventSubmission extends Model
      */
     public function attachments(): HasMany
     {
-        return $this->hasMany(EventSubmissionAttachment::class);
+        return $this->hasMany(EventSubmissionAttachment::class, 'event_submission_id');
     }
 
     /**

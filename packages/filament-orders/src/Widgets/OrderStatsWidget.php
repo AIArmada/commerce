@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentOrders\Widgets;
 
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
-use AIArmada\FilamentOrders\Support\FilamentOrdersCache;
+use AIArmada\FilamentOrders\Persistence\FilamentOrdersCache;
 use AIArmada\Orders\Models\Order;
 use Filament\Facades\Filament;
 use Filament\Widgets\StatsOverviewWidget;
@@ -48,16 +48,15 @@ final class OrderStatsWidget extends StatsOverviewWidget
             ? round((($monthlyRevenue - $lastMonthRevenue) / $lastMonthRevenue) * 100)
             : 0;
 
-        $currency = (string) config('orders.currency.default', 'MYR');
+        $currency = MoneyFormatter::normalizeCurrency((string) config('orders.currency.default', 'MYR'));
 
         return [
             Stat::make('Today\'s Orders', number_format($todayOrders))
                 ->description($todayChange >= 0 ? "{$todayChange}% increase" : abs($todayChange) . '% decrease')
                 ->descriptionIcon($todayChange >= 0 ? 'heroicon-m-arrow-trending-up' : 'heroicon-m-arrow-trending-down')
-                ->color($todayChange >= 0 ? 'success' : 'danger')
-                ->chart([7, 3, 4, 5, 6, $todayOrders]),
+                ->color($todayChange >= 0 ? 'success' : 'danger'),
 
-            Stat::make('Today\'s Revenue', MoneyFormatter::formatMinor($todayRevenue, $currency))
+            Stat::make("Today's Revenue ({$currency})", MoneyFormatter::formatMinor($todayRevenue, $currency))
                 ->description($revenueChange >= 0 ? "{$revenueChange}% increase" : abs($revenueChange) . '% decrease')
                 ->descriptionIcon($revenueChange >= 0 ? 'heroicon-m-arrow-trending-up' : 'heroicon-m-arrow-trending-down')
                 ->color($revenueChange >= 0 ? 'success' : 'danger'),
@@ -67,7 +66,7 @@ final class OrderStatsWidget extends StatsOverviewWidget
                 ->descriptionIcon('heroicon-m-clock')
                 ->color($pendingOrders > 10 ? 'warning' : 'gray'),
 
-            Stat::make('Monthly Revenue', MoneyFormatter::formatMinor($monthlyRevenue, $currency))
+            Stat::make("Monthly Revenue ({$currency})", MoneyFormatter::formatMinor($monthlyRevenue, $currency))
                 ->description($monthlyChange >= 0 ? "{$monthlyChange}% vs last month" : abs($monthlyChange) . '% vs last month')
                 ->descriptionIcon($monthlyChange >= 0 ? 'heroicon-m-arrow-trending-up' : 'heroicon-m-arrow-trending-down')
                 ->color($monthlyChange >= 0 ? 'success' : 'danger'),
