@@ -4,18 +4,21 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Services;
 
-use AIArmada\Checkout\Contracts\CheckoutStepInterface;
-use AIArmada\Checkout\Contracts\CheckoutStepRegistryInterface;
 use AIArmada\Checkout\Data\CheckoutResult;
+use AIArmada\Checkout\Data\CheckoutStatus;
 use AIArmada\Checkout\Data\PaymentFailureOperation;
 use AIArmada\Checkout\Data\PaymentFailureOrigin;
 use AIArmada\Checkout\Data\StepResult;
-use AIArmada\Checkout\Enums\StepStatus;
+use AIArmada\Checkout\Data\StepStatus;
 use AIArmada\Checkout\Events\CheckoutStepCompleted;
 use AIArmada\Checkout\Events\CheckoutStepFailed;
 use AIArmada\Checkout\Exceptions\CheckoutStepException;
 use AIArmada\Checkout\Exceptions\PaymentAttemptExecutionException;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
+use AIArmada\Checkout\Runtime\CheckoutStepInterface;
+use AIArmada\Checkout\Runtime\CheckoutStepRegistryInterface;
+use AIArmada\Checkout\Support\CheckoutResultFactory;
 use Illuminate\Contracts\Events\Dispatcher;
 use Throwable;
 
@@ -91,7 +94,7 @@ final readonly class StepExecutor
             $origin = $result->executionOrigin ?? $origin;
 
             if (! $result->isSuccessful()) {
-                return CheckoutResult::failed(
+                return CheckoutResultFactory::failed(
                     $session,
                     $result->message ?? 'Step failed',
                     $result->errors,
@@ -100,13 +103,13 @@ final readonly class StepExecutor
             }
 
             if ($step->getIdentifier() === 'process_payment' && $session->payment_redirect_url !== null) {
-                return CheckoutResult::awaitingPayment($session, $session->payment_redirect_url);
+                return CheckoutResultFactory::awaitingPayment($session, $session->payment_redirect_url);
             }
         }
 
         return new CheckoutResult(
             success: true,
-            status: $session->status,
+            status: CheckoutStatus::from($session->status->name()),
             sessionId: $session->id,
             orderId: $session->order_id,
             paymentId: $session->payment_id,
@@ -261,12 +264,12 @@ final readonly class StepExecutor
     {
         return new CheckoutResult(
             success: false,
-            status: $session->status,
+            status: CheckoutStatus::from($session->status->name()),
             sessionId: $session->id,
             orderId: $session->order_id,
             paymentId: $session->payment_id,
-            redirectUrl: $session->payment_redirect_url,
             message: 'Payment result was superseded by a concurrent update',
+            observed: true,
         );
     }
 
@@ -326,11 +329,11 @@ final readonly class StepExecutor
                 continue;
             }
 
-            $session->recordCompensation($identifier, $result);
+            CheckoutSessionStore::recordCompensation($session, $identifier, $result);
             $results[] = $result;
 
             if ($result->isCompensated()) {
-                $session->setStepState($identifier, StepStatus::RolledBack);
+                CheckoutSessionStore::setStepState($session, $identifier, StepStatus::RolledBack);
             }
         }
 

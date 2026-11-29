@@ -7,23 +7,24 @@ use AIArmada\Cart\Facades\Cart;
 use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\Checkout\Actions\CheckoutFinalizer;
 use AIArmada\Checkout\Actions\HandleCheckoutPaymentCallback;
-use AIArmada\Checkout\Contracts\CheckoutServiceInterface;
-use AIArmada\Checkout\Contracts\CheckoutStepInterface;
 use AIArmada\Checkout\Contracts\PaymentCompensationInterface;
-use AIArmada\Checkout\Contracts\PaymentGatewayResolverInterface;
-use AIArmada\Checkout\Contracts\PaymentProcessorInterface;
 use AIArmada\Checkout\Data\PaymentRequest;
 use AIArmada\Checkout\Data\PaymentResult;
+use AIArmada\Checkout\Data\PaymentStatus;
 use AIArmada\Checkout\Data\StepResult;
-use AIArmada\Checkout\Enums\PaymentStatus;
+use AIArmada\Checkout\Drivers\Payment\CashierChipProcessor;
+use AIArmada\Checkout\Drivers\Payment\CashierProcessor;
+use AIArmada\Checkout\Drivers\Payment\ChipProcessor;
+use AIArmada\Checkout\EntryPoints\Http\Controllers\PaymentCallbackController;
 use AIArmada\Checkout\Events\CheckoutCompleted;
 use AIArmada\Checkout\Events\CheckoutFailed;
 use AIArmada\Checkout\Exceptions\InvalidCheckoutStateException;
-use AIArmada\Checkout\Http\Controllers\PaymentCallbackController;
-use AIArmada\Checkout\Integrations\Payment\CashierChipProcessor;
-use AIArmada\Checkout\Integrations\Payment\CashierProcessor;
-use AIArmada\Checkout\Integrations\Payment\ChipProcessor;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
+use AIArmada\Checkout\Runtime\CheckoutServiceInterface;
+use AIArmada\Checkout\Runtime\CheckoutStepInterface;
+use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
+use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
 use AIArmada\Checkout\Services\CheckoutService;
 use AIArmada\Checkout\Services\CheckoutStepRegistry;
 use AIArmada\Checkout\Services\PaymentAttemptManager;
@@ -286,6 +287,31 @@ describe('startCheckout customer validation', function (): void {
         expect($session->customer_id)->toBe($ownedCustomer->id);
     });
 
+    it('rejects an owned customer in a global checkout even when customer scoping is disabled', function (): void {
+        config()->set('checkout.owner.enabled', false);
+        config()->set('customers.features.owner.enabled', false);
+
+        $owner = User::factory()->create();
+        $customer = Customer::create([
+            'first_name' => 'Owned',
+            'last_name' => 'Customer',
+            'email' => 'global-checkout-foreign@example.com',
+        ]);
+        $customer->forceFill([
+            'owner_type' => $owner->getMorphClass(),
+            'owner_id' => $owner->getKey(),
+        ])->save();
+
+        Cart::setIdentifier('global-checkout-customer-validation');
+        Cart::add('global-validation-sku', 'Checkout Item', 1500, 1);
+        $cartId = Cart::getId();
+
+        OwnerContext::withOwner(null, function () use ($cartId, $customer): void {
+            expect(fn () => app(CheckoutServiceInterface::class)->startCheckout($cartId, $customer->id))
+                ->toThrow(InvalidCheckoutStateException::class);
+        });
+    });
+
     it('rejects an unknown checkout customer id', function (): void {
         Cart::setIdentifier('checkout-validation-missing-cart');
         Cart::add('checkout-validation-missing-sku', 'Checkout Item', 1500, 1);
@@ -472,7 +498,13 @@ describe('stored actor allowlist', function (): void {
             'owner_id' => null,
         ]);
 
-        expect($method->invoke($step, $sessionA, $actorB))->toBeFalse()
+        $globalSession = new CheckoutSession;
+        $partialActor = new Customer;
+        $partialActor->forceFill(['owner_type' => 'users', 'owner_id' => null]);
+
+        expect($method->invoke($step, $globalSession, $actorA))->toBeFalse()
+            ->and($method->invoke($step, $sessionA, $partialActor))->toBeFalse()
+            ->and($method->invoke($step, $sessionA, $actorB))->toBeFalse()
             ->and($method->invoke($step, $sessionA, $actorA))->toBeTrue()
             ->and($method->invoke($step, $sessionA, $globalActor))->toBeTrue()
             ->and($method->invoke($step, $sessionA, new User))->toBeTrue();
@@ -612,7 +644,7 @@ describe('repeated failure callbacks', function (): void {
 
         $step = new ProcessPaymentStep($resolver);
         $first = $step->compensate($session);
-        $session->recordCompensation('process_payment', $first);
+        CheckoutSessionStore::recordCompensation($session, 'process_payment', $first);
         $second = $step->compensate($session->fresh() ?? $session);
 
         expect($first->isCompensated())->toBeTrue()
@@ -1028,11 +1060,11 @@ describe('single-write transitions', function (): void {
             }
         });
 
-        $session->transitionStatus(Processing::class);
+        CheckoutSessionStore::transitionStatus($session, Processing::class);
 
         expect($updates)->toHaveCount(1);
 
-        $session->transitionStatus(Completed::class);
+        CheckoutSessionStore::transitionStatus($session, Completed::class);
         $fresh = $session->fresh();
 
         expect($updates)->toHaveCount(2)
@@ -1231,7 +1263,7 @@ describe('incomplete payment reference', function (): void {
             'grand_total' => 1000,
             'currency' => 'MYR',
         ]);
-        $session->transitionStatus(Processing::class);
+        CheckoutSessionStore::transitionStatus($session, Processing::class);
 
         $result = app(CreateOrderStep::class)->handle($session);
         $fresh = $session->fresh();
@@ -1353,7 +1385,7 @@ describe('gateway I/O outside transactions', function (): void {
             static function (CheckoutSession $session, string $identifier): StepResult {
                 // Simulate a cancel callback winning the race while the
                 // gateway call was in flight.
-                $session->transitionStatus(Cancelled::class);
+                CheckoutSessionStore::transitionStatus($session, Cancelled::class);
 
                 return StepResult::success($identifier);
             },
@@ -1407,8 +1439,8 @@ describe('gateway I/O outside transactions', function (): void {
                     amount: 1000,
                     provider: 'repair-stub',
                 ));
-                $session->persistState(['payment_id' => 'pay_other_1']);
-                $session->transitionStatus(Completed::class);
+                CheckoutSessionStore::persist($session, ['payment_id' => 'pay_other_1']);
+                CheckoutSessionStore::transitionStatus($session, Completed::class);
 
                 return PaymentResult::success('pay_orphan_2', amount: 1000, provider: 'repair-stub');
             },
@@ -1468,3 +1500,15 @@ function intakeSnapshotForCheckoutRegression(Order $order): OrderIntakeData
         paidTotal: $order->getTotalPaid(),
     );
 }
+
+it('rejects processing an expired pending checkout through an existing session model', function (): void {
+    $session = CheckoutSession::forceCreate([
+        'cart_id' => 'expired-pending-checkout',
+        'status' => Pending::class,
+        'expires_at' => now()->subMinute(),
+    ]);
+
+    expect(fn () => app(CheckoutServiceInterface::class)->processCheckout($session))
+        ->toThrow(InvalidCheckoutStateException::class)
+        ->and($session->fresh()->status)->toBeInstanceOf(Pending::class);
+});

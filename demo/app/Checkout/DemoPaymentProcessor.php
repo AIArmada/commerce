@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Checkout;
 
-use AIArmada\Checkout\Contracts\PaymentProcessorInterface;
 use AIArmada\Checkout\Data\PaymentRequest;
 use AIArmada\Checkout\Data\PaymentResult;
-use AIArmada\Checkout\Enums\PaymentStatus;
+use AIArmada\Checkout\Data\PaymentStatus;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
 use Illuminate\Support\Str;
 
 final class DemoPaymentProcessor implements PaymentProcessorInterface
@@ -82,7 +82,7 @@ final class DemoPaymentProcessor implements PaymentProcessorInterface
 
     public function checkStatus(string $paymentId): PaymentResult
     {
-        $session = CheckoutSession::withoutOwnerScope()
+        $session = CheckoutSession::query()
             ->where('payment_id', $paymentId)
             ->first();
 
@@ -91,7 +91,9 @@ final class DemoPaymentProcessor implements PaymentProcessorInterface
         }
 
         $demoPayment = $session->payment_data['demo_gateway'] ?? [];
-        $status = $this->mapStatus((string) ($demoPayment['status'] ?? 'pending'));
+        $status = ($demoPayment['payment_id'] ?? null) === $paymentId
+            ? $this->mapStatus((string) ($demoPayment['status'] ?? 'pending'))
+            : PaymentStatus::Pending;
 
         return new PaymentResult(
             status: $status,

@@ -6,6 +6,7 @@ namespace AIArmada\Events\Features\Commerce\EntryPoints\Checkout;
 
 use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\Steps\AbstractCheckoutStep;
 use AIArmada\Events\Contracts\EventOrderDriver;
 use AIArmada\Events\Contracts\RegistrationServiceInterface;
@@ -346,7 +347,7 @@ final class CreateEventRegistrationsStep extends AbstractCheckoutStep
             $this->stringList($stepData['registration_ids'] ?? []),
         ));
 
-        $session->setStepData($this->getIdentifier(), $stepData);
+        CheckoutSessionStore::setStepData($session, $this->getIdentifier(), $stepData);
     }
 
     /**

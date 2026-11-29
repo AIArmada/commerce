@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use AIArmada\Checkout\Contracts\DiscountProvider;
 use AIArmada\Checkout\Data\DiscountCommitment;
 use AIArmada\Checkout\Data\DiscountProposal;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Runtime\DiscountProvider;
 use AIArmada\Checkout\Services\DiscountCompositionService;
 
 function mockSession(int $subtotal = 10000): CheckoutSession

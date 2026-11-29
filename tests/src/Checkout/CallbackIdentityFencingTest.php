@@ -5,21 +5,22 @@ declare(strict_types=1);
 use AIArmada\Checkout\Actions\CheckoutFinalizer;
 use AIArmada\Checkout\Actions\HandleCheckoutPaymentCallback;
 use AIArmada\Checkout\Actions\ProcessCheckoutPaymentNotification;
-use AIArmada\Checkout\Contracts\CheckoutServiceInterface;
-use AIArmada\Checkout\Contracts\CheckoutStepInterface;
 use AIArmada\Checkout\Contracts\PaymentCompensationInterface;
-use AIArmada\Checkout\Contracts\PaymentGatewayResolverInterface;
-use AIArmada\Checkout\Contracts\PaymentProcessorInterface;
 use AIArmada\Checkout\Data\PaymentRequest;
 use AIArmada\Checkout\Data\PaymentResult;
+use AIArmada\Checkout\Data\PaymentStatus;
 use AIArmada\Checkout\Data\StepResult;
-use AIArmada\Checkout\Enums\PaymentStatus;
+use AIArmada\Checkout\EntryPoints\Http\Controllers\PaymentCallbackController;
 use AIArmada\Checkout\Events\CheckoutCancelled;
 use AIArmada\Checkout\Events\CheckoutCompleted;
 use AIArmada\Checkout\Events\CheckoutFailed;
 use AIArmada\Checkout\Events\CheckoutPaymentCompleted;
-use AIArmada\Checkout\Http\Controllers\PaymentCallbackController;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
+use AIArmada\Checkout\Runtime\CheckoutServiceInterface;
+use AIArmada\Checkout\Runtime\CheckoutStepInterface;
+use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
+use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
 use AIArmada\Checkout\Services\CheckoutService;
 use AIArmada\Checkout\Services\CheckoutStepRegistry;
 use AIArmada\Checkout\Services\PaymentAttemptManager;
@@ -220,7 +221,7 @@ function chk07Service(PaymentProcessorInterface $processor, string $orderId, ?ob
                 $orderTracker->orders++;
             }
 
-            $session->persistState(['order_id' => $orderId]);
+            CheckoutSessionStore::persist($session, ['order_id' => $orderId]);
 
             return StepResult::success('create_order');
         },
@@ -258,7 +259,7 @@ function chk07TwoGenerations(CheckoutSession $session, string $currentProvider =
 
     $paymentData = $session->payment_data ?? [];
     $paymentData['provider'] = $currentProvider;
-    $session->persistState(['payment_data' => $paymentData]);
+    CheckoutSessionStore::persist($session, ['payment_data' => $paymentData]);
 
     $claimTwo = $manager->claim($session, 'chip');
 
@@ -654,7 +655,7 @@ describe('callback identity fencing', function (): void {
 
         $paymentData = $session->payment_data ?? [];
         $paymentData['provider'] = 'provider-two';
-        $session->persistState(['payment_data' => $paymentData]);
+        CheckoutSessionStore::persist($session, ['payment_data' => $paymentData]);
 
         $claimTwo = $manager->claim($session, 'chip');
 
@@ -762,12 +763,12 @@ function chk07bSecondAttemptBeforeResponse(CheckoutSession $session, ?string $re
 
     $paymentData = $session->payment_data ?? [];
     $paymentData['provider'] = 'provider-two';
-    $session->persistState(['payment_data' => $paymentData]);
+    CheckoutSessionStore::persist($session, ['payment_data' => $paymentData]);
 
     $manager->claim($session, $gateway);
 
     if ($retainedPaymentId !== null) {
-        $session->persistState(['payment_id' => $retainedPaymentId]);
+        CheckoutSessionStore::persist($session, ['payment_id' => $retainedPaymentId]);
     }
 }
 
@@ -1270,6 +1271,12 @@ describe('callback generation binding', function (): void {
         expect((int) $fresh->payment_attempts)->toBe(2)
             ->and($fresh->payment_id)->toBeNull()
             ->and($fresh->payment_redirect_url)->toBeNull()
+            ->and(data_get($fresh->payment_data, 'payment_id'))->toBeNull()
+            ->and(data_get($fresh->payment_data, 'transaction_id'))->toBeNull()
+            ->and(data_get($fresh->payment_data, 'status'))->toBeNull()
+            ->and(data_get($fresh->payment_data, 'amount'))->toBeNull()
+            ->and(data_get($fresh->payment_data, 'currency'))->toBeNull()
+            ->and(data_get($fresh->payment_data, 'gateway_response'))->toBeNull()
             ->and(data_get($fresh->payment_data, 'payment_attempt_outcome.number'))->toBe(1)
             ->and(data_get($fresh->payment_data, 'payment_attempt_outcome.payment_id'))->toBe('pay_old');
     });

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Commerce\EntryPoints\Checkout;
 
-use AIArmada\Checkout\Contracts\CheckoutStepInterface;
-use AIArmada\Checkout\Contracts\StepContributor;
+use AIArmada\Checkout\Runtime\CheckoutStepInterface;
+use AIArmada\Checkout\Runtime\StepContributor;
 use AIArmada\Events\Contracts\EventOrderDriver;
 use AIArmada\Events\Contracts\EventTicketingDriver;
 use AIArmada\Events\Contracts\RegistrationServiceInterface;

@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Steps;
 
-use AIArmada\Checkout\Contracts\CheckoutStepRegistryInterface;
+use AIArmada\Checkout\Contracts\CheckoutInventory;
 use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Exceptions\InventoryException;
-use AIArmada\Checkout\Integrations\InventoryAdapter;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
+use AIArmada\Checkout\Runtime\CheckoutStepRegistryInterface;
 use AIArmada\Checkout\Support\CompositeCartRevalidator;
 use AIArmada\Inventory\Data\ReservationLine;
 use AIArmada\Inventory\Exceptions\InsufficientInventoryException;
@@ -19,7 +20,7 @@ use Throwable;
 final class ReserveInventoryStep extends AbstractCheckoutStep
 {
     public function __construct(
-        private readonly ?InventoryAdapter $inventoryAdapter = null,
+        private readonly ?CheckoutInventory $inventoryAdapter = null,
         private readonly ?CheckoutStepRegistryInterface $stepRegistry = null,
     ) {}
 
@@ -169,7 +170,7 @@ final class ReserveInventoryStep extends AbstractCheckoutStep
             ];
             $pricingData['reservations_expire_at'] = $outcome->expiresAt ?? CarbonImmutable::now()->addSeconds($reservationTtl)->toIso8601String();
 
-            $session->persistState(['pricing_data' => $pricingData]);
+            CheckoutSessionStore::persist($session, ['pricing_data' => $pricingData]);
 
             return $this->success('Inventory reserved', [
                 'reference' => $outcome->reference,
@@ -229,7 +230,7 @@ final class ReserveInventoryStep extends AbstractCheckoutStep
 
             $pricingData = $session->pricing_data ?? [];
             unset($pricingData['inventory_reservation'], $pricingData['reservations_expire_at']);
-            $session->persistState(['pricing_data' => $pricingData]);
+            CheckoutSessionStore::persist($session, ['pricing_data' => $pricingData]);
 
             return $this->compensated('Inventory reservation released', [
                 'operation' => 'release_inventory',

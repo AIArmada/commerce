@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Checkout\Integrations\TaxAdapter;
+use AIArmada\Checkout\Drivers\TaxAdapter;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Steps\CalculateTaxStep;
 use AIArmada\Tax\Contracts\TaxCalculatorInterface;

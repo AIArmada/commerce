@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Events;
 
-use AIArmada\Checkout\Contracts\PaymentGatewayResolverInterface;
+use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
 use AIArmada\Events\Contracts\EventAdministrationStats;
 use AIArmada\Events\Contracts\EventAuthzDriver;
 use AIArmada\Events\Contracts\EventCartDriver;

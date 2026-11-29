@@ -6,6 +6,7 @@ namespace AIArmada\Checkout\Steps;
 
 use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\CommerceSupport\Contracts\Payment\PaymentSubjectContext;
 use AIArmada\CommerceSupport\Contracts\Payment\PaymentSubjectResolverInterface;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
@@ -61,9 +62,7 @@ final class ResolveCustomerStep extends AbstractCheckoutStep
             $shippingData = $session->shipping_data ?? [];
             $user = auth()->check() ? auth()->user() : null;
 
-            if ($user instanceof Model) {
-                $this->storeCheckoutActorReference($session, $user);
-            }
+            $this->storeCheckoutActorReference($session, $user instanceof Model ? $user : null);
 
             $resolved = $this->paymentSubjectResolver->resolve(new PaymentSubjectContext(
                 gateway: $session->selected_payment_gateway ?? (string) config('checkout.payment.default_gateway', 'chip'),
@@ -92,7 +91,7 @@ final class ResolveCustomerStep extends AbstractCheckoutStep
                     $updates['customer_id'] = $subject->id;
                 }
 
-                $session->persistState($updates);
+                CheckoutSessionStore::persist($session, $updates);
                 $session->unsetRelation('customer');
                 $session->unsetRelation('billable');
 
@@ -108,7 +107,7 @@ final class ResolveCustomerStep extends AbstractCheckoutStep
             }
 
             if ($customer !== null) {
-                $session->persistState([
+                CheckoutSessionStore::persist($session, [
                     'customer_id' => $customer->id,
                     'billable_type' => $customer->getMorphClass(),
                     'billable_id' => (string) $customer->getKey(),
@@ -136,27 +135,22 @@ final class ResolveCustomerStep extends AbstractCheckoutStep
         });
     }
 
-    private function storeCheckoutActorReference(CheckoutSession $session, Model $user): void
+    private function storeCheckoutActorReference(CheckoutSession $session, ?Model $user): void
     {
-        $actorId = $user->getKey();
-
-        if ($actorId === null) {
-            return;
-        }
-
+        $actorId = $user?->getKey();
         $paymentData = $session->payment_data ?? [];
-        $actorReference = [
+        $actorReference = $user !== null && $actorId !== null ? [
             'type' => $user->getMorphClass(),
             'id' => (string) $actorId,
-        ];
+        ] : null;
 
-        if (($paymentData['checkout_actor'] ?? null) === $actorReference) {
+        if (array_key_exists('checkout_actor', $paymentData) && $paymentData['checkout_actor'] === $actorReference) {
             return;
         }
 
         $paymentData['checkout_actor'] = $actorReference;
 
-        $session->persistState(['payment_data' => $paymentData]);
+        CheckoutSessionStore::persist($session, ['payment_data' => $paymentData]);
     }
 
     private function loadCustomerDefaults(CheckoutSession $session): void
@@ -190,9 +184,11 @@ final class ResolveCustomerStep extends AbstractCheckoutStep
             }
         }
 
-        $session->persistState([
-            'billing_data' => $billingData,
-            'shipping_data' => $shippingData,
-        ]);
+        if ($billingData !== ($session->billing_data ?? []) || $shippingData !== ($session->shipping_data ?? [])) {
+            CheckoutSessionStore::persist($session, [
+                'billing_data' => $billingData,
+                'shipping_data' => $shippingData,
+            ]);
+        }
     }
 }

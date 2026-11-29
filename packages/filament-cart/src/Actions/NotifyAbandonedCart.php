@@ -7,7 +7,7 @@ namespace AIArmada\FilamentCart\Actions;
 use AIArmada\Cart\Events\CartAbandoned;
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot;
 use AIArmada\Cart\Runtime\CartInstanceManager;
-use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Contracts\CheckoutSessionLookup;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentCart\Notifications\CartAbandonedNotification;
 use Illuminate\Database\Eloquent\Model;
@@ -18,7 +18,7 @@ final readonly class NotifyAbandonedCart
 {
     public function execute(CartAbandoned $event): void
     {
-        if (! class_exists(CheckoutSession::class)) {
+        if (! app()->bound(CheckoutSessionLookup::class)) {
             return;
         }
 
@@ -42,14 +42,17 @@ final readonly class NotifyAbandonedCart
             return;
         }
 
-        $session = $this->findLatestSession($liveCartId, $owner);
+        $session = app(CheckoutSessionLookup::class)->latestForCart(
+            $liveCartId,
+            $owner?->getMorphClass(),
+            $owner?->getKey(),
+        );
 
         if ($session === null) {
             return;
         }
 
-        $billingData = is_array($session->billing_data) ? $session->billing_data : [];
-        $purchaserEmail = $billingData['email'] ?? null;
+        $purchaserEmail = $session->purchaserEmail;
 
         if (! is_string($purchaserEmail) || filter_var($purchaserEmail, FILTER_VALIDATE_EMAIL) === false) {
             return;
@@ -61,7 +64,7 @@ final readonly class NotifyAbandonedCart
         $offerName = is_string($firstItem['name'] ?? null) ? $firstItem['name'] : 'Event';
         $preferredDate = $itemAttributes['preferred_date'] ?? null;
         $formattedTotal = $cart->formatMoney($cart->total);
-        $retryUrl = $this->resolveRetryUrl($session);
+        $retryUrl = $this->resolveRetryUrl($session->paymentRedirectUrl);
 
         Notification::route('mail', $purchaserEmail)->notify(new CartAbandonedNotification([
             'offer_name' => $offerName,
@@ -80,21 +83,9 @@ final readonly class NotifyAbandonedCart
         });
     }
 
-    private function findLatestSession(string $liveCartId, ?Model $owner): ?CheckoutSession
-    {
-        return OwnerContext::withOwner($owner, function () use ($liveCartId, $owner): ?CheckoutSession {
-            return CheckoutSession::query()
-                ->forOwner($owner, false)
-                ->where('cart_id', $liveCartId)
-                ->latest()
-                ->first();
-        });
-    }
-
-    private function resolveRetryUrl(CheckoutSession $session): string
+    private function resolveRetryUrl(?string $candidate): string
     {
         $fallback = (string) config('app.url');
-        $candidate = $session->payment_redirect_url;
 
         if (! is_string($candidate) || $candidate === '') {
             return $fallback;

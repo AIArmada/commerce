@@ -463,3 +463,45 @@ it('fences an old worker after the same delivery is reclaimed', function (): voi
         ->and($call->fresh()?->exception)->toBeNull()
         ->and($call->fresh()?->getAttribute('claim_token'))->toBeNull();
 });
+
+it('skips identity and owner extraction for settled deliveries', function (string $status): void {
+    $call = WebhookCall::query()->forceCreate([
+        'name' => 'owner-dedup',
+        'url' => 'https://example.test/webhooks',
+        'payload' => ['event_type' => 'payment.completed', 'id' => 'evt_settled'],
+        'status' => $status,
+        'processed_at' => $status === 'processed' ? now() : null,
+    ]);
+
+    ProcessWebhookCallAction::run(
+        webhookCall: $call,
+        extractEventType: fn (): string => throw new RuntimeException('Unexpected event extraction'),
+        extractEventId: fn (): ?string => throw new RuntimeException('Unexpected identity extraction'),
+        processEvent: fn () => throw new RuntimeException('Unexpected processing'),
+        extractOwner: fn (): array => throw new RuntimeException('Removed tenant'),
+    );
+
+    expect($call->fresh()?->status)->toBe($status);
+})->with(['processed', 'superseded']);
+
+it('records pre-claim failures without mutating the caller model', function (): void {
+    $call = WebhookCall::query()->forceCreate([
+        'name' => 'owner-dedup',
+        'url' => 'https://example.test/webhooks',
+        'payload' => ['event_type' => 'payment.completed', 'id' => 'evt_preclaim_failure'],
+        'status' => 'pending',
+    ]);
+    $original = $call->getAttributes();
+
+    expect(fn () => ProcessWebhookCallAction::run(
+        webhookCall: $call,
+        extractEventType: fn (array $data): string => $data['event_type'],
+        extractEventId: fn (array $data): string => $data['id'],
+        processEvent: fn () => throw new RuntimeException('Unexpected processing'),
+        extractOwner: fn (): array => throw new RuntimeException('Owner resolution failed'),
+    ))->toThrow(RuntimeException::class, 'Owner resolution failed');
+
+    expect($call->getAttributes())->toBe($original)
+        ->and($call->fresh()?->status)->toBe('failed')
+        ->and($call->fresh()?->getAttribute('exception')['message'])->toBe('Owner resolution failed');
+});

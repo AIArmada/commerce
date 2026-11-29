@@ -76,6 +76,10 @@ final class ProcessWebhookCallAction
         ?callable $claimAttributes = null,
         ?callable $outcomeAttributes = null,
     ): void {
+        if ($webhookCall->getAttribute('processed_at') !== null || $webhookCall->getAttribute('status') === 'superseded') {
+            return;
+        }
+
         $startedAt = hrtime(true);
         $payload = $webhookCall->payload ?? [];
 
@@ -95,12 +99,13 @@ final class ProcessWebhookCallAction
                 $outcomeAttributes !== null ? $outcomeAttributes($e, (hrtime(true) - $startedAt) / 1_000_000) : [],
                 self::failureAttributes($e),
             );
-            $webhookCall->forceFill($attributes);
-            WebhookCall::query()->whereKey($webhookCall->getKey())
+            $failedCall = clone $webhookCall;
+            $failedCall->forceFill($attributes);
+            WebhookCall::query()->whereKey($failedCall->getKey())
                 ->whereNull('processed_at')
                 ->whereNull('claim_token')
                 ->whereIn('status', ['pending', 'failed'])
-                ->update($webhookCall->getDirty());
+                ->update($failedCall->getDirty());
 
             throw $e;
         }

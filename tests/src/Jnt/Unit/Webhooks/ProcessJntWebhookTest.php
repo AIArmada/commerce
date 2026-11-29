@@ -66,6 +66,26 @@ describe('ProcessJntWebhook', function (): void {
         expect($method->invoke($processor, []))->toBe('tracking.update');
     });
 
+    it('memoizes bizContent by raw bytes without bypassing the size limit', function (): void {
+        $processor = new ProcessJntWebhook(Mockery::mock(WebhookCall::class)->makePartial());
+        $method = new ReflectionMethod($processor, 'decodeBizContent');
+        $first = ['billCode' => 'JNT-FIRST'];
+        $second = ['billCode' => 'JNT-SECOND'];
+        $firstPayload = ['bizContent' => json_encode($first, JSON_THROW_ON_ERROR)];
+        $secondPayload = ['bizContent' => json_encode($second, JSON_THROW_ON_ERROR)];
+
+        expect($method->invoke($processor, $firstPayload))->toBe($first)
+            ->and($method->invoke($processor, $firstPayload))->toBe($first)
+            ->and($method->invoke($processor, $secondPayload))->toBe($second)
+            ->and($method->invoke($processor, ['bizContent' => '{']))->toBeNull()
+            ->and($method->invoke($processor, ['bizContent' => '{']))->toBeNull()
+            ->and($method->invoke($processor, $firstPayload))->toBe($first);
+
+        config(['jnt.webhooks.max_biz_content_bytes' => 1]);
+
+        expect($method->invoke($processor, $firstPayload))->toBeNull();
+    });
+
     it('maps scan types to tracking statuses', function (): void {
         $webhookCall = Mockery::mock(WebhookCall::class)->makePartial();
 

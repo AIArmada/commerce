@@ -2,12 +2,13 @@
 
 declare(strict_types=1);
 
-use AIArmada\Checkout\Contracts\CheckoutStepInterface;
 use AIArmada\Checkout\Data\StepResult;
-use AIArmada\Checkout\Enums\StepStatus;
+use AIArmada\Checkout\Data\StepStatus;
 use AIArmada\Checkout\Exceptions\CheckoutStepException;
 use AIArmada\Checkout\Exceptions\PaymentAttemptExecutionException;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
+use AIArmada\Checkout\Runtime\CheckoutStepInterface;
 use AIArmada\Checkout\Services\CheckoutStepRegistry;
 use AIArmada\Checkout\Services\StepExecutor;
 use Illuminate\Contracts\Events\Dispatcher;
@@ -83,7 +84,7 @@ describe('StepExecutor', function (): void {
         $registry->register('b', makeStep('b'));
 
         $session = CheckoutSession::forceCreate(['cart_id' => 'test-executor-from']);
-        $session->setStepState('a', StepStatus::Completed);
+        CheckoutSessionStore::setStepState($session, 'a', StepStatus::Completed);
         $result = createExecutor($registry)->run($session, fromStep: 'a');
 
         expect($result->success)->toBeTrue()
@@ -96,7 +97,7 @@ describe('StepExecutor', function (): void {
         $registry->register('a', makeStep('a'));
 
         $session = CheckoutSession::forceCreate(['cart_id' => 'test-executor-skip']);
-        $session->setStepState('a', StepStatus::Completed);
+        CheckoutSessionStore::setStepState($session, 'a', StepStatus::Completed);
         $result = createExecutor($registry)->run($session);
 
         expect($result->success)->toBeTrue();

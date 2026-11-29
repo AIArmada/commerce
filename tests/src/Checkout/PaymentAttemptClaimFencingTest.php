@@ -8,22 +8,24 @@ use AIArmada\Cashier\Contracts\PaymentContract;
 use AIArmada\Cashier\GatewayManager;
 use AIArmada\Checkout\Actions\CheckoutFinalizer;
 use AIArmada\Checkout\Actions\HandleCheckoutPaymentCallback;
-use AIArmada\Checkout\Contracts\CheckoutStepInterface;
 use AIArmada\Checkout\Contracts\PaymentCompensationInterface;
-use AIArmada\Checkout\Contracts\PaymentGatewayResolverInterface;
-use AIArmada\Checkout\Contracts\PaymentProcessorInterface;
-use AIArmada\Checkout\Contracts\SessionDataTransformerInterface;
+use AIArmada\Checkout\Data\CheckoutStatus;
+use AIArmada\Checkout\Data\PaymentClaimStatus;
 use AIArmada\Checkout\Data\PaymentRequest;
 use AIArmada\Checkout\Data\PaymentResult;
+use AIArmada\Checkout\Data\PaymentStatus;
 use AIArmada\Checkout\Data\StepResult;
-use AIArmada\Checkout\Enums\PaymentClaimStatus;
-use AIArmada\Checkout\Enums\PaymentStatus;
-use AIArmada\Checkout\Enums\StepStatus;
+use AIArmada\Checkout\Data\StepStatus;
+use AIArmada\Checkout\Drivers\Payment\CashierProcessor;
 use AIArmada\Checkout\Events\CheckoutFailed;
 use AIArmada\Checkout\Exceptions\InvalidCheckoutStateException;
 use AIArmada\Checkout\Exceptions\PaymentException;
-use AIArmada\Checkout\Integrations\Payment\CashierProcessor;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
+use AIArmada\Checkout\Runtime\CheckoutStepInterface;
+use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
+use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
+use AIArmada\Checkout\Runtime\SessionDataTransformerInterface;
 use AIArmada\Checkout\Services\CheckoutService;
 use AIArmada\Checkout\Services\CheckoutStepRegistry;
 use AIArmada\Checkout\Services\PaymentAttemptManager;
@@ -257,7 +259,7 @@ describe('claim and fence gateway attempts', function (): void {
         $second = $service->processCheckout($stale);
 
         expect($second->success)->toBeTrue()
-            ->and($second->status)->toBeInstanceOf(Completed::class)
+            ->and($second->status)->toBe(CheckoutStatus::Completed)
             ->and($tracker->creates)->toBe(1)
             ->and($stale->fresh()->status)->toBeInstanceOf(Completed::class)
             ->and($stale->fresh()->payment_id)->toBe('pay_1')
@@ -618,7 +620,7 @@ describe('claim and fence gateway attempts', function (): void {
             ->and($failed->payment_attempts)->toBe(1);
 
         // An explicit retry scenario keeps the pre-payment steps valid.
-        $failed->setStepState('calculate_shipping', StepStatus::Completed);
+        CheckoutSessionStore::setStepState($failed, 'calculate_shipping', StepStatus::Completed);
 
         $result = $service->retryPayment($failed);
 
@@ -658,7 +660,7 @@ describe('claim and fence gateway attempts', function (): void {
             ->and($session->fresh()->payment_attempts)->toBe(1);
 
         $firstFailure = $session->fresh();
-        $firstFailure->setStepState('calculate_shipping', StepStatus::Completed);
+        CheckoutSessionStore::setStepState($firstFailure, 'calculate_shipping', StepStatus::Completed);
 
         $service->retryPayment($firstFailure);
 
@@ -812,7 +814,7 @@ describe('frozen payment request snapshot', function (): void {
         $paymentData['callback_token'] = 'mutated-callback-token-after-claim';
         $paymentData['payment_method'] = 'card_mutated';
 
-        $claimed->persistState([
+        CheckoutSessionStore::persist($claimed, [
             'cart_id' => 'mutated-cart-id',
             'customer_id' => '22222222-2222-2222-2222-222222222222',
             'selected_payment_gateway' => 'cashier',
@@ -827,7 +829,7 @@ describe('frozen payment request snapshot', function (): void {
             'payment_data' => $paymentData,
         ]);
 
-        $claimed->setStepState('calculate_shipping', StepStatus::Completed);
+        CheckoutSessionStore::setStepState($claimed, 'calculate_shipping', StepStatus::Completed);
 
         $recovered = $service->retryPayment($claimed);
         $fresh = $session->fresh();
@@ -903,7 +905,7 @@ describe('frozen payment request snapshot', function (): void {
                 ],
             ]);
 
-            $session->transitionStatus(Processing::class);
+            CheckoutSessionStore::transitionStatus($session, Processing::class);
 
             return $session->fresh();
         };
@@ -975,7 +977,7 @@ describe('frozen payment request snapshot', function (): void {
         $paymentData = $claimed->payment_data ?? [];
         $paymentData['payment_method'] = 'card_new';
 
-        $claimed->persistState([
+        CheckoutSessionStore::persist($claimed, [
             'billing_data' => [
                 'name' => 'New Customer',
                 'email' => 'new@example.com',
@@ -985,7 +987,7 @@ describe('frozen payment request snapshot', function (): void {
             ],
             'payment_data' => $paymentData,
         ]);
-        $claimed->setStepState('calculate_shipping', StepStatus::Completed);
+        CheckoutSessionStore::setStepState($claimed, 'calculate_shipping', StepStatus::Completed);
 
         $retry = $service->retryPayment($claimed);
 

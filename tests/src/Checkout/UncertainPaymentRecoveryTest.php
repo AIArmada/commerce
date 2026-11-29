@@ -9,23 +9,25 @@ use AIArmada\Cashier\Drivers\ChipGateway;
 use AIArmada\Cashier\GatewayManager;
 use AIArmada\Checkout\Actions\CheckoutFinalizer;
 use AIArmada\Checkout\Actions\HandleCheckoutPaymentCallback;
-use AIArmada\Checkout\Contracts\CheckoutStepInterface;
 use AIArmada\Checkout\Contracts\PaymentCompensationInterface;
-use AIArmada\Checkout\Contracts\PaymentGatewayResolverInterface;
-use AIArmada\Checkout\Contracts\PaymentProcessorInterface;
 use AIArmada\Checkout\Data\CheckoutResult;
 use AIArmada\Checkout\Data\PaymentRequest;
 use AIArmada\Checkout\Data\PaymentResult;
+use AIArmada\Checkout\Data\PaymentStatus;
 use AIArmada\Checkout\Data\StepResult;
-use AIArmada\Checkout\Enums\PaymentStatus;
-use AIArmada\Checkout\Enums\StepStatus;
+use AIArmada\Checkout\Data\StepStatus;
+use AIArmada\Checkout\Drivers\Payment\CashierChipProcessor;
+use AIArmada\Checkout\Drivers\Payment\CashierProcessor;
+use AIArmada\Checkout\Drivers\Payment\ChipProcessor;
+use AIArmada\Checkout\Drivers\Payment\ChipRefundGateway;
 use AIArmada\Checkout\Events\CheckoutFailed;
 use AIArmada\Checkout\Events\CheckoutStepFailed;
 use AIArmada\Checkout\Exceptions\PaymentException;
-use AIArmada\Checkout\Integrations\Payment\CashierChipProcessor;
-use AIArmada\Checkout\Integrations\Payment\CashierProcessor;
-use AIArmada\Checkout\Integrations\Payment\ChipProcessor;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
+use AIArmada\Checkout\Runtime\CheckoutStepInterface;
+use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
+use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
 use AIArmada\Checkout\Services\CheckoutService;
 use AIArmada\Checkout\Services\CheckoutStepRegistry;
 use AIArmada\Checkout\Services\PaymentGatewayResolver;
@@ -38,15 +40,13 @@ use AIArmada\Checkout\Steps\ProcessPaymentStep;
 use AIArmada\Checkout\Support\CheckoutCallbackStatePolicy;
 use AIArmada\Checkout\Support\ChipPaymentStatusMapper;
 use AIArmada\Checkout\Support\ChipPurchasePayloadBuilder;
-use AIArmada\Checkout\Support\ChipRefundGateway;
 use AIArmada\Chip\Data\PurchaseData;
 use AIArmada\Chip\Facades\Chip;
+use AIArmada\Commerce\Tests\FilamentCashier\Fixtures\ChipBillableUser;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Event;
-
-use function Pest\Laravel\mock;
 
 /*
 |--------------------------------------------------------------------------
@@ -266,34 +266,17 @@ function chk08Service(PaymentGatewayResolverInterface $resolver, object $tracker
     return $service;
 }
 
-final class Chk08Session extends CheckoutSession
+function chk08BillableSession(string $cartId): CheckoutSession
 {
-    /** @var array<string, mixed> */
-    private array $pinnedRelations = [];
+    $billable = ChipBillableUser::query()->create([
+        'name' => 'Checkout Billable',
+        'email' => $cartId . '@example.test',
+        'password' => 'test-password',
+    ]);
 
-    public function pinRelation(string $name, mixed $value): self
-    {
-        $this->pinnedRelations[$name] = $value;
-        $this->setRelation($name, $value);
-
-        return $this;
-    }
-
-    public function refresh()
-    {
-        parent::refresh();
-
-        foreach ($this->pinnedRelations as $name => $value) {
-            $this->setRelation($name, $value);
-        }
-
-        return $this;
-    }
-}
-
-function chk08BillableSession(string $cartId): Chk08Session
-{
-    $session = Chk08Session::forceCreate([
+    return CheckoutSession::forceCreate([
+        'billable_type' => $billable->getMorphClass(),
+        'billable_id' => $billable->getKey(),
         'cart_id' => $cartId,
         'status' => Pending::class,
         'selected_payment_gateway' => 'cashier',
@@ -309,15 +292,6 @@ function chk08BillableSession(string $cartId): Chk08Session
             'create_order' => 'pending',
         ],
     ]);
-
-    return $session->pinRelation('billable', mock(BillableContract::class));
-}
-
-function chk08Reload(Chk08Session $session): Chk08Session
-{
-    $billable = $session->billable;
-
-    return $session->fresh()->pinRelation('billable', $billable);
 }
 
 /**
@@ -327,7 +301,7 @@ function chk08Reload(Chk08Session $session): Chk08Session
  */
 function chk08KeepPrepStepsValid(CheckoutSession $session): CheckoutSession
 {
-    $session->setStepState('calculate_shipping', StepStatus::Completed);
+    CheckoutSessionStore::setStepState($session, 'calculate_shipping', StepStatus::Completed);
 
     return $session;
 }
@@ -976,7 +950,7 @@ describe('built-in processor exception paths', function (): void {
         Event::assertNotDispatched(CheckoutFailed::class);
         Event::assertNotDispatched(CheckoutStepFailed::class);
 
-        $recovered = $service->retryPayment(chk08KeepPrepStepsValid(chk08Reload($session)));
+        $recovered = $service->retryPayment(chk08KeepPrepStepsValid($session->fresh()));
 
         expect($recovered->requiresRedirect())->toBeTrue()
             ->and($recovered->redirectUrl)->toBe('https://gateway.example.test/pay/chk08-cashier');

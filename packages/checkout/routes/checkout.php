@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use AIArmada\Checkout\Http\Controllers\CheckoutWebhookController;
-use AIArmada\Checkout\Http\Controllers\PaymentCallbackController;
+use AIArmada\Checkout\EntryPoints\Http\Controllers\CheckoutWebhookController;
+use AIArmada\Checkout\EntryPoints\Http\Controllers\PaymentCallbackController;
 use Illuminate\Support\Facades\Route;
 
 /*

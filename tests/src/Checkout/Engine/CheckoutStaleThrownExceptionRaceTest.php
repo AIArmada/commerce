@@ -4,19 +4,20 @@ declare(strict_types=1);
 
 use AIArmada\Checkout\Actions\CheckoutFinalizer;
 use AIArmada\Checkout\Actions\HandleCheckoutPaymentCallback;
-use AIArmada\Checkout\Contracts\CheckoutStepInterface;
 use AIArmada\Checkout\Contracts\PaymentCompensationInterface;
-use AIArmada\Checkout\Contracts\PaymentGatewayResolverInterface;
-use AIArmada\Checkout\Contracts\PaymentProcessorInterface;
 use AIArmada\Checkout\Data\PaymentAttemptClaim;
 use AIArmada\Checkout\Data\PaymentRequest;
 use AIArmada\Checkout\Data\PaymentResult;
+use AIArmada\Checkout\Data\PaymentStatus;
 use AIArmada\Checkout\Data\StepResult;
-use AIArmada\Checkout\Enums\PaymentStatus;
-use AIArmada\Checkout\Enums\StepStatus;
+use AIArmada\Checkout\Data\StepStatus;
 use AIArmada\Checkout\Events\CheckoutFailed;
 use AIArmada\Checkout\Events\CheckoutStepFailed;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
+use AIArmada\Checkout\Runtime\CheckoutStepInterface;
+use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
+use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
 use AIArmada\Checkout\Services\CheckoutService;
 use AIArmada\Checkout\Services\CheckoutStepRegistry;
 use AIArmada\Checkout\Services\PaymentAttemptManager;
@@ -662,13 +663,13 @@ function chk04EngineCompensationRetryOutcome(string $sessionId, string $workdir)
         $paymentData = $session->payment_data ?? [];
         $paymentData['retry_requested_for_attempt'] = (int) $session->payment_attempts;
 
-        $session->setStepState('process_payment', StepStatus::Pending);
-        $session->persistState([
+        CheckoutSessionStore::setStepState($session, 'process_payment', StepStatus::Pending);
+        CheckoutSessionStore::persist($session, [
             'payment_redirect_url' => null,
             'error_message' => null,
             'payment_data' => $paymentData,
         ]);
-        $session->transitionStatus(Processing::class);
+        CheckoutSessionStore::transitionStatus($session, Processing::class);
 
         return $manager->claim($session, 'chip');
     });
@@ -680,7 +681,7 @@ function chk04EngineCompensationRetryOutcome(string $sessionId, string $workdir)
     ));
 
     $session = CheckoutSession::withoutOwnerScope()->whereKey($sessionId)->firstOrFail();
-    $session->setStepState('process_payment', StepStatus::Completed);
+    CheckoutSessionStore::setStepState($session, 'process_payment', StepStatus::Completed);
 
     file_put_contents($workdir . '/attempt-2-claimed', (string) getmypid());
 
@@ -752,7 +753,7 @@ function chk04EngineActiveRetryOutcome(string $sessionId, string $workdir): arra
 
     // The failed callback compensates the pre-payment steps; restore the prep
     // state so this explicit retry can release the replacement generation.
-    $session->setStepState('calculate_shipping', StepStatus::Completed);
+    CheckoutSessionStore::setStepState($session, 'calculate_shipping', StepStatus::Completed);
     $rawStatusBeforeRetry = (string) CheckoutSession::withoutOwnerScope()->whereKey($sessionId)->toBase()->value('status');
 
     try {
@@ -841,8 +842,8 @@ function chk04EnginePreTokenRecoveryOutcome(string $sessionId, string $workdir):
         $paymentData = $session->payment_data ?? [];
         $paymentData['retry_requested_for_attempt'] = (int) $session->payment_attempts;
 
-        $session->setStepState('process_payment', StepStatus::Pending);
-        $session->persistState(['payment_data' => $paymentData]);
+        CheckoutSessionStore::setStepState($session, 'process_payment', StepStatus::Pending);
+        CheckoutSessionStore::persist($session, ['payment_data' => $paymentData]);
 
         return $manager->claim($session, 'chip');
     });
@@ -940,8 +941,8 @@ function chk13EnginePaidRecoveryOutcome(string $sessionId, string $workdir): arr
         $session = CheckoutSession::withoutOwnerScope()->whereKey($sessionId)->lockForUpdate()->firstOrFail();
         $paymentData = $session->payment_data ?? [];
         $paymentData['retry_requested_for_attempt'] = (int) $session->payment_attempts;
-        $session->setStepState('process_payment', StepStatus::Pending);
-        $session->persistState(['payment_data' => $paymentData]);
+        CheckoutSessionStore::setStepState($session, 'process_payment', StepStatus::Pending);
+        CheckoutSessionStore::persist($session, ['payment_data' => $paymentData]);
 
         return $manager->claim($session, 'chip');
     });
@@ -1024,7 +1025,7 @@ function chk13EngineUnresolvedAdoptionOutcome(string $sessionId, string $workdir
         $session = CheckoutSession::withoutOwnerScope()->whereKey($sessionId)->lockForUpdate()->firstOrFail();
         $paymentData = $session->payment_data ?? [];
         $paymentData['retry_requested_for_attempt'] = (int) $session->payment_attempts;
-        $session->persistState(['payment_data' => $paymentData]);
+        CheckoutSessionStore::persist($session, ['payment_data' => $paymentData]);
 
         return $manager->claim($session, 'chip');
     });

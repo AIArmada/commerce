@@ -19,6 +19,7 @@
   },
   "suggest": {
     "aiarmada/cart": "Optional integration",
+    "aiarmada/checkout": "Optional checkout discount allocation integration",
     "aiarmada/orders": "Optional integration",
     "aiarmada/products": "For product/category targeting in promotions",
     "aiarmada/vouchers": "Optional integration"

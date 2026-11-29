@@ -3,8 +3,9 @@
 declare(strict_types=1);
 
 use AIArmada\Cart\Facades\Cart;
-use AIArmada\Checkout\Contracts\CheckoutServiceInterface;
 use AIArmada\Checkout\Exceptions\InvalidCheckoutStateException;
+use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Runtime\CheckoutServiceInterface;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 
@@ -53,4 +54,21 @@ it('does not auto assign owner when auto assignment is disabled', function (): v
 
     expect($session->owner_type)->toBeNull()
         ->and($session->owner_id)->toBeNull();
+});
+
+it('rejects mutation of another owners checkout even when the caller holds the model', function (): void {
+    $ownerA = User::factory()->create();
+    $ownerB = User::factory()->create();
+    $session = OwnerContext::withOwner($ownerA, fn () => CheckoutSession::forceCreate([
+        'cart_id' => 'cross-owner-checkout-mutation',
+    ]));
+
+    OwnerContext::withOwner($ownerB, function () use ($session): void {
+        $service = app(CheckoutServiceInterface::class);
+
+        expect(fn () => $service->processCheckout($session))->toThrow(InvalidCheckoutStateException::class)
+            ->and(fn () => $service->retryPayment($session))->toThrow(InvalidCheckoutStateException::class)
+            ->and(fn () => $service->cancelCheckout($session))->toThrow(InvalidCheckoutStateException::class)
+            ->and(fn () => $service->handlePaymentCallback($session, 'failure'))->toThrow(InvalidCheckoutStateException::class);
+    });
 });

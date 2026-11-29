@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Services;
 
-use AIArmada\Checkout\Contracts\CheckoutStepInterface;
-use AIArmada\Checkout\Contracts\CheckoutStepRegistryInterface;
-use AIArmada\Checkout\Contracts\MutableStepRegistryInterface;
 use AIArmada\Checkout\Exceptions\CheckoutStepException;
+use AIArmada\Checkout\Runtime\CheckoutStepInterface;
+use AIArmada\Checkout\Runtime\CheckoutStepRegistryInterface;
+use AIArmada\Checkout\Runtime\MutableStepRegistryInterface;
 use Closure;
 
 final class CheckoutStepRegistry implements CheckoutStepRegistryInterface, MutableStepRegistryInterface

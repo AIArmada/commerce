@@ -23,6 +23,11 @@ class ProcessJntWebhook extends CommerceWebhookProcessor
     /** @var array<string, mixed> */
     private array $trackingOutcome = [];
 
+    private ?string $cachedBizContentSource = null;
+
+    /** @var array<string, mixed>|null */
+    private ?array $cachedBizContent = null;
+
     public function __construct(WebhookCall $webhookCall)
     {
         parent::__construct($webhookCall);
@@ -99,9 +104,15 @@ class ProcessJntWebhook extends CommerceWebhookProcessor
             return null;
         }
 
-        $decoded = json_decode($bizContent, true);
+        if ($this->cachedBizContentSource === $bizContent) {
+            return $this->cachedBizContent;
+        }
 
-        return is_array($decoded) ? $decoded : null;
+        $decoded = json_decode($bizContent, true);
+        $this->cachedBizContentSource = $bizContent;
+        $this->cachedBizContent = is_array($decoded) ? $decoded : null;
+
+        return $this->cachedBizContent;
     }
 
     protected function extractEventType(array $payload): string
