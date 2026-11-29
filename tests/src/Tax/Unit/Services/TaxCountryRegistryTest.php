@@ -82,3 +82,10 @@ it('covers every EU member and uses the Greek VAT prefix EL', function (): void 
     expect($registry->forCountry('GR')->validateTaxId('EL123456789'))->toBeTrue()
         ->and($registry->forCountry('ZZ')->hasPreset())->toBeFalse();
 });
+
+it('rejects malformed country system configuration before resolving the registry', function (mixed $configured): void {
+    config(['tax.countries.systems' => $configured]);
+
+    expect(fn () => TaxCountryRegistry::configuredClasses())
+        ->toThrow(InvalidArgumentException::class, 'Configured tax country systems must be an array of class strings.');
+})->with([null, MalaysiaTaxSystem::class, 123]);

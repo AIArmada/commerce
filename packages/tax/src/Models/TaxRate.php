@@ -225,10 +225,12 @@ class TaxRate extends TaxModel implements Auditable
         $at = $at === null ? CarbonImmutable::now('UTC') : CarbonImmutable::instance($at)->utc();
 
         $instant = self::formatEffectiveInstant($at, $query->getModel()->getConnection()->getDriverName());
+        $effectiveFrom = $query->qualifyColumn('effective_from');
+        $effectiveUntil = $query->qualifyColumn('effective_until');
 
         return $query
-            ->where(fn (Builder $inner): Builder => $inner->whereNull('effective_from')->orWhere('effective_from', '<=', $instant))
-            ->where(fn (Builder $inner): Builder => $inner->whereNull('effective_until')->orWhere('effective_until', '>', $instant));
+            ->where(fn (Builder $inner): Builder => $inner->whereNull($effectiveFrom)->orWhere($effectiveFrom, '<=', $instant))
+            ->where(fn (Builder $inner): Builder => $inner->whereNull($effectiveUntil)->orWhere($effectiveUntil, '>', $instant));
     }
 
     /**
@@ -255,12 +257,12 @@ class TaxRate extends TaxModel implements Auditable
 
     public function getEffectiveFromAttribute(?string $value): ?CarbonImmutable
     {
-        return $value === null ? null : CarbonImmutable::parse($value, 'UTC')->utc();
+        return self::parseEffectiveInstant($value);
     }
 
     public function getEffectiveUntilAttribute(?string $value): ?CarbonImmutable
     {
-        return $value === null ? null : CarbonImmutable::parse($value, 'UTC')->utc();
+        return self::parseEffectiveInstant($value);
     }
 
     public function setEffectiveFromAttribute(DateTimeInterface | string | null $value): void
@@ -275,15 +277,20 @@ class TaxRate extends TaxModel implements Auditable
 
     private function normalizeEffectiveInstant(DateTimeInterface | string | null $value): ?string
     {
-        if ($value === null) {
+        $instant = self::parseEffectiveInstant($value);
+
+        return $instant === null ? null : self::formatEffectiveInstant($instant, $this->getConnection()->getDriverName());
+    }
+
+    private static function parseEffectiveInstant(DateTimeInterface | string | null $value): ?CarbonImmutable
+    {
+        if ($value === null || (is_string($value) && mb_trim($value) === '')) {
             return null;
         }
 
-        $instant = $value instanceof DateTimeInterface
+        return $value instanceof DateTimeInterface
             ? CarbonImmutable::instance($value)->utc()
             : CarbonImmutable::parse($value, 'UTC')->utc();
-
-        return self::formatEffectiveInstant($instant, $this->getConnection()->getDriverName());
     }
 
     private static function formatEffectiveInstant(CarbonImmutable $instant, string $driver): string

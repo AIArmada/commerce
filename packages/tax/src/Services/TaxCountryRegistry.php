@@ -43,9 +43,15 @@ final class TaxCountryRegistry
     /** @return list<class-string<CountryTaxSystemInterface>> */
     public static function configuredClasses(): array
     {
+        $configured = config('tax.countries.systems', []);
+
+        if (! is_array($configured)) {
+            throw new InvalidArgumentException('Configured tax country systems must be an array of class strings.');
+        }
+
         $classes = [];
 
-        foreach (config('tax.countries.systems', []) as $class) {
+        foreach ($configured as $class) {
             if (! is_string($class) || ! is_a($class, CountryTaxSystemInterface::class, true)) {
                 throw new InvalidArgumentException('Configured tax country systems must implement CountryTaxSystemInterface.');
             }
