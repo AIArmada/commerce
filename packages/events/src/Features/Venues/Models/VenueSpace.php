@@ -22,6 +22,7 @@ use InvalidArgumentException;
  * @property string $id
  * @property string|null $venue_id
  * @property string $name
+ * @property string $slug
  * @property string|null $code
  * @property string|null $space_type
  * @property string|null $level
@@ -90,7 +91,7 @@ class VenueSpace extends Model
      */
     public function venue(): BelongsTo
     {
-        return $this->belongsTo(ModelResolver::venueClass());
+        return $this->belongsTo(ModelResolver::venueClass(), 'venue_id');
     }
 
     /**
@@ -104,7 +105,7 @@ class VenueSpace extends Model
      */
     public function facilities(): HasMany
     {
-        return $this->hasMany(VenueFacility::class);
+        return $this->hasMany(VenueFacility::class, 'venue_space_id');
     }
 
     /**
@@ -129,7 +130,7 @@ class VenueSpace extends Model
             throw new InvalidArgumentException('A venue id must be a valid UUID string or null.');
         }
 
-        if ($venueId !== null && ! Venue::query()->whereKey($venueId)->exists()) {
+        if ($venueId !== null && ! ModelResolver::venueClass()::query()->whereKey($venueId)->exists()) {
             throw new InvalidArgumentException("Venue [{$venueId}] does not exist.");
         }
 

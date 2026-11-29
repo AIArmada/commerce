@@ -73,7 +73,7 @@ final class EventWalkIn extends Model
         /** @var class-string<Model> $modelClass */
         $modelClass = ModelResolver::eventClass();
 
-        return $this->belongsTo($modelClass);
+        return $this->belongsTo($modelClass, 'event_id');
     }
 
     /**

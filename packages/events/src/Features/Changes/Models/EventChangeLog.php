@@ -87,7 +87,7 @@ final class EventChangeLog extends Model
      */
     public function event(): BelongsTo
     {
-        return $this->belongsTo(ModelResolver::eventClass());
+        return $this->belongsTo(ModelResolver::eventClass(), 'event_id');
     }
 
     /**
