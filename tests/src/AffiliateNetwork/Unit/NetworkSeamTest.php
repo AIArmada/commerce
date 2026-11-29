@@ -212,6 +212,7 @@ final class FakeNetworkLedger implements NetworkLedger
                     'source_ref' => $draft->linkId,
                     'commission_currency' => $draft->currency,
                     'commission_minor' => $draft->commissionMinor,
+                    'event_type' => $draft->eventType,
                 ];
             }
         }
