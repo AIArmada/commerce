@@ -2,19 +2,25 @@
 
 declare(strict_types=1);
 
+use AIArmada\Checkout\Actions\CheckoutFinalizer;
 use AIArmada\Checkout\Actions\HandleCheckoutPaymentCallback;
-use AIArmada\Checkout\Data\CheckoutResult;
+use AIArmada\Checkout\Data\PaymentResult;
+use AIArmada\Checkout\Data\PaymentStatus;
 use AIArmada\Checkout\EntryPoints\Http\Controllers\PaymentCallbackController;
 use AIArmada\Checkout\Models\CheckoutSession;
-use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\Runtime\CheckoutServiceInterface;
+use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
+use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
+use AIArmada\Checkout\Services\CheckoutService;
+use AIArmada\Checkout\Services\CheckoutStepRegistry;
+use AIArmada\Checkout\Services\StepExecutor;
 use AIArmada\Checkout\States\AwaitingPayment;
 use AIArmada\Checkout\States\Completed;
-use AIArmada\Checkout\Support\CheckoutResultFactory;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Orders\Models\Order;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -53,22 +59,14 @@ it('consumes a successful callback token without reprocessing a replay', functio
     config()->set('checkout.redirects.failure', '/checkout/failed');
 
     $orderId = (string) Str::uuid();
-    $checkoutService = mock(CheckoutServiceInterface::class);
-    $checkoutService->shouldReceive('handlePaymentCallback')
-        ->once()
-        ->andReturnUsing(function (CheckoutSession $session) use ($orderId): CheckoutResult {
-            CheckoutSessionStore::transitionStatus($session, Completed::class);
-            CheckoutSessionStore::persist($session, [
-                'order_id' => $orderId,
-                'payment_redirect_url' => null,
-            ]);
-
-            return CheckoutResultFactory::success($session, $orderId);
-        });
-    app()->instance(CheckoutServiceInterface::class, $checkoutService);
+    bindCheckoutCallbackTokenService('pay_single_use');
 
     $session = CheckoutSession::forceCreate([
         'cart_id' => 'callback-token-single-use',
+        'order_id' => $orderId,
+        'payment_id' => 'pay_single_use',
+        'grand_total' => 1000,
+        'currency' => 'MYR',
         'status' => AwaitingPayment::class,
         'selected_payment_gateway' => 'chip',
         'payment_data' => [
@@ -172,6 +170,9 @@ it('persists callback consumption in the verified session owner context', functi
     $other = User::factory()->create();
     $session = OwnerContext::withOwner($owner, fn () => CheckoutSession::forceCreate([
         'cart_id' => 'owned-browser-callback',
+        'payment_id' => 'pay_owned_callback',
+        'grand_total' => 1000,
+        'currency' => 'MYR',
         'status' => AwaitingPayment::class,
         'selected_payment_gateway' => 'chip',
         'payment_data' => [
@@ -179,16 +180,7 @@ it('persists callback consumption in the verified session owner context', functi
             'callback_token_created_at' => CarbonImmutable::now()->toIso8601String(),
         ],
     ]));
-    $checkoutService = mock(CheckoutServiceInterface::class);
-    $checkoutService->shouldReceive('handlePaymentCallback')
-        ->once()
-        ->andReturnUsing(function (CheckoutSession $locked) use ($owner): CheckoutResult {
-            expect(OwnerContext::resolve()?->getKey())->toBe($owner->getKey());
-            CheckoutSessionStore::transitionStatus($locked, Completed::class);
-
-            return CheckoutResultFactory::success($locked);
-        });
-    app()->instance(CheckoutServiceInterface::class, $checkoutService);
+    bindCheckoutCallbackTokenService('pay_owned_callback', $owner);
 
     OwnerContext::withOwner($other, function () use ($session, $other): void {
         $outcome = app(HandleCheckoutPaymentCallback::class)->handle(
@@ -274,3 +266,36 @@ it('rejects completed callbacks when the session owner no longer exists', functi
 
     expect($outcome->sessionNotFound)->toBeTrue();
 });
+
+function bindCheckoutCallbackTokenService(string $paymentId, ?User $owner = null): void
+{
+    $processor = mock(PaymentProcessorInterface::class);
+    $processor->shouldReceive('checkStatus')
+        ->once()
+        ->with($paymentId)
+        ->andReturnUsing(function () use ($paymentId, $owner): PaymentResult {
+            if ($owner !== null) {
+                expect(OwnerContext::resolve()?->getKey())->toBe($owner->getKey());
+            }
+
+            return new PaymentResult(
+                status: PaymentStatus::Completed,
+                paymentId: $paymentId,
+                amount: 1000,
+                currency: 'MYR',
+            );
+        });
+
+    $resolver = mock(PaymentGatewayResolverInterface::class);
+    $resolver->shouldReceive('resolve')->with('chip')->once()->andReturn($processor);
+    $registry = new CheckoutStepRegistry;
+    $events = app(Dispatcher::class);
+
+    app()->instance(CheckoutServiceInterface::class, new CheckoutService(
+        stepRegistry: $registry,
+        events: $events,
+        stepExecutor: new StepExecutor($registry, $events),
+        finalizer: new CheckoutFinalizer($events),
+        paymentResolver: $resolver,
+    ));
+}

@@ -884,7 +884,7 @@ final class CheckoutService implements CheckoutServiceInterface
         }
     }
 
-    private function continueFromStep(CheckoutSession $session, string $fromStep): CheckoutResult
+    private function continueFromStep(CheckoutSession $session, string $fromStep, bool $consumeCallbackToken = false): CheckoutResult
     {
         $pipelineResult = $this->stepExecutor->run($session, fromStep: $fromStep);
 
@@ -896,7 +896,7 @@ final class CheckoutService implements CheckoutServiceInterface
             return $this->handleCheckoutFailureResult($session, $pipelineResult);
         }
 
-        return $this->finalizer->finalize($session);
+        return $this->finalizer->finalize($session, consumeCallbackToken: $consumeCallbackToken);
     }
 
     private function handleCheckoutFailure(CheckoutSession $session, Throwable $e): ?CheckoutResult
@@ -1163,7 +1163,7 @@ final class CheckoutService implements CheckoutServiceInterface
             'payment_redirect_url' => null,
         ], Processing::class);
 
-        return $this->continueFromStep($session, 'process_payment');
+        return $this->continueFromStep($session, 'process_payment', consumeCallbackToken: true);
     }
 
     /**

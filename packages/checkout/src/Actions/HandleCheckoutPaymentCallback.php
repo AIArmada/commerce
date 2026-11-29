@@ -5,14 +5,12 @@ declare(strict_types=1);
 namespace AIArmada\Checkout\Actions;
 
 use AIArmada\Checkout\Models\CheckoutSession;
-use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\Runtime\CheckoutServiceInterface;
 use AIArmada\Checkout\Services\PaymentAttemptManager;
 use AIArmada\Checkout\Support\CheckoutCallbackResult;
 use AIArmada\Checkout\Support\CheckoutCallbackStatePolicy;
 use AIArmada\Checkout\Support\CheckoutCallbackTokenPolicy;
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
@@ -94,35 +92,14 @@ final readonly class HandleCheckoutPaymentCallback
 
         return OwnerContext::withOwner(
             $authorized->hasOwner() ? $authorized->owner : null,
-            fn (): CheckoutCallbackResult => $this->processAuthorizedCallback($authorized, $callbackType, $payload, lockConsumption: true),
+            fn (): CheckoutCallbackResult => $this->processAuthorizedCallback($authorized, $callbackType, $payload),
         );
     }
 
     /** @param array<string, mixed> $payload */
-    private function processAuthorizedCallback(CheckoutSession $session, string $callbackType, array $payload, bool $lockConsumption = false): CheckoutCallbackResult
+    private function processAuthorizedCallback(CheckoutSession $session, string $callbackType, array $payload): CheckoutCallbackResult
     {
         $result = $this->checkoutService->handlePaymentCallback($session, $callbackType, $payload);
-
-        if ($callbackType === 'success' && $result->success) {
-            $consume = static function (CheckoutSession $processed): void {
-                $paymentData = $processed->payment_data ?? [];
-                $paymentData['callback_token_consumed_at'] = CarbonImmutable::now()->toIso8601String();
-                CheckoutSessionStore::persist($processed, ['payment_data' => $paymentData]);
-            };
-
-            if ($lockConsumption) {
-                DB::transaction(function () use ($session, $consume): void {
-                    $locked = CheckoutSession::whereKey($session->getKey())->lockForUpdate()->first();
-
-                    if ($locked !== null && $this->statePolicy->isCallbackIdempotent($locked)) {
-                        $consume($locked);
-                        CheckoutSessionStore::syncFromLocked($session, $locked);
-                    }
-                });
-            } else {
-                $consume($session);
-            }
-        }
 
         return CheckoutCallbackResult::processed($session, $result);
     }

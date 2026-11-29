@@ -14,6 +14,7 @@ use AIArmada\Checkout\States\Completed;
 use AIArmada\Checkout\States\Processing;
 use AIArmada\Checkout\Support\CheckoutResultFactory;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -25,7 +26,7 @@ final class CheckoutFinalizer
         private readonly ?CartManagerInterface $cartManager = null,
     ) {}
 
-    public function finalize(CheckoutSession $session): CheckoutResult
+    public function finalize(CheckoutSession $session, bool $consumeCallbackToken = false): CheckoutResult
     {
         if ($session->status->is(Completed::class)) {
             return CheckoutResultFactory::success($session);
@@ -35,7 +36,15 @@ final class CheckoutFinalizer
             CheckoutSessionStore::transitionStatus($session, Processing::class);
         }
 
-        CheckoutSessionStore::transitionStatus($session, Completed::class);
+        $attributes = [];
+
+        if ($consumeCallbackToken) {
+            $paymentData = $session->payment_data ?? [];
+            $paymentData['callback_token_consumed_at'] = CarbonImmutable::now()->toIso8601String();
+            $attributes['payment_data'] = $paymentData;
+        }
+
+        CheckoutSessionStore::persistAndTransition($session, $attributes, Completed::class);
 
         $this->events->dispatch(new CheckoutCompleted($session));
 
