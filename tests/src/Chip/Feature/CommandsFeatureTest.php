@@ -7,6 +7,7 @@ use AIArmada\Chip\Features\WebhookDelivery\Actions\WebhookRetryManager;
 use AIArmada\Chip\Features\WebhookDelivery\EntryPoints\Commands\CleanWebhooksCommand;
 use AIArmada\Chip\Features\WebhookDelivery\EntryPoints\Commands\RetryWebhooksCommand;
 use AIArmada\Chip\Features\WebhookDelivery\Models\Webhook;
+use AIArmada\Chip\Features\WebhookDelivery\Support\WebhookOwnerBatchRunner;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
@@ -328,4 +329,30 @@ it('prunes old duplicate deliveries only for the requested owner', function (): 
     expect(OwnerContext::withOwner($owner, fn () => $cleaner->handle($cutoff, 'processed', $owner)))->toBe(1)
         ->and($rows[0]->fresh())->toBeNull()
         ->and($rows[1]->fresh())->not->toBeNull();
+});
+
+it('discovers owners with only duplicate webhook rows for retention', function (): void {
+    config()->set('chip.owner.enabled', true);
+    $owner = User::query()->create(['name' => 'Duplicate Only Owner', 'email' => 'duplicate-only-owner@example.com', 'password' => 'secret']);
+    $row = WebhookCall::query()->forceCreate([
+        'name' => Webhook::WEBHOOK_NAME,
+        'url' => 'https://example.test/webhook',
+        'payload' => [],
+        'status' => 'processed',
+        'processed_at' => now()->subDays(40),
+        'created_at' => now()->subDays(40),
+        'owner_type' => $owner->getMorphClass(),
+        'owner_id' => (string) $owner->getKey(),
+    ]);
+
+    $cleaner = app(CleanWebhooks::class);
+    $cutoff = CarbonImmutable::now()->subDays(30);
+    $deleted = app(WebhookOwnerBatchRunner::class)->run(function ($tenant) use ($cleaner, $cutoff): array {
+        $count = $cleaner->handle($cutoff, 'processed', $tenant);
+
+        return ['processed' => $count, 'succeeded' => $count, 'failed' => 0];
+    });
+
+    expect($deleted['succeeded'])->toBe(1)
+        ->and($row->fresh())->toBeNull();
 });

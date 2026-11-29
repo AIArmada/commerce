@@ -17,6 +17,7 @@ use LogicException;
 use Spatie\WebhookClient\Exceptions\InvalidConfig;
 use Spatie\WebhookClient\WebhookConfigRepository;
 use Spatie\WebhookClient\WebhookProcessor;
+use Symfony\Component\HttpFoundation\InputBag;
 
 class WebhookController extends Controller
 {
@@ -80,6 +81,7 @@ class WebhookController extends Controller
         }
 
         $request->query->replace([]);
+        $request->setJson(new InputBag($payload));
         $request->replace($payload);
 
         $verifiedConfig = clone $config;
