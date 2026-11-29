@@ -205,7 +205,7 @@ describe('WebhookService', function (): void {
     it('parses payloads and rejects invalid json', function (): void {
         $payload = json_encode(['foo' => 'bar'], JSON_THROW_ON_ERROR);
 
-        expect($this->webhookService->parsePayload($payload))->toEqual((object) ['foo' => 'bar']);
+        expect($this->webhookService->parsePayload($payload))->toEqual(['foo' => 'bar']);
 
         expect(fn () => $this->webhookService->parsePayload('{invalid json'))
             ->toThrow(WebhookVerificationException::class, 'Invalid JSON payload');

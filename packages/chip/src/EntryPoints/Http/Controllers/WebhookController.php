@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Chip\EntryPoints\Http\Controllers;
 
 use AIArmada\Chip\Support\ChipWebhookOwnerResolver;
+use AIArmada\Chip\Webhooks\ChipWebhookPayload;
 use AIArmada\Chip\Webhooks\VerifiedChipWebhookSignature;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Database\Eloquent\Model;
@@ -25,7 +26,7 @@ class WebhookController extends Controller
     public function handle(Request $request): JsonResponse
     {
         /** @var array<string, mixed> $payload */
-        $payload = $request->json()->all();
+        $payload = ChipWebhookPayload::read($request);
         $eventType = $payload['event_type'] ?? 'unknown';
 
         $routeName = $request->route()?->getName() ?: 'chip.webhook';

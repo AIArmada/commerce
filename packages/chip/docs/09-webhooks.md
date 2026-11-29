@@ -82,7 +82,7 @@ Route::post('/webhooks/chip/manual', function (Request $request) {
 
     abort_unless($service->verifySignature($request), 400, 'Invalid signature');
 
-    $payload = (array) $service->parsePayload($request->getContent());
+    $payload = $service->parsePayload($request->getContent());
 
     return response()->json([
         'received' => true,

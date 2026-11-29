@@ -8,6 +8,7 @@ use AIArmada\Chip\Contracts\ChipCollectTransport;
 use AIArmada\Chip\Exceptions\WebhookVerificationException;
 use AIArmada\Chip\Features\WebhookDelivery\Api\PublicKeyCache;
 use AIArmada\Chip\Support\ChipWebhookOwnerResolver;
+use AIArmada\Chip\Webhooks\ChipWebhookPayload;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use Closure;
@@ -199,15 +200,16 @@ class WebhookService
         return app(PublicKeyCache::class)->remember($cacheKey, $fetch);
     }
 
-    public function parsePayload(string $payload): object
+    /** @return array<string, mixed> */
+    public function parsePayload(string $payload): array
     {
         $data = json_decode($payload, true);
 
-        if (json_last_error() !== JSON_ERROR_NONE) {
+        if (! is_array($data) || json_last_error() !== JSON_ERROR_NONE) {
             throw new WebhookVerificationException('Invalid JSON payload');
         }
 
-        return (object) $data;
+        return $data;
     }
 
     /**
@@ -264,8 +266,8 @@ class WebhookService
             return null;
         }
 
-        $payload = json_decode($request->getContent(), true);
-        $brandId = is_array($payload) ? ChipWebhookOwnerResolver::brandIdFromPayload($payload) : null;
+        $payload = ChipWebhookPayload::read($request);
+        $brandId = ChipWebhookOwnerResolver::brandIdFromPayload($payload);
 
         if (! is_string($brandId) || $brandId === '') {
             throw new WebhookVerificationException('A CHIP Collect webhook brand is required for signature verification.');

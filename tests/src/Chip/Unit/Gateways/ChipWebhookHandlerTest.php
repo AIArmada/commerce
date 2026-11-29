@@ -132,7 +132,7 @@ describe('ChipWebhookHandler parseWebhook status mapping', function (): void {
         $webhookService = Mockery::mock(WebhookService::class);
         $webhookService->shouldReceive('parsePayload')
             ->once()
-            ->andReturn((object) $payload);
+            ->andReturn($payload);
 
         $collectService = Mockery::mock(ChipCollectService::class);
         $handler = new ChipWebhookHandler($webhookService, $collectService);
@@ -153,7 +153,7 @@ describe('ChipWebhookHandler parseWebhook status mapping', function (): void {
         $webhookService = Mockery::mock(WebhookService::class);
         $webhookService->shouldReceive('parsePayload')
             ->once()
-            ->andReturn((object) $payload);
+            ->andReturn($payload);
 
         $collectService = Mockery::mock(ChipCollectService::class);
         $handler = new ChipWebhookHandler($webhookService, $collectService);
@@ -174,7 +174,7 @@ describe('ChipWebhookHandler parseWebhook status mapping', function (): void {
         $webhookService = Mockery::mock(WebhookService::class);
         $webhookService->shouldReceive('parsePayload')
             ->once()
-            ->andReturn((object) $payload);
+            ->andReturn($payload);
 
         $collectService = Mockery::mock(ChipCollectService::class);
         $handler = new ChipWebhookHandler($webhookService, $collectService);
@@ -195,7 +195,7 @@ describe('ChipWebhookHandler parseWebhook status mapping', function (): void {
         $webhookService = Mockery::mock(WebhookService::class);
         $webhookService->shouldReceive('parsePayload')
             ->once()
-            ->andReturn((object) $payload);
+            ->andReturn($payload);
 
         $collectService = Mockery::mock(ChipCollectService::class);
         $handler = new ChipWebhookHandler($webhookService, $collectService);
@@ -303,7 +303,7 @@ describe('ChipWebhookHandler getPaymentFromWebhook', function (): void {
         $webhookService = Mockery::mock(WebhookService::class);
         $webhookService->shouldReceive('parsePayload')
             ->once()
-            ->andReturn((object) $payload);
+            ->andReturn($payload);
 
         $collectService = Mockery::mock(ChipCollectService::class);
         $collectService->shouldReceive('getPurchase')

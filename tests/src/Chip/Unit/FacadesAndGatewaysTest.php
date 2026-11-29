@@ -165,7 +165,7 @@ describe('ChipWebhookHandler', function (): void {
 
             $this->webhookService->shouldReceive('parsePayload')
                 ->once()
-                ->andReturn((object) [
+                ->andReturn([
                     'id' => 'purchase-123',
                     'event_type' => 'purchase.paid',
                     'type' => 'purchase',

@@ -52,8 +52,7 @@ final class ChipWebhookHandler implements WebhookHandlerInterface
 
     public function parseWebhook(WebhookRequestData $request): WebhookPayload
     {
-        $payload = $this->webhookService->parsePayload($request->body);
-        $data = (array) $payload;
+        $data = $this->webhookService->parsePayload($request->body);
         $eventType = $this->eventTypeFromPayload($data);
 
         if (WebhookEventType::tryFrom($eventType) === null) {
