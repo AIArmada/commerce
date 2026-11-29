@@ -16,6 +16,7 @@ use AIArmada\Checkout\States\Pending;
 use AIArmada\Checkout\States\Processing;
 use AIArmada\Checkout\Support\CheckoutPaymentReference;
 use AIArmada\Checkout\Support\CheckoutResultFactory;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Spatie\WebhookClient\Models\WebhookCall;
 
@@ -263,6 +264,9 @@ describe('ProcessCheckoutPaymentNotification', function (): void {
 });
 
 it('stamps and deduplicates Stripe webhook deliveries by their actual event type', function (): void {
+    Schema::dropIfExists('webhook_calls');
+    (require dirname(__DIR__, 3) . '/packages/commerce-support/database/migrations/1970_01_01_000003_create_webhook_calls_table.php.stub')->up();
+
     config()->set('checkout.routes.webhooks.stripe', [
         'config' => 'checkout-stripe-type-test',
         'gateways' => ['cashier'],
@@ -276,7 +280,7 @@ it('stamps and deduplicates Stripe webhook deliveries by their actual event type
 
     $service = mock(CheckoutServiceInterface::class);
     $service->shouldReceive('handlePaymentCallback')
-        ->once()
+        ->twice()
         ->andReturn(CheckoutResultFactory::success($session));
 
     $payload = [
@@ -298,12 +302,18 @@ it('stamps and deduplicates Stripe webhook deliveries by their actual event type
 
     $first = WebhookCall::query()->create($attributes);
     $duplicate = WebhookCall::query()->create($attributes);
+    $distinct = WebhookCall::query()->create(array_replace($attributes, [
+        'payload' => array_replace($payload, ['type' => 'checkout.session.completed']),
+    ]));
 
     (new ProcessCheckoutWebhook($first))->handle();
     (new ProcessCheckoutWebhook($duplicate))->handle();
+    (new ProcessCheckoutWebhook($distinct))->handle();
 
     expect($first->fresh()->getAttribute('event_type'))->toBe('payment_intent.succeeded')
         ->and($first->fresh()->getAttribute('event_id'))->toBe($payload['id'])
         ->and($duplicate->fresh()->getAttribute('processed_at'))->not->toBeNull()
-        ->and($duplicate->fresh()->getAttribute('event_id'))->toBeNull();
+        ->and($duplicate->fresh()->getAttribute('event_id'))->toBeNull()
+        ->and($distinct->fresh()->getAttribute('event_type'))->toBe('checkout.session.completed')
+        ->and($distinct->fresh()->getAttribute('event_id'))->toBe($payload['id']);
 });
