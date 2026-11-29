@@ -303,7 +303,7 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
                 ]);
             }
 
-            if ($this->paymentCompensationPending($session, $paymentId)) {
+            if ($this->attemptManager()->hasPendingCompensation($session)) {
                 $result = is_string($provider)
                     && $provider !== ''
                     && $processor instanceof ProviderAwarePaymentProcessorInterface
@@ -378,21 +378,6 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
             }
 
             if (in_array($entry['data']['operation'] ?? null, ['refund', 'void'], true)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private function paymentCompensationPending(CheckoutSession $session, string $paymentId): bool
-    {
-        foreach ($session->getCompensationLog() as $entry) {
-            if (($entry['step_identifier'] ?? null) === $this->getIdentifier()
-                && ($entry['status'] ?? null) === StepStatus::Processing->value
-                && ($entry['data']['payment_id'] ?? null) === $paymentId
-                && in_array($entry['data']['operation'] ?? null, ['refund', 'void'], true)
-            ) {
                 return true;
             }
         }

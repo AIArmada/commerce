@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Checkout\Actions\CheckoutFinalizer;
 use AIArmada\Checkout\Contracts\PaymentCompensationInterface;
+use AIArmada\Checkout\Data\PaymentClaimStatus;
 use AIArmada\Checkout\Data\PaymentRequest;
 use AIArmada\Checkout\Data\PaymentResult;
 use AIArmada\Checkout\Data\PaymentStatus;
@@ -16,6 +17,7 @@ use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
 use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
 use AIArmada\Checkout\Services\CheckoutService;
 use AIArmada\Checkout\Services\CheckoutStepRegistry;
+use AIArmada\Checkout\Services\PaymentAttemptManager;
 use AIArmada\Checkout\Services\StepExecutor;
 use AIArmada\Checkout\States\PaymentFailed;
 use AIArmada\Checkout\Steps\ProcessPaymentStep;
@@ -335,10 +337,19 @@ describe('checkout compensation', function (): void {
             ->and($processor->refundAmount)->toBe(1500);
 
         CheckoutSessionStore::recordCompensation($async, 'process_payment', $initial);
-        $processor->refundConfirmed = true;
+        $manager = app(PaymentAttemptManager::class);
+        expect($manager->hasPendingCompensation($async))->toBeTrue()
+            ->and($manager->claim($async, 'test')->status)->toBe(PaymentClaimStatus::Observed);
 
-        expect($step->compensate($async)->isCompensated())->toBeTrue()
+        $processor->refundConfirmed = true;
+        $confirmed = $step->compensate($async);
+
+        expect($confirmed->isCompensated())->toBeTrue()
             ->and($processor->refundCount)->toBe(2);
+
+        CheckoutSessionStore::recordCompensation($async, 'process_payment', $confirmed);
+
+        expect($manager->hasPendingCompensation($async))->toBeFalse();
     });
 });
 

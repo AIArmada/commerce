@@ -72,6 +72,10 @@ final class PaymentAttemptManager
                 return PaymentAttemptClaim::rejected();
             }
 
+            if ($this->hasPendingCompensation($session)) {
+                return PaymentAttemptClaim::observed();
+            }
+
             $classification = $this->outcomeClassification($session);
 
             if ($classification === PaymentAttemptOutcome::Recorded) {
@@ -95,6 +99,32 @@ final class PaymentAttemptManager
 
             return $this->claimNewAttempt($session, $gateway, $provider);
         });
+    }
+
+    /**
+     * A submitted refund or void must settle before the current payment can
+     * authorize fulfillment or a replacement charge.
+     */
+    public function hasPendingCompensation(CheckoutSession $session): bool
+    {
+        $paymentId = $session->payment_id ?? data_get($session->payment_data ?? [], 'payment_id');
+
+        if (! is_string($paymentId) || $paymentId === '') {
+            return false;
+        }
+
+        foreach (array_reverse($session->getCompensationLog()) as $entry) {
+            if (($entry['step_identifier'] ?? null) !== 'process_payment'
+                || ($entry['data']['payment_id'] ?? null) !== $paymentId
+                || ! in_array($entry['data']['operation'] ?? null, ['refund', 'void'], true)
+            ) {
+                continue;
+            }
+
+            return ($entry['status'] ?? null) === StepStatus::Processing->value;
+        }
+
+        return false;
     }
 
     /**

@@ -109,8 +109,8 @@ $request = new PaymentRequest(
 ```
 
 In redirect flows, checkout stores a callback token and
-`payment_data.callback_token_created_at` before creating the payment and
-preserves it across retries. The callback routes use that token to reject
+`payment_data.callback_token_created_at` before creating the payment.
+Same-attempt recovery preserves the token; a replacement attempt rotates it. The callback routes use that token to reject
 forged or expired gateway returns, rate-limit attempts per session, and consume
 the token after a successful completion. A completed session may safely replay
 the same return URL without re-running payment confirmation.

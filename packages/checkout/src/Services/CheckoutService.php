@@ -145,6 +145,10 @@ final class CheckoutService implements CheckoutServiceInterface
                         return 'rejected';
                     }
 
+                    if ($this->attemptManager()->hasPendingCompensation($session)) {
+                        return 'reconciliation';
+                    }
+
                     if ($session->status->is(Pending::class) && $session->isExpired()) {
                         throw InvalidCheckoutStateException::sessionExpired($session->id);
                     }
@@ -161,6 +165,10 @@ final class CheckoutService implements CheckoutServiceInterface
 
                 if ($verdict === 'completed') {
                     return CheckoutResultFactory::success($session);
+                }
+
+                if ($verdict === 'reconciliation') {
+                    return CheckoutResultFactory::reconciliation($session, 'Payment compensation requires reconciliation');
                 }
 
                 if ($verdict === 'redirect') {
@@ -237,6 +245,10 @@ final class CheckoutService implements CheckoutServiceInterface
                     throw InvalidCheckoutStateException::cannotModify($session->id, $session->status->name());
                 }
 
+                if ($this->attemptManager()->hasPendingCompensation($session)) {
+                    return null;
+                }
+
                 $classification = $this->attemptManager()->outcomeClassification($session);
                 $attempts = (int) $session->payment_attempts;
                 $retryLimit = max(0, (int) config('checkout.payment.retry_limit', 3));
@@ -270,6 +282,10 @@ final class CheckoutService implements CheckoutServiceInterface
             });
 
             if ($executionOrigin === null) {
+                if ($this->attemptManager()->hasPendingCompensation($session)) {
+                    return $this->reconcilePendingCompensation($session);
+                }
+
                 return $this->resolveObservedPaymentOutcome($session);
             }
 
@@ -314,6 +330,34 @@ final class CheckoutService implements CheckoutServiceInterface
         });
     }
 
+    private function reconcilePendingCompensation(CheckoutSession $session): CheckoutResult
+    {
+        $step = $this->stepRegistry->get('process_payment');
+
+        if ($step === null) {
+            throw CheckoutStepException::stepNotFound('process_payment');
+        }
+
+        $paymentId = $session->payment_id ?? data_get($session->payment_data ?? [], 'payment_id');
+        $result = $step->compensate($session);
+
+        return DB::transaction(function () use ($session, $paymentId, $result): CheckoutResult {
+            $this->lockAndRefreshSession($session);
+
+            if ($this->attemptManager()->hasPendingCompensation($session)
+                && $paymentId === ($session->payment_id ?? data_get($session->payment_data ?? [], 'payment_id'))
+                && $result->isCompensated()
+            ) {
+                CheckoutSessionStore::recordCompensation($session, 'process_payment', $result);
+                CheckoutSessionStore::setStepState($session, 'process_payment', StepStatus::RolledBack);
+
+                return CheckoutResultFactory::failed($session, 'Payment compensation confirmed. Retry checkout to continue.');
+            }
+
+            return CheckoutResultFactory::reconciliation($session, 'Payment compensation requires reconciliation');
+        });
+    }
+
     public function cancelCheckout(CheckoutSession $session): CheckoutSession
     {
         if (! $session->status->canCancel()) {
@@ -354,6 +398,10 @@ final class CheckoutService implements CheckoutServiceInterface
         return $this->withSessionOwnerContext($session, function () use ($session, $callbackType, $payload): CheckoutResult {
             $handle = function () use ($session, $callbackType, $payload): CheckoutResult {
                 $this->lockAndRefreshSession($session);
+
+                if ($this->attemptManager()->hasPendingCompensation($session)) {
+                    return CheckoutResultFactory::reconciliation($session, 'Payment compensation requires reconciliation');
+                }
 
                 if ($callbackType === 'cancel') {
                     if ($session->status->is(Completed::class)) {
