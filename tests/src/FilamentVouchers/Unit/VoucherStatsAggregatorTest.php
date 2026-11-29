@@ -5,11 +5,10 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentVouchers\Support\VoucherStatsAggregator;
-use AIArmada\Vouchers\Enums\VoucherType;
-use AIArmada\Vouchers\Models\Voucher;
-use AIArmada\Vouchers\Models\VoucherUsage;
-use AIArmada\Vouchers\States\Active;
-use AIArmada\Vouchers\States\Expired;
+use AIArmada\Vouchers\Data\VoucherType;
+use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
+use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
+use Illuminate\Support\Facades\DB;
 
 uses(TestCase::class);
 
@@ -20,7 +19,7 @@ beforeEach(function (): void {
         'type' => VoucherType::Fixed,
         'value' => 1000,
         'currency' => 'USD',
-        'status' => Active::class,
+        'status' => 'active',
         'allows_manual_redemption' => true,
         'starts_at' => now()->subDay(),
     ]));
@@ -31,7 +30,7 @@ beforeEach(function (): void {
         'type' => VoucherType::Percentage,
         'value' => 1500,
         'currency' => 'USD',
-        'status' => Active::class,
+        'status' => 'active',
         'allows_manual_redemption' => true,
         'starts_at' => now()->addDay(),
     ]));
@@ -42,7 +41,7 @@ beforeEach(function (): void {
         'type' => VoucherType::Fixed,
         'value' => 500,
         'currency' => 'USD',
-        'status' => Expired::class,
+        'status' => 'expired',
         'allows_manual_redemption' => false,
         'expires_at' => now()->subDay(),
     ]));
@@ -75,6 +74,20 @@ it('aggregates voucher overview metrics', function (): void {
     expect($stats['expired'])->toBe(1);
     expect($stats['manual_redemptions'])->toBe(1);
     expect($stats['total_discount_minor'])->toBe(3000);
+});
+
+it('loads the overview with two aggregate queries', function (): void {
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        OwnerContext::withOwner(null, static fn () => app(VoucherStatsAggregator::class)->overview());
+    } finally {
+        $queries = DB::getQueryLog();
+        DB::disableQueryLog();
+    }
+
+    expect($queries)->toHaveCount(2);
 });
 
 it('delegates per-voucher statistics to the domain model', function (): void {

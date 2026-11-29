@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\Rewards\Contracts\RewardBenefitCouponFulfillment;
 use AIArmada\Rewards\Data\RewardCouponGrant;
 use AIArmada\Rewards\Data\RewardCouponTerms;
@@ -15,11 +16,11 @@ use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitGrant;
 use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitItem;
 use AIArmada\Rewards\Features\Benefits\Queries\RewardCouponMapper;
 use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
-use AIArmada\Vouchers\Actions\CreateVoucher;
-use AIArmada\Vouchers\Actions\RecordVoucherUsage;
-use AIArmada\Vouchers\Models\Voucher;
-use AIArmada\Vouchers\Models\VoucherUsage;
-use AIArmada\Vouchers\Models\VoucherWallet;
+use AIArmada\Vouchers\Features\Lifecycle\Actions\CreateVoucher;
+use AIArmada\Vouchers\Features\Lifecycle\Actions\RecordVoucherUsage;
+use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
+use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
+use AIArmada\Vouchers\Features\Wallet\Models\VoucherWallet;
 use Akaunting\Money\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -114,7 +115,7 @@ it('revokes an unused voucher atomically and refuses after a canonical usage', f
         CarbonImmutable::parse('2026-06-20T00:00:00Z'),
     );
 
-    RecordVoucherUsage::run($code, Money::MYR(1000), redeemedBy: $user, metadata: ['reference' => 'replay-use']);
+    RecordVoucherUsage::run($code, Money::MYR(1000), redeemedBy: EloquentRecordReference::fromModel($user), metadata: ['reference' => 'replay-use']);
 
     expect(fn () => $driver->revoke(new RewardCouponGrant(
         grantKey: (string) $grant->grant_key,
@@ -214,7 +215,7 @@ it('releases a rejected coupon revocation claim instead of stranding revoking', 
         CarbonImmutable::parse('2026-06-20T00:00:00Z'),
     );
 
-    RecordVoucherUsage::run($code, Money::MYR(1000), redeemedBy: $user, metadata: ['reference' => 'rejected-revoke-use']);
+    RecordVoucherUsage::run($code, Money::MYR(1000), redeemedBy: EloquentRecordReference::fromModel($user), metadata: ['reference' => 'rejected-revoke-use']);
 
     $grant->forceFill([
         'status' => RewardBenefitGrantStatus::Issued,

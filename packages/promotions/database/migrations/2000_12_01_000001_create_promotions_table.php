@@ -12,11 +12,14 @@ return new class extends Migration
     {
         $jsonColumnType = commerce_json_column_type('promotions', 'jsonb');
 
-        Schema::create((string) config('promotions.database.tables.promotions', 'promotions'), function (Blueprint $table) use ($jsonColumnType): void {
+        $promotionTable = (string) config('promotions.database.tables.promotions', 'promotions');
+
+        Schema::create($promotionTable, function (Blueprint $table) use ($jsonColumnType): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->string('name');
             $table->string('code')->nullable();
+            $table->string('global_code_key')->nullable()->storedAs('CASE WHEN owner_type IS NULL AND owner_id IS NULL THEN code ELSE NULL END');
             $table->text('description')->nullable();
 
             $table->string('type')->default('percentage');
@@ -44,10 +47,11 @@ return new class extends Migration
             $table->index(['is_active', 'priority']);
             $table->index(['starts_at', 'ends_at']);
             $table->unique(['owner_type', 'owner_id', 'code'], 'promotions_owner_code_unique');
+            $table->unique('global_code_key', 'promotions_global_code_unique');
         });
 
-        Schema::create((string) config('promotions.database.tables.promotionables', 'promotionables'), function (Blueprint $table): void {
-            $table->foreignUuid('promotion_id');
+        Schema::create((string) config('promotions.database.tables.promotionables', 'promotionables'), function (Blueprint $table) use ($promotionTable): void {
+            $table->foreignUuid('promotion_id')->constrained($promotionTable)->cascadeOnDelete();
             $table->uuidMorphs('promotionable');
 
             $table->primary(['promotion_id', 'promotionable_id', 'promotionable_type']);

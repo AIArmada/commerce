@@ -6,15 +6,12 @@ namespace AIArmada\FilamentVouchers\Widgets;
 
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRecordOwnerContext;
-use AIArmada\CommerceSupport\Support\ConnectionDriver;
-use AIArmada\CommerceSupport\Support\LikeSearch;
-use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\CommerceSupport\Support\OwnerQuery;
-use AIArmada\Vouchers\Models\Voucher;
+use AIArmada\FilamentVouchers\Support\CartSnapshotAccess;
+use AIArmada\FilamentVouchers\Support\VoucherCartConditionQuery;
+use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
-use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Model;
 use Livewire\Attributes\Lazy;
 use Livewire\Attributes\Locked;
@@ -58,8 +55,8 @@ final class VoucherCartStatsWidget extends BaseWidget
 
         // Remaining uses (if usage limit is set)
         if ($this->record->usage_limit !== null) {
-            $remaining = $this->record->getRemainingUses();
-            $stats[] = Stat::make('Remaining Uses', $remaining ?? '∞')
+            $remaining = max(0, $this->record->usage_limit - $totalRedemptions);
+            $stats[] = Stat::make('Remaining Uses', $remaining)
                 ->description('Available redemptions left')
                 ->descriptionIcon(Heroicon::OutlinedTicket)
                 ->color($remaining > 0 ? 'success' : 'danger');
@@ -84,38 +81,13 @@ final class VoucherCartStatsWidget extends BaseWidget
             /** @var class-string<Cart> $cartModel */
             $cartModel = Cart::class;
 
-            // Search for this voucher code in cart conditions metadata
-            // Vouchers are stored as conditions with the voucher code in metadata
-            // Escape special LIKE characters in voucher code
-            $escapedCode = LikeSearch::escape($voucher->code);
-            /** @var Connection $connection */
-            $connection = $cartModel::query()->getConnection();
-            $driver = ConnectionDriver::name($connection);
-            $escapeClause = LikeSearch::escapeClause($connection);
+            $cartQuery = VoucherCartConditionQuery::apply(
+                CartSnapshotAccess::scope($cartModel::query()),
+                $voucher->code,
+            );
 
-            $cartQuery = $cartModel::query();
-
-            if (config('vouchers.owner.enabled', false)) {
-                $cartQuery = OwnerQuery::applyToEloquentBuilder(
-                    $cartQuery,
-                    OwnerContext::resolve(),
-                    (bool) config('vouchers.owner.include_global', false),
-                );
-            }
-
-            return $cartQuery
-                ->whereNotNull('conditions')
-                ->where(function ($query) use ($voucher, $escapedCode, $driver, $escapeClause): void {
-                    $query->whereJsonContains('conditions', ['voucher' => $voucher->code]);
-
-                    match ($driver) {
-                        'pgsql' => $query->orWhereRaw("conditions::text ILIKE ? {$escapeClause}", ['%"code":"' . $escapedCode . '"%']),
-                        default => $query->orWhereRaw("conditions LIKE ? {$escapeClause}", ['%"code":"' . $escapedCode . '"%']),
-                    };
-                })
-                ->count();
+            return $cartQuery->count();
         } catch (Throwable $exception) {
-            // If query fails, return 0
             return 0;
         }
     }

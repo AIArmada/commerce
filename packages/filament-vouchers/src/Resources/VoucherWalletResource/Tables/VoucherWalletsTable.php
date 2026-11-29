@@ -4,29 +4,48 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentVouchers\Resources\VoucherWalletResource\Tables;
 
+use AIArmada\CommerceSupport\Support\LikeSearch;
+use AIArmada\FilamentVouchers\Resources\VoucherResource;
+use AIArmada\Vouchers\Features\Wallet\Models\VoucherWallet;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\JoinClause;
 
 final class VoucherWalletsTable
 {
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(static function (Builder $query): Builder {
+                $wallet = $query->getModel();
+                $voucherQuery = VoucherResource::getEloquentQuery()->select(['id', 'code', 'name']);
+
+                return $query->select($wallet->qualifyColumn('*'))
+                    ->leftJoinSub(
+                        $voucherQuery,
+                        'voucher_lookup',
+                        static fn (JoinClause $join): JoinClause => $join->on('voucher_lookup.id', '=', $wallet->qualifyColumn('voucher_id')),
+                    )
+                    ->addSelect([
+                        'voucher_code' => 'voucher_lookup.code',
+                        'voucher_name' => 'voucher_lookup.name',
+                    ]);
+            })
             ->columns([
-                TextColumn::make('voucher.code')
+                TextColumn::make('voucher_code')
                     ->label('Voucher Code')
                     ->copyable()
-                    ->searchable()
-                    ->sortable()
+                    ->searchable(query: static fn (Builder $query, string $search): Builder => self::searchVoucher($query, 'code', $search))
+                    ->sortable(query: static fn (Builder $query, string $direction): Builder => $query->orderBy('voucher_code', $direction))
                     ->icon(Heroicon::Ticket),
 
-                TextColumn::make('voucher.name')
+                TextColumn::make('voucher_name')
                     ->label('Voucher Name')
-                    ->searchable()
+                    ->searchable(query: static fn (Builder $query, string $search): Builder => self::searchVoucher($query, 'name', $search))
                     ->toggleable(),
 
                 TextColumn::make('holder_type')
@@ -38,9 +57,10 @@ final class VoucherWalletsTable
                     ->label('Holder ID')
                     ->toggleable(isToggledHiddenByDefault: true),
 
-                IconColumn::make('claimed_at')
+                IconColumn::make('is_claimed')
                     ->label('Claimed')
-                    ->boolean(),
+                    ->boolean()
+                    ->state(fn (VoucherWallet $record): bool => $record->claimed_at !== null),
 
                 TextColumn::make('claimed_at')
                     ->label('Claimed At')
@@ -48,9 +68,10 @@ final class VoucherWalletsTable
                     ->sortable()
                     ->toggleable(),
 
-                IconColumn::make('redeemed_at')
+                IconColumn::make('is_redeemed')
                     ->label('Redeemed')
-                    ->boolean(),
+                    ->boolean()
+                    ->state(fn (VoucherWallet $record): bool => $record->redeemed_at !== null),
 
                 TextColumn::make('redeemed_at')
                     ->label('Redeemed At')
@@ -79,5 +100,15 @@ final class VoucherWalletsTable
             ->defaultSort('created_at', 'desc')
             ->paginated([25, 50, 100])
             ->striped();
+    }
+
+    private static function searchVoucher(Builder $query, string $column, string $search): Builder
+    {
+        $voucherQuery = VoucherResource::getEloquentQuery()->select('id');
+        $voucherModel = $voucherQuery->getModel();
+
+        LikeSearch::whereLike($voucherQuery, $voucherModel->qualifyColumn($column), LikeSearch::contains($search));
+
+        return $query->whereIn($query->getModel()->qualifyColumn('voucher_id'), $voucherQuery);
     }
 }

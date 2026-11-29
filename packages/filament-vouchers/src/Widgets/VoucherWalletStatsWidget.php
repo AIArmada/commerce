@@ -8,8 +8,8 @@ use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
-use AIArmada\Vouchers\Models\Voucher;
-use AIArmada\Vouchers\Models\VoucherWallet;
+use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
+use AIArmada\Vouchers\Features\Wallet\Models\VoucherWallet;
 use Carbon\CarbonImmutable;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
@@ -21,21 +21,35 @@ final class VoucherWalletStatsWidget extends BaseWidget
 {
     protected function getStats(): array
     {
-        /** @var array{total: int, claimed: int, redeemed: int, available: int, unique_vouchers: int, unique_holders: int} $counts */
+        /** @var array{total: int, claimed: int, redeemed: int, available: int, unique_vouchers: int, unique_holders: int, trend: array<int, int>} $counts */
         $counts = OwnerCache::remember(
             OwnerContext::resolve(),
             'filament-vouchers.wallet-stats',
             30,
             function (): array {
                 $wallets = $this->wallets();
+                $concat = $this->holderConcatExpression($wallets);
+
+                /** @var object{total: int|string, claimed: int|string, redeemed: int|string, available: int|string, unique_vouchers: int|string, unique_holders: int|string} $counts */
+                $counts = (clone $wallets)
+                    ->selectRaw(
+                        'COUNT(*) as total, ' .
+                        'COALESCE(SUM(CASE WHEN claimed_at IS NOT NULL THEN 1 ELSE 0 END), 0) as claimed, ' .
+                        'COALESCE(SUM(CASE WHEN redeemed_at IS NOT NULL THEN 1 ELSE 0 END), 0) as redeemed, ' .
+                        'COALESCE(SUM(CASE WHEN claimed_at IS NOT NULL AND redeemed_at IS NULL THEN 1 ELSE 0 END), 0) as available, ' .
+                        'COUNT(DISTINCT voucher_id) as unique_vouchers, ' .
+                        "COUNT(DISTINCT {$concat}) as unique_holders",
+                    )
+                    ->first();
 
                 return [
-                    'total' => (clone $wallets)->count(),
-                    'claimed' => (clone $wallets)->whereNotNull('claimed_at')->count(),
-                    'redeemed' => (clone $wallets)->whereNotNull('redeemed_at')->count(),
-                    'available' => (clone $wallets)->whereNull('redeemed_at')->count(),
-                    'unique_vouchers' => (clone $wallets)->distinct('voucher_id')->count('voucher_id'),
-                    'unique_holders' => $this->distinctHolderCount(clone $wallets),
+                    'total' => (int) $counts->total,
+                    'claimed' => (int) $counts->claimed,
+                    'redeemed' => (int) $counts->redeemed,
+                    'available' => (int) $counts->available,
+                    'unique_vouchers' => (int) $counts->unique_vouchers,
+                    'unique_holders' => (int) $counts->unique_holders,
+                    'trend' => $this->getWalletTrend($wallets),
                 ];
             },
         );
@@ -56,7 +70,7 @@ final class VoucherWalletStatsWidget extends BaseWidget
                 ->description('Vouchers saved to wallets')
                 ->descriptionIcon(Heroicon::Ticket)
                 ->color('primary')
-                ->chart($this->getWalletTrend()),
+                ->chart($counts['trend']),
 
             Stat::make('Unique Vouchers', $uniqueVouchers)
                 ->description('Different vouchers in wallets')
@@ -95,13 +109,13 @@ final class VoucherWalletStatsWidget extends BaseWidget
      *
      * @return array<int, int>
      */
-    private function getWalletTrend(): array
+    private function getWalletTrend(Builder $wallets): array
     {
         $now = CarbonImmutable::now();
         $startDate = $now->copy()->subDays(6)->startOfDay();
 
         /** @var Connection $connection */
-        $connection = VoucherWallet::query()->getConnection();
+        $connection = $wallets->getConnection();
         $driver = ConnectionDriver::name($connection);
         $dateExpression = match ($driver) {
             'sqlite' => 'date(created_at)',
@@ -109,7 +123,7 @@ final class VoucherWalletStatsWidget extends BaseWidget
         };
 
         /** @var array<string, int> $countsByDate */
-        $countsByDate = $this->wallets()
+        $countsByDate = (clone $wallets)
             ->selectRaw("{$dateExpression} as date, COUNT(*) as count")
             ->where('created_at', '>=', $startDate)
             ->groupByRaw($dateExpression)
@@ -127,17 +141,13 @@ final class VoucherWalletStatsWidget extends BaseWidget
         return $data;
     }
 
-    private function distinctHolderCount(Builder $wallets): int
+    private function holderConcatExpression(Builder $wallets): string
     {
-        /** @var Connection $connection */
-        $connection = VoucherWallet::query()->getConnection();
-        $driver = ConnectionDriver::name($connection);
-        $concat = $driver === 'pgsql' || $driver === 'sqlite'
+        $driver = ConnectionDriver::name($wallets->getConnection());
+
+        return $driver === 'pgsql' || $driver === 'sqlite'
             ? "holder_type || '-' || holder_id"
             : "CONCAT(holder_type, '-', holder_id)";
-
-        return (int) $wallets->selectRaw("COUNT(DISTINCT {$concat}) as count")
-            ->value('count');
     }
 
     /**
@@ -160,6 +170,6 @@ final class VoucherWalletStatsWidget extends BaseWidget
             (bool) config('vouchers.owner.include_global', false),
         );
 
-        return $query->whereIn('voucher_id', $voucherQuery);
+        return $query->forOwner(includeGlobal: false)->whereIn('voucher_id', $voucherQuery);
     }
 }

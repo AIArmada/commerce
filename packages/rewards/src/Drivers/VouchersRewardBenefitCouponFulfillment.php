@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Rewards\Drivers;
 
+use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\Rewards\Contracts\RewardBenefitCouponFulfillment;
 use AIArmada\Rewards\Data\RewardCouponGrant;
 use AIArmada\Rewards\Data\RewardCouponTerms;
@@ -33,11 +34,11 @@ final class VouchersRewardBenefitCouponFulfillment implements RewardBenefitCoupo
     {
         $this->assertOutsideTransaction('Coupon issuance');
 
-        $createActionClass = 'AIArmada\\Vouchers\\Actions\\CreateVoucher';
-        $addToWalletClass = 'AIArmada\\Vouchers\\Actions\\AddVoucherToWallet';
-        $voucherClass = 'AIArmada\\Vouchers\\Models\\Voucher';
+        $createActionClass = 'AIArmada\\Vouchers\\Features\\Lifecycle\\Api\\VoucherCreator';
+        $addToWalletClass = 'AIArmada\\Vouchers\\Features\\Wallet\\Api\\WalletClaim';
+        $voucherClass = 'AIArmada\\Vouchers\\Features\\Lifecycle\\Models\\Voucher';
 
-        if (! class_exists($createActionClass) || ! class_exists($addToWalletClass) || ! class_exists($voucherClass)) {
+        if (! interface_exists($createActionClass) || ! interface_exists($addToWalletClass) || ! class_exists($voucherClass)) {
             throw new InvalidArgumentException('The vouchers package public API is unavailable.');
         }
 
@@ -96,7 +97,7 @@ final class VouchersRewardBenefitCouponFulfillment implements RewardBenefitCoupo
 
         $this->assertMatchingVoucher($voucher, $grant, $value, (string) $config['currency']);
 
-        app($addToWalletClass)->handle($code, $holder, [
+        app($addToWalletClass)->handle($code, EloquentRecordReference::fromModel($holder), [
             'grant_key' => (string) $grant->grantKey,
             'benefit_key' => (string) $item->benefitKey,
         ]);
@@ -106,8 +107,8 @@ final class VouchersRewardBenefitCouponFulfillment implements RewardBenefitCoupo
 
     public function assertCanonicalUsage(RewardCouponGrant $grant, array $useEvidence): void
     {
-        $voucherClass = 'AIArmada\\Vouchers\\Models\\Voucher';
-        $usageClass = 'AIArmada\\Vouchers\\Models\\VoucherUsage';
+        $voucherClass = 'AIArmada\\Vouchers\\Features\\Lifecycle\\Models\\Voucher';
+        $usageClass = 'AIArmada\\Vouchers\\Features\\Lifecycle\\Models\\VoucherUsage';
 
         if (! class_exists($voucherClass) || ! class_exists($usageClass)) {
             throw new InvalidArgumentException('The vouchers package models are unavailable.');
@@ -170,8 +171,8 @@ final class VouchersRewardBenefitCouponFulfillment implements RewardBenefitCoupo
     {
         $this->assertOutsideTransaction('Coupon revocation');
 
-        $voucherClass = 'AIArmada\\Vouchers\\Models\\Voucher';
-        $usageClass = 'AIArmada\\Vouchers\\Models\\VoucherUsage';
+        $voucherClass = 'AIArmada\\Vouchers\\Features\\Lifecycle\\Models\\Voucher';
+        $usageClass = 'AIArmada\\Vouchers\\Features\\Lifecycle\\Models\\VoucherUsage';
 
         if (! class_exists($voucherClass) || ! class_exists($usageClass)) {
             throw new InvalidArgumentException('The vouchers package models are unavailable.');
@@ -197,11 +198,13 @@ final class VouchersRewardBenefitCouponFulfillment implements RewardBenefitCoupo
     {
         $this->assertOutsideTransaction('Coupon revocation');
 
-        $revokeActionClass = 'AIArmada\\Vouchers\\Actions\\RevokeVoucher';
+        $revokeActionClass = 'AIArmada\\Vouchers\\Features\\Lifecycle\\Api\\VoucherRevocation';
 
-        if (! class_exists($revokeActionClass)) {
+        if (! interface_exists($revokeActionClass)) {
             throw new InvalidArgumentException('The vouchers package public API is unavailable.');
         }
+
+        $this->assertRevocable($grant);
 
         try {
             app($revokeActionClass)->handle((string) $grant->externalReference);
