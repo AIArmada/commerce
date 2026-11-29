@@ -136,7 +136,7 @@ final class FakeNetworkLedger implements NetworkLedger
         );
     }
 
-    public function findPosted(string $linkId, string $externalReference): ?NetworkPostedConversion
+    public function findPosted(string $linkId, string $externalReference, string $eventType = 'purchase'): ?NetworkPostedConversion
     {
         foreach ($this->posted as $draft) {
             if ($draft->linkId === $linkId && $draft->externalReference === $externalReference) {
@@ -153,9 +153,9 @@ final class FakeNetworkLedger implements NetworkLedger
         return null;
     }
 
-    public function voidPosting(string $linkId, string $externalReference, string $reason): ?NetworkPostedConversion
+    public function voidPosting(string $linkId, string $externalReference, string $reason, string $eventType = 'purchase'): ?NetworkPostedConversion
     {
-        $found = $this->findPosted($linkId, $externalReference);
+        $found = $this->findPosted($linkId, $externalReference, $eventType);
 
         if ($found === null) {
             return null;
