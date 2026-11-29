@@ -8,9 +8,7 @@ use AIArmada\FilamentMembership\EntryPoints\Filament\RelationManagers\MembersRel
 use AIArmada\FilamentOrganizations\Resources\OrganizationResource;
 use AIArmada\Organizations\Models\Organization;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 final class MembersRelationManager extends MembershipMembersRelationManager
 {
@@ -21,21 +19,5 @@ final class MembersRelationManager extends MembershipMembersRelationManager
         }
 
         OrganizationResource::authorizeRecord($subject, 'organization.manage-members');
-    }
-
-    /** @return Builder<Model> */
-    protected function eligibleUsers(Model $subject): Builder
-    {
-        return $this->memberRelationship($subject)->getModel()->newQuery();
-    }
-
-    /** @return BelongsToMany<Model, Model> */
-    protected function memberRelationship(Model $subject): BelongsToMany
-    {
-        if (! $subject instanceof Organization) {
-            throw new AuthorizationException;
-        }
-
-        return $subject->members();
     }
 }

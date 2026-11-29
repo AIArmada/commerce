@@ -76,6 +76,7 @@ final class ApproveMembershipApplicationAction
                 $applicant,
                 $role,
                 lockSubject: false,
+                requireNew: true,
             );
 
             return $lockedApplication;

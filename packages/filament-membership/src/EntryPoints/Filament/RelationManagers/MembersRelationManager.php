@@ -13,9 +13,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 abstract class MembersRelationManager extends MembershipRelationManager
 {
@@ -23,70 +21,73 @@ abstract class MembersRelationManager extends MembershipRelationManager
 
     public function table(Table $table): Table
     {
+        $ownerRole = MemberRole::Owner->spatieRoleName();
+        $labels = static::roleLabels();
+
         return $table
+            ->defaultSort('name')
             ->columns([
                 TextColumn::make('name')->searchable()->sortable(),
                 TextColumn::make('email')->searchable(),
-                TextColumn::make('pivot.role')->badge()->label('Role'),
+                TextColumn::make('pivot.role')->badge()->label('Role')
+                    ->formatStateUsing(static fn (string $state): string => $labels[$state] ?? $state),
                 TextColumn::make('pivot.joined_at')->dateTime()->label('Joined'),
             ])
-            ->headerActions([
+            ->headerActions($this->allowsDirectAddition() ? [
                 Action::make('addMember')
+                    ->authorize(fn (): bool => $this->allowsDirectAddition() && $this->canMutate())
                     ->form([
                         TextInput::make('email')->email()->required(),
                         Select::make('role')->options(static::assignableRoles())->default(MemberRole::Viewer->value)->required(),
                     ])
                     ->action(function (MembersRelationManager $livewire, array $data): void {
                         $subject = $livewire->authorizedSubject();
-
+                        abort_unless($livewire->allowsDirectAddition(), 403);
+                        $role = static::assignableRole($data['role'] ?? null);
                         $email = mb_strtolower(mb_trim((string) ($data['email'] ?? '')));
                         abort_if($email === '', 422, 'Unable to add this member.');
-                        $member = $livewire->eligibleUsers($subject)
-                            ->whereRaw('LOWER(email) = ?', [$email])
-                            ->limit(2)
-                            ->get();
-
-                        abort_unless($member->count() === 1, 422, 'Unable to add this member.');
-                        $member = $member->first();
+                        $member = $livewire->findEligibleUserByEmail($subject, $email);
                         abort_unless($member instanceof Model, 422, 'Unable to add this member.');
-                        app(AddMemberAction::class)->handle($subject, $member, static::assignableRole($data['role'] ?? null));
+
+                        $livewire->runMutation(
+                            fn () => app(AddMemberAction::class)->handle($subject, $member, $role, requireNew: true),
+                            'Unable to add this member.',
+                        );
                     }),
-            ])
+            ] : [])
             ->actions([
                 Action::make('changeRole')
+                    ->authorize(fn (): bool => $this->canMutate())
                     ->form([
                         Select::make('role')->options(static::assignableRoles())->required(),
                     ])
                     ->fillForm(fn (Model $record): array => ['role' => MemberRole::fromSpatieRoleName((string) data_get($record->getRelationValue('pivot'), 'role'))?->value])
                     ->action(function (MembersRelationManager $livewire, Model $record, array $data): void {
                         $subject = $livewire->authorizedSubject();
-                        $record = $livewire->mutableMember($subject, $record);
-                        app(ChangeMemberRoleAction::class)->handle($subject, $record, static::assignableRole($data['role'] ?? null));
+                        $role = static::assignableRole($data['role'] ?? null);
+                        abort_if($record->is($livewire->actor()), 403);
+                        $livewire->runMutation(fn () => app(ChangeMemberRoleAction::class)->handle($subject, $record, $role, protectOwner: true));
                     })
-                    ->visible(fn (Model $record): bool => (string) data_get($record->getRelationValue('pivot'), 'role') !== MemberRole::Owner->spatieRoleName()),
+                    ->visible(fn (Model $record): bool => (string) data_get($record->getRelationValue('pivot'), 'role') !== $ownerRole && ! $record->is($this->actor())),
                 Action::make('remove')
+                    ->authorize(fn (): bool => $this->canMutate())
                     ->requiresConfirmation()
                     ->action(function (MembersRelationManager $livewire, Model $record): void {
                         $subject = $livewire->authorizedSubject();
-                        $record = $livewire->mutableMember($subject, $record);
-                        app(RemoveMemberAction::class)->handle($subject, $record);
+                        abort_if($record->is($livewire->actor()), 403);
+                        $livewire->runMutation(fn () => app(RemoveMemberAction::class)->handle($subject, $record, protectOwner: true));
                     })
-                    ->visible(fn (Model $record): bool => (string) data_get($record->getRelationValue('pivot'), 'role') !== MemberRole::Owner->spatieRoleName()),
+                    ->visible(fn (Model $record): bool => (string) data_get($record->getRelationValue('pivot'), 'role') !== $ownerRole && ! $record->is($this->actor())),
             ]);
     }
 
-    /** @return Builder<Model> */
-    abstract protected function eligibleUsers(Model $subject): Builder;
-
-    /** @return BelongsToMany<Model, Model> */
-    abstract protected function memberRelationship(Model $subject): BelongsToMany;
-
-    private function mutableMember(Model $subject, Model $record): Model
+    protected function allowsDirectAddition(): bool
     {
-        $member = $this->memberRelationship($subject)->whereKey($record->getKey())->firstOrFail();
-        $role = MemberRole::fromSpatieRoleName((string) data_get($member->getRelationValue('pivot'), 'role'));
-        abort_unless($role !== null && $role !== MemberRole::Owner, 403);
+        return false;
+    }
 
-        return $member;
+    protected function findEligibleUserByEmail(Model $subject, string $normalizedEmail): ?Model
+    {
+        return null;
     }
 }

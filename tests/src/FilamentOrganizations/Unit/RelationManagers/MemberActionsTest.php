@@ -5,10 +5,11 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\FilamentOrganizations\FilamentOrganizationsTestCase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\FilamentOrganizations\Resources\OrganizationResource\RelationManagers\MembersRelationManager;
+use AIArmada\Membership\Actions\AddMemberAction;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Organizations\Actions\CreateOrganizationAction;
 use Filament\Tables\Table;
-use Symfony\Component\HttpKernel\Exception\HttpException;
+use Illuminate\Auth\Access\AuthorizationException;
 
 uses(FilamentOrganizationsTestCase::class);
 
@@ -39,50 +40,19 @@ function memberOrganization(): array
     return [$org, $owner, $manager];
 }
 
-it('adds a member through the relation action', function (): void {
+it('does not expose platform-wide direct addition for organizations', function (): void {
     [$org, $owner, $manager] = memberOrganization();
     $candidate = User::factory()->create();
 
-    memberAction('addMember', $manager)->call([
-        'data' => ['email' => $candidate->email, 'role' => MemberRole::Viewer->value],
-    ]);
-
-    expect($org->members()->whereKey($candidate->getKey())->exists())->toBeTrue();
-});
-
-it('matches member emails case-insensitively', function (): void {
-    [$org, $owner, $manager] = memberOrganization();
-    $candidate = User::factory()->create();
-
-    memberAction('addMember', $manager)->call([
-        'data' => ['email' => '  ' . mb_strtoupper($candidate->email) . '  ', 'role' => MemberRole::Viewer->value],
-    ]);
-
-    expect($org->members()->whereKey($candidate->getKey())->exists())->toBeTrue();
-});
-
-it('reports unknown member emails generically', function (): void {
-    [$org, $owner, $manager] = memberOrganization();
-
-    try {
-        memberAction('addMember', $manager)->call([
-            'data' => ['email' => 'nobody-knows-this@example.com', 'role' => MemberRole::Viewer->value],
-        ]);
-
-        $this->fail('Expected an HttpException for an unknown email.');
-    } catch (HttpException $exception) {
-        expect($exception->getStatusCode())->toBe(422)
-            ->and($exception->getMessage())->toBe('Unable to add this member.');
-    }
+    expect(collect($manager->table(Table::make($manager))->getHeaderActions())->contains(fn ($action): bool => $action->getName() === 'addMember'))->toBeFalse()
+        ->and($org->members()->whereKey($candidate->getKey())->exists())->toBeFalse();
 });
 
 it('changes and removes members through the row actions', function (): void {
     [$org, $owner, $manager] = memberOrganization();
     $member = User::factory()->create();
 
-    memberAction('addMember', $manager)->call([
-        'data' => ['email' => $member->email, 'role' => MemberRole::Viewer->value],
-    ]);
+    app(AddMemberAction::class)->handle($org, $member, MemberRole::Viewer);
 
     $row = $org->members()->whereKey($member->getKey())->firstOrFail();
 
@@ -96,4 +66,15 @@ it('changes and removes members through the row actions', function (): void {
     memberAction('remove', $manager)->record($row->fresh())->call();
 
     expect($org->members()->whereKey($member->getKey())->exists())->toBeFalse();
+});
+
+it('refuses to remove a member of another organization', function (): void {
+    [$org, $owner, $manager] = memberOrganization();
+    $foreignOwner = User::factory()->create();
+    $foreignOrg = CreateOrganizationAction::make()->handle($foreignOwner, ['name' => 'Foreign']);
+    $foreign = User::factory()->create();
+    app(AddMemberAction::class)->handle($foreignOrg, $foreign, MemberRole::Viewer);
+
+    expect(fn () => memberAction('remove', $manager)->record($foreign)->call())->toThrow(AuthorizationException::class)
+        ->and($foreignOrg->members()->whereKey($foreign->getKey())->exists())->toBeTrue();
 });

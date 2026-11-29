@@ -25,10 +25,14 @@ it('rejects owner assignment and invalid roles on direct submission', function (
 it('checks both polymorphic subject keys', function (): void {
     $subject = new User;
     $subject->setAttribute('id', 'subject-1');
+    $subject->exists = true;
     $application = new MembershipApplication([
         'subject_type' => $subject->getMorphClass(),
         'subject_id' => 'subject-1',
     ]);
+
+    $application->setAttribute('id', 'request-1');
+    $application->exists = true;
 
     MembershipRelationManager::assertSubject($subject, $application);
     $application->subject_id = 'subject-2';
@@ -40,7 +44,22 @@ it('checks both polymorphic subject keys', function (): void {
 
 it('integrates all three reusable managers with organizations', function (): void {
     $relations = OrganizationResource::getRelations();
+
     foreach ([MembersRelationManager::class, InvitationsRelationManager::class, ApplicationsRelationManager::class] as $base) {
         expect(collect($relations)->contains(fn (string $class): bool => is_subclass_of($class, $base)))->toBeTrue();
     }
+});
+
+it('rejects unpersisted subject and request identities', function (): void {
+    $subject = new User;
+    $application = new MembershipApplication(['subject_type' => $subject->getMorphClass()]);
+
+    expect(fn () => MembershipRelationManager::assertSubject($subject, $application))->toThrow(HttpException::class);
+});
+
+it('formats custom mapped role names', function (): void {
+    config()->set('membership.role_mapping', ['owner' => 'team_owner', 'editor' => 'content_editor']);
+
+    expect(MembershipRelationManager::roleLabels())->toHaveKey('team_owner', 'Owner')
+        ->and(MembershipRelationManager::roleLabels())->toHaveKey('content_editor', 'Editor');
 });
