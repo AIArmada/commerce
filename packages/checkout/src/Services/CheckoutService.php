@@ -949,6 +949,10 @@ final class CheckoutService implements CheckoutServiceInterface
         CheckoutResult $result,
         ?PaymentFailureOrigin $origin = null,
     ): CheckoutResult {
+        if ($result->observed) {
+            return $this->resolveObservedPaymentOutcome($session);
+        }
+
         // Returned step failures, validation failures, and callback-driven
         // failures all claim the same operation token. The origin is the
         // exact state the failing execution observed, never a fresh read of

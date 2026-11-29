@@ -19,6 +19,7 @@ final readonly class CheckoutResult
         /** @var array<string, mixed> */
         public array $metadata = [],
         public ?PaymentFailureOrigin $failureOrigin = null,
+        public bool $observed = false,
     ) {}
 
     public function requiresRedirect(): bool

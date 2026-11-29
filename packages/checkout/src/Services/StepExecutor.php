@@ -268,8 +268,8 @@ final readonly class StepExecutor
             sessionId: $session->id,
             orderId: $session->order_id,
             paymentId: $session->payment_id,
-            redirectUrl: $session->payment_redirect_url,
             message: 'Payment result was superseded by a concurrent update',
+            observed: true,
         );
     }
 
