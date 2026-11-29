@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Products\Support;
 
+use InvalidArgumentException;
+
 /**
  * Normalizes catalog measurements to the shipping boundary units.
  */
@@ -14,6 +16,35 @@ final class ProductShipping
         $grams = MeasurementNormalizer::weightToGrams($weight, $unit);
 
         return $grams !== null && $grams > 0 ? $grams : null;
+    }
+
+    /**
+     * @param  iterable<array{requires_shipping: bool, weight: int|null, quantity: int}>  $entries
+     */
+    public static function compositeWeightGrams(iterable $entries): ?int
+    {
+        $total = 0;
+
+        foreach ($entries as $entry) {
+            $weight = $entry['weight'];
+            $quantity = $entry['quantity'];
+
+            if (! $entry['requires_shipping'] || $weight === null) {
+                continue;
+            }
+
+            if ($weight <= 0 || $quantity <= 0) {
+                throw new InvalidArgumentException('Composite shipping measurements must be positive.');
+            }
+
+            if ($weight > intdiv(PHP_INT_MAX - $total, $quantity)) {
+                throw new InvalidArgumentException('Composite shipping weight exceeds the supported range.');
+            }
+
+            $total += $weight * $quantity;
+        }
+
+        return $total > 0 ? $total : null;
     }
 
     /**

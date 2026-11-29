@@ -81,10 +81,12 @@ final class TopSellingProductsWidget extends BaseWidget
 
     private function withResolvedOwnerOrExplicitGlobal(callable $callback): mixed
     {
-        OwnerContext::assertResolvedOrExplicitGlobal(
-            OwnerContext::resolve(),
-            'Recent products require an owner context or explicit global context.',
-        );
+        if ((bool) config('products.features.owner.enabled', false)) {
+            OwnerContext::assertResolvedOrExplicitGlobal(
+                OwnerContext::resolve(),
+                'Recent products require an owner context or explicit global context.',
+            );
+        }
 
         return $callback();
     }

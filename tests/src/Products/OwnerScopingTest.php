@@ -11,6 +11,7 @@ use AIArmada\Products\Models\Attribute;
 use AIArmada\Products\Models\Category;
 use AIArmada\Products\Models\Collection;
 use AIArmada\Products\Models\Product;
+use AIArmada\Products\Models\Variant;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
@@ -425,4 +426,27 @@ it('auto-assigns owner on create for other owner-aware product models', function
         ->and($collection->owner_id)->toBe($ownerA->getKey())
         ->and($attribute->owner_type)->toBe($ownerA->getMorphClass())
         ->and($attribute->owner_id)->toBe($ownerA->getKey());
+});
+
+it('updates tenant variants without reading a nonexistent slug under strict attribute access', function (): void {
+    $owner = TestOwner::query()->create(['name' => 'Strict Variant Owner']);
+
+    OwnerContext::withOwner($owner, function (): void {
+        $product = Product::query()->create(['name' => 'Strict Variant Product', 'price' => 1000]);
+        $variant = Variant::query()->create([
+            'product_id' => $product->id,
+            'name' => 'Original Variant',
+            'sku' => 'STRICT-VARIANT',
+        ])->refresh();
+
+        $previous = Model::preventsAccessingMissingAttributes();
+        Model::preventAccessingMissingAttributes();
+
+        try {
+            expect($variant->update(['name' => 'Updated Variant']))->toBeTrue()
+                ->and($variant->refresh()->name)->toBe('Updated Variant');
+        } finally {
+            Model::preventAccessingMissingAttributes($previous);
+        }
+    });
 });

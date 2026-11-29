@@ -12,14 +12,9 @@ use AIArmada\Pricing\Support\PromotionalPriceResolver;
 use AIArmada\Pricing\Support\ResolvesEffectiveAt;
 use AIArmada\Pricing\Support\SegmentPriceResolver;
 use AIArmada\Pricing\Support\TierResolver;
-use AIArmada\Pricing\Tests\Concerns\EnsuresPricingSchema;
 use Carbon\CarbonImmutable;
-
-uses(EnsuresPricingSchema::class);
-
-beforeEach(function (): void {
-    $this->ensurePricingSchema();
-});
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 
 beforeEach(function (): void {
     config(['pricing.features.owner.enabled' => false]);
@@ -141,77 +136,23 @@ it('keeps exactly one default list by making the latest saved default the winner
         ->and(PriceList::query()->default()->get())->toHaveCount(1);
 });
 
-it('resolves legacy duplicate defaults deterministically by priority', function (): void {
-    [$lowerPriority, $higherPriority] = PriceList::withoutEvents(static function (): array {
-        return [
-            PriceList::create([
-                'name' => 'Legacy Lower Priority',
-                'slug' => 'legacy-lower-' . uniqid(),
-                'currency' => 'MYR',
-                'priority' => 1,
-                'is_default' => true,
-            ]),
-            PriceList::create([
-                'name' => 'Legacy Higher Priority',
-                'slug' => 'legacy-higher-' . uniqid(),
-                'currency' => 'MYR',
-                'priority' => 10,
-                'is_default' => true,
-            ]),
-        ];
-    });
-
-    $item = new class implements Priceable
-    {
-        public function getBuyableIdentifier(): string
-        {
-            return 'legacy-default-item';
-        }
-
-        public function getBasePrice(): int
-        {
-            return 10000;
-        }
-
-        public function getComparePrice(): ?int
-        {
-            return null;
-        }
-
-        public function isOnSale(): bool
-        {
-            return false;
-        }
-
-        public function getDiscountPercentage(): ?float
-        {
-            return null;
-        }
-    };
-
-    Price::create([
-        'price_list_id' => $lowerPriority->id,
-        'priceable_type' => $item::class,
-        'priceable_id' => $item->getBuyableIdentifier(),
-        'amount' => 9000,
+it('rejects duplicate default lists at the database boundary', function (): void {
+    $first = PriceList::create([
+        'name' => 'Canonical Default',
+        'slug' => 'canonical-default',
         'currency' => 'MYR',
-    ]);
-    Price::create([
-        'price_list_id' => $higherPriority->id,
-        'priceable_type' => $item::class,
-        'priceable_id' => $item->getBuyableIdentifier(),
-        'amount' => 8000,
-        'currency' => 'MYR',
+        'is_default' => true,
     ]);
 
-    $calculator = new PriceCalculator(
-        new TierResolver,
-        new PromotionalPriceResolver(new ApplyPromotionalAdjustment),
-        new CustomerPriceResolver,
-        new SegmentPriceResolver,
-    );
+    expect(fn () => DB::transaction(fn () => PriceList::withoutEvents(fn () => PriceList::create([
+        'name' => 'Duplicate Default',
+        'slug' => 'duplicate-default',
+        'currency' => 'MYR',
+        'is_default' => true,
+    ]))))->toThrow(UniqueConstraintViolationException::class);
 
-    expect($calculator->calculate($item)->finalPrice)->toBe(8000);
+    expect($first->fresh()->is_default)->toBeTrue()
+        ->and(PriceList::query()->default()->count())->toBe(1);
 });
 
 it('uses one effective-at parser across pricing resolvers', function (): void {

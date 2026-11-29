@@ -8,6 +8,8 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\Products\Models\Product;
 use AIArmada\Products\Models\Variant;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -67,11 +69,11 @@ final class CatalogReference
         $includeGlobal = (bool) config('products.features.owner.include_global', false);
 
         $exists = $type === Product::class
-            ? OwnerQuery::applyToEloquentBuilder(Product::query(), $owner, $includeGlobal)->whereKey($id)->exists()
+            ? self::applyOwnerScope(Product::query(), 'products', $owner)->whereKey($id)->exists()
             : Variant::query()
                 ->whereKey($id)
-                ->whereHas('product', static function ($query) use ($owner, $includeGlobal): void {
-                    OwnerQuery::applyToEloquentBuilder($query, $owner, $includeGlobal);
+                ->whereHas('product', static function ($query) use ($owner): void {
+                    self::applyOwnerScope($query, 'products', $owner);
                 })
                 ->exists();
 
@@ -80,5 +82,21 @@ final class CatalogReference
         }
 
         return ['type' => $type, 'id' => (string) $id];
+    }
+
+    public static function applyOwnerScope(Builder $query, string $configKey, ?Model $owner = null, ?bool $includeGlobal = null): Builder
+    {
+        if (! (bool) config($configKey . '.features.owner.enabled', false)) {
+            return $query;
+        }
+
+        $owner ??= OwnerContext::resolve();
+        OwnerContext::assertResolvedOrExplicitGlobal($owner);
+
+        return OwnerQuery::applyToEloquentBuilder(
+            $query,
+            $owner,
+            $includeGlobal ?? (bool) config($configKey . '.features.owner.include_global', false),
+        );
     }
 }

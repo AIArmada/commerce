@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentInventory\Widgets;
 
-use AIArmada\Inventory\Reports\InventoryKpiService;
+use AIArmada\FilamentInventory\Persistence\InventoryStatsCache;
+use AIArmada\Inventory\Features\Reporting\Queries\InventoryKpiService;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
@@ -21,9 +22,18 @@ final class InventoryKpiWidget extends StatsOverviewWidget
 
     protected function getStats(): array
     {
-        $kpiService = app(InventoryKpiService::class);
-        $kpis = $kpiService->getDashboardKpis();
-        $trends = $kpiService->getKpiTrends(3);
+        /** @var array{kpis: array<string, float|int>, trends: list<array<string, float|int>>} $payload */
+        $payload = app(InventoryStatsCache::class)->remember('kpi_stats', function (): array {
+            $kpiService = app(InventoryKpiService::class);
+
+            return [
+                'kpis' => $kpiService->getDashboardKpis(),
+                'trends' => $kpiService->getKpiTrends(3)->values()->all(),
+            ];
+        });
+
+        $kpis = $payload['kpis'];
+        $trends = collect($payload['trends']);
 
         $lastTurnover = $trends->last()['turnover'] ?? 0;
         $previousTurnover = $trends->skip($trends->count() - 2)->first()['turnover'] ?? 0;

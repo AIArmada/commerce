@@ -7,9 +7,8 @@ namespace AIArmada\FilamentPricing\Pages;
 use AIArmada\CommerceSupport\Contracts\Priceable;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
-use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\Customers\Models\Customer;
+use AIArmada\FilamentPricing\Support\CatalogReference;
 use AIArmada\Pricing\Contracts\PriceCalculatorInterface;
 use AIArmada\Products\Models\Product;
 use AIArmada\Products\Models\Variant;
@@ -28,7 +27,6 @@ use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Enums\TextSize;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use UnitEnum;
 
@@ -55,16 +53,16 @@ final class PriceSimulator extends Page
         return is_numeric($sort) ? (int) $sort : null;
     }
 
+    private function customerIncludesGlobal(): bool
+    {
+        return (bool) config('customers.features.owner.include_global', false);
+    }
+
     protected static ?string $title = 'Price Simulator';
 
     public function mount(): void
     {
         $this->getSchema('form')?->fill();
-    }
-
-    private function resolveOwner(): ?Model
-    {
-        return OwnerContext::resolve();
     }
 
     private function productsPackageAvailable(?string $productClass = null, ?string $variantClass = null): bool
@@ -103,13 +101,7 @@ final class PriceSimulator extends Page
                                     return [];
                                 }
 
-                                $owner = $this->resolveOwner();
-
-                                $query = OwnerQuery::applyToEloquentBuilder(
-                                    Product::query(),
-                                    $owner,
-                                    (bool) config('products.features.owner.include_global', false),
-                                );
+                                $query = CatalogReference::applyOwnerScope(Product::query(), 'products');
 
                                 return LikeSearch::whereLike($query, 'name', LikeSearch::contains($search))
                                     ->limit(50)
@@ -130,13 +122,7 @@ final class PriceSimulator extends Page
                                     return null;
                                 }
 
-                                $owner = $this->resolveOwner();
-
-                                $query = OwnerQuery::applyToEloquentBuilder(
-                                    Product::query(),
-                                    $owner,
-                                    (bool) config('products.features.owner.include_global', false),
-                                );
+                                $query = CatalogReference::applyOwnerScope(Product::query(), 'products');
 
                                 $product = $query
                                     ->whereKey($value)
@@ -163,35 +149,22 @@ final class PriceSimulator extends Page
                                     return [];
                                 }
 
-                                $owner = $this->resolveOwner();
-
-                                $includeGlobal = (bool) config('products.features.owner.include_global', false);
-                                $variantQuery = Variant::query();
-
                                 $pattern = LikeSearch::contains($search);
 
-                                return $variantQuery
+                                return Variant::query()
                                     ->with('product')
-                                    ->where(function ($query) use ($owner, $pattern, $includeGlobal): void {
+                                    ->where(function ($query) use ($pattern): void {
                                         LikeSearch::whereLike($query, 'sku', $pattern);
-                                        $query->orWhereHas('product', function ($inner) use ($owner, $pattern, $includeGlobal): void {
+                                        $query->orWhereHas('product', function ($inner) use ($pattern): void {
                                             LikeSearch::whereLike(
-                                                OwnerQuery::applyToEloquentBuilder(
-                                                    $inner,
-                                                    $owner,
-                                                    $includeGlobal,
-                                                ),
+                                                CatalogReference::applyOwnerScope($inner, 'products'),
                                                 'name',
                                                 $pattern,
                                             );
                                         });
                                     })
-                                    ->whereHas('product', function ($query) use ($owner, $includeGlobal): void {
-                                        OwnerQuery::applyToEloquentBuilder(
-                                            $query,
-                                            $owner,
-                                            $includeGlobal,
-                                        );
+                                    ->whereHas('product', function ($query): void {
+                                        CatalogReference::applyOwnerScope($query, 'products');
                                     })
                                     ->limit(50)
                                     ->get()
@@ -219,19 +192,11 @@ final class PriceSimulator extends Page
                                     return null;
                                 }
 
-                                $owner = $this->resolveOwner();
-
-                                $includeGlobal = (bool) config('products.features.owner.include_global', false);
-
                                 $variant = Variant::query()
                                     ->with('product')
                                     ->whereKey($value)
-                                    ->whereHas('product', function ($query) use ($owner, $includeGlobal): void {
-                                        OwnerQuery::applyToEloquentBuilder(
-                                            $query,
-                                            $owner,
-                                            $includeGlobal,
-                                        );
+                                    ->whereHas('product', function ($query): void {
+                                        CatalogReference::applyOwnerScope($query, 'products');
                                     })
                                     ->first();
 
@@ -264,13 +229,7 @@ final class PriceSimulator extends Page
                                     return [];
                                 }
 
-                                $owner = $this->resolveOwner();
-
-                                $query = OwnerQuery::applyToEloquentBuilder(
-                                    Customer::query(),
-                                    $owner,
-                                    $this->customerIncludesGlobal(),
-                                );
+                                $query = CatalogReference::applyOwnerScope(Customer::query(), 'customers', includeGlobal: $this->customerIncludesGlobal());
 
                                 $pattern = LikeSearch::contains($search);
 
@@ -297,13 +256,7 @@ final class PriceSimulator extends Page
                                     return null;
                                 }
 
-                                $owner = $this->resolveOwner();
-
-                                $query = OwnerQuery::applyToEloquentBuilder(
-                                    Customer::query(),
-                                    $owner,
-                                    $this->customerIncludesGlobal(),
-                                );
+                                $query = CatalogReference::applyOwnerScope(Customer::query(), 'customers', includeGlobal: $this->customerIncludesGlobal());
 
                                 $customer = $query
                                     ->whereKey($value)
@@ -359,27 +312,16 @@ final class PriceSimulator extends Page
             return;
         }
 
-        $owner = $this->resolveOwner();
-
         // Get the priceable
         $priceable = null;
         if ($input['product_type'] === 'product') {
-            $query = OwnerQuery::applyToEloquentBuilder(
-                Product::query(),
-                $owner,
-                (bool) config('products.features.owner.include_global', false),
-            );
+            $query = CatalogReference::applyOwnerScope(Product::query(), 'products');
 
             $priceable = $query->find($input['id']);
         } else {
-            $includeGlobal = (bool) config('products.features.owner.include_global', false);
             $priceable = Variant::query()
-                ->whereHas('product', function ($query) use ($owner, $includeGlobal): void {
-                    OwnerQuery::applyToEloquentBuilder(
-                        $query,
-                        $owner,
-                        $includeGlobal,
-                    );
+                ->whereHas('product', function ($query): void {
+                    CatalogReference::applyOwnerScope($query, 'products');
                 })
                 ->find($input['id']);
         }
@@ -395,11 +337,7 @@ final class PriceSimulator extends Page
 
         $customerId = Arr::get($data, 'customer_id');
         if (is_string($customerId) && $customerId !== '' && class_exists(Customer::class)) {
-            $query = OwnerQuery::applyToEloquentBuilder(
-                Customer::query(),
-                $owner,
-                $this->customerIncludesGlobal(),
-            );
+            $query = CatalogReference::applyOwnerScope(Customer::query(), 'customers', includeGlobal: $this->customerIncludesGlobal());
             $customer = $query->find($customerId);
         }
 
@@ -603,11 +541,6 @@ final class PriceSimulator extends Page
                 ->action('clear')
                 ->visible(fn () => $this->result !== null),
         ];
-    }
-
-    private function customerIncludesGlobal(): bool
-    {
-        return (bool) config('customers.features.owner.include_global', false);
     }
 
     private function productsUnavailableSchema(Schema $schema): Schema

@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentInventory\Resources\InventoryAllocationResource\Tables;
 
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentInventory\Actions\ReleaseAllocationAction;
-use AIArmada\Inventory\Facades\InventoryAllocation as InventoryAllocationFacade;
-use AIArmada\Inventory\Models\InventoryAllocation;
+use AIArmada\Inventory\Features\Reservations\Facades\InventoryAllocation as InventoryAllocationFacade;
+use AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
 use Filament\Actions\BulkAction;
@@ -123,6 +125,8 @@ final class InventoryAllocationsTable
                         ->label('Release Selected')
                         ->icon(Heroicon::OutlinedArrowUturnLeft)
                         ->color('danger')
+                        ->authorize(fn (): bool => FilamentPermission::hasAbility('inventory-allocation.update'))
+                        ->authorizeIndividualRecords(fn (InventoryAllocation $record): bool => OwnerUiScope::canMutateRecord($record))
                         ->requiresConfirmation()
                         ->modalHeading('Release Selected Allocations')
                         ->modalDescription('This will release all selected allocations back to available stock.')

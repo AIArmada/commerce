@@ -12,8 +12,9 @@ use AIArmada\CommerceSupport\Support\BuyableLineData;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
-use AIArmada\Inventory\Services\InventoryService;
+use AIArmada\Inventory\Features\Stock\Services\InventoryService;
 use AIArmada\Pricing\Models\Price;
+use AIArmada\Products\Actions\SynchronizeCompositeShipping;
 use AIArmada\Products\Concerns\EnforcesOwnerUniqueIdentity;
 use AIArmada\Products\Concerns\HasComponents;
 use AIArmada\Products\Contracts\Inventoryable;
@@ -27,6 +28,7 @@ use AIArmada\Products\Events\ProductDeleted;
 use AIArmada\Products\Events\ProductStatusChanged;
 use AIArmada\Products\Events\ProductUpdated;
 use AIArmada\Products\Exceptions\InvalidCompositePackageException;
+use AIArmada\Products\Persistence\CleanupCatalogRelationships;
 use AIArmada\Products\Services\CompositePackageService;
 use AIArmada\Products\Support\ProductMedia;
 use AIArmada\Products\Support\ProductPricing;
@@ -42,7 +44,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use OwenIt\Auditing\Contracts\Auditable;
 use Spatie\MediaLibrary\HasMedia;
@@ -473,37 +474,6 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
         return $this->status->isPurchasable();
     }
 
-    public function activate(): self
-    {
-        $this->status = ProductStatus::Active;
-        $this->published_at ??= CarbonImmutable::now();
-        $this->deactivated_at = null;
-        $this->archived_at = null;
-        $this->save();
-
-        return $this;
-    }
-
-    public function archive(): self
-    {
-        $this->status = ProductStatus::Archived;
-        $this->archived_at = CarbonImmutable::now();
-        $this->deactivated_at = null;
-        $this->save();
-
-        return $this;
-    }
-
-    public function disable(): self
-    {
-        $this->status = ProductStatus::Disabled;
-        $this->deactivated_at = CarbonImmutable::now();
-        $this->archived_at = null;
-        $this->save();
-
-        return $this;
-    }
-
     // =========================================================================
     // TYPE HELPERS
     // =========================================================================
@@ -695,23 +665,9 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
         }
 
         $snapshot = $this->compositeSnapshot();
-        $packageWeight = null;
+        $packageWeight = ProductShipping::compositeWeightGrams($snapshot->entries);
 
-        foreach ($snapshot->entries as $entry) {
-            if (! $entry['requires_shipping']) {
-                continue;
-            }
-
-            $weight = $entry['weight'] ?? null;
-
-            if (! is_numeric($weight)) {
-                continue;
-            }
-
-            $packageWeight = ($packageWeight ?? 0) + ((int) $weight * (int) $entry['quantity']);
-        }
-
-        if ($packageWeight !== null && $packageWeight > 0) {
+        if ($packageWeight !== null) {
             $attributes[BuyableLineData::ATTRIBUTE_WEIGHT] = $packageWeight;
         }
 
@@ -908,20 +864,32 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
         });
 
         static::saving(function (Product $product): void {
-            if ($product->exists && $product->isCompositeProduct()) {
-                $product->requires_shipping = app(CompositePackageService::class)
-                    ->requiresShippingFor($product);
-            }
-        });
-
-        static::saving(function (Product $product): void {
-            if ($product->exists || ! $product->isCompositeProduct()) {
+            if (! $product->isCompositeProduct()) {
                 return;
             }
 
-            if ($product->status === ProductStatus::Active) {
+            $basisPoints = (int) ($product->discount_basis_points ?? 0);
+            if ($basisPoints < 0 || $basisPoints > 10000) {
+                throw new InvalidCompositePackageException('Composite discount basis points must be between 0 and 10000.');
+            }
+
+            $product->requires_shipping = $product->exists
+                && app(CompositePackageService::class)->requiresShippingFor($product);
+            $product->tracks_inventory = false;
+
+            if ($product->price_mode === null) {
+                $product->price_mode = CompositePriceMode::Fixed;
+            }
+
+            if ($product->status !== ProductStatus::Active) {
+                return;
+            }
+
+            if (! $product->exists) {
                 throw new InvalidCompositePackageException('An active composite package must contain at least one component.');
             }
+
+            app(CompositePackageService::class)->assertPublishable($product);
         });
 
         static::updating(function (Product $product): void {
@@ -1027,46 +995,13 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
             }
         });
 
-        static::deleting(function (Product $product): void {
-            if ((bool) config('products.features.owner.enabled', false)
-                && ! Product::query()->whereKey($product->getKey())->exists()) {
-                throw new InvalidCompositePackageException('Cross-tenant write blocked: product is not accessible in the current owner context.');
-            }
-
-            if (ProductComponent::query()->withoutOwnerScope()->where('component_product_id', $product->getKey())->exists()) {
-                throw new InvalidCompositePackageException('A component product referenced by a composite package cannot be deleted.');
-            }
-
-            DB::transaction(function () use ($product): void {
-                // Delete variants individually to trigger model events (for pivot cleanup)
-                $product->variants()->chunkById(100, function ($variants): void {
-                    $variants->each(fn ($variant) => $variant->delete());
-                });
-
-                // Delete options individually so Option::deleting removes its
-                // values (and their variant pivots) instead of orphaning them.
-                $product->options()->chunkById(100, function ($options): void {
-                    $options->each(fn ($option) => $option->delete());
-                });
-
-                $product->categories()->detach();
-                $product->collections()->detach();
-
-                if ($product->isCompositeProduct()) {
-                    ProductComponent::query()->where('product_id', $product->getKey())->delete();
-                }
-            });
+        static::deleting(static function (Product $product): void {
+            app(CleanupCatalogRelationships::class)->beforeProductDeletion($product);
         });
 
-        static::updated(function (Product $product): void {
+        static::updated(static function (Product $product): void {
             if ($product->isCompositeProduct() && $product->wasChanged('requires_shipping')) {
-                ProductComponent::query()
-                    ->where('component_product_id', $product->getKey())
-                    ->with('product')
-                    ->get()
-                    ->each(static function (ProductComponent $reference): void {
-                        $reference->product?->save();
-                    });
+                app(SynchronizeCompositeShipping::class)->forParents($product);
             }
         });
 
