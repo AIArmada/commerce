@@ -89,3 +89,54 @@ it('rejects malformed country system configuration before resolving the registry
     expect(fn () => TaxCountryRegistry::configuredClasses())
         ->toThrow(InvalidArgumentException::class, 'Configured tax country systems must be an array of class strings.');
 })->with([null, MalaysiaTaxSystem::class, 123]);
+
+it('registers the reviewed international VAT presets with their exact standard rates', function (string $code, string $currency, int $rate): void {
+    $system = app(TaxCountryRegistry::class)->forCountry($code);
+    $preset = $system->preset();
+
+    expect($system->countryCode())->toBe($code)
+        ->and($system->currency())->toBe($currency)
+        ->and($preset)->not->toBeNull();
+
+    $standard = collect($preset?->rates)->firstWhere('tax_class', 'standard');
+
+    expect($standard['rate'] ?? null)->toBe($rate);
+})->with([
+    ['KR', 'KRW', 1000],
+    ['TW', 'TWD', 500],
+    ['KH', 'KHR', 1000],
+    ['LA', 'LAK', 1000],
+    ['AE', 'AED', 500],
+    ['SA', 'SAR', 1500],
+    ['BH', 'BHD', 1000],
+    ['OM', 'OMR', 500],
+    ['CH', 'CHF', 810],
+    ['NO', 'NOK', 2500],
+    ['ZA', 'ZAR', 1500],
+]);
+
+it('includes reviewed national reduced rate bands', function (string $country, string $class, int $rate): void {
+    $preset = app(TaxCountryRegistry::class)->forCountry($country)->preset();
+    $reduced = collect($preset?->rates)->firstWhere('tax_class', $class);
+
+    expect($reduced['rate'] ?? null)->toBe($rate);
+})->with([
+    ['FI', 'reduced-13-5', 1350],
+    ['EE', 'reduced-13', 1300],
+    ['IE', 'reduced-9', 900],
+    ['CH', 'reduced', 260],
+    ['CH', 'accommodation', 380],
+    ['NO', 'food', 1500],
+    ['NO', 'reduced', 1200],
+]);
+
+it('preserves Swedish food VAT relief as nonoverlapping effective windows', function (): void {
+    $preset = app(TaxCountryRegistry::class)->forCountry('SE')->preset();
+    $food = collect($preset?->rates)->where('tax_class', 'food')->values();
+
+    expect($food->pluck('rate')->all())->toBe([1200, 600, 1200])
+        ->and($food[0]['effective_until'])->toBe('2026-03-31T22:00:00Z')
+        ->and($food[1]['effective_from'])->toBe($food[0]['effective_until'])
+        ->and($food[1]['effective_until'])->toBe('2027-12-31T23:00:00Z')
+        ->and($food[2]['effective_from'])->toBe($food[1]['effective_until']);
+});

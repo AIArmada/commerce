@@ -111,3 +111,14 @@ it('requires explicit scope for CLI installation with owner scoping enabled', fu
     expect(TaxZone::query()->withoutOwnerScope()->where('owner_id', $owner->getKey())->where('code', 'SG')->count())->toBe(1)
         ->and(TaxZone::query()->withoutOwnerScope()->whereNull('owner_id')->where('code', 'SG')->count())->toBe(1);
 });
+
+it('installs each new international preset idempotently', function (string $country): void {
+    $installer = app(InstallCountryTaxAction::class);
+    $first = $installer->execute($country);
+    $second = $installer->execute($country);
+
+    expect($first->zonesCreated)->toBe(1)
+        ->and($first->ratesCreated)->toBeGreaterThan(0)
+        ->and($second->zonesCreated)->toBe(0)
+        ->and($second->ratesCreated)->toBe(0);
+})->with(['KR', 'TW', 'KH', 'LA', 'AE', 'SA', 'BH', 'OM', 'CH', 'NO', 'ZA']);

@@ -52,5 +52,29 @@ When zone resolution selects a single-country zone, its jurisdiction determines 
 - [IRAS GST business search](https://mytax.iras.gov.sg/ESVWeb/default.aspx?lang=en&target=GSTListingSearch): supported Singapore registration number and UEN formats. Format validation is not registration verification.
 - [Thailand VAT extension](https://www.bdo.th/en-gb/insights/thailand-tax-and-legal-alert-extension-for-7-vat-up-to-30-september-2027): 7% scheduled through September 30, 2027 local time, then 10% unless extended again. Review future legislative changes before the expiry.
 
-- [European Commission VAT rules and rates](https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm): all 27 EU members have starter country presets; Greek country code GR uses VAT prefix EL. The reduced class represents one illustrative applicable rate, not every possible reduced rate or territory.
+- [European Commission VAT rules and rates](https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm): all 27 EU members have starter country presets; Greek country code GR uses VAT prefix EL. Reduced and special-rate classes represent selectable national rate bands, not automatic eligibility or comprehensive territorial coverage. Numeric class suffixes identify a rate band; merchants must map products to eligible classes separately in each jurisdiction.
 - [EU VAT number formats](https://www.gov.uk/guidance/vat-eu-country-codes-vat-numbers-and-vat-in-other-languages): format checks only, not verification of active registration.
+
+## International rate review — 30 November 2026
+
+The following starter presets are based on the current general VAT rate, not special-sector regimes. Pricing and shipping flags are configurable defaults, not legal conclusions. Tax ID labels without a format pattern are metadata only; a nonempty value is not verification. No automated registration or liability determination is provided.
+
+| Country | Currency | Standard | Other positive rate bands included | Review source |
+| --- | --- | ---: | --- | --- |
+| KR | KRW | 10% | — | [PwC Korea](https://taxsummaries.pwc.com/Republic-of-Korea/Corporate/Other-taxes) |
+| TW | TWD | 5% | — | [PwC rate table](https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates) |
+| KH | KHR | 10% | — | [Cambodia law](https://cambodiantr.gov.kh/en/document/?title=law-on-taxation), [PwC Cambodia](https://taxsummaries.pwc.com/Cambodia/Corporate/Other-taxes) |
+| LA | LAK | 10% | — | [PwC Laos](https://taxsummaries.pwc.com/lao-pdr/corporate/other-taxes) |
+| AE | AED | 5% | — | [PwC rate table](https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates) |
+| SA | SAR | 15% | — | [PwC rate table](https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates) |
+| BH | BHD | 10% | — | [PwC rate table](https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates) |
+| OM | OMR | 5% | — | [PwC rate table](https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates) |
+| CH | CHF | 8.1% | 2.6%, 3.8% accommodation | [Swiss FTA](https://www.estv.admin.ch/en/vat-rates-switzerland) |
+| NO | NOK | 25% | 15% food, 12% eligible services | [Norwegian Tax Administration](https://www.skatteetaten.no/en/rates/value-added-tax/?year=2026) |
+| ZA | ZAR | 15% | — | [SARS](https://www.sars.gov.za/types-of-tax/value-added-tax/) |
+
+EU national rate bands were compared with the [European Commission table](https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm), supplemented by the [Estonian tax authority](https://www.emta.ee/en/business-client/taxes-and-payment/value-added-tax/vat-rates-and-supply-exempt-tax), [Finnish tax authority](https://www.vero.fi/en/businesses-and-corporations/taxes-and-charges/vat/rates-of-vat/) and [Lithuanian Ministry of Finance](https://finmin.lrv.lt/en/competence-areas/taxation/main-taxes/value-added-tax/). Sweden's food class is 6% from April 1, 2026 through December 31, 2027, reverting to 12% unless extended ([Swedish Tax Agency](https://www.skatteverket.se/servicelankar/otherlanguages/inenglish/businessesandemployers/startingandrunningaswedishbusiness/declaringtaxesbusinesses/vat/vatratesongoodsandservices.4.676f4884175c97df419255d.html), [OECD 2026](https://www.oecd.org/en/publications/tax-policy-reforms-2026_43d18a55-en/full-report/tax-policy-reforms_82075677.html)). Ireland's 9% class is selectable for eligible restaurant and catering services from July 1, 2026 ([Revenue](https://www.revenue.ie/en/vat/vat-on-services/restaurant-catering-and-canteen-services/index.aspx)); accommodation remains at 13.5%. Greek island rates are not national rates and require separately reviewed zones ([Greek Ministry of Finance](https://minfin.gov.gr/en/tax-policy/tax-guide/value-added-tax-vat/)).
+
+Malaysia's 6% rental/leasing rate from January 1, 2026 is already representable by the reduced class ([PwC Malaysia 2026/2027](https://www.pwc.com/my/en/publications/mtb/service-tax.html)). Canada's provincial standard rates match the [CRA table](https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html). Current national rates do not constitute a complete historical rate series.
+
+Existing installed presets are intentionally not overwritten by an installation rerun. Review existing merchant-owned rates separately when laws change. Never treat the absence of an applicable rate, an uninstalled country, or an unverified registration as legal evidence of zero tax.
