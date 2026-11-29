@@ -8,6 +8,7 @@ use AIArmada\Cashier\GatewayManager;
 use AIArmada\CashierChip\Billing\Cashier;
 use AIArmada\Checkout\Actions\CheckoutFinalizer;
 use AIArmada\Checkout\Contracts\CheckoutInventory;
+use AIArmada\Checkout\Contracts\CheckoutSessionLookup;
 use AIArmada\Checkout\Contracts\InventoryCompensationInterface;
 use AIArmada\Checkout\Drivers\InventoryAdapter;
 use AIArmada\Checkout\Drivers\Payment\CashierChipProcessor;
@@ -20,6 +21,7 @@ use AIArmada\Checkout\Drivers\VouchersAdapter;
 use AIArmada\Checkout\EntryPoints\Listeners\RedeemVouchersOnCheckoutCompleted;
 use AIArmada\Checkout\Events\CheckoutCompleted;
 use AIArmada\Checkout\Exceptions\MissingPaymentGatewayException;
+use AIArmada\Checkout\Queries\CheckoutSessionReader;
 use AIArmada\Checkout\Runtime\CheckoutServiceInterface;
 use AIArmada\Checkout\Runtime\CheckoutShippingProvider;
 use AIArmada\Checkout\Runtime\CheckoutStepRegistryInterface;
@@ -92,6 +94,7 @@ final class CheckoutServiceProvider extends PackageServiceProvider
     {
         $this->configureSpatieWebhookClient();
         $this->registerSpatieWebhookClient();
+        $this->app->bind(CheckoutSessionLookup::class, CheckoutSessionReader::class);
         $this->app->bind(CheckoutShippingProvider::class, ShippingAdapter::class);
         $this->app->bind(CheckoutTaxProvider::class, TaxAdapter::class);
         $this->registerStepRegistry();
