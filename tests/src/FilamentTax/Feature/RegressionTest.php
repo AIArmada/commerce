@@ -21,6 +21,7 @@ use AIArmada\FilamentTax\Resources\TaxClassResource\Tables\TaxClassesTable;
 use AIArmada\FilamentTax\Resources\TaxExemptionResource;
 use AIArmada\FilamentTax\Resources\TaxExemptionResource\Tables\TaxExemptionsTable;
 use AIArmada\FilamentTax\Resources\TaxRateResource;
+use AIArmada\FilamentTax\Resources\TaxRateResource\Pages\ViewTaxRate;
 use AIArmada\FilamentTax\Resources\TaxRateResource\Tables\TaxRatesTable;
 use AIArmada\FilamentTax\Resources\TaxZoneResource;
 use AIArmada\FilamentTax\Resources\TaxZoneResource\Pages\ListTaxZones;
@@ -28,10 +29,12 @@ use AIArmada\FilamentTax\Resources\TaxZoneResource\Pages\ViewTaxZone;
 use AIArmada\FilamentTax\Resources\TaxZoneResource\RelationManagers\RatesRelationManager\Tables\RatesTable;
 use AIArmada\FilamentTax\Resources\TaxZoneResource\Tables\TaxZonesTable;
 use AIArmada\FilamentTax\Widgets\ExpiringExemptionsWidget;
+use AIArmada\Tax\Actions\InstallCountryTaxAction;
 use AIArmada\Tax\Models\TaxClass;
 use AIArmada\Tax\Models\TaxExemption;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
+use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\Select;
@@ -742,4 +745,44 @@ it('requires both zone and rate view permissions for the country rate review', f
 
     roundTwoGrant('tax.rates.view');
     expect($action()->isAuthorized())->toBeTrue();
+});
+
+it('requires rate creation and update permissions plus zone and rate view before scheduling', function (): void {
+    config()->set('tax.features.owner.enabled', false);
+    test()->actingAs(roundTwoUser('country-schedule-action@example.com'));
+    app(InstallCountryTaxAction::class)->execute('TH');
+
+    $zone = TaxZone::query()->where('code', 'TH')->firstOrFail();
+    $rate = TaxRate::query()->where('zone_id', $zone->id)->where('rate', 700)->firstOrFail();
+
+    $action = function () use ($rate): Action {
+        $page = new class extends ViewTaxRate
+        {
+            public function getHeaderActions(): array
+            {
+                return parent::getHeaderActions();
+            }
+        };
+        $page->record = $rate;
+
+        return collect($page->getHeaderActions())->first(fn (Action $candidate): bool => $candidate->getName() === 'scheduleCountryRate');
+    };
+
+    expect($action()->isAuthorized())->toBeFalse()
+        ->and(fn () => $action()->call(['data' => ['transition' => '700|1000|2027-09-30T17:00:00Z']]))->toThrow(AuthorizationException::class);
+
+    roundTwoGrant('tax.rates.view', 'tax.rates.update', 'tax.rates.create');
+    expect($action()->isAuthorized())->toBeFalse();
+
+    roundTwoGrant('tax.zones.view');
+    expect($action()->isAuthorized())->toBeTrue();
+
+    CarbonImmutable::setTestNow(new CarbonImmutable('2026-11-30T00:00:00Z'));
+
+    try {
+        expect(fn () => $action()->call(['data' => ['transition' => '700|999|2027-09-30T17:00:00Z']]))->toThrow(ValidationException::class)
+            ->and($rate->refresh()->effective_until?->toIso8601String())->toBe('2027-09-30T17:00:00+00:00');
+    } finally {
+        CarbonImmutable::setTestNow();
+    }
 });
