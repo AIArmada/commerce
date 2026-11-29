@@ -22,6 +22,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use InvalidArgumentException;
 use Spatie\ModelStates\HasStates;
 
@@ -43,6 +45,8 @@ use Spatie\ModelStates\HasStates;
  * @property string|null $external_reference
  * @property string|null $idempotency_key
  * @property string|null $performance_bonus_key
+ * @property string $event_type
+ * @property string|null $parent_conversion_id
  * @property string|null $conversion_type
  * @property int $subtotal_minor
  * @property int $value_minor
@@ -98,6 +102,8 @@ class AffiliateConversion extends Model
         'idempotency_key',
         'performance_bonus_key',
         'conversion_type',
+        'event_type',
+        'parent_conversion_id',
         'subtotal_minor',
         'value_minor',
         'commission_minor',
@@ -121,6 +127,18 @@ class AffiliateConversion extends Model
         'reversed_at',
         'paid_at',
     ];
+
+    /** @return BelongsTo<self, $this> */
+    public function parent(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'parent_conversion_id');
+    }
+
+    /** @return HasMany<self, $this> */
+    public function children(): HasMany
+    {
+        return $this->hasMany(self::class, 'parent_conversion_id');
+    }
 
     public function toData(): AffiliateConversionData
     {
