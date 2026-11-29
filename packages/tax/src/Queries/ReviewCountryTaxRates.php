@@ -27,6 +27,7 @@ final readonly class ReviewCountryTaxRates
 
         TaxOwnerScope::resolve([]);
         $definitions = array_values(array_filter($preset->zones, static fn (array $zone): bool => $zoneCode === null || $zone['code'] === $zoneCode));
+
         if ($definitions === []) {
             return [];
         }
@@ -196,5 +197,4 @@ final readonly class ReviewCountryTaxRates
     {
         return ['zone' => $zone, 'tax_class' => $class, 'installed' => $installed, 'baseline' => $baseline, 'status' => $status, 'rate_ids' => $rateIds];
     }
-
 }

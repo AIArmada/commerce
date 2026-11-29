@@ -18,16 +18,12 @@ final class TaxCountryRegistry
     /** @var array<string, array{coverage: string, reviewed_on: string, sources: list<string>}>|null */
     private ?array $bundledReviews = null;
 
+    /** @var array<string, array{name: string, type: string, currency: string, tax_id_label: string, prices_include_tax: bool, shipping_taxable: bool, tax_id_pattern?: string, rates: array<string, int>, regions?: array<string, array{name: string, states: list<string>, rates: array<string, int>}>, rate_windows?: array<string, list<array{rate: int, effective_from?: string, effective_until?: string}>>, rate_changes?: array<string, array{previous_rate: int, effective_from: string}>, temporary_rates?: array<string, array{rate: int, effective_from: ?string, effective_until: string}>, eu?: bool}> */
+    private array $definitions;
+
     public function __construct(private readonly GenericCountryTaxSystem $fallback)
     {
-        /** @var array<string, array{name: string, type: string, currency: string, tax_id_label: string, prices_include_tax: bool, shipping_taxable: bool, tax_id_pattern?: string, rates: array<string, int>, regions?: array<string, array{name: string, states: list<string>, rates: array<string, int>}>, rate_windows?: array<string, list<array{rate: int, effective_from?: string, effective_until?: string}>>, rate_changes?: array<string, array{previous_rate: int, effective_from: string}>, temporary_rates?: array<string, array{rate: int, effective_from: ?string, effective_until: string}>, eu?: bool}> $definitions */
-        $definitions = require __DIR__ . '/../../resources/countries.php';
-
-        foreach ($definitions as $code => $definition) {
-            $this->systems[$code] = ($definition['eu'] ?? false)
-                ? new EuCountryTaxSystem($code, $definition)
-                : new DataCountryTaxSystem($code, $definition);
-        }
+        $this->definitions = require __DIR__ . '/../../resources/countries.php';
 
         foreach (self::configuredClasses() as $class) {
             $system = app($class);
@@ -39,8 +35,6 @@ final class TaxCountryRegistry
 
             $this->systems[$code] = $system;
         }
-
-        ksort($this->systems);
     }
 
     /** @return list<class-string<CountryTaxSystemInterface>> */
@@ -67,18 +61,40 @@ final class TaxCountryRegistry
 
     public function forCountry(?string $countryCode): CountryTaxSystemInterface
     {
-        return $this->systems[mb_strtoupper(mb_trim($countryCode ?? ''))] ?? $this->fallback;
+        $code = mb_strtoupper(mb_trim($countryCode ?? ''));
+
+        if (isset($this->systems[$code])) {
+            return $this->systems[$code];
+        }
+
+        $definition = $this->definitions[$code] ?? null;
+
+        if ($definition === null) {
+            return $this->fallback;
+        }
+
+        return $this->systems[$code] = ($definition['eu'] ?? false)
+            ? new EuCountryTaxSystem($code, $definition)
+            : new DataCountryTaxSystem($code, $definition);
     }
 
     public function has(string $countryCode): bool
     {
-        return isset($this->systems[mb_strtoupper(mb_trim($countryCode))]);
+        $code = mb_strtoupper(mb_trim($countryCode));
+
+        return isset($this->systems[$code]) || isset($this->definitions[$code]);
     }
 
     /** @return array<string, CountryTaxSystemInterface> */
     public function all(): array
     {
-        return $this->systems;
+        $systems = [];
+
+        foreach ($this->availableCodes() as $code) {
+            $systems[$code] = $this->forCountry($code);
+        }
+
+        return $systems;
     }
 
     /**
@@ -96,6 +112,9 @@ final class TaxCountryRegistry
     /** @return list<string> */
     public function availableCodes(): array
     {
-        return array_keys($this->systems);
+        $codes = array_values(array_unique([...array_keys($this->definitions), ...array_keys($this->systems)]));
+        sort($codes);
+
+        return $codes;
     }
 }

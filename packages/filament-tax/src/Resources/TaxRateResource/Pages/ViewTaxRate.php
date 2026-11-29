@@ -11,6 +11,7 @@ use AIArmada\Tax\Actions\DeleteTaxRatesAction;
 use AIArmada\Tax\Actions\ScheduleCountryTaxRateAction;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
+use AIArmada\Tax\Queries\ResolveCountryTaxTransition;
 use AIArmada\Tax\Services\TaxCountryRegistry;
 use Carbon\CarbonImmutable;
 use Filament\Actions;
@@ -28,6 +29,13 @@ use RuntimeException;
 class ViewTaxRate extends ViewRecord
 {
     protected static string $resource = TaxRateResource::class;
+
+    private ?TaxZone $cachedScheduleZone = null;
+
+    private bool $scheduleZoneLoaded = false;
+
+    /** @var array<string, string>|null */
+    private ?array $cachedTransitionOptions = null;
 
     protected function getHeaderActions(): array
     {
@@ -62,7 +70,7 @@ class ViewTaxRate extends ViewRecord
                     $gate->authorize('update', $record);
                     $gate->authorize('create', TaxRate::class);
 
-                    $zone = $this->scheduleZone($record);
+                    $zone = $this->scheduleZone($record, fresh: true);
 
                     if ($zone === null) {
                         throw new AuthorizationException('Tax zone is not accessible.');
@@ -72,7 +80,7 @@ class ViewTaxRate extends ViewRecord
 
                     $countries = array_values($zone->countries ?? []);
 
-                    if (count($countries) !== 1) {
+                    if (count($countries) !== 1 || $record->tax_class === null) {
                         throw ValidationException::withMessages(['transition' => 'A single-country zone is required.']);
                     }
 
@@ -135,13 +143,32 @@ class ViewTaxRate extends ViewRecord
         return $zone !== null && FilamentTaxAuthz::can('view', $zone);
     }
 
-    private function scheduleZone(TaxRate $record): ?TaxZone
+    private function scheduleZone(TaxRate $record, bool $fresh = false): ?TaxZone
     {
-        return OwnerUiScope::apply(TaxZone::query(), includeGlobal: false)->whereKey($record->zone_id)->first();
+        if ($fresh) {
+            return OwnerUiScope::apply(TaxZone::query(), includeGlobal: false)->whereKey($record->zone_id)->first();
+        }
+
+        if (! $this->scheduleZoneLoaded) {
+            $this->cachedScheduleZone = OwnerUiScope::apply(TaxZone::query(), includeGlobal: false)->whereKey($record->zone_id)->first();
+            $this->scheduleZoneLoaded = true;
+        }
+
+        return $this->cachedScheduleZone;
     }
 
     /** @return array<string, string> */
     private function presetTransitionOptions(?TaxRate $record = null, ?TaxZone $zone = null): array
+    {
+        if ($record === null && $zone === null) {
+            return $this->cachedTransitionOptions ??= $this->resolvePresetOptions();
+        }
+
+        return $this->resolvePresetOptions($record, $zone);
+    }
+
+    /** @return array<string, string> */
+    private function resolvePresetOptions(?TaxRate $record = null, ?TaxZone $zone = null): array
     {
         $pageRecord = $this->getRecord();
         $record ??= $pageRecord instanceof TaxRate ? $pageRecord : null;
@@ -170,7 +197,7 @@ class ViewTaxRate extends ViewRecord
         }
 
         $rates = array_values(array_filter($preset->rates, static fn (array $rate): bool => $rate['zone_code'] === $zone->code
-            && $rate['tax_class'] === ($record->tax_class)));
+            && $rate['tax_class'] === $record->tax_class));
         $options = [];
 
         foreach ($rates as $successor) {
@@ -192,6 +219,15 @@ class ViewTaxRate extends ViewRecord
                     || $record->is_shipping !== ($predecessor['is_shipping'] ?? true)
                     || $record->priority !== ($predecessor['priority'] ?? 0)
                     || (isset($predecessor['effective_from']) && CarbonImmutable::parse($predecessor['effective_from'], 'UTC')->greaterThan($now))) {
+                    continue;
+                }
+
+                try {
+                    app(ResolveCountryTaxTransition::class)->execute(
+                        array_values($zone->countries ?? [])[0], $zone->code, $record->tax_class, $record->id,
+                        $predecessor['rate'], $successor['rate'], $boundary,
+                    );
+                } catch (InvalidArgumentException) {
                     continue;
                 }
 
