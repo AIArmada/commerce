@@ -57,6 +57,20 @@ final class AffiliatesLedgerDriver implements NetworkLedger
         return $posted === null ? null : self::toNetworkPosted($posted);
     }
 
+    public function adjustPosting(
+        string $sourceRef,
+        string $externalReference,
+        string $adjustmentReference,
+        int $deltaRevenueMinor,
+        int $deltaCommissionMinor,
+        string $reason,
+        string $eventType = 'purchase',
+    ): ?NetworkPostedConversion {
+        $posted = $this->merchants->adjustPosted(self::SOURCE, $sourceRef, $externalReference, $adjustmentReference, $deltaRevenueMinor, $deltaCommissionMinor, $reason, $eventType);
+
+        return $posted === null ? null : self::toNetworkPosted($posted);
+    }
+
     public function rowsForLink(string $linkId): array
     {
         return $this->merchants->postingsForSourceRef(self::SOURCE, $linkId);
