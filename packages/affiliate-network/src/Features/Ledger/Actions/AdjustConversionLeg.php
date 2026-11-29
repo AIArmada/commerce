@@ -102,7 +102,7 @@ final class AdjustConversionLeg
                 ->lockForUpdate()->get();
 
             $currentRevenue = (int) $original->revenue_minor + (int) $companions->sum('revenue_minor');
-            $targetRevenue = $newRevenueMinor ?? $currentRevenue + $deltaRevenueMinor;
+            $targetRevenue = $newRevenueMinor ?? $currentRevenue + (int) $deltaRevenueMinor;
             $delta = $targetRevenue - $currentRevenue;
 
             if ($targetRevenue < 0 || $delta === 0) {
