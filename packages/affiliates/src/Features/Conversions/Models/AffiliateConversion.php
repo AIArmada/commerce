@@ -256,7 +256,7 @@ class AffiliateConversion extends Model
         });
 
         static::saving(function (self $conversion): void {
-            if (! $conversion->exists && config('affiliates.commissions.auto_approve', false)
+            if (! $conversion->exists && $conversion->conversion_type !== 'adjustment' && config('affiliates.commissions.auto_approve', false)
                 && $conversion->status->equals(PendingConversion::class)) {
                 $conversion->status = new ApprovedConversion($conversion);
             }
