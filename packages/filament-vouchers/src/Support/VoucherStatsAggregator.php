@@ -9,7 +9,6 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
-use AIArmada\Vouchers\Features\Lifecycle\States\Active;
 use AIArmada\Vouchers\Features\Lifecycle\States\Depleted;
 use AIArmada\Vouchers\Features\Lifecycle\States\Expired;
 use AIArmada\Vouchers\Features\Lifecycle\States\VoucherStatus;
@@ -39,17 +38,12 @@ final class VoucherStatsAggregator
                 $now = CarbonImmutable::now();
                 $voucherQuery = $this->vouchers();
                 $voucherTable = $voucherQuery->getModel()->getTable();
-                $usageTable = (new VoucherUsage)->getTable();
                 $grammar = $voucherQuery->getQuery()->getGrammar();
                 $wrappedStatus = $grammar->wrap($voucherTable . '.status');
                 $wrappedStartsAt = $grammar->wrap($voucherTable . '.starts_at');
                 $wrappedExpiresAt = $grammar->wrap($voucherTable . '.expires_at');
-                $wrappedUsageLimit = $grammar->wrap($voucherTable . '.usage_limit');
-                $wrappedVoucherId = $grammar->wrap($voucherTable . '.id');
-                $wrappedUsageTable = $grammar->wrapTable($usageTable);
-                $wrappedUsageVoucherId = $grammar->wrap($usageTable . '.voucher_id');
+                $live = $voucherQuery->getModel()->livePredicate($voucherQuery, $now);
 
-                $activeStatus = VoucherStatus::normalize(Active::class);
                 $expiredStatus = VoucherStatus::normalize(Expired::class);
                 $depletedStatus = VoucherStatus::normalize(Depleted::class);
 
@@ -57,10 +51,10 @@ final class VoucherStatsAggregator
                 $counts = $voucherQuery
                     ->selectRaw(
                         'COUNT(*) as total, ' .
-                        "COALESCE(SUM(CASE WHEN {$wrappedStatus} = ? AND ({$wrappedStartsAt} IS NULL OR {$wrappedStartsAt} <= ?) AND ({$wrappedExpiresAt} IS NULL OR {$wrappedExpiresAt} >= ?) AND ({$wrappedUsageLimit} IS NULL OR (SELECT COUNT(*) FROM {$wrappedUsageTable} WHERE {$wrappedUsageVoucherId} = {$wrappedVoucherId}) < {$wrappedUsageLimit}) THEN 1 ELSE 0 END), 0) as active, " .
+                        "COALESCE(SUM(CASE WHEN {$live['sql']} THEN 1 ELSE 0 END), 0) as active, " .
                         "COALESCE(SUM(CASE WHEN {$wrappedStartsAt} > ? THEN 1 ELSE 0 END), 0) as upcoming, " .
                         "COALESCE(SUM(CASE WHEN {$wrappedStatus} = ? OR ({$wrappedStatus} NOT IN (?, ?) AND {$wrappedExpiresAt} IS NOT NULL AND {$wrappedExpiresAt} <= ?) THEN 1 ELSE 0 END), 0) as expired",
-                        [$activeStatus, $now, $now, $now, $expiredStatus, $expiredStatus, $depletedStatus, $now],
+                        [...$live['bindings'], $now, $expiredStatus, $expiredStatus, $depletedStatus, $now],
                     )
                     ->first();
 

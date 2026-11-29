@@ -29,23 +29,14 @@ final class VoucherDiscountBase
         $conditions = $cart->getStoredConditions();
 
         foreach ($cart->getDynamicConditions() as $name => $condition) {
-            if (! $conditions->has($name) && $condition->shouldApply($cart)) {
+            if (in_array($condition->getType(), ['voucher', 'shipping'], true)
+                && ! $conditions->has($name)
+                && $condition->shouldApply($cart)) {
                 $conditions->put($name, $condition->withoutRules());
             }
         }
 
         return $conditions;
-    }
-
-    public static function shippingAmountFrom(CartConditionCollection $conditions): int
-    {
-        foreach ($conditions as $condition) {
-            if ($condition->getType() === 'shipping') {
-                return max(0, $condition->getCalculatedValue(0));
-            }
-        }
-
-        return 0;
     }
 
     public static function fromConditions(

@@ -15,7 +15,6 @@ use AIArmada\Vouchers\Features\CartIntegration\Api\VoucherValidation;
 use AIArmada\Vouchers\Features\CartIntegration\Queries\ReadCartVoucherConditions;
 use AIArmada\Vouchers\Stacking\Contracts\StackingPolicyInterface;
 use AIArmada\Vouchers\Stacking\StackingContext;
-use AIArmada\Vouchers\Support\VoucherDiscountBase;
 use AIArmada\Vouchers\Support\VoucherRulesFactory;
 use Lorisleiva\Actions\Concerns\AsAction;
 use Throwable;
@@ -92,16 +91,8 @@ final class ApplyVoucherToCart implements CartVoucherApplicator
         VoucherRulesFactory::attachTo($cart);
 
         try {
-            $base = VoucherDiscountBase::forCart($cart, $voucherCondition->getTargetDefinition());
-            $condition = $voucherCondition->toCartCondition()->with([
-                'value' => $voucherCondition->valueForBase(
-                    $base,
-                    VoucherDiscountBase::shippingAmountFrom(VoucherDiscountBase::conditionsForEvaluation($cart)),
-                ),
-            ]);
-
             $cart->registerDynamicCondition(
-                $condition,
+                $voucherCondition->toCartCondition(),
                 null,
                 $voucherCondition->getRuleFactoryKey(),
                 $voucherCondition->getRuleFactoryContext()

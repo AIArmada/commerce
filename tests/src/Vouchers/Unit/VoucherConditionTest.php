@@ -71,6 +71,27 @@ it('exposes structured target definitions for vouchers', function (): void {
         ->and($snapshot['target_definition']['application'])->toBe('aggregate');
 });
 
+it('exposes the voucher maximum discount as a cart condition cap', function (): void {
+    $voucherData = VoucherData::fromArray([
+        'id' => 12,
+        'code' => 'CAP50',
+        'name' => 'Capped Voucher',
+        'type' => VoucherType::Percentage->value,
+        'value' => 5000,
+        'max_discount' => 1500,
+        'currency' => 'USD',
+        'status' => 'active',
+    ]);
+
+    $cartCondition = (new VoucherCondition($voucherData, dynamic: false))->toCartCondition();
+
+    expect($cartCondition->getValue())->toBe('-50%')
+        ->and($cartCondition->getMaxDiscount())->toBe(1500)
+        ->and($cartCondition->apply(10000))->toBe(8500)
+        ->and($cartCondition->apply(3000))->toBe(1500)
+        ->and($cartCondition->apply(2000))->toBe(1000);
+});
+
 it('supports overriding the target definition via voucher metadata', function (): void {
     $voucherData = VoucherData::fromArray([
         'id' => 22,

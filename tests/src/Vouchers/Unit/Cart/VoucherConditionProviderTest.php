@@ -6,6 +6,7 @@ namespace Tests\Vouchers\Unit\Cart;
 
 use AIArmada\Cart\Cart;
 use AIArmada\Cart\Conditions\CartCondition;
+use AIArmada\Cart\Conditions\ConditionProviderRegistry;
 use AIArmada\Cart\Conditions\Enums\ConditionApplication;
 use AIArmada\Cart\Conditions\Enums\ConditionPhase;
 use AIArmada\Cart\Conditions\Enums\ConditionScope;
@@ -32,7 +33,7 @@ afterEach(function (): void {
  */
 function createCartForVoucherConditionTest(array $metadata = []): Cart
 {
-    $cart = new Cart(new InMemoryStorage, 'voucher-condition-test');
+    $cart = new Cart(new InMemoryStorage, 'voucher-condition-test', conditionProviderRegistry: new ConditionProviderRegistry);
     foreach ($metadata as $key => $value) {
         $cart->setMetadata($key, $value);
     }
@@ -201,7 +202,8 @@ describe('VoucherConditionProvider getConditionsFor', function (): void {
         $cart->addCondition($conditions[0]);
 
         expect($conditions)->toHaveCount(1)
-            ->and($conditions[0]->getValue())->toBe('-800')
+            ->and($conditions[0]->getValue())->toBe('+0')
+            ->and($conditions[0]->getTargetDefinition()->application)->toBe(ConditionApplication::FREE_SHIPPING)
             ->and($cart->total()->getAmount())->toBe(10000);
     });
 
@@ -291,7 +293,8 @@ describe('VoucherConditionProvider getConditionsFor', function (): void {
 
         expect($conditions)->toHaveCount(1);
         $targetArray = $conditions[0]->getTargetDefinition()->toArray();
-        expect($targetArray['phase'])->toBe(ConditionPhase::SHIPPING->value);
+        expect($targetArray['phase'])->toBe(ConditionPhase::SHIPPING->value)
+            ->and($targetArray['application'])->toBe(ConditionApplication::FREE_SHIPPING->value);
     });
 
     it('caps a percentage voucher condition at its maximum discount', function (): void {
@@ -306,9 +309,12 @@ describe('VoucherConditionProvider getConditionsFor', function (): void {
             ->andReturn(createValidValidationResult($voucher));
 
         $conditions = $this->provider->getConditionsFor($cart);
+        $cart->addCondition($conditions[0]);
 
         expect($conditions)->toHaveCount(1)
-            ->and($conditions[0]->getValue())->toBe('-1000');
+            ->and($conditions[0]->getValue())->toBe('-50%')
+            ->and($conditions[0]->getMaxDiscount())->toBe(1000)
+            ->and($cart->subtotal()->getAmount())->toBe(9000);
     });
 
     it('honors an explicit cart condition target on the voucher', function (): void {
@@ -597,13 +603,16 @@ it('applies a percentage cap at the explicit grand total target base', function 
         ->andReturn(createValidValidationResult($voucher));
 
     $conditions = $this->provider->getConditionsFor($cart);
+    $cart->addCondition($conditions[0]);
 
     expect($conditions)->toHaveCount(1)
-        ->and($conditions[0]->getValue())->toBe('-5500')
-        ->and($conditions[0]->getTargetDefinition()->phase)->toBe(ConditionPhase::GRAND_TOTAL);
+        ->and($conditions[0]->getValue())->toBe('-50%')
+        ->and($conditions[0]->getMaxDiscount())->toBe(5500)
+        ->and($conditions[0]->getTargetDefinition()->phase)->toBe(ConditionPhase::GRAND_TOTAL)
+        ->and($cart->total()->getAmount())->toBe(6500);
 });
 
-it('caps a fixed voucher at the shipping phase base instead of the raw cart subtotal', function (): void {
+it('keeps a fixed voucher value truthful instead of precomputing it from the current base', function (): void {
     config()->set('vouchers.stacking.rules', []);
 
     $cart = createCartForVoucherConditionTest(['voucher_codes' => ['SHIPFIXED']]);
@@ -627,10 +636,11 @@ it('caps a fixed voucher at the shipping phase base instead of the raw cart subt
     $conditions = $this->provider->getConditionsFor($cart);
 
     expect($conditions)->toHaveCount(1)
-        ->and($conditions[0]->getValue())->toBe('-11000');
+        ->and($conditions[0]->getValue())->toBe('-11000')
+        ->and($conditions[0]->getMaxDiscount())->toBeNull();
 });
 
-it('recalculates an existing provider condition against the current target base', function (): void {
+it('recalculates a capped provider condition against the current base after cart changes', function (): void {
     config()->set('vouchers.stacking.rules', []);
 
     $cart = createCartForVoucherConditionTest(['voucher_codes' => ['RECALC10']]);
@@ -640,12 +650,10 @@ it('recalculates an existing provider condition against the current target base'
 
     $this->validator->shouldReceive('validate')
         ->with('RECALC10', $cart)
-        ->twice()
+        ->zeroOrMoreTimes()
         ->andReturn(createValidValidationResult($voucher));
 
     $first = $this->provider->getConditionsFor($cart)[0];
-    expect($first->getValue())->toBe('-500');
-
     $providerCondition = $first->with([
         'attributes' => [
             ...$first->getAttributes(),
@@ -654,12 +662,17 @@ it('recalculates an existing provider condition against the current target base'
     ]);
 
     $cart->addCondition($providerCondition);
+    expect($cart->subtotal()->getAmount())->toBe(4500)
+        ->and($this->provider->getConditionsFor($cart)[0]->getValue())->toBe('-10%');
+
     $cart->add('recalc-extra', 'Recalc extra', 10000, 1);
 
     $conditions = $this->provider->getConditionsFor($cart);
 
     expect($conditions)->toHaveCount(1)
-        ->and($conditions[0]->getValue())->toBe('-1000');
+        ->and($conditions[0]->getValue())->toBe('-10%')
+        ->and($conditions[0]->getMaxDiscount())->toBe(1000)
+        ->and($cart->subtotal()->getAmount())->toBe(14000);
 });
 
 it('does not double-count a provider-owned condition when evaluating stacking', function (): void {

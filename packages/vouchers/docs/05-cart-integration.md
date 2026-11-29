@@ -59,7 +59,9 @@ try {
 
 The Action is the canonical entrypoint. It delegates to `ValidateVoucherCode::run()` for eligibility, runs the `StackingPolicy` to enforce stacking policy, and auto-replaces conflicting vouchers when `stacking.auto_replace` is enabled.
 
-Codes read from cart metadata are revalidated on every cart read by `VoucherConditionProvider`. The provider seeds stacking with vouchers already applied directly to the cart, evaluates the same `StackingPolicy` sequentially, honors an explicit `target_definition`, and caps fixed and percentage discounts at the amount actually available at that condition phase. A metadata code denied by stacking is never materialized as a cart condition.
+Codes read from cart metadata are revalidated on every cart read by `VoucherConditionProvider`. The provider seeds stacking with vouchers already applied directly to the cart, evaluates the same `StackingPolicy` sequentially, honors an explicit `target_definition` for monetary vouchers, and emits truthful percentage or fixed values. A voucher `max_discount` is carried as the cart condition's `maxDiscount` cap, so percentage discounts recalculate against the current cart base while never exceeding the voucher-wide maximum. A metadata code denied by stacking is never materialized as a cart condition.
+
+Free shipping vouchers use the cart's `free-shipping` condition application at the shipping phase instead of storing a shipping amount. The cart waives the shipping charge calculated in that same calculation, so adding, changing, or removing shipping after voucher application keeps the waiver correct and never discounts merchandise. `getCalculatedValue()` returns `0` for a free shipping voucher because the waiver is not a monetary line discount; checkout still records it as a non-monetary free-shipping commitment.
 
 ## Removing Vouchers
 

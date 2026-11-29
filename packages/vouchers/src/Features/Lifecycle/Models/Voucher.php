@@ -213,32 +213,35 @@ class Voucher extends Model implements Auditable
      */
     public function scopeLive(Builder $query): Builder
     {
-        $now = CarbonImmutable::now();
+        $predicate = $this->livePredicate($query);
+
+        return $query->whereRaw($predicate['sql'], $predicate['bindings']);
+    }
+
+    /**
+     * Canonical SQL predicate for a live voucher and its query bindings.
+     *
+     * @param  Builder<Voucher>  $query
+     * @return array{sql: string, bindings: list<mixed>}
+     */
+    public function livePredicate(Builder $query, ?CarbonImmutable $now = null): array
+    {
         $voucherTable = $this->getTable();
         $usageTable = (new VoucherUsage)->getTable();
         $grammar = $query->getQuery()->getGrammar();
+        $now ??= CarbonImmutable::now();
+        $wrappedStatus = $grammar->wrap($voucherTable . '.status');
+        $wrappedStartsAt = $grammar->wrap($voucherTable . '.starts_at');
+        $wrappedExpiresAt = $grammar->wrap($voucherTable . '.expires_at');
+        $wrappedUsageLimit = $grammar->wrap($voucherTable . '.usage_limit');
+        $wrappedVoucherId = $grammar->wrap($voucherTable . '.id');
         $wrappedUsageTable = $grammar->wrapTable($usageTable);
         $wrappedUsageVoucherId = $grammar->wrap($usageTable . '.voucher_id');
-        $wrappedVoucherId = $grammar->wrap($voucherTable . '.id');
-        $wrappedUsageLimit = $grammar->wrap($voucherTable . '.usage_limit');
 
-        return $query
-            ->where($voucherTable . '.status', VoucherStatus::normalize(Active::class))
-            ->where(function (Builder $builder) use ($now, $voucherTable): void {
-                $builder->whereNull($voucherTable . '.starts_at')->orWhere($voucherTable . '.starts_at', '<=', $now);
-            })
-            ->where(function (Builder $builder) use ($now, $voucherTable): void {
-                $builder->whereNull($voucherTable . '.expires_at')->orWhere($voucherTable . '.expires_at', '>=', $now);
-            })
-            ->where(function (Builder $builder) use ($voucherTable, $wrappedUsageTable, $wrappedUsageVoucherId, $wrappedVoucherId, $wrappedUsageLimit): void {
-                $builder
-                    ->whereNull($voucherTable . '.usage_limit')
-                    ->orWhere(function (Builder $builder) use ($voucherTable, $wrappedUsageTable, $wrappedUsageVoucherId, $wrappedVoucherId, $wrappedUsageLimit): void {
-                        $builder
-                            ->whereNotNull($voucherTable . '.usage_limit')
-                            ->whereRaw("(SELECT COUNT(*) FROM {$wrappedUsageTable} WHERE {$wrappedUsageVoucherId} = {$wrappedVoucherId}) < {$wrappedUsageLimit}");
-                    });
-            });
+        return [
+            'sql' => "{$wrappedStatus} = ? AND ({$wrappedStartsAt} IS NULL OR {$wrappedStartsAt} <= ?) AND ({$wrappedExpiresAt} IS NULL OR {$wrappedExpiresAt} >= ?) AND ({$wrappedUsageLimit} IS NULL OR (SELECT COUNT(*) FROM {$wrappedUsageTable} WHERE {$wrappedUsageVoucherId} = {$wrappedVoucherId}) < {$wrappedUsageLimit})",
+            'bindings' => [VoucherStatus::normalize(Active::class), $now, $now],
+        ];
     }
 
     public function isExpired(): bool

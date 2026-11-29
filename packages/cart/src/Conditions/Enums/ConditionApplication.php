@@ -12,6 +12,7 @@ enum ConditionApplication: string
     case PER_ITEM = 'per-item';
     case PER_UNIT = 'per-unit';
     case PER_GROUP = 'per-group';
+    case FREE_SHIPPING = 'free-shipping';
 
     public static function fromString(string $application): self
     {

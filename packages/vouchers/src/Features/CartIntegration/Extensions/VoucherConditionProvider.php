@@ -80,18 +80,9 @@ final readonly class VoucherConditionProvider implements ConditionProviderInterf
                 $evaluationConditions->forget($existing[$code]->getName());
             }
 
-            $target = $voucherCondition->getTargetDefinition();
-            $base = VoucherDiscountBase::fromConditions(
-                $cart,
-                $target,
-                self::PRIORITY,
-                $evaluationConditions,
-            );
             $condition = $this->createConditionFromVoucher(
                 $voucher,
                 $voucherCondition,
-                $base,
-                VoucherDiscountBase::shippingAmountFrom($evaluationConditions),
             );
 
             if ($condition === null) {
@@ -208,8 +199,6 @@ final readonly class VoucherConditionProvider implements ConditionProviderInterf
     private function createConditionFromVoucher(
         VoucherData $voucher,
         VoucherCondition $voucherCondition,
-        int $base,
-        int $shippingAmount,
     ): ?CartCondition {
         if (! in_array($voucher->type, [VoucherType::Percentage, VoucherType::Fixed, VoucherType::FreeShipping], true)) {
             return null;
@@ -219,9 +208,10 @@ final readonly class VoucherConditionProvider implements ConditionProviderInterf
             name: 'voucher_' . $voucher->code,
             type: self::CONDITION_TYPE,
             target: $voucherCondition->getTargetDefinition(),
-            value: $voucherCondition->valueForBase($base, $shippingAmount),
+            value: $voucherCondition->getValue(),
             attributes: $this->buildAttributes($voucher),
-            order: self::PRIORITY
+            order: self::PRIORITY,
+            maxDiscount: $voucherCondition->getMaxDiscount(),
         );
     }
 
