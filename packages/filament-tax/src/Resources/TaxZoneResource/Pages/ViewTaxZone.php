@@ -11,7 +11,7 @@ use AIArmada\Tax\Models\TaxZone;
 use AIArmada\Tax\Queries\ReviewCountryTaxRates;
 use AIArmada\Tax\Services\TaxCountryRegistry;
 use Filament\Actions;
-use Filament\Facades.Filament;
+use Filament\Facades\Filament;
 use Filament\Resources\Pages\ViewRecord;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Model;
@@ -33,7 +33,7 @@ class ViewTaxZone extends ViewRecord
 
                     return $zone instanceof TaxZone
                         && count($zone->countries ?? []) === 1
-                        && app(TaxCountryRegistry::class)->has($zone->countries[0]);
+                        && app(TaxCountryRegistry::class)->forCountry($zone->countries[0])->hasPreset();
                 })
                 ->modalHeading('Country preset rate review')
                 ->modalSubmitAction(false)
@@ -48,7 +48,7 @@ class ViewTaxZone extends ViewRecord
                     $registry = app(TaxCountryRegistry::class);
 
                     return view('filament-tax::country-rate-review', [
-                        'rows' => $country !== null && $registry->has($country) && $zone instanceof TaxZone
+                        'rows' => $country !== null && $registry->forCountry($country)->hasPreset() && $zone instanceof TaxZone
                             ? app(ReviewCountryTaxRates::class)->execute($country, $zone->code)
                             : [],
                         'review' => $country !== null ? $registry->bundledReview($country) : null,
