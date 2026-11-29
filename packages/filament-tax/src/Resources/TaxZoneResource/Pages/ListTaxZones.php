@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace AIArmada\FilamentTax\Resources\TaxZoneResource\Pages;
 
 use AIArmada\FilamentTax\Resources\TaxZoneResource;
-use Filament\Actions;
+use AIArmada\FilamentTax\Support\FilamentTaxAuthz;
+use AIArmada\Tax\Models\TaxZone;
+use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
 
 class ListTaxZones extends ListRecords
@@ -15,8 +17,8 @@ class ListTaxZones extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            Actions\CreateAction::make()
-                ->authorize(fn (): bool => auth()->user()?->can('tax.zones.create') ?? false),
+            CreateAction::make()
+                ->authorize(fn (): bool => FilamentTaxAuthz::can('create', TaxZone::class)),
         ];
     }
 }

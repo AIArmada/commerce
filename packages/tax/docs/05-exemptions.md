@@ -52,8 +52,8 @@ $exemption = TaxExemption::create([
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `exemptable_id` | string | UUID of the exempt entity |
-| `exemptable_type` | string | Model class (polymorphic) |
+| `exemptable_id` | int\|string | Primary key of the exempt entity (UUID or integer keys) |
+| `exemptable_type` | string | Canonical morph class or alias (polymorphic) |
 | `tax_zone_id` | string\|null | Specific zone, or null for all |
 | `reason` | string | Exemption reason |
 | `certificate_number` | string\|null | Certificate/document number |
@@ -64,6 +64,9 @@ $exemption = TaxExemption::create([
 | `revoked_at` | datetime\|null | When revoked |
 | `starts_at` | datetime\|null | When exemption begins |
 | `expires_at` | datetime\|null | When exemption ends |
+
+> **info**
+> Exemption writes normalize `exemptable_type` to the model's canonical morph identifier. With a Laravel morph map, `App\Models\Customer` is stored as its alias (for example `customer`); without one, the fully qualified class name is stored. Integer and UUID keys are both accepted. The database morph column follows `commerce-support.database.morph_key_type` (`uuid` by default).
 
 ## Approval Workflow
 

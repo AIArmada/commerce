@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Customers\Models\Customer;
 use AIArmada\Tax\Models\TaxExemption;
 use AIArmada\Tax\Models\TaxZone;
 use AIArmada\Tax\States\TaxExemptionState\ApprovedState;
@@ -9,6 +10,7 @@ use AIArmada\Tax\States\TaxExemptionState\PendingState;
 use AIArmada\Tax\States\TaxExemptionState\RejectedState;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use OwenIt\Auditing\Contracts\Auditable;
 
 describe('TaxExemption', function (): void {
@@ -351,6 +353,30 @@ describe('TaxExemption', function (): void {
 
         // Reset to default
         config(['tax.database.tables.tax_exemptions' => 'tax_exemptions']);
+    });
+
+    it('persists the canonical morph alias for exemptable types', function (): void {
+        $originalMorphMap = Relation::morphMap();
+        Relation::morphMap(['customer' => Customer::class], false);
+
+        try {
+            $fromClass = TaxExemption::create([
+                'exemptable_type' => Customer::class,
+                'exemptable_id' => 'customer-1',
+                'reason' => 'Canonical class',
+            ]);
+
+            $fromAlias = TaxExemption::create([
+                'exemptable_type' => 'customer',
+                'exemptable_id' => 'customer-2',
+                'reason' => 'Canonical alias',
+            ]);
+
+            expect($fromClass->exemptable_type)->toBe('customer')
+                ->and($fromAlias->exemptable_type)->toBe('customer');
+        } finally {
+            Relation::morphMap($originalMorphMap, false);
+        }
     });
 
 });

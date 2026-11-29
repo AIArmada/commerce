@@ -6,6 +6,7 @@ namespace AIArmada\FilamentTax\Resources\TaxExemptionResource\Pages;
 
 use AIArmada\FilamentTax\Actions\ValidateExemptableEntityAction;
 use AIArmada\FilamentTax\Resources\TaxExemptionResource;
+use AIArmada\FilamentTax\Support\FilamentTaxAuthz;
 use AIArmada\Tax\Actions\Exemption\DeleteTaxExemptionsAction;
 use AIArmada\Tax\Actions\Exemption\UpdateTaxExemptionAction;
 use Filament\Actions;
@@ -18,7 +19,7 @@ class EditTaxExemption extends EditRecord
 
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        app(ValidateExemptableEntityAction::class)->execute($data);
+        $data = app(ValidateExemptableEntityAction::class)->execute($data);
 
         return app(UpdateTaxExemptionAction::class)->execute($record->getKey(), $data);
     }
@@ -27,9 +28,11 @@ class EditTaxExemption extends EditRecord
     {
         return [
             Actions\ViewAction::make()
-                ->authorize(fn (): bool => auth()->user()?->can('tax.exemptions.view') ?? false),
+                ->record($this->getRecord())
+                ->authorize(fn (?Model $record = null): bool => FilamentTaxAuthz::recordOrPermission('view', $record, 'tax.exemptions.view')),
             Actions\DeleteAction::make()
-                ->authorize(fn (): bool => auth()->user()?->can('tax.exemptions.delete') ?? false)
+                ->record($this->getRecord())
+                ->authorize(fn (?Model $record = null): bool => FilamentTaxAuthz::recordOrPermission('delete', $record, 'tax.exemptions.delete'))
                 ->using(function (Model $record): bool {
                     app(DeleteTaxExemptionsAction::class)->execute([$record->getKey()]);
 

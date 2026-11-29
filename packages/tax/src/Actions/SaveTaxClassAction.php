@@ -6,6 +6,7 @@ namespace AIArmada\Tax\Actions;
 
 use AIArmada\Tax\Models\TaxClass;
 use AIArmada\Tax\Queries\TaxOwnerScope;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -23,7 +24,14 @@ final readonly class SaveTaxClassAction
                 ? new TaxClass
                 : TaxOwnerScope::lockWritable(TaxClass::query(), [$id])->firstOrFail();
 
-            $record->fill($attributes);
+            $record->fill(Arr::only($attributes, [
+                'name',
+                'slug',
+                'description',
+                'is_default',
+                'is_active',
+                'position',
+            ]));
 
             if (! $record->save()) {
                 throw new RuntimeException('Tax class save was cancelled.');

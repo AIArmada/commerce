@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentTax\Resources\TaxZoneResource\RelationManagers\RatesRelationManager\Tables;
 
 use AIArmada\FilamentTax\Resources\TaxZoneResource\RelationManagers\RatesRelationManager;
+use AIArmada\FilamentTax\Support\FilamentTaxAuthz;
 use AIArmada\Tax\Actions\DeleteTaxRatesAction;
 use AIArmada\Tax\Actions\SaveTaxRateAction;
 use AIArmada\Tax\Models\TaxRate;
@@ -51,7 +52,7 @@ final class RatesTable
             ])
             ->headerActions([
                 CreateAction::make()
-                    ->authorize(fn (): bool => auth()->user()?->can('tax.rates.create') ?? false)
+                    ->authorize(fn (): bool => FilamentTaxAuthz::can('create', TaxRate::class))
                     ->using(function (array $data, RatesRelationManager $livewire): TaxRate {
                         $data['zone_id'] = $livewire->getOwnerRecord()->getKey();
 
@@ -60,10 +61,10 @@ final class RatesTable
             ])
             ->recordActions([
                 EditAction::make()
-                    ->authorize(fn (): bool => auth()->user()?->can('tax.rates.update') ?? false)
+                    ->authorize(fn (?TaxRate $record = null): bool => FilamentTaxAuthz::recordOrPermission('update', $record, 'tax.rates.update'))
                     ->using(fn (TaxRate $record, array $data): TaxRate => app(SaveTaxRateAction::class)->execute($data, $record->getKey())),
                 DeleteAction::make()
-                    ->authorize(fn (): bool => auth()->user()?->can('tax.rates.delete') ?? false)
+                    ->authorize(fn (?TaxRate $record = null): bool => FilamentTaxAuthz::recordOrPermission('delete', $record, 'tax.rates.delete'))
                     ->using(function (TaxRate $record): bool {
                         app(DeleteTaxRatesAction::class)->execute([$record->getKey()]);
 
@@ -72,12 +73,12 @@ final class RatesTable
             ])
             ->toolbarActions([
                 BulkAction::make('delete')
-                    ->authorize(fn (): bool => auth()->user()?->can('tax.rates.delete') ?? false)
+                    ->authorize(fn (): bool => FilamentTaxAuthz::check('tax.rates.delete'))
+                    ->authorizeIndividualRecords('delete')
                     ->label('Delete Selected')
                     ->icon(Heroicon::OutlinedTrash)
                     ->color('danger')
                     ->requiresConfirmation()
-                    ->authorizeIndividualRecords('delete')
                     ->action(function (Collection $records): void {
                         app(DeleteTaxRatesAction::class)->execute($records->modelKeys());
                     })

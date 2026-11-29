@@ -30,7 +30,7 @@ final readonly class RemoveOrganizationMemberAction
                 throw new InvalidArgumentException('The member must use the organization member model.');
             }
 
-            $this->action->handle($organization, $resolved);
+            $this->action->handleLocked($organization, $resolved, existingMember: $resolved);
         });
     }
 }

@@ -95,6 +95,13 @@ AddMemberAction::run($team, $founder, MemberRole::Owner);
 
 `MemberRole` cases: `Owner`, `Admin`, `Editor`, `Viewer`.
 
+Member writes lock the membership subject once and reuse that lock through the
+add, role-change, and remove paths. `MembershipHook` callbacks run after the
+outermost transaction commits, so wrapping a membership action in a host
+transaction defers notifications until the host commits and drops them on
+rollback. Organization member actions call the pre-locked membership paths so a
+single mutation does not take repeated subject locks or nested savepoints.
+
 When resolving an invitation from a request, use the bearer token as the
 capability: hash it with `MembershipInvitation::tokenForStorage()` and query
 the invitation under the current owner context. Acceptance verifies the

@@ -47,17 +47,17 @@ final class RestoreOrganizationAction
                     if (! $organization->save()) {
                         throw new RuntimeException('Organization save was cancelled.');
                     }
-                    $this->lifecycleHook->visibilityChanged($organization, OrganizationVisibility::Public, OrganizationVisibility::Private, $actor);
+                    DB::afterCommit(fn () => $this->lifecycleHook->visibilityChanged($organization, OrganizationVisibility::Public, OrganizationVisibility::Private, $actor));
                 } else {
                     if (! $organization->save()) {
                         throw new RuntimeException('Organization save was cancelled.');
                     }
                 }
 
-                $this->lifecycleHook->statusChanged($organization, $from, OrganizationStatus::Active, $actor);
+                DB::afterCommit(fn () => $this->lifecycleHook->statusChanged($organization, $from, OrganizationStatus::Active, $actor));
             }
 
-            return $organization->fresh();
+            return $organization;
         });
     }
 }

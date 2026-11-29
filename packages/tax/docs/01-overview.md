@@ -204,7 +204,6 @@ packages/tax/
 | PHP | 8.5+ |
 | Laravel | 13+ |
 | `aiarmada/commerce-support` | Required |
-| `spatie/laravel-data` | Required (for DTOs) |
 | `spatie/laravel-settings` | Optional (for runtime config) |
 | `spatie/laravel-activitylog` | Optional (for audit trails) |
 

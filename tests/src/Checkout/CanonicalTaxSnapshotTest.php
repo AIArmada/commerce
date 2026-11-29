@@ -1,0 +1,252 @@
+<?php
+
+declare(strict_types=1);
+
+use AIArmada\Checkout\Contracts\PaymentGatewayResolverInterface;
+use AIArmada\Checkout\Enums\PaymentStatus;
+use AIArmada\Checkout\Integrations\TaxAdapter;
+use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Steps\CreateOrderStep;
+use AIArmada\Checkout\Steps\ProcessPaymentStep;
+use AIArmada\Customers\Models\Customer;
+use AIArmada\Orders\Contracts\OrderServiceInterface;
+use AIArmada\Orders\Models\Order;
+use AIArmada\Tax\Contracts\TaxCalculatorInterface;
+use AIArmada\Tax\Models\TaxRate;
+use AIArmada\Tax\Models\TaxZone;
+use AIArmada\Tax\Services\RateApplier\StandardRateApplier;
+use AIArmada\Tax\Services\TaxCalculator;
+use AIArmada\Tax\Services\ZoneResolver\AddressZoneResolver;
+use AIArmada\Tax\Settings\TaxSettings;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Mockery\MockInterface;
+
+function canonicalCheckoutSession(array $attributes = []): CheckoutSession
+{
+    return CheckoutSession::forceCreate(array_merge([
+        'cart_id' => 'canonical-tax-' . Str::random(8),
+        'cart_snapshot' => ['items' => [
+            ['id' => 'line-1', 'name' => 'Line', 'quantity' => 1, 'price' => 3000],
+        ]],
+        'pricing_data' => ['items' => [
+            ['item_id' => 'line-1', 'quantity' => 1, 'unit_price' => 3000, 'line_total' => 3000],
+        ]],
+        'discount_total' => 0,
+        'shipping_total' => 0,
+        'tax_total' => 0,
+        'subtotal' => 3000,
+        'grand_total' => 3000,
+        'currency' => 'MYR',
+    ], $attributes));
+}
+
+function canonicalOrderService(): MockInterface
+{
+    $order = new Order;
+    $order->forceFill(['id' => (string) Str::uuid(), 'order_number' => 'ORD-CANONICAL']);
+
+    $service = Mockery::mock(OrderServiceInterface::class);
+    $service->shouldReceive('createFromCart')->never();
+    $service->shouldReceive('confirmFreeOrder')->andReturn($order);
+
+    app()->instance(OrderServiceInterface::class, $service);
+
+    return $service;
+}
+
+it('caps oversized checkout discounts to the frozen line bases during order creation', function (): void {
+    config()->set('checkout.create_order.confirm_payment', false);
+
+    $service = canonicalOrderService();
+    $service->shouldReceive('createOrder')
+        ->once()
+        ->andReturnUsing(function (array $orderData, array $items): Order {
+            expect($orderData['subtotal'])->toBe(3000)
+                ->and($orderData['discount_total'])->toBe(5000)
+                ->and($orderData['grand_total'])->toBe(0)
+                ->and(array_column($items, 'discount_amount'))->toBe([3000])
+                ->and(array_column($items, 'tax_amount'))->toBe([0]);
+
+            $order = new Order;
+            $order->forceFill(['id' => (string) Str::uuid(), 'order_number' => 'ORD-OVERSIZED']);
+
+            return $order;
+        });
+
+    $session = canonicalCheckoutSession([
+        'discount_total' => 5000,
+        'grand_total' => 0,
+        'payment_data' => ['type' => 'free_order'],
+        'tax_data' => [
+            'lines' => [
+                'line-1' => ['discount' => 3000, 'additional_tax' => 0, 'included_tax' => 0],
+            ],
+            'shipping_additional_tax' => 0,
+        ],
+    ]);
+
+    expect(app(CreateOrderStep::class)->handle($session)->isSuccessful())->toBeTrue();
+});
+
+it('rejects a taxable checkout snapshot without canonical line data before payment', function (): void {
+    $session = canonicalCheckoutSession([
+        'tax_total' => 600,
+        'grand_total' => 3600,
+        'payment_data' => ['status' => PaymentStatus::Completed->value],
+    ]);
+
+    $resolver = Mockery::mock(PaymentGatewayResolverInterface::class);
+    $resolver->shouldReceive('hasGateway')->andReturnTrue();
+
+    $errors = (new ProcessPaymentStep($resolver))->validate($session);
+
+    expect($errors)->toHaveKey('tax')
+        ->and($errors['tax'])->toContain('canonical line data');
+});
+
+it('rejects invalid or negative checkout totals before payment', function (): void {
+    $session = canonicalCheckoutSession([
+        'discount_total' => -1,
+    ]);
+
+    $resolver = Mockery::mock(PaymentGatewayResolverInterface::class);
+    $resolver->shouldReceive('hasGateway')->andReturnTrue();
+
+    $errors = (new ProcessPaymentStep($resolver))->validate($session);
+
+    expect($errors)->toHaveKey('tax')
+        ->and($errors['tax'])->toContain('non-negative integer');
+});
+
+it('rejects a negative shipping tax snapshot before payment', function (): void {
+    $session = canonicalCheckoutSession([
+        'tax_total' => 600,
+        'grand_total' => 3600,
+        'tax_data' => [
+            'lines' => [
+                'line-1' => ['discount' => 0, 'additional_tax' => 601, 'included_tax' => 0],
+            ],
+            'shipping_additional_tax' => -1,
+        ],
+    ]);
+
+    $resolver = Mockery::mock(PaymentGatewayResolverInterface::class);
+    $resolver->shouldReceive('hasGateway')->andReturnTrue();
+
+    $errors = (new ProcessPaymentStep($resolver))->validate($session);
+
+    expect($errors)->toHaveKey('tax')
+        ->and($errors['tax'])->toContain('shipping tax');
+});
+
+it('rejects tax lines whose discount does not match the canonical allocation', function (): void {
+    canonicalOrderService();
+
+    $session = canonicalCheckoutSession([
+        'discount_total' => 1000,
+        'grand_total' => 2000,
+        'tax_data' => [
+            'lines' => [
+                'line-1' => ['discount' => 500, 'additional_tax' => 120, 'included_tax' => 0],
+            ],
+            'shipping_additional_tax' => 0,
+        ],
+    ]);
+
+    expect(fn () => app(CreateOrderStep::class)->handle($session))
+        ->toThrow(InvalidArgumentException::class, 'does not reconcile with checkout discounts');
+});
+
+it('does not advertise an exemption when no taxable line was evaluated', function (): void {
+    $calculator = Mockery::mock(TaxCalculatorInterface::class);
+    $calculator->shouldNotReceive('calculateTax');
+    $calculator->shouldNotReceive('calculateShippingTax');
+    app()->instance(TaxCalculatorInterface::class, $calculator);
+
+    $session = new CheckoutSession;
+    $session->forceFill([
+        'discount_total' => 3000,
+        'shipping_total' => 0,
+        'cart_snapshot' => ['items' => [
+            ['id' => 'line-1', 'quantity' => 1, 'price' => 3000],
+        ]],
+        'pricing_data' => ['items' => [
+            ['item_id' => 'line-1', 'quantity' => 1, 'line_total' => 3000],
+        ]],
+    ]);
+
+    $result = (new TaxAdapter)->calculateTax($session);
+
+    expect($result['exempt'])->toBeFalse()
+        ->and($result['taxable_amount'])->toBe(0)
+        ->and($result['lines']['line-1']['discount'])->toBe(3000);
+});
+
+it('memoizes rates and exemptions across a multi-line tax calculation', function (): void {
+    $zone = TaxZone::query()->create([
+        'name' => 'Memo Zone',
+        'code' => 'MEMO-ZONE',
+        'countries' => ['MY'],
+        'is_active' => true,
+    ]);
+
+    TaxRate::query()->create([
+        'zone_id' => $zone->id,
+        'name' => 'Memo Rate',
+        'rate' => 600,
+        'tax_class' => 'standard',
+        'is_active' => true,
+    ]);
+
+    app()->instance(TaxCalculatorInterface::class, new TaxCalculator(
+        new AddressZoneResolver(enabled: true, addressPriority: 'shipping'),
+        new StandardRateApplier,
+    ));
+
+    TaxSettings::fake([
+        'enabled' => true,
+        'defaultTaxRate' => 6.0,
+        'defaultTaxName' => 'Tax',
+        'pricesIncludeTax' => false,
+        'taxBasedOnShippingAddress' => true,
+        'digitalGoodsTaxable' => true,
+        'shippingTaxable' => true,
+        'taxIdLabel' => 'Tax ID',
+        'validateTaxIds' => false,
+        'requireExemptionCertificate' => false,
+    ]);
+
+    $items = [];
+    $pricing = [];
+
+    for ($index = 1; $index <= 20; $index++) {
+        $items[] = ['id' => 'memo-line-' . $index, 'quantity' => 1, 'price' => 1000];
+        $pricing[] = ['item_id' => 'memo-line-' . $index, 'quantity' => 1, 'line_total' => 1000];
+    }
+
+    $customer = new Customer;
+    $customer->forceFill(['id' => 'memo-customer']);
+
+    $session = new CheckoutSession;
+    $session->forceFill([
+        'customer_id' => 'memo-customer',
+        'shipping_data' => ['country' => 'MY', 'postcode' => '50000'],
+        'cart_snapshot' => ['items' => $items],
+        'pricing_data' => ['items' => $pricing],
+    ]);
+    $session->setRelation('customer', $customer);
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    $result = (new TaxAdapter)->calculateTax($session);
+
+    $queries = collect(DB::getQueryLog())->pluck('query');
+    DB::disableQueryLog();
+
+    expect($result['total'])->toBe(1200)
+        ->and($queries->filter(fn (string $query): bool => str_contains($query, 'tax_rates'))->count())->toBe(1)
+        ->and($queries->filter(fn (string $query): bool => str_contains($query, 'tax_exemptions'))->count())->toBe(1)
+        ->and($queries->filter(fn (string $query): bool => str_contains($query, 'tax_zones'))->count())->toBe(1);
+});

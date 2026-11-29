@@ -82,6 +82,10 @@ final class TaxOwnerScope
     {
         $ids = array_values(array_unique($ids));
 
+        if ($ids === []) {
+            return new Collection;
+        }
+
         if (config('tax.features.owner.enabled', false)) {
             $query = OwnerQuery::applyToEloquentBuilder(
                 $query->withoutGlobalScope(OwnerScope::class),

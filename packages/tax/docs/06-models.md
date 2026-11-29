@@ -91,14 +91,22 @@ TaxZone::factory()->withPriority(10)->create();
 
 ### Postcode Matching
 
-Postcodes support exact values, ranges and wildcards:
+Postcodes support exact values, ranges and wildcards. Matching trims surrounding whitespace and is case-insensitive:
 
 | Pattern | Example | Matches |
 |---------|---------|---------|
-| Exact | `43000` | Only `43000` |
+| Exact | `43000` | Only `43000` (also ` 43000 ` and `43000` in any case) |
 | Range | `43000-43999` | `43000` through `43999` |
 | Prefixed range | `SW1A1-SW1A9` | `SW1A1` through `SW1A9`; prefixes must match exactly |
 | Wildcard | `43*` | `43000`, `43100`, etc. |
+
+Only `*` is a wildcard. A `?` and bracketed characters are literal, so `A[B]*` matches `A[B]1` but not `AB1`.
+
+Internal spaces and hyphens are significant. Spaced postcodes such as `SW1A 1AA` can use exact values or wildcards. ZIP+4 values such as `10001-1234` can use exact values or wildcards but not numeric ranges; `10000-19999` does not match `10001-1234`. Postcode and pattern inputs longer than 255 characters do not match.
+
+> **info**
+> Wildcard matching is a bounded literal-segment scan, not a regular expression. It preserves literal `?` and bracket semantics and avoids catastrophic backtracking on patterns with many wildcards.
+
 
 ---
 
@@ -139,6 +147,9 @@ Schema::create('tax_rates', function (Blueprint $table) {
 | `is_shipping` | bool | Applies to shipping |
 | `priority` | int | Application order |
 | `is_active` | bool | Rate is active |
+
+> **info**
+> `tax_class` accepts the reserved built-in slugs `standard`, `reduced`, `zero`, and `exempt` without a `tax_classes` row. Any other slug must reference an existing `TaxClass` row in the rate's owner scope; rate writes lock that class row so a concurrent class deletion either waits or fails instead of leaving a dangling slug. Deleting a class reassigns its rates to the retained default class (or `standard`).
 
 ### Rate Storage
 

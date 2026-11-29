@@ -1,0 +1,44 @@
+<?php
+
+declare(strict_types=1);
+
+use AIArmada\Tax\Actions\Exemption\ApproveExemptionsAction;
+use AIArmada\Tax\Actions\Exemption\RejectExemptionsAction;
+use AIArmada\Tax\Models\TaxExemption;
+use Illuminate\Support\Facades\DB;
+
+it('locks a bulk approval set once without per-record relocking', function (): void {
+    $exemptions = TaxExemption::factory()->pending()->count(3)->create();
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    app(ApproveExemptionsAction::class)->execute($exemptions->modelKeys());
+
+    $selects = collect(DB::getQueryLog())
+        ->pluck('query')
+        ->filter(fn (string $query): bool => str_starts_with(mb_strtolower(mb_ltrim($query)), 'select') && str_contains($query, 'tax_exemptions'));
+
+    DB::disableQueryLog();
+
+    expect($selects)->toHaveCount(1)
+        ->and(TaxExemption::query()->whereKey($exemptions->modelKeys())->where('status', 'approved')->count())->toBe(3);
+});
+
+it('locks a bulk rejection set once without per-record relocking', function (): void {
+    $exemptions = TaxExemption::factory()->pending()->count(3)->create();
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    app(RejectExemptionsAction::class)->execute($exemptions->modelKeys(), 'Bulk rejected');
+
+    $selects = collect(DB::getQueryLog())
+        ->pluck('query')
+        ->filter(fn (string $query): bool => str_starts_with(mb_strtolower(mb_ltrim($query)), 'select') && str_contains($query, 'tax_exemptions'));
+
+    DB::disableQueryLog();
+
+    expect($selects)->toHaveCount(1)
+        ->and(TaxExemption::query()->whereKey($exemptions->modelKeys())->where('status', 'rejected')->count())->toBe(3);
+});

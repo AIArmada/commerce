@@ -6,11 +6,13 @@ use AIArmada\Commerce\Tests\TestCase;
 
 uses(TestCase::class);
 
+use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\FilamentTax\Widgets\TaxStatsWidget;
 use AIArmada\Tax\Models\TaxClass;
 use AIArmada\Tax\Models\TaxExemption;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
+use Illuminate\Support\Facades\DB;
 
 it('returns stats based on current tax data', function (): void {
     TaxExemption::query()->delete();
@@ -91,4 +93,40 @@ it('returns stats based on current tax data', function (): void {
         ->and($stats[2]->getValue())->toBe('1')
         ->and($stats[3]->getLabel())->toBe('Active Exemptions')
         ->and($stats[3]->getValue())->toBe('1');
+});
+
+it('caches dashboard aggregate counts per owner', function (): void {
+    TaxExemption::query()->delete();
+    TaxRate::query()->delete();
+    TaxClass::query()->delete();
+    TaxZone::query()->delete();
+
+    TaxZone::create(['name' => 'Cached Zone', 'code' => 'CACHED-ZONE', 'is_active' => true]);
+
+    OwnerCache::forget(null, 'filament-tax.dashboard-stats');
+
+    $widget = app(TaxStatsWidget::class);
+    $method = (new ReflectionClass($widget))->getMethod('getStats');
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    $method->invoke($widget);
+    $firstCount = collect(DB::getQueryLog())
+        ->pluck('query')
+        ->filter(fn (string $query): bool => str_contains($query, 'count(*)'))
+        ->count();
+
+    DB::flushQueryLog();
+
+    $method->invoke($widget);
+    $secondCount = collect(DB::getQueryLog())
+        ->pluck('query')
+        ->filter(fn (string $query): bool => str_contains($query, 'count(*)'))
+        ->count();
+
+    DB::disableQueryLog();
+
+    expect($firstCount)->toBe(4)
+        ->and($secondCount)->toBe(0);
 });

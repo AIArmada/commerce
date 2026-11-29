@@ -79,9 +79,9 @@ final class TransferOrganizationOwnershipAction
 
             $this->roleSync->assignToUser($organization, $target, MemberRole::Owner);
 
-            $this->lifecycleHook->ownershipTransferred($organization, $currentOwner, $target, $actor);
+            DB::afterCommit(fn () => $this->lifecycleHook->ownershipTransferred($organization, $currentOwner, $target, $actor));
 
-            return $organization->fresh();
+            return $organization;
         });
     }
 }

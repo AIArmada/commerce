@@ -40,10 +40,10 @@ final class ArchiveOrganizationAction
                 if (! $organization->save()) {
                     throw new RuntimeException('Organization save was cancelled.');
                 }
-                $this->lifecycleHook->statusChanged($organization, $from, OrganizationStatus::Archived, $actor);
+                DB::afterCommit(fn () => $this->lifecycleHook->statusChanged($organization, $from, OrganizationStatus::Archived, $actor));
             }
 
-            return $organization->fresh();
+            return $organization;
         });
     }
 }

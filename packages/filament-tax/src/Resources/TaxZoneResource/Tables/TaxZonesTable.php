@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentTax\Resources\TaxZoneResource\Tables;
 
+use AIArmada\FilamentTax\Support\FilamentTaxAuthz;
 use AIArmada\Tax\Actions\DeleteTaxZonesAction;
 use AIArmada\Tax\Models\TaxZone;
 use Filament\Actions\BulkAction;
@@ -15,6 +16,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 
 final class TaxZonesTable
 {
@@ -67,13 +69,14 @@ final class TaxZonesTable
             ])
             ->recordActions([
                 ViewAction::make()
-                    ->authorize(fn (): bool => auth()->user()?->can('tax.zones.view') ?? false),
+                    ->authorize(fn (?Model $record = null): bool => FilamentTaxAuthz::recordOrPermission('view', $record, 'tax.zones.view')),
                 EditAction::make()
-                    ->authorize(fn (): bool => auth()->user()?->can('tax.zones.update') ?? false),
+                    ->authorize(fn (?Model $record = null): bool => FilamentTaxAuthz::recordOrPermission('update', $record, 'tax.zones.update')),
             ])
             ->toolbarActions([
                 BulkAction::make('delete')
-                    ->authorize(fn (): bool => auth()->user()?->can('tax.zones.delete') ?? false)
+                    ->authorize(fn (): bool => FilamentTaxAuthz::check('tax.zones.delete'))
+                    ->authorizeIndividualRecords('delete')
                     ->label('Delete Selected')
                     ->icon(Heroicon::OutlinedTrash)
                     ->color('danger')

@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\Checkout\Integrations;
 
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Support\CheckoutTaxSnapshot;
 use AIArmada\Tax\Contracts\TaxCalculatorInterface;
 use AIArmada\Tax\Data\TaxResultData;
-use InvalidArgumentException;
+use AIArmada\Tax\Services\TaxCalculationMemo;
 
 final class TaxAdapter
 {
@@ -26,6 +27,7 @@ final class TaxAdapter
         $taxCalculator = app(TaxCalculatorInterface::class);
 
         $context = $this->buildTaxContext($session);
+        $context['_tax_memo'] = new TaxCalculationMemo;
         $taxableItems = $this->buildTaxableItems($session);
 
         $totalTax = 0;
@@ -37,6 +39,7 @@ final class TaxAdapter
         $lines = [];
         $shippingAdditionalTax = 0;
         $isExempt = true;
+        $evaluatedAny = false;
 
         foreach ($taxableItems as $taxableItem) {
             $lineId = $taxableItem['line_id'];
@@ -51,6 +54,7 @@ final class TaxAdapter
                 continue;
             }
 
+            $evaluatedAny = true;
             $result = $taxCalculator->calculateTax(
                 amountInCents: $lineTaxableAmount,
                 taxClass: (string) ($taxableItem['tax_class'] ?? 'standard'),
@@ -68,6 +72,7 @@ final class TaxAdapter
         }
 
         if ($session->shipping_total > 0) {
+            $evaluatedAny = true;
             $shippingResult = $taxCalculator->calculateShippingTax(
                 shippingAmountInCents: $session->shipping_total,
                 context: $context,
@@ -100,7 +105,7 @@ final class TaxAdapter
             'rate' => $rate,
             'breakdown' => $breakdown,
             'taxable_amount' => $taxableAmount,
-            'exempt' => $isExempt,
+            'exempt' => $evaluatedAny && $isExempt,
         ];
     }
 
@@ -109,7 +114,6 @@ final class TaxAdapter
      */
     private function getDefaultTaxResult(CheckoutSession $session): array
     {
-        // Default: no tax when tax package is not installed
         return [
             'total' => 0,
             'included_total' => 0,
@@ -118,8 +122,8 @@ final class TaxAdapter
             'shipping_additional_tax' => 0,
             'rate' => 0.0,
             'breakdown' => [],
-            'taxable_amount' => $session->subtotal - $session->discount_total,
-            'exempt' => true,
+            'taxable_amount' => max(0, $session->subtotal - $session->discount_total),
+            'exempt' => false,
         ];
     }
 
@@ -147,118 +151,25 @@ final class TaxAdapter
      */
     private function buildTaxableItems(CheckoutSession $session): array
     {
-        $pricingItems = array_values($session->pricing_data['items'] ?? []);
-        $cartItems = array_values($session->cart_snapshot['items'] ?? []);
-
-        $pricingById = [];
-        foreach ($pricingItems as $pricingItem) {
-            $id = $this->lineIdentity($pricingItem['item_id'] ?? null);
-
-            if (isset($pricingById[$id])) {
-                throw new InvalidArgumentException('Duplicate checkout pricing line identity.');
-            }
-
-            $pricingById[$id] = $pricingItem;
-        }
-
-        $baseAmounts = [];
-        $matchedPricing = [];
-        $cartIds = [];
-
-        foreach ($cartItems as $index => $cartItem) {
-            $pricingItem = [];
-            $id = $this->lineIdentity($cartItem['id'] ?? null);
-
-            if (isset($cartIds[$id])) {
-                throw new InvalidArgumentException('Duplicate checkout cart line identity.');
-            }
-
-            $cartIds[$id] = true;
-
-            if ($pricingById !== []) {
-
-                if (! isset($pricingById[$id]) || isset($matchedPricing[$id])) {
-                    throw new InvalidArgumentException('Checkout pricing does not match the cart snapshot.');
-                }
-
-                $pricingItem = $pricingById[$id];
-                $matchedPricing[$id] = true;
-            }
-
-            $quantity = max(1, (int) ($pricingItem['quantity'] ?? $cartItem['quantity'] ?? 1));
-            $lineTotal = (int) ($pricingItem['line_total'] ?? (($pricingItem['unit_price'] ?? $cartItem['price'] ?? 0) * $quantity));
-
-            $baseAmounts[$index] = max(0, $lineTotal);
-        }
-
-        if (count($matchedPricing) !== count($pricingById)) {
-            throw new InvalidArgumentException('Checkout pricing contains an unknown cart line.');
-        }
-
-        $allocatedDiscounts = $this->allocateAmount((int) $session->discount_total, $baseAmounts);
-
         $taxableItems = [];
 
-        foreach ($baseAmounts as $index => $baseAmount) {
-            $cartItem = $cartItems[$index];
-            $pricingItem = $pricingById === [] ? [] : $pricingById[$this->lineIdentity($cartItem['id'] ?? null)];
+        foreach (CheckoutTaxSnapshot::lines($session, requireStableIds: true) as $line) {
+            $cartItem = $line['cart'];
+            $pricingItem = $line['pricing'];
             $attributes = is_array($cartItem['attributes'] ?? null) ? $cartItem['attributes'] : [];
             $isTaxable = (bool) ($attributes['is_taxable'] ?? $cartItem['is_taxable'] ?? $pricingItem['is_taxable'] ?? true);
 
             $taxableItems[] = [
-                'line_id' => $this->lineIdentity($cartItem['id'] ?? null),
-                'discount' => $allocatedDiscounts[$index] ?? 0,
+                'line_id' => $line['line_id'],
+                'discount' => $line['discount'],
                 'tax_class' => $attributes['tax_class'] ?? $cartItem['tax_class'] ?? $pricingItem['tax_class'] ?? 'standard',
                 'taxable_amount' => $isTaxable
-                    ? max(0, $baseAmount - ($allocatedDiscounts[$index] ?? 0))
+                    ? max(0, $line['base'] - $line['discount'])
                     : 0,
             ];
         }
 
         return $taxableItems;
-    }
-
-    private function lineIdentity(mixed $value): string
-    {
-        if ((! is_string($value) && ! is_int($value)) || (string) $value === '') {
-            throw new InvalidArgumentException('Checkout tax calculation requires a stable cart line identity.');
-        }
-
-        return (string) $value;
-    }
-
-    /**
-     * @param  array<int, int>  $bases
-     * @return array<int, int>
-     */
-    private function allocateAmount(int $amount, array $bases): array
-    {
-        $allocations = array_fill(0, count($bases), 0);
-        $remainingAmount = min(max(0, $amount), array_sum($bases));
-        $positiveIndexes = array_values(array_filter(array_keys($bases), fn (int $index): bool => ($bases[$index] ?? 0) > 0));
-
-        if ($positiveIndexes === [] || $remainingAmount === 0) {
-            return $allocations;
-        }
-
-        $remainingBase = array_sum(array_intersect_key($bases, array_flip($positiveIndexes)));
-
-        foreach ($positiveIndexes as $position => $index) {
-            if ($position === array_key_last($positiveIndexes)) {
-                $allocations[$index] = $remainingAmount;
-
-                break;
-            }
-
-            $base = $bases[$index];
-            $allocated = (int) floor(($base / $remainingBase) * $remainingAmount);
-
-            $allocations[$index] = $allocated;
-            $remainingAmount -= $allocated;
-            $remainingBase -= $base;
-        }
-
-        return $allocations;
     }
 
     /**

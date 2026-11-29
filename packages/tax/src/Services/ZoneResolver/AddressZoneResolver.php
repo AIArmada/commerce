@@ -11,6 +11,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 final class AddressZoneResolver implements TaxZoneResolverCacheInterface, TaxZoneResolverInterface
 {
+    private const int MAX_RESOLVED_ZONES = 500;
+
     /**
      * @var array<string, TaxZone|null>
      */
@@ -73,6 +75,10 @@ final class AddressZoneResolver implements TaxZoneResolverCacheInterface, TaxZon
 
         if (array_key_exists($cacheKey, $this->resolvedZones)) {
             return $this->resolvedZones[$cacheKey];
+        }
+
+        if (count($this->resolvedZones) >= self::MAX_RESOLVED_ZONES) {
+            $this->resolvedZones = [];
         }
 
         return $this->resolvedZones[$cacheKey] = $this->findZoneByAddress(

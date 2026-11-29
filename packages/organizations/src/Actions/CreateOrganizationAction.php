@@ -93,8 +93,8 @@ final class CreateOrganizationAction
                         throw new RuntimeException('Organization save was cancelled.');
                     }
 
-                    $this->addMember->handle($organization, $creator, MemberRole::Owner);
-                    $this->lifecycleHook->created($organization, $creator);
+                    $this->addMember->handleLocked($organization, $creator, MemberRole::Owner);
+                    DB::afterCommit(fn () => $this->lifecycleHook->created($organization, $creator));
 
                     return $organization;
                 });
@@ -112,20 +112,26 @@ final class CreateOrganizationAction
     {
         $base = Str::slug($slug);
         $base = $base !== '' ? $base : Str::lower((string) Str::uuid());
-        $base = mb_substr($base, 0, 250);
-        $candidate = $base;
-        $suffix = 2;
+        $candidate = $this->truncateSlug($base);
 
-        for ($attempt = 0; $attempt < 100; $attempt++) {
+        if (! Organization::query()->where('slug', $candidate)->exists()) {
+            return $candidate;
+        }
+
+        for ($suffix = 2; $suffix <= 101; $suffix++) {
+            $candidate = $this->truncateSlug($base, '-' . $suffix);
+
             if (! Organization::query()->where('slug', $candidate)->exists()) {
                 return $candidate;
             }
-
-            $candidate = $base . '-' . $suffix;
-            $suffix++;
         }
 
         throw new LogicException('Organization slug generation exhausted its collision budget.');
+    }
+
+    private function truncateSlug(string $base, string $suffix = ''): string
+    {
+        return mb_substr($base, 0, 255 - mb_strlen($suffix)) . $suffix;
     }
 
     private function isSlugUniquenessViolation(QueryException $exception): bool

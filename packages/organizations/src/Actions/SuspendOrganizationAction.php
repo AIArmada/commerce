@@ -40,10 +40,10 @@ final class SuspendOrganizationAction
                 if (! $organization->save()) {
                     throw new RuntimeException('Organization save was cancelled.');
                 }
-                $this->lifecycleHook->statusChanged($organization, $from, OrganizationStatus::Suspended, $actor);
+                DB::afterCommit(fn () => $this->lifecycleHook->statusChanged($organization, $from, OrganizationStatus::Suspended, $actor));
             }
 
-            return $organization->fresh();
+            return $organization;
         });
     }
 }

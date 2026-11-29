@@ -11,6 +11,8 @@ use AIArmada\Tax\Queries\TaxOwnerScope;
 
 final class DefaultZoneResolver implements TaxZoneResolverCacheInterface, TaxZoneResolverInterface
 {
+    private const int MAX_RESOLVED_ZONES = 500;
+
     /**
      * @var array<string, TaxZone|null>
      */
@@ -50,6 +52,10 @@ final class DefaultZoneResolver implements TaxZoneResolverCacheInterface, TaxZon
 
         if (array_key_exists($cacheKey, $this->resolvedZones)) {
             return $this->resolvedZones[$cacheKey];
+        }
+
+        if (count($this->resolvedZones) >= self::MAX_RESOLVED_ZONES) {
+            $this->resolvedZones = [];
         }
 
         $defaultZone = TaxOwnerScope::apply(TaxZone::query(), $context)

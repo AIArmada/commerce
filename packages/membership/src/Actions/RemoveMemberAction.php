@@ -21,37 +21,49 @@ final class RemoveMemberAction
     {
         app(MembershipSubjectGuard::class)->validate($subject);
 
-        $role = null;
-
-        $removed = DB::transaction(function () use ($subject, $user, &$role): bool {
+        DB::transaction(function () use ($subject, $user): void {
             $subject->newQuery()->whereKey($subject->getKey())->lockForUpdate()->firstOrFail();
+            $this->handleLocked($subject, $user);
+        });
+    }
 
-            /** @phpstan-ignore method.notFound */
-            $member = $subject->members()->whereKey($user->getKey())->first();
-
-            if ($member === null) {
-                return false;
-            }
-
-            /** @phpstan-ignore property.notFound */
-            $role = MemberRole::fromSpatieRoleName((string) $member->pivot?->role);
-
-            if ($subject instanceof MembershipMutationGuard) {
-                $subject->assertMemberCanBeRemoved($member);
-            }
-
-            /** @phpstan-ignore method.notFound */
-            $subject->members()->detach($user->getKey());
-
-            if ($role !== null) {
-                app(MembershipRoleSyncService::class)->revokeFromUser($subject, $user, $role);
-            }
+    public function handleLocked(Model $subject, Model $user, ?Model $existingMember = null): bool
+    {
+        if ($subject->getConnection()->transactionLevel() === 0) {
+            $this->handle($subject, $user);
 
             return true;
+        }
+
+        app(MembershipSubjectGuard::class)->validate($subject);
+
+        /** @phpstan-ignore method.notFound */
+        $member = $existingMember ?? $subject->members()->whereKey($user->getKey())->first();
+
+        if ($member === null) {
+            return false;
+        }
+
+        /** @phpstan-ignore property.notFound */
+        $role = MemberRole::fromSpatieRoleName((string) $member->pivot?->role);
+
+        if ($subject instanceof MembershipMutationGuard) {
+            $subject->assertMemberCanBeRemoved($member);
+        }
+
+        /** @phpstan-ignore method.notFound */
+        $subject->members()->detach($user->getKey());
+
+        if ($role !== null) {
+            app(MembershipRoleSyncService::class)->revokeFromUser($subject, $user, $role);
+        }
+
+        DB::afterCommit(static function () use ($subject, $user, $role): void {
+            if (app()->bound(MembershipHook::class)) {
+                app(MembershipHook::class)->onMemberRemoved($subject, $user, $role);
+            }
         });
 
-        if ($removed && app()->bound(MembershipHook::class)) {
-            app(MembershipHook::class)->onMemberRemoved($subject, $user, $role);
-        }
+        return true;
     }
 }

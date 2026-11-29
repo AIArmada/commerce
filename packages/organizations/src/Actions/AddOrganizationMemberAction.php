@@ -32,9 +32,15 @@ final readonly class AddOrganizationMemberAction
             }
 
             $query = $organization->members()->getRelated()->newQuery();
-            $resolved = is_string($member)
-                ? $query->whereRaw('LOWER(email) = ?', [mb_strtolower(mb_trim($member))])->first()
-                : $query->whereKey($member->getKey())->first();
+            $resolved = null;
+
+            if (is_string($member)) {
+                $email = mb_strtolower(mb_trim($member));
+                $resolved = (clone $query)->where('email', $email)->first()
+                    ?? (clone $query)->whereRaw('LOWER(email) = ?', [$email])->first();
+            } else {
+                $resolved = $query->whereKey($member->getKey())->first();
+            }
 
             if ($member instanceof Model && ($resolved === null || ! $resolved->is($member))) {
                 throw new InvalidArgumentException('The member must use the organization member model.');
@@ -44,7 +50,7 @@ final readonly class AddOrganizationMemberAction
                 throw ValidationException::withMessages(['email' => 'Unable to add this member.']);
             }
 
-            $this->action->handle($organization, $resolved, $role);
+            $this->action->handleLocked($organization, $resolved, $role);
         });
     }
 }

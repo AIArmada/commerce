@@ -36,7 +36,7 @@ final readonly class ChangeOrganizationMemberRoleAction
                 throw new InvalidArgumentException('The member must use the organization member model.');
             }
 
-            $this->action->handle($organization, $resolved, $role);
+            $this->action->handleLocked($organization, $resolved, $role, existingMember: $resolved);
         });
     }
 }

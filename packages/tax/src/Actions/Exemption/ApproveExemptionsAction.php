@@ -15,9 +15,15 @@ final readonly class ApproveExemptionsAction
      */
     public function execute(array $ids): void
     {
+        if ($ids === []) {
+            return;
+        }
+
         DB::transaction(function () use ($ids): void {
+            $action = app(ApproveExemptionAction::class);
+
             foreach (TaxOwnerScope::lockWritable(TaxExemption::query(), $ids) as $exemption) {
-                $exemption->approve();
+                $action->executeLocked($exemption);
             }
         });
     }

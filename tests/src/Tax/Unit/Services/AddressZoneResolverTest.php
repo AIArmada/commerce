@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Tax\Models\TaxZone;
+use AIArmada\Tax\Services\ZoneResolver\AddressZoneResolver;
 use AIArmada\Tax\Services\ZoneResolver\TaxZoneResolverInterface;
 use Illuminate\Support\Facades\DB;
 
@@ -183,5 +184,22 @@ describe('AddressZoneResolver', function (): void {
 
         expect($resolvedA?->is($zoneA))->toBeTrue()
             ->and($resolvedB?->is($zoneB))->toBeTrue();
+    });
+
+    it('bounds the in-memory resolved zone cache for long-lived workers', function (): void {
+        $resolver = new AddressZoneResolver;
+
+        for ($index = 1; $index <= 550; $index++) {
+            $resolver->resolve(null, [
+                'shipping_address' => [
+                    'country' => 'MY',
+                    'postcode' => 'P' . $index,
+                ],
+            ]);
+        }
+
+        $property = new ReflectionProperty($resolver, 'resolvedZones');
+
+        expect(count($property->getValue($resolver)))->toBeLessThanOrEqual(500);
     });
 });

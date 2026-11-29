@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentTax\Resources\TaxClassResource\Tables;
 
+use AIArmada\FilamentTax\Support\FilamentTaxAuthz;
 use AIArmada\Tax\Actions\DeleteTaxClassesAction;
 use Filament\Actions\BulkAction;
 use Filament\Actions\EditAction;
@@ -13,6 +14,7 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 
 final class TaxClassesTable
 {
@@ -56,11 +58,12 @@ final class TaxClassesTable
             ])
             ->recordActions([
                 EditAction::make()
-                    ->authorize(fn (): bool => auth()->user()?->can('tax.classes.update') ?? false),
+                    ->authorize(fn (?Model $record = null): bool => FilamentTaxAuthz::recordOrPermission('update', $record, 'tax.classes.update')),
             ])
             ->toolbarActions([
                 BulkAction::make('delete')
-                    ->authorize(fn (): bool => auth()->user()?->can('tax.classes.delete') ?? false)
+                    ->authorize(fn (): bool => FilamentTaxAuthz::check('tax.classes.delete'))
+                    ->authorizeIndividualRecords('delete')
                     ->label('Delete Selected')
                     ->icon(Heroicon::OutlinedTrash)
                     ->color('danger')

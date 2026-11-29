@@ -46,6 +46,8 @@ class TaxClass extends Model implements Auditable
     use HasOwnerScopeConfig;
     use HasUuids;
 
+    public const array RESERVED_SLUGS = ['standard', 'reduced', 'zero', 'exempt'];
+
     protected static string $ownerScopeConfigKey = 'tax.features.owner';
 
     use LogsCommerceActivity;
@@ -118,6 +120,11 @@ class TaxClass extends Model implements Auditable
         static::deleting(static function (TaxClass $class): void {
             app(ReassignDeletedTaxClassRatesAction::class)->execute($class);
         });
+    }
+
+    public static function isReservedSlug(string $slug): bool
+    {
+        return in_array(mb_strtolower(mb_trim($slug)), self::RESERVED_SLUGS, true);
     }
 
     private static function assertSlugIsUnique(self $class): void

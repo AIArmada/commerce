@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentTax\Resources\TaxClassResource\Pages;
 
 use AIArmada\FilamentTax\Resources\TaxClassResource;
+use AIArmada\FilamentTax\Support\FilamentTaxAuthz;
 use AIArmada\Tax\Actions\DeleteTaxClassesAction;
 use AIArmada\Tax\Actions\SaveTaxClassAction;
 use Filament\Actions;
@@ -24,7 +25,8 @@ class EditTaxClass extends EditRecord
     {
         return [
             Actions\DeleteAction::make()
-                ->authorize(fn (): bool => auth()->user()?->can('tax.classes.delete') ?? false)
+                ->record($this->getRecord())
+                ->authorize(fn (?Model $record = null): bool => FilamentTaxAuthz::recordOrPermission('delete', $record, 'tax.classes.delete'))
                 ->using(function (Model $record): bool {
                     app(DeleteTaxClassesAction::class)->execute([$record->getKey()]);
 

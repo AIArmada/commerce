@@ -19,6 +19,7 @@ use AIArmada\Tax\Services\ZoneResolver\TaxZoneResolverInterface;
 use AIArmada\Tax\Settings\TaxSettings;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use InvalidArgumentException;
 use Throwable;
 
@@ -35,6 +36,9 @@ class TaxCalculator implements TaxCalculatorInterface
         ?string $zoneId = null,
         array $context = []
     ): TaxResultData {
+        $memo = $context['_tax_memo'] ?? null;
+        unset($context['_tax_memo']);
+
         $amountInCents = MoneyNormalizer::toCents($amountInCents);
         $context['zone_id'] = $zoneId;
         $context['owner'] = TaxOwnerScope::resolve($context);
@@ -50,7 +54,7 @@ class TaxCalculator implements TaxCalculatorInterface
             TaxZoneResolved::dispatch($zone, $zoneId, $context);
         }
 
-        $exemption = $this->checkExemption($context);
+        $exemption = $this->checkExemption($context, $memo instanceof TaxCalculationMemo ? $memo : null);
 
         if ($exemption !== null) {
             TaxExemptionApplied::dispatch($exemption, $amountInCents, $zone?->id, $context);
@@ -62,7 +66,7 @@ class TaxCalculator implements TaxCalculatorInterface
             return $this->createZeroResult(null, $context);
         }
 
-        $rates = $this->getRates($taxClass, $zone, (bool) ($context['is_shipping'] ?? false), $context);
+        $rates = $this->getRates($taxClass, $zone, (bool) ($context['is_shipping'] ?? false), $context, $memo instanceof TaxCalculationMemo ? $memo : null);
 
         if ($rates->isEmpty()) {
             return $this->createZeroResult($zone->id, $context, $zone);
@@ -109,7 +113,7 @@ class TaxCalculator implements TaxCalculatorInterface
     /**
      * @return Collection<int, TaxRate>
      */
-    protected function getRates(string $taxClass, TaxZone $zone, bool $isShipping, array $context): Collection
+    protected function getRates(string $taxClass, TaxZone $zone, bool $isShipping, array $context, ?TaxCalculationMemo $memo = null): Collection
     {
         $query = TaxRate::query()
             ->where('zone_id', $zone->id)
@@ -123,16 +127,27 @@ class TaxCalculator implements TaxCalculatorInterface
             $query->where('is_shipping', true);
         }
 
-        /** @var Collection<int, TaxRate> $rates */
-        $rates = TaxOwnerScope::apply($query, $context)->get();
+        $resolve = static function () use ($context, $query): Collection {
+            /** @var Collection<int, TaxRate> $rates */
+            $rates = TaxOwnerScope::apply($query, $context)->get();
 
-        return $rates;
+            return $rates;
+        };
+
+        if ($memo === null) {
+            return $resolve();
+        }
+
+        return $memo->rates(
+            $this->memoOwnerKey($context) . '|' . (TaxOwnerScope::includesGlobal() ? 'with-global' : 'owned') . '|' . $zone->id . '|' . $taxClass . '|' . ($isShipping ? 'shipping' : 'items'),
+            $resolve,
+        );
     }
 
     /**
      * @param  array<string, mixed>  $context
      */
-    protected function checkExemption(array $context): ?TaxExemption
+    protected function checkExemption(array $context, ?TaxCalculationMemo $memo = null): ?TaxExemption
     {
         if (! config('tax.features.exemptions.enabled', true)) {
             return null;
@@ -162,14 +177,41 @@ class TaxCalculator implements TaxCalculatorInterface
             );
         }
 
+        $exemptableClass = Relation::getMorphedModel($exemptableType) ?? $exemptableType;
+
+        if (is_a($exemptableClass, Model::class, true)) {
+            $exemptableType = Relation::getMorphAlias($exemptableClass) ?? $exemptableClass;
+        }
+
         $zoneId = $context['zone_id'] ?? null;
 
-        return TaxOwnerScope::apply(TaxExemption::query(), $context)
+        $resolve = static fn (): ?TaxExemption => TaxOwnerScope::apply(TaxExemption::query(), $context)
             ->where('exemptable_id', $exemptableId)
             ->where('exemptable_type', $exemptableType)
             ->active()
             ->forZone(is_string($zoneId) ? $zoneId : null)
             ->first();
+
+        if ($memo === null) {
+            return $resolve();
+        }
+
+        return $memo->exemption(
+            $this->memoOwnerKey($context) . '|' . (TaxOwnerScope::includesGlobal() ? 'with-global' : 'owned') . '|' . $exemptableType . '|' . (string) $exemptableId . '|' . (is_string($zoneId) ? $zoneId : 'all'),
+            $resolve,
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $context
+     */
+    private function memoOwnerKey(array $context): string
+    {
+        $owner = $context['owner'] ?? null;
+
+        return $owner instanceof Model
+            ? $owner->getMorphClass() . ':' . $owner->getKey()
+            : 'global';
     }
 
     /**

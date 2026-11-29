@@ -65,6 +65,7 @@ Computes applicable taxes:
 - Determines tax zone
 - Applies tax rates
 - Calculates tax totals
+- Writes the canonical per-line `tax_data` snapshot described in [Package Integrations](08-integrations.md#canonical-tax-snapshot)
 
 ### ReserveInventoryStep
 
@@ -132,6 +133,7 @@ Creates the order record:
 - Generates order from session
 - Creates order items
 - Sets order addresses
+- Reconciles canonical checkout tax lines and bounded line discounts before writing items; missing or mismatched snapshots fail closed
 - Reconciles the payment reference, amount, and currency against the session and the persisted order before confirming payment; drift records a `payment_data.*_reconciliation` diagnostic and skips confirmation
 
 ### DispatchDocumentGenerationStep

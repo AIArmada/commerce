@@ -6,6 +6,7 @@ namespace AIArmada\Tax\Actions;
 
 use AIArmada\Tax\Models\TaxZone;
 use AIArmada\Tax\Queries\TaxOwnerScope;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -23,7 +24,18 @@ final readonly class SaveTaxZoneAction
                 ? new TaxZone
                 : TaxOwnerScope::lockWritable(TaxZone::query(), [$id])->firstOrFail();
 
-            $record->fill($attributes);
+            $record->fill(Arr::only($attributes, [
+                'name',
+                'code',
+                'description',
+                'type',
+                'countries',
+                'states',
+                'postcodes',
+                'priority',
+                'is_default',
+                'is_active',
+            ]));
 
             if (! $record->save()) {
                 throw new RuntimeException('Tax zone save was cancelled.');

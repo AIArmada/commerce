@@ -1,0 +1,119 @@
+<?php
+
+declare(strict_types=1);
+
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
+use AIArmada\CommerceSupport\Data\RecordReference;
+use AIArmada\CommerceSupport\Support\EloquentRecordReference;
+use AIArmada\Customers\Models\Customer;
+use AIArmada\FilamentTax\Actions\ValidateExemptableEntityAction;
+use AIArmada\Tax\Models\TaxClass;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
+
+uses(TestCase::class);
+
+function validateExemptableBindOwner(?Model $owner): void
+{
+    app()->bind(OwnerResolverInterface::class, fn () => new class($owner) implements OwnerResolverInterface
+    {
+        public function __construct(private ?Model $owner) {}
+
+        public function resolve(): ?RecordReference
+        {
+            return EloquentRecordReference::fromModel($this->owner);
+        }
+    });
+}
+
+beforeEach(function (): void {
+    $this->originalMorphMap = Relation::morphMap();
+});
+
+afterEach(function (): void {
+    Relation::morphMap($this->originalMorphMap, false);
+});
+
+it('accepts integer exemptable ids and persists the canonical morph alias', function (): void {
+    config()->set('customers.features.owner.enabled', false);
+
+    Relation::morphMap(['customer' => Customer::class], false);
+
+    Customer::forceCreate([
+        'id' => '123',
+        'first_name' => 'Integer',
+        'last_name' => 'Customer',
+        'status' => 'active',
+    ]);
+
+    $data = app(ValidateExemptableEntityAction::class)->execute([
+        'exemptable_type' => Customer::class,
+        'exemptable_id' => 123,
+        'reason' => 'Valid',
+    ]);
+
+    expect($data['exemptable_type'])->toBe('customer')
+        ->and($data['exemptable_id'])->toBe('123');
+});
+
+it('resolves a morph alias supplied by an existing exemption form', function (): void {
+    config()->set('customers.features.owner.enabled', false);
+
+    Relation::morphMap(['customer' => Customer::class], false);
+
+    $customer = Customer::factory()->create();
+
+    $data = app(ValidateExemptableEntityAction::class)->execute([
+        'exemptable_type' => 'customer',
+        'exemptable_id' => $customer->getKey(),
+    ]);
+
+    expect($data['exemptable_type'])->toBe('customer')
+        ->and($data['exemptable_id'])->toBe((string) $customer->getKey());
+});
+
+it('rejects missing exemptable entities', function (): void {
+    config()->set('customers.features.owner.enabled', false);
+
+    expect(fn () => app(ValidateExemptableEntityAction::class)->execute([
+        'exemptable_type' => Customer::class,
+        'exemptable_id' => 'missing-customer',
+    ]))->toThrow(AuthorizationException::class, 'not accessible');
+});
+
+it('rejects exemptable types outside the approved whitelist', function (): void {
+    expect(fn () => app(ValidateExemptableEntityAction::class)->execute([
+        'exemptable_type' => TaxClass::class,
+        'exemptable_id' => 'class-id',
+    ]))->toThrow(AuthorizationException::class, 'Invalid tax exemption entity');
+});
+
+it('rejects exemptable entities outside the current owner scope', function (): void {
+    config()->set('customers.features.owner.enabled', true);
+    config()->set('customers.features.owner.include_global', false);
+
+    $ownerA = User::query()->create([
+        'name' => 'Exemptable Owner A',
+        'email' => 'exemptable-owner-a@example.com',
+        'password' => 'secret',
+    ]);
+
+    $ownerB = User::query()->create([
+        'name' => 'Exemptable Owner B',
+        'email' => 'exemptable-owner-b@example.com',
+        'password' => 'secret',
+    ]);
+
+    validateExemptableBindOwner($ownerA);
+    $customer = Customer::factory()->create();
+
+    validateExemptableBindOwner($ownerB);
+
+    expect(fn () => app(ValidateExemptableEntityAction::class)->execute([
+        'exemptable_type' => Customer::class,
+        'exemptable_id' => $customer->getKey(),
+    ]))->toThrow(AuthorizationException::class, 'not accessible');
+});

@@ -10,13 +10,14 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Tax\Database\Factories\TaxRateFactory;
-use AIArmada\Tax\Queries\TaxOwnerScope;
+use AIArmada\Tax\Queries\TaxReferenceLock;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use OwenIt\Auditing\Contracts\Auditable;
 use Spatie\Activitylog\Support\LogOptions;
@@ -98,14 +99,27 @@ class TaxRate extends Model implements Auditable
             }
 
             if ($rate->isDirty('zone_id') || ! $rate->exists) {
-                $zone = TaxOwnerScope::apply(TaxZone::query(), [])
-                    ->whereKey($rate->zone_id)
-                    ->lockForUpdate()
-                    ->first();
+                $zoneId = $rate->getAttribute('zone_id');
 
-                if ($zone === null) {
+                if ((! is_string($zoneId) && ! is_int($zoneId)) || (string) $zoneId === '') {
                     throw new AuthorizationException('Tax zone is not accessible in the current owner scope.');
                 }
+
+                TaxReferenceLock::lockZones([$rate->getOriginal('zone_id'), $zoneId]);
+            }
+
+            if ($rate->isDirty('tax_class') || ! $rate->exists) {
+                $taxClass = $rate->getAttribute('tax_class');
+
+                if (! is_string($taxClass) || mb_trim($taxClass) === '') {
+                    throw ValidationException::withMessages([
+                        'tax_class' => 'A tax class is required.',
+                    ]);
+                }
+
+                $taxClass = mb_trim($taxClass);
+                $rate->setAttribute('tax_class', $taxClass);
+                TaxReferenceLock::lockClasses([$taxClass]);
             }
 
             if (! config('tax.features.owner.enabled', false)) {

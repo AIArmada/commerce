@@ -219,11 +219,17 @@ it('only nulls tax rate classes for the same owner when deleting a tax class', f
         'is_active' => true,
     ]);
 
+    TaxClass::query()->create([
+        'name' => 'Shared Class B',
+        'slug' => 'shared-class-b',
+        'is_active' => true,
+    ]);
+
     $rateB = TaxRate::query()->create([
         'zone_id' => $zoneB->id,
         'name' => 'Rate B',
         'rate' => 700,
-        'tax_class' => 'shared-class',
+        'tax_class' => 'shared-class-b',
         'is_active' => true,
     ]);
 
@@ -241,7 +247,7 @@ it('only nulls tax rate classes for the same owner when deleting a tax class', f
         ->firstOrFail();
 
     expect($updatedRateA->tax_class)->toBe('standard')
-        ->and($updatedRateB->tax_class)->toBe('shared-class');
+        ->and($updatedRateB->tax_class)->toBe('shared-class-b');
 });
 
 it('blocks deleting a tax class outside the current owner scope', function (): void {

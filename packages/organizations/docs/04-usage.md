@@ -25,11 +25,15 @@ action; transferring ownership never rewrites `created_by`. The new owner
 must already be a member, and the action locks the owner set while changing
 both roles.
 
-Slug and membership uniqueness are enforced at the database level. Creation
-retries slug collisions automatically (`slug`, `slug-2`, …) and rethrows
-`23000`/`23505` violations that are not slug conflicts; concurrent duplicate
-memberships on `(organization_id, user_id)` are rejected as
-`AuthorizationException` instead of leaking a query error.
+Slug and membership uniqueness are enforced at the database level. Slugs are
+canonicalized with `Str::slug()` on create and update, and generated suffix
+candidates are truncated so `-2`, `-3`, and later suffixes still fit the
+255-character column. Creation retries slug collisions automatically
+(`slug`, `slug-2`, …) and rethrows `23000`/`23505` violations that are not
+slug conflicts; concurrent duplicate memberships on
+`(organization_id, user_id)` are rejected as `AuthorizationException` instead
+of leaking a query error. Updating to an already-used slug fails validation
+instead of silently renaming the organization.
 
 ```php
 use AIArmada\Organizations\Actions\CreateOrganizationAction;
@@ -46,9 +50,13 @@ active/suspended/archived transitions. Use membership actions for all member
 writes so the organization ownership guard is applied.
 
 Adding a member resolves a persisted user through the membership relation and
-rejects an unknown or forged user ID. Invitations intentionally accept an
-email address for an unregistered invitee; the invitation workflow, rather
-than member attachment, creates the later membership.
+rejects an unknown or forged user ID. The lookup uses the indexed `email`
+column first and falls back to `LOWER(email)` only when the exact normalized
+value misses, preserving host case semantics. Hosts with case-sensitive email
+storage should add a functional index for `LOWER(email)` or normalize emails
+on write. Invitations intentionally accept an email address for an
+unregistered invitee; the invitation workflow, rather than member attachment,
+creates the later membership.
 
 ## Current context
 
@@ -66,7 +74,10 @@ owner context in the handler.
 Archive, restore, suspend, make-public, and make-private go through
 transactional organization lifecycle actions (timestamps are retained as history); ownership transfer is a separate transactional
 workflow. All six invoke `OrganizationLifecycleHook`; bind that hook to the
-host activity logger when lifecycle audit records are required.
+host activity logger when lifecycle audit records are required. Hooks run
+after the outermost transaction commits, so an email, webhook, or external API
+call cannot hold organization row locks and is not delivered when the
+transaction rolls back.
 
 Restoring an organization makes its status active but retains terminal
 timestamps as historical facts. Use `isActive()` together with the lifecycle

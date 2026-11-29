@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Organizations\OrganizationsTestCase;
 use AIArmada\Membership\Actions\AddMemberAction;
+use AIArmada\Membership\Contracts\MembershipHook;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Organizations\Actions\AddOrganizationMemberAction;
 use AIArmada\Organizations\Actions\ArchiveOrganizationAction;
@@ -24,6 +25,7 @@ use AIArmada\Organizations\Enums\OrganizationVisibility;
 use AIArmada\Organizations\Extensions\OrganizationLifecycleHook;
 use AIArmada\Organizations\Models\Organization;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -282,4 +284,90 @@ it('rejects a cancelled organization update instead of reporting success', funct
         ->toThrow(RuntimeException::class, 'Organization save was cancelled.');
 
     expect($organization->fresh()->name)->toBe('Original Circle');
+});
+
+it('defers lifecycle hooks until the outermost transaction commits and drops them on rollback', function (): void {
+    $creator = User::factory()->create();
+    $organization = CreateOrganizationAction::make()->handle($creator, ['name' => 'Hook Circle']);
+
+    $hook = Mockery::mock(OrganizationLifecycleHook::class);
+    $hook->shouldReceive('statusChanged')->once();
+    app()->instance(OrganizationLifecycleHook::class, $hook);
+
+    try {
+        DB::transaction(function () use ($creator, $organization): void {
+            ArchiveOrganizationAction::make()->handle($organization, $creator);
+
+            throw new RuntimeException('rollback');
+        });
+    } catch (RuntimeException $exception) {
+        expect($exception->getMessage())->toBe('rollback');
+    }
+
+    expect($organization->fresh()->status)->toBe(OrganizationStatus::Active);
+
+    ArchiveOrganizationAction::make()->handle($organization->fresh(), $creator);
+
+    expect($organization->fresh()->status)->toBe(OrganizationStatus::Archived);
+});
+
+it('canonicalizes organization slugs and truncates generated suffixes to the column limit', function (): void {
+    $creator = User::factory()->create();
+
+    $organization = CreateOrganizationAction::make()->handle($creator, [
+        'name' => 'Canonical Slug',
+        'slug' => '  Hello World  ',
+    ]);
+
+    expect($organization->slug)->toBe('hello-world');
+
+    $updated = app(UpdateOrganizationAction::class)->handle($organization, $creator, [
+        'slug' => '  Updated Slug  ',
+    ]);
+
+    expect($updated->slug)->toBe('updated-slug');
+
+    $base = str_repeat('a', 255);
+    $first = CreateOrganizationAction::make()->handle($creator, ['name' => 'Long Slug One', 'slug' => $base]);
+    $second = CreateOrganizationAction::make()->handle($creator, ['name' => 'Long Slug Two', 'slug' => $base]);
+
+    expect(mb_strlen($first->slug))->toBe(255)
+        ->and(mb_strlen($second->slug))->toBe(255)
+        ->and($second->slug)->toEndWith('-2');
+
+    $sameSlug = app(UpdateOrganizationAction::class)->handle($organization->fresh(), $creator, ['slug' => 'updated-slug']);
+
+    expect($sameSlug->slug)->toBe('updated-slug');
+
+    expect(fn () => app(UpdateOrganizationAction::class)->handle($organization->fresh(), $creator, ['slug' => $first->slug]))
+        ->toThrow(ValidationException::class);
+});
+
+it('defers membership hooks until the outermost transaction commits and drops them on rollback', function (): void {
+    $creator = User::factory()->create();
+    $member = User::factory()->create();
+    $organization = CreateOrganizationAction::make()->handle($creator, ['name' => 'Membership Hook Circle']);
+    app(AddOrganizationMemberAction::class)->handle($organization, $creator, $member, MemberRole::Viewer);
+
+    $hook = Mockery::mock(MembershipHook::class);
+    $hook->shouldReceive('onMemberRoleChanged')->once();
+    app()->instance(MembershipHook::class, $hook);
+
+    try {
+        DB::transaction(function () use ($creator, $member, $organization): void {
+            app(ChangeOrganizationMemberRoleAction::class)->handle($organization, $creator, $member, MemberRole::Admin);
+
+            throw new RuntimeException('rollback membership');
+        });
+    } catch (RuntimeException $exception) {
+        expect($exception->getMessage())->toBe('rollback membership');
+    }
+
+    expect($organization->members()->whereKey($member->getKey())->first()?->pivot?->role)
+        ->toBe(MemberRole::Viewer->spatieRoleName());
+
+    app(ChangeOrganizationMemberRoleAction::class)->handle($organization->fresh(), $creator, $member, MemberRole::Admin);
+
+    expect($organization->members()->whereKey($member->getKey())->first()?->pivot?->role)
+        ->toBe(MemberRole::Admin->spatieRoleName());
 });

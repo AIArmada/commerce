@@ -30,7 +30,7 @@ final readonly class InviteOrganizationMemberAction
                 throw new AuthorizationException('Use the ownership transfer workflow to assign an owner.');
             }
 
-            return $this->action->handle($organization, $recipient, $role, $actor, null, $channel);
+            return $this->action->handleLocked($organization, $recipient, $role, $actor, null, $channel);
         });
     }
 }

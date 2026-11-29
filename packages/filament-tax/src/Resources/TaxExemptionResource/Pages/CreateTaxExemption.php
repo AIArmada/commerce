@@ -16,7 +16,7 @@ class CreateTaxExemption extends CreateRecord
 
     protected function handleRecordCreation(array $data): Model
     {
-        app(ValidateExemptableEntityAction::class)->execute($data);
+        $data = app(ValidateExemptableEntityAction::class)->execute($data);
 
         return app(RequestTaxExemption::class)->execute($data);
     }

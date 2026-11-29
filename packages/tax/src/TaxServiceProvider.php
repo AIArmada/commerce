@@ -6,11 +6,15 @@ namespace AIArmada\Tax;
 
 use AIArmada\CommerceSupport\Support\SettingsMigrationPath;
 use AIArmada\Tax\Contracts\TaxCalculatorInterface;
+use AIArmada\Tax\Contracts\TaxZoneResolverCacheInterface;
 use AIArmada\Tax\Services\RateApplier\StandardRateApplier;
 use AIArmada\Tax\Services\RateApplier\TaxRateApplierInterface;
 use AIArmada\Tax\Services\TaxCalculator;
 use AIArmada\Tax\Services\ZoneResolver\CompositeZoneResolver;
 use AIArmada\Tax\Services\ZoneResolver\TaxZoneResolverInterface;
+use Illuminate\Queue\Events\JobExceptionOccurred;
+use Illuminate\Queue\Events\JobFailed;
+use Illuminate\Queue\Events\JobProcessed;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
 
@@ -36,12 +40,42 @@ final class TaxServiceProvider extends PackageServiceProvider
         $this->registerSettingsMigrationPath();
     }
 
+    public function packageBooted(): void
+    {
+        $this->registerResolverCacheLifecycle();
+    }
+
     public function bootingPackage(): void
     {
         if ($this->app->runningInConsole()) {
             $this->publishes([
                 __DIR__ . '/../database/settings' => database_path('settings'),
             ], 'tax-settings');
+        }
+    }
+
+    private function registerResolverCacheLifecycle(): void
+    {
+        $clear = static function (): void {
+            if (! app()->bound(TaxZoneResolverInterface::class)) {
+                return;
+            }
+
+            $resolver = app(TaxZoneResolverInterface::class);
+
+            if ($resolver instanceof TaxZoneResolverCacheInterface) {
+                $resolver->clearCache();
+            }
+        };
+
+        $events = $this->app['events'];
+
+        foreach ([JobProcessed::class, JobFailed::class, JobExceptionOccurred::class] as $event) {
+            $events->listen($event, $clear);
+        }
+
+        if (class_exists('Laravel\\Octane\\Events\\RequestTerminated')) {
+            $events->listen('Laravel\\Octane\\Events\\RequestTerminated', $clear);
         }
     }
 

@@ -6,6 +6,7 @@ namespace AIArmada\Tax\Actions\Exemption;
 
 use AIArmada\Tax\Models\TaxExemption;
 use AIArmada\Tax\Queries\TaxOwnerScope;
+use AIArmada\Tax\Queries\TaxReferenceLock;
 use AIArmada\Tax\States\TaxExemptionState\PendingState;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -19,6 +20,7 @@ final readonly class RequestTaxExemption
     {
         return DB::transaction(function () use ($attributes): TaxExemption {
             TaxOwnerScope::resolve([]);
+            TaxReferenceLock::lockZones([$attributes['tax_zone_id'] ?? null]);
 
             $exemption = new TaxExemption([
                 'exemptable_id' => $attributes['exemptable_id'] ?? null,

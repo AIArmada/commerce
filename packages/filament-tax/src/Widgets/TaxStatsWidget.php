@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentTax\Widgets;
 
+use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Tax\Models\TaxClass;
 use AIArmada\Tax\Models\TaxExemption;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
+use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
@@ -65,7 +67,19 @@ final class TaxStatsWidget extends BaseWidget
      */
     private function getAggregatedStats(): array
     {
-        // All queries scoped by owner to ensure multitenancy safety
+        return OwnerCache::remember(
+            OwnerUiScope::resolveOwner(TaxExemption::class),
+            'filament-tax.dashboard-stats',
+            CarbonImmutable::now()->addSeconds(30),
+            fn (): array => $this->computeAggregatedStats(),
+        );
+    }
+
+    /**
+     * @return array{zones: int, rates: int, classes: int, exemptions: int}
+     */
+    private function computeAggregatedStats(): array
+    {
         $zoneCount = OwnerUiScope::apply(TaxZone::query(), includeGlobal: false)
             ->where('is_active', true)
             ->count();

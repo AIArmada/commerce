@@ -16,7 +16,7 @@ use AIArmada\Tax\Actions\Exemption\MarkExemptionUnderReviewAction;
 use AIArmada\Tax\Actions\Exemption\RejectExemptionAction;
 use AIArmada\Tax\Actions\Exemption\RevokeExemptionAction;
 use AIArmada\Tax\Database\Factories\TaxExemptionFactory;
-use AIArmada\Tax\Queries\TaxOwnerScope;
+use AIArmada\Tax\Queries\TaxReferenceLock;
 use AIArmada\Tax\States\TaxExemptionState\ApprovedState;
 use AIArmada\Tax\States\TaxExemptionState\PendingState;
 use AIArmada\Tax\States\TaxExemptionState\RejectedState;
@@ -113,14 +113,24 @@ class TaxExemption extends Model implements Auditable
                 ]);
             }
 
-            if ($exemption->tax_zone_id !== null && ($exemption->isDirty('tax_zone_id') || ! $exemption->exists)) {
-                $zoneExists = TaxOwnerScope::apply(TaxZone::query(), [])
-                    ->whereKey($exemption->tax_zone_id)
-                    ->lockForUpdate()
-                    ->first() !== null;
+            if ($exemption->isDirty('tax_zone_id') || ! $exemption->exists) {
+                TaxReferenceLock::lockZones([
+                    $exemption->getOriginal('tax_zone_id'),
+                    $exemption->tax_zone_id,
+                ]);
+            }
 
-                if (! $zoneExists) {
-                    throw new AuthorizationException('Tax zone is not accessible in the current owner scope.');
+            if ($exemption->exemptable_id !== null) {
+                $exemption->exemptable_id = (string) $exemption->exemptable_id;
+            }
+
+            $exemptableClass = null;
+
+            if (is_string($exemption->exemptable_type) && mb_trim($exemption->exemptable_type) !== '') {
+                $exemptableClass = Relation::getMorphedModel($exemption->exemptable_type) ?? $exemption->exemptable_type;
+
+                if (is_a($exemptableClass, Model::class, true)) {
+                    $exemption->exemptable_type = Relation::getMorphAlias($exemptableClass) ?? $exemptableClass;
                 }
             }
 
@@ -150,10 +160,6 @@ class TaxExemption extends Model implements Auditable
                 throw new AuthorizationException('Cannot write tax exemptions outside the current owner scope.');
             }
 
-            $exemptableClass = is_string($exemption->exemptable_type)
-                ? (Relation::getMorphedModel($exemption->exemptable_type) ?? $exemption->exemptable_type)
-                : null;
-
             if (
                 $exemption->exemptable_id !== null
                 && is_string($exemption->exemptable_type)
@@ -165,16 +171,21 @@ class TaxExemption extends Model implements Auditable
                 )
                 && $exemptableClass !== null
                 && is_a($exemptableClass, Model::class, true)
-                && in_array(HasOwner::class, class_uses_recursive($exemptableClass), true)
-                && (! method_exists($exemptableClass, 'ownerScopeConfig') || $exemptableClass::ownerScopeConfig()->enabled)
             ) {
-                OwnerWriteGuard::findOrFailForOwner(
-                    modelClass: $exemptableClass,
-                    id: $exemption->exemptable_id,
-                    owner: $owner,
-                    includeGlobal: (bool) config('tax.features.owner.include_global', false),
-                    message: 'Exemptable entity is not accessible in the current owner scope.',
-                );
+                $ownerScoped = in_array(HasOwner::class, class_uses_recursive($exemptableClass), true)
+                    && (! method_exists($exemptableClass, 'ownerScopeConfig') || $exemptableClass::ownerScopeConfig()->enabled);
+
+                if ($ownerScoped) {
+                    OwnerWriteGuard::findOrFailForOwner(
+                        modelClass: $exemptableClass,
+                        id: $exemption->exemptable_id,
+                        owner: $owner,
+                        includeGlobal: (bool) config('tax.features.owner.include_global', false),
+                        message: 'Exemptable entity is not accessible in the current owner scope.',
+                    );
+                } elseif (! $exemptableClass::query()->whereKey($exemption->exemptable_id)->exists()) {
+                    throw new AuthorizationException('The exemptable entity does not exist.');
+                }
             }
         });
     }

@@ -23,9 +23,11 @@ use AIArmada\Checkout\Services\PaymentAttemptManager;
 use AIArmada\Checkout\States\AwaitingPayment;
 use AIArmada\Checkout\States\Completed;
 use AIArmada\Checkout\States\Processing;
+use AIArmada\Checkout\Support\CheckoutTaxSnapshot;
 use AIArmada\Checkout\Support\CompositeCartRevalidator;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Log;
+use InvalidArgumentException;
 use Throwable;
 
 final class ProcessPaymentStep extends AbstractCheckoutStep
@@ -60,6 +62,12 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
     public function validate(CheckoutSession $session): array
     {
         $errors = [];
+
+        try {
+            CheckoutTaxSnapshot::reconcile($session);
+        } catch (InvalidArgumentException $e) {
+            $errors['tax'] = $e->getMessage();
+        }
 
         if (CompositeCartRevalidator::supports($session)
             && $this->attemptManager()->outcomeClassification($session)->requiresNewAttemptBudget()) {

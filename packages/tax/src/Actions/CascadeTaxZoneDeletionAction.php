@@ -15,6 +15,17 @@ final readonly class CascadeTaxZoneDeletionAction
 {
     public function execute(TaxZone $zone): void
     {
+        $locked = TaxZone::query()
+            ->withoutOwnerScope()
+            ->whereKey($zone->getKey())
+            ->select('id')
+            ->lockForUpdate()
+            ->first();
+
+        if ($locked === null) {
+            throw new AuthorizationException('Tax zone is not accessible in the current owner scope.');
+        }
+
         if (TaxExemption::query()->withoutOwnerScope()->where('tax_zone_id', $zone->getKey())->exists()) {
             throw ValidationException::withMessages([
                 'zone' => 'A tax zone with linked exemptions cannot be deleted. Deactivate the zone instead.',

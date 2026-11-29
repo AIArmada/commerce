@@ -8,6 +8,7 @@ use AIArmada\Tax\Models\TaxExemption;
 use AIArmada\Tax\Queries\TaxOwnerScope;
 use AIArmada\Tax\States\TaxExemptionState\ApprovedState;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -18,14 +19,24 @@ final readonly class ApproveExemptionAction
         return DB::transaction(function () use ($exemption): TaxExemption {
             $locked = TaxOwnerScope::lockWritable(TaxExemption::query(), [$exemption->getKey()])->firstOrFail();
             $exemption->setRawAttributes($locked->getAttributes(), true)->unsetRelations();
-            $exemption->verified_at ??= CarbonImmutable::now();
-            $exemption->status->transitionTo(ApprovedState::class);
 
-            if ($exemption->isDirty('status')) {
-                throw new RuntimeException('Tax exemption state transition was cancelled.');
-            }
-
-            return $exemption;
+            return $this->executeLocked($exemption);
         });
+    }
+
+    public function executeLocked(TaxExemption $exemption): TaxExemption
+    {
+        if (! $exemption->status->canTransitionTo(ApprovedState::class)) {
+            throw new AuthorizationException('Only pending or under-review exemptions can be approved.');
+        }
+
+        $exemption->verified_at ??= CarbonImmutable::now();
+        $exemption->status->transitionTo(ApprovedState::class);
+
+        if ($exemption->isDirty('status')) {
+            throw new RuntimeException('Tax exemption state transition was cancelled.');
+        }
+
+        return $exemption;
     }
 }

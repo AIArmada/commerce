@@ -46,10 +46,10 @@ final class MakeOrganizationPublicAction
                 if (! $organization->save()) {
                     throw new RuntimeException('Organization save was cancelled.');
                 }
-                $this->lifecycleHook->visibilityChanged($organization, $from, OrganizationVisibility::Public, $actor);
+                DB::afterCommit(fn () => $this->lifecycleHook->visibilityChanged($organization, $from, OrganizationVisibility::Public, $actor));
             }
 
-            return $organization->fresh();
+            return $organization;
         });
     }
 }
