@@ -120,7 +120,7 @@ final class PaymentCallbackController extends Controller
     private function resolveCallback(Request $request): ?array
     {
         $queryParam = config('checkout.defaults.session_query_param', 'session');
-        $sessionId = $request->query($queryParam) ?? $request->query('checkout_session_id');
+        $sessionId = $request->query($queryParam) ?? $request->post($queryParam) ?? $request->query('checkout_session_id') ?? $request->post('checkout_session_id');
 
         if (! is_string($sessionId) || ! Str::isUuid($sessionId)) {
             return null;
@@ -155,7 +155,10 @@ final class PaymentCallbackController extends Controller
         // block legitimate gateway callbacks.
         $token = $request->query('checkout_callback_token')
             ?? $request->query('callback_token')
-            ?? $request->query('token');
+            ?? $request->query('token')
+            ?? $request->post('checkout_callback_token')
+            ?? $request->post('callback_token')
+            ?? $request->post('token');
 
         if (! is_string($token) || ! app(CheckoutCallbackTokenPolicy::class)->isValid($session, $token)) {
             RateLimiter::hit($rateLimitKey, $decaySeconds);
@@ -181,7 +184,9 @@ final class PaymentCallbackController extends Controller
             return ['matched' => false, 'gateway' => null];
         }
 
-        $routeGateway = $route->parameter('gateway');
+        $routeGateway = $route->getName() !== null && str_starts_with($route->getName(), 'checkout.payment.gateway.')
+            ? $route->parameter('gateway')
+            : null;
 
         if (is_string($routeGateway) && $routeGateway !== '') {
             $resolver = app(PaymentGatewayResolverInterface::class);

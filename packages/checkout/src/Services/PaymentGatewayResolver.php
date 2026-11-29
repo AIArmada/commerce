@@ -87,8 +87,8 @@ final class PaymentGatewayResolver implements PaymentGatewayResolverInterface
     {
         $identifier = mb_trim($identifier);
 
-        if ($identifier === '') {
-            throw new InvalidArgumentException('A checkout payment processor must have a non-empty identifier.');
+        if (preg_match('/^[A-Za-z0-9_-]+$/D', $identifier) !== 1) {
+            throw new InvalidArgumentException('A checkout payment processor must have a non-empty, URL-safe identifier.');
         }
 
         if (isset($this->processors[$identifier]) && $this->processors[$identifier] !== $processor) {

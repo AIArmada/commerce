@@ -15,6 +15,7 @@ use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Data\StepStatus;
 use AIArmada\Checkout\Events\CheckoutPaymentCompleted;
 use AIArmada\Checkout\Exceptions\PaymentAttemptExecutionException;
+use AIArmada\Checkout\Exceptions\MissingPaymentGatewayException;
 use AIArmada\Checkout\Exceptions\PaymentException;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Persistence\CheckoutSessionStore;
@@ -93,8 +94,12 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
             if (! $this->paymentResolver->hasGateway($gatewayToValidate)) {
                 $errors['payment_gateway'] = "Selected payment gateway '{$gatewayToValidate}' is not available";
             }
-        } elseif ($this->paymentResolver->getAvailable() === []) {
-            $errors['payment_gateway'] = 'No payment gateway is available';
+        } elseif ($errors === []) {
+            try {
+                $this->paymentResolver->getDefaultGateway();
+            } catch (MissingPaymentGatewayException) {
+                $errors['payment_gateway'] = 'No payment gateway is available';
+            }
         }
 
         return $errors;

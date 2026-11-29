@@ -1191,9 +1191,9 @@ final class CheckoutService implements CheckoutServiceInterface
 
     private function extractPaymentIdFromCallbackPayload(array $payload): ?string
     {
-        $paymentId = data_get($payload, 'data.object.id')
+        $paymentId = $payload['payment_id']
+            ?? data_get($payload, 'data.object.id')
             ?? $payload['id']
-            ?? $payload['payment_id']
             ?? null;
 
         return is_string($paymentId) && mb_trim($paymentId) !== ''

@@ -195,7 +195,7 @@ final readonly class PaymentGatewayAdapter implements PaymentCompensationInterfa
         return new PaymentResult(
             status: $status,
             paymentId: $intent->getPaymentId(),
-            transactionId: $intent->getReference(),
+            transactionId: $intent->getPaymentId(),
             amount: (int) $amount->getAmount(),
             currency: $amount->getCurrency()->getCurrency(),
             gatewayResponse: $intent->getRawResponse(),

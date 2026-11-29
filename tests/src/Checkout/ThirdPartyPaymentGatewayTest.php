@@ -4,15 +4,12 @@ declare(strict_types=1);
 
 use AIArmada\Checkout\Actions\ProcessCheckoutPaymentNotification;
 use AIArmada\Checkout\Data\PaymentRequest;
-use AIArmada\Checkout\Data\PaymentResult;
 use AIArmada\Checkout\Data\PaymentStatus as CheckoutPaymentStatus;
 use AIArmada\Checkout\Drivers\Payment\PaymentGatewayAdapter;
 use AIArmada\Checkout\EntryPoints\Webhooks\CheckoutSpatieSignatureValidator;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Runtime\CheckoutServiceInterface;
 use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
-use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
-use AIArmada\Checkout\Runtime\ResolvesProviderCustomerInterface;
 use AIArmada\Checkout\Services\PaymentGatewayResolver;
 use AIArmada\Checkout\States\AwaitingPayment;
 use AIArmada\Checkout\Support\CheckoutPaymentReference;
@@ -38,7 +35,7 @@ use function Pest\Laravel\mock;
 
 function makeFakeThirdPartyGateway(string $name = 'toyyibpay', string $secret = 'toyyib-secret'): PaymentGatewayInterface
 {
-    $webhookHandler = new class ($name, $secret) implements WebhookHandlerInterface
+    $webhookHandler = new class($name, $secret) implements WebhookHandlerInterface
     {
         public function __construct(
             private readonly string $gatewayName,
@@ -100,7 +97,7 @@ function makeFakeThirdPartyGateway(string $name = 'toyyibpay', string $secret = 
         }
     };
 
-    return new class ($name, $webhookHandler) implements PaymentGatewayInterface
+    return new class($name, $webhookHandler) implements PaymentGatewayInterface
     {
         public function __construct(
             private readonly string $name,
@@ -199,7 +196,7 @@ function makeFakeThirdPartyGateway(string $name = 'toyyibpay', string $secret = 
             ?string $checkoutUrl,
             array $metadata = [],
         ): PaymentIntentInterface {
-            return new class ($paymentId, $reference, $amount, $status, $checkoutUrl, $this->name, $metadata) implements PaymentIntentInterface
+            return new class($paymentId, $reference, $amount, $status, $checkoutUrl, $this->name, $metadata) implements PaymentIntentInterface
             {
                 /** @param  array<string, mixed>  $metadata */
                 public function __construct(
@@ -213,11 +210,8 @@ function makeFakeThirdPartyGateway(string $name = 'toyyibpay', string $secret = 
                 ) {}
 
                 public function getPaymentId(): string
-
                 {
-
                     return $this->paymentId;
-
                 }
 
                 public function getReference(): ?string

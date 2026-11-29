@@ -2,9 +2,8 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Checkout\Contracts;
+namespace AIArmada\Checkout\Runtime;
 
-use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
 use AIArmada\CommerceSupport\Contracts\Payment\PaymentGatewayInterface;
 
 interface PaymentGatewayAdapterFactory

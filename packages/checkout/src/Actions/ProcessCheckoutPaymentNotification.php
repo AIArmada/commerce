@@ -91,13 +91,13 @@ final class ProcessCheckoutPaymentNotification
         if ($webhookPayload !== null) {
             $references[] = $webhookPayload->reference;
             $references[] = Arr::get($webhookPayload->metadata, 'checkout_session_id');
+        } else {
+            $references[] = Arr::get($payload, 'reference');
+            $references[] = Arr::get($payload, 'metadata.checkout_session_id');
+            $references[] = Arr::get($payload, 'purchase.metadata.checkout_session_id');
+            $references[] = Arr::get($payload, 'data.object.metadata.checkout_session_id');
+            $references[] = Arr::get($payload, 'data.object.client_reference_id');
         }
-
-        $references[] = Arr::get($payload, 'reference');
-        $references[] = Arr::get($payload, 'metadata.checkout_session_id');
-        $references[] = Arr::get($payload, 'purchase.metadata.checkout_session_id');
-        $references[] = Arr::get($payload, 'data.object.metadata.checkout_session_id');
-        $references[] = Arr::get($payload, 'data.object.client_reference_id');
 
         foreach ($references as $reference) {
             if (! is_string($reference) || $reference === '') {
@@ -127,13 +127,13 @@ final class ProcessCheckoutPaymentNotification
             return $payload;
         }
 
-        if ($webhookPayload->paymentId !== '' && ! isset($payload['payment_id'])) {
+        if ($webhookPayload->paymentId !== '') {
             $payload['payment_id'] = $webhookPayload->paymentId;
         }
 
         if ($webhookPayload->metadata !== []) {
             $existingMetadata = is_array($payload['metadata'] ?? null) ? $payload['metadata'] : [];
-            $payload['metadata'] = array_replace($webhookPayload->metadata, $existingMetadata);
+            $payload['metadata'] = array_replace($existingMetadata, $webhookPayload->metadata);
         }
 
         return $payload;

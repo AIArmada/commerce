@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Drivers\Payment;
 
-use AIArmada\Checkout\Contracts\PaymentGatewayAdapterFactory;
+use AIArmada\Checkout\Runtime\PaymentGatewayAdapterFactory;
 use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
 use AIArmada\CommerceSupport\Contracts\Payment\PaymentGatewayInterface;
 
