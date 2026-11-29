@@ -35,8 +35,17 @@ interface RewardBenefitCouponFulfillment
     public function assertCanonicalUsage(RewardCouponGrant $grant, array $useEvidence): void;
 
     /**
-     * Revoke the issued coupon. Throws when the coupon is missing or was
-     * already used — consumed value needs a recovery case, not revocation.
+     * Assert revocation is definitively allowed before a durable Revoking
+     * claim is committed. A rejection must prove the coupon was not changed:
+     * missing identity or canonical usage leaves the grant revocable only
+     * through consumption/recovery, not revocation.
+     */
+    public function assertRevocable(RewardCouponGrant $grant): void;
+
+    /**
+     * Revoke the issued coupon. Throws a definitive rejection when the
+     * coupon is missing or was already used, and leaves the grant claim
+     * releasable; consumed value needs a recovery case, not revocation.
      */
     public function revoke(RewardCouponGrant $grant): void;
 }

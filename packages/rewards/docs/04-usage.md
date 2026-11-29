@@ -188,12 +188,14 @@ $fulfilled = TransitionRewardAwardAction::run(
 ```
 
 Submission remains Submitted. Perform the transfer before independent
-confirmation. Confirmation records the transfer evidence, spends the
-reserved budget and stamps `confirmed_at`; award fulfillment is a
-separate transition. Manual requests intentionally have a null
-`external_reference_id`. Reconciliation alone leaves them Submitted.
-Verification returns a new verified payee row, which subsequent
-requests must use.
+confirmation. Confirmation freezes the authorized confirmer, bank
+reference, transfer evidence, and payout instruction with its durable token
+before the provider call, then spends the reserved budget and stamps
+`confirmed_at`; award fulfillment is a separate transition. A recovery
+retry must present that exact attempt and settles the frozen instruction.
+Manual requests intentionally have a null `external_reference_id`.
+Reconciliation alone leaves them Submitted. Verification returns a new
+verified payee row, which subsequent requests must use.
 
 Registration and verification fail closed: a method missing from
 `rewards.payouts.methods` is refused with `Payout method [x] is not
@@ -209,7 +211,10 @@ rolled-back outer transaction would otherwise leave a provider side effect
 without its durable claim. Dispatch the action after the outer transaction
 commits instead. Coupon issuance reuses the grant-derived code and completes
 a missing wallet claim on retry; revocation delegates to the voucher-owned
-atomic revoke, so it serializes with canonical usage on the voucher row.
+atomic revoke, so it serializes with canonical usage on the voucher row. A
+definitive rejection (already used or missing coupon) releases `revoking`
+back to `issued` so the grant can be consumed or opened for recovery instead
+of stranding.
 
 Provider cancellation is two-phase. `cancelling` is the durable claim
 committed before the provider is asked; `cancel_confirmed` records the
@@ -222,16 +227,21 @@ provider-ambiguous even when it has no external id.
 
 Reconciliation commits `reconciling` before querying or settling the
 provider. A `submitting` or `confirming` request is claimable only after its
-operation lease expires; otherwise the reconcile is refused while the
-original call may still be running. A stuck send that resolves to an
-ambiguous provider status becomes `unknown`, which can then be cancelled or
-retried under the same operation identity. Confirmed failure releases the
-attempt and permits a new request attempt.
+real-time operation lease expires; otherwise the reconcile is refused while
+the original call may still be running. Lease expiry never proves a slow
+send was absent. A non-definitive provider string restores the durable
+operation state (`submitting`, `confirming`, `submitted`, or `unknown`)
+instead of pretending the operation never existed; an explicit provider
+`unknown` becomes `unknown`. The reservation, operation identity, and award
+remain blocked from release, reversal, and replacement until the provider
+returns a definitive completion/failure or confirms cancellation. Confirmed
+failure releases the attempt and permits a new request attempt.
 
 Cancelling a request that never held a provider operation clears its award
-binding. A later request for the same award creates a new immutable attempt
-with its own operation key and reference while retaining the cancelled row as
-history; confirmed and unknown provider operations are never replaced.
+binding. A later request for the same award allocates the next monotonic
+attempt under the award lock, with its own operation key, reference, and
+reservation movement key while retaining the cancelled row as history;
+confirmed and unknown provider operations are never replaced.
 
 ## Corrections sweep
 
@@ -243,6 +253,13 @@ $report = ApplyRewardSourceCorrectionsAction::run('user', $staffId, 'staff', $de
 ]);
 // $report: reversed, rejected, recoveries, contributions, skipped, errors
 ```
+
+Cash awards reverse or correct only after Finance proves the payout cannot
+still move money. An open, ambiguous, or in-flight payout records a
+per-award error and leaves the award unchanged until it is settled or
+cancelled; a confirmed payout reverses only through the recovery-aware
+fulfillment connector. Re-running the sweep converges once the payout is
+terminal.
 
 Or via Artisan with explicit keys (or the bound `RewardCorrectionKeySource`):
 

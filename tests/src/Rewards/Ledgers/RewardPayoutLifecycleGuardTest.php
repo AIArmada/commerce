@@ -12,6 +12,7 @@ use AIArmada\Rewards\Enums\RewardAwardStatus;
 use AIArmada\Rewards\Enums\RewardPayoutRequestStatus;
 use AIArmada\Rewards\Enums\RewardProgramMode;
 use AIArmada\Rewards\Features\Enrollment\Actions\EnrollRewardMemberAction;
+use AIArmada\Rewards\Features\Entitlements\Actions\ApplyRewardSourceCorrectionsAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\EvaluateRewardEntitlementAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\TransitionRewardAwardAction;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
@@ -25,6 +26,7 @@ use AIArmada\Rewards\Features\Finance\Actions\RegisterRewardPayeeAction;
 use AIArmada\Rewards\Features\Finance\Actions\RequestRewardPayoutAction;
 use AIArmada\Rewards\Features\Finance\Actions\SubmitRewardPayoutAction;
 use AIArmada\Rewards\Features\Finance\Actions\VerifyRewardPayeeAction;
+use AIArmada\Rewards\Features\Finance\Models\RewardBudgetMovement;
 use AIArmada\Rewards\Features\Finance\Models\RewardPayee;
 use AIArmada\Rewards\Features\Finance\Models\RewardPayoutRequest;
 use AIArmada\Rewards\Features\Finance\Persistence\RewardBudgetLedger;
@@ -361,8 +363,9 @@ it('reconciles a stuck submitting payout only after its operation lease expires'
     app()->instance(RewardPayoutExecutor::class, $executor);
     $submitted = SubmitRewardPayoutAction::run($request, 'user', $staff, 'staff');
 
+    $leaseExpiry = CarbonImmutable::now('UTC')->addMinutes(5);
     $evidence = $submitted->evidence ?? [];
-    $evidence['submission_lease_expires_at'] = CarbonImmutable::now('UTC')->addMinutes(5)->toIso8601String();
+    $evidence['submission_lease_expires_at'] = $leaseExpiry->toIso8601String();
 
     DB::table($submitted->getTable())->where('id', $submitted->getKey())->update([
         'status' => RewardPayoutRequestStatus::Submitting->value,
@@ -375,12 +378,21 @@ it('reconciles a stuck submitting payout only after its operation lease expires'
     expect(fn () => ReconcileRewardPayoutAction::run($submitted->refresh(), 'user', $staff, 'staff'))
         ->toThrow(InvalidArgumentException::class, 'operation lease');
 
+    expect(fn () => ReconcileRewardPayoutAction::run(
+        $submitted->refresh(),
+        'user',
+        $staff,
+        'staff',
+        $leaseExpiry->addMinutes(10),
+    ))->toThrow(InvalidArgumentException::class, 'operation lease');
+
+    $this->travelTo($leaseExpiry->addSecond());
+
     $demoted = ReconcileRewardPayoutAction::run(
         $submitted->refresh(),
         'user',
         $staff,
         'staff',
-        CarbonImmutable::now('UTC')->addMinutes(6),
     );
 
     expect($demoted->status)->toBe(RewardPayoutRequestStatus::Unknown)
@@ -394,4 +406,174 @@ it('reconciles a stuck submitting payout only after its operation lease expires'
     expect($submittedAgain->status)->toBe(RewardPayoutRequestStatus::Submitted)
         ->and($resubmit->submitted[0]->operationKey)->toBe($demoted->operation_key)
         ->and($resubmit->submitted[0]->firstReference)->toBe($demoted->first_reference);
+});
+
+it('keeps an expired local lease from proving the provider send absent', function (): void {
+    $harness = payoutLifecycleHarness('life-nondefinite');
+    [$program, $award, $memberId, $staff] = $harness;
+    $request = payoutLifecycleRequest($harness, 'life-nondefinite');
+
+    $executor = new InspectingPayoutExecutor;
+    app()->instance(RewardPayoutExecutor::class, $executor);
+    $submitted = SubmitRewardPayoutAction::run($request, 'user', $staff, 'staff');
+
+    $evidence = $submitted->evidence ?? [];
+    $evidence['submission_lease_expires_at'] = CarbonImmutable::now('UTC')->subMinute()->toIso8601String();
+
+    DB::table($submitted->getTable())->where('id', $submitted->getKey())->update([
+        'status' => RewardPayoutRequestStatus::Submitting->value,
+        'evidence' => json_encode($evidence, JSON_THROW_ON_ERROR),
+    ]);
+
+    $reconcile = new InspectingPayoutExecutor(providerStatus: 'provider_unreachable');
+    app()->instance(RewardPayoutExecutor::class, $reconcile);
+
+    $kept = ReconcileRewardPayoutAction::run($submitted->refresh(), 'user', $staff, 'staff');
+
+    expect($kept->status)->toBe(RewardPayoutRequestStatus::Submitting)
+        ->and($kept->evidence['last_provider_status'] ?? null)->toBe('provider_unreachable')
+        ->and(RewardBudgetLedger::balances((string) $program->getKey(), 'MYR')['reserved'])
+        ->toBe((int) $request->amount_minor);
+
+    expect(fn () => TransitionRewardAwardAction::run(
+        $award->refresh(),
+        RewardAwardStatus::Reversed,
+        'user',
+        $staff,
+        'staff',
+        'source-error',
+    ))->toThrow(InvalidArgumentException::class, 'payout');
+
+    $replayed = RequestRewardPayoutAction::run(
+        (string) $award->getKey(),
+        RewardPayee::query()->where('recipient_id', $memberId)->where('status', 'verified')->firstOrFail(),
+        'manual',
+        'program',
+        'user',
+        $staff,
+        'staff',
+    );
+
+    expect($replayed->getKey())->toBe($kept->getKey());
+});
+
+it('refuses correction reversals while the cash payout is open and converges after cancellation', function (): void {
+    $harness = payoutLifecycleHarness('life-correction');
+    [, $award, , $staff] = $harness;
+    $request = payoutLifecycleRequest($harness, 'life-correction');
+
+    $sourceKey = (string) $award->source_business_key;
+    $tainted = [['business_key' => $sourceKey, 'reason' => 'source-correction', 'evidence' => ['business_key' => $sourceKey]]];
+
+    expect(fn () => TransitionRewardAwardAction::run(
+        $award,
+        RewardAwardStatus::Reversed,
+        'user',
+        $staff,
+        'staff',
+        'source-correction',
+    ))->toThrow(InvalidArgumentException::class, 'cash payout');
+
+    $blocked = ApplyRewardSourceCorrectionsAction::run(
+        'user',
+        $staff,
+        'staff',
+        CarbonImmutable::parse('2026-06-21T00:00:00Z'),
+        200,
+        $tainted,
+    );
+
+    expect($blocked['reversed'])->toBe([])
+        ->and($blocked['errors'][(string) $award->getKey()] ?? null)->toContain('cash payout')
+        ->and($award->refresh()->status)->toBe(RewardAwardStatus::Approved);
+
+    CancelRewardPayoutAction::run($request, 'user', $staff, 'staff', 'correction');
+
+    $replayed = ApplyRewardSourceCorrectionsAction::run(
+        'user',
+        $staff,
+        'staff',
+        CarbonImmutable::parse('2026-06-22T00:00:00Z'),
+        200,
+        $tainted,
+    );
+
+    expect($replayed['errors'])->toBe([])
+        ->and($replayed['reversed'])->toContain((string) $award->getKey())
+        ->and($award->refresh()->status)->toBe(RewardAwardStatus::Reversed);
+});
+
+it('allocates a monotonic payout attempt after prior rows were requeued and cancelled', function (): void {
+    $harness = payoutLifecycleHarness('life-attempts');
+    [$program, $award, $memberId, $staff] = $harness;
+    $payee = RewardPayee::query()->where('recipient_id', $memberId)->where('status', 'verified')->firstOrFail();
+
+    $first = RequestRewardPayoutAction::run((string) $award->getKey(), $payee, 'manual', 'program', 'user', $staff, 'staff');
+    CancelRewardPayoutAction::run($first, 'user', $staff, 'staff', 'switch');
+
+    $second = RequestRewardPayoutAction::run((string) $award->getKey(), $payee, 'manual', 'program', 'user', $staff, 'staff');
+    ApproveRewardPayoutAction::run($second, 'user', (string) Str::uuid(), 'staff', 'approve');
+
+    $executor = new InspectingPayoutExecutor(providerStatus: 'failed');
+    app()->instance(RewardPayoutExecutor::class, $executor);
+
+    $submitted = SubmitRewardPayoutAction::run($second, 'user', $staff, 'staff');
+    $failed = ReconcileRewardPayoutAction::run($submitted, 'user', $staff, 'staff');
+
+    expect($failed->status)->toBe(RewardPayoutRequestStatus::Failed)
+        ->and($failed->attempt)->toBe(2);
+
+    $requeued = RequestRewardPayoutAction::run((string) $award->getKey(), $payee, 'manual', 'program', 'user', $staff, 'staff');
+    ApproveRewardPayoutAction::run($requeued, 'user', (string) Str::uuid(), 'staff', 'approve-again');
+    $cancelled = CancelRewardPayoutAction::run($requeued, 'user', $staff, 'staff', 'cancel-third');
+
+    expect($requeued->refresh()->attempt)->toBe(3)
+        ->and($cancelled->status)->toBe(RewardPayoutRequestStatus::Cancelled);
+
+    $replacement = RequestRewardPayoutAction::run((string) $award->getKey(), $payee, 'manual', 'program', 'user', $staff, 'staff');
+
+    expect($replacement->attempt)->toBe(4)
+        ->and($replacement->operation_key)->toBe('reward-payout:' . $award->getKey() . ':R4')
+        ->and($replacement->first_reference)->toBe(RequestRewardPayoutAction::firstReference((string) $award->getKey()) . '-R4')
+        ->and(RewardBudgetMovement::query()
+            ->where('movement_key', 'reserve:' . $award->getKey() . ':attempt:4')
+            ->exists())->toBeTrue();
+
+    expect(RewardBudgetLedger::balances((string) $program->getKey(), 'MYR')['reserved'])->toBe((int) $replacement->amount_minor);
+});
+
+it('keeps an expired confirmation claim confirming when the provider answer is not definitive', function (): void {
+    $harness = payoutLifecycleHarness('life-confirm-indefinite');
+    [, , , $staff] = $harness;
+    $request = payoutLifecycleRequest($harness, 'life-confirm-indefinite');
+
+    $executor = new InspectingPayoutExecutor;
+    app()->instance(RewardPayoutExecutor::class, $executor);
+    $submitted = SubmitRewardPayoutAction::run($request, 'user', $staff, 'staff');
+
+    $evidence = $submitted->evidence ?? [];
+    $evidence['confirmation'] = [
+        'token' => (string) Str::uuid(),
+        'started_at' => CarbonImmutable::now('UTC')->subMinute()->toIso8601String(),
+        'lease_expires_at' => CarbonImmutable::now('UTC')->subMinute()->toIso8601String(),
+        'actor_type' => 'user',
+        'actor_id' => (string) Str::uuid(),
+        'actor_role' => 'staff',
+        'bank_reference' => 'indefinite-bank',
+        'transfer' => ['bank_reference' => 'indefinite-bank'],
+        'terms' => [],
+    ];
+
+    DB::table($submitted->getTable())->where('id', $submitted->getKey())->update([
+        'status' => RewardPayoutRequestStatus::Confirming->value,
+        'evidence' => json_encode($evidence, JSON_THROW_ON_ERROR),
+    ]);
+
+    $reconcile = new InspectingPayoutExecutor(providerStatus: 'provider_unreachable');
+    app()->instance(RewardPayoutExecutor::class, $reconcile);
+
+    $kept = ReconcileRewardPayoutAction::run($submitted->refresh(), 'user', $staff, 'staff');
+
+    expect($kept->status)->toBe(RewardPayoutRequestStatus::Confirming)
+        ->and($kept->evidence['last_provider_status'] ?? null)->toBe('provider_unreachable');
 });

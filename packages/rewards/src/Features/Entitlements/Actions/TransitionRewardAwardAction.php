@@ -257,6 +257,11 @@ final readonly class TransitionRewardAwardAction
         $entryEvidence = $evidence ?? [];
         $fromStatus = $locked->status;
 
+        if ($locked->component === RewardComponent::Cash
+            && in_array($toEnum, [RewardAwardStatus::Reversed, RewardAwardStatus::Corrected], true)) {
+            $this->assertCashTerminalSafe($locked, $entryEvidence);
+        }
+
         if ($locked->component->requiresMoneyOrBenefitFulfillment()
             && in_array($toEnum, [RewardAwardStatus::Approved, RewardAwardStatus::Fulfilled], true)) {
             $assessment = $toEnum === RewardAwardStatus::Fulfilled
@@ -1316,6 +1321,44 @@ final readonly class TransitionRewardAwardAction
                 $decided,
             );
         }
+    }
+
+    /**
+     * Cash reversal/correction is safe only when Finance proves no provider
+     * operation can still move money. An open, ambiguous, or in-flight payout
+     * refuses until the operator settles it. A confirmed payout additionally
+     * requires the recovery-aware connector to have prepared recovery first.
+     *
+     * @param  array<string, mixed>  $entryEvidence
+     */
+    private function assertCashTerminalSafe(RewardAward $award, array $entryEvidence): void
+    {
+        $request = app(RewardPayoutQueryApi::class)->forAward((string) $award->getKey(), lock: true);
+
+        if ($request === null) {
+            return;
+        }
+
+        if (in_array($request->status, [
+            RewardPayoutRequestStatus::Failed->value,
+            RewardPayoutRequestStatus::Cancelled->value,
+        ], true)) {
+            return;
+        }
+
+        if ($request->status === RewardPayoutRequestStatus::Confirmed->value) {
+            if (($entryEvidence['reversal_prepared'] ?? null) !== true || ! $request->hasConfirmation) {
+                throw new InvalidArgumentException(
+                    'Refused: cash payout is confirmed; reverse through the recovery-aware fulfillment connector so recovery is prepared first.'
+                );
+            }
+
+            return;
+        }
+
+        throw new InvalidArgumentException(
+            'Refused: cash payout is [' . $request->status . ']; settle or cancel the payout before reversing or correcting the award.'
+        );
     }
 
     /**

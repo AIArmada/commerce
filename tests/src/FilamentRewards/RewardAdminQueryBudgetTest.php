@@ -11,10 +11,14 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentRewards\Queries\RewardProgramScopeQuery;
 use AIArmada\FilamentRewards\Resources\RewardAwardResource\RewardAwardResource;
 use AIArmada\FilamentRewards\Support\RewardAdminLookupCache;
+use AIArmada\Rewards\Contracts\RewardSourceFactReader;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use AIArmada\Rewards\Features\Finance\Models\RewardPayoutRequest;
 use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
+use AIArmada\Rewards\Tests\Ledgers\Support\FakeRewardSourceFactReader;
+use AIArmada\Rewards\Tests\Ledgers\Support\RewardLedgerFixtures;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 it('loads a visible award page recipient labels with one typed query', function (): void {
     $program = RewardProgram::factory()->create();
@@ -154,4 +158,31 @@ it('does not repeat the scoped authorization query for records already listed', 
     DB::disableQueryLog();
 
     expect($queries)->toBe([]);
+});
+
+it('batch-loads fraud statuses for a bounded page instead of reading each key', function (): void {
+    $reader = new FakeRewardSourceFactReader;
+    $memberId = (string) Str::uuid();
+
+    $records = collect(range(1, 205))->map(function (int $index) use ($reader, $memberId): RewardAward {
+        $key = 'fraud-batch-' . $index;
+        $reader->seed(RewardLedgerFixtures::fact($key, $memberId));
+
+        return (new RewardAward)->forceFill([
+            'source_business_key' => $key,
+        ]);
+    });
+
+    app()->instance(RewardSourceFactReader::class, $reader);
+
+    $cache = app(RewardAdminLookupCache::class);
+    $cache->preloadFraudStatuses($records);
+
+    $calls = $reader->readManyCalls();
+
+    expect($calls)->toHaveCount(3)
+        ->and(array_map(count(...), $calls))->toBe([100, 100, 5])
+        ->and($cache->fraudStatus('fraud-batch-1', static fn (): ?string => 'fallback'))->toBe('clear')
+        ->and($cache->fraudStatus('fraud-batch-205', static fn (): ?string => 'fallback'))->toBe('clear')
+        ->and($cache->fraudStatus('fraud-batch-missing', static fn (): ?string => null))->toBeNull();
 });

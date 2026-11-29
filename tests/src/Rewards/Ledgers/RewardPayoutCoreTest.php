@@ -14,6 +14,7 @@ use AIArmada\Rewards\Enums\RewardProgramMode;
 use AIArmada\Rewards\Features\Enrollment\Actions\EnrollRewardMemberAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\EvaluateRewardEntitlementAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\TransitionRewardAwardAction;
+use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use AIArmada\Rewards\Features\Finance\Actions\ApproveRewardPayoutAction;
 use AIArmada\Rewards\Features\Finance\Actions\CancelRewardPayoutAction;
 use AIArmada\Rewards\Features\Finance\Actions\ConfirmRewardPayoutAction;
@@ -25,14 +26,20 @@ use AIArmada\Rewards\Features\Finance\Actions\RequestRewardPayoutAction;
 use AIArmada\Rewards\Features\Finance\Actions\SubmitRewardPayoutAction;
 use AIArmada\Rewards\Features\Finance\Actions\VerifyRewardPayeeAction;
 use AIArmada\Rewards\Features\Finance\Api\RewardPayeeSelectionApi;
+use AIArmada\Rewards\Features\Finance\Api\RewardPayoutQueryApi;
 use AIArmada\Rewards\Features\Finance\Models\RewardBudgetMovement;
 use AIArmada\Rewards\Features\Finance\Models\RewardPayee;
+use AIArmada\Rewards\Features\Finance\Models\RewardPayoutRequest;
 use AIArmada\Rewards\Features\Finance\Persistence\RewardBudgetLedger;
 use AIArmada\Rewards\Features\Finance\Queries\FundedRewardFinancialReadinessChecker;
+use AIArmada\Rewards\Features\Finance\Queries\RewardPayoutInstructionMapper;
+use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
 use AIArmada\Rewards\Tests\Ledgers\Support\FakeRewardSourceFactReader;
+use AIArmada\Rewards\Tests\Ledgers\Support\InspectingPayoutExecutor;
 use AIArmada\Rewards\Tests\Ledgers\Support\RewardLedgerFixtures;
 use AIArmada\Rewards\Tests\Ledgers\Support\ScriptedPayoutExecutor;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 function payoutHarness(string $prefix): array
@@ -139,6 +146,51 @@ it('submits manual payouts as submitted and confirms them with spend', function 
     expect(RewardBudgetMovement::query()->where('program_id', $program->getKey())
         ->where('kind', RewardBudgetMovementKind::Spend)->sum('amount_minor'))->toBe((int) $request->amount_minor)
         ->and(RewardBudgetLedger::balances((string) $program->getKey(), 'MYR')['reserved'])->toBe(0);
+});
+
+it('persists the authorized confirmation attempt and refuses a changed replay', function (): void {
+    [$program, $award, $memberId, $staff] = payoutHarness('pay-core-confirm-audit');
+
+    $request = RequestRewardPayoutAction::run(
+        (string) $award->getKey(),
+        RewardPayee::query()->where('recipient_id', $memberId)->where('status', 'verified')->firstOrFail(),
+        'manual',
+        'program',
+        'user',
+        $staff,
+        'staff',
+    );
+    ApproveRewardPayoutAction::run($request, 'user', (string) Str::uuid(), 'staff', 'ok');
+    SubmitRewardPayoutAction::run($request, 'user', $staff, 'staff');
+
+    $confirmer = (string) Str::uuid();
+    $transfer = ['bank_reference' => 'bank-audit-1', 'transferred_at' => '2026-06-17T00:00:00Z'];
+
+    $confirmed = ConfirmRewardPayoutAction::run($request, $transfer, 'user', $confirmer, 'staff');
+
+    $confirmation = $confirmed->evidence['confirmation'] ?? null;
+
+    expect($confirmation)->toBeArray()
+        ->and($confirmation['bank_reference'] ?? null)->toBe('bank-audit-1')
+        ->and($confirmation['transfer'] ?? null)->toBe($transfer)
+        ->and($confirmation['actor_id'] ?? null)->toBe($confirmer)
+        ->and($confirmation['actor_role'] ?? null)->toBe('staff')
+        ->and($confirmation['terms']['amountMinor'] ?? null)->toBe((int) $request->amount_minor)
+        ->and($confirmed->confirmed_by)->toBe($confirmer);
+
+    $replayed = ConfirmRewardPayoutAction::run($request, $transfer, 'user', $confirmer, 'staff');
+
+    expect($replayed->status)->toBe(RewardPayoutRequestStatus::Confirmed);
+
+    expect(fn () => ConfirmRewardPayoutAction::run(
+        $request,
+        ['bank_reference' => 'bank-audit-other', 'transferred_at' => '2026-06-17T00:00:00Z'],
+        'user',
+        $confirmer,
+        'staff',
+    ))->toThrow(InvalidArgumentException::class, 'does not match');
+
+    expect(RewardBudgetLedger::balances((string) $program->getKey(), 'MYR')['net_spent'])->toBe((int) $request->amount_minor);
 });
 
 it('refuses a payout request replay with changed frozen fee responsibility', function (): void {
@@ -398,4 +450,90 @@ it('replaces a safely cancelled payout attempt with a new immutable attempt', fu
         ->and($cancelled->refresh()->status)->toBe(RewardPayoutRequestStatus::Cancelled)
         ->and($cancelled->binding_key)->toBeNull()
         ->and($second->binding_key)->toBe('award:' . $award->getKey());
+});
+
+it('prioritizes the active award binding over cancelled history at a tied timestamp', function (): void {
+    $program = RewardProgram::factory()->create();
+    $award = RewardAward::factory()->create([
+        'program_id' => $program->getKey(),
+        'component' => RewardComponent::Cash,
+        'status' => RewardAwardStatus::Approved,
+        'amount_snapshot' => ['type' => 'cash', 'minor_units' => 100, 'currency' => 'MYR'],
+    ]);
+
+    $active = RewardPayoutRequest::factory()->create([
+        'award_id' => $award->getKey(),
+        'binding_key' => 'award:' . $award->getKey(),
+        'program_id' => $program->getKey(),
+        'operation_key' => 'reward-payout:' . $award->getKey(),
+        'status' => RewardPayoutRequestStatus::Requested,
+    ]);
+
+    $cancelled = RewardPayoutRequest::factory()->create([
+        'award_id' => $award->getKey(),
+        'binding_key' => null,
+        'program_id' => $program->getKey(),
+        'operation_key' => 'reward-payout:' . $award->getKey() . ':R2',
+        'first_reference' => 'RWP-CANCELLED-HISTORY',
+        'status' => RewardPayoutRequestStatus::Cancelled,
+        'cancelled_at' => now('UTC'),
+    ]);
+
+    DB::table($cancelled->getTable())->where('id', $cancelled->getKey())->update([
+        'created_at' => $active->created_at,
+    ]);
+
+    $snapshot = app(RewardPayoutQueryApi::class)->forAward((string) $award->getKey());
+
+    expect($snapshot?->id)->toBe((string) $active->getKey());
+});
+
+it('recovers a confirmation with the frozen instruction instead of mutable current terms', function (): void {
+    [$program, $award, $memberId, $staff] = payoutHarness('pay-core-confirm-recovery');
+
+    $request = RequestRewardPayoutAction::run(
+        (string) $award->getKey(),
+        RewardPayee::query()->where('recipient_id', $memberId)->where('status', 'verified')->firstOrFail(),
+        'manual',
+        'program',
+        'user',
+        $staff,
+        'staff',
+    );
+    ApproveRewardPayoutAction::run($request, 'user', (string) Str::uuid(), 'staff', 'ok');
+    $submitted = SubmitRewardPayoutAction::run($request, 'user', $staff, 'staff');
+
+    $confirmer = (string) Str::uuid();
+    $transfer = ['bank_reference' => 'bank-recovery-1', 'transferred_at' => '2026-06-17T00:00:00Z'];
+    $terms = RewardPayoutInstructionMapper::fromRequest($submitted)->toSnapshot();
+
+    $evidence = $submitted->evidence ?? [];
+    $evidence['confirmation'] = [
+        'token' => (string) Str::uuid(),
+        'started_at' => CarbonImmutable::now('UTC')->toIso8601String(),
+        'lease_expires_at' => CarbonImmutable::now('UTC')->addMinutes(5)->toIso8601String(),
+        'actor_type' => 'user',
+        'actor_id' => $confirmer,
+        'actor_role' => 'staff',
+        'bank_reference' => 'bank-recovery-1',
+        'transfer' => $transfer,
+        'terms' => $terms,
+    ];
+    $evidence['submission_reference'] = 'tampered-current-reference';
+
+    $submitted->forceFill([
+        'status' => RewardPayoutRequestStatus::Confirming,
+        'evidence' => $evidence,
+    ])->save();
+
+    $executor = new InspectingPayoutExecutor;
+    app()->instance(RewardPayoutExecutor::class, $executor);
+
+    $confirmed = ConfirmRewardPayoutAction::run($submitted->refresh(), $transfer, 'user', $confirmer, 'staff');
+
+    expect($confirmed->status)->toBe(RewardPayoutRequestStatus::Confirmed)
+        ->and($executor->settledInstructions)->toHaveCount(1)
+        ->and($executor->settledInstructions[0]->firstReference)->toBe($terms['firstReference'])
+        ->and($executor->settledInstructions[0]->firstReference)->not->toBe('tampered-current-reference')
+        ->and(RewardBudgetLedger::balances((string) $program->getKey(), 'MYR')['net_spent'])->toBe((int) $request->amount_minor);
 });

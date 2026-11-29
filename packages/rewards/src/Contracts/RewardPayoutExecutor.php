@@ -30,8 +30,10 @@ interface RewardPayoutExecutor
 
     /**
      * Ask the provider to cancel a submitted operation. True ONLY when the
-     * provider confirms the cancel; false, unsupported, or uncertain keeps
-     * the request, its reservation, and its original operation intact.
+     * provider confirms the cancel AND fences the original operation so a
+     * stale/late send cannot still complete; false, unsupported, uncertain,
+     * or unfenced cancellation keeps the request, its reservation, and its
+     * original operation intact.
      */
     public function cancel(RewardPayoutInstruction $request): bool;
 

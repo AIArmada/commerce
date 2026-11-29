@@ -7,6 +7,7 @@ namespace AIArmada\Rewards\Features\Benefits\Actions;
 use AIArmada\Rewards\Contracts\RewardBenefitCouponFulfillment;
 use AIArmada\Rewards\Enums\RewardBenefitGrantStatus;
 use AIArmada\Rewards\Enums\RewardBenefitStockKind;
+use AIArmada\Rewards\Exceptions\RewardCouponRevocationRejected;
 use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitGrant;
 use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitItem;
 use AIArmada\Rewards\Features\Benefits\Persistence\RewardBenefitGuard;
@@ -28,10 +29,11 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * grant. The external revocation runs outside every database transaction:
  * a durable Revoking transition commits first, the coupon contract runs
  * second, and a short final transaction restocks, refunds the captured
- * points, and closes as Revoked. A database failure after revocation leaves
- * the grant Revoking so a retry finishes exactly once; competing lifecycle
- * operations refuse the in-flight state. Manual grants require recorded
- * recall evidence and never leave the database.
+ * points, and closes as Revoked. A definitive coupon rejection (already used
+ * or missing) releases a Revoking claim back to Issued so the grant can be
+ * consumed or recovered instead of stranding; transient/adapter failures
+ * leave Revoking for an exact retry. Manual grants require recorded recall
+ * evidence and never leave the database.
  */
 final readonly class RevokeRewardBenefitGrantAction
 {
@@ -67,6 +69,10 @@ final readonly class RevokeRewardBenefitGrantAction
 
         if ((string) $pre->fulfillment_adapter === 'coupon') {
             RewardLedgerEntries::assertOutsideTransaction('Coupon revocation');
+
+            if ($pre->status === RewardBenefitGrantStatus::Revoked) {
+                return $pre;
+            }
         }
 
         if ((string) $pre->fulfillment_adapter !== 'coupon') {
@@ -88,6 +94,14 @@ final readonly class RevokeRewardBenefitGrantAction
 
                 return $locked->refresh();
             });
+        }
+
+        try {
+            app(RewardBenefitCouponFulfillment::class)->assertRevocable(RewardCouponMapper::grant($pre));
+        } catch (RewardCouponRevocationRejected $exception) {
+            $this->releaseRejectedClaim($grantId, $exception, $decided);
+
+            throw $exception;
         }
 
         $prepared = DB::transaction(function () use ($grantId): RewardBenefitGrant {
@@ -112,7 +126,13 @@ final readonly class RevokeRewardBenefitGrantAction
             return $prepared;
         }
 
-        app(RewardBenefitCouponFulfillment::class)->revoke(RewardCouponMapper::grant($prepared));
+        try {
+            app(RewardBenefitCouponFulfillment::class)->revoke(RewardCouponMapper::grant($prepared));
+        } catch (RewardCouponRevocationRejected $exception) {
+            $this->releaseRejectedClaim($grantId, $exception, $decided);
+
+            throw $exception;
+        }
 
         return DB::transaction(function () use ($grantId, $reason, $decided, $actorType, $actorId, $actorRole): RewardBenefitGrant {
             $locked = $this->lockGrant($grantId);
@@ -129,6 +149,31 @@ final readonly class RevokeRewardBenefitGrantAction
             $this->restoreAndRevoke($locked, $item, $reason, $decided, $actorType, $actorId, $actorRole);
 
             return $locked->refresh();
+        });
+    }
+
+    private function releaseRejectedClaim(
+        string $grantId,
+        RewardCouponRevocationRejected $exception,
+        CarbonImmutable $decided,
+    ): void {
+        DB::transaction(function () use ($grantId, $exception, $decided): void {
+            $locked = $this->lockGrant($grantId);
+
+            if ($locked->status !== RewardBenefitGrantStatus::Revoking) {
+                return;
+            }
+
+            $evidence = $locked->evidence ?? [];
+            $evidence['revocation_rejection'] = [
+                'reason' => $exception->getMessage(),
+                'rejected_at' => $decided->toIso8601String(),
+            ];
+
+            $locked->forceFill([
+                'status' => RewardBenefitGrantStatus::Issued,
+                'evidence' => $evidence,
+            ])->save();
         });
     }
 

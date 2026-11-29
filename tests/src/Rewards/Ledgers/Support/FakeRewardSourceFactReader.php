@@ -33,6 +33,11 @@ final class FakeRewardSourceFactReader implements RewardSourceFactReader
      */
     private array $readCounts = [];
 
+    /**
+     * @var list<list<string>>
+     */
+    private array $readManyCalls = [];
+
     public function __construct(
         /**
          * @var array<string, list<RewardSourceFact|null>> scripted per-key read sequences.
@@ -55,6 +60,27 @@ final class FakeRewardSourceFactReader implements RewardSourceFactReader
         }
 
         return $this->facts[$sourceBusinessKey] ?? null;
+    }
+
+    public function readMany(array $sourceBusinessKeys): array
+    {
+        $this->readManyCalls[] = array_values($sourceBusinessKeys);
+
+        $facts = [];
+
+        foreach ($sourceBusinessKeys as $sourceBusinessKey) {
+            $facts[$sourceBusinessKey] = $this->read($sourceBusinessKey);
+        }
+
+        return $facts;
+    }
+
+    /**
+     * @return list<list<string>>
+     */
+    public function readManyCalls(): array
+    {
+        return $this->readManyCalls;
     }
 
     /**

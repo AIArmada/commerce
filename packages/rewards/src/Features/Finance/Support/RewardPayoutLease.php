@@ -31,7 +31,7 @@ final readonly class RewardPayoutLease
     /**
      * @param  array<string, mixed>|null  $evidence
      */
-    public static function isActive(?array $evidence, string $key, CarbonImmutable $now): bool
+    public static function isActive(?array $evidence, string $key, ?CarbonImmutable $now = null): bool
     {
         $expires = data_get($evidence, $key);
 
@@ -40,7 +40,7 @@ final readonly class RewardPayoutLease
         }
 
         try {
-            return CarbonImmutable::parse($expires)->greaterThan($now);
+            return CarbonImmutable::parse($expires)->greaterThan($now ?? CarbonImmutable::now('UTC'));
         } catch (Throwable) {
             return false;
         }

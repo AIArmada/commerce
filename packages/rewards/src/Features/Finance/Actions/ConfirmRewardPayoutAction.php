@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Rewards\Features\Finance\Actions;
 
 use AIArmada\Rewards\Contracts\RewardPayoutExecutor;
+use AIArmada\Rewards\Data\RewardPayoutInstruction;
 use AIArmada\Rewards\Enums\RewardBudgetMovementKind;
 use AIArmada\Rewards\Enums\RewardPayoutRequestStatus;
 use AIArmada\Rewards\Features\Entitlements\Api\RewardAwardLockApi;
@@ -33,7 +34,11 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * budget spend; the budget invariant is asserted before the stamp.
  *
  * The per-request send mutex serializes confirmation against in-flight
- * submits, cancels, and reconciles for the same request.
+ * submits, cancels, and reconciles for the same request. The confirmation
+ * attempt, frozen payout instruction, actor, bank reference, and transfer
+ * evidence are persisted with the durable token before the provider call.
+ * A recovery retry must present that exact attempt and settles the frozen
+ * instruction, never mutable current terms.
  */
 final readonly class ConfirmRewardPayoutAction
 {
@@ -76,7 +81,11 @@ final readonly class ConfirmRewardPayoutAction
             throw new InvalidArgumentException('Unknown reward payout request.');
         }
 
-        if (! in_array($pre->status, [RewardPayoutRequestStatus::Submitted, RewardPayoutRequestStatus::Confirming], true)) {
+        if (! in_array($pre->status, [
+            RewardPayoutRequestStatus::Submitted,
+            RewardPayoutRequestStatus::Confirming,
+            RewardPayoutRequestStatus::Confirmed,
+        ], true)) {
             throw new InvalidArgumentException('Only submitted or in-flight payouts can be confirmed.');
         }
 
@@ -85,31 +94,68 @@ final readonly class ConfirmRewardPayoutAction
                 $requestId,
                 $transferEvidence,
                 $bankReference,
+                $actorType,
                 $actorId,
                 $actorRole,
                 $decided,
             ): RewardPayoutRequest {
-                $row = $this->beginConfirmation($requestId, $actorId, $decided);
-                $token = (string) ($row->evidence['confirmation_token'] ?? '');
-
-                // Provider completion outside every transaction; the durable
-                // Confirming state keeps settlement retry-safe.
-                app(RewardPayoutExecutor::class)->settle(
-                    RewardPayoutInstructionMapper::fromRequest($row),
-                    'completed',
-                    ['reference' => $bankReference, 'status' => 'manual-confirmed']
+                $row = $this->beginConfirmation(
+                    $requestId,
+                    $transferEvidence,
+                    $bankReference,
+                    $actorType,
+                    $actorId,
+                    $actorRole,
+                    $decided,
                 );
 
-                return $this->finishConfirmation($requestId, $token, $transferEvidence, $bankReference, $actorId, $actorRole, $decided);
+                if ($row->status === RewardPayoutRequestStatus::Confirmed) {
+                    return $row;
+                }
+
+                $confirmation = $this->confirmationOf($row);
+
+                // Provider completion outside every transaction; the durable
+                // Confirming state keeps settlement retry-safe. Recovery
+                // settles the instruction frozen with the confirmation token.
+                app(RewardPayoutExecutor::class)->settle(
+                    RewardPayoutInstruction::fromSnapshot($confirmation['terms']),
+                    'completed',
+                    ['reference' => $confirmation['bank_reference'], 'status' => 'manual-confirmed']
+                );
+
+                return $this->finishConfirmation(
+                    $requestId,
+                    (string) $confirmation['token'],
+                    $decided,
+                );
             });
         } catch (LockTimeoutException) {
             throw new InvalidArgumentException('Another payout operation for this request is in flight; retry the confirmation.');
         }
     }
 
-    private function beginConfirmation(string $requestId, ?string $actorId, CarbonImmutable $decided): RewardPayoutRequest
-    {
-        return DB::transaction(function () use ($requestId, $actorId, $decided): RewardPayoutRequest {
+    /**
+     * @param  array<string, mixed>  $transferEvidence
+     */
+    private function beginConfirmation(
+        string $requestId,
+        array $transferEvidence,
+        string $bankReference,
+        string $actorType,
+        ?string $actorId,
+        string $actorRole,
+        CarbonImmutable $decided,
+    ): RewardPayoutRequest {
+        return DB::transaction(function () use (
+            $requestId,
+            $transferEvidence,
+            $bankReference,
+            $actorType,
+            $actorId,
+            $actorRole,
+            $decided,
+        ): RewardPayoutRequest {
             $pre = RewardPayoutRequest::query()->whereKey($requestId)->firstOrFail();
 
             $award = app(RewardAwardLockApi::class)->findAwardDecision((string) $pre->award_id, lock: true);
@@ -136,7 +182,11 @@ final readonly class ConfirmRewardPayoutAction
                 throw new InvalidArgumentException('Submitted payout carries no provider operation; refusing blind confirmation.');
             }
 
-            if ($locked->status === RewardPayoutRequestStatus::Confirming) {
+            if (in_array($locked->status, [RewardPayoutRequestStatus::Confirming, RewardPayoutRequestStatus::Confirmed], true)) {
+                $confirmation = $this->confirmationOf($locked);
+                $this->assertExactReplay($confirmation, $transferEvidence, $bankReference, $actorType, $actorId, $actorRole);
+                $this->assertFrozenTerms($locked, $confirmation['terms']);
+
                 return $locked;
             }
 
@@ -153,9 +203,17 @@ final readonly class ConfirmRewardPayoutAction
             }
 
             $evidence = $locked->evidence ?? [];
-            $evidence['confirmation_started_at'] = $decided->toIso8601String();
-            $evidence['confirmation_token'] = (string) Str::uuid();
-            $evidence['confirmation_lease_expires_at'] = RewardPayoutLease::expiresAt($decided)->toIso8601String();
+            $evidence['confirmation'] = [
+                'token' => (string) Str::uuid(),
+                'started_at' => $decided->toIso8601String(),
+                'lease_expires_at' => RewardPayoutLease::expiresAt(CarbonImmutable::now('UTC'))->toIso8601String(),
+                'actor_type' => $actorType,
+                'actor_id' => $actorId,
+                'actor_role' => $actorRole,
+                'bank_reference' => $bankReference,
+                'transfer' => $transferEvidence,
+                'terms' => RewardPayoutInstructionMapper::fromRequest($locked)->toSnapshot(),
+            ];
 
             $locked->forceFill([
                 'status' => RewardPayoutRequestStatus::Confirming,
@@ -169,13 +227,9 @@ final readonly class ConfirmRewardPayoutAction
     private function finishConfirmation(
         string $requestId,
         string $confirmationToken,
-        array $transferEvidence,
-        string $bankReference,
-        ?string $actorId,
-        string $actorRole,
         CarbonImmutable $decided,
     ): RewardPayoutRequest {
-        return DB::transaction(function () use ($requestId, $confirmationToken, $transferEvidence, $bankReference, $actorId, $actorRole, $decided): RewardPayoutRequest {
+        return DB::transaction(function () use ($requestId, $confirmationToken, $decided): RewardPayoutRequest {
             $pre = RewardPayoutRequest::query()->whereKey($requestId)->firstOrFail();
 
             app(RewardAwardLockApi::class)->lockScopedAward((string) $pre->award_id);
@@ -190,11 +244,13 @@ final readonly class ConfirmRewardPayoutAction
                 throw new InvalidArgumentException('Payout confirmation is no longer in flight.');
             }
 
-            $currentToken = (string) ($locked->evidence['confirmation_token'] ?? '');
+            $confirmation = $this->confirmationOf($locked);
 
-            if ($confirmationToken !== '' && ! hash_equals($confirmationToken, $currentToken)) {
+            if ($confirmationToken === '' || ! hash_equals((string) $confirmation['token'], $confirmationToken)) {
                 throw new InvalidArgumentException('Payout confirmation was superseded by a newer attempt; refusing the stale settlement.');
             }
+
+            $this->assertFrozenTerms($locked, $confirmation['terms']);
 
             $total = (int) $locked->amount_minor + ((string) $locked->fee_payer === 'program' ? (int) $locked->fee_minor : 0);
             $programId = (string) $locked->program_id;
@@ -213,9 +269,9 @@ final readonly class ConfirmRewardPayoutAction
                 $currency,
                 $total,
                 (string) $locked->award_id,
-                'user',
-                $actorId,
-                $actorRole,
+                (string) $confirmation['actor_type'],
+                $confirmation['actor_id'],
+                (string) $confirmation['actor_role'],
                 $decided,
             );
 
@@ -226,9 +282,9 @@ final readonly class ConfirmRewardPayoutAction
                 $currency,
                 $total,
                 (string) $locked->award_id,
-                'user',
-                $actorId,
-                $actorRole,
+                (string) $confirmation['actor_type'],
+                $confirmation['actor_id'],
+                (string) $confirmation['actor_role'],
                 $decided,
             );
 
@@ -237,17 +293,103 @@ final readonly class ConfirmRewardPayoutAction
             );
 
             $evidence = $locked->evidence ?? [];
-            $evidence['transfer'] = $transferEvidence;
+            $evidence['transfer'] = $confirmation['transfer'];
+            $evidence['confirmation']['finished_at'] = $decided->toIso8601String();
 
             $locked->forceFill([
                 'status' => RewardPayoutRequestStatus::Confirmed,
-                'provider_reference' => $bankReference,
+                'provider_reference' => (string) $confirmation['bank_reference'],
                 'evidence' => $evidence,
-                'confirmed_by' => $actorId,
-                'confirmed_at' => $decided,
+                'confirmed_by' => $confirmation['actor_id'],
+                'confirmed_at' => CarbonImmutable::parse((string) $confirmation['started_at'])->setTimezone('UTC'),
             ])->save();
 
             return $locked->refresh();
         });
+    }
+
+    /**
+     * @return array{
+     *     token: string,
+     *     started_at: string,
+     *     lease_expires_at: string,
+     *     actor_type: string,
+     *     actor_id: string|null,
+     *     actor_role: string,
+     *     bank_reference: string,
+     *     transfer: array<string, mixed>,
+     *     terms: array<string, mixed>
+     * }
+     */
+    private function confirmationOf(RewardPayoutRequest $request): array
+    {
+        $confirmation = $request->evidence['confirmation'] ?? null;
+
+        if (! is_array($confirmation)
+            || ! is_string($confirmation['token'] ?? null)
+            || ! is_string($confirmation['started_at'] ?? null)
+            || ! is_string($confirmation['lease_expires_at'] ?? null)
+            || ! is_string($confirmation['actor_type'] ?? null)
+            || ! is_string($confirmation['actor_role'] ?? null)
+            || ! is_string($confirmation['bank_reference'] ?? null)
+            || ! is_array($confirmation['transfer'] ?? null)
+            || ! is_array($confirmation['terms'] ?? null)
+            || (($confirmation['actor_id'] ?? null) !== null && ! is_string($confirmation['actor_id']))
+        ) {
+            throw new InvalidArgumentException('Payout confirmation is in flight without a durable confirmation attempt; refusing recovery.');
+        }
+
+        return [
+            'token' => $confirmation['token'],
+            'started_at' => $confirmation['started_at'],
+            'lease_expires_at' => $confirmation['lease_expires_at'],
+            'actor_type' => $confirmation['actor_type'],
+            'actor_id' => $confirmation['actor_id'] ?? null,
+            'actor_role' => $confirmation['actor_role'],
+            'bank_reference' => $confirmation['bank_reference'],
+            'transfer' => $confirmation['transfer'],
+            'terms' => $confirmation['terms'],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $confirmation
+     * @param  array<string, mixed>  $transferEvidence
+     */
+    private function assertExactReplay(
+        array $confirmation,
+        array $transferEvidence,
+        string $bankReference,
+        string $actorType,
+        ?string $actorId,
+        string $actorRole,
+    ): void {
+        if ($confirmation['bank_reference'] !== $bankReference
+            || $confirmation['transfer'] !== $transferEvidence
+            || $confirmation['actor_type'] !== $actorType
+            || $confirmation['actor_id'] !== $actorId
+            || $confirmation['actor_role'] !== $actorRole
+        ) {
+            throw new InvalidArgumentException('Payout confirmation replay does not match the authorized confirmation attempt; refusing the change.');
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $terms
+     */
+    private function assertFrozenTerms(RewardPayoutRequest $request, array $terms): void
+    {
+        $current = RewardPayoutInstructionMapper::fromRequest($request)->toSnapshot();
+
+        foreach ([
+            'id', 'awardId', 'programId', 'currency', 'amountMinor',
+            'feeMinor', 'feePayer', 'operationKey',
+        ] as $key) {
+            if (($current[$key] ?? null) !== ($terms[$key] ?? null)) {
+                throw new InvalidArgumentException(
+                    'Payout ledger terms drifted from the frozen confirmation snapshot; refusing recovery.'
+                );
+            }
+        }
     }
 }

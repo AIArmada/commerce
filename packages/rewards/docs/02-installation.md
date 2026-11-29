@@ -32,8 +32,9 @@ php artisan migrate
 
 The owning reward migrations predate this conversion and are edited in
 place. They add owner columns/keys to funding sources and payees, the payout
-cancellation/reconciliation phases, budget/stock/point bucket rows, and the
-benefit/coupon fulfillment terms. This package ships no data backfill.
+attempt sequence, cancellation/reconciliation phases, budget/stock/point
+bucket rows, and the benefit/coupon fulfillment terms. This package ships no
+data backfill.
 
 An installation that already ran an earlier migration set must verify these
 columns, indexes, and uniqueness rules exist before enabling owner-scoped
@@ -58,17 +59,22 @@ There are no class aliases. A payload serialized with an old class name
 cannot be unserialized after the switch. Drain the affected work under the
 old code before deploying:
 
-1. Stop dispatching reward entitlement and source-recheck jobs and pause the
-   queue workers that consume them.
+1. Stop dispatching new reward entitlement and source-recheck jobs, but keep
+   the existing old-code queue workers running. Do not stop, drain, or
+   restart those workers onto the new code yet.
 2. Let every delayed (scheduled) and reserved (in-flight) payload run to
-   completion under the old code. Do not delete delayed rows.
+   completion under the old code while those workers stay active. Do not
+   delete delayed rows.
 3. Inspect retrying payloads in `failed_jobs`. Retry them under the old code
    until each either succeeds or has a terminal failure you have recorded.
 4. For terminal failures, export the payload and its
    `businessKey`/`uniqueId` before deploying. After the switch, re-dispatch
    the equivalent new-class job for that business key. Both actions are
    replay-safe, so a re-dispatch does not duplicate awards or rechecks.
-5. Only after steps 2–4 are complete, deploy and resume the workers.
+5. Only after the old workers have consumed the entire backlog in steps 2–4,
+   stop them, deploy the new code, start the new workers, and re-dispatch the
+   exported terminal failures.
 
-Do not purge `failed_jobs` indiscriminately and do not deploy while old-class
-payloads remain delayed, reserved, or retrying.
+Do not purge `failed_jobs` indiscriminately, do not stop the old workers
+before the backlog is empty, and do not deploy while old-class payloads
+remain delayed, reserved, or retrying.

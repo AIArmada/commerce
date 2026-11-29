@@ -20,6 +20,7 @@ final readonly class RewardPayoutQuery implements RewardPayoutQueryApi
             ->orWhere(function ($query) use ($awardId): void {
                 $query->where('award_id', $awardId)->whereNull('binding_key');
             })
+            ->orderByRaw('CASE WHEN binding_key IS NULL THEN 1 ELSE 0 END')
             ->orderByDesc('created_at')
             ->orderByDesc('id');
 

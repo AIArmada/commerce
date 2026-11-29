@@ -24,12 +24,14 @@ return new class extends Migration
             $table->unsignedBigInteger('fee_minor');
             $table->string('fee_payer', 16);
             $table->string('processor', 64);
+            $table->unsignedInteger('attempt')->default(1);
             $table->string('operation_key', 191)->unique();
             $table->string('first_reference', 64)->unique();
             $table->string('external_payout_id', 191)->nullable()->index();
             $table->string('external_reference_id', 191)->nullable();
             $table->string('external_provider', 64)->nullable();
             $table->string('status', 16)->index();
+            $table->index(['award_id', 'attempt'], 'reward_payout_requests_award_attempt_idx');
             $table->string('provider_reference', 191)->nullable();
             $table->string('failure_code', 64)->nullable();
             $table->{$jsonType}('payee_snapshot');

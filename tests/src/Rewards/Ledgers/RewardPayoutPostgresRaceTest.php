@@ -10,8 +10,10 @@ use AIArmada\Rewards\Enums\RewardPayeeStatus;
 use AIArmada\Rewards\Enums\RewardPayoutRequestStatus;
 use AIArmada\Rewards\Enums\RewardProgramMode;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
+use AIArmada\Rewards\Features\Finance\Actions\CancelRewardPayoutAction;
 use AIArmada\Rewards\Features\Finance\Actions\RecordRewardFundingAction;
 use AIArmada\Rewards\Features\Finance\Actions\RecordRewardFundingSourceAction;
+use AIArmada\Rewards\Features\Finance\Actions\RequestRewardPayoutAction;
 use AIArmada\Rewards\Features\Finance\Models\RewardBudgetMovement;
 use AIArmada\Rewards\Features\Finance\Models\RewardPayee;
 use AIArmada\Rewards\Features\Finance\Models\RewardPayoutRequest;
@@ -54,8 +56,15 @@ function payoutRaceReadyDir(string $case): string
     return $dir;
 }
 
-function runPayoutRacePair(string $database, string $payload, string $case): array
-{
+/**
+ * @param  array{0: string, 1: string}  $modes
+ */
+function runPayoutRacePair(
+    string $database,
+    string $payload,
+    string $case,
+    array $modes = ['payout-cancel', 'payout-confirm'],
+): array {
     $readyDir = payoutRaceReadyDir($case);
     file_put_contents($readyDir . '/payload.json', $payload);
 
@@ -70,8 +79,8 @@ function runPayoutRacePair(string $database, string $payload, string $case): arr
         '--slot=' . $slot,
     ], timeout: 120);
 
-    $first = $make(0, 'payout-cancel');
-    $second = $make(1, 'payout-confirm');
+    $first = $make(0, $modes[0]);
+    $second = $make(1, $modes[1]);
     $first->start();
     $second->start();
     $first->wait();
@@ -195,6 +204,81 @@ it('serializes concurrent cancel and confirm into exactly one terminal payout ou
             ->where('award_id', $award->getKey())
             ->where('kind', RewardBudgetMovementKind::Spend->value)
             ->count())->toBe($final->status === RewardPayoutRequestStatus::Confirmed ? 1 : 0);
+    } finally {
+        RewardLedgerWorkerDb::tearDown($database, $previous);
+    }
+});
+
+it('serializes concurrent replacement payout requests onto one monotonic attempt', function (): void {
+    [$database, $previous] = RewardLedgerWorkerDb::setUp('payoutattemptrace');
+
+    try {
+        $staff = (string) Str::uuid();
+        $recipient = (string) Str::uuid();
+
+        $program = RewardProgram::factory()->create([
+            'mode' => RewardProgramMode::Cash,
+            'status' => RewardProgramStatus::Active,
+        ]);
+
+        $award = RewardAward::factory()->create([
+            'program_id' => $program->getKey(),
+            'recipient_type' => 'user',
+            'recipient_id' => $recipient,
+            'component' => RewardComponent::Cash,
+            'status' => RewardAwardStatus::Approved,
+            'amount_snapshot' => ['type' => 'cash', 'minor_units' => 100, 'currency' => 'MYR'],
+            'approved_at' => CarbonImmutable::parse('2026-06-16T00:00:00Z'),
+        ]);
+
+        $payee = RewardPayee::factory()->create([
+            'recipient_type' => 'user',
+            'recipient_id' => $recipient,
+            'method' => 'manual',
+            'status' => RewardPayeeStatus::Verified,
+            'verified_by' => $staff,
+            'verified_at' => CarbonImmutable::parse('2026-06-16T00:00:00Z'),
+        ]);
+
+        RecordRewardFundingSourceAction::run('race-attempt-source', 'MYR', 1000, 'user', $staff, 'staff');
+        RecordRewardFundingAction::run((string) $program->getKey(), 'MYR', 1000, 'race-attempt-source', 'user', $staff, 'staff');
+
+        $first = RequestRewardPayoutAction::run(
+            (string) $award->getKey(),
+            $payee,
+            'manual',
+            'program',
+            'user',
+            $staff,
+            'staff',
+        );
+
+        CancelRewardPayoutAction::run($first, 'user', $staff, 'staff', 'race-replacement');
+
+        $payload = json_encode([
+            'award_id' => (string) $award->getKey(),
+            'payee_id' => (string) $payee->getKey(),
+            'staff_id' => $staff,
+        ], JSON_THROW_ON_ERROR);
+
+        [$one, $two] = runPayoutRacePair($database, $payload, 'attempt-race', ['payout-request', 'payout-request']);
+
+        Assert::assertTrue($one['ok'] && $two['ok'], 'Both replacement payout workers failed: ' . json_encode([$one, $two], JSON_THROW_ON_ERROR));
+
+        $rows = RewardPayoutRequest::query()
+            ->where('award_id', $award->getKey())
+            ->orderBy('attempt')
+            ->get();
+
+        expect($rows)->toHaveCount(2)
+            ->and($rows->pluck('attempt')->all())->toBe([1, 2])
+            ->and($one['request_id'])->toBe($two['request_id'])
+            ->and($rows->first()->status)->toBe(RewardPayoutRequestStatus::Cancelled)
+            ->and($rows->last()->status)->toBe(RewardPayoutRequestStatus::Requested)
+            ->and($rows->last()->operation_key)->toBe('reward-payout:' . $award->getKey() . ':R2')
+            ->and(RewardBudgetMovement::query()
+                ->where('movement_key', 'reserve:' . $award->getKey() . ':attempt:2')
+                ->count())->toBe(1);
     } finally {
         RewardLedgerWorkerDb::tearDown($database, $previous);
     }

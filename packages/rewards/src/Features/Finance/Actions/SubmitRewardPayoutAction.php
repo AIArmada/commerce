@@ -119,7 +119,7 @@ final readonly class SubmitRewardPayoutAction
                     $evidence['submission_attempt'] = $attempt;
                     $evidence['submission_previous_status'] = $row->status->value;
                     $evidence['submission_token'] = (string) Str::uuid();
-                    $evidence['submission_lease_expires_at'] = RewardPayoutLease::expiresAt($decided)->toIso8601String();
+                    $evidence['submission_lease_expires_at'] = RewardPayoutLease::expiresAt(CarbonImmutable::now('UTC'))->toIso8601String();
 
                     $row->forceFill([
                         'status' => RewardPayoutRequestStatus::Submitting,

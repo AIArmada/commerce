@@ -82,9 +82,12 @@ rail) never reaches another tenant's programs.
 ```
 
 `operation_lease_seconds` is the durable lease a payout action records
-before calling a provider. Reconciliation can demote a `submitting` or
-`confirming` request only after this lease expires; the stable operation
-identity makes a resumed provider call safe.
+before calling a provider. Reconciliation may query a `submitting` or
+`confirming` request only after this real-time lease expires; a caller's
+decision timestamp never shortens it. Lease expiry only permits the provider
+query: it never proves the original send was absent. A non-definitive
+provider answer restores the durable operation state and keeps the
+reservation and operation identity intact.
 
 To disable payout execution explicitly, configure `methods` as an
 empty array and bind `RewardPayoutExecutor` to

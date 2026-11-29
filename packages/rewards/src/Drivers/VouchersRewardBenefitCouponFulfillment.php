@@ -7,6 +7,7 @@ namespace AIArmada\Rewards\Drivers;
 use AIArmada\Rewards\Contracts\RewardBenefitCouponFulfillment;
 use AIArmada\Rewards\Data\RewardCouponGrant;
 use AIArmada\Rewards\Data\RewardCouponTerms;
+use AIArmada\Rewards\Exceptions\RewardCouponRevocationRejected;
 use AIArmada\Rewards\Support\RewardLedgerEntries;
 use BackedEnum;
 use Carbon\CarbonImmutable;
@@ -14,6 +15,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\QueryException;
 use InvalidArgumentException;
+use Throwable;
 
 /**
  * Optional aiarmada/vouchers coupon fulfillment adapter for benefit grants.
@@ -121,6 +123,8 @@ final class VouchersRewardBenefitCouponFulfillment implements RewardBenefitCoupo
             throw new InvalidArgumentException('Issued coupon is missing; refusing consumption.');
         }
 
+        $this->assertVoucherIdentity($voucher, $grant);
+
         $usageId = $useEvidence['voucher_usage_id'] ?? null;
 
         if (is_string($usageId) && $usageId !== '') {
@@ -162,6 +166,33 @@ final class VouchersRewardBenefitCouponFulfillment implements RewardBenefitCoupo
         }
     }
 
+    public function assertRevocable(RewardCouponGrant $grant): void
+    {
+        $this->assertOutsideTransaction('Coupon revocation');
+
+        $voucherClass = 'AIArmada\\Vouchers\\Models\\Voucher';
+        $usageClass = 'AIArmada\\Vouchers\\Models\\VoucherUsage';
+
+        if (! class_exists($voucherClass) || ! class_exists($usageClass)) {
+            throw new InvalidArgumentException('The vouchers package models are unavailable.');
+        }
+
+        /** @var Model|null $voucher */
+        $voucher = $voucherClass::query()
+            ->where('code', (string) $grant->externalReference)
+            ->first();
+
+        if (! $voucher instanceof Model) {
+            throw RewardCouponRevocationRejected::because('the issued coupon is missing.');
+        }
+
+        $this->assertVoucherIdentity($voucher, $grant);
+
+        if ($usageClass::query()->where('voucher_id', $voucher->getKey())->exists()) {
+            throw RewardCouponRevocationRejected::because('the coupon was already used.');
+        }
+    }
+
     public function revoke(RewardCouponGrant $grant): void
     {
         $this->assertOutsideTransaction('Coupon revocation');
@@ -172,7 +203,15 @@ final class VouchersRewardBenefitCouponFulfillment implements RewardBenefitCoupo
             throw new InvalidArgumentException('The vouchers package public API is unavailable.');
         }
 
-        app($revokeActionClass)->handle((string) $grant->externalReference);
+        try {
+            app($revokeActionClass)->handle((string) $grant->externalReference);
+        } catch (Throwable $exception) {
+            if ($this->isVoucherRejection($exception)) {
+                throw RewardCouponRevocationRejected::because($exception->getMessage(), $exception);
+            }
+
+            throw $exception;
+        }
     }
 
     public static function codeFor(RewardCouponGrant $grant): string
@@ -241,6 +280,33 @@ final class VouchersRewardBenefitCouponFulfillment implements RewardBenefitCoupo
         ) {
             throw new InvalidArgumentException('Coupon code collides with a voucher for different frozen terms; refusing the replay.');
         }
+    }
+
+    private function assertVoucherIdentity(Model $voucher, RewardCouponGrant $grant): void
+    {
+        $metadata = $voucher->getAttribute('metadata');
+
+        if (! is_array($metadata)
+            || (string) ($metadata['grant_key'] ?? '') !== (string) $grant->grantKey
+            || (string) data_get($metadata, 'assignee.type') !== (string) $grant->recipientType
+            || (string) data_get($metadata, 'assignee.id') !== (string) $grant->recipientId
+        ) {
+            throw new InvalidArgumentException('Issued coupon does not belong to this benefit grant.');
+        }
+    }
+
+    private function isVoucherRejection(Throwable $exception): bool
+    {
+        foreach ([
+            'AIArmada\\Vouchers\\Exceptions\\InvalidVoucherException',
+            'AIArmada\\Vouchers\\Exceptions\\VoucherNotFoundException',
+        ] as $class) {
+            if (class_exists($class) && $exception instanceof $class) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function assertOutsideTransaction(string $operation): void

@@ -190,7 +190,7 @@ final readonly class CancelRewardPayoutAction
                 'previous_status' => $row->status->value,
                 'started_at' => $decided->toIso8601String(),
                 'token' => (string) Str::uuid(),
-                'lease_expires_at' => RewardPayoutLease::expiresAt($decided)->toIso8601String(),
+                'lease_expires_at' => RewardPayoutLease::expiresAt(CarbonImmutable::now('UTC'))->toIso8601String(),
             ];
 
             $row->forceFill([

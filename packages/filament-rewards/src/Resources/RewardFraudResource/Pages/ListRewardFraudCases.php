@@ -18,4 +18,9 @@ class ListRewardFraudCases extends ListRecords
     {
         return 'record';
     }
+
+    protected function rewardLookupIncludesFraud(): bool
+    {
+        return true;
+    }
 }

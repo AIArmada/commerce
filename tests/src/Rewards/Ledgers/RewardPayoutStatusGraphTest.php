@@ -18,6 +18,8 @@ it('keeps the provider cancellation and reconciliation phases in the payout stat
         ->and(RewardPayoutRequestStatus::Submitting->canTransitionTo(RewardPayoutRequestStatus::Reconciling))->toBeTrue()
         ->and(RewardPayoutRequestStatus::Reconciling->canTransitionTo(RewardPayoutRequestStatus::Confirmed))->toBeTrue()
         ->and(RewardPayoutRequestStatus::Reconciling->canTransitionTo(RewardPayoutRequestStatus::Submitted))->toBeTrue()
+        ->and(RewardPayoutRequestStatus::Reconciling->canTransitionTo(RewardPayoutRequestStatus::Submitting))->toBeTrue()
+        ->and(RewardPayoutRequestStatus::Reconciling->canTransitionTo(RewardPayoutRequestStatus::Confirming))->toBeTrue()
         ->and(RewardPayoutRequestStatus::Cancelled->canTransitionTo(RewardPayoutRequestStatus::Approved))->toBeFalse()
         ->and(RewardPayoutRequestStatus::Confirmed->canTransitionTo(RewardPayoutRequestStatus::Unknown))->toBeFalse();
 });

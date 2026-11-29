@@ -23,6 +23,9 @@ final class InspectingPayoutExecutor implements RewardPayoutExecutor
     /** @var list<string> */
     public array $settled = [];
 
+    /** @var list<RewardPayoutInstruction> */
+    public array $settledInstructions = [];
+
     /** @var list<RewardPayoutExecution> */
     private array $executions;
 
@@ -67,5 +70,6 @@ final class InspectingPayoutExecutor implements RewardPayoutExecutor
     public function settle(RewardPayoutInstruction $request, string $externalStatus, array $context = []): void
     {
         $this->settled[] = $request->id . ':' . $externalStatus;
+        $this->settledInstructions[] = $request;
     }
 }

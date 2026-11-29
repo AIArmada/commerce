@@ -28,6 +28,7 @@ class RewardPayoutRequestFactory extends Factory
             'currency' => 'MYR',
             'amount_minor' => 1000,
             'fee_minor' => 0,
+            'attempt' => 1,
             'fee_payer' => 'program',
             'processor' => 'manual',
             'operation_key' => "reward-payout:{$awardId}",

@@ -193,7 +193,8 @@ final readonly class RequestRewardPayoutAction
                 return $this->requeue($existing, $fee, $feePayer, $reserveTotal, $decided, $actorType, $actorId, $actorRole);
             }
 
-            $attempt = (int) RewardPayoutRequest::query()->where('award_id', $locked->id)->count() + 1;
+            $latestAttempt = RewardPayoutRequest::query()->where('award_id', $locked->id)->max('attempt');
+            $attempt = is_numeric($latestAttempt) ? ((int) $latestAttempt) + 1 : 1;
             $operationKey = $attempt <= 1
                 ? "reward-payout:{$awardId}"
                 : "reward-payout:{$awardId}:R{$attempt}";
@@ -253,6 +254,7 @@ final readonly class RequestRewardPayoutAction
                 'fee_minor' => $fee,
                 'fee_payer' => $feePayer,
                 'processor' => $processor,
+                'attempt' => $attempt,
                 'operation_key' => $operationKey,
                 'first_reference' => $firstReference,
                 'status' => RewardPayoutRequestStatus::Requested,
@@ -351,7 +353,7 @@ final readonly class RequestRewardPayoutAction
         ?string $actorId,
         string $actorRole,
     ): RewardPayoutRequest {
-        $attempt = ((int) ($existing->evidence['attempt'] ?? 1)) + 1;
+        $attempt = max((int) $existing->attempt, RewardBudgetLedger::attemptOf($existing->evidence)) + 1;
         $programId = (string) $existing->program_id;
         $currency = (string) $existing->currency;
 
@@ -403,6 +405,7 @@ final readonly class RequestRewardPayoutAction
 
         $existing->forceFill([
             'status' => RewardPayoutRequestStatus::Requested,
+            'attempt' => $attempt,
             'external_payout_id' => null,
             'failure_code' => null,
             'evidence' => $evidence,

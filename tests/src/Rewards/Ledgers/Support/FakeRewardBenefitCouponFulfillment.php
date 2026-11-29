@@ -7,6 +7,7 @@ namespace AIArmada\Rewards\Tests\Ledgers\Support;
 use AIArmada\Rewards\Contracts\RewardBenefitCouponFulfillment;
 use AIArmada\Rewards\Data\RewardCouponGrant;
 use AIArmada\Rewards\Data\RewardCouponTerms;
+use AIArmada\Rewards\Exceptions\RewardCouponRevocationRejected;
 use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitGrant;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
@@ -54,16 +55,29 @@ final class FakeRewardBenefitCouponFulfillment implements RewardBenefitCouponFul
         }
     }
 
+    public function assertRevocable(RewardCouponGrant $grant): void
+    {
+        $code = $this->issued[(string) $grant->grantKey] ?? null;
+
+        if ($code === null) {
+            throw RewardCouponRevocationRejected::because('no coupon was issued for this grant.');
+        }
+
+        if (($this->used[$code] ?? false) === true) {
+            throw RewardCouponRevocationRejected::because('coupon already used; open a recovery instead of revoking.');
+        }
+    }
+
     public function revoke(RewardCouponGrant $grant): void
     {
         $code = $this->issued[(string) $grant->grantKey] ?? null;
 
         if ($code === null) {
-            throw new InvalidArgumentException('No coupon was issued for this grant.');
+            throw RewardCouponRevocationRejected::because('no coupon was issued for this grant.');
         }
 
         if (($this->used[$code] ?? false) === true) {
-            throw new InvalidArgumentException('Coupon already used; open a recovery instead of revoking.');
+            throw RewardCouponRevocationRejected::because('coupon already used; open a recovery instead of revoking.');
         }
 
         $this->revoked[$code] = true;

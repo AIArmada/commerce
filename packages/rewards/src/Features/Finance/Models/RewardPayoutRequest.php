@@ -40,6 +40,7 @@ use LogicException;
  * @property string $currency
  * @property int $amount_minor
  * @property int $fee_minor
+ * @property int $attempt
  * @property string $fee_payer
  * @property string $processor
  * @property string $operation_key
@@ -82,6 +83,7 @@ class RewardPayoutRequest extends Model
         'fee_minor',
         'fee_payer',
         'processor',
+        'attempt',
         'operation_key',
         'first_reference',
         'external_payout_id',
@@ -110,6 +112,7 @@ class RewardPayoutRequest extends Model
         return [
             'amount_minor' => 'integer',
             'fee_minor' => 'integer',
+            'attempt' => 'integer',
             'status' => RewardPayoutRequestStatus::class,
             'payee_snapshot' => 'array',
             'evidence' => 'array',
@@ -148,6 +151,10 @@ class RewardPayoutRequest extends Model
                 if ($request->getOriginal($field) !== null && $request->isDirty($field)) {
                     throw new LogicException("Reward payout request [{$field}] is an immutable transition timestamp.");
                 }
+            }
+
+            if ($request->isDirty('attempt') && (int) $request->attempt <= (int) $request->getOriginal('attempt')) {
+                throw new LogicException('Reward payout request attempt must increase monotonically.');
             }
 
             if ($request->isDirty('status')) {

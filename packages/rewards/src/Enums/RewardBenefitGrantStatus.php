@@ -23,7 +23,7 @@ enum RewardBenefitGrantStatus: string
             self::Reserved => [self::Issuing, self::Issued, self::Revoked, self::Expired],
             self::Issuing => [self::Issued],
             self::Issued => [self::Consumed, self::Revoking, self::Revoked, self::Expired],
-            self::Revoking => [self::Revoked],
+            self::Revoking => [self::Issued, self::Revoked],
             self::Consumed, self::Revoked, self::Expired => [],
         };
     }

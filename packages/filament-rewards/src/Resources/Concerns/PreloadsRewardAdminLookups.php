@@ -21,6 +21,11 @@ trait PreloadsRewardAdminLookups
         return 'none';
     }
 
+    protected function rewardLookupIncludesFraud(): bool
+    {
+        return false;
+    }
+
     public function getTableRecords(): Collection | Paginator | CursorPaginator
     {
         $records = parent::getTableRecords();
@@ -32,6 +37,10 @@ trait PreloadsRewardAdminLookups
             'award' => $cache->preloadRecipientsViaAward($records),
             default => null,
         };
+
+        if ($this->rewardLookupIncludesFraud()) {
+            $cache->preloadFraudStatuses($records);
+        }
 
         return $records;
     }

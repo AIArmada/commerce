@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 use AIArmada\Rewards\Features\Finance\Actions\CancelRewardPayoutAction;
 use AIArmada\Rewards\Features\Finance\Actions\ConfirmRewardPayoutAction;
+use AIArmada\Rewards\Features\Finance\Actions\RequestRewardPayoutAction;
 use AIArmada\Rewards\Tests\Ledgers\Support\RewardLedgerWorkerDb;
 use AIArmada\Rewards\Tests\Support\RewardRaceWorkerBoot;
 use Illuminate\Support\Facades\DB;
@@ -32,7 +33,7 @@ if (preg_match('/^share_rewards_test_rewards_ledger_[a-z0-9_]{1,30}$/', $databas
     $fail('Refusing a database outside the isolated rewards-ledger namespace.');
 }
 
-if (! in_array($mode, ['payout-cancel', 'payout-confirm'], true) || $readyDir === '' || ! in_array($slot, [0, 1], true)) {
+if (! in_array($mode, ['payout-cancel', 'payout-confirm', 'payout-request'], true) || $readyDir === '' || ! in_array($slot, [0, 1], true)) {
     $fail('Missing race job arguments.');
 }
 
@@ -79,11 +80,21 @@ if (! is_file($readyDir . '/ready-0') || ! is_file($readyDir . '/ready-1')) {
 usleep(50000 * $slot);
 
 try {
-    $requestId = (string) $payload['request_id'];
-    $actorId = (string) $payload['actor_id'];
+    $requestId = (string) ($payload['request_id'] ?? '');
+    $actorId = (string) ($payload['actor_id'] ?? '');
 
     if ($mode === 'payout-cancel') {
         $result = CancelRewardPayoutAction::run($requestId, 'user', $actorId, 'staff', 'race-cancel');
+    } elseif ($mode === 'payout-request') {
+        $result = RequestRewardPayoutAction::run(
+            (string) $payload['award_id'],
+            (string) $payload['payee_id'],
+            'manual',
+            'program',
+            'user',
+            (string) $payload['staff_id'],
+            'staff',
+        );
     } else {
         $result = ConfirmRewardPayoutAction::run(
             $requestId,
@@ -97,6 +108,7 @@ try {
     echo json_encode([
         'ok' => true,
         'status' => $result->status->value,
+        'request_id' => (string) $result->getKey(),
     ], JSON_THROW_ON_ERROR) . "\n";
 } catch (Throwable $exception) {
     echo json_encode([

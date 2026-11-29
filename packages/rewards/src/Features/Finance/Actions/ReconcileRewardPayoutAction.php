@@ -28,10 +28,11 @@ use Lorisleiva\Actions\Concerns\AsAction;
  *
  * The action first commits a durable Reconciling claim, then queries the
  * provider outside every transaction. A Submitting or Confirming row may be
- * claimed only after its durable operation lease expires: the original send
- * or confirmation is then proven stale before the provider is queried. The
- * claim blocks cancel/confirm/reversal while the provider result is recorded;
- * a later outcome reuses the same operation identity, never a new one.
+ * claimed only after its durable REAL-TIME operation lease expires; the
+ * lease permits the query, never a finding that the send was absent. The
+ * claim blocks cancel/confirm/reversal while the provider result is recorded.
+ * A non-definitive provider string restores the claimed operation state, so
+ * a later outcome reuses the same operation identity and reservation.
  */
 final readonly class ReconcileRewardPayoutAction
 {
@@ -54,8 +55,9 @@ final readonly class ReconcileRewardPayoutAction
         }
 
         $requestId = $request instanceof RewardPayoutRequest ? (string) $request->getKey() : $request;
+        $now = CarbonImmutable::now('UTC');
         $decided = $decidedAt === null
-            ? CarbonImmutable::now('UTC')
+            ? $now
             : CarbonImmutable::parse($decidedAt)->setTimezone('UTC');
 
         $pre = RewardPayoutRequest::query()->whereKey($requestId)->first();
@@ -80,12 +82,12 @@ final readonly class ReconcileRewardPayoutAction
         }
 
         if ($pre->status === RewardPayoutRequestStatus::Submitting
-            && RewardPayoutLease::isActive($pre->evidence, 'submission_lease_expires_at', $decided)) {
+            && RewardPayoutLease::isActive($pre->evidence, 'submission_lease_expires_at', $now)) {
             throw new InvalidArgumentException('Payout send is still inside its operation lease; retry reconciliation after the lease expires.');
         }
 
         if ($pre->status === RewardPayoutRequestStatus::Confirming
-            && RewardPayoutLease::isActive($pre->evidence, 'confirmation_lease_expires_at', $decided)) {
+            && RewardPayoutLease::isActive($pre->evidence, 'confirmation.lease_expires_at', $now)) {
             throw new InvalidArgumentException('Payout confirmation is still inside its operation lease; retry reconciliation after the lease expires.');
         }
 
@@ -140,13 +142,15 @@ final readonly class ReconcileRewardPayoutAction
                 throw new InvalidArgumentException('Only unknown, submitted, or in-flight payouts can be reconciled.');
             }
 
+            $now = CarbonImmutable::now('UTC');
+
             if ($row->status === RewardPayoutRequestStatus::Submitting
-                && RewardPayoutLease::isActive($row->evidence, 'submission_lease_expires_at', $decided)) {
+                && RewardPayoutLease::isActive($row->evidence, 'submission_lease_expires_at', $now)) {
                 throw new InvalidArgumentException('Payout send is still inside its operation lease; retry reconciliation after the lease expires.');
             }
 
             if ($row->status === RewardPayoutRequestStatus::Confirming
-                && RewardPayoutLease::isActive($row->evidence, 'confirmation_lease_expires_at', $decided)) {
+                && RewardPayoutLease::isActive($row->evidence, 'confirmation.lease_expires_at', $now)) {
                 throw new InvalidArgumentException('Payout confirmation is still inside its operation lease; retry reconciliation after the lease expires.');
             }
 
@@ -155,7 +159,7 @@ final readonly class ReconcileRewardPayoutAction
                 'previous_status' => $row->status->value,
                 'started_at' => $decided->toIso8601String(),
                 'token' => (string) Str::uuid(),
-                'lease_expires_at' => RewardPayoutLease::expiresAt($decided)->toIso8601String(),
+                'lease_expires_at' => RewardPayoutLease::expiresAt($now)->toIso8601String(),
             ];
 
             $row->forceFill([
@@ -307,14 +311,38 @@ final readonly class ReconcileRewardPayoutAction
             $evidence['reconciliation']['finished_at'] = $decided->toIso8601String();
 
             $row->forceFill([
-                'status' => in_array($status, ['submitted', 'pending', 'processing', 'in_progress'], true)
-                    ? RewardPayoutRequestStatus::Submitted
-                    : RewardPayoutRequestStatus::Unknown,
+                'status' => $this->unresolvedStatus($row, $status),
                 'evidence' => $evidence,
             ])->save();
 
             return $row->refresh();
         });
+    }
+
+    /**
+     * A lease only permits asking the provider; it never proves the original
+     * send is absent. Non-definitive provider strings therefore restore the
+     * durable operation state instead of demoting every unknown string.
+     */
+    private function unresolvedStatus(RewardPayoutRequest $row, string $status): RewardPayoutRequestStatus
+    {
+        if (in_array($status, ['submitted', 'pending', 'processing', 'in_progress'], true)) {
+            return RewardPayoutRequestStatus::Submitted;
+        }
+
+        if ($status === 'unknown') {
+            return RewardPayoutRequestStatus::Unknown;
+        }
+
+        $previous = data_get($row->evidence, 'reconciliation.previous_status');
+        $restored = is_string($previous) ? RewardPayoutRequestStatus::tryFrom($previous) : null;
+
+        return in_array($restored, [
+            RewardPayoutRequestStatus::Submitting,
+            RewardPayoutRequestStatus::Confirming,
+            RewardPayoutRequestStatus::Submitted,
+            RewardPayoutRequestStatus::Unknown,
+        ], true) ? $restored : $row->status;
     }
 
     /**

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentRewards\Support;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Rewards\Contracts\RewardSourceFactReader;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -21,6 +22,8 @@ use LogicException;
  */
 final class RewardAdminLookupCache
 {
+    private const int FRAUD_BATCH_SIZE = 100;
+
     /** @var array<string, string> */
     private array $recipients = [];
 
@@ -77,6 +80,42 @@ final class RewardAdminLookupCache
         }
 
         $this->preloadRecipientPairs($pairs);
+    }
+
+    /**
+     * Batch-load fraud statuses for the visible table page, one bounded
+     * source-reader call per batch rather than one read per distinct key.
+     */
+    public function preloadFraudStatuses(
+        iterable $records,
+        string $keyAttribute = 'source_business_key',
+    ): void {
+        $keys = [];
+
+        foreach ($records as $record) {
+            if (! $record instanceof Model) {
+                continue;
+            }
+
+            $key = $record->getAttribute($keyAttribute);
+
+            if (is_string($key) && $key !== '') {
+                $keys[$key] = true;
+            }
+        }
+
+        if ($keys === []) {
+            return;
+        }
+
+        foreach (array_chunk(array_keys($keys), self::FRAUD_BATCH_SIZE) as $chunk) {
+            $facts = app(RewardSourceFactReader::class)->readMany($chunk);
+
+            foreach ($chunk as $key) {
+                $fact = $facts[$key] ?? null;
+                $this->fraudStatuses[$this->ownerKey() . '|' . $key] = $fact?->fraudStatus->value;
+            }
+        }
     }
 
     /**

@@ -27,6 +27,11 @@ final class NullRewardBenefitCouponFulfillment implements RewardBenefitCouponFul
         throw new InvalidArgumentException('Coupon consumption requires a bound RewardBenefitCouponFulfillment; non-coupon benefits are unaffected.');
     }
 
+    public function assertRevocable(RewardCouponGrant $grant): void
+    {
+        throw new InvalidArgumentException('Coupon revocation requires a bound RewardBenefitCouponFulfillment; non-coupon benefits are unaffected.');
+    }
+
     public function revoke(RewardCouponGrant $grant): void
     {
         throw new InvalidArgumentException('Coupon revocation requires a bound RewardBenefitCouponFulfillment; non-coupon benefits are unaffected.');

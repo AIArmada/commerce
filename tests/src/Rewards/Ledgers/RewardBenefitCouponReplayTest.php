@@ -8,14 +8,15 @@ use AIArmada\Rewards\Data\RewardCouponGrant;
 use AIArmada\Rewards\Data\RewardCouponTerms;
 use AIArmada\Rewards\Drivers\VouchersRewardBenefitCouponFulfillment;
 use AIArmada\Rewards\Enums\RewardBenefitGrantStatus;
+use AIArmada\Rewards\Exceptions\RewardCouponRevocationRejected;
 use AIArmada\Rewards\Features\Benefits\Actions\FulfillRewardBenefitAction;
+use AIArmada\Rewards\Features\Benefits\Actions\RevokeRewardBenefitGrantAction;
 use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitGrant;
 use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitItem;
 use AIArmada\Rewards\Features\Benefits\Queries\RewardCouponMapper;
 use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
 use AIArmada\Vouchers\Actions\CreateVoucher;
 use AIArmada\Vouchers\Actions\RecordVoucherUsage;
-use AIArmada\Vouchers\Exceptions\InvalidVoucherException;
 use AIArmada\Vouchers\Models\Voucher;
 use AIArmada\Vouchers\Models\VoucherUsage;
 use AIArmada\Vouchers\Models\VoucherWallet;
@@ -121,7 +122,7 @@ it('revokes an unused voucher atomically and refuses after a canonical usage', f
         recipientId: (string) $user->getKey(),
         quantity: 1,
         externalReference: $code,
-    )))->toThrow(InvalidVoucherException::class, 'already used');
+    )))->toThrow(RewardCouponRevocationRejected::class, 'already used');
 
     expect(Voucher::query()->where('code', $code)->sole()->isExpired())->toBeFalse()
         ->and(VoucherUsage::query()->where('voucher_id', Voucher::query()->where('code', $code)->value('id'))->count())->toBe(1);
@@ -196,5 +197,45 @@ final class CapturingCouponFulfillment implements RewardBenefitCouponFulfillment
 
     public function assertCanonicalUsage(RewardCouponGrant $grant, array $useEvidence): void {}
 
+    public function assertRevocable(RewardCouponGrant $grant): void {}
+
     public function revoke(RewardCouponGrant $grant): void {}
 }
+
+it('releases a rejected coupon revocation claim instead of stranding revoking', function (): void {
+    [, $item, $grant, $user] = couponReplayHarness('replay-revoke-rejected');
+
+    $driver = new VouchersRewardBenefitCouponFulfillment;
+    app()->instance(RewardBenefitCouponFulfillment::class, $driver);
+
+    $code = $driver->issue(
+        RewardCouponMapper::grant($grant),
+        RewardCouponMapper::terms($item),
+        CarbonImmutable::parse('2026-06-20T00:00:00Z'),
+    );
+
+    RecordVoucherUsage::run($code, Money::MYR(1000), redeemedBy: $user, metadata: ['reference' => 'rejected-revoke-use']);
+
+    $grant->forceFill([
+        'status' => RewardBenefitGrantStatus::Issued,
+        'external_ref' => $code,
+        'issued_at' => CarbonImmutable::parse('2026-06-20T01:00:00Z'),
+    ])->save();
+
+    $staff = (string) Str::uuid();
+
+    expect(fn () => RevokeRewardBenefitGrantAction::run($grant->refresh(), 'user', $staff, 'staff', 'operator-revoke'))
+        ->toThrow(RewardCouponRevocationRejected::class, 'already used');
+
+    expect($grant->refresh()->status)->toBe(RewardBenefitGrantStatus::Issued);
+
+    $grant->forceFill(['status' => RewardBenefitGrantStatus::Revoking])->save();
+
+    expect(fn () => RevokeRewardBenefitGrantAction::run($grant->refresh(), 'user', $staff, 'staff', 'operator-retry'))
+        ->toThrow(RewardCouponRevocationRejected::class, 'already used');
+
+    $restored = $grant->refresh();
+
+    expect($restored->status)->toBe(RewardBenefitGrantStatus::Issued)
+        ->and($restored->evidence['revocation_rejection']['reason'] ?? null)->toContain('already used');
+});

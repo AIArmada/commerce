@@ -86,6 +86,17 @@ test('composite reward source fact reader dispatches by key prefix', function ()
             {
                 return $this->fact;
             }
+
+            public function readMany(array $sourceBusinessKeys): array
+            {
+                $facts = [];
+
+                foreach ($sourceBusinessKeys as $sourceBusinessKey) {
+                    $facts[$sourceBusinessKey] = $this->fact;
+                }
+
+                return $facts;
+            }
         },
     ]);
 

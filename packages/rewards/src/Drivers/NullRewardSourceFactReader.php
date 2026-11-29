@@ -19,4 +19,15 @@ final class NullRewardSourceFactReader implements RewardSourceFactReader
     {
         return null;
     }
+
+    public function readMany(array $sourceBusinessKeys): array
+    {
+        $facts = [];
+
+        foreach ($sourceBusinessKeys as $sourceBusinessKey) {
+            $facts[(string) $sourceBusinessKey] = null;
+        }
+
+        return $facts;
+    }
 }

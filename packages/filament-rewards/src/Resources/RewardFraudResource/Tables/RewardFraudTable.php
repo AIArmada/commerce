@@ -79,9 +79,11 @@ class RewardFraudTable
 
     private static function fraudStatusFor(RewardAward $record): string
     {
+        $key = (string) $record->source_business_key;
+
         return app(RewardAdminLookupCache::class)->fraudStatus(
-            (string) $record->source_business_key,
-            static fn (): ?string => app(RewardSourceFactReader::class)->read((string) $record->source_business_key)?->fraudStatus->value,
+            $key,
+            static fn (): ?string => app(RewardSourceFactReader::class)->readMany([$key])[$key]?->fraudStatus->value,
         ) ?? 'unknown';
     }
 }
