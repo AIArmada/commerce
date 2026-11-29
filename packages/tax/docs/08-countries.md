@@ -78,3 +78,11 @@ EU national rate bands were compared with the [European Commission table](https:
 Malaysia's 6% rental/leasing rate from January 1, 2026 is already representable by the reduced class ([PwC Malaysia 2026/2027](https://www.pwc.com/my/en/publications/mtb/service-tax.html)). Canada's provincial standard rates match the [CRA table](https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html). Current national rates do not constitute a complete historical rate series.
 
 Existing installed presets are intentionally not overwritten by an installation rerun. Review existing merchant-owned rates separately when laws change. Never treat the absence of an applicable rate, an uninstalled country, or an unverified registration as legal evidence of zero tax.
+
+### Additional existing-country checks
+
+- Vietnam has a permanent 5% band for eligible supplies, distinct from the temporary 8% relief for selected ordinarily 10%-rated supplies ([PwC Vietnam](https://taxsummaries.pwc.com/Vietnam/Individual/Other-taxes), [Resolution 204/2025/QH15](https://english.luatvietnam.vn/tai-chinh/resolution-204-2025-qh15-vat-reduction-403956-d1.html)).
+- Thailand's 7% rate remains scheduled through September 30, 2027 under Royal Decree No. 807 ([Forvis Mazars](https://www.forvismazars.com/th/en/insights/doing-business-in-thailand/tax/thailand-maintains-7-vat-rate-for-another-year)).
+- Indonesia's 11% effective ordinary VAT rate and 12% rate for applicable luxury goods are distinct from separate luxury sales tax ([PwC Indonesia](https://taxsummaries.pwc.com/indonesia/corporate/other-taxes)).
+- Singapore's 9% GST ([Ministry of Finance](https://www.mof.gov.sg/policies/taxes/goods-and-services-tax/)) and UK VAT rates of 20% and 5% ([HM Treasury](https://www.gov.uk/government/publications/budget-2026-overview-of-tax-legislation-and-rates-ootlar/annex-a-rates-and-allowances)) remain current.
+- Royal Malaysian Customs confirms the rental/leasing rate of 6% effective January 1, 2026 ([MySST](https://mysst.customs.gov.my/Background/)).

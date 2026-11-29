@@ -94,7 +94,7 @@ return [
         'tax_id_label' => 'Tax Code',
         'prices_include_tax' => true,
         'shipping_taxable' => true,
-        'rates' => ['standard' => 1000, 'reduced' => 1000, 'zero' => 0, 'exempt' => 0],
+        'rates' => ['standard' => 1000, 'reduced' => 1000, 'reduced-5' => 500, 'zero' => 0, 'exempt' => 0],
         'temporary_rates' => [
             'reduced' => [
                 'rate' => 800,

@@ -122,6 +122,7 @@ it('includes reviewed national reduced rate bands', function (string $country, s
     expect($reduced['rate'] ?? null)->toBe($rate);
 })->with([
     ['FI', 'reduced-13-5', 1350],
+    ['VN', 'reduced-5', 500],
     ['EE', 'reduced-13', 1300],
     ['IE', 'reduced-9', 900],
     ['CH', 'reduced', 260],
