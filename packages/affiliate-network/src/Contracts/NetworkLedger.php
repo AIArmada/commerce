@@ -25,17 +25,27 @@ interface NetworkLedger
      */
     public function voidPosting(string $linkId, string $externalReference, string $reason, string $eventType = 'purchase'): ?NetworkPostedConversion;
 
+    public function adjustPosting(
+        string $sourceRef,
+        string $externalReference,
+        string $adjustmentReference,
+        int $deltaRevenueMinor,
+        int $deltaCommissionMinor,
+        string $reason,
+        string $eventType = 'purchase',
+    ): ?NetworkPostedConversion;
+
     /**
      * Ledger legs for one link, for counter reconciliation.
      *
-     * @return array<int, array{commission_currency: string|null, value_minor: int, commission_minor: int}>
+     * @return array<int, array{commission_currency: string|null, value_minor: int, commission_minor: int, conversion_type: string|null, event_type: string}>
      */
     public function rowsForLink(string $linkId): array;
 
     /**
      * Active merchant postings sharing one external reference, all origins.
      *
-     * @return array<int, array{origin: string|null, source_ref: string|null, commission_currency: string|null, commission_minor: int}>
+     * @return array<int, array{origin: string|null, source_ref: string|null, commission_currency: string|null, commission_minor: int, event_type: string}>
      */
     public function postingsForExternalReference(string $externalReference): array;
 }
