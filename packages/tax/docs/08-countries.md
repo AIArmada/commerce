@@ -99,3 +99,15 @@ Existing installed presets are intentionally not overwritten by an installation 
 The registry exposes `bundledReview('AT')`, including source URLs, coverage level and the date of the baseline rate review. `tax:install-country --list` displays the bundled coverage and review date. This is metadata about the package's shipped baseline only, never a certification of a custom system or already installed merchant rates. The US is explicitly zones-only. Other coverage labels distinguish national starter presets, national presets with EU filtering, and regional starter presets. The review is not exhaustive for product eligibility, historical rates, territories, registration or reporting. When adding a country, add its source entry in `resources/country-reviews.php` and update the review date when its baseline is checked.
 
 Austria's 4.9% basic-food class is limited to the goods specified by law, effective July 1, 2026 local time; its previous rate is 10% ([Austrian government](https://www.usp.gv.at/aktuelles/newsliste/neuer_ustsatz.html)). Greece's national 4% band applies only to the special cases in Annex III; regional 17%, 9%, 4% and 3% rates require eligibility-specific zones ([Ministry of Finance](https://minfin.gov.gr/en/tax-policy/tax-guide/value-added-tax-vat/)). No Greek island rate is installed as a general national rate.
+
+## Review installed rates
+
+```bash
+php artisan tax:install-country SE --review
+php artisan tax:install-country SE --review --global
+php artisan tax:install-country SE --review --owner-type=merchant --owner-id=<persisted-id>
+```
+
+The read-only review compares the selected country system's preset with installed rates in the strict owner scope. It compares rate amounts, effective windows (including inactive and historical records), shipping/compound flags and priority for each zone and tax class. It reports missing zones or classes, differing schedules and additional merchant classes. Zones with no bundled rates (for example, US sales tax zones) are explicitly marked as having no baseline, not zero tax.
+
+In Filament, view an installed country tax zone and choose **Review preset rates**. The action requires zone-view and tax-rate-view permissions. Review the reported differences and use the existing authorized rate and class edit/create actions to schedule changes. This report is not a jurisdiction or product-eligibility audit, and matching rates do not establish liability or compliance. No rates are overwritten by a review. Custom zone codes do not match the preset.

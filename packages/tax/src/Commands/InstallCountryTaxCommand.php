@@ -6,6 +6,7 @@ namespace AIArmada\Tax\Commands;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Tax\Actions\InstallCountryTaxAction;
+use AIArmada\Tax\Queries\ReviewCountryTaxRates;
 use AIArmada\Tax\Services\TaxCountryRegistry;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -13,12 +14,18 @@ use InvalidArgumentException;
 
 final class InstallCountryTaxCommand extends Command
 {
-    protected $signature = 'tax:install-country {country? : ISO2 country code} {--default : Mark the new primary zone as default} {--list : List available country tax systems} {--global : Explicitly install in global scope} {--owner-type= : Owner morph alias or model class} {--owner-id= : Persisted owner ID}';
+    protected $signature = 'tax:install-country {country? : ISO2 country code} {--default : Mark the new primary zone as default} {--list : List available country tax systems} {--review : Compare installed rates without changing records} {--global : Explicitly install in global scope} {--owner-type= : Owner morph alias or model class} {--owner-id= : Persisted owner ID}';
 
     protected $description = 'Install a non-destructive country tax starter preset';
 
-    public function handle(TaxCountryRegistry $registry, InstallCountryTaxAction $installer): int
+    public function handle(TaxCountryRegistry $registry, InstallCountryTaxAction $installer, ReviewCountryTaxRates $reviewer): int
     {
+        if ($this->option('review') && ($this->option('list') || $this->option('default'))) {
+            $this->error('--review cannot be combined with --list or --default.');
+
+            return self::FAILURE;
+        }
+
         if ($this->option('list')) {
             $rows = [];
 
@@ -43,7 +50,9 @@ final class InstallCountryTaxCommand extends Command
         }
 
         try {
-            $install = fn () => $installer->execute($country, (bool) $this->option('default'));
+            $install = fn () => $this->option('review')
+                ? $reviewer->execute($country)
+                : $installer->execute($country, (bool) $this->option('default'));
             $global = (bool) $this->option('global');
             $ownerType = $this->option('owner-type');
             $ownerId = $this->option('owner-id');
@@ -72,6 +81,13 @@ final class InstallCountryTaxCommand extends Command
             $this->error($exception->getMessage());
 
             return self::FAILURE;
+        }
+
+        if (is_array($result)) {
+            $this->table(['Zone', 'Class', 'Installed', 'Preset', 'Status'], $result);
+            $this->info('Read-only comparison. Differences require merchant review; no rates were changed.');
+
+            return self::SUCCESS;
         }
 
         $this->table(['Records', 'Created', 'Skipped'], [
