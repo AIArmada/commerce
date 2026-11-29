@@ -534,10 +534,7 @@ enum ConditionApplication: string
 }
 ```
 
-`PER_ITEM`, `PER_UNIT`, and `PER_GROUP` are targeting metadata. The pipeline
-applies cart-scope conditions once to the running cart amount; make a real
-per-item discount with `Cart::addItemCondition()`. `FREE_SHIPPING` waives the
-shipping charge calculated in the same cart calculation.
+For `ITEMS` scope, `PER_ITEM` applies once per matching line, `PER_UNIT` once per unit, `PER_GROUP` once per matching group, and `AGGREGATE` once across matching lines. `FREE_SHIPPING` waives the shipping bucket; shipping-phase cart discounts are confined to that bucket. `Cart::getRawShippingTotal()` returns the net shipping amount in minor units.
 
 ### ConditionFilterOperator
 

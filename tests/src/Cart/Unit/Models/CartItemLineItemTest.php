@@ -158,11 +158,11 @@ describe('CartItem LineItemInterface implementation', function (): void {
             ->and($subtotal->getAmount())->toBe(15000); // 5000 * 3
     });
 
-    it('returns line item subtotal with discount applied', function (): void {
+    it('returns line item subtotal with the specified discount application', function (string $application, int $expected): void {
         $discount = new CartCondition(
             name: 'item-discount',
             type: 'discount',
-            target: 'items@item_discount/per-item',
+            target: 'items@item_discount/' . $application,
             value: '-1000',
         );
 
@@ -176,9 +176,11 @@ describe('CartItem LineItemInterface implementation', function (): void {
 
         $subtotal = $item->getLineItemSubtotal();
 
-        // 5000 - 1000 = 4000 per unit, * 2 = 8000
-        expect($subtotal->getAmount())->toEqual(8000);
-    });
+        expect($subtotal->getAmount())->toEqual($expected);
+    })->with([
+        'per line' => ['per-item', 9000],
+        'per unit' => ['per-unit', 8000],
+    ]);
 
     it('returns line item category from attributes', function (): void {
         $item = new CartItem(

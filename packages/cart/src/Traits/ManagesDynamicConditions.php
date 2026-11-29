@@ -6,7 +6,11 @@ namespace AIArmada\Cart\Traits;
 
 use AIArmada\Cart\Collections\CartConditionCollection;
 use AIArmada\Cart\Conditions\CartCondition;
+use AIArmada\Cart\Conditions\ConditionFilter;
+use AIArmada\Cart\Conditions\ConditionSelector;
 use AIArmada\Cart\Conditions\ConditionTarget;
+use AIArmada\Cart\Conditions\Enums\ConditionApplication;
+use AIArmada\Cart\Conditions\Enums\ConditionFilterOperator;
 use AIArmada\Cart\Conditions\Enums\ConditionScope;
 use AIArmada\Cart\Contracts\RulesFactoryInterface;
 use AIArmada\Cart\Exceptions\InvalidCartConditionException;
@@ -207,7 +211,11 @@ trait ManagesDynamicConditions
             $targetDefinition = $condition->getTargetDefinition();
 
             if ($targetDefinition->scope === ConditionScope::ITEMS) {
-                $this->evaluateItemScopedDynamicCondition($condition);
+                if (in_array($targetDefinition->application, [ConditionApplication::AGGREGATE, ConditionApplication::PER_GROUP], true)) {
+                    $this->evaluateGroupedDynamicCondition($condition);
+                } else {
+                    $this->evaluateItemScopedDynamicCondition($condition);
+                }
 
                 continue;
             }
@@ -733,8 +741,58 @@ trait ManagesDynamicConditions
     /**
      * Handle dynamic conditions targeting item-level scopes.
      */
+    private function evaluateGroupedDynamicCondition(CartCondition $condition): void
+    {
+        $target = $condition->getTargetDefinition();
+        $eligibleIds = [];
+
+        foreach ($this->getItemsFromStorage() as $item) {
+            try {
+                if ($condition->shouldApply($this, $item)) {
+                    $eligibleIds[] = $item->id;
+                }
+            } catch (Throwable $exception) {
+                $this->handleDynamicConditionFailure('evaluate', $condition, $exception, [
+                    'scope' => ConditionScope::ITEMS->value,
+                    'item_id' => $item->id,
+                ]);
+            }
+
+            if ($this->matchesDynamicCondition($condition, $item->conditions->getCondition($condition->getName()))) {
+                $this->removeItemCondition($item->id, $condition->getName());
+            }
+        }
+
+        $applied = $this->getConditionsFromStorage()->getCondition($condition->getName());
+
+        if ($eligibleIds === []) {
+            if ($this->matchesDynamicCondition($condition, $applied)) {
+                $this->removeCondition($condition->getName());
+            }
+
+            return;
+        }
+
+        sort($eligibleIds, SORT_STRING);
+        $selector = new ConditionSelector($target->selector?->filters() ?? [], $target->selector?->grouping);
+        $selector->addFilter(new ConditionFilter('id', ConditionFilterOperator::IN, $eligibleIds));
+        $restrictedTarget = new ConditionTarget($target->scope, $target->phase, $target->application, $selector, $target->meta);
+        $static = $condition->withoutRules()->with(['target_definition' => $restrictedTarget]);
+
+        if ($applied === null || ($this->matchesDynamicCondition($condition, $applied) && $applied->toArray() !== $static->toArray())) {
+            $this->addCondition($static);
+        }
+    }
+
+    /**
+     * Handle dynamic conditions applied directly to individual lines.
+     */
     private function evaluateItemScopedDynamicCondition(CartCondition $condition): void
     {
+        if ($this->matchesDynamicCondition($condition, $this->getConditionsFromStorage()->getCondition($condition->getName()))) {
+            $this->removeCondition($condition->getName());
+        }
+
         // Use getItemsFromStorage() to avoid infinite recursion since getItems()
         // triggers evaluateDynamicConditionsIfDirty() which calls this method
         foreach ($this->getItemsFromStorage() as $item) {

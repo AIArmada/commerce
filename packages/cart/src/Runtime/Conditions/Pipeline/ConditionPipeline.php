@@ -10,6 +10,7 @@ use AIArmada\Cart\Conditions\Enums\ConditionScope;
 use AIArmada\Cart\Runtime\Conditions\Pipeline\Resolvers\CartScopeResolver;
 use AIArmada\Cart\Runtime\Conditions\Pipeline\Resolvers\ConditionScopeResolverInterface;
 use AIArmada\Cart\Runtime\Conditions\Pipeline\Resolvers\DefaultScopeResolver;
+use AIArmada\Cart\Runtime\Conditions\Pipeline\Resolvers\ItemsScopeResolver;
 
 final class ConditionPipeline
 {
@@ -26,6 +27,7 @@ final class ConditionPipeline
     public function __construct()
     {
         $this->registerScopeResolver(ConditionScope::CART, new CartScopeResolver);
+        $this->registerScopeResolver(ConditionScope::ITEMS, new ItemsScopeResolver);
     }
 
     public function registerPhaseProcessor(ConditionPhase $phase, callable $processor): static
@@ -44,6 +46,7 @@ final class ConditionPipeline
 
     public function process(ConditionPipelineContext $context): ConditionPipelineResult
     {
+        $context->resetState();
         $conditionsByPhase = $context->conditions()->groupByPhase();
         $amount = $context->initialAmount();
         $initialAmount = $amount;
@@ -70,7 +73,14 @@ final class ConditionPipeline
             $amount = $finalAmount;
         }
 
-        return new ConditionPipelineResult($initialAmount, $amount, $phaseResults);
+        return new ConditionPipelineResult(
+            $initialAmount,
+            $amount,
+            $phaseResults,
+            $context->state()->itemTotals(),
+            $context->state()->shippingTotal(),
+            $context->state()->adjustments(),
+        );
     }
 
     /**
