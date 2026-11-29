@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Checkout\Drivers;
 
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Runtime\CheckoutShippingProvider;
 use AIArmada\Shipping\Data\AddressData;
 use AIArmada\Shipping\Data\PackageData;
 use AIArmada\Shipping\Data\RateQuoteData;
@@ -12,7 +13,7 @@ use AIArmada\Shipping\Features\Rates\Api\CalculateRates;
 use AIArmada\Shipping\ShippingManager;
 use AIArmada\Shipping\Support\ComponentLines;
 
-final class ShippingAdapter
+final class ShippingAdapter implements CheckoutShippingProvider
 {
     private bool $hasJnt = false;
 

@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Drivers;
 
-use AIArmada\Checkout\Contracts\InventoryCompensationInterface;
+use AIArmada\Checkout\Contracts\CheckoutInventory;
 use AIArmada\Inventory\Contracts\CheckoutReservationServiceInterface;
 use AIArmada\Inventory\Data\ReservationLine;
 use AIArmada\Inventory\Data\ReservationOutcome;
 
-final class InventoryAdapter implements InventoryCompensationInterface
+final class InventoryAdapter implements CheckoutInventory
 {
     /** @param list<ReservationLine> $lines */
     public function reserve(string $reference, array $lines, int $ttl = 900): ReservationOutcome

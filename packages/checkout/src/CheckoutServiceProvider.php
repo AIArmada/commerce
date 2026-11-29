@@ -7,36 +7,56 @@ namespace AIArmada\Checkout;
 use AIArmada\Cashier\GatewayManager;
 use AIArmada\CashierChip\Billing\Cashier;
 use AIArmada\Checkout\Actions\CheckoutFinalizer;
+use AIArmada\Checkout\Contracts\CheckoutInventory;
+use AIArmada\Checkout\Contracts\InventoryCompensationInterface;
+use AIArmada\Checkout\Drivers\InventoryAdapter;
+use AIArmada\Checkout\Drivers\Payment\CashierChipProcessor;
+use AIArmada\Checkout\Drivers\Payment\CashierProcessor;
+use AIArmada\Checkout\Drivers\Payment\ChipProcessor;
+use AIArmada\Checkout\Drivers\PromotionsAdapter;
+use AIArmada\Checkout\Drivers\ShippingAdapter;
+use AIArmada\Checkout\Drivers\TaxAdapter;
+use AIArmada\Checkout\Drivers\VouchersAdapter;
 use AIArmada\Checkout\EntryPoints\Listeners\RedeemVouchersOnCheckoutCompleted;
 use AIArmada\Checkout\Events\CheckoutCompleted;
 use AIArmada\Checkout\Exceptions\MissingPaymentGatewayException;
 use AIArmada\Checkout\Runtime\CheckoutServiceInterface;
+use AIArmada\Checkout\Runtime\CheckoutShippingProvider;
 use AIArmada\Checkout\Runtime\CheckoutStepRegistryInterface;
+use AIArmada\Checkout\Runtime\CheckoutTaxProvider;
+use AIArmada\Checkout\Runtime\MutableStepRegistryInterface;
 use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
+use AIArmada\Checkout\Runtime\ScopedCapacityCheckoutProviderInterface;
 use AIArmada\Checkout\Runtime\StepContributor;
 use AIArmada\Checkout\Services\CheckoutService;
 use AIArmada\Checkout\Services\CheckoutStepRegistry;
 use AIArmada\Checkout\Services\PaymentAttemptManager;
 use AIArmada\Checkout\Services\PaymentGatewayResolver;
 use AIArmada\Checkout\Services\StepExecutor;
+use AIArmada\Checkout\Steps\ApplyDiscountsStep;
 use AIArmada\Checkout\Steps\CalculatePricingStep;
 use AIArmada\Checkout\Steps\CalculateShippingStep;
+use AIArmada\Checkout\Steps\CalculateTaxStep;
+use AIArmada\Checkout\Steps\CommitScopedCapacityStep;
 use AIArmada\Checkout\Steps\CreateOrderStep;
 use AIArmada\Checkout\Steps\DispatchDocumentGenerationStep;
 use AIArmada\Checkout\Steps\PersistCustomerStep;
 use AIArmada\Checkout\Steps\ProcessPaymentStep;
+use AIArmada\Checkout\Steps\ReserveInventoryStep;
+use AIArmada\Checkout\Steps\ReserveScopedCapacityStep;
 use AIArmada\Checkout\Steps\ResolveCustomerStep;
 use AIArmada\Checkout\Steps\ValidateCartStep;
 use AIArmada\Checkout\Support\CheckoutDiscountCommitmentBuffer;
 use AIArmada\Checkout\Support\CheckoutProcessGuard;
 use AIArmada\Checkout\Support\CheckoutStepOrderPolicy;
 use AIArmada\Checkout\Support\ChipIntegrationRegistrar;
-use AIArmada\Checkout\Support\RegisterBuiltInPaymentProcessors;
-use AIArmada\Checkout\Support\RegisterCheckoutOptionalSteps;
 use AIArmada\Checkout\Support\RegisterTaggedPaymentProcessors;
 use AIArmada\Chip\Facades\Chip;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Traits\ValidatesConfiguration;
+use AIArmada\Inventory\InventoryServiceProvider;
+use AIArmada\Promotions\PromotionsServiceProvider;
+use AIArmada\Tax\TaxServiceProvider;
 use AIArmada\Vouchers\VoucherServiceProvider;
 use Illuminate\Contracts\Events\Dispatcher;
 use Laravel\Octane\Events\RequestReceived;
@@ -72,6 +92,8 @@ final class CheckoutServiceProvider extends PackageServiceProvider
     {
         $this->configureSpatieWebhookClient();
         $this->registerSpatieWebhookClient();
+        $this->app->bind(CheckoutShippingProvider::class, ShippingAdapter::class);
+        $this->app->bind(CheckoutTaxProvider::class, TaxAdapter::class);
         $this->registerStepRegistry();
         $this->registerPaymentGatewayResolver();
         $this->registerCheckoutService();
@@ -161,7 +183,7 @@ final class CheckoutServiceProvider extends PackageServiceProvider
         $this->app->singleton(function (): PaymentGatewayResolver {
             $resolver = new PaymentGatewayResolver;
 
-            app(RegisterBuiltInPaymentProcessors::class)->register($resolver);
+            $this->registerBuiltInPaymentProcessors($resolver);
 
             return $resolver;
         });
@@ -223,7 +245,7 @@ final class CheckoutServiceProvider extends PackageServiceProvider
     {
         $registry = $this->app->make(CheckoutStepRegistry::class);
 
-        app(RegisterCheckoutOptionalSteps::class)->register($registry);
+        $this->registerOptionalSteps($registry);
 
         $this->registerChipIntegration();
         $this->registerVoucherIntegration();
@@ -411,5 +433,102 @@ final class CheckoutServiceProvider extends PackageServiceProvider
         }
 
         $registry->freeze();
+    }
+
+    private function registerBuiltInPaymentProcessors(PaymentGatewayResolver $resolver): void
+    {
+        $gateways = (array) config('checkout.payment.gateways', []);
+
+        if (class_exists(GatewayManager::class) && ($gateways['cashier']['enabled'] ?? true)) {
+            $resolver->register('cashier', app(CashierProcessor::class));
+        }
+
+        if (class_exists(Cashier::class) && ($gateways['cashier-chip']['enabled'] ?? true)) {
+            $resolver->register('cashier-chip', app(CashierChipProcessor::class));
+        }
+
+        if (class_exists(Chip::class) && ($gateways['chip']['enabled'] ?? true)) {
+            $resolver->register('chip', app(ChipProcessor::class));
+        }
+    }
+
+    private function registerOptionalSteps(MutableStepRegistryInterface $registry): void
+    {
+        $this->registerInventoryStep($registry);
+        $this->registerScopedCapacitySteps($registry);
+        $this->registerTaxStep($registry);
+        $this->registerDiscountStep($registry);
+    }
+
+    private function registerInventoryStep(MutableStepRegistryInterface $registry): void
+    {
+        if ($this->hasInventoryPackage() && config('checkout.integrations.inventory.enabled', true)) {
+            $this->app->singleton(CheckoutInventory::class, InventoryAdapter::class);
+            $this->app->alias(CheckoutInventory::class, InventoryCompensationInterface::class);
+            $registry->register('reserve_inventory', new ReserveInventoryStep(
+                inventoryAdapter: app(CheckoutInventory::class),
+                stepRegistry: $registry,
+            ));
+        } else {
+            $registry->disable('reserve_inventory');
+        }
+    }
+
+    private function registerScopedCapacitySteps(MutableStepRegistryInterface $registry): void
+    {
+        if (! $this->hasInventoryPackage() || ! app()->bound(ScopedCapacityCheckoutProviderInterface::class)) {
+            $registry->disable('reserve_scoped_capacity');
+            $registry->disable('commit_scoped_capacity');
+
+            return;
+        }
+
+        $registry->registerLazy('reserve_scoped_capacity', fn () => app(ReserveScopedCapacityStep::class));
+        $registry->registerLazy('commit_scoped_capacity', fn () => app(CommitScopedCapacityStep::class));
+    }
+
+    private function registerTaxStep(MutableStepRegistryInterface $registry): void
+    {
+        if ($this->hasTaxPackage() && config('checkout.integrations.tax.enabled', true)) {
+            $registry->register('calculate_tax', new CalculateTaxStep(
+                taxAdapter: app(CheckoutTaxProvider::class),
+            ));
+        } else {
+            $registry->disable('calculate_tax');
+        }
+    }
+
+    private function registerDiscountStep(MutableStepRegistryInterface $registry): void
+    {
+        if ($this->hasDiscountPackages() && $this->isDiscountsEnabled()) {
+            $registry->register('apply_discounts', new ApplyDiscountsStep(
+                promotionsAdapter: app(PromotionsAdapter::class),
+                vouchersAdapter: app(VouchersAdapter::class),
+            ));
+        } else {
+            $registry->disable('apply_discounts');
+        }
+    }
+
+    private function hasInventoryPackage(): bool
+    {
+        return class_exists(InventoryServiceProvider::class);
+    }
+
+    private function hasTaxPackage(): bool
+    {
+        return class_exists(TaxServiceProvider::class);
+    }
+
+    private function hasDiscountPackages(): bool
+    {
+        return class_exists(PromotionsServiceProvider::class)
+            || class_exists(VoucherServiceProvider::class);
+    }
+
+    private function isDiscountsEnabled(): bool
+    {
+        return config('checkout.integrations.promotions.enabled', true)
+            || config('checkout.integrations.vouchers.enabled', true);
     }
 }

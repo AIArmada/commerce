@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace AIArmada\Checkout\Drivers;
 
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Runtime\CheckoutTaxProvider;
 use AIArmada\Tax\Contracts\TaxCalculatorInterface;
 use AIArmada\Tax\Data\TaxResultData;
 
-final class TaxAdapter
+final class TaxAdapter implements CheckoutTaxProvider
 {
     /**
      * Calculate tax for the checkout session.

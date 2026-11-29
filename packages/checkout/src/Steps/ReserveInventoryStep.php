@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Steps;
 
+use AIArmada\Checkout\Contracts\CheckoutInventory;
 use AIArmada\Checkout\Data\StepResult;
-use AIArmada\Checkout\Drivers\InventoryAdapter;
 use AIArmada\Checkout\Exceptions\InventoryException;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Persistence\CheckoutSessionStore;
@@ -20,7 +20,7 @@ use Throwable;
 final class ReserveInventoryStep extends AbstractCheckoutStep
 {
     public function __construct(
-        private readonly ?InventoryAdapter $inventoryAdapter = null,
+        private readonly ?CheckoutInventory $inventoryAdapter = null,
         private readonly ?CheckoutStepRegistryInterface $stepRegistry = null,
     ) {}
 
