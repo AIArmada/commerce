@@ -13,6 +13,7 @@ use AIArmada\Pricing\Support\CustomerPriceResolver;
 use AIArmada\Pricing\Support\PromotionalPriceResolver;
 use AIArmada\Pricing\Support\SegmentPriceResolver;
 use AIArmada\Pricing\Support\TierResolver;
+use AIArmada\Products\Models\Product;
 use AIArmada\Promotions\Contracts\PromotionServiceInterface;
 use AIArmada\Promotions\Enums\PromotionType;
 use AIArmada\Promotions\Models\Promotion;
@@ -400,6 +401,16 @@ it('reports bounded per-line query counts for a twenty-line batch', function ():
         'from "promotions"',
     );
 
+    $customerQueries = $countQueries(
+        fn () => $this->calculator->calculateMany($lines, ['customer_id' => 'query-count-customer']),
+        'customer_price_lists',
+    );
+
+    $segmentQueries = $countQueries(
+        fn () => $this->calculator->calculateMany($lines, ['segment_ids' => ['query-count-segment']]),
+        'segment_id',
+    );
+
     app()->instance(PromotionServiceInterface::class, new PromotionService(new TargetingEngine));
 
     Promotion::create([
@@ -423,5 +434,36 @@ it('reports bounded per-line query counts for a twenty-line batch', function ():
     expect($priceRowQueries)->toBe(1)
         ->and($tierQueries)->toBe(20)
         ->and($promotionQueries)->toBe(0)
+        ->and($customerQueries)->toBe(20)
+        ->and($segmentQueries)->toBe(21)
         ->and($promotionQueriesWithService)->toBe(20);
+});
+
+it('keeps owner-scoped batch results identical to single-line results', function (): void {
+    config()->set('pricing.features.owner.enabled', true);
+    config()->set('pricing.features.owner.include_global', false);
+
+    $list = PriceList::create([
+        'name' => 'Owned Parity List',
+        'slug' => 'owned-parity-list-' . uniqid(),
+        'currency' => 'MYR',
+        'is_default' => true,
+        'is_active' => true,
+    ]);
+
+    $product = Product::factory()->create(['price' => 5000]);
+
+    Price::create([
+        'price_list_id' => $list->id,
+        'priceable_type' => $product->getMorphClass(),
+        'priceable_id' => $product->getKey(),
+        'amount' => 4200,
+        'currency' => 'MYR',
+    ]);
+
+    $single = $this->calculator->calculate($product);
+    $batch = $this->calculator->calculateMany([['item' => $product]])[0];
+
+    expect($batch)->toEqual($single)
+        ->and($batch->finalPrice)->toBe(4200);
 });

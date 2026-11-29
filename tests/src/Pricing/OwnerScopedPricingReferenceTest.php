@@ -2,12 +2,20 @@
 
 declare(strict_types=1);
 
+use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\Pricing\Queries\OwnerScopedPricingReference;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 
 abstract class AbstractPricingReferenceModel extends Model
 {
+    protected $table = 'prices';
+}
+
+class DefaultColumnPricingReferenceModel extends Model
+{
+    use HasOwner;
+
     protected $table = 'prices';
 }
 
@@ -51,4 +59,14 @@ it('rejects unresolved morph aliases', function (): void {
         null,
         'Priceable entity',
     ))->toThrow(AuthorizationException::class);
+});
+
+it('falls back to default owner columns when a HasOwner model has no owner scope config', function (): void {
+    expect(fn () => OwnerScopedPricingReference::assertAccessible(
+        DefaultColumnPricingReferenceModel::class,
+        'missing-reference',
+        null,
+        null,
+        'Priceable entity',
+    ))->toThrow(AuthorizationException::class, 'not accessible');
 });
