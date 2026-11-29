@@ -107,10 +107,20 @@ final class PaymentAttemptManager
      */
     public function hasPendingCompensation(CheckoutSession $session): bool
     {
+        return $this->currentCompensationStatus($session) === StepStatus::Processing;
+    }
+
+    public function hasConfirmedCompensation(CheckoutSession $session): bool
+    {
+        return $this->currentCompensationStatus($session) === StepStatus::RolledBack;
+    }
+
+    private function currentCompensationStatus(CheckoutSession $session): ?StepStatus
+    {
         $paymentId = $session->payment_id ?? data_get($session->payment_data ?? [], 'payment_id');
 
         if (! is_string($paymentId) || $paymentId === '') {
-            return false;
+            return null;
         }
 
         foreach (array_reverse($session->getCompensationLog()) as $entry) {
@@ -121,10 +131,12 @@ final class PaymentAttemptManager
                 continue;
             }
 
-            return ($entry['status'] ?? null) === StepStatus::Processing->value;
+            $status = $entry['status'] ?? null;
+
+            return is_string($status) ? StepStatus::tryFrom($status) : null;
         }
 
-        return false;
+        return null;
     }
 
     /**
@@ -218,6 +230,10 @@ final class PaymentAttemptManager
 
         if ($attempts === 0) {
             return PaymentAttemptOutcome::NewGeneration;
+        }
+
+        if ($this->hasConfirmedCompensation($session)) {
+            return PaymentAttemptOutcome::DefinitiveFailure;
         }
 
         $paymentData = $session->payment_data ?? [];

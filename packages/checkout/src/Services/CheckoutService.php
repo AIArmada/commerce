@@ -241,11 +241,13 @@ final class CheckoutService implements CheckoutServiceInterface
                 $isProcessing = $session->status->is(PaymentProcessing::class);
                 $isPaymentFailed = $session->status->is(PaymentFailed::class);
 
-                if (! $session->status->canRetryPayment() && ! $isProcessing && ! $isPaymentFailed) {
+                $hasPendingCompensation = $this->attemptManager()->hasPendingCompensation($session);
+
+                if (! $session->status->canRetryPayment() && ! $isProcessing && ! $isPaymentFailed && ! ($session->status->is(Cancelled::class) && $hasPendingCompensation)) {
                     throw InvalidCheckoutStateException::cannotModify($session->id, $session->status->name());
                 }
 
-                if ($this->attemptManager()->hasPendingCompensation($session)) {
+                if ($hasPendingCompensation) {
                     return null;
                 }
 
@@ -351,7 +353,7 @@ final class CheckoutService implements CheckoutServiceInterface
                 CheckoutSessionStore::recordCompensation($session, 'process_payment', $result);
                 CheckoutSessionStore::setStepState($session, 'process_payment', StepStatus::RolledBack);
 
-                return CheckoutResultFactory::failed($session, 'Payment compensation confirmed. Retry checkout to continue.');
+                return CheckoutResultFactory::failed($session, 'Payment compensation confirmed');
             }
 
             return CheckoutResultFactory::reconciliation($session, 'Payment compensation requires reconciliation');
@@ -483,6 +485,10 @@ final class CheckoutService implements CheckoutServiceInterface
                 }
 
                 if ($callbackType === 'success') {
+                    if ($this->attemptManager()->hasConfirmedCompensation($session)) {
+                        return CheckoutResultFactory::failed($session, 'Payment has already been compensated');
+                    }
+
                     return $this->verifyAndCompletePayment($session, $payload);
                 }
 

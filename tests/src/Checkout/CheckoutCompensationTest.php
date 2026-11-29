@@ -10,6 +10,7 @@ use AIArmada\Checkout\Data\PaymentResult;
 use AIArmada\Checkout\Data\PaymentStatus;
 use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Data\StepStatus;
+use AIArmada\Checkout\Enums\PaymentAttemptOutcome;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\Runtime\CheckoutStepInterface;
@@ -349,7 +350,17 @@ describe('checkout compensation', function (): void {
 
         CheckoutSessionStore::recordCompensation($async, 'process_payment', $confirmed);
 
-        expect($manager->hasPendingCompensation($async))->toBeFalse();
+        expect($manager->hasPendingCompensation($async))->toBeFalse()
+            ->and($manager->hasConfirmedCompensation($async))->toBeTrue();
+
+        $async->forceFill(['payment_attempts' => 1])->save();
+
+        expect($manager->outcomeClassification($async))->toBe(PaymentAttemptOutcome::DefinitiveFailure)
+            ->and(checkoutCompensationService(new CheckoutStepRegistry)->handlePaymentCallback($async, 'success')->success)->toBeFalse();
+
+        $async->forceFill(['payment_id' => 'replacement-payment'])->save();
+
+        expect($manager->hasConfirmedCompensation($async))->toBeFalse();
     });
 });
 
