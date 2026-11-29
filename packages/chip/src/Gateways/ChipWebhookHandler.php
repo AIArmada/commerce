@@ -90,7 +90,7 @@ final class ChipWebhookHandler implements WebhookHandlerInterface
         return $this->eventTypeFromPayload($payload);
     }
 
-    /** @param array<string, mixed> $payload */
+    /** @param  array<string, mixed>  $payload */
     private function eventTypeFromPayload(array $payload): string
     {
         $eventType = $payload['event_type'] ?? null;

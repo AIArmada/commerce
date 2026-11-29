@@ -38,7 +38,6 @@ describe('WebhookController', function (): void {
             (require dirname(__DIR__, 5) . '/packages/commerce-support/database/migrations/1970_01_01_000003_create_webhook_calls_table.php.stub')->up();
             (require dirname(__DIR__, 5) . '/packages/chip/database/migrations/2000_04_01_000003_add_chip_webhook_columns_to_webhook_calls_table.php')->up();
         }
-
     });
 
     afterEach(function (): void {

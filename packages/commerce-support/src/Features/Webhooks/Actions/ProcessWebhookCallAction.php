@@ -163,6 +163,7 @@ final class ProcessWebhookCallAction
 
                 /** @var array<string, mixed> $payload */
                 $payload = $locked->payload ?? [];
+
                 if ($identity === null) {
                     [$ownerType, $ownerId] = $extractOwner !== null
                         ? $extractOwner($payload)
@@ -282,6 +283,10 @@ final class ProcessWebhookCallAction
             'owner_hash' => null,
         ];
 
-        WebhookCall::query()->whereKey($id)->update($attributes);
+        WebhookCall::query()
+            ->whereKey($id)
+            ->whereNull('processed_at')
+            ->whereNotIn('status', ['processing', 'superseded'])
+            ->update($attributes);
     }
 }

@@ -52,14 +52,6 @@ final class ProcessCheckoutWebhook extends CommerceWebhookProcessor
         );
     }
 
-    /**
-     * @param  array<string, mixed>  $payload
-     */
-    protected function extractEventType(array $payload): string
-    {
-        return parent::extractEventType($payload);
-    }
-
     private function gatewayForWebhookCall(): ?string
     {
         foreach (config('checkout.routes.webhooks', []) as $gateway => $webhook) {

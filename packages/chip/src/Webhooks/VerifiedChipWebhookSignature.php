@@ -16,7 +16,7 @@ final readonly class VerifiedChipWebhookSignature implements SignatureValidator
 
     private function __construct(private Request $verifiedRequest)
     {
-        $this->body = $verifiedRequest->getContent();
+        $this->body = (string) $verifiedRequest->getContent();
         $this->signature = $verifiedRequest->headers->get('X-Signature');
     }
 
