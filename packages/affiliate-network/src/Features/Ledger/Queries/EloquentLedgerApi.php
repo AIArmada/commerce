@@ -47,12 +47,14 @@ final class EloquentLedgerApi implements LedgerApi
         if ($linkId !== null && $linkId !== '') {
             $query->where('link_id', $linkId);
         } elseif ($couponCode !== null && $couponCode !== '') {
-            $query->where('coupon_code', mb_strtoupper(mb_trim($couponCode)));
+            $query->whereNull('link_id')->where('coupon_code', mb_strtoupper(mb_trim($couponCode)));
         } else {
             return null;
         }
 
-        return $query->whereNull('parent_leg_id')->first()?->toSnapshot();
+        $matches = $query->whereNull('parent_leg_id')->limit(2)->get();
+
+        return $matches->count() === 1 ? $matches->first()?->toSnapshot() : null;
     }
 
     public function offerConversionMetrics(array $offerIds, CarbonImmutable $since): array
