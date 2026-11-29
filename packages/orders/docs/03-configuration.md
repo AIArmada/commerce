@@ -31,7 +31,7 @@ use that connection. Run the Orders migrations explicitly when the connection
 is not the default:
 
 ```bash
-php artisan migrate --database=orders
+php artisan migrate --database=orders --path=vendor/aiarmada/orders/database/migrations
 ```
 
 The connection name must exist in `config/database.php`. Events, Ticketing, and

@@ -70,8 +70,8 @@ final class PostgresOrderSplitEnvironment
      */
     public static function boot(string $suffix, array $childMigrationPaths): self
     {
-        if (getenv('PR43_POSTGRES_CONCURRENCY') !== 'true') {
-            throw new RuntimeException('Set PR43_POSTGRES_CONCURRENCY=true with PostgreSQL DB_* settings.');
+        if (getenv('ORDERS_POSTGRES_FULFILLMENT_CONCURRENCY') !== 'true') {
+            throw new RuntimeException('Set ORDERS_POSTGRES_FULFILLMENT_CONCURRENCY=true with PostgreSQL DB_* settings.');
         }
 
         $base = self::baseConfig();
@@ -95,7 +95,7 @@ final class PostgresOrderSplitEnvironment
 
     public static function skipUnlessEnabled(): bool
     {
-        return getenv('PR43_POSTGRES_CONCURRENCY') === 'true';
+        return getenv('ORDERS_POSTGRES_FULFILLMENT_CONCURRENCY') === 'true';
     }
 
     /**
