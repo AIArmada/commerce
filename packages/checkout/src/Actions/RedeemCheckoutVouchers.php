@@ -6,6 +6,7 @@ namespace AIArmada\Checkout\Actions;
 
 use AIArmada\Checkout\Data\DiscountCommitment;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\States\Completed;
 use AIArmada\Vouchers\Runtime\VoucherServiceInterface;
 use InvalidArgumentException;
 
@@ -20,6 +21,10 @@ final readonly class RedeemCheckoutVouchers
 {
     public function handle(CheckoutSession $session): void
     {
+        if (! $session->status->is(Completed::class)) {
+            return;
+        }
+
         $commitments = array_filter(
             $this->commitments($session->discount_data ?? []),
             static fn (DiscountCommitment $commitment): bool => $commitment->providerKey === 'vouchers',

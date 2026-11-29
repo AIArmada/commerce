@@ -354,6 +354,14 @@ it('reserves and redeems the committed voucher identity when a tenant shadows a 
     expect(OwnerContext::hasOverride())->toBeFalse()
         ->and(OwnerContext::resolve())->toBeNull();
 
+    (new RedeemCheckoutVouchersJob(sessionId: $session->id, ownerIsGlobal: true))->handle();
+
+    OwnerContext::withOwner($owner, function () use ($global, $owner, $session): void {
+        $ownerKey = OwnerScopeKey::forOwner($owner);
+        expect($global->usages()->count())->toBe(0)
+            ->and(Cache::get("voucher_reservation:{$ownerKey}:{$global->id}:{$session->id}"))->toBeArray();
+    });
+
     $restored = unserialize(serialize($job));
     $restored->handle();
     $restored->handle();
@@ -583,4 +591,35 @@ it('does not resolve the voucher service when checkout has no voucher commitment
     $listener->handle(new CheckoutCompleted($session));
 
     expect($session->discount_data['commitments'])->toHaveCount(1);
+});
+
+it('does not redeem a voucher for an incomplete checkout even when an order exists', function (): void {
+    config()->set('checkout.owner.enabled', false);
+
+    $order = Order::factory()->create(['currency' => 'MYR']);
+    $session = CheckoutSession::forceCreate([
+        'cart_id' => 'incomplete-voucher-checkout',
+        'order_id' => $order->getKey(),
+        'currency' => 'MYR',
+        'discount_data' => [
+            'commitments' => [
+                (new DiscountCommitment(
+                    'vouchers',
+                    'voucher:INCOMPLETE',
+                    100,
+                    'INCOMPLETE',
+                    ['voucher_id' => 'incomplete-voucher'],
+                ))->toArray(),
+            ],
+        ],
+    ]);
+
+    $service = mock(VoucherServiceInterface::class);
+    $service->shouldNotReceive('redeem');
+    $service->shouldNotReceive('release');
+    app()->instance(VoucherServiceInterface::class, $service);
+
+    (new RedeemCheckoutVouchersJob(sessionId: $session->id, ownerIsGlobal: true))->handle();
+
+    expect($session->fresh()->discount_data['commitments'])->toHaveCount(1);
 });
