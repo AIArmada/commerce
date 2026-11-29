@@ -85,9 +85,11 @@ it('requires verified cross border EU business tax registration before reverse c
     ];
 
     expect($calculator->calculateTax(10000, 'standard', $zone->id, $context)->taxAmount)->toBe(1900)
-        ->and($calculator->calculateTax(10000, 'standard', $zone->id, $context + ['customer_tax_id_verified' => true])->taxAmount)->toBe(0)
-        ->and($calculator->calculateTax(10000, 'standard', $zone->id, array_replace($context, ['seller_country' => 'DE', 'customer_tax_id_verified' => true]))->taxAmount)->toBe(1900)
-        ->and($calculator->calculateTax(10000, 'standard', $zone->id, array_replace($context, ['customer_tax_id' => 'invalid', 'customer_tax_id_verified' => true]))->taxAmount)->toBe(1900);
+        ->and($calculator->calculateTax(10000, 'standard', $zone->id, $context + ['customer_tax_id_verified' => true])->taxAmount)->toBe(1900)
+        ->and($calculator->calculateTax(10000, 'standard', $zone->id, $context + ['eu_cross_border_relief_eligible' => true])->taxAmount)->toBe(1900)
+        ->and($calculator->calculateTax(10000, 'standard', $zone->id, $context + ['customer_tax_id_verified' => true, 'eu_cross_border_relief_eligible' => true])->taxAmount)->toBe(0)
+        ->and($calculator->calculateTax(10000, 'standard', $zone->id, array_replace($context, ['seller_country' => 'DE', 'customer_tax_id_verified' => true, 'eu_cross_border_relief_eligible' => true]))->taxAmount)->toBe(1900)
+        ->and($calculator->calculateTax(10000, 'standard', $zone->id, array_replace($context, ['customer_tax_id' => 'invalid', 'customer_tax_id_verified' => true, 'eu_cross_border_relief_eligible' => true]))->taxAmount)->toBe(1900);
 });
 
 it('calculates Quebec GST and QST without rounding the statutory rate', function (): void {
@@ -321,3 +323,23 @@ it('applies Portuguese regional rate bands to the selected place of supply', fun
     ['30', 2200, 1200, 400],
     ['Madeira', 2200, 1200, 400],
 ]);
+
+it('calculates the scheduled combined Peru hospitality rate at each legal boundary', function (): void {
+    app(InstallCountryTaxAction::class)->execute('PE');
+    $zone = TaxZone::query()->where('code', 'PE')->firstOrFail();
+    $calculator = app(TaxCalculator::class);
+
+    foreach ([
+        ['2026-01-01T04:59:59Z', 1000],
+        ['2026-01-01T05:00:00Z', 1050],
+        ['2027-01-01T04:59:59Z', 1050],
+        ['2027-01-01T05:00:00Z', 1500],
+        ['2028-01-01T04:59:59Z', 1500],
+        ['2028-01-01T05:00:00Z', 1800],
+    ] as [$instant, $expected]) {
+        $context = ['prices_include_tax' => false, 'currency' => 'PEN', 'calculated_at' => new DateTimeImmutable($instant)];
+
+        expect($calculator->calculateTax(10000, 'eligible-hospitality', $zone->id, $context)->taxAmount)->toBe($expected)
+            ->and($calculator->calculateTax(10000, 'standard', $zone->id, $context)->taxAmount)->toBe(1800);
+    }
+});

@@ -27,7 +27,7 @@ For pricing and shipping flags, precedence is explicit context, explicit zone ov
 
 Use ISO2 codes and the configured address priority. Address aliases are supported without requiring the addressing package. `calculated_at` accepts a DateTimeInterface; rate windows are inclusive at the start and exclusive at the end. Effective timestamps are stored and compared as UTC instants (the Filament fields display UTC). A shared calculation memo captures one instant when no explicit time is supplied; flushing the memo resets that instant. Countries, states and postcode patterns are canonicalized on write; retain postcodes with leading zeros as strings.
 
-EU reverse-charge filtering requires a matching VAT ID format, verified registration supplied by a trusted application workflow (`customer_tax_id_verified`), B2B eligibility and different EU seller and buyer countries. All of `seller_country`, `is_b2b`, `customer_tax_id_verified` and `designated_area_exempt` must originate from trusted server-side application workflows. Never merge untrusted checkout input into the tax context. Format validation alone does not verify registration or determine legal eligibility.
+EU reverse-charge filtering requires a matching VAT ID format, verified registration supplied by a trusted application workflow (`customer_tax_id_verified`), B2B eligibility, different EU seller and buyer countries, and an explicit trusted per-supply `eu_cross_border_relief_eligible: true` determination. A verified VAT ID alone is not sufficient: for goods, the application must establish the applicable intra-Community supply conditions (including transport and reporting); for services, the place-of-supply and reverse-charge conditions must be established separately. See [European Commission cross-border VAT](https://europa.eu/youreurope/business/finance-and-tax/vat/cross-border-vat/) and [VAT Directive](https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX%3A02006L0112-20250414). All of `seller_country`, `is_b2b`, `customer_tax_id_verified`, `eu_cross_border_relief_eligible` and `designated_area_exempt` must originate from trusted server-side application workflows. Never merge untrusted checkout input into the tax context. Format validation alone does not verify registration or determine legal eligibility.
 
 ## Add a country
 
@@ -129,3 +129,16 @@ In Filament, open the existing rate in **Tax Rates** and select **Schedule prese
 Portugal's mainland rates remain 23%, 13% and 6%. The Azores (`PT-20`) use 16%, 9% and 4%, and Madeira (`PT-30`) uses 22%, 12% and 4%. The existing `standard`, `reduced-13` and `reduced` classes map to the applicable regional bands; the class identifier `reduced-13` describes the mainland intermediate band, not a fixed rate across regions. Use ISO subdivision codes or the supported region names in the supplied tax address, or explicitly select the applicable zone after determining the legal place of supply. A destination address alone does not establish place of supply for every transaction. Sources: [Portugal 2026 budget](https://www.oe.gov.pt/oe2026/financas-a-lupa/artigos/sabia-que-o-iva-e-um-imposto-a-nivel-europeu/) and [tax authority Circular 25045/2024](https://info.portaldasfinancas.gov.pt/pt/informacao_fiscal/legislacao/instrucoes_administrativas/Documents/Oficio_Circulado_25045_2024.pdf). The latter confirms Madeira's 4% reduced rate from October 1, 2024; some generic government guidance still lists 5%. The presets reflect current rates, not complete historical schedules.
 
 Canada accepts a nine-digit business number used for GST/HST account lookup or the full fifteen-character GST/HST account number (nine digits, RT, four digits). This format check does not confirm registration; use [CRA verification](https://www.canada.ca/en/revenue-agency/services/e-services/digital-services-businesses/confirming-a-gst-hst-account-number.html) where required.
+
+### Latin America baseline expansion
+
+| Country | Currency | General rate | Additional bands |
+| --- | --- | ---: | --- |
+| Mexico | MXN | 16% | Zero/exempt |
+| Chile | CLP | 19% | Zero/exempt |
+| Colombia | COP | 19% | 5% eligible supplies |
+| Peru | PEN | 18% combined IGV/IPM | Qualifying hospitality MYPE: 10.5% in 2026, 15% in 2027 |
+| Uruguay | UYU | 22% | 10% minimum rate |
+| Argentina | ARS | 21% | 10.5%, 27% |
+
+See the bundled source catalog for each authority. Mexico's border-zone incentives are not general rates; Colombia's special consumption taxes and Argentina's provincial turnover taxes are not included. Peru's preset represents the combined payable IGV/IPM percentage, not separate statutory components for reporting. Its eligible-hospitality class contains explicit 2025–2027 windows and reverts to 18% in 2028 absent a further extension. It must only be selected after confirming the supplier and transaction eligibility under SUNAT guidance; ordinary hospitality remains at the general rate. Historical rates prior to 2025 are outside this class's supported windows. Tax-ID labels do not assert registration validity.

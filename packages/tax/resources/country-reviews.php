@@ -370,4 +370,50 @@ return [
             'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
         ],
     ],
+    'MX' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://wwwmatnp.sat.gob.mx/articulo/19848/articulo-1',
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'CL' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.sii.cl/preguntas_frecuentes/impuestos_mensuales/001_130_0572.htm',
+        ],
+    ],
+    'CO' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/colombia/corporate/other-taxes',
+        ],
+    ],
+    'PE' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://emprender.sunat.gob.pe/principales-impuestos/impuesto-general-las-ventas-igv/impuesto-general-las-ventas',
+            'https://orientacion.sunat.gob.pe/reduccion-del-igv-para-restaurantes-hoteles-y-alojamiento-turisticos-1',
+            'https://busquedas.elperuano.pe/dispositivo/NL/2357993-3',
+        ],
+    ],
+    'UY' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.gub.uy/direccion-general-impositiva/comunicacion/publicaciones/son-bienes-servicios-gravados-tasa-basica-del-22',
+        ],
+    ],
+    'AR' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://biblioteca.arca.gob.ar/dcp/TOR_C_020631_1997_03_26',
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
 ];

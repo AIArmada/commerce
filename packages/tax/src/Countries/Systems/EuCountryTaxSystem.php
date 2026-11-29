@@ -24,7 +24,8 @@ final class EuCountryTaxSystem extends DataCountryTaxSystem
         $buyer = $this->countryCode();
 
         if (! is_string($seller) || ! is_string($taxId) || ($context['is_b2b'] ?? false) !== true
-            || ($context['customer_tax_id_verified'] ?? false) !== true) {
+            || ($context['customer_tax_id_verified'] ?? false) !== true
+            || ($context['eu_cross_border_relief_eligible'] ?? false) !== true) {
             return $rates;
         }
 

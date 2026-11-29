@@ -221,3 +221,19 @@ it('includes regional Portuguese rate bands without losing EU country filtering'
     expect($rates->where('zone_code', 'PT-20')->firstWhere('tax_class', 'standard')['rate'])->toBe(1600)
         ->and($rates->where('zone_code', 'PT-30')->firstWhere('tax_class', 'reduced')['rate'])->toBe(400);
 });
+
+it('registers the reviewed Latin American baseline rates', function (string $code, string $currency, int $rate): void {
+    $system = app(TaxCountryRegistry::class)->forCountry($code);
+    $preset = $system->preset();
+
+    expect($system->countryCode())->toBe($code)
+        ->and($system->currency())->toBe($currency)
+        ->and(collect($preset?->rates)->firstWhere('tax_class', 'standard')['rate'] ?? null)->toBe($rate);
+})->with([
+    ['MX', 'MXN', 1600],
+    ['CL', 'CLP', 1900],
+    ['CO', 'COP', 1900],
+    ['PE', 'PEN', 1800],
+    ['UY', 'UYU', 2200],
+    ['AR', 'ARS', 2100],
+]);

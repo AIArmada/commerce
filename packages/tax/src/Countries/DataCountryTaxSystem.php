@@ -10,7 +10,7 @@ use AIArmada\Tax\Data\TaxSystemType;
 class DataCountryTaxSystem extends BaseCountryTaxSystem
 {
     /**
-     * @param  array{name: string, type: string, currency: string, tax_id_label: string, prices_include_tax: bool, shipping_taxable: bool, tax_id_pattern?: string, rates: array<string, int>, regions?: array<string, array{name: string, states: list<string>, rates: array<string, int>}>, rate_changes?: array<string, array{previous_rate: int, effective_from: string}>, temporary_rates?: array<string, array{rate: int, effective_from: ?string, effective_until: string}>, eu?: bool}  $definition
+     * @param  array{name: string, type: string, currency: string, tax_id_label: string, prices_include_tax: bool, shipping_taxable: bool, tax_id_pattern?: string, rates: array<string, int>, regions?: array<string, array{name: string, states: list<string>, rates: array<string, int>}>, rate_windows?: array<string, list<array{rate: int, effective_from?: string, effective_until?: string}>>, rate_changes?: array<string, array{previous_rate: int, effective_from: string}>, temporary_rates?: array<string, array{rate: int, effective_from: ?string, effective_until: string}>, eu?: bool}  $definition
      */
     public function __construct(
         private readonly string $code,
@@ -79,6 +79,16 @@ class DataCountryTaxSystem extends BaseCountryTaxSystem
                 'rate' => $rate,
                 'is_shipping' => $this->shippingTaxable() && $slug === 'standard',
             ];
+            $windows = $this->definition['rate_windows'][$slug] ?? null;
+
+            if ($windows !== null) {
+                foreach ($windows as $window) {
+                    $rates[] = array_replace($attributes, $window);
+                }
+
+                continue;
+            }
+
             $change = $this->definition['rate_changes'][$slug] ?? null;
             if ($change !== null) {
                 $rates[] = array_replace($attributes, [
