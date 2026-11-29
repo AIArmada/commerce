@@ -112,14 +112,13 @@ final readonly class CheckoutSessionStore
      */
     public static function persistAndTransition(CheckoutSession $session, array $attributes, string $stateClass): void
     {
-        if ($session->status->is($stateClass)) {
-            self::persist($session, $attributes);
+        // Persist the attempt revision and settlement before state-transition
+        // observers run. Both writes remain inside the caller's row lock.
+        self::persist($session, $attributes);
 
-            return;
+        if (! $session->status->is($stateClass)) {
+            self::transitionStatus($session, $stateClass);
         }
-
-        $session->forceFill($attributes);
-        self::transitionStatus($session, $stateClass);
     }
 
     /** @param array<string, mixed> $attributes */

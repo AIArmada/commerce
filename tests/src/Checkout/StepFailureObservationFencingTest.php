@@ -290,7 +290,17 @@ describe('thrown-error observation fencing', function (): void {
         $result = $service->processCheckout($session);
         $fresh = $session->fresh();
 
-        expect($result->success)->toBeTrue()
+        expect($result->success)->toBeTrue(json_encode([
+            'message' => $result->message,
+            'errors' => $result->errors,
+            'status' => $fresh->status->name(),
+            'attempts' => $fresh->payment_attempts,
+            'total' => $fresh->grand_total,
+            'payment_id' => $fresh->payment_id,
+            'steps' => $fresh->step_states,
+            'outcome' => data_get($fresh->payment_data, 'payment_attempt_outcome'),
+            'verification' => data_get($fresh->payment_data, 'verification_status'),
+        ], JSON_THROW_ON_ERROR))
             ->and($fresh->status)->toBeInstanceOf(Completed::class)
             ->and($fresh->payment_id)->toBe('pay_callback_pre_handle')
             ->and($tracker->handled)->not->toContain('process_payment')
@@ -348,7 +358,17 @@ describe('thrown-error observation fencing', function (): void {
         $result = $service->processCheckout($session);
         $fresh = $session->fresh();
 
-        expect($result->success)->toBeTrue()
+        expect($result->success)->toBeTrue(json_encode([
+            'message' => $result->message,
+            'errors' => $result->errors,
+            'status' => $fresh->status->name(),
+            'attempts' => $fresh->payment_attempts,
+            'total' => $fresh->grand_total,
+            'payment_id' => $fresh->payment_id,
+            'steps' => $fresh->step_states,
+            'outcome' => data_get($fresh->payment_data, 'payment_attempt_outcome'),
+            'verification' => data_get($fresh->payment_data, 'verification_status'),
+        ], JSON_THROW_ON_ERROR))
             ->and($fresh->status)->toBeInstanceOf(Completed::class)
             ->and($fresh->payment_id)->toBe('pay_callback_throw')
             ->and($fresh->error_message)->toBeNull()
@@ -425,7 +445,17 @@ describe('thrown-error observation fencing', function (): void {
         $result = $service->processCheckout($session);
         $fresh = $session->fresh();
 
-        expect($result->success)->toBeTrue()
+        expect($result->success)->toBeTrue(json_encode([
+            'message' => $result->message,
+            'errors' => $result->errors,
+            'status' => $fresh->status->name(),
+            'attempts' => $fresh->payment_attempts,
+            'total' => $fresh->grand_total,
+            'payment_id' => $fresh->payment_id,
+            'steps' => $fresh->step_states,
+            'outcome' => data_get($fresh->payment_data, 'payment_attempt_outcome'),
+            'verification' => data_get($fresh->payment_data, 'verification_status'),
+        ], JSON_THROW_ON_ERROR))
             ->and($fresh->status)->toBeInstanceOf(Completed::class)
             ->and($fresh->payment_id)->toBe('pay_callback_phase')
             ->and($fresh->error_message)->toBeNull()

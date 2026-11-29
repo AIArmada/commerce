@@ -486,7 +486,17 @@ describe('active-generation thrown-error fencing', function (): void {
         $result = $service->processCheckout($session);
         $fresh = $session->fresh();
 
-        expect($result->requiresRedirect())->toBeTrue()
+        expect($result->requiresRedirect())->toBeTrue(json_encode([
+            'message' => $result->message,
+            'errors' => $result->errors,
+            'status' => $fresh->status->name(),
+            'attempts' => $fresh->payment_attempts,
+            'total' => $fresh->grand_total,
+            'payment_id' => $fresh->payment_id,
+            'steps' => $fresh->step_states,
+            'outcome' => data_get($fresh->payment_data, 'payment_attempt_outcome'),
+            'verification' => data_get($fresh->payment_data, 'verification_status'),
+        ], JSON_THROW_ON_ERROR))
             ->and($result->redirectUrl)->toBe('https://gateway.example.test/pay/chk04a-attempt-2')
             ->and($fresh->status)->toBeInstanceOf(AwaitingPayment::class)
             ->and((int) $fresh->payment_attempts)->toBe(2)
@@ -741,7 +751,17 @@ describe('execution-bound failure authority', function (): void {
         $fresh = $session->fresh();
 
         expect($result->success)->toBeFalse()
-            ->and($result->metadata['processing'] ?? null)->toBeTrue()
+            ->and($result->metadata['processing'] ?? null)->toBeTrue(json_encode([
+                'message' => $result->message,
+                'errors' => $result->errors,
+                'status' => $fresh->status->name(),
+                'attempts' => $fresh->payment_attempts,
+                'total' => $fresh->grand_total,
+                'payment_id' => $fresh->payment_id,
+                'steps' => $fresh->step_states,
+                'outcome' => data_get($fresh->payment_data, 'payment_attempt_outcome'),
+                'verification' => data_get($fresh->payment_data, 'verification_status'),
+            ], JSON_THROW_ON_ERROR))
             ->and($fresh->status)->toBeInstanceOf(PaymentProcessing::class)
             ->and((int) $fresh->payment_attempts)->toBe(2)
             ->and($fresh->payment_id)->toBe('pay_replacement_two')
