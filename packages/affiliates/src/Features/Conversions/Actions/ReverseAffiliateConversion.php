@@ -86,6 +86,8 @@ final readonly class ReverseAffiliateConversion
             'source_ref' => $conversion->source_ref,
             'external_reference' => $conversion->external_reference,
             'conversion_type' => 'reversal',
+            'parent_conversion_id' => $conversion->getKey(),
+            'event_type' => $conversion->event_type,
             'subtotal_minor' => 0,
             'value_minor' => 0,
             'commission_minor' => -1 * (int) $conversion->commission_minor,
@@ -109,7 +111,7 @@ final readonly class ReverseAffiliateConversion
     {
         return AffiliateConversion::query()
             ->where('conversion_type', 'reversal')
-            ->where('metadata->reverses_id', (string) $conversion->getKey())
+            ->where('parent_conversion_id', $conversion->getKey())
             ->first();
     }
 
@@ -121,6 +123,7 @@ final readonly class ReverseAffiliateConversion
                 sourceRef: is_string($conversion->source_ref) ? $conversion->source_ref : null,
                 externalReference: is_string($conversion->external_reference) ? $conversion->external_reference : null,
                 reason: $reason,
+                eventType: $conversion->event_type,
             ));
         });
     }
