@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Jnt\Features\Tracking\EntryPoints\Jobs\ProcessJntWebhook;
 use AIArmada\Jnt\Features\Tracking\Support\WebhookService;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Spatie\WebhookClient\Models\WebhookCall;
@@ -413,4 +414,42 @@ describe('Webhook Endpoint', function (): void {
 
         Queue::assertNothingPushed();
     });
+});
+
+it('deduplicates signed J&T replays regardless of unsigned body and query fields', function (): void {
+    Queue::fake();
+    Event::fake();
+    config(['jnt.private_key' => 'jnt-replay-test-secret']);
+    $bizContent = json_encode([
+        'billCode' => 'JNTREPLAYSECURITY',
+        'details' => [[
+            'scanTime' => '2024-01-15 10:30:00',
+            'desc' => 'Package collected',
+            'scanTypeCode' => 'CC',
+            'scanType' => 'collection',
+        ]],
+    ], JSON_THROW_ON_ERROR);
+    $signature = base64_encode(md5($bizContent . 'jnt-replay-test-secret', true));
+
+    foreach (['attacker-1', 'attacker-2'] as $owner) {
+        $this->postJson('/webhooks/jnt/status?__owner_type=team&__owner_id=' . $owner, [
+            'bizContent' => $bizContent,
+            'event_id' => $owner,
+            'scantype' => $owner,
+            '__owner_type' => 'team',
+            '__owner_id' => $owner,
+        ], ['digest' => $signature])->assertOk();
+    }
+
+    $calls = WebhookCall::query()->where('name', 'jnt.webhooks.status')->orderBy('id')->get();
+    expect($calls)->toHaveCount(2);
+
+    foreach ($calls as $call) {
+        expect($call->payload)->toBe(['bizContent' => $bizContent]);
+        (new ProcessJntWebhook($call))->handle();
+    }
+
+    expect($calls[0]->fresh()?->getAttribute('event_id'))->not->toBeNull()
+        ->and($calls[1]->fresh()?->getAttribute('event_id'))->toBeNull()
+        ->and($calls[1]->fresh()?->status)->toBe('processed');
 });

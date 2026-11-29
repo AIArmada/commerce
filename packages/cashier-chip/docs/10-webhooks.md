@@ -65,9 +65,8 @@ protection comes from webhook deduplication, not from a freshness window.
 
 Two layers:
 
-1. `chip.webhooks.store_webhooks` / `chip.webhooks.deduplication` (both default `true`) claim an
-   `idempotency_key` per delivery. A redelivery whose key is already processed is dropped before any
-   handler runs.
+1. The shared owner-scoped unique webhook claim deduplicates each Collect provider event before any
+   handler runs, independently of `chip.webhooks.store_webhooks`.
 2. `SyncChipPurchaseStatus` additionally short-circuits on a `purchase_id` already recorded as a
    `completed` or `mismatch` `RenewalAttempt`, so a re-delivered purchase cannot double-apply a subscription
    state change or duplicate the reconciliation hook.
@@ -319,7 +318,7 @@ checking whether the `purchase_id` has already been applied — see
 
 1. **Leave `chip.webhooks.verify_signature` enabled** — it cannot be turned off in production
 2. Use HTTPS for webhook endpoints
-3. Keep `chip.webhooks.deduplication` enabled for replay protection
+3. Preserve the shared owner-scoped webhook claim for replay protection
 4. Store the CHIP public key through `chip.collect.public_key` or `chip.collect.webhook_keys` so
    verification does not depend on a live `GET /public_key/` call
 5. Log webhook activity for debugging

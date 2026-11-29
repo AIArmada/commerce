@@ -13,16 +13,6 @@ final class ProcessCheckoutWebhook extends CommerceWebhookProcessor
     /**
      * @param  array<string, mixed>  $payload
      */
-    protected function extractEventType(array $payload): string
-    {
-        $eventType = $payload['event_type'] ?? $payload['type'] ?? null;
-
-        return is_string($eventType) && $eventType !== '' ? $eventType : 'unknown';
-    }
-
-    /**
-     * @param  array<string, mixed>  $payload
-     */
     protected function processEvent(string $eventType, array $payload): void
     {
         $gateway = $this->gatewayForWebhookCall();

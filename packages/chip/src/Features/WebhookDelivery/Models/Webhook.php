@@ -23,7 +23,6 @@ use Spatie\WebhookClient\Models\WebhookCall;
  * @property array<string, string>|null $headers
  * @property bool $verified
  * @property bool $processed
- * @property string|null $idempotency_key
  * @property int $retry_count
  * @property CarbonImmutable|null $last_retry_at
  * @property string|null $last_error
@@ -70,8 +69,6 @@ class Webhook extends WebhookCall
         'verified',
         'processed',
         'failed_at',
-        'processing_error',
-        'idempotency_key',
         'retry_count',
         'last_retry_at',
         'last_error',
@@ -104,7 +101,7 @@ class Webhook extends WebhookCall
         static::addGlobalScope('chip_webhook_calls', function (Builder $builder): void {
             $builder
                 ->where('name', self::WEBHOOK_NAME)
-                ->whereNotNull('event_type');
+                ->where(fn (Builder $query): Builder => $query->whereNotNull('event_type')->orWhere('status', 'failed'));
         });
 
         static::creating(function (Webhook $webhook): void {

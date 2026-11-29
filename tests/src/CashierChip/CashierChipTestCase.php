@@ -151,16 +151,8 @@ abstract class CashierChipTestCase extends Orchestra
 
         // Create webhook_calls table for Spatie webhook-client
         if (! Schema::hasTable('webhook_calls')) {
-            Schema::create('webhook_calls', function (Blueprint $table): void {
-                $table->bigIncrements('id');
-                $table->string('name');
-                $table->string('url')->nullable();
-                $table->json('headers')->nullable();
-                $table->json('payload')->nullable();
-                $table->timestamp('processed_at')->nullable();
-                $table->text('exception')->nullable();
-                $table->timestamps();
-            });
+            (require dirname(__DIR__, 3) . '/packages/commerce-support/database/migrations/1970_01_01_000003_create_webhook_calls_table.php.stub')->up();
+            (require dirname(__DIR__, 3) . '/packages/chip/database/migrations/2000_04_01_000003_add_chip_webhook_columns_to_webhook_calls_table.php')->up();
         }
 
         // Load package migrations

@@ -99,7 +99,8 @@ php artisan cashier-chip:renew-subscriptions --grace-hours=6
 
 > **info**
 > There is no dedicated webhook command. Webhook signature verification is configured entirely
-> through `config/chip.php` (`collect.public_key`, `webhooks.verify_signature`,
-> `webhooks.deduplication`) and is performed by the `aiarmada/chip` package — see
+> through `config/chip.php` (`webhooks.collect.webhook_keys`, `webhooks.collect.brand_keys`,
+> and `webhooks.verify_signature`) and is performed by the `aiarmada/chip` package. Shared
+> webhook deduplication is always enabled — see
 > `10-webhooks.md`. To inspect resolved config, use Laravel's own
 > `php artisan config:show chip`.

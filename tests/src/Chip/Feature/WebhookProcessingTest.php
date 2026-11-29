@@ -25,7 +25,6 @@ use AIArmada\Chip\Features\WebhookDelivery\Queries\WebhookMonitor;
 use AIArmada\Chip\Services\WebhookEventDispatcher;
 use AIArmada\Chip\Testing\WebhookFactory;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
 use Spatie\WebhookClient\Models\WebhookCall;
@@ -35,16 +34,8 @@ describe('ProcessChipWebhook', function (): void {
         Event::fake();
 
         if (! Schema::hasTable('webhook_calls')) {
-            Schema::create('webhook_calls', function (Blueprint $table): void {
-                $table->bigIncrements('id');
-                $table->string('name');
-                $table->string('url', 512);
-                $table->json('headers')->nullable();
-                $table->json('payload')->nullable();
-                $table->text('exception')->nullable();
-                $table->timestamp('processed_at')->nullable();
-                $table->timestamps();
-            });
+            (require dirname(__DIR__, 4) . '/packages/commerce-support/database/migrations/1970_01_01_000003_create_webhook_calls_table.php.stub')->up();
+            (require dirname(__DIR__, 4) . '/packages/chip/database/migrations/2000_04_01_000003_add_chip_webhook_columns_to_webhook_calls_table.php')->up();
         }
     });
 
@@ -526,6 +517,10 @@ describe('ProcessChipWebhook', function (): void {
         ]);
 
         (new ProcessChipWebhook($firstWebhookCall))->handle();
+
+        expect($firstWebhookCall->fresh()?->status)->toBe('processed')
+            ->and((bool) $firstWebhookCall->fresh()?->getAttribute('verified'))->toBeTrue()
+            ->and((bool) $firstWebhookCall->fresh()?->getAttribute('processed'))->toBeTrue();
 
         $secondWebhookCall = WebhookCall::create([
             'name' => Webhook::WEBHOOK_NAME,

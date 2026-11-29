@@ -23,6 +23,8 @@ final class WebhookOwnerBatchRunner
         }
 
         $owners = Webhook::query()
+            ->withoutGlobalScope('chip_webhook_calls')
+            ->where('name', Webhook::WEBHOOK_NAME)
             ->withoutOwnerScope()
             ->select(['owner_type', 'owner_id'])
             ->distinct()

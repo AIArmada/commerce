@@ -108,6 +108,7 @@ describe('WebhookRetryManager', function (): void {
                 'events' => ['purchase.paid'],
                 'payload' => ['test' => 'data'],
                 'status' => 'failed',
+                'exception' => ['class' => RuntimeException::class, 'message' => 'Old failure'],
                 'retry_count' => 1,
                 'created_on' => time(),
                 'updated_on' => time(),
@@ -157,7 +158,9 @@ describe('WebhookRetryManager', function (): void {
             $webhook->refresh();
             expect($webhook->retry_count)->toBe(2);
             expect($webhook->status)->toBe('processed');
-            expect($webhook->last_error)->toBeNull();
+            expect($webhook->last_error)->toBeNull()
+                ->and($webhook->exception)->toBeNull()
+                ->and($webhook->processing_time_ms)->not->toBeNull();
         });
 
         it('handles retry failure and updates last_error', function (): void {
@@ -180,7 +183,9 @@ describe('WebhookRetryManager', function (): void {
             expect($result->isFailed())->toBeTrue();
 
             $webhook->refresh();
-            expect($webhook->last_error)->toBe('Handler error');
+            expect($webhook->last_error)->toBe('Handler error')
+                ->and($webhook->exception['message'])->toBe('Handler error')
+                ->and($webhook->processing_time_ms)->not->toBeNull();
             expect($webhook->status)->toBe('failed');
         });
 

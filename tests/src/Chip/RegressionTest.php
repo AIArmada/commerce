@@ -316,11 +316,10 @@ describe('sync runs under explicit context when scoped', function (): void {
 });
 
 describe('failed deliveries can be reclaimed', function (): void {
-    it('re-dispatches after a failed attempt releases its idempotency key', function (): void {
+    it('re-dispatches after a failed attempt releases its shared claim', function (): void {
         Event::fake();
         config([
             'chip.webhooks.store_webhooks' => true,
-            'chip.webhooks.deduplication' => true,
             'queue.default' => 'sync',
         ]);
 
@@ -358,15 +357,14 @@ describe('failed deliveries can be reclaimed', function (): void {
 
         $stored = Webhook::query()->withoutOwnerScope()->whereKey($first->getKey())->first();
         expect($stored)->not->toBeNull()
-            ->and($stored->idempotency_key)->not->toBeNull();
+            ->and($stored->getAttribute('event_id'))->not->toBeNull()
+            ->and($stored->processing_time_ms)->not->toBeNull();
 
-        // Simulate a failed attempt whose provider claim already lapsed: the
-        // redelivery must steal the idempotency key and dispatch again.
+        // A failed holder retains its claim until a redelivery supersedes it.
         $stored->forceFill([
             'status' => 'failed',
             'processed' => false,
             'processed_at' => null,
-            'event_id' => null,
         ])->save();
 
         $second = WebhookCall::create([
@@ -377,7 +375,7 @@ describe('failed deliveries can be reclaimed', function (): void {
 
         (new ProcessChipWebhook($second))->handle();
 
-        expect($stored->refresh()->idempotency_key)->toBeNull()
+        expect($stored->refresh()->getAttribute('event_id'))->toStartWith('superseded:')
             ->and($second->refresh()->processed_at)->not->toBeNull()
             ->and(Webhook::query()->withoutOwnerScope()->whereKey($second->getKey())->first()?->processed)->toBeTrue();
     });

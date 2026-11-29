@@ -34,7 +34,6 @@ Relevant config:
     'middleware' => ['api', 'throttle:120,1'],
     'verify_signature' => env('CHIP_WEBHOOK_VERIFY_SIGNATURE', true),
     'store_webhooks' => env('CHIP_WEBHOOK_STORE', true),
-    'deduplication' => env('CHIP_WEBHOOK_DEDUPLICATION', true),
 
     'collect' => [
         'webhook_keys' => json_decode(env('CHIP_COLLECT_WEBHOOK_PUBLIC_KEYS', '[]'), true) ?: [],
@@ -83,7 +82,7 @@ Route::post('/webhooks/chip/manual', function (Request $request) {
 
     abort_unless($service->verifySignature($request), 400, 'Invalid signature');
 
-    $payload = (array) $service->parsePayload($request->getContent());
+    $payload = $service->parsePayload($request->getContent());
 
     return response()->json([
         'received' => true,
@@ -107,12 +106,12 @@ When the built-in route is enabled, successful deliveries flow through these ste
 
 1. signature verification (before any owner lookup, so unknown brands cannot be probed)
 2. owner resolution from the brand map (owner mode only; resolved once)
-3. deduplication and webhook-call storage
+3. shared owner-scoped atomic claim and webhook-call storage
 4. `WebhookReceived` dispatch
 5. typed event dispatch through `WebhookEventDispatcher`
 6. local model synchronization
 
-Failed deliveries keep their diagnostics. A provider redelivery may recover a failed delivery: the previous failed row becomes `superseded` with a tombstone event ID, and the redelivery claims the event again. Processed rows are never replayed. The scheduled retry command also reclaims `processing` rows that have been untouched for 30 minutes.
+Collect deduplication is mandatory through the shared unique `(name, event_id, event_type, owner_hash)` claim. The `store_webhooks` setting controls CHIP-specific metadata and local synchronization, not deduplication. Failed deliveries keep their diagnostics. A provider redelivery may recover a failed delivery: the previous failed row becomes `superseded` with a tombstone event ID, and the redelivery claims the event again. Processed rows are never replayed. The scheduled retry command also reclaims `processing` rows that have been untouched for 30 minutes.
 
 The generic event is:
 

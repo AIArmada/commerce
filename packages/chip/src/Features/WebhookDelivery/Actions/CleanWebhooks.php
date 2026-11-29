@@ -29,6 +29,8 @@ final readonly class CleanWebhooks
         }
 
         $query = Webhook::query()
+            ->withoutGlobalScope('chip_webhook_calls')
+            ->where('name', Webhook::WEBHOOK_NAME)
             ->forOwner($owner, false)
             ->where('created_at', '<', $cutoffDate)
             ->where('status', '!=', 'processing');

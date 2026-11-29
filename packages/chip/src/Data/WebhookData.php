@@ -39,7 +39,6 @@ final readonly class WebhookData
         public bool $verified = false,
         public bool $processed = false,
         public ?string $processed_at = null,
-        public ?string $processing_error = null,
         public int $processing_attempts = 0,
     ) {}
 
@@ -81,7 +80,6 @@ final readonly class WebhookData
                 verified: (bool) ($data['verified'] ?? false),
                 processed: (bool) ($data['processed'] ?? false),
                 processed_at: isset($data['processed_at']) ? (string) $data['processed_at'] : null,
-                processing_error: $data['processing_error'] ?? null,
                 processing_attempts: (int) ($data['processing_attempts'] ?? 0),
             );
         }
@@ -113,7 +111,6 @@ final readonly class WebhookData
             verified: (bool) ($data['verified'] ?? false),
             processed: (bool) ($data['processed'] ?? false),
             processed_at: isset($data['processed_at']) ? (string) $data['processed_at'] : null,
-            processing_error: $data['processing_error'] ?? null,
             processing_attempts: (int) ($data['processing_attempts'] ?? 0),
         );
     }
@@ -195,7 +192,6 @@ final readonly class WebhookData
             'verified' => $this->verified,
             'processed' => $this->processed,
             'processed_at' => $this->processed_at,
-            'processing_error' => $this->processing_error,
             'processing_attempts' => $this->processing_attempts,
         ];
     }

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\Chip\EntryPoints\Http\Controllers;
 
 use AIArmada\Chip\Support\ChipWebhookOwnerResolver;
+use AIArmada\Chip\Webhooks\ChipWebhookPayload;
+use AIArmada\Chip\Webhooks\VerifiedChipWebhookSignature;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
@@ -15,6 +17,7 @@ use LogicException;
 use Spatie\WebhookClient\Exceptions\InvalidConfig;
 use Spatie\WebhookClient\WebhookConfigRepository;
 use Spatie\WebhookClient\WebhookProcessor;
+use Symfony\Component\HttpFoundation\InputBag;
 
 class WebhookController extends Controller
 {
@@ -24,7 +27,7 @@ class WebhookController extends Controller
     public function handle(Request $request): JsonResponse
     {
         /** @var array<string, mixed> $payload */
-        $payload = $request->json()->all();
+        $payload = ChipWebhookPayload::read($request);
         $eventType = $payload['event_type'] ?? 'unknown';
 
         $routeName = $request->route()?->getName() ?: 'chip.webhook';
@@ -38,7 +41,9 @@ class WebhookController extends Controller
 
         // Verify the signature before touching owner resolution so unknown
         // brand ids cannot be probed: unauthenticated callers always see 401.
-        if (! $config->signatureValidator->isValid($request, $config)) {
+        $verifiedSignature = VerifiedChipWebhookSignature::verify($request, $config);
+
+        if ($verifiedSignature === null) {
             Log::channel(config('chip.logging.channel', 'stack'))
                 ->warning('CHIP webhook signature verification failed', [
                     'event_type' => $eventType,
@@ -76,10 +81,14 @@ class WebhookController extends Controller
         }
 
         $request->query->replace([]);
+        $request->setJson(new InputBag($payload));
         $request->replace($payload);
 
-        $processor = function () use ($request, $config): JsonResponse {
-            $response = (new WebhookProcessor($request, $config))->process();
+        $verifiedConfig = clone $config;
+        $verifiedConfig->signatureValidator = $verifiedSignature;
+
+        $processor = function () use ($request, $verifiedConfig): JsonResponse {
+            $response = (new WebhookProcessor($request, $verifiedConfig))->process();
 
             if (! $response instanceof JsonResponse) {
                 throw new LogicException('CHIP webhook response must be a JSON response.');

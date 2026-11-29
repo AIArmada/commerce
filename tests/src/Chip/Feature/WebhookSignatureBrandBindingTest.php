@@ -2,14 +2,18 @@
 
 declare(strict_types=1);
 
+use AIArmada\Chip\EntryPoints\Http\Controllers\WebhookController;
 use AIArmada\Chip\Exceptions\WebhookVerificationException;
 use AIArmada\Chip\Features\WebhookDelivery\Api\PublicKeyCache;
 use AIArmada\Chip\Services\WebhookService;
 use AIArmada\Chip\Webhooks\ChipSpatieSignatureValidator;
+use AIArmada\Chip\Webhooks\VerifiedChipWebhookSignature;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Queue;
 use Spatie\WebhookClient\WebhookConfig;
+use Spatie\WebhookClient\WebhookConfigRepository;
 
 final class CountingChipWebhookService extends WebhookService
 {
@@ -100,25 +104,45 @@ it('fails closed for an unknown brand when brand-bound verification is configure
     expect($validator->isValid(chipWebhookRequest($body, $brandA['private']), $config))->toBeFalse();
 });
 
-it('validates a request body only once when the validator runs again', function (): void {
+it('verifies an incoming collect webhook exactly once before owner resolution', function (): void {
     $brandA = chipWebhookKeyPair();
+
+    config()->set('chip.owner.enabled', false);
+    config()->set('chip.webhooks.verify_signature', true);
+    config()->set('chip.webhooks.collect.webhook_keys', ['webhook-a' => $brandA['public']]);
+    config()->set('queue.default', 'sync');
+
+    $service = new CountingChipWebhookService;
+    app()->instance(WebhookService::class, $service);
+
+    $body = json_encode(['id' => 'signature-once', 'brand_id' => 'brand-a', 'event_type' => 'purchase.paid'], JSON_THROW_ON_ERROR);
+    $request = chipWebhookRequest($body, $brandA['private']);
+
+    Queue::fake();
+
+    $response = (new WebhookController)->handle($request);
+
+    expect($response->getStatusCode())->toBe(200)
+        ->and($service->calls)->toBe(1)
+        ->and(app(WebhookConfigRepository::class)->getConfig('chip.webhook')?->signatureValidator)->toBeInstanceOf(ChipSpatieSignatureValidator::class);
+});
+
+it('rejects an invalid signature before resolving an unknown owner', function (): void {
+    $brandA = chipWebhookKeyPair();
+    $wrongKey = chipWebhookKeyPair();
 
     config()->set('chip.owner.enabled', true);
     config()->set('chip.webhooks.verify_signature', true);
     config()->set('chip.webhooks.collect.brand_keys', ['brand-a' => $brandA['public']]);
+    config()->set('chip.owner.webhook_brand_id_map', ['brand-a' => ['owner_type' => 'invalid-model', 'owner_id' => 'invalid-id']]);
 
     $service = new CountingChipWebhookService;
-
     app()->instance(WebhookService::class, $service);
 
-    $validator = new ChipSpatieSignatureValidator;
-    $config = Mockery::mock(WebhookConfig::class);
-
     $body = json_encode(['brand_id' => 'brand-a', 'event_type' => 'purchase.paid'], JSON_THROW_ON_ERROR);
-    $request = chipWebhookRequest($body, $brandA['private']);
+    $request = chipWebhookRequest($body, $wrongKey['private']);
 
-    expect($validator->isValid($request, $config))->toBeTrue()
-        ->and($validator->isValid($request, $config))->toBeTrue()
+    expect((new WebhookController)->handle($request)->getStatusCode())->toBe(401)
         ->and($service->calls)->toBe(1);
 });
 
@@ -175,4 +199,30 @@ it('scopes dynamic public key cache keys to the owner and credential context', f
 
     expect($cache->keys)->toHaveCount(2)
         ->and($cache->keys[0])->not->toBe($cache->keys[1]);
+});
+
+it('binds the verified signature proof to its configuration and configured header', function (): void {
+    $key = chipWebhookKeyPair();
+    config()->set('chip.owner.enabled', false);
+    config()->set('chip.webhooks.verify_signature', true);
+    config()->set('chip.webhooks.collect.webhook_keys', ['webhook-a' => $key['public']]);
+    $config = clone app(WebhookConfigRepository::class)->getConfig('chip.webhook');
+    $config->signatureHeaderName = 'X-Custom-Signature';
+    $request = chipWebhookRequest('{"id":"proof","event_type":"purchase.paid"}', $key['private']);
+    $request->headers->set('X-Custom-Signature', $request->headers->get('X-Signature'));
+    $request->headers->remove('X-Signature');
+    $proof = VerifiedChipWebhookSignature::verify($request, $config);
+
+    expect($proof)->not->toBeNull()
+        ->and($proof->isValid($request, $config))->toBeTrue();
+
+    $other = clone $config;
+    $other->name = 'another.webhook';
+    expect($proof->isValid($request, $other))->toBeFalse();
+    $other = clone $config;
+    $other->signatureHeaderName = 'X-Other-Signature';
+    expect($proof->isValid($request, $other))->toBeFalse();
+
+    $request->headers->set('X-Custom-Signature', 'tampered');
+    expect($proof->isValid($request, $config))->toBeFalse();
 });
