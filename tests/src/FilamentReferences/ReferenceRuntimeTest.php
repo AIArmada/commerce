@@ -114,5 +114,5 @@ it('fails closed when an open record page changes owner context', function (): v
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver(User::factory()->create()));
 
-    $page->call('$refresh')->assertForbidden();
+    $page->call('$refresh')->assertNotFound();
 });
