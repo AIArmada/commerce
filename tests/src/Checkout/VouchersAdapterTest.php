@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Cart\Facades\Cart;
 use AIArmada\Cart\Runtime\CartManagerInterface;
+use AIArmada\Checkout\Data\DiscountCommitment;
 use AIArmada\Checkout\Data\DiscountProposal;
 use AIArmada\Checkout\Drivers\VouchersAdapter;
 use AIArmada\Checkout\EntryPoints\Listeners\RedeemVouchersOnCheckoutCompleted;
@@ -507,4 +508,27 @@ it('applies percentage limits at the grand total base with snapshot parity', fun
 
     expect($live['discount'])->toBe(5500)
         ->and($frozen['discount'])->toBe(5500);
+});
+
+it('does not resolve the voucher service when checkout has no voucher commitments', function (): void {
+    app()->bind(VoucherServiceInterface::class, static function (): never {
+        throw new RuntimeException('Voucher service must not be resolved');
+    });
+
+    $session = new CheckoutSession;
+    $session->id = 'promotion-only-session';
+    $session->discount_data = [];
+
+    $listener = app(RedeemVouchersOnCheckoutCompleted::class);
+    $listener->handle(new CheckoutCompleted($session));
+
+    $session->discount_data = [
+        'commitments' => [
+            (new DiscountCommitment('promotions', 'promotion:ONLY', 100, 'reservation'))->toArray(),
+        ],
+    ];
+
+    $listener->handle(new CheckoutCompleted($session));
+
+    expect($session->discount_data['commitments'])->toHaveCount(1);
 });

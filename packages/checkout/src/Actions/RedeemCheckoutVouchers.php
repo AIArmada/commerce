@@ -20,18 +20,19 @@ final readonly class RedeemCheckoutVouchers
 {
     public function handle(CheckoutSession $session): void
     {
-        if (! interface_exists(VoucherServiceInterface::class)) {
+        $commitments = array_filter(
+            $this->commitments($session->discount_data ?? []),
+            static fn (DiscountCommitment $commitment): bool => $commitment->providerKey === 'vouchers',
+        );
+
+        if ($commitments === []) {
             return;
         }
 
-        $commitments = $this->commitments($session->discount_data ?? []);
         $orderId = $session->order_id;
         $voucherService = app(VoucherServiceInterface::class);
 
         foreach ($commitments as $commitment) {
-            if ($commitment->providerKey !== 'vouchers') {
-                continue;
-            }
 
             $voucherId = $commitment->meta['voucher_id'] ?? null;
 
