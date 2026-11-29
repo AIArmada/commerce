@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\FilamentProducts\Resources\ProductResource;
 use AIArmada\FilamentProducts\Resources\ProductResource\RelationManagers\OptionsRelationManager;
+use AIArmada\FilamentProducts\Resources\ProductResource\RelationManagers\PricesRelationManager;
 use AIArmada\FilamentProducts\Resources\ProductResource\RelationManagers\VariantsRelationManager;
 use AIArmada\Products\Enums\ProductStatus;
 use AIArmada\Products\Enums\ProductType;
@@ -153,4 +154,23 @@ it('shows relation managers only for variant-capable products', function (): voi
         ->and(OptionsRelationManager::canViewForRecord($simpleProduct, ProductResource::class))->toBeFalse()
         ->and(VariantsRelationManager::canViewForRecord($digitalTicket, ProductResource::class))->toBeTrue()
         ->and(OptionsRelationManager::canViewForRecord($digitalTicket, ProductResource::class))->toBeTrue();
+});
+
+it('keeps the computed active price column unsortable', function (): void {
+    $product = Product::query()->create([
+        'name' => 'Price Sort Product',
+        'slug' => 'price-sort-product',
+        'currency' => 'MYR',
+        'price' => 1000,
+        'status' => ProductStatus::Active,
+    ]);
+
+    $manager = app(PricesRelationManager::class);
+    invade($manager)->ownerRecord = $product;
+
+    /** @var HasTable $livewire */
+    $livewire = Mockery::mock(HasTable::class);
+    $table = $manager->table(Table::make($livewire));
+
+    expect($table->getColumn('is_active')->isSortable())->toBeFalse();
 });

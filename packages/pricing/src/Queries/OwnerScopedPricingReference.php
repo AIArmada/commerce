@@ -11,6 +11,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use ReflectionClass;
 
 final readonly class OwnerScopedPricingReference
 {
@@ -41,7 +42,11 @@ final readonly class OwnerScopedPricingReference
         }
 
         if (! is_a($type, Model::class, true)) {
-            return;
+            throw new AuthorizationException("{$label} does not reference an Eloquent model.");
+        }
+
+        if ((new ReflectionClass($type))->isAbstract()) {
+            throw new AuthorizationException("{$label} references an abstract model.");
         }
 
         if (! in_array(HasOwner::class, class_uses_recursive($type), true)) {
@@ -51,14 +56,18 @@ final readonly class OwnerScopedPricingReference
         /** @var Model $model */
         $model = new $type;
 
-        if (! method_exists($type, 'ownerScopeConfig')) {
-            return;
-        }
-
-        $config = call_user_func([$type, 'ownerScopeConfig']);
+        $config = method_exists($type, 'ownerScopeConfig')
+            ? call_user_func([$type, 'ownerScopeConfig'])
+            : null;
 
         if (! $config instanceof OwnerScopeConfig) {
-            return;
+            $config = new OwnerScopeConfig(
+                enabled: true,
+                includeGlobal: false,
+                owner: null,
+                ownerTypeColumn: 'owner_type',
+                ownerIdColumn: 'owner_id',
+            );
         }
 
         if ($id === null || (is_string($id) && mb_trim($id) === '')) {

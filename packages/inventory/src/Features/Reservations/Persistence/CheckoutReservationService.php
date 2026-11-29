@@ -352,15 +352,24 @@ final class CheckoutReservationService implements CheckoutReservationServiceInte
     {
         $keepExpiredForMinutes = max(0, (int) config('inventory.cleanup.keep_expired_for_minutes', 0));
         $deleted = 0;
+        $lastId = null;
 
         do {
-            $batch = DB::transaction(function () use ($keepExpiredForMinutes): array {
+            $batch = DB::transaction(function () use ($keepExpiredForMinutes, &$lastId): array {
                 $now = CarbonImmutable::now();
-                $groups = (new ExpiredReservations)->query($now)->orderBy('id')->limit(100)->lockForUpdate()->get();
+                $query = (new ExpiredReservations)->query($now);
+
+                if ($lastId !== null) {
+                    $query->where('id', '>', $lastId);
+                }
+
+                $groups = $query->orderBy('id')->limit(100)->lockForUpdate()->get();
 
                 $batchDeleted = 0;
 
                 foreach ($groups as $group) {
+                    $lastId = $group->id;
+
                     if ($group->status === InventoryReservation::STATE_RESERVED) {
                         $this->expireIfNeeded($group);
 

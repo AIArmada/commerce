@@ -33,7 +33,19 @@ trait EnforcesOwnerUniqueIdentity
                     ));
                 }
 
-                $owner = $model->isGlobal() ? null : OwnerContext::resolve();
+                $ownerType = $model->getAttribute('owner_type');
+                $ownerId = $model->getAttribute('owner_id');
+
+                if ($ownerType === null || $ownerId === null) {
+                    $ownerType = null;
+                    $ownerId = null;
+
+                    if (! $model->exists) {
+                        $owner = OwnerContext::resolve();
+                        $ownerType = $owner?->getMorphClass();
+                        $ownerId = $owner?->getKey();
+                    }
+                }
 
                 foreach ($columns as $column) {
                     $value = $model->getAttribute($column);
@@ -50,11 +62,11 @@ trait EnforcesOwnerUniqueIdentity
                         $query = $model->modifyUniqueIdentityQuery($query);
                     }
 
-                    if ($owner === null) {
+                    if ($ownerType === null || $ownerId === null) {
                         $query->whereNull('owner_type')->whereNull('owner_id');
                     } else {
-                        $query->where('owner_type', $owner->getMorphClass())
-                            ->where('owner_id', $owner->getKey());
+                        $query->where('owner_type', $ownerType)
+                            ->where('owner_id', $ownerId);
                     }
 
                     if ($model->exists) {

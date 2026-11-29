@@ -113,6 +113,8 @@ final class InventorySupplierLeadtime extends Model implements Auditable
                 }
             }
 
+            $referencesPermittedGlobal = false;
+
             if ($leadtime->inventoryable_type !== null || $leadtime->inventoryable_id !== null) {
                 $inventoryable = $leadtime->inventoryable;
 
@@ -120,22 +122,26 @@ final class InventorySupplierLeadtime extends Model implements Auditable
                     throw new AuthorizationException('Invalid inventoryable for supplier leadtime in current owner context.');
                 }
 
+                InventoryOwnerWriteGuard::assertReferencedOwner($inventoryable, 'Inventory leadtime inventoryable');
+
                 /** @var string|null $inventoryableOwnerType */
                 $inventoryableOwnerType = $inventoryable->getAttribute('owner_type');
                 /** @var int|string|null $inventoryableOwnerId */
                 $inventoryableOwnerId = $inventoryable->getAttribute('owner_id');
 
                 if ($inventoryableOwnerType !== null && $inventoryableOwnerId !== null) {
-                    InventoryOwnerWriteGuard::assertReferencedOwner($inventoryable, 'Inventory leadtime inventoryable');
-
                     $leadtime->owner_type = $inventoryableOwnerType;
                     $leadtime->owner_id = $inventoryableOwnerId;
 
                     return;
                 }
+
+                $referencesPermittedGlobal = true;
             }
 
             if (! (bool) config('inventory.owner.auto_assign_on_create', true)) {
+                InventoryOwnerWriteGuard::assertOwnerResolved($leadtime, 'Inventory supplier leadtime', $referencesPermittedGlobal);
+
                 return;
             }
 

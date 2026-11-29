@@ -134,6 +134,8 @@ final class InventoryBackorder extends Model implements Auditable
             }
 
             if (! (bool) config('inventory.owner.auto_assign_on_create', true)) {
+                InventoryOwnerWriteGuard::assertOwnerResolved($backorder, 'Inventory backorder');
+
                 return;
             }
 

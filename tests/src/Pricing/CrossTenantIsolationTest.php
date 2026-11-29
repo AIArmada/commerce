@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
-use AIArmada\CommerceSupport\Contracts\Priceable;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -17,6 +16,7 @@ use AIArmada\Pricing\Support\CustomerPriceResolver;
 use AIArmada\Pricing\Support\PromotionalPriceResolver;
 use AIArmada\Pricing\Support\SegmentPriceResolver;
 use AIArmada\Pricing\Support\TierResolver;
+use AIArmada\Products\Models\Product;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -59,38 +59,12 @@ it('blocks cross-tenant reads and writes for owned price lists/prices', function
         'is_active' => true,
     ]);
 
-    $item = new class implements Priceable
-    {
-        public function getBuyableIdentifier(): string
-        {
-            return 'item-xt';
-        }
-
-        public function getBasePrice(): int
-        {
-            return 10_000;
-        }
-
-        public function getComparePrice(): ?int
-        {
-            return null;
-        }
-
-        public function isOnSale(): bool
-        {
-            return false;
-        }
-
-        public function getDiscountPercentage(): ?float
-        {
-            return null;
-        }
-    };
+    $product = Product::factory()->create(['price' => 10_000]);
 
     Price::query()->create([
         'price_list_id' => $listB->id,
-        'priceable_type' => get_class($item),
-        'priceable_id' => $item->getBuyableIdentifier(),
+        'priceable_type' => $product->getMorphClass(),
+        'priceable_id' => $product->getKey(),
         'amount' => 5_000,
         'currency' => 'MYR',
     ]);
@@ -104,14 +78,14 @@ it('blocks cross-tenant reads and writes for owned price lists/prices', function
         new SegmentPriceResolver,
     );
 
-    $result = $calculator->calculate($item, 1, ['price_list_id' => $listB->id]);
+    $result = $calculator->calculate($product, 1, ['price_list_id' => $listB->id]);
 
     expect($result->finalPrice)->toBe(10_000);
 
     expect(fn () => Price::query()->create([
         'price_list_id' => $listB->id,
-        'priceable_type' => get_class($item),
-        'priceable_id' => $item->getBuyableIdentifier(),
+        'priceable_type' => $product->getMorphClass(),
+        'priceable_id' => $product->getKey(),
         'amount' => 4_000,
         'currency' => 'MYR',
     ]))

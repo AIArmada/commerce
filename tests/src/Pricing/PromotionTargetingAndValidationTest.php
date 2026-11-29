@@ -13,6 +13,8 @@ use AIArmada\Promotions\Contracts\PromotionServiceInterface;
 use AIArmada\Promotions\Enums\PromotionType;
 use AIArmada\Promotions\Models\Promotion;
 use AIArmada\Promotions\Services\PromotionService;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Str;
 
@@ -207,3 +209,17 @@ it('keeps activation flags in sync through the transition helpers', function ():
         ->and($list->deactivated_at)->toBeNull()
         ->and($list->isActive())->toBeTrue();
 });
+
+it('treats invalid priceable morph references as unresolvable instead of crashing', function (): void {
+    $adjustment = new ApplyPromotionalAdjustment;
+    $effectiveAt = CarbonImmutable::now();
+
+    expect($adjustment->apply('Missing\\PromotionalPriceable', 'reference', 1000, 1, $effectiveAt))->toBeNull()
+        ->and($adjustment->apply(AbstractPromotionalPriceable::class, 'reference', 1000, 1, $effectiveAt))->toBeNull()
+        ->and($adjustment->apply(Product::class, 'not-a-valid-uuid', 1000, 1, $effectiveAt))->toBeNull();
+});
+
+abstract class AbstractPromotionalPriceable extends Model
+{
+    protected $table = 'products';
+}

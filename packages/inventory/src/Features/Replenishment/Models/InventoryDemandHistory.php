@@ -105,6 +105,8 @@ final class InventoryDemandHistory extends Model
             }
 
             if (! (bool) config('inventory.owner.auto_assign_on_create', true)) {
+                InventoryOwnerWriteGuard::assertOwnerResolved($demandHistory, 'Inventory demand history');
+
                 return;
             }
 

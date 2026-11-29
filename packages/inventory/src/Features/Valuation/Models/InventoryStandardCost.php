@@ -80,6 +80,8 @@ final class InventoryStandardCost extends Model implements Auditable
             }
 
             if (! (bool) config('inventory.owner.auto_assign_on_create', true)) {
+                InventoryOwnerWriteGuard::assertOwnerResolved($cost, 'Inventory standard cost');
+
                 return;
             }
 

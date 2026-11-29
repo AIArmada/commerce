@@ -43,9 +43,9 @@ it('reports duplicate identity with a domain exception while the database stays 
         'owner_id' => $owner?->getKey(),
     ]))->toThrow(InvalidArgumentException::class, 'already used');
 
-    // Auto-assigned creates rely on the partial unique index.
+    // Auto-assigned creates resolve the active tenant for the pre-check.
     expect(fn () => Product::create(['name' => 'Identity Three', 'slug' => 'identity-clash', 'price' => 1000]))
-        ->toThrow(QueryException::class);
+        ->toThrow(InvalidArgumentException::class, 'already used');
 
     // Beneath the model events the partial unique index still enforces.
     expect(fn () => Product::withoutEvents(fn (): Product => Product::query()->create([

@@ -154,6 +154,8 @@ final class InventoryCostLayer extends Model implements Auditable
                 }
 
                 if (! (bool) config('inventory.owner.auto_assign_on_create', true)) {
+                    InventoryOwnerWriteGuard::assertOwnerResolved($layer, 'Inventory cost layer');
+
                     return;
                 }
 

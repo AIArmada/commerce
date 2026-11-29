@@ -12,6 +12,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
+use ReflectionClass;
+use Throwable;
 
 final class ApplyPromotionalAdjustment
 {
@@ -134,10 +136,18 @@ final class ApplyPromotionalAdjustment
     {
         $type = Relation::getMorphedModel($type) ?? $type;
 
-        if (! is_a($type, Model::class, true)) {
+        if (! class_exists($type) || ! is_a($type, Model::class, true)) {
             return null;
         }
 
-        return $type::query()->whereKey($id)->first();
+        try {
+            if ((new ReflectionClass($type))->isAbstract()) {
+                return null;
+            }
+
+            return $type::query()->whereKey($id)->first();
+        } catch (Throwable) {
+            return null;
+        }
     }
 }

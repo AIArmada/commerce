@@ -80,6 +80,10 @@ final class InventoryOwnerWriteGuard
         $ownerId = $referenced->getAttribute('owner_id');
 
         if ($ownerType === null && $ownerId === null) {
+            if ($owner !== null && ! InventoryOwnerScope::includeGlobal()) {
+                throw new AuthorizationException(sprintf('%s references a global record from a tenant context.', $label));
+            }
+
             return;
         }
 
@@ -87,6 +91,28 @@ final class InventoryOwnerWriteGuard
             || $ownerType !== $owner->getMorphClass()
             || (string) $ownerId !== (string) $owner->getKey()) {
             throw new AuthorizationException(sprintf('%s belongs to another owner context.', $label));
+        }
+    }
+
+    public static function assertOwnerResolved(Model $model, string $label, bool $allowGlobal = false): void
+    {
+        if (! InventoryOwnerScope::isEnabled() || $allowGlobal) {
+            return;
+        }
+
+        if (InventoryOwnerScope::resolveOwner() === null) {
+            return;
+        }
+
+        if ((bool) config('inventory.owner.auto_assign_on_create', true)) {
+            return;
+        }
+
+        if ($model->getAttribute('owner_type') === null && $model->getAttribute('owner_id') === null) {
+            throw new AuthorizationException(sprintf(
+                '%s cannot be saved as a global record from a tenant context while owner auto-assignment is disabled.',
+                $label,
+            ));
         }
     }
 }

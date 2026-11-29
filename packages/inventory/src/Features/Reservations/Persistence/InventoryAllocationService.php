@@ -250,6 +250,7 @@ final class InventoryAllocationService implements CartStockReservations
                     ->where('inventoryable_id', $model->getKey())
                     ->forCart($cartId)->whereNull('reservation_group_id')
                     ->with('location')
+                    ->orderBy('id')
                     ->lockForUpdate()
             );
 
@@ -289,6 +290,7 @@ final class InventoryAllocationService implements CartStockReservations
                 InventoryAllocation::query()
                     ->forCart($cartId)->whereNull('reservation_group_id')
                     ->with('location')
+                    ->orderBy('id')
                     ->lockForUpdate()
             );
 
@@ -317,6 +319,7 @@ final class InventoryAllocationService implements CartStockReservations
             $allocationsQuery = InventoryOwnerScope::forMutation(
                 InventoryAllocation::query()
                     ->where('reservation_group_id', $reservationGroupId)
+                    ->orderBy('id')
                     ->lockForUpdate()
             );
 
@@ -352,6 +355,7 @@ final class InventoryAllocationService implements CartStockReservations
                 InventoryAllocation::query()
                     ->forCart($cartId)->whereNull('reservation_group_id')
                     ->with('location')
+                    ->orderBy('id')
                     ->lockForUpdate()
             );
 
@@ -388,6 +392,7 @@ final class InventoryAllocationService implements CartStockReservations
             $allocationsQuery = InventoryOwnerScope::forMutation(
                 InventoryAllocation::query()
                     ->where('reservation_group_id', $reservationGroupId)
+                    ->orderBy('id')
                     ->lockForUpdate()
             );
 

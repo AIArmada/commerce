@@ -16,6 +16,8 @@ use AIArmada\Inventory\Features\Stock\Services\InventoryService;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 describe('CheckoutReservationService', function (): void {
     beforeEach(function (): void {
@@ -452,5 +454,70 @@ describe('CheckoutReservationService', function (): void {
         }
 
         expect(InventoryReservation::query()->where('reference', 'ref-locked')->exists())->toBeFalse();
+    });
+
+    it('terminates cleanup in bounded batches when retained reservations exceed a batch', function (): void {
+        config()->set('inventory.cleanup.keep_expired_for_minutes', 30);
+
+        $now = CarbonImmutable::now();
+        $table = (new InventoryReservation)->getTable();
+        $rows = [];
+
+        for ($index = 0; $index < 120; $index++) {
+            $rows[] = [
+                'id' => (string) Str::uuid(),
+                'reference' => 'retained-terminal-' . $index,
+                'status' => InventoryReservation::STATE_RELEASED,
+                'line_snapshot' => json_encode([]),
+                'owner_type' => null,
+                'owner_id' => null,
+                'order_id' => null,
+                'ttl_seconds' => 900,
+                'expires_at' => $now,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }
+
+        for ($index = 0; $index < 100; $index++) {
+            $rows[] = [
+                'id' => (string) Str::uuid(),
+                'reference' => 'retained-expired-' . $index,
+                'status' => InventoryReservation::STATE_RESERVED,
+                'line_snapshot' => json_encode([]),
+                'owner_type' => null,
+                'owner_id' => null,
+                'order_id' => null,
+                'ttl_seconds' => 900,
+                'expires_at' => $now->subMinute(),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }
+
+        for ($index = 0; $index < 5; $index++) {
+            $rows[] = [
+                'id' => (string) Str::uuid(),
+                'reference' => 'past-cutoff-' . $index,
+                'status' => InventoryReservation::STATE_RELEASED,
+                'line_snapshot' => json_encode([]),
+                'owner_type' => null,
+                'owner_id' => null,
+                'order_id' => null,
+                'ttl_seconds' => 900,
+                'expires_at' => $now,
+                'created_at' => $now->subHour(),
+                'updated_at' => $now->subHour(),
+            ];
+        }
+
+        DB::table($table)->insert($rows);
+
+        $deleted = $this->reservationService->cleanupExpiredReservations();
+
+        expect($deleted)->toBe(5)
+            ->and(InventoryReservation::query()->count())->toBe(220)
+            ->and(InventoryReservation::query()->where('status', InventoryReservation::STATE_EXPIRED)->count())->toBe(100)
+            ->and(InventoryReservation::query()->where('reference', 'like', 'past-cutoff-%')->count())->toBe(0);
     });
 });

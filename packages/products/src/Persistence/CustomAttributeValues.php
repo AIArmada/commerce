@@ -9,6 +9,7 @@ use AIArmada\Products\Models\Attribute;
 use AIArmada\Products\Models\AttributeValue;
 use AIArmada\Products\Models\Product;
 use AIArmada\Products\Models\Variant;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 
 final readonly class CustomAttributeValues
@@ -30,9 +31,32 @@ final readonly class CustomAttributeValues
     /** @param array<string, mixed> $attributes */
     public function setMany(Product | Variant $record, array $attributes, ?string $locale = null): void
     {
+        if ($attributes === []) {
+            return;
+        }
+
         DB::transaction(function () use ($record, $attributes, $locale): void {
+            $locked = $this->lock($record);
+
+            $rows = Attribute::query()
+                ->forOwner()
+                ->whereIn('code', array_keys($attributes))
+                ->orderByRaw('CASE WHEN owner_id IS NULL THEN 1 ELSE 0 END')
+                ->get()
+                ->unique('code')
+                ->keyBy('code');
+
             foreach ($attributes as $code => $value) {
-                $this->set($record, $code, $value, $locale);
+                $attribute = $rows->get((string) $code);
+
+                if (! $attribute instanceof Attribute) {
+                    throw (new ModelNotFoundException)->setModel(Attribute::class, [(string) $code]);
+                }
+
+                $locked->attributeValues()->updateOrCreate(
+                    ['attribute_id' => $attribute->id, 'locale' => $locale],
+                    ['value' => $attribute->serializeValue($value)],
+                );
             }
         }, 3);
     }

@@ -6,6 +6,7 @@ namespace AIArmada\Inventory\Features\Reservations\EntryPoints\Console;
 
 use AIArmada\CommerceSupport\Support\OwnerBatchRunner;
 use AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation;
+use AIArmada\Inventory\Features\Reservations\Models\InventoryReservation;
 use AIArmada\Inventory\Features\Reservations\Persistence\CheckoutReservationService;
 use AIArmada\Inventory\Features\Reservations\Persistence\InventoryAllocationService;
 use AIArmada\Inventory\Features\Reservations\Queries\ExpiredReservations;
@@ -33,7 +34,7 @@ final class CleanupExpiredAllocationsCommand extends Command
         $this->info('Cleaning up expired inventory allocations...');
 
         $runner = new OwnerBatchRunner(
-            InventoryAllocation::class,
+            [InventoryAllocation::class, InventoryReservation::class],
             ['enabled' => 'inventory.owner.enabled'],
         );
 

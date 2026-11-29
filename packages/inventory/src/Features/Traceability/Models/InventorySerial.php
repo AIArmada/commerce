@@ -449,6 +449,8 @@ final class InventorySerial extends Model implements Auditable
                 }
 
                 if (! (bool) config('inventory.owner.auto_assign_on_create', true)) {
+                    InventoryOwnerWriteGuard::assertOwnerResolved($serial, 'Inventory serial');
+
                     return;
                 }
 

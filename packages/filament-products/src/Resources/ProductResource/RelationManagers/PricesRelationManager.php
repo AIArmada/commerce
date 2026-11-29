@@ -150,8 +150,7 @@ final class PricesRelationManager extends RelationManager
                 Tables\Columns\IconColumn::make('is_active')
                     ->label('Active')
                     ->boolean()
-                    ->getStateUsing(fn (Price $record): bool => $record->isActive())
-                    ->sortable(),
+                    ->getStateUsing(fn (Price $record): bool => $record->isActive()),
 
                 Tables\Columns\TextColumn::make('starts_at')
                     ->label('Starts')

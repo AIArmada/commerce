@@ -23,28 +23,28 @@ it('rejects duplicate global product slugs and skus', function (): void {
     });
 });
 
-it('resolves same-owner slug retries through createOrFirst', function (): void {
+it('rejects same-owner slug retries before createOrFirst reaches the unique index', function (): void {
     $owner = User::query()->create([
         'name' => 'Idempotent Owner',
         'email' => 'idempotent-owner-products@example.com',
         'password' => 'secret',
     ]);
 
-    $first = OwnerContext::withOwner($owner, fn (): Product => Product::query()->createOrFirst(
+    OwnerContext::withOwner($owner, fn (): Product => Product::query()->createOrFirst(
         ['slug' => 'idempotent-owner-slug'],
         ['name' => 'First Product'],
     ));
-    $second = OwnerContext::withOwner($owner, fn (): Product => Product::query()->createOrFirst(
+
+    expect(fn () => OwnerContext::withOwner($owner, fn (): Product => Product::query()->createOrFirst(
         ['slug' => 'idempotent-owner-slug'],
         ['name' => 'Retry Product'],
-    ));
+    )))->toThrow(InvalidArgumentException::class, 'already used');
 
     $count = OwnerContext::withOwner($owner, static fn (): int => Product::query()
         ->where('slug', 'idempotent-owner-slug')
         ->count());
 
-    expect($second->is($first))->toBeTrue()
-        ->and($count)->toBe(1);
+    expect($count)->toBe(1);
 });
 
 it('scopes product slugs and skus by the owner tuple', function (): void {
