@@ -42,12 +42,11 @@ use AIArmada\Checkout\Support\ChipPaymentStatusMapper;
 use AIArmada\Checkout\Support\ChipPurchasePayloadBuilder;
 use AIArmada\Chip\Data\PurchaseData;
 use AIArmada\Chip\Facades\Chip;
+use AIArmada\Commerce\Tests\FilamentCashier\Fixtures\ChipBillableUser;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Event;
-
-use function Pest\Laravel\mock;
 
 /*
 |--------------------------------------------------------------------------
@@ -267,34 +266,17 @@ function chk08Service(PaymentGatewayResolverInterface $resolver, object $tracker
     return $service;
 }
 
-final class Chk08Session extends CheckoutSession
+function chk08BillableSession(string $cartId): CheckoutSession
 {
-    /** @var array<string, mixed> */
-    private array $pinnedRelations = [];
+    $billable = ChipBillableUser::query()->create([
+        'name' => 'Checkout Billable',
+        'email' => $cartId . '@example.test',
+        'password' => 'test-password',
+    ]);
 
-    public function pinRelation(string $name, mixed $value): self
-    {
-        $this->pinnedRelations[$name] = $value;
-        $this->setRelation($name, $value);
-
-        return $this;
-    }
-
-    public function refresh()
-    {
-        parent::refresh();
-
-        foreach ($this->pinnedRelations as $name => $value) {
-            $this->setRelation($name, $value);
-        }
-
-        return $this;
-    }
-}
-
-function chk08BillableSession(string $cartId): Chk08Session
-{
-    $session = Chk08Session::forceCreate([
+    return CheckoutSession::forceCreate([
+        'billable_type' => $billable->getMorphClass(),
+        'billable_id' => $billable->getKey(),
         'cart_id' => $cartId,
         'status' => Pending::class,
         'selected_payment_gateway' => 'cashier',
@@ -310,15 +292,6 @@ function chk08BillableSession(string $cartId): Chk08Session
             'create_order' => 'pending',
         ],
     ]);
-
-    return $session->pinRelation('billable', mock(BillableContract::class));
-}
-
-function chk08Reload(Chk08Session $session): Chk08Session
-{
-    $billable = $session->billable;
-
-    return $session->fresh()->pinRelation('billable', $billable);
 }
 
 /**
@@ -977,7 +950,7 @@ describe('built-in processor exception paths', function (): void {
         Event::assertNotDispatched(CheckoutFailed::class);
         Event::assertNotDispatched(CheckoutStepFailed::class);
 
-        $recovered = $service->retryPayment(chk08KeepPrepStepsValid(chk08Reload($session)));
+        $recovered = $service->retryPayment(chk08KeepPrepStepsValid($session->fresh()));
 
         expect($recovered->requiresRedirect())->toBeTrue()
             ->and($recovered->redirectUrl)->toBe('https://gateway.example.test/pay/chk08-cashier');
