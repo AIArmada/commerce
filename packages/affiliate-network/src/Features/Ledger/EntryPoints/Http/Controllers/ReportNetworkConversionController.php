@@ -154,6 +154,9 @@ final class ReportNetworkConversionController extends Controller
                 subId3: $validated['sub_id_3'] ?? null,
                 metadata: $this->decisionMetadata($engineTouchAt, $networkClickedAt),
                 couponId: $coupon instanceof OfferCouponRecord ? $coupon->id : null,
+                country: $validated['country'] ?? null,
+                channel: $validated['channel'] ?? null,
+                device: $validated['device'] ?? null,
             );
         } catch (AffiliateProfileRequired $exception) {
             return response()->json([
