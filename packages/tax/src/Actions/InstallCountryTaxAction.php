@@ -64,6 +64,7 @@ final readonly class InstallCountryTaxAction
                 }
 
                 if ($setAsDefault && $attributes['code'] === $preset->countryCode) {
+                    $this->owned(TaxZone::query(), $owner)->where('is_default', true)->update(['is_default' => false]);
                     $attributes['is_default'] = true;
                 }
 

@@ -74,7 +74,7 @@ return [
             'standard' => [
                 'rate' => 700,
                 'effective_from' => null,
-                'effective_until' => '2027-09-30 17:00:00',
+                'effective_until' => '2027-09-30T17:00:00Z',
             ],
         ],
     ],
@@ -98,8 +98,8 @@ return [
         'temporary_rates' => [
             'reduced' => [
                 'rate' => 800,
-                'effective_from' => '2025-06-30 17:00:00',
-                'effective_until' => '2026-12-31 17:00:00',
+                'effective_from' => '2025-06-30T17:00:00Z',
+                'effective_until' => '2026-12-31T17:00:00Z',
             ],
         ],
     ],

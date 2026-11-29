@@ -162,45 +162,27 @@ class TaxZone extends Model implements Auditable
      */
     public function scopeForAddress(Builder $query, string $country, ?string $state = null, ?string $postcode = null): Builder
     {
-        return $query
-            ->active()
-            ->where(function (Builder $builder) use ($country): void {
-                $builder
-                    ->whereNull('countries')
-                    ->orWhereJsonLength('countries', 0)
-                    ->orWhere(fn (Builder $inner): Builder => self::whereNormalizedJsonContains($inner, 'countries', $country));
-            })
-            ->where(function (Builder $builder) use ($state): void {
-                $builder->whereNull('states')->orWhereJsonLength('states', 0);
+        $countryColumn = $query->qualifyColumn('countries');
+        $stateColumn = $query->qualifyColumn('states');
+        $postcodeColumn = $query->qualifyColumn('postcodes');
+        $country = mb_strtoupper(mb_trim($country));
+        $state = $state === null ? null : mb_strtoupper(mb_trim($state));
 
-                if ($state !== null && mb_trim($state) !== '') {
-                    $builder->orWhere(fn (Builder $inner): Builder => self::whereNormalizedJsonContains($inner, 'states', $state));
+        return $query
+            ->where($query->qualifyColumn('is_active'), true)
+            ->where(function (Builder $builder) use ($country, $countryColumn): void {
+                $builder->whereNull($countryColumn)
+                    ->orWhereJsonContains($countryColumn, $country);
+            })
+            ->where(function (Builder $builder) use ($state, $stateColumn): void {
+                $builder->whereNull($stateColumn);
+
+                if ($state !== null && $state !== '') {
+                    $builder->orWhereJsonContains($stateColumn, $state);
                 }
             })
-            ->when($postcode === null || mb_trim($postcode) === '', function (Builder $builder): void {
-                $builder->where(function (Builder $inner): void {
-                    $inner->whereNull('postcodes')->orWhereJsonLength('postcodes', 0);
-                });
-            })
-            ->orderBy('priority', 'desc');
-    }
-
-    /**
-     * @param  Builder<static>  $query
-     * @param  'countries'|'states'  $column
-     * @return Builder<static>
-     */
-    private static function whereNormalizedJsonContains(Builder $query, string $column, string $value): Builder
-    {
-        $value = mb_strtoupper(mb_trim($value));
-        $driver = $query->getModel()->getConnection()->getDriverName();
-
-        return match ($driver) {
-            'pgsql' => $query->whereRaw("exists (select 1 from jsonb_array_elements_text(cast({$column} as jsonb)) as entry(value) where upper(trim(entry.value)) = ?)", [$value]),
-            'sqlite' => $query->whereRaw("exists (select 1 from json_each({$column}) where upper(trim(value)) = ?)", [$value]),
-            'mysql', 'mariadb' => $query->whereRaw("exists (select 1 from json_table({$column}, '$[*]' columns (entry varchar(255) path '$')) as entries where upper(trim(entries.entry)) = ?)", [$value]),
-            default => $query->whereJsonContains($column, $value),
-        };
+            ->when($postcode === null || mb_trim($postcode) === '', fn (Builder $builder): Builder => $builder->whereNull($postcodeColumn))
+            ->orderBy($query->qualifyColumn('priority'), 'desc');
     }
 
     // =========================================================================
@@ -212,24 +194,27 @@ class TaxZone extends Model implements Auditable
      */
     public function matchesAddress(string $country, ?string $state = null, ?string $postcode = null): bool
     {
-        // Check country match
-        if (! empty($this->countries) && ! in_array(mb_strtoupper(mb_trim($country)), array_map(static fn (string $value): string => mb_strtoupper(mb_trim($value)), $this->countries), true)) {
+        $countries = self::normalizeGeography($this->countries);
+        $states = self::normalizeGeography($this->states);
+        $postcodes = self::normalizeGeography($this->postcodes);
+
+        if ($countries !== null && ! in_array(mb_strtoupper(mb_trim($country)), $countries, true)) {
             return false;
         }
 
         // A restricted zone requires a matching state.
-        if (! empty($this->states) && ($state === null || mb_trim($state) === '' || ! in_array(mb_strtoupper(mb_trim($state)), array_map(static fn (string $value): string => mb_strtoupper(mb_trim($value)), $this->states), true))) {
+        if ($states !== null && ($state === null || ! in_array(mb_strtoupper(mb_trim($state)), $states, true))) {
             return false;
         }
 
         // Check postcode match (if postcodes are specified)
-        if (! empty($this->postcodes)) {
+        if ($postcodes !== null) {
             if ($postcode === null || mb_trim($postcode) === '') {
                 return false;
             }
 
             $matches = false;
-            foreach ($this->postcodes as $pattern) {
+            foreach ($postcodes as $pattern) {
                 if (PostcodeMatcher::matches($postcode, $pattern)) {
                     $matches = true;
 
@@ -287,8 +272,10 @@ class TaxZone extends Model implements Auditable
                 }
             }
 
-            if ($zone->isDirty('countries') && is_array($zone->countries)) {
-                $zone->countries = array_values(array_unique(array_map(static fn (string $value): string => mb_strtoupper(mb_trim($value)), $zone->countries)));
+            foreach (['countries', 'states', 'postcodes'] as $field) {
+                if ($zone->isDirty($field)) {
+                    $zone->{$field} = self::normalizeGeography($zone->getAttribute($field));
+                }
             }
 
             self::assertCodeIsUnique($zone);
@@ -305,6 +292,24 @@ class TaxZone extends Model implements Auditable
         static::deleted(static function (): void {
             self::clearResolverCache();
         });
+    }
+
+    /** @return list<string>|null */
+    private static function normalizeGeography(mixed $values): ?array
+    {
+        if (! is_array($values)) {
+            return null;
+        }
+
+        $normalized = [];
+
+        foreach ($values as $value) {
+            if (is_string($value) && mb_trim($value) !== '') {
+                $normalized[] = mb_strtoupper(mb_trim($value));
+            }
+        }
+
+        return $normalized === [] ? null : array_values(array_unique($normalized));
     }
 
     private static function clearResolverCache(): void

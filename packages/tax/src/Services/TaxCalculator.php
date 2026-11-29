@@ -78,6 +78,10 @@ class TaxCalculator implements TaxCalculatorInterface
         }
 
         $rates = $this->getRates($taxClass, $zone, (bool) ($context['is_shipping'] ?? false), $context, $memo instanceof TaxCalculationMemo ? $memo : null);
+        if ($rates->isEmpty()) {
+            return $this->createZeroResult($zone->id, $context, $zone);
+        }
+
         $filtered = $countrySystem->filterRates(
             $rates->map(static fn (TaxRate $rate): CountryTaxRateData => new CountryTaxRateData(
                 $rate->id,
@@ -142,7 +146,7 @@ class TaxCalculator implements TaxCalculatorInterface
      */
     protected function getRates(string $taxClass, TaxZone $zone, bool $isShipping, array $context, ?TaxCalculationMemo $memo = null): Collection
     {
-        $at = $context['calculated_at'] ?? null;
+        $at = $context['calculated_at'] ?? $memo?->effectiveAt();
 
         if ($at !== null && ! $at instanceof DateTimeInterface) {
             throw new InvalidArgumentException('Tax calculation time must implement DateTimeInterface.');

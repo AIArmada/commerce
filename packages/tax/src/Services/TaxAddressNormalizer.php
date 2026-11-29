@@ -30,15 +30,9 @@ final class TaxAddressNormalizer
             return null;
         }
 
-        foreach (['country_code', 'countryCode', 'country', 'state_code', 'state', 'region', 'postcode', 'postal_code', 'zip'] as $key) {
-            if (isset($address[$key]) && ! is_string($address[$key])) {
-                return null;
-            }
-        }
-
         $country = self::firstString($address, ['country_code', 'countryCode', 'country']);
         $state = self::firstString($address, ['state_code', 'state', 'region']);
-        $postcode = self::firstString($address, ['postcode', 'postal_code', 'zip']);
+        $postcode = self::firstString($address, ['postcode', 'postal_code', 'zip'], allowInteger: true);
 
         if ($country === null || preg_match('/^[A-Z]{2}$/D', mb_strtoupper($country)) !== 1) {
             return null;
@@ -55,10 +49,14 @@ final class TaxAddressNormalizer
      * @param  array<string, mixed>  $address
      * @param  list<string>  $keys
      */
-    private static function firstString(array $address, array $keys): ?string
+    private static function firstString(array $address, array $keys, bool $allowInteger = false): ?string
     {
         foreach ($keys as $key) {
             $value = $address[$key] ?? null;
+
+            if ($allowInteger && is_int($value) && $value >= 0) {
+                return (string) $value;
+            }
 
             if (is_string($value) && mb_trim($value) !== '') {
                 return mb_trim($value);

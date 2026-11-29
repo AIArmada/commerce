@@ -19,7 +19,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use OwenIt\Auditing\Contracts\Auditable;
@@ -40,8 +39,8 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property bool $is_shipping
  * @property int $priority
  * @property bool $is_active
- * @property Carbon|null $effective_from
- * @property Carbon|null $effective_until
+ * @property CarbonImmutable|null $effective_from
+ * @property CarbonImmutable|null $effective_until
  */
 class TaxRate extends TaxModel implements Auditable
 {
@@ -90,8 +89,8 @@ class TaxRate extends TaxModel implements Auditable
             'is_shipping' => 'boolean',
             'priority' => 'integer',
             'is_active' => 'boolean',
-            'effective_from' => 'datetime',
-            'effective_until' => 'datetime',
+            'effective_from' => 'immutable_datetime',
+            'effective_until' => 'immutable_datetime',
         ];
     }
 
@@ -224,9 +223,11 @@ class TaxRate extends TaxModel implements Auditable
     {
         $at = $at === null ? CarbonImmutable::now('UTC') : CarbonImmutable::instance($at)->utc();
 
+        $instant = self::formatEffectiveInstant($at, $query->getModel()->getConnection()->getDriverName());
+
         return $query
-            ->where(fn (Builder $inner): Builder => $inner->whereNull('effective_from')->orWhere('effective_from', '<=', $at))
-            ->where(fn (Builder $inner): Builder => $inner->whereNull('effective_until')->orWhere('effective_until', '>', $at));
+            ->where(fn (Builder $inner): Builder => $inner->whereNull('effective_from')->orWhere('effective_from', '<=', $instant))
+            ->where(fn (Builder $inner): Builder => $inner->whereNull('effective_until')->orWhere('effective_until', '>', $instant));
     }
 
     /**
@@ -250,6 +251,44 @@ class TaxRate extends TaxModel implements Auditable
     // =========================================================================
     // HELPERS
     // =========================================================================
+
+    public function getEffectiveFromAttribute(?string $value): ?CarbonImmutable
+    {
+        return $value === null ? null : CarbonImmutable::parse($value, 'UTC')->utc();
+    }
+
+    public function getEffectiveUntilAttribute(?string $value): ?CarbonImmutable
+    {
+        return $value === null ? null : CarbonImmutable::parse($value, 'UTC')->utc();
+    }
+
+    public function setEffectiveFromAttribute(DateTimeInterface | string | null $value): void
+    {
+        $this->attributes['effective_from'] = $this->normalizeEffectiveInstant($value);
+    }
+
+    public function setEffectiveUntilAttribute(DateTimeInterface | string | null $value): void
+    {
+        $this->attributes['effective_until'] = $this->normalizeEffectiveInstant($value);
+    }
+
+    private function normalizeEffectiveInstant(DateTimeInterface | string | null $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $instant = $value instanceof DateTimeInterface
+            ? CarbonImmutable::instance($value)->utc()
+            : CarbonImmutable::parse($value, 'UTC')->utc();
+
+        return self::formatEffectiveInstant($instant, $this->getConnection()->getDriverName());
+    }
+
+    private static function formatEffectiveInstant(CarbonImmutable $instant, string $driver): string
+    {
+        return $instant->format($driver === 'pgsql' ? 'Y-m-d H:i:sP' : 'Y-m-d H:i:s');
+    }
 
     public function getRateAttribute(mixed $value): int | float
     {

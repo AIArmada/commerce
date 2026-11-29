@@ -6,12 +6,20 @@ namespace AIArmada\Tax\Services;
 
 use AIArmada\Tax\Models\TaxExemption;
 use AIArmada\Tax\Models\TaxRate;
+use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Database\Eloquent\Collection;
 
 final class TaxCalculationMemo
 {
     private const int MAX_ENTRIES = 500;
+
+    private ?CarbonImmutable $effectiveAt = null;
+
+    public function effectiveAt(): CarbonImmutable
+    {
+        return $this->effectiveAt ??= CarbonImmutable::now('UTC');
+    }
 
     /**
      * @var array<string, Collection<int, TaxRate>>
@@ -60,5 +68,6 @@ final class TaxCalculationMemo
     {
         $this->rates = [];
         $this->exemptions = [];
+        $this->effectiveAt = null;
     }
 }
