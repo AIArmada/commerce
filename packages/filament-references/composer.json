@@ -15,11 +15,6 @@
             "AIArmada\\FilamentReferences\\": "src/"
         }
     },
-    "autoload-dev": {
-        "psr-4": {
-            "AIArmada\\FilamentReferences\\Tests\\": "tests/"
-        }
-    },
     "extra": {
         "laravel": {
             "providers": [

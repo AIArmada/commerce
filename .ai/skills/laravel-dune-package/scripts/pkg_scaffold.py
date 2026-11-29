@@ -513,7 +513,26 @@ def main() -> int:
         plan[".ai/rules/index.md"] = plan_rules_index(root, source_dir)
         plan[".ai/rules/package-architecture.md"] = build_package_rule_file(args.layout, pkg_ns, source_dir)
 
-        apply_plan(root, plan, apply=args.apply, force=args.force, show_diff=args.diff)
+        monorepo = root.parent.parent
+        monorepo_manifest = monorepo / "composer.json"
+        if (
+            root.parent.name == "packages"
+            and monorepo_manifest.is_file()
+            and (monorepo / "tests" / "src").is_dir()
+            and json.loads(monorepo_manifest.read_text(encoding="utf-8")).get("name") == "aiarmada/commerce"
+        ):
+            # Keep package tooling in the package and Pest tests in the root suite.
+            test_namespace = pkg_ns.split("\\")[-1]
+            monorepo_plan: Dict[str, PlannedFile] = {}
+            for relative, item in plan.items():
+                if relative.startswith("tests/"):
+                    target = f"tests/src/{test_namespace}/{relative.removeprefix('tests/')}"
+                else:
+                    target = f"packages/{root.name}/{relative}"
+                monorepo_plan[target] = item
+            apply_plan(monorepo, monorepo_plan, apply=args.apply, force=args.force, show_diff=args.diff)
+        else:
+            apply_plan(root, plan, apply=args.apply, force=args.force, show_diff=args.diff)
         print(f"Detected package namespace '{pkg_ns}' (sourceDir: '{source_dir}', layout: {args.layout}).")
         print("Ensure `nikic/php-parser:^5` is in require-dev and add composer scripts: arch:boundaries, arch:writes, arch:check.")
         return 0
