@@ -12,6 +12,7 @@ use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\States\Created;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
@@ -297,4 +298,27 @@ it('normalizes currency aliases and rejects mixed-currency lines even on intake 
 
         expect($first->items()->count())->toBe(1);
     });
+});
+
+it('holds the intake lock until the outer transaction resolves', function (): void {
+    $flushHooks = captureAfterCommitHooks();
+    $createOrder = new CreateOrder;
+    $key = 'orders-intake-' . sha1('global|checkout|outer-lock');
+
+    $order = OwnerContext::withOwner(null, fn () => $createOrder->execute(
+        orderData: ['currency' => 'MYR', 'subtotal' => 5000, 'grand_total' => 5000],
+        items: [['name' => 'Outer Lock Item', 'quantity' => 1, 'unit_price' => 5000, 'currency' => 'MYR']],
+        intakeSource: 'checkout',
+        intakeId: 'outer-lock',
+    ));
+
+    $probe = Cache::lock($key, 1);
+
+    expect($order->intake_id)->toBe('outer-lock')
+        ->and($probe->get())->toBeFalse();
+
+    $flushHooks();
+
+    expect($probe->get())->toBeTrue();
+    $probe->release();
 });

@@ -16,6 +16,10 @@ use LogicException;
 
 final readonly class ManageDocWorkflows implements DocumentWorkflows
 {
+    public function __construct(
+        private DeleteDocWorkflowSteps $steps,
+    ) {}
+
     public function create(array $data): string
     {
         $attributes = Validator::make($data, [
@@ -69,6 +73,8 @@ final readonly class ManageDocWorkflows implements DocumentWorkflows
     {
         (new DocWorkflow)->getConnection()->transaction(function () use ($workflowId): void {
             $workflow = $this->lockWorkflow($workflowId);
+
+            $this->steps->execute((string) $workflow->getKey());
 
             if ($workflow->delete() !== true) {
                 throw new LogicException('Document workflow deletion was rejected.');

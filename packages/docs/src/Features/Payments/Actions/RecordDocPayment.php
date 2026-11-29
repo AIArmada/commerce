@@ -23,6 +23,10 @@ use Throwable;
 
 final readonly class RecordDocPayment implements DocumentPaymentRecorder
 {
+    public function __construct(
+        private DocumentLifecycle $lifecycle,
+    ) {}
+
     /**
      * @param  array<string, mixed>  $paymentData
      */
@@ -113,8 +117,8 @@ final readonly class RecordDocPayment implements DocumentPaymentRecorder
                 $maximum = (string) $lockedDoc->total_minor;
 
                 if ($lockedDoc->total_minor < 0 || ! ctype_digit($totalPaidBefore)
-                    || strlen($totalPaidBefore) > strlen($maximum)
-                    || (strlen($totalPaidBefore) === strlen($maximum) && strcmp($totalPaidBefore, $maximum) > 0)) {
+                    || mb_strlen($totalPaidBefore) > mb_strlen($maximum)
+                    || (mb_strlen($totalPaidBefore) === mb_strlen($maximum) && strcmp($totalPaidBefore, $maximum) > 0)) {
                     throw new LogicException('Recorded document payments exceed the document total.');
                 }
 
@@ -141,9 +145,9 @@ final readonly class RecordDocPayment implements DocumentPaymentRecorder
                 $totalPaid = $totalPaidBefore + $payment->amount_minor;
 
                 if ($totalPaid === $lockedDoc->total_minor) {
-                    app(DocumentLifecycle::class)->changeStatus((string) $lockedDoc->getKey(), Paid::class, "Payment recorded: {$payment->amount_minor} {$payment->currency} minor units");
+                    $this->lifecycle->changeStatus((string) $lockedDoc->getKey(), Paid::class, "Payment recorded: {$payment->amount_minor} {$payment->currency} minor units");
                 } elseif ($totalPaid > 0) {
-                    app(DocumentLifecycle::class)->changeStatus(
+                    $this->lifecycle->changeStatus(
                         (string) $lockedDoc->getKey(),
                         PartiallyPaid::class,
                         "Partial payment recorded: {$payment->amount_minor} {$payment->currency} minor units",
@@ -156,7 +160,7 @@ final readonly class RecordDocPayment implements DocumentPaymentRecorder
     }
 
     /**
-     * @param array<string, mixed> $data
+     * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
     private function validateDetails(array $data): array

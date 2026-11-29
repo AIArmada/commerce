@@ -405,7 +405,7 @@ interface PaymentHandler
 ## Events
 
 > **warning**
-> Breaking contract: custom `OrderPaid` producers must supply the actual payment amount in integer minor units, and custom `OrderRefunded` producers must supply the actual persisted refund id. There is no guessed timestamp/amount identity and no compatibility fallback; update custom producers to pass these values explicitly.
+> Breaking contract: custom `OrderPaid` producers must supply the actual payment amount in integer minor units and the settlement snapshot (`settled: true` only when that payment cleared the order balance); custom `OrderRefunded` producers must supply the actual persisted refund id. There is no guessed timestamp/amount identity and no compatibility fallback; update custom producers to pass these values explicitly.
 
 > **info**
 > A refund split across receipts emits one `OrderRefunded` event per persisted allocation row: `amount` is that row's amount and `refundId` is that row's id. Listeners that adjust totals must be idempotent per `refundId`.
@@ -413,7 +413,7 @@ interface PaymentHandler
 | Event | Properties |
 |-------|------------|
 | `OrderCreated` | `Order $order` |
-| `OrderPaid` | `Order $order`, `string $transactionId`, `string $gateway`, `int $amount` |
+| `OrderPaid` | `Order $order`, `string $transactionId`, `string $gateway`, `int $amount`, `bool $settled` |
 | `OrderProcessingStarted` | `Order $order`, `string $transactionId`, `string $gateway` |
 | `OrderShipped` | `Order $order`, `string $carrier`, `string $trackingNumber`, `?string $shipmentId` |
 | `OrderDelivered` | `Order $order` |

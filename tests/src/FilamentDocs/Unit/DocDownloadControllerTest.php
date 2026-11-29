@@ -9,11 +9,24 @@ use AIArmada\Docs\EntryPoints\Http\Controllers\DocDownloadController;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\Runtime\DocumentRendering;
 use AIArmada\Docs\Support\DocPdfPath;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Spatie\LaravelPdf\Facades\Pdf;
 use Spatie\LaravelPdf\PdfBuilder;
 
 uses(TestCase::class);
+
+beforeEach(function (): void {
+    $connection = DB::connection();
+
+    while ($connection->transactionLevel() > 0) {
+        $connection->commit();
+    }
+});
+
+afterEach(function (): void {
+    $this->artisan('migrate:fresh');
+});
 
 it('generates a missing pdf before download', function (): void {
     config()->set('docs.storage.disk', 'local');

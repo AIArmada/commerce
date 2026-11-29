@@ -12,6 +12,11 @@ use Closure;
 
 final readonly class DeleteOrder implements OrderDeletion
 {
+    public function __construct(
+        private OrderPaymentRetention $paymentRetention,
+        private AddressAttachmentWriter $addresses,
+    ) {}
+
     public function execute(Order $order, bool $force, Closure $delete): ?bool
     {
         if (! $order->exists) {
@@ -22,11 +27,13 @@ final readonly class DeleteOrder implements OrderDeletion
             $order->newQuery()->lockForUpdate()->findOrFail($order->getKey());
             $order->refresh();
 
-            return app(OrderPaymentRetention::class)->deleteOrder(
+            return $this->paymentRetention->deleteOrder(
                 (string) $order->getKey(),
                 $force,
                 function () use ($order, $delete): bool {
-                    app(AddressAttachmentWriter::class)->detachAll($order->getMorphClass(), (string) $order->getKey());
+                    $order->items()->delete();
+                    $order->orderNotes()->delete();
+                    $this->addresses->detachAll($order->getMorphClass(), (string) $order->getKey());
 
                     return $delete() === true;
                 },

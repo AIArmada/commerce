@@ -20,6 +20,8 @@ Use `Runtime\OrderInvoiceDownload` for authorized invoice download responses wit
 
 Keep Spatie PDF and Browsershot infrastructure in `Drivers\SpatieOrderDocumentRenderer`, bound through `Runtime\OrderDocumentRenderer`.
 
+After-commit dispatch must restore the order owner. Each outbox claim writes a claim token and attempt number, revalidates the order lifecycle before dispatch, and never holds an order row lock through listener I/O. Success, failure, suppression, and dead-state updates are token-fenced so stale workers cannot finalize newer claims. `OrderPaid` carries a `settled` snapshot: invoice creation requires it and revalidates live settlement, while confirmation email markers are written only after successful synchronous delivery.
+
 ## Verification
 
 From the commerce monorepo root:

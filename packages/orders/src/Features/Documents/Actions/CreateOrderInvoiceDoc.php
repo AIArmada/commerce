@@ -26,7 +26,10 @@ final readonly class CreateOrderInvoiceDoc
             $existing = $generatePdf ? $this->findExistingDoc($this->docService, $order, DocType::Invoice) : null;
 
             if ($existing !== null) {
-                $this->docService->generatePdf($existing, save: true);
+                $order->getConnection()->afterCommit(fn (): string => $this->runWithinOrderOwnerScope(
+                    $order,
+                    fn (): string => $this->docService->generatePdf($existing, save: true),
+                ));
 
                 return null;
             }
@@ -49,7 +52,10 @@ final readonly class CreateOrderInvoiceDoc
             });
 
             if ($docId !== null && $generatePdf) {
-                $this->docService->generatePdf($docId, save: true);
+                $order->getConnection()->afterCommit(fn (): string => $this->runWithinOrderOwnerScope(
+                    $order,
+                    fn (): string => $this->docService->generatePdf($docId, save: true),
+                ));
             }
 
             return $docId;

@@ -7,6 +7,7 @@ namespace AIArmada\Docs\Features\Templates\Actions;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
+use AIArmada\Docs\Contracts\DocumentTemplateReferences;
 use AIArmada\Docs\Contracts\DocumentTemplates;
 use AIArmada\Docs\Features\Templates\Models\DocTemplate;
 use Closure;
@@ -15,6 +16,10 @@ use Illuminate\Support\Facades\Validator;
 
 final readonly class ManageDocTemplates implements DocumentTemplates
 {
+    public function __construct(
+        private DocumentTemplateReferences $templateReferences,
+    ) {}
+
     public function create(array $data): string
     {
         $attributes = $this->validated($data);
@@ -58,12 +63,14 @@ final readonly class ManageDocTemplates implements DocumentTemplates
     public function remove(string $templateId): void
     {
         $this->serialize(function () use ($templateId): void {
-            $this->lockTemplate($templateId)->delete();
+            $template = $this->lockTemplate($templateId);
+            $this->templateReferences->detachTemplate((string) $template->getKey());
+            $template->delete();
         });
     }
 
     /** @template T
-     * @param Closure(): T $callback
+     * @param  Closure(): T  $callback
      * @return T
      */
     private function serialize(Closure $callback): mixed

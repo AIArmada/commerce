@@ -12,4 +12,6 @@ interface DocumentApprovalRequests
 
     /** @param list<string> $approvalIds */
     public function remove(string $docId, array $approvalIds): void;
+
+    public function deleteForDocument(string $docId): void;
 }

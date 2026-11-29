@@ -39,8 +39,8 @@ use AIArmada\Docs\Support\TemplateBlockRegistry;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Route;
@@ -50,7 +50,17 @@ use Spatie\LaravelPdf\PdfBuilder;
 use Spatie\ModelStates\Exceptions\CouldNotPerformTransition;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
-uses(RefreshDatabase::class);
+beforeEach(function (): void {
+    $connection = DB::connection();
+
+    while ($connection->transactionLevel() > 0) {
+        $connection->commit();
+    }
+});
+
+afterEach(function (): void {
+    $this->artisan('migrate:fresh');
+});
 
 afterEach(function (): void {
     Mockery::close();

@@ -7,7 +7,9 @@
       "AIArmada\\Docs\\Features\\Numbering\\Actions\\ManageDocSequences"
     ],
     "table:docs_sequence_numbers": [
-      "AIArmada\\Docs\\Features\\Numbering\\Actions\\SequenceManager"
+      "AIArmada\\Docs\\Features\\Numbering\\Actions\\SequenceManager",
+      "AIArmada\\Docs\\Features\\Numbering\\Actions\\ManageDocSequences",
+      "AIArmada\\Docs\\Features\\Numbering\\Actions\\DeleteDocSequenceNumbers"
     ],
     "store:docs.sequence-first-use": [
       "AIArmada\\Docs\\Features\\Numbering\\Actions\\SequenceManager",

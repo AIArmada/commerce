@@ -13,12 +13,22 @@ use AIArmada\Docs\Runtime\DocumentRendering;
 use AIArmada\Docs\States\Draft;
 use AIArmada\Docs\States\Sent;
 use AIArmada\Docs\Support\DocPdfPath;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Spatie\LaravelPdf\Facades\Pdf;
 use Spatie\LaravelPdf\PdfBuilder;
 
-uses(RefreshDatabase::class);
+beforeEach(function (): void {
+    $connection = DB::connection();
+
+    while ($connection->transactionLevel() > 0) {
+        $connection->commit();
+    }
+});
+
+afterEach(function (): void {
+    $this->artisan('migrate:fresh');
+});
 
 beforeEach(function (): void {
     config()->set('docs.storage.disk', 'docs');

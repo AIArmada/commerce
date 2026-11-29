@@ -30,6 +30,7 @@ final readonly class SweepOrderOutbox
             ->update([
                 'status' => OutboxStatus::Pending->value,
                 'claimed_at' => null,
+                'claim_token' => null,
                 'updated_at' => CarbonImmutable::now(),
             ]);
 

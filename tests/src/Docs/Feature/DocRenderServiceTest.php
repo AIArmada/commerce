@@ -21,9 +21,22 @@ use AIArmada\Docs\Runtime\DocumentRendering;
 use AIArmada\Docs\Support\TemplateBlockRegistry;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+beforeEach(function (): void {
+    $connection = DB::connection();
+
+    while ($connection->transactionLevel() > 0) {
+        $connection->commit();
+    }
+});
+
+afterEach(function (): void {
+    $this->artisan('migrate:fresh');
+});
 
 it('renders tiptap json body with merge tags and sanitized text', function (): void {
     $template = DocTemplate::factory()->create([

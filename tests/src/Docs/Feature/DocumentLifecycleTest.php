@@ -5,15 +5,18 @@ declare(strict_types=1);
 use AIArmada\Docs\Contracts\DocServiceInterface;
 use AIArmada\Docs\Contracts\DocumentLifecycle;
 use AIArmada\Docs\Features\Approvals\Models\DocApproval;
+use AIArmada\Docs\Features\Delivery\Models\DocEmail;
+use AIArmada\Docs\Features\Delivery\Models\DocShareLink;
 use AIArmada\Docs\Features\Lifecycle\Actions\DeleteStoredDocumentPdf;
 use AIArmada\Docs\Features\Lifecycle\Models\DocEInvoiceSubmission;
+use AIArmada\Docs\Features\Lifecycle\Models\DocStatusHistory;
+use AIArmada\Docs\Features\Versioning\Models\DocVersion;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\States\Draft;
 use AIArmada\Docs\States\Paid;
 use AIArmada\Docs\States\Refunded;
 use AIArmada\Docs\States\Sent;
 use AIArmada\Docs\Support\DocPdfPath;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Storage;
 
 it('marks eligible documents as sent once and skips terminal documents', function (): void {
@@ -127,21 +130,20 @@ it('rejects direct deletion of documents with a terminal financial status', func
     }
 });
 
-it('cascades dependent approvals on a bulk database delete', function (): void {
+it('cascades dependent approvals through the document deletion action', function (): void {
     $doc = Doc::factory()->create(['status' => Draft::class]);
     $approval = DocApproval::factory()->create(['doc_id' => $doc->getKey()]);
 
-    Doc::query()->whereKey($doc->getKey())->delete();
+    $doc->delete();
 
     expect(DocApproval::query()->find($approval->getKey()))->toBeNull();
 });
 
-it('protects e-invoice evidence even when deletion bypasses model events', function (): void {
+it('protects e-invoice evidence on direct model deletion', function (): void {
     $doc = Doc::factory()->create(['status' => Draft::class]);
     $submission = DocEInvoiceSubmission::factory()->create(['doc_id' => $doc->getKey()]);
 
-    expect(fn () => $doc->getConnection()->transaction(fn () => Doc::query()->whereKey($doc->getKey())->delete()))
-        ->toThrow(QueryException::class);
+    expect(fn () => $doc->delete())->toThrow(LogicException::class, 'payment or e-invoice evidence');
 
     expect(Doc::query()->find($doc->getKey()))->not->toBeNull()
         ->and(DocEInvoiceSubmission::query()->find($submission->getKey()))->not->toBeNull();
@@ -161,4 +163,34 @@ it('does not remove a PDF when another deleting listener vetoes deletion', funct
         ->and(Doc::query()->find($doc->getKey()))->not->toBeNull();
 
     Storage::disk($disk)->assertExists($path);
+});
+
+it('deletes document history, versions, emails, approvals, and share links with the document', function (): void {
+    $doc = Doc::factory()->create(['status' => Draft::class]);
+    $doc->statusHistories()->create(['status' => Draft::class, 'notes' => 'Created']);
+    $doc->versions()->create(['version_number' => 1, 'snapshot' => [], 'changed_by' => 'tester']);
+    $doc->emails()->create([
+        'recipient_email' => 'customer@example.test',
+        'subject' => 'Invoice',
+        'body' => 'Body',
+    ]);
+    $doc->approvals()->create([
+        'requested_by' => 'requester',
+        'status' => 'pending',
+    ]);
+    $doc->shareLinks()->create([
+        'token_hash' => hash('sha256', 'share-token'),
+        'allowed_actions' => ['view'],
+        'expires_at' => now()->addDay(),
+    ]);
+
+    $docId = (string) $doc->getKey();
+
+    expect($doc->delete())->toBeTrue();
+
+    expect(DocStatusHistory::query()->where('doc_id', $docId)->count())->toBe(0)
+        ->and(DocVersion::query()->where('doc_id', $docId)->count())->toBe(0)
+        ->and(DocEmail::query()->where('doc_id', $docId)->count())->toBe(0)
+        ->and(DocApproval::query()->where('doc_id', $docId)->count())->toBe(0)
+        ->and(DocShareLink::query()->where('doc_id', $docId)->count())->toBe(0);
 });

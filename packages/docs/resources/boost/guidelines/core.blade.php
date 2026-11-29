@@ -13,7 +13,8 @@
 - Use `Contracts\DocumentTemplates` for document template mutations and default selection.
 - Use `Contracts\DocumentEmailTemplates` for email template creation, editing, duplication, and removal.
 - Keep rendering and delivery tenant-scoped; public share and tracking endpoints must validate their tokens and prevent sensitive caching.
-- Use `Contracts\DocumentPdfPublisher` after transactions commit; it reuses fingerprint-matched artifacts, uploads content-addressed files, and never renders inside a surrounding transaction.
+- Use `Contracts\DocumentPdfPublisher` only after the surrounding transaction commits; it reuses fingerprint-matched artifacts, uploads content-addressed files, and rejects in-transaction calls.
+- PDF share-link creation publishes the artifact after commit. The public PDF route serves only the current stored artifact and returns 404 for missing, stale, or never-published links; it never renders.
 - Document numbers are unique per owner scope (`owner_scope` + `doc_number`), including deterministic global uniqueness. Do not bypass the unique index with raw inserts.
 - Use the canonical `EntryPoints` namespaces for jobs and HTTP controllers.
 

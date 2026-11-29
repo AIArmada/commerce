@@ -6,38 +6,78 @@ namespace AIArmada\Docs\Features\Delivery\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
+use AIArmada\Docs\Contracts\DocumentPdfPublisher;
 use AIArmada\Docs\Contracts\DocumentSharing;
 use AIArmada\Docs\Data\IssuedShareLink;
 use AIArmada\Docs\Data\ShareLinkAction;
 use AIArmada\Docs\Data\ShareLinkData;
-use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\Features\Delivery\Models\DocShareLink;
+use AIArmada\Docs\Models\Doc;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Throwable;
 
 final readonly class ManageDocShareLinks implements DocumentSharing
 {
+    public function __construct(
+        private DocumentPdfPublisher $pdfPublisher,
+    ) {}
+
     public function issue(string $docId, ShareLinkData $data): IssuedShareLink
     {
         $actions = $data->allowedActionValues();
         $plainToken = Str::random(48);
 
-        return (new Doc)->getConnection()->transaction(function () use ($docId, $data, $actions, $plainToken): IssuedShareLink {
+        $issued = (new Doc)->getConnection()->transaction(function () use ($docId, $data, $actions, $plainToken): array {
             $doc = $this->lockDocument($docId);
             $owner = OwnerContext::fromTypeAndIdOrFail($doc->owner_type, $doc->owner_id);
 
-            return OwnerContext::withOwner($owner, function () use ($doc, $data, $actions, $plainToken): IssuedShareLink {
+            return OwnerContext::withOwner($owner, function () use ($doc, $data, $actions, $plainToken, $owner): array {
                 $link = $doc->shareLinks()->create([
                     'token_hash' => hash('sha256', $plainToken),
                     'allowed_actions' => $actions,
                     'expires_at' => $data->expiresAt ?? CarbonImmutable::now()->addDays((int) config('docs.sharing.default_expiry_days', 30)),
                 ]);
 
-                return new IssuedShareLink((string) $link->getKey(), $plainToken, $actions);
+                return [
+                    'link' => new IssuedShareLink((string) $link->getKey(), $plainToken, $actions),
+                    'owner' => $owner,
+                ];
             });
         });
+
+        if (in_array(ShareLinkAction::Pdf->value, $actions, true)) {
+            try {
+                OwnerContext::withOwner(
+                    $issued['owner'],
+                    fn (): string => $this->pdfPublisher->execute($docId),
+                );
+            } catch (Throwable $exception) {
+                $this->deleteFailedLink((string) $issued['link']->id, $issued['owner']);
+
+                throw $exception;
+            }
+        }
+
+        return $issued['link'];
+    }
+
+    private function deleteFailedLink(string $linkId, ?Model $owner): void
+    {
+        try {
+            OwnerContext::withOwner(
+                $owner,
+                static fn (): mixed => DocShareLink::query()->whereKey($linkId)->delete(),
+            );
+        } catch (Throwable $exception) {
+            Log::warning('docs.share_link_cleanup_failed', [
+                'share_link_id' => $linkId,
+                'message' => $exception->getMessage(),
+            ]);
+        }
     }
 
     public function revokeAll(string $docId): void

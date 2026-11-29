@@ -10,6 +10,7 @@ use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Docs\Data\DocType;
 use AIArmada\Docs\Enums\ResetFrequency;
+use AIArmada\Docs\Features\Numbering\Actions\DeleteDocSequenceNumbers;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -120,6 +121,13 @@ final class DocSequence extends Model implements Auditable
             : $this->start_number;
 
         return $this->formatNumber($nextNumber);
+    }
+
+    protected static function booted(): void
+    {
+        self::deleting(function (DocSequence $sequence): void {
+            app(DeleteDocSequenceNumbers::class)->execute((string) $sequence->getKey());
+        });
     }
 
     /**

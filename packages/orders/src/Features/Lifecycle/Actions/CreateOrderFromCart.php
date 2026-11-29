@@ -6,6 +6,7 @@ namespace AIArmada\Orders\Features\Lifecycle\Actions;
 
 use AIArmada\Cart\Cart;
 use AIArmada\Cart\Contracts\BuyablePriceResolver;
+use AIArmada\Cart\Models\CartItem;
 use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\CommerceSupport\Contracts\Buyable;
 use AIArmada\CommerceSupport\Data\OwnerScopeConfig;
@@ -44,28 +45,11 @@ final readonly class CreateOrderFromCart
     ): Order {
         $cart = $cart instanceof CartManagerInterface ? $cart->getCurrentCart() : $cart;
         $customer = $this->resolveCustomer($customer);
-        $subtotal = $cart->getRawSubtotal();
-
-        $cartDiscount = $cart->getConditionsByType('discount')->getTotalDiscount($subtotal);
-        $cartTax = $cart->getConditionsByType('tax')->getTotalCharges($subtotal);
-
-        $orderData = [
-            'customer_id' => $customer->getKey(),
-            'customer_type' => $customer->getMorphClass(),
-            'subtotal' => $subtotal,
-            'discount_total' => $cart->getItems()->getTotalDiscount()
-                + $cartDiscount,
-            'shipping_total' => $cart->getConditionsByType('shipping')->getTotalCharges($subtotal),
-            'tax_total' => $cartTax,
-            'grand_total' => $cart->getRawTotal(),
-            'currency' => $cart->getMetadata('currency', config('orders.currency.default', 'MYR')),
-            'metadata' => [
-                'cart_id' => $cart->getId(),
-                'session_id' => $sessionId,
-            ],
-        ];
 
         $items = [];
+        $lineSubtotal = 0;
+        $lineDiscount = 0;
+        $lineTax = 0;
 
         foreach ($cart->getItems() as $cartItem) {
             $line = CartLineSnapshot::fromArray($cartItem->toArray());
@@ -73,7 +57,11 @@ final readonly class CreateOrderFromCart
                 $this->assertCurrentPackage($cart, $line);
             }
 
-            $itemSubtotal = $cartItem->getRawSubtotal();
+            $amounts = $this->lineAmounts($cartItem);
+            $lineSubtotal += $amounts['subtotal'];
+            $lineDiscount += $amounts['discount'];
+            $lineTax += $amounts['tax'];
+
             $metadata = $cartItem->getAttribute('metadata');
             $metadata = is_array($metadata) ? $metadata : $cartItem->getLineItemMetadata();
 
@@ -83,22 +71,71 @@ final readonly class CreateOrderFromCart
                 'name' => $cartItem->getLineItemName(),
                 'sku' => $line->sku ?? $cartItem->getLineItemSku(),
                 'quantity' => $cartItem->getLineItemQuantity(),
-                'unit_price' => (int) $cartItem->getLineItemPrice()->getAmount(),
-                'discount_amount' => (int) $cartItem->getLineItemDiscount()->getAmount(),
-                'tax_amount' => $cartItem->getConditions()->byType('tax')->getTotalCharges($itemSubtotal),
+                'unit_price' => $amounts['unit_price'],
+                'discount_amount' => $amounts['discount'],
+                'tax_amount' => $amounts['tax'],
                 'currency' => $line->currency,
                 'options' => $cartItem->getAttribute('options'),
                 'metadata' => $line->orderItemMetadata($metadata),
             ];
         }
 
+        $cartSubtotal = $cart->getRawSubtotal();
+        $cartDiscount = $cart->getConditionsByType('discount')->getTotalDiscount($cartSubtotal);
+        $shippingTotal = $cart->getConditionsByType('shipping')->getTotalCharges($cartSubtotal);
+        $cartTotal = $cart->getRawTotal();
+        $knownTotal = $lineSubtotal - $lineDiscount - $cartDiscount + $lineTax + $shippingTotal;
+        $cartTax = $cart->getConditionsByType('tax')->isNotEmpty() ? max(0, $cartTotal - $knownTotal) : 0;
+
+        $orderData = [
+            'customer_id' => $customer->getKey(),
+            'customer_type' => $customer->getMorphClass(),
+            'subtotal' => $lineSubtotal,
+            'discount_total' => $lineDiscount + $cartDiscount,
+            'shipping_total' => $shippingTotal,
+            'tax_total' => $lineTax + $cartTax,
+            'grand_total' => $cartTotal,
+            'currency' => $cart->getMetadata('currency', config('orders.currency.default', 'MYR')),
+            'metadata' => [
+                'cart_id' => $cart->getId(),
+                'session_id' => $sessionId,
+            ],
+        ];
+
         if (array_any($items, fn (array $item): bool => isset($item['metadata']['components']))) {
-            $orderData['subtotal'] = $cart->getRawSubtotalWithoutConditions();
-            $orderData['tax_total'] += array_sum(array_column($items, 'tax_amount'));
             $this->allocateCartCharges($items, $orderData['currency'], $cartDiscount, $cartTax);
         }
 
         return $this->createOrder->execute($orderData, $items, $billingAddress, $shippingAddress, $intakeSource, $intakeId);
+    }
+
+    /**
+     * @return array{unit_price: int, subtotal: int, pre_tax: int, discount: int, tax: int}
+     */
+    private function lineAmounts(CartItem $item): array
+    {
+        $quantity = $item->getLineItemQuantity();
+        $unitPrice = $item->getRawPriceWithoutConditions();
+        $subtotal = $unitPrice * $quantity;
+
+        $preTaxItem = $item;
+
+        foreach ($item->getConditions() as $condition) {
+            if ($condition->getType() === 'tax') {
+                $preTaxItem = $preTaxItem->removeCondition($condition->getName());
+            }
+        }
+
+        $preTax = $preTaxItem->getRawPrice() * $quantity;
+        $tax = $item->getConditions()->byType('tax')->getTotalCharges($preTax);
+
+        return [
+            'unit_price' => $unitPrice,
+            'subtotal' => $subtotal,
+            'pre_tax' => $preTax,
+            'discount' => max(0, $subtotal - $preTax),
+            'tax' => max(0, $tax),
+        ];
     }
 
     /** @param list<array<string, mixed>> $items */

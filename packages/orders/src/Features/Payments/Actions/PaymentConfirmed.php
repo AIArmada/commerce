@@ -152,8 +152,8 @@ final class PaymentConfirmed extends Transition
             $gateway = $this->gateway;
             $amount = $this->amount;
 
-            $this->afterCommitInOwner($order, static function () use ($order, $transactionId, $gateway, $amount, $outboxIds): void {
-                event(new OrderPaid($order, $transactionId, $gateway, $amount));
+            $this->afterCommitInOwner($order, static function () use ($order, $transactionId, $gateway, $amount, $outboxIds, $isSettlingPayment): void {
+                event(new OrderPaid($order, $transactionId, $gateway, $amount, $isSettlingPayment));
 
                 if ($outboxIds === []) {
                     return;

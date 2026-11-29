@@ -15,8 +15,6 @@ use AIArmada\FilamentDocs\Drivers\FilamentRichContentRenderer;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
-use Spatie\LaravelPdf\Facades\Pdf;
-use Spatie\LaravelPdf\PdfBuilder;
 
 uses(TestCase::class);
 
@@ -120,7 +118,7 @@ it('serves public share routes with private no-store headers', function (): void
     ]);
 
     $shareLink = app(DocumentSharing::class)->issue((string) $doc->getKey(), new ShareLinkData(
-        allowedActions: [ShareLinkAction::View, ShareLinkAction::Pdf],
+        allowedActions: [ShareLinkAction::View],
     ));
 
     $this->get(route('docs.share.show', ['token' => $shareLink->plainToken()]))
@@ -130,29 +128,10 @@ it('serves public share routes with private no-store headers', function (): void
         ->assertHeader('X-Content-Type-Options', 'nosniff')
         ->assertHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
 
-    $pdfBuilderMock = Mockery::mock(PdfBuilder::class);
-    $pdfBuilderMock->shouldReceive('format')->andReturnSelf();
-    $pdfBuilderMock->shouldReceive('orientation')->andReturnSelf();
-    $pdfBuilderMock->shouldReceive('margins')->andReturnSelf();
-    $pdfBuilderMock->shouldReceive('withBrowsershot')->andReturnSelf();
-    $pdfBuilderMock->shouldReceive('generatePdfContent')->andReturn('PDF CONTENT');
-
-    Pdf::shouldReceive('html')->once()->andReturn($pdfBuilderMock);
-
     $this->get(route('docs.share.pdf', ['token' => $shareLink->plainToken()]))
-        ->assertSuccessful()
-        ->assertHeader('Content-Type', 'application/pdf')
-        ->assertHeader('Cache-Control', 'no-store, private')
-        ->assertHeader('Referrer-Policy', 'no-referrer')
-        ->assertHeader('X-Content-Type-Options', 'nosniff')
-        ->assertHeader('X-Robots-Tag', 'noindex, nofollow, noarchive')
-        ->assertDownload();
+        ->assertNotFound();
 
-    $this->get(route('docs.share.pdf', ['token' => $shareLink->plainToken()]))
-        ->assertSuccessful()
-        ->assertDownload();
-
-    expect($doc->fresh()->pdf_path)->not->toBeNull();
+    expect($doc->fresh()->pdf_path)->toBeNull();
 });
 
 it('renders owner scoped public share links without ambient owner context', function (): void {

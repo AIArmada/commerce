@@ -34,6 +34,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $gateway
  * @property OutboxStatus $status
  * @property int $attempts
+ * @property string|null $claim_token
  * @property CarbonImmutable|null $claimed_at
  * @property CarbonImmutable|null $relayed_at
  * @property CarbonImmutable|null $next_retry_at
@@ -74,6 +75,7 @@ final class OrderOutboxMessage extends Model
         'gateway',
         'status',
         'attempts',
+        'claim_token',
         'claimed_at',
         'relayed_at',
         'next_retry_at',

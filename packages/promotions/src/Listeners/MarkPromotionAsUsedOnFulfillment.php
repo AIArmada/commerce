@@ -11,6 +11,9 @@ use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleParser;
 use AIArmada\Orders\Contracts\OrderMetadataWriter;
 use AIArmada\Orders\Events\OrderFulfillmentRequired;
 use AIArmada\Orders\Models\Order;
+use AIArmada\Orders\States\Canceled;
+use AIArmada\Orders\States\Fraud;
+use AIArmada\Orders\States\Refunded;
 use AIArmada\Promotions\Models\Promotion;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -96,6 +99,14 @@ final class MarkPromotionAsUsedOnFulfillment
                 || (string) $lockedOrder->owner_id !== (string) $order->owner_id
                 || $this->resolveSessionId($lockedOrder) !== $sessionId) {
                 $this->skip('locked order no longer matches the fulfillment context', ['order_id' => $order->getKey()]);
+
+                return;
+            }
+
+            if ($lockedOrder->status instanceof Canceled
+                || $lockedOrder->status instanceof Fraud
+                || $lockedOrder->status instanceof Refunded) {
+                $this->skip('order is no longer fulfillable', ['order_id' => $order->getKey()]);
 
                 return;
             }

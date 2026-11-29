@@ -17,6 +17,7 @@ use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\Runtime\DocumentRendering;
 use AIArmada\FilamentDocs\FilamentDocsServiceProvider;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
@@ -24,6 +25,12 @@ use Illuminate\Support\HtmlString;
 uses(TestCase::class);
 
 beforeEach(function (): void {
+    $connection = DB::connection();
+
+    while ($connection->transactionLevel() > 0) {
+        $connection->commit();
+    }
+
     config()->set('docs.owner.enabled', true);
     config()->set('docs.owner.include_global', false);
 
@@ -42,6 +49,10 @@ beforeEach(function (): void {
             return EloquentRecordReference::fromModel($user instanceof Model ? $user : null);
         }
     });
+});
+
+afterEach(function (): void {
+    $this->artisan('migrate:fresh');
 });
 
 it('allows same-tenant document routes and blocks cross-tenant document routes', function (): void {

@@ -25,7 +25,7 @@ final readonly class StoreDocumentPdf implements DocumentPdfPublisher
     {
         $connection = (new Doc)->getConnection();
 
-        if ($connection->transactionLevel() > 0 && ! app()->runningUnitTests()) {
+        if ($connection->transactionLevel() > 0) {
             throw new LogicException('Document PDFs must be published after the surrounding database transaction commits.');
         }
 

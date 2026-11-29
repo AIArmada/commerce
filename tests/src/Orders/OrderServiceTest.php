@@ -292,7 +292,7 @@ describe('Order actions', function (): void {
 
             expect($order)
                 ->toBeInstanceOf(Order::class)
-                ->and($order->subtotal)->toBe($cart->getRawSubtotal())
+                ->and($order->subtotal)->toBe((int) $cart->getItems()->sum(fn ($item): int => $item->getRawSubtotalWithoutConditions()))
                 ->and($order->discount_total)->toBe(
                     $cart->getItems()->getTotalDiscount()
                     + $cart->getConditionsByType('discount')->getTotalDiscount($cart->getRawSubtotal()),

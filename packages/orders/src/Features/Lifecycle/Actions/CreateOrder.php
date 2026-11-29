@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\Cache;
 use InvalidArgumentException;
 use LogicException;
 use RuntimeException;
+use Throwable;
 
 final readonly class CreateOrder
 {
@@ -62,28 +63,44 @@ final readonly class CreateOrder
         $this->validateItemDiscountsFolded($orderData, $items);
 
         if ($intakeSource !== null && $intakeId !== null) {
-            // Serialize concurrent creates for the same intake identity. The
-            // lookup-then-create below cannot rely on the unique key alone:
-            // nullable owner columns are distinct on some drivers, so two
-            // global rows with the same pair would not conflict.
-            return Cache::lock($this->intakeLockKey($intakeSource, $intakeId), 10)->block(5, function () use (
-                $orderData,
-                $items,
-                $billingAddress,
-                $shippingAddress,
-                $intakeSource,
-                $intakeId,
-            ): Order {
+            $existing = $this->findExistingIntake($intakeSource, $intakeId);
+
+            if ($existing !== null) {
+                $this->validateIntakeMatch($existing, $orderData);
+
+                return $existing->fresh(['items', 'addresses']);
+            }
+
+            $lock = Cache::lock($this->intakeLockKey($intakeSource, $intakeId), 60);
+            $lock->block(5);
+
+            try {
                 $existing = $this->findExistingIntake($intakeSource, $intakeId);
 
                 if ($existing !== null) {
                     $this->validateIntakeMatch($existing, $orderData);
+                    $lock->release();
 
                     return $existing->fresh(['items', 'addresses']);
                 }
 
-                return $this->createAfterValidation($orderData, $items, $billingAddress, $shippingAddress, $intakeSource, $intakeId);
-            });
+                $order = $this->createAfterValidation($orderData, $items, $billingAddress, $shippingAddress, $intakeSource, $intakeId);
+            } catch (Throwable $exception) {
+                $lock->release();
+
+                throw $exception;
+            }
+
+            $connection = (new Order)->getConnection();
+
+            if ($connection->transactionLevel() > 0) {
+                $connection->afterCommit(static fn () => $lock->release());
+                $connection->afterRollBack(static fn () => $lock->release());
+            } else {
+                $lock->release();
+            }
+
+            return $order;
         }
 
         return $this->createAfterValidation($orderData, $items, $billingAddress, $shippingAddress, $intakeSource, $intakeId);

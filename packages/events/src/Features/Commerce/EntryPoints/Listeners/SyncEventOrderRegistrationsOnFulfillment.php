@@ -9,7 +9,9 @@ use AIArmada\Events\Features\Commerce\Actions\SyncEventOrderRegistrationsAction;
 use AIArmada\Events\Platform\CommerceIntegration;
 use AIArmada\Orders\Events\OrderFulfillmentRequired;
 use AIArmada\Orders\Models\Order;
-use Illuminate\Database\Eloquent\Model;
+use AIArmada\Orders\States\Canceled;
+use AIArmada\Orders\States\Fraud;
+use AIArmada\Orders\States\Refunded;
 
 final class SyncEventOrderRegistrationsOnFulfillment
 {
@@ -23,10 +25,20 @@ final class SyncEventOrderRegistrationsOnFulfillment
             return;
         }
 
-        $order = $event->order;
-        $owner = $order->getRelationValue('owner');
+        $owner = OwnerContext::fromTypeAndIdOrFail($event->owner_type, $event->owner_id);
 
-        OwnerContext::withOwner($owner instanceof Model ? $owner : null, function () use ($event): void {
+        OwnerContext::withOwner($owner, function () use ($event): void {
+            $liveOrder = Order::query()->forOwner(includeGlobal: false)->find($event->order->getKey());
+
+            if (! $liveOrder instanceof Order
+                || $liveOrder->owner_type !== $event->owner_type
+                || (string) $liveOrder->owner_id !== (string) $event->owner_id
+                || $liveOrder->status instanceof Canceled
+                || $liveOrder->status instanceof Fraud
+                || $liveOrder->status instanceof Refunded) {
+                return;
+            }
+
             // The event carries no payment claim: free orders must not
             // relabel their 'free' registrations as paid.
             $this->syncRegistrations->handle(

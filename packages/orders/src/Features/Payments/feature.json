@@ -13,6 +13,9 @@
       "AIArmada\\Orders\\Features\\Payments\\Actions\\RegisterOrderRefund",
       "AIArmada\\Orders\\Features\\Payments\\Actions\\RefundCompleted",
       "AIArmada\\Orders\\Features\\Payments\\Actions\\RemoveOrderPaymentRecords"
+    ],
+    "store:orders.payment-confirmation": [
+      "AIArmada\\Orders\\Features\\Payments\\Actions\\DeliverPaymentConfirmation"
     ]
   },
   "extensions": {}

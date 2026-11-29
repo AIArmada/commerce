@@ -126,7 +126,7 @@ The transactional outbox recovers fulfillment events lost to a crash between com
 ],
 ```
 
-Only `OrderProcessingStarted` and `OrderFulfillmentRequired` are replayable. `OrderPaid` is never staged: its invoice and payment-confirmation listeners queue after commit and apply their own idempotency checks instead.
+Only `OrderProcessingStarted` and `OrderFulfillmentRequired` are replayable. `OrderPaid` is never staged: its invoice and payment-confirmation listeners queue after commit and apply their own idempotency checks instead. `OrderPaid` includes a `settled` snapshot so a partial-payment event cannot create an invoice after a later payment settles the order, and the confirmation listener marks delivery only after a successful synchronous send.
 
 The relay and sweep ship unscheduled: the host app must schedule them (relay every minute, sweep hourly — snippet in [Usage](04-usage.md)) or staged rows never replay and crash recovery silently does nothing.
 

@@ -19,6 +19,10 @@ use Illuminate\Validation\ValidationException;
 
 final readonly class ManageDocSequences implements DocumentSequenceSettings
 {
+    public function __construct(
+        private DeleteDocSequenceNumbers $numbers,
+    ) {}
+
     public function create(array $data): string
     {
         $attributes = $this->validated($data);
@@ -63,13 +67,14 @@ final readonly class ManageDocSequences implements DocumentSequenceSettings
                     throw ValidationException::withMessages(['sequence' => 'A sequence with issued or reserved numbers cannot be deleted.']);
                 }
 
+                $this->numbers->execute((string) $sequence->getKey());
                 $sequence->delete();
             }
         });
     }
 
     /** @template T
-     * @param Closure(): T $callback
+     * @param  Closure(): T  $callback
      * @return T
      */
     private function serialize(Closure $callback): mixed

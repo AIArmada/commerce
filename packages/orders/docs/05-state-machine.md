@@ -116,7 +116,7 @@ payment that clears the balance transitions the order to `Processing`, stamps
 outbox rows — earlier partial payments stage nothing and keep only their own
 payment timestamps.
 
-- `OrderPaid` fires once per newly accepted payment with that payment's actual amount.
+- `OrderPaid` fires once per newly accepted payment with that payment's actual amount and a `settled` snapshot; only the payment that cleared the balance has `settled = true`.
 - New payment identities are rejected with `OrderNotAwaitingPayment` outside the payable states; an already-recorded `(gateway, transaction_id)` identity replays idempotently from any state and is rejected only when its amount or currency differs.
 - A payment above the outstanding balance is rejected with `InvalidArgumentException`.
 

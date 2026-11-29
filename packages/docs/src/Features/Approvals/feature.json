@@ -10,7 +10,8 @@
       "AIArmada\\Docs\\Features\\Approvals\\Actions\\ManageDocWorkflows"
     ],
     "table:docs_workflow_steps": [
-      "AIArmada\\Docs\\Features\\Approvals\\Actions\\ManageDocWorkflows"
+      "AIArmada\\Docs\\Features\\Approvals\\Actions\\ManageDocWorkflows",
+      "AIArmada\\Docs\\Features\\Approvals\\Actions\\DeleteDocWorkflowSteps"
     ]
   },
   "extensions": {}

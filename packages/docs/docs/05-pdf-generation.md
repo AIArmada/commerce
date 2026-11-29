@@ -38,9 +38,9 @@ return response($pdfContent)
 $pdfPath = $docService->downloadPdf($document);
 ```
 
-PDF publication renders and uploads outside the database transaction, then takes a short row lock to compare the current render fingerprint and publish the stored path. A document edit produces a new content-addressed path instead of overwriting an artifact another request may still be serving. Generate PDFs after any surrounding transaction commits; the publisher rejects in-transaction calls outside the test suite.
+PDF publication renders and uploads outside the database transaction, then takes a short row lock to compare the current render fingerprint and publish the stored path. A document edit produces a new content-addressed path instead of overwriting an artifact another request may still be serving. Generate PDFs after any surrounding transaction commits; the publisher always rejects in-transaction calls, including in tests.
 
-Public share-link PDFs always resolve through the publisher, so a valid cached artifact is streamed without invoking the PDF driver, and the PDF route has its own tighter throttle.
+Authenticated share-link creation with the `pdf` action publishes the current artifact after its database transaction commits. The public PDF route never renders or uploads: it resolves the stored path, verifies the render fingerprint still matches the document, and returns `404` when the artifact is missing, stale, or was never published (for example, a link created before publication was required). The PDF route has its own tighter throttle.
 
 ## PDF Configuration
 

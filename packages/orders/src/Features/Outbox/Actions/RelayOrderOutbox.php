@@ -15,6 +15,7 @@ use AIArmada\Orders\States\Refunded;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Throwable;
 
@@ -82,6 +83,8 @@ final readonly class RelayOrderOutbox
         // attempt counter increments atomically and is read back so a
         // sweep requeue landing between the batch read and the claim
         // cannot inject a stale-derived count.
+        $token = (string) Str::uuid();
+
         $claimed = OrderOutboxMessage::query()
             ->system()
             ->whereKey($row->getKey())
@@ -92,6 +95,7 @@ final readonly class RelayOrderOutbox
             })
             ->update([
                 'status' => OutboxStatus::Relaying->value,
+                'claim_token' => $token,
                 'claimed_at' => CarbonImmutable::now(),
                 'attempts' => DB::raw('attempts + 1'),
                 'updated_at' => CarbonImmutable::now(),
@@ -108,19 +112,19 @@ final readonly class RelayOrderOutbox
             ->find($row->order_id);
 
         if ($order === null) {
-            $this->markDead($row, "Order {$row->order_id} no longer exists; nothing to replay.", $attempts);
+            $this->markDead($row, "Order {$row->order_id} no longer exists; nothing to replay.", $attempts, $token);
 
             return 'dead';
         }
 
         if ($row->owner_type !== $order->owner_type || (string) $row->owner_id !== (string) $order->owner_id || ($order->hasOwner() && $order->owner === null)) {
-            $this->markDead($row, 'Order owner does not match the outbox message owner.', $attempts);
+            $this->markDead($row, 'Order owner does not match the outbox message owner.', $attempts, $token);
 
             return 'dead';
         }
 
         if ($order->status instanceof Canceled || $order->status instanceof Refunded || $order->status instanceof Fraud) {
-            $this->markSuppressed($row, 'Order was cancelled, refunded, or flagged as fraud; fulfillment suppressed.');
+            $this->markSuppressed($row, 'Order was cancelled, refunded, or flagged as fraud; fulfillment suppressed.', $attempts, $token);
 
             return 'suppressed';
         }
@@ -128,11 +132,15 @@ final readonly class RelayOrderOutbox
         $eventClass = $row->event_class;
 
         try {
+            if (! $this->claimIsActive($row, $token, $attempts)) {
+                return 'skipped';
+            }
+
             OwnerContext::withOwner($order->owner, static function () use ($eventClass, $order, $row): void {
                 event(new $eventClass($order, $row->transaction_id, $row->gateway));
             });
 
-            $this->markRelayed($row, $attempts);
+            $this->markRelayed($row, $attempts, $token);
 
             return 'relayed';
         } catch (Throwable $exception) {
@@ -145,7 +153,7 @@ final readonly class RelayOrderOutbox
             ]);
 
             if ($attempts >= $options->maxAttempts) {
-                $this->markDead($row, $exception->getMessage(), $attempts);
+                $this->markDead($row, $exception->getMessage(), $attempts, $token);
 
                 return 'dead';
             }
@@ -154,10 +162,12 @@ final readonly class RelayOrderOutbox
                 ->system()
                 ->whereKey($row->getKey())
                 ->where('status', OutboxStatus::Relaying->value)
+                ->where('claim_token', $token)
                 ->where('attempts', $attempts)
                 ->update([
                     'status' => OutboxStatus::Failed->value,
                     'claimed_at' => null,
+                    'claim_token' => null,
                     'next_retry_at' => CarbonImmutable::now()->addSeconds(
                         min($options->retryMaxSeconds, $options->retryBaseSeconds * $attempts)
                     ),
@@ -169,16 +179,29 @@ final readonly class RelayOrderOutbox
         }
     }
 
-    private function markRelayed(OrderOutboxMessage $row, int $attempts): void
+    private function claimIsActive(OrderOutboxMessage $row, string $token, int $attempts): bool
+    {
+        return OrderOutboxMessage::query()
+            ->system()
+            ->whereKey($row->getKey())
+            ->where('status', OutboxStatus::Relaying->value)
+            ->where('claim_token', $token)
+            ->where('attempts', $attempts)
+            ->exists();
+    }
+
+    private function markRelayed(OrderOutboxMessage $row, int $attempts, string $token): void
     {
         OrderOutboxMessage::query()
             ->system()
             ->whereKey($row->getKey())
             ->where('status', OutboxStatus::Relaying->value)
+            ->where('claim_token', $token)
             ->where('attempts', $attempts)
             ->update([
                 'status' => OutboxStatus::Relayed->value,
                 'claimed_at' => null,
+                'claim_token' => null,
                 'relayed_at' => CarbonImmutable::now(),
                 'next_retry_at' => null,
                 'last_error' => null,
@@ -186,36 +209,45 @@ final readonly class RelayOrderOutbox
             ]);
     }
 
-    private function markSuppressed(OrderOutboxMessage $row, string $reason): void
+    private function markSuppressed(OrderOutboxMessage $row, string $reason, int $attempts, string $token): void
     {
         OrderOutboxMessage::query()
             ->system()
             ->whereKey($row->getKey())
             ->where('status', OutboxStatus::Relaying->value)
+            ->where('claim_token', $token)
+            ->where('attempts', $attempts)
             ->update([
                 'status' => OutboxStatus::Suppressed->value,
                 'claimed_at' => null,
+                'claim_token' => null,
                 'next_retry_at' => null,
                 'last_error' => $reason,
                 'updated_at' => CarbonImmutable::now(),
             ]);
     }
 
-    private function markDead(OrderOutboxMessage $row, string $reason, ?int $attempts = null): void
+    private function markDead(OrderOutboxMessage $row, string $reason, ?int $attempts = null, ?string $token = null): void
     {
-        OrderOutboxMessage::query()
+        $query = OrderOutboxMessage::query()
             ->system()
             ->whereKey($row->getKey())
             ->where('attempts', $attempts ?? $row->attempts)
             ->whereIn('status', $attempts === null
                 ? [OutboxStatus::Pending->value, OutboxStatus::Failed->value]
-                : [OutboxStatus::Relaying->value])
-            ->update([
-                'status' => OutboxStatus::Dead->value,
-                'claimed_at' => null,
-                'next_retry_at' => null,
-                'last_error' => $reason,
-                'updated_at' => CarbonImmutable::now(),
-            ]);
+                : [OutboxStatus::Relaying->value]);
+
+        if ($token !== null) {
+            $query->where('claim_token', $token);
+        }
+
+        $query->update([
+            'status' => OutboxStatus::Dead->value,
+            'claimed_at' => null,
+            'claim_token' => null,
+            'next_retry_at' => null,
+            'last_error' => $reason,
+            'updated_at' => CarbonImmutable::now(),
+        ]);
     }
 }

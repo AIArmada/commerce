@@ -89,6 +89,17 @@ final readonly class ManageDocApprovalRequests implements DocumentApprovalReques
         });
     }
 
+    public function deleteForDocument(string $docId): void
+    {
+        (new Doc)->getConnection()->transaction(function () use ($docId): void {
+            $doc = $this->lockDocument($docId);
+
+            OwnerContext::withOwner(OwnerContext::fromTypeAndIdOrFail($doc->owner_type, $doc->owner_id), function () use ($doc): void {
+                $doc->approvals()->withoutOwnerScope()->delete();
+            });
+        });
+    }
+
     private function lockDocument(string $docId): Doc
     {
         if (config('docs.owner.enabled', false)) {

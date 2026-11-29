@@ -171,7 +171,12 @@ final readonly class ManageDocumentRecords implements DocumentRecords
         });
 
         if ($data->generatePdf ?? false) {
-            $this->generatePdf($doc);
+            $owner = OwnerContext::fromTypeAndIdOrFail($doc->owner_type, $doc->owner_id);
+
+            $doc->getConnection()->afterCommit(fn (): string => OwnerContext::withOwner(
+                $owner,
+                fn (): string => $this->generatePdf($doc),
+            ));
         }
 
         return $doc;

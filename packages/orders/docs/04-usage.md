@@ -41,6 +41,8 @@ $order = app(CreateOrderFromCart::class)->execute(
 );
 ```
 
+Cart lines are recorded tax-exclusive: `unit_price` is the base line price, `discount_amount` carries reductions, and `tax_amount` carries both item-level tax conditions and the line's share of cart-level tax. The order aggregate stores the same breakdown, so `subtotal - discount_total + tax_total + shipping_total` matches `grand_total` for condition-driven carts. Checkout sessions keep their frozen tax snapshot and allocate it to order lines the same way.
+
 ### Durable Intake Identity
 
 Prevent duplicate orders from retries and concurrent submissions using intake identity. Pass `intakeSource` and `intakeId` to make order creation idempotent:
@@ -79,6 +81,7 @@ assert($retry->id === $order->id); // Same order
 
 - **Same intake (source + id) returns the existing order.** Items, addresses, and relationships are loaded on the returned model.
 - **Database-level unique constraint** on `(owner_type, owner_id, intake_source, intake_id)` prevents concurrent duplicates.
+- **The intake lock is held until the caller's outer transaction commits.** A retry that joins the same outer transaction sees the pending row; another process waits for the commit before checking again.
 - **Without intake identity,** each call creates a new order.
 - **Different source with same id** creates separate orders (e.g., `checkout` vs `api` with same session id).
 
@@ -385,7 +388,9 @@ Commands delegate to the concrete `Features\\Outbox\\Actions\\RelayOrderOutbox::
 
 The sweep requeues rows stuck in `relaying` past the claim timeout, purges `relayed` history past retention, and reports `dead` rows. Dead rows need operator review — the sweep never repairs or invents rows.
 
-Lifecycle suppression: cancelling an order, completing a full refund, or flagging it as fraud terminally suppresses that order's unrelayed rows in the same transaction (`suppressed`, with the reason in `last_error`), so replay can never fulfill after cancel/refund cleanup ran or while an order is under investigation. Partial refunds leave staged rows untouched. The relay claims each row, re-validates the order lifecycle and owner without holding an order row lock during listener dispatch, then records relay success or failure on that row independently. Replayable consumers re-check order state, and delivery remains at-least-once. Suppressed rows are terminal and need no operator review.
+Lifecycle suppression: cancelling an order, completing a full refund, or flagging it as fraud terminally suppresses that order's pending and failed rows in the same transaction (`suppressed`, with the reason in `last_error`). Partial refunds leave staged rows untouched. Each live or relay claim writes a unique `claim_token` and attempt number; success, failure, suppression, and dead-state updates are conditional on that token, so a stale worker cannot finalize a newer claim. The sweep clears the token when it requeues a stale `relaying` row.
+
+The order row is locked only for the short claim transaction. Dispatch runs without an order lock, so listeners may perform external I/O. Before each event the worker re-reads the row claim and order lifecycle; a terminal order suppresses the remaining rows, a failed event leaves earlier successes relayed, and only that failed row is retried. Replayable consumers remain idempotent and re-check the order state at their own durable write boundary. Delivery is at-least-once, not exactly-once: a crash after a consumer's side effect but before the row is marked relayed replays that event. Suppressed rows are terminal and need no operator review.
 
 ## Order Documents
 
@@ -393,7 +398,7 @@ Lifecycle suppression: cancelling an order, completing a full refund, or flaggin
 
 Use `CreateOrderInvoiceDoc` when you want to create a Docs record for a paid order.
 
-Automatic `OrderPaid` invoice generation is disabled by default. Turn on `orders.integrations.docs.enabled` only when you want that event listener to create persisted Docs invoices automatically. The paid-order invoice and payment-confirmation listeners are queued after commit, restore the order owner before acting, and are safe to retry: invoice creation reuses any existing order invoice and confirmation emails use a per-order/transaction idempotency marker.
+Automatic `OrderPaid` invoice generation is disabled by default. Turn on `orders.integrations.docs.enabled` only when you want that event listener to create persisted Docs invoices automatically. The paid-order invoice and payment-confirmation listeners are queued after commit, restore the order owner before acting, and are safe to retry. `OrderPaid` carries the settlement snapshot taken when it was created; the invoice listener only acts when that snapshot says the payment settled the order and then revalidates the live order is still fully paid. A queued partial-payment event therefore cannot issue an invoice after a later payment settles the order. Confirmation emails claim an owner-scoped delivery lock and write the idempotency marker only after the synchronous delivery succeeds, so a failed send remains retryable; a crash after delivery can still duplicate the email (at-least-once).
 
 ```php
 use AIArmada\Orders\Contracts\OrderDocuments;

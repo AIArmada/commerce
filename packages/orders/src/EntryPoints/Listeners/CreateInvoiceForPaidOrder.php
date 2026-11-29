@@ -26,6 +26,10 @@ final class CreateInvoiceForPaidOrder implements ShouldQueueAfterCommit
             return;
         }
 
+        if (! $event->settled) {
+            return;
+        }
+
         $owner = OwnerContext::fromTypeAndIdOrFail($event->owner_type, $event->owner_id);
 
         OwnerContext::withOwner($owner, function () use ($event): void {

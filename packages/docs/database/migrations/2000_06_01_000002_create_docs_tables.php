@@ -38,14 +38,14 @@ return new class extends Migration
             $table->unique(['owner_scope', 'slug'], $templatesTable . '_owner_slug_unique');
         });
 
-        Schema::create($docsTable, function (Blueprint $table) use ($docsTable, $templatesTable): void {
+        Schema::create($docsTable, function (Blueprint $table) use ($docsTable): void {
             $jsonType = (string) commerce_json_column_type('docs', 'jsonb');
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->string('owner_scope', 64)->default('global');
             $table->string('doc_number');
             $table->string('doc_type')->default('invoice');
-            $table->foreignUuid('doc_template_id')->nullable()->constrained($templatesTable)->nullOnDelete();
+            $table->foreignUuid('doc_template_id')->nullable();
             $table->nullableUuidMorphs('docable');
             $table->string('status')->default('draft');
             $table->date('issue_date');
@@ -81,11 +81,11 @@ return new class extends Migration
             $table->index(['owner_type', 'owner_id', 'status', 'currency', 'paid_at'], $docsTable . '_owner_status_currency_paid_index');
         });
 
-        Schema::create($shareLinksTable, function (Blueprint $table) use ($shareLinksTable, $docsTable): void {
+        Schema::create($shareLinksTable, function (Blueprint $table) use ($shareLinksTable): void {
             $jsonType = (string) commerce_json_column_type('docs', 'jsonb');
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
-            $table->foreignUuid('doc_id')->constrained($docsTable)->cascadeOnDelete();
+            $table->foreignUuid('doc_id');
             $table->string('token_hash', 64)->unique($shareLinksTable . '_token_hash_unique');
             $table->{$jsonType}('allowed_actions');
             $table->timestampTz('expires_at')->nullable();
@@ -99,10 +99,10 @@ return new class extends Migration
             $table->index('revoked_at', $shareLinksTable . '_revoked_at_index');
         });
 
-        Schema::create($statusTable, function (Blueprint $table) use ($statusTable, $docsTable): void {
+        Schema::create($statusTable, function (Blueprint $table) use ($statusTable): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
-            $table->foreignUuid('doc_id')->constrained($docsTable)->cascadeOnDelete();
+            $table->foreignUuid('doc_id');
             $table->string('status');
             $table->text('notes')->nullable();
             $table->string('changed_by')->nullable();

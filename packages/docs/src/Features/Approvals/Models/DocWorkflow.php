@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Docs\Data\DocType;
+use AIArmada\Docs\Features\Approvals\Actions\DeleteDocWorkflowSteps;
 use AIArmada\Docs\Features\Approvals\Support\WorkflowConditions;
 use AIArmada\Docs\Models\Doc;
 use Carbon\CarbonImmutable;
@@ -95,6 +96,13 @@ final class DocWorkflow extends Model implements Auditable
         }
 
         return WorkflowConditions::matches($doc->attributesToArray(), $this->rules ?? []);
+    }
+
+    protected static function booted(): void
+    {
+        self::deleting(function (DocWorkflow $workflow): void {
+            app(DeleteDocWorkflowSteps::class)->execute((string) $workflow->getKey());
+        });
     }
 
     /**

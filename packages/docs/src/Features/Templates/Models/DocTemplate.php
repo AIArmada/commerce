@@ -10,6 +10,7 @@ use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeKey;
+use AIArmada\Docs\Contracts\DocumentTemplateReferences;
 use AIArmada\Docs\Database\Factories\DocTemplateFactory;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\Support\TemplateBlockRegistry;
@@ -41,8 +42,10 @@ use OwenIt\Auditing\Contracts\Auditable;
 final class DocTemplate extends Model implements Auditable
 {
     use HasCommerceAudit;
+
     /** @use HasFactory<DocTemplateFactory> */
     use HasFactory;
+
     use HasOwner;
     use HasOwnerScopeConfig;
     use HasOwnerScopeKey;
@@ -92,6 +95,9 @@ final class DocTemplate extends Model implements Auditable
             TemplateBlockRegistry::assertValid($template->layout);
         });
 
+        self::deleting(function (DocTemplate $template): void {
+            app(DocumentTemplateReferences::class)->detachTemplate((string) $template->getKey());
+        });
     }
 
     /**

@@ -9,7 +9,6 @@ use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\States\Created;
 use AIArmada\Orders\States\PendingPayment;
 use AIArmada\Orders\States\Processing;
-use Illuminate\Database\QueryException;
 
 beforeEach(function (): void {
     config()->set('orders.owner.enabled', false);
@@ -63,7 +62,7 @@ it('rejects deletion of a free order that has entered processing', function (): 
     expect(Order::query()->find($order->getKey()))->not->toBeNull();
 });
 
-it('prevents bulk order deletion from orphaning payment records', function (): void {
+it('prevents model deletion from orphaning payment records', function (): void {
     $order = Order::query()->create([
         'status' => PendingPayment::class,
         'currency' => 'MYR',
@@ -72,10 +71,35 @@ it('prevents bulk order deletion from orphaning payment records', function (): v
     ]);
     app(RegisterOrderPayment::class)->execute($order, 'retention-' . $order->getKey(), 'manual', 5000);
 
-    expect(fn () => $order->getConnection()->transaction(fn () => Order::query()->whereKey($order->getKey())->delete()))
-        ->toThrow(QueryException::class);
+    expect(fn (): ?bool => $order->delete())->toThrow(LogicException::class);
 
     expect($order->refresh()->payments()->count())->toBe(1);
+});
+
+it('removes items and notes atomically with a forced order deletion', function (): void {
+    $order = Order::query()->create([
+        'status' => PendingPayment::class,
+        'currency' => 'MYR',
+        'subtotal' => 10000,
+        'grand_total' => 10000,
+    ]);
+    $order->items()->create([
+        'name' => 'Retained item',
+        'quantity' => 1,
+        'unit_price' => 10000,
+    ]);
+    $order->orderNotes()->create([
+        'content' => 'Retained note',
+        'visibility' => 'internal',
+    ]);
+    app(RegisterOrderPayment::class)->execute($order, 'force-' . $order->getKey(), 'manual', 10000);
+
+    expect($order->delete(force: true))->toBeTrue();
+
+    expect(Order::query()->find($order->getKey()))->toBeNull()
+        ->and($order->payments()->withoutOwnerScope()->count())->toBe(0)
+        ->and($order->items()->withoutOwnerScope()->count())->toBe(0)
+        ->and($order->orderNotes()->withoutOwnerScope()->count())->toBe(0);
 });
 
 it('rolls back financial record cleanup unless the parent order is deleted', function (): void {
