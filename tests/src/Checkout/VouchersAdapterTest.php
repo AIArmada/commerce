@@ -350,10 +350,16 @@ it('reserves and redeems the committed voucher identity when a tenant shadows a 
         ->and($job->sessionId)->toBe($session->id)
         ->and($job->ownerId)->toBe($owner->getKey());
 
-    OwnerContext::clearOverride();
+    OwnerContext::flushState();
+    expect(OwnerContext::hasOverride())->toBeFalse()
+        ->and(OwnerContext::resolve())->toBeNull();
+
     $restored = unserialize(serialize($job));
     $restored->handle();
     $restored->handle();
+
+    expect(OwnerContext::hasOverride())->toBeFalse()
+        ->and(OwnerContext::resolve())->toBeNull();
 
     OwnerContext::withOwner($owner, function () use ($global, $owned, $owner, $session): void {
         $ownerKey = OwnerScopeKey::forOwner($owner);
