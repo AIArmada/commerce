@@ -26,7 +26,7 @@ scope@phase/application
 Examples:
 - `cart@CART_SUBTOTAL/aggregate` - Apply once to subtotal
 - `cart@SHIPPING/free-shipping` - Waive the current shipping charge
-- `items@ITEM_DISCOUNT/per_item` - Record per-item targeting metadata
+- `items@ITEM_DISCOUNT/per_item` - Apply once per matching line item
 - `cart@TAX/aggregate` - Apply to taxable amount
 
 ## Creating Conditions
@@ -140,22 +140,17 @@ Target::cart()->phase(ConditionPhase::SHIPPING)->applyFreeShipping()->build();
 // PER_ITEM: Record per-item targeting metadata
 Target::items()->applyPerItem()->build();
 
-// PER_UNIT: Record per-unit targeting metadata
+// PER_UNIT: Apply once per unit of each matching line
 Target::items()->applyPerUnit()->build();
 
-// PER_GROUP: Record grouped targeting metadata
+// PER_GROUP: Apply once per matching group
 // applyPerGroup() takes no arguments; pick the grouping field with groupBy().
 Target::items()->applyPerGroup()->groupBy('category')->build();
 ```
 
-> **warning**
-> `PER_ITEM`, `PER_UNIT`, and `PER_GROUP` are targeting metadata only. The
-> pipeline evaluates cart-scope conditions once against the running cart amount
-> and does not multiply them per item, unit, or group. Use
-> `Cart::addItemCondition()` when a discount must differ per item. The
-> `ConditionPresets::itemPercentageDiscount()` and `itemFixedDiscount()` presets
-> only build that metadata; attach them with `addItemCondition()` to discount
-> individual lines.
+With `ITEMS` scope, filters are combined using AND. `PER_ITEM` applies once to each matching line, `PER_UNIT` applies once to each unit, `PER_GROUP` applies once to each matching group, and `AGGREGATE` applies once to the combined matching subtotal. Conditions run in order within each phase. Use `where()` or `whereAttribute()` to select lines and `groupBy()` to group them. Without a grouping field, all matching lines form one group.
+
+Per-unit calculations split the current line subtotal into integer units: any remainder is assigned one minor unit at a time to the first units. Group results are allocated proportionally using largest remainders. Group limits select by descending summed weight when specified, otherwise by a deterministic group key. Discount caps apply independently to each application.
 
 ### Application Examples
 
@@ -186,8 +181,7 @@ Cart::addItemCondition('SKU-001', new CartCondition(
 A free shipping condition carries the `free-shipping` application. The cart
 waives the shipping charge produced by the same calculation, so the result
 follows shipping added, changed, or removed after the condition is registered.
-It never discounts merchandise, and stacked free shipping conditions cannot
-waive more than the current shipping charge.
+Shipping-phase cart charges are calculated against the merchandise amount and added to the shipping bucket first. Shipping-phase discounts then apply only to that bucket, in order, and cannot reduce it below zero. All positive charges explicitly targeted to the shipping phase (including handling surcharges) count as shipping. Free shipping waives the entire bucket regardless of registration order, and stacked waivers cannot discount merchandise. Use `Cart::getRawShippingTotal()` to read the net charge.
 
 ```php
 use AIArmada\Cart\Conditions\ConditionPresets;

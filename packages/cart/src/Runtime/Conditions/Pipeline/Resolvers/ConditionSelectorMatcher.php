@@ -21,7 +21,7 @@ final class ConditionSelectorMatcher
             $comparable = $numeric || $strings;
             $contains = is_array($actual)
                 ? in_array($expected, $actual, true)
-                : ($strings && str_contains($actual, $expected));
+                : (is_string($actual) && is_string($expected) && str_contains($actual, $expected));
 
             $matches = match ($filter->operator) {
                 ConditionFilterOperator::EQ => $actual === $expected,
@@ -34,8 +34,8 @@ final class ConditionSelectorMatcher
                 ConditionFilterOperator::NOT_IN => is_array($expected) && ! in_array($actual, $expected, true),
                 ConditionFilterOperator::CONTAINS => $contains,
                 ConditionFilterOperator::NOT_CONTAINS => ! $contains,
-                ConditionFilterOperator::STARTS_WITH => $strings && str_starts_with($actual, $expected),
-                ConditionFilterOperator::ENDS_WITH => $strings && str_ends_with($actual, $expected),
+                ConditionFilterOperator::STARTS_WITH => is_string($actual) && is_string($expected) && str_starts_with($actual, $expected),
+                ConditionFilterOperator::ENDS_WITH => is_string($actual) && is_string($expected) && str_ends_with($actual, $expected),
             };
 
             if (! $matches) {

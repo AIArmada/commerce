@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\Orders\Features\Lifecycle\Actions;
 
 use AIArmada\Cart\Cart;
+use AIArmada\Cart\Conditions\CartCondition;
+use AIArmada\Cart\Conditions\Enums\ConditionPhase;
 use AIArmada\Cart\Contracts\BuyablePriceResolver;
 use AIArmada\Cart\Models\CartItem;
 use AIArmada\Cart\Runtime\CartManagerInterface;
@@ -81,7 +83,9 @@ final readonly class CreateOrderFromCart
         }
 
         $cartSubtotal = $cart->getRawSubtotal();
-        $cartDiscount = $cart->getConditionsByType('discount')->getTotalDiscount($cartSubtotal);
+        $cartDiscount = $cart->getConditionsByType('discount')
+            ->filter(static fn (CartCondition $condition): bool => $condition->getTargetDefinition()->phase !== ConditionPhase::SHIPPING)
+            ->getTotalDiscount($cartSubtotal);
         $shippingTotal = $cart->getRawShippingTotal();
         $cartTotal = $cart->getRawTotal();
         $knownTotal = $lineSubtotal - $lineDiscount - $cartDiscount + $lineTax + $shippingTotal;

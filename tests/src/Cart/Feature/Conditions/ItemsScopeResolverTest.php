@@ -41,6 +41,11 @@ describe('Item scope execution', function (): void {
         Cart::addCondition(new CartCondition('Group discount', 'discount', Target::items()->applyPerGroup()->groupBy('attributes.category')->build(), -500));
 
         expect(Cart::getRawSubtotal())->toBe(6000);
+
+        Cart::removeCondition('Group discount');
+        Cart::addCondition(new CartCondition('Limited group discount', 'discount', Target::items()->applyPerGroup()->groupBy('attributes.category', limit: 1)->build(), -500));
+
+        expect(Cart::getRawSubtotal())->toBe(6500);
     })->with([true, false]);
 
     it('aggregates only matching items and does not over-discount them', function (bool $lazy): void {
@@ -60,5 +65,21 @@ describe('Item scope execution', function (): void {
         Cart::addItemCondition('a', ConditionPresets::itemFixedDiscount(100));
 
         expect(Cart::getRawSubtotal())->toBe(2900);
+    })->with([true, false]);
+
+    it('does not double apply an attached dynamic item condition', function (bool $lazy): void {
+        config()->set('cart.performance.lazy_pipeline', $lazy);
+        Cart::add('a', 'A', 1000, 3);
+        Cart::add('b', 'B', 1000, 1);
+        Cart::registerDynamicCondition(new CartCondition(
+            name: 'Dynamic line discount',
+            type: 'discount',
+            target: 'items@item_discount/per-item',
+            value: -100,
+            rules: [static fn ($cart, $item): bool => $item !== null && $item->quantity >= 3],
+        ));
+
+        expect(Cart::getRawSubtotal())->toBe(3900)
+            ->and(Cart::getRawTotal())->toBe(3900);
     })->with([true, false]);
 });
