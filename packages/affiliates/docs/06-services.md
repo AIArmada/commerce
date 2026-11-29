@@ -38,7 +38,7 @@ Public referral path capture and view context are handled by the Attribution fea
 
 `RecordAffiliateConversion` accepts `origin` and `source_ref` in the
 payload to stamp provenance (e.g. `origin: network` with the network
-link code in `source_ref`). `ReverseAffiliateConversion` is idempotent
+link code in `source_ref`). External ledger identity includes `event_type`; external commission is persisted exactly as resolved by its source, not clamped by merchant commission settings. `ReverseAffiliateConversion` is idempotent
 on (conversion, reason): the original is marked reversed and a negated
 companion conversion posts, so sum-based readers stay correct.
 `VoidAffiliateConversion` rejects holding/approved conversions
