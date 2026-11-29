@@ -54,7 +54,8 @@ final readonly class PropagateLedgerAdjustment
             (string) $root->event_type,
         );
 
-        if ($posted === null || $posted->commissionMinor !== (int) $adjustment->payout_minor
+        if ($posted === null || ! in_array($posted->status, ['pending', 'qualified', 'approved', 'paid'], true)
+            || $posted->commissionMinor !== (int) $adjustment->payout_minor
             || mb_strtoupper($posted->commissionCurrency) !== mb_strtoupper((string) $adjustment->commission_currency)) {
             throw new RuntimeException('Merchant ledger failed to post the exact adjustment.');
         }
