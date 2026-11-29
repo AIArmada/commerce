@@ -16,8 +16,8 @@ final class ChangeMemberRoleAction
         private readonly AddMemberAction $addMember,
     ) {}
 
-    public function handle(Model $subject, Model $user, MemberRole $role): void
+    public function handle(Model $subject, Model $user, MemberRole $role, bool $protectOwner = false): void
     {
-        $this->addMember->changeExistingRole($subject, $user, $role);
+        $this->addMember->changeExistingRole($subject, $user, $role, $protectOwner);
     }
 }

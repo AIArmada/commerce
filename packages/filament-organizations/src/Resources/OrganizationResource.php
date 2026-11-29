@@ -102,6 +102,7 @@ final class OrganizationResource extends Resource
         return [
             OrganizationResource\RelationManagers\MembersRelationManager::class,
             OrganizationResource\RelationManagers\InvitationsRelationManager::class,
+            OrganizationResource\RelationManagers\ApplicationsRelationManager::class,
         ];
     }
 

@@ -1,0 +1,15 @@
+parameters:
+    customRulesetUsed: true
+    paths:
+        - ../src
+    excludePaths:
+        analyse:
+            - ../database/migrations/*
+            - ../src/Features/*/Database/Migrations/*
+    tmpDir: ../../../build/phpstan-arch-filament-membership
+
+services:
+    -
+        class: PackageArchitecture\StaticAnalysis\PackageOwnedWriteRule
+        tags:
+            - phpstan.rules.rule

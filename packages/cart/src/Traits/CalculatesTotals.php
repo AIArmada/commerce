@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Cart\Traits;
 
 use AIArmada\Cart\Models\CartItem;
+use AIArmada\Cart\Runtime\Conditions\Pipeline\ConditionPipelineResult;
 use AIArmada\Cart\Support\CartMoney;
 use Akaunting\Money\Currency;
 use Akaunting\Money\Money;
@@ -87,6 +88,16 @@ trait CalculatesTotals
     public function getRawSubtotal(): int
     {
         return $this->getSubtotalWithLazyPipeline();
+    }
+
+    public function getRawShippingTotal(): int
+    {
+        return $this->getPricingResult()->shippingTotal();
+    }
+
+    public function getPricingResult(): ConditionPipelineResult
+    {
+        return $this->evaluatePipelineWithCaching();
     }
 
     /**

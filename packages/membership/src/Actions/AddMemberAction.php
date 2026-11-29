@@ -39,13 +39,13 @@ final class AddMemberAction
      */
     private static array $pivotIdColumnCache = [];
 
-    public function handle(Model $subject, Model $user, MemberRole $role, bool $lockSubject = true): void
+    public function handle(Model $subject, Model $user, MemberRole $role, bool $lockSubject = true, bool $requireNew = false): void
     {
         $this->subjectGuard->validate($subject);
 
         $change = ['kind' => 'none', 'from' => null];
 
-        DB::transaction(function () use ($subject, $user, $role, $lockSubject, &$change): void {
+        DB::transaction(function () use ($subject, $user, $role, $lockSubject, $requireNew, &$change): void {
             $lockedSubject = $lockSubject
                 ? $subject->newQuery()->whereKey($subject->getKey())->lockForUpdate()->firstOrFail()
                 : $subject;
@@ -62,6 +62,10 @@ final class AddMemberAction
                 $change = ['kind' => 'added', 'from' => null];
 
                 return;
+            }
+
+            if ($requireNew) {
+                throw new InvalidArgumentException('The membership already exists.');
             }
 
             $existingRole = MemberRole::fromSpatieRoleName((string) $this->members->role($existingMember));
@@ -92,20 +96,28 @@ final class AddMemberAction
         }
     }
 
-    public function changeExistingRole(Model $subject, Model $user, MemberRole $role): void
+    public function changeExistingRole(Model $subject, Model $user, MemberRole $role, bool $protectOwner = false): void
     {
         $this->subjectGuard->validate($subject);
 
-        $oldRole = DB::transaction(function () use ($subject, $user, $role): ?MemberRole {
+        $oldRole = DB::transaction(function () use ($subject, $user, $role, $protectOwner): ?MemberRole {
             $lockedSubject = $subject->newQuery()->whereKey($subject->getKey())->lockForUpdate()->firstOrFail();
 
             $member = $this->members->find($lockedSubject, $user);
 
             if ($member === null) {
+                if ($protectOwner) {
+                    throw new AuthorizationException('Membership not found.');
+                }
+
                 throw new RuntimeException('Cannot change the role of a non-member.');
             }
 
             $oldRole = MemberRole::fromSpatieRoleName((string) $this->members->role($member));
+
+            if ($protectOwner && ($oldRole === null || $oldRole === MemberRole::Owner || $role === MemberRole::Owner)) {
+                throw new AuthorizationException('Protected membership role.');
+            }
 
             if ($lockedSubject instanceof MembershipMutationGuard) {
                 $lockedSubject->assertMemberRoleCanChange(MembershipIdentityMapper::fromModel($member), $role->value, $oldRole?->value);
