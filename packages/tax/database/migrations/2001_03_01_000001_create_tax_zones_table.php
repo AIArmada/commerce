@@ -12,7 +12,9 @@ return new class extends Migration
     {
         $jsonColumnType = commerce_json_column_type('tax', 'jsonb');
 
-        Schema::create((string) config('tax.database.tables.tax_zones', 'tax_zones'), function (Blueprint $table) use ($jsonColumnType): void {
+        $useGin = Schema::getConnection()->getDriverName() === 'pgsql' && $jsonColumnType === 'jsonb';
+
+        Schema::create((string) config('tax.database.tables.tax_zones', 'tax_zones'), function (Blueprint $table) use ($jsonColumnType, $useGin): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->string('name');
@@ -43,6 +45,11 @@ return new class extends Migration
             $table->index('code');
             $table->index(['is_active', 'priority']);
             $table->index('is_default');
+
+            if ($useGin) {
+                $table->index('countries', algorithm: 'gin');
+                $table->index('states', algorithm: 'gin');
+            }
         });
     }
 };

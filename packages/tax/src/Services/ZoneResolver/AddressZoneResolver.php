@@ -60,6 +60,7 @@ final class AddressZoneResolver implements TaxZoneResolverCacheInterface, TaxZon
         }
 
         ['country' => $country, 'state' => $state, 'postcode' => $postcode] = $address;
+        $context['owner'] = TaxOwnerScope::resolve($context);
         $cacheKey = $this->buildCacheKey($country, $state, $postcode, $context);
 
         if (array_key_exists($cacheKey, $this->resolvedZones)) {
@@ -109,7 +110,7 @@ final class AddressZoneResolver implements TaxZoneResolverCacheInterface, TaxZon
         /** @var Builder<TaxZone> $query */
         $query = TaxOwnerScope::apply(TaxZone::forAddress($country, $state, $postcode), $context);
 
-        if (TaxOwnerScope::resolve($context) !== null && TaxOwnerScope::includesGlobal()) {
+        if (($context['owner'] ?? null) !== null && TaxOwnerScope::includesGlobal()) {
             $query->orderByRaw('case when owner_id is null then 1 else 0 end');
         }
 

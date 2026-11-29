@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Tax\Contracts\CountryTaxSystemInterface;
 use AIArmada\Tax\Countries\DataCountryTaxSystem;
+use AIArmada\Tax\Countries\Systems\EuCountryTaxSystem;
 use AIArmada\Tax\Countries\Systems\GenericCountryTaxSystem;
 use AIArmada\Tax\Countries\Systems\MalaysiaTaxSystem;
 use AIArmada\Tax\Services\TaxCountryRegistry;
@@ -68,4 +69,16 @@ it('accepts the published Singapore GST registration and UEN formats', function 
 
     expect($system->validateTaxId('INVALID'))->toBeFalse()
         ->and($system->validateTaxId('123'))->toBeFalse();
+});
+
+it('covers every EU member and uses the Greek VAT prefix EL', function (): void {
+    $registry = app(TaxCountryRegistry::class);
+
+    foreach (explode(' ', 'AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE') as $code) {
+        expect($registry->forCountry($code))->toBeInstanceOf(EuCountryTaxSystem::class)
+            ->and($registry->forCountry($code)->hasPreset())->toBeTrue();
+    }
+
+    expect($registry->forCountry('GR')->validateTaxId('EL123456789'))->toBeTrue()
+        ->and($registry->forCountry('ZZ')->hasPreset())->toBeFalse();
 });

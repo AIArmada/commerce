@@ -9,6 +9,8 @@ use AIArmada\Tax\Models\TaxZone;
 use AIArmada\Tax\Services\TaxCalculationMemo;
 use AIArmada\Tax\Services\TaxCalculator;
 use AIArmada\Tax\Settings\TaxSettings;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 
 it('uses explicit flags before zone and country defaults', function (): void {
     config(['tax.countries.use_system_defaults' => true]);
@@ -31,7 +33,7 @@ it('resolves Malaysia designated areas and normalized address aliases', function
     app(InstallCountryTaxAction::class)->execute('MY');
     $calculator = app(TaxCalculator::class);
 
-    foreach (['07000', '87000', '86800'] as $postcode) {
+    foreach (['07000', '07007', '07009', '07100', '87000', '26800', '86800'] as $postcode) {
         $context = ['address' => ['country_code' => 'my', 'postal_code' => $postcode]];
         $result = $calculator->calculateTax(10000, context: $context);
 
@@ -148,7 +150,7 @@ it('calculates inclusive Singapore and exclusive US sales in the same applicatio
         'currency' => 'SGD',
     ]);
     $us = $calculator->calculateTax(10000, context: [
-        'address' => ['countryCode' => 'us', 'region' => 'ca', 'zip' => '90210'],
+        'address' => ['countryCode' => 'us', 'state' => 'ca', 'region' => ['name' => 'California'], 'zip' => 90210],
         'currency' => 'USD',
     ]);
 
@@ -196,4 +198,58 @@ it('distinguishes Malaysian service tax and sales tax classes', function (): voi
         ->and($calculator->calculateTax(10000, 'reduced', context: $context)->taxAmount)->toBe(600)
         ->and($calculator->calculateTax(10000, 'sales-5', context: $context)->taxAmount)->toBe(500)
         ->and($calculator->calculateTax(10000, 'sales-10', context: $context)->taxAmount)->toBe(1000);
+});
+
+it('stores and resolves effective rate boundaries in UTC under a non-UTC app timezone', function (): void {
+    $timezone = date_default_timezone_get();
+    $configured = config('app.timezone');
+    config(['app.timezone' => 'Asia/Kuala_Lumpur']);
+    date_default_timezone_set('Asia/Kuala_Lumpur');
+
+    try {
+        $installer = app(InstallCountryTaxAction::class);
+        $installer->execute('VN');
+        $installer->execute('TH');
+        $calculator = app(TaxCalculator::class);
+
+        foreach ([['VN', 'reduced', '2026-12-31', 800], ['TH', 'standard', '2027-09-30', 700]] as [$country, $class, $date, $rate]) {
+            $context = ['address' => ['country' => $country], 'prices_include_tax' => false];
+            expect($calculator->calculateTax(10000, $class, context: $context + [
+                'calculated_at' => new DateTimeImmutable($date . 'T16:59:59Z'),
+            ])->taxAmount)->toBe($rate)
+                ->and($calculator->calculateTax(10000, $class, context: $context + [
+                    'calculated_at' => new DateTimeImmutable($date . 'T17:00:00Z'),
+                ])->taxAmount)->toBe(1000);
+        }
+    } finally {
+        date_default_timezone_set($timezone);
+        config(['app.timezone' => $configured]);
+    }
+});
+
+it('memoizes rates without an explicit calculation timestamp and refreshes after flushing', function (): void {
+    app(InstallCountryTaxAction::class)->execute('VN');
+    $zone = TaxZone::query()->where('code', 'VN')->firstOrFail();
+    $calculator = app(TaxCalculator::class);
+    $memo = new TaxCalculationMemo;
+    $context = ['_tax_memo' => $memo, 'prices_include_tax' => false];
+
+    CarbonImmutable::setTestNow(new CarbonImmutable('2026-12-31T16:59:59Z'));
+
+    try {
+        expect($calculator->calculateTax(10000, 'reduced', $zone->id, $context)->taxAmount)->toBe(800);
+        CarbonImmutable::setTestNow(new CarbonImmutable('2026-12-31T17:00:00Z'));
+
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        expect($calculator->calculateTax(10000, 'reduced', $zone->id, $context)->taxAmount)->toBe(800);
+        $queries = collect(DB::getQueryLog())->filter(fn (array $query): bool => str_contains($query['query'], 'tax_rates'));
+        expect($queries)->toBeEmpty();
+
+        $memo->flush();
+        expect($calculator->calculateTax(10000, 'reduced', $zone->id, $context)->taxAmount)->toBe(1000);
+    } finally {
+        CarbonImmutable::setTestNow();
+        DB::disableQueryLog();
+    }
 });

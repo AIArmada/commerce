@@ -65,3 +65,36 @@ it('lists and installs countries using Artisan', function (): void {
 
     expect(TaxZone::query()->where('code', 'SG')->exists())->toBeTrue();
 });
+
+it('replaces only the active owner default when installing a new primary zone', function (): void {
+    config(['tax.features.owner.enabled' => true, 'tax.features.owner.include_global' => true]);
+    $owner = User::factory()->create();
+    $installer = app(InstallCountryTaxAction::class);
+    OwnerContext::withOwner(null, fn () => $installer->execute('MY', setAsDefault: true));
+
+    OwnerContext::withOwner($owner, function () use ($installer): void {
+        $installer->execute('MY', setAsDefault: true);
+        $installer->execute('SG', setAsDefault: true);
+
+        expect(TaxZone::query()->forOwner()->where('is_default', true)->pluck('code')->all())->toBe(['SG'])
+            ->and(app(TaxCalculator::class)->calculateTax(10900)->taxAmount)->toBe(900);
+    });
+
+    expect(OwnerContext::withOwner(null, fn () => TaxZone::query()->forOwner(null)->where('is_default', true)->pluck('code')->all()))->toBe(['MY']);
+});
+
+it('requires explicit scope for CLI installation with owner scoping enabled', function (): void {
+    config(['tax.features.owner.enabled' => true]);
+    $owner = User::factory()->create();
+
+    $this->artisan('tax:install-country', ['country' => 'SG'])->assertFailed();
+    $this->artisan('tax:install-country', ['country' => 'SG', '--owner-type' => $owner->getMorphClass()])->assertFailed();
+    $this->artisan('tax:install-country', ['country' => 'SG', '--global' => true, '--owner-type' => $owner->getMorphClass(), '--owner-id' => (string) $owner->getKey()])->assertFailed();
+    expect(TaxZone::query()->withoutOwnerScope()->count())->toBe(0);
+
+    $this->artisan('tax:install-country', ['country' => 'SG', '--owner-type' => $owner->getMorphClass(), '--owner-id' => (string) $owner->getKey()])->assertSuccessful();
+    $this->artisan('tax:install-country', ['country' => 'SG', '--global' => true])->assertSuccessful();
+
+    expect(TaxZone::query()->withoutOwnerScope()->where('owner_id', $owner->getKey())->where('code', 'SG')->count())->toBe(1)
+        ->and(TaxZone::query()->withoutOwnerScope()->whereNull('owner_id')->where('code', 'SG')->count())->toBe(1);
+});

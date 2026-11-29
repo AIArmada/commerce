@@ -131,18 +131,26 @@ final class TaxZoneForm
     /** @return list<string> */
     private static function countrySuggestions(): array
     {
-        $class = 'AIArmada\\Addressing\\Features\\Geography\\Models\\AddressCountry';
+        return once(static function (): array {
+            $resolver = 'AIArmada\\Addressing\\Support\\ModelResolver';
 
-        if (! is_a($class, Model::class, true)) {
-            return [];
-        }
+            if (! class_exists($resolver) || ! app()->bound('addressing.model-default.country')) {
+                return [];
+            }
 
-        $model = new $class;
+            $class = $resolver::countryClass();
 
-        if (! $model->getConnection()->getSchemaBuilder()->hasTable($model->getTable())) {
-            return [];
-        }
+            if (! is_a($class, Model::class, true)) {
+                return [];
+            }
 
-        return $model->newQuery()->orderBy('iso2')->pluck('iso2')->all();
+            $model = new $class;
+
+            if (! $model->getConnection()->getSchemaBuilder()->hasTable($model->getTable())) {
+                return [];
+            }
+
+            return $model->newQuery()->orderBy('iso2')->pluck('iso2')->all();
+        });
     }
 }

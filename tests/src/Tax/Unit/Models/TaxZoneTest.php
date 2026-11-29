@@ -408,3 +408,24 @@ describe('TaxZone', function () use ($bindTaxOwnerForScoping): void {
 
     /* Empty-postcodes merged into TaxZonePostcodeMatchingTest. */
 });
+
+it('canonicalizes geographic lists at write time and resolves normalized addresses', function (): void {
+    $zone = TaxZone::query()->create([
+        'name' => 'Normalized',
+        'code' => 'NORMALIZED',
+        'countries' => [' my ', '', 42, 'MY'],
+        'states' => [' Selangor ', 'selangor', null, ' '],
+        'postcodes' => [' ', null],
+    ]);
+
+    expect($zone->refresh()->countries)->toBe(['MY'])
+        ->and($zone->states)->toBe(['SELANGOR'])
+        ->and($zone->postcodes)->toBeNull()
+        ->and(TaxZone::forAddress('my', 'selangor')->first()?->id)->toBe($zone->id)
+        ->and($zone->matchesAddress('my', 'selangor'))->toBeTrue();
+
+    $zone->update(['states' => ['', ' ']]);
+
+    expect($zone->refresh()->states)->toBeNull()
+        ->and(TaxZone::forAddress('MY')->first()?->id)->toBe($zone->id);
+});
