@@ -38,6 +38,9 @@ describe('NetworkPostbackGateway extended payloads', function (): void {
             couponCode: 'SPRING10',
             eventType: 'subscription',
             subIds: ['sub1' => 'creator-a', 'sub2' => 'stories'],
+            country: 'MY',
+            channel: 'social',
+            device: 'mobile',
         );
 
         expect($result->ok)->toBeTrue();
@@ -50,13 +53,16 @@ describe('NetworkPostbackGateway extended payloads', function (): void {
                 && $request['event_type'] === 'subscription'
                 && $request['sub_id'] === 'creator-a'
                 && $request['sub_id_2'] === 'stories'
+                && $request['country'] === 'MY'
+                && $request['channel'] === 'social'
+                && $request['device'] === 'mobile'
                 && ! array_key_exists('sub_id_3', $data);
         });
     });
 
     test('adjusts a conversion with a new revenue value', function (): void {
         configureMerchant();
-        Http::fake(['*' => Http::response(['ok' => true, 'leg_status' => 'posted'], 200)]);
+        Http::fake(['*' => Http::response(['ok' => true, 'conversion' => ['status' => 'posted']], 200)]);
 
         $result = app(NetworkPostbackGateway::class)->adjustConversion(
             linkCode: 'link123',
@@ -67,7 +73,8 @@ describe('NetworkPostbackGateway extended payloads', function (): void {
         );
 
         expect($result->ok)->toBeTrue()
-            ->and($result->legStatus)->toBe('posted');
+            ->and($result->legStatus)->toBe('posted')
+            ->and($result->body['conversion']['status'])->toBe('posted');
 
         Http::assertSent(static function ($request): bool {
             return $request->url() === 'https://network.example/api/affiliate-network/conversions/adjust'
@@ -80,17 +87,18 @@ describe('NetworkPostbackGateway extended payloads', function (): void {
 
     test('voids a coupon-only conversion without a link code', function (): void {
         configureMerchant();
-        Http::fake(['*' => Http::response(['ok' => true, 'duplicate' => false, 'leg_status' => 'reversed'], 200)]);
+        Http::fake(['*' => Http::response(['ok' => true, 'duplicate' => false, 'conversion' => ['status' => 'reversed']], 200)]);
 
         $result = app(NetworkPostbackGateway::class)->voidConversion(
             linkCode: '',
             externalReference: 'COUPON-VOID-1',
-            reason: 'refund',
             couponCode: 'SPRING10',
             eventType: 'subscription',
         );
 
-        expect($result->ok)->toBeTrue();
+        expect($result->ok)->toBeTrue()
+            ->and($result->legStatus)->toBe('reversed')
+            ->and($result->duplicate)->toBeFalse();
 
         Http::assertSent(static function ($request): bool {
             $data = $request->data();
@@ -98,6 +106,8 @@ describe('NetworkPostbackGateway extended payloads', function (): void {
             return $request->url() === 'https://network.example/api/affiliate-network/conversions/void'
                 && $request['coupon_code'] === 'SPRING10'
                 && $request['event_type'] === 'subscription'
+                && array_key_exists('reason', $data)
+                && $data['reason'] === null
                 && ! array_key_exists('link_code', $data);
         });
     });
