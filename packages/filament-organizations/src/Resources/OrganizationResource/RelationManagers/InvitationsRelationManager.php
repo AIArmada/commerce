@@ -8,10 +8,10 @@ use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerConte
 use AIArmada\FilamentOrganizations\Resources\OrganizationResource;
 use AIArmada\Membership\Actions\InviteMemberAction;
 use AIArmada\Membership\Actions\RevokeInvitationAction;
-use AIArmada\Membership\Channels\InvitationChannelManager;
 use AIArmada\Membership\Enums\InvitationStatus;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Models\MembershipInvitation;
+use AIArmada\Membership\Support\InvitationChannelManager;
 use AIArmada\Organizations\Models\Organization;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
@@ -47,7 +47,7 @@ final class InvitationsRelationManager extends RelationManager
                             ->default(fn (): string => app(InvitationChannelManager::class)->defaultChannelName())
                             ->required(),
                         TextInput::make('recipient')->required()->maxLength(255),
-                        Select::make('role')->options(collect(MemberRole::cases())->mapWithKeys(fn (MemberRole $role): array => [$role->value => $role->label()])->all())->default(MemberRole::Viewer->value)->required(),
+                        Select::make('role')->options(collect(MemberRole::cases())->reject(static fn (MemberRole $role): bool => $role === MemberRole::Owner)->mapWithKeys(fn (MemberRole $role): array => [$role->value => $role->label()])->all())->default(MemberRole::Viewer->value)->required(),
                     ])
                     ->action(function (InvitationsRelationManager $livewire, array $data): void {
                         $organization = self::ownerOrganization($livewire);

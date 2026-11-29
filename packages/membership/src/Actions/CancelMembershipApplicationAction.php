@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\Membership\Actions;
 
-use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Membership\Enums\ApplicationStatus;
 use AIArmada\Membership\Events\MembershipApplicationCancelled;
 use AIArmada\Membership\Models\MembershipApplication;
+use AIArmada\Membership\Support\MembershipSubjectGuard;
+use AIArmada\Membership\Support\MembershipUserModel;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -18,13 +19,18 @@ final class CancelMembershipApplicationAction
 {
     use AsAction;
 
+    public function __construct(
+        private readonly MembershipSubjectGuard $guard,
+    ) {}
+
     public function handle(MembershipApplication $application, ?Model $actor = null): void
     {
+        if ($actor !== null) {
+            MembershipUserModel::assertPersisted($actor);
+        }
+
         $cancelledApplication = DB::transaction(function () use ($actor, $application): MembershipApplication {
-            $guardedApplication = OwnerWriteGuard::findOrFailForOwner(
-                MembershipApplication::class,
-                (string) $application->getKey(),
-            );
+            $guardedApplication = $this->guard->findApplicationOrFail((string) $application->getKey());
 
             $lockedApplication = MembershipApplication::query()
                 ->lockForUpdate()
@@ -49,6 +55,8 @@ final class CancelMembershipApplicationAction
             return $lockedApplication;
         });
 
-        MembershipApplicationCancelled::dispatch($cancelledApplication);
+        DB::afterCommit(static function () use ($cancelledApplication): void {
+            MembershipApplicationCancelled::dispatch($cancelledApplication);
+        });
     }
 }
