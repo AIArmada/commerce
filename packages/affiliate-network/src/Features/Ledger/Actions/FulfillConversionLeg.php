@@ -34,13 +34,7 @@ final class FulfillConversionLeg
 
         return OwnerContext::withOwner($this->owners->forLeg($preview), function () use ($preview, $legId, $reference): NetworkConversionLeg {
             if ($preview->adjustment_sequence !== null && $preview->parent_leg_id !== null && $this->propagation->available()) {
-                $root = NetworkConversionLeg::query()->withoutGlobalScopes()->whereKey($preview->parent_leg_id)->firstOrFail();
-
-                if ($root->status !== LegStatus::Posted || ($root->fulfilled_at === null && ! $this->settlementAllows($root))) {
-                    return $preview->refresh();
-                }
-
-                $this->fulfill($preview->parent_leg_id, $reference);
+                $this->fulfill($preview->parent_leg_id, $reference, deferIfIneligible: true);
 
                 return $preview->refresh();
             }
@@ -49,14 +43,18 @@ final class FulfillConversionLeg
         });
     }
 
-    private function fulfill(string $legId, ?string $reference): NetworkConversionLeg
+    private function fulfill(string $legId, ?string $reference, bool $deferIfIneligible = false): NetworkConversionLeg
     {
-        return DB::transaction(function () use ($legId, $reference): NetworkConversionLeg {
+        return DB::transaction(function () use ($legId, $reference, $deferIfIneligible): NetworkConversionLeg {
             $leg = NetworkConversionLeg::query()
                 ->withoutGlobalScopes()
                 ->whereKey($legId)
                 ->lockForUpdate()
                 ->firstOrFail();
+
+            if ($deferIfIneligible && ($leg->status !== LegStatus::Posted || ($leg->fulfilled_at === null && ! $this->settlementAllows($leg)))) {
+                return $leg;
+            }
 
             if ($leg->fulfilled_at !== null) {
                 $this->fulfillAdjustments($leg);

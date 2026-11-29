@@ -333,6 +333,7 @@ describe('network ledger bridge', function (): void {
         $report = app(ConversionReportingReader::class)->money(affiliateId: $id);
         $totals = $statistics->totals($id, 'USD', $connection);
         $combined = $statistics->totalsForAffiliates([$id], 'USD', $connection);
+        $subjects = app(ConversionReportingReader::class)->bySubject(CarbonImmutable::now()->subDay(), CarbonImmutable::now()->addDay());
 
         expect($report[0]->conversions)->toBe(1)
             ->and($report[0]->revenueMinor)->toBe(6000)
@@ -341,7 +342,9 @@ describe('network ledger bridge', function (): void {
             ->and($totals[0]->count)->toBe(1)
             ->and($totals[0]->commissionMinor)->toBe(600)
             ->and($combined[0]->count)->toBe(1)
-            ->and($combined[0]->revenueMinor)->toBe(6000);
+            ->and($combined[0]->revenueMinor)->toBe(6000)
+            ->and($subjects[0]->conversions)->toBe(1)
+            ->and($subjects[0]->revenueMinor)->toBe(6000);
 
         $this->offer->update(['locking_days' => 7]);
         $pending = recordBridgeConversion($this->link, 10000, 'USD', 'BRIDGE-PENDING-COUNT');
