@@ -19,6 +19,8 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use AIArmada\Affiliates\Support\PayoutMinimums;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Collection;
+use InvalidArgumentException;
 use Illuminate\Support\Facades\Log;
 use LogicException;
 
@@ -86,6 +88,128 @@ final readonly class ApplyConversionAccounting
         });
     }
 
+    public function applyAdjustment(AffiliateConversion $adjustment, AffiliateConversion $original): void
+    {
+        if ($adjustment->conversion_type !== 'adjustment'
+            || $adjustment->parent_conversion_id !== (string) $original->getKey()
+            || $adjustment->affiliate_id !== $original->affiliate_id
+            || $adjustment->commission_currency !== $original->commission_currency
+            || $adjustment->owner_id !== $original->owner_id
+            || $adjustment->owner_type !== $original->owner_type) {
+            throw new LogicException('Adjustment accounting requires the original posting identity.');
+        }
+
+        $this->handle($adjustment);
+    }
+
+    private function applySignedAdjustment(AffiliateConversion $adjustment, AffiliateBalance $balance): void
+    {
+        $delta = (int) $adjustment->commission_minor;
+        $status = $this->resolveStatus($adjustment);
+
+        if ($status->equals(PendingConversion::class) || $status->equals(QualifiedConversion::class)) {
+            if ((int) $balance->holding_minor + $delta < 0) {
+                throw new LogicException('Adjustment would overdraw the holding balance.');
+            }
+
+            // Signed holds belong to the original and its companion rows as
+            // one group. Maturity releases their net, not the gross root.
+            $balance->increment('holding_minor', $delta);
+            $adjustment->forceFill(['held_minor' => $delta])->save();
+        } elseif ($status->equals(ApprovedConversion::class)) {
+            $balance->increment('available_minor', $delta);
+        } else {
+            throw new LogicException('Invalid status for adjustment accounting.');
+        }
+
+        $balance->forceFill([
+            'lifetime_earnings_minor' => max(0, (int) $balance->lifetime_earnings_minor + $delta),
+        ])->save();
+    }
+
+    /**
+     * Adjustments are immutable signed rows, but holding transitions operate
+     * on the root and its companions atomically. Paid rows retain their
+     * original payout linkage and amount for historical payout integrity.
+     *
+     * @param Collection<int, AffiliateConversion> $children
+     */
+    private function transitionAdjustedRoot(AffiliateConversion $root, AffiliateBalance $balance, ConversionStatus $previous, Collection $children): void
+    {
+        $target = $this->resolveStatus($root);
+        $terminal = $target->equals(RejectedConversion::class) || $target->equals(ReversedConversion::class);
+        $holding = $previous->equals(PendingConversion::class) || $previous->equals(QualifiedConversion::class);
+
+        if ($holding) {
+            $held = (int) $root->held_minor + (int) $children->sum('held_minor');
+            $net = (int) $root->commission_minor + (int) $children->sum('commission_minor');
+
+            if ($held < 0 || $net < 0 || $held > (int) $balance->holding_minor) {
+                throw new LogicException('Adjusted conversion holding totals are inconsistent.');
+            }
+
+            if ($target->equals(ApprovedConversion::class)) {
+                $balance->decrement('holding_minor', $held);
+                $balance->increment('available_minor', $net);
+                $balance->forceFill(['lifetime_earnings_minor' => max(0, (int) $balance->lifetime_earnings_minor + $net - $held)])->save();
+            } elseif ($terminal) {
+                $balance->decrement('holding_minor', $held);
+                $balance->forceFill(['lifetime_earnings_minor' => max(0, (int) $balance->lifetime_earnings_minor - $held)])->save();
+            }
+
+            foreach ($children as $child) {
+                $child->assertNotReservedByOpenPayout();
+                $child->forceFill([
+                    'status' => $target::class,
+                    'held_minor' => $target->equals(QualifiedConversion::class) ? $child->held_minor : 0,
+                ])->save();
+            }
+
+            if (! $target->equals(QualifiedConversion::class)) {
+                $root->forceFill(['held_minor' => 0])->save();
+            }
+
+            return;
+        }
+
+        if ($terminal) {
+            $net = (int) $root->commission_minor;
+
+            foreach ($children as $child) {
+                $child->assertNotReservedByOpenPayout();
+                $net += (int) $child->commission_minor;
+                $child->forceFill(['status' => $target::class, 'held_minor' => 0])->save();
+            }
+
+            // Exact debit even if other payouts already consumed the
+            // available balance. Negative adjustment rows offset the debit.
+            $balance->decrement('available_minor', $net);
+            $balance->forceFill(['lifetime_earnings_minor' => max(0, (int) $balance->lifetime_earnings_minor - $net)])->save();
+
+            return;
+        }
+
+        if ($target->equals(PaidConversion::class) && $root->affiliate_payout_id === null) {
+            $net = (int) $root->commission_minor;
+
+            foreach ($children as $child) {
+                if (! $child->status->equals(ApprovedConversion::class)) {
+                    continue;
+                }
+
+                $child->assertNotReservedByOpenPayout();
+                $net += (int) $child->commission_minor;
+                $child->update(['status' => PaidConversion::class]);
+            }
+
+            if ($net < 0 || (int) $balance->available_minor < $net) {
+                throw new InvalidArgumentException('Adjusted conversion exceeds available payout funds.');
+            }
+
+            $balance->decrement('available_minor', $net);
+        }
+    }
+
     private function addToHolding(AffiliateBalance $balance, int $amountMinor): void
     {
         $balance->increment('holding_minor', $amountMinor);
@@ -134,6 +258,12 @@ final readonly class ApplyConversionAccounting
 
     private function applyCreationAccounting(AffiliateConversion $conversion, AffiliateBalance $balance): void
     {
+        if ($conversion->conversion_type === 'adjustment') {
+            $this->applySignedAdjustment($conversion, $balance);
+
+            return;
+        }
+
         $status = $this->resolveStatus($conversion);
 
         if ($status->equals(ApprovedConversion::class)) {
@@ -157,6 +287,24 @@ final readonly class ApplyConversionAccounting
 
     private function applyTransitionAccounting(AffiliateConversion $conversion, AffiliateBalance $balance, ConversionStatus $previousStatus): void
     {
+        if ($conversion->conversion_type === 'adjustment') {
+            throw new InvalidArgumentException('Adjustment status is controlled by the original conversion.');
+        }
+
+        if ($conversion->conversion_type === 'external') {
+            $children = AffiliateConversion::query()
+                ->where('parent_conversion_id', $conversion->getKey())
+                ->where('conversion_type', 'adjustment')
+                ->whereIn('status', [PendingConversion::value(), QualifiedConversion::value(), ApprovedConversion::value(), PaidConversion::value()])
+                ->lockForUpdate()->get();
+
+            if ($children->isNotEmpty()) {
+                $this->transitionAdjustedRoot($conversion, $balance, $previousStatus, $children);
+
+                return;
+            }
+        }
+
         $newStatus = $this->resolveStatus($conversion);
 
         if ($previousStatus->equals(QualifiedConversion::class) || $previousStatus->equals(PendingConversion::class)) {
