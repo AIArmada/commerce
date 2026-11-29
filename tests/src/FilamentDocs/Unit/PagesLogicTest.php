@@ -15,6 +15,7 @@ use AIArmada\FilamentDocs\Pages\AgingReportPage;
 use AIArmada\FilamentDocs\Pages\PendingApprovalsPage;
 use AIArmada\FilamentDocs\Queries\AgingReport;
 use Carbon\CarbonImmutable;
+use Filament\Tables\Table;
 
 uses(TestCase::class);
 
@@ -116,6 +117,42 @@ it('counts pending approvals for the current user', function (): void {
 
     expect(PendingApprovalsPage::getPendingApprovalsCount())->toBe(1);
     expect(PendingApprovalsPage::getNavigationBadge())->toBe('1');
+});
+
+it('filters pending approvals through the related document type', function (): void {
+    /** @var User $user */
+    $user = User::query()->create([
+        'name' => 'Approval Filter User',
+        'email' => 'approval-filter@example.test',
+        'password' => bcrypt('password'),
+    ]);
+
+    $this->actingAs($user);
+
+    $invoice = Doc::factory()->create(['doc_type' => 'invoice']);
+    $receipt = Doc::factory()->create(['doc_type' => 'receipt']);
+
+    foreach ([$invoice, $receipt] as $doc) {
+        DocApproval::query()->create([
+            'doc_id' => $doc->id,
+            'requested_by' => (string) $user->id,
+            'assigned_to' => (string) $user->id,
+            'status' => 'pending',
+            'comments' => null,
+            'expires_at' => now()->addDays(7),
+        ]);
+    }
+
+    $page = app(PendingApprovalsPage::class);
+    $filter = collect($page->table(Table::make($page))->getFilters())
+        ->first(fn ($filter): bool => $filter->getName() === 'doc_type');
+
+    expect($filter)->not->toBeNull();
+
+    $query = DocApproval::query();
+    $filter->apply($query, ['value' => 'invoice']);
+
+    expect($query->pluck('doc_id')->all())->toBe([$invoice->getKey()]);
 });
 
 it('scopes pending approval counts to the current owner', function (): void {

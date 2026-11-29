@@ -7,6 +7,10 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use AIArmada\FilamentOrders\Persistence\FilamentOrdersCache;
 use AIArmada\Orders\Models\Order;
+use AIArmada\Orders\States\Canceled;
+use AIArmada\Orders\States\Fraud;
+use AIArmada\Orders\States\Refunded;
+use AIArmada\Orders\States\Returned;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -48,6 +52,26 @@ it('rejects empty-string owner payloads', function (): void {
 
     FilamentOrdersCache::forgetForOrder($order);
 })->throws(InvalidArgumentException::class);
+
+it('excludes reversed and terminal non-revenue orders from revenue totals', function (): void {
+    Cache::flush();
+
+    Order::factory()->paid()->create(['grand_total' => 1000, 'currency' => 'MYR']);
+
+    foreach ([Canceled::class, Refunded::class, Returned::class, Fraud::class] as $status) {
+        Order::factory()->create([
+            'status' => $status,
+            'paid_at' => now(),
+            'grand_total' => 5000,
+            'currency' => 'MYR',
+        ]);
+    }
+
+    $stats = FilamentOrdersCache::rememberStats();
+
+    expect($stats['todayRevenue'])->toBe(1000)
+        ->and($stats['monthlyRevenue'])->toBe(1000);
+});
 
 it('computes dashboard statistics with one cached aggregate query', function (): void {
     config()->set('orders.owner.enabled', false);

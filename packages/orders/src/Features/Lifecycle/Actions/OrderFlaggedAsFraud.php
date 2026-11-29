@@ -66,7 +66,7 @@ final class OrderFlaggedAsFraud extends Transition
             $reason = $this->reason;
             $flaggedBy = $this->flaggedBy;
 
-            $order->getConnection()->afterCommit(function () use ($order, $reason, $flaggedBy): void {
+            $this->afterCommitInOwner($order, function () use ($order, $reason, $flaggedBy): void {
                 event(new OrderFlaggedAsFraudEvent($order, $reason, $flaggedBy));
             });
 

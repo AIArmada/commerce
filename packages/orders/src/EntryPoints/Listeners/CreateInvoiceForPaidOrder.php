@@ -8,9 +8,14 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Orders\Contracts\OrderDocuments;
 use AIArmada\Orders\Events\OrderPaid;
 use AIArmada\Orders\Models\Order;
+use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 
-final readonly class CreateInvoiceForPaidOrder
+final class CreateInvoiceForPaidOrder implements ShouldQueueAfterCommit
 {
+    public int $tries = 3;
+
+    public int $backoff = 60;
+
     public function __construct(
         private OrderDocuments $creator,
     ) {}

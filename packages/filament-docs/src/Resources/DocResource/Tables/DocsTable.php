@@ -5,19 +5,19 @@ declare(strict_types=1);
 namespace AIArmada\FilamentDocs\Resources\DocResource\Tables;
 
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use AIArmada\Docs\Contracts\DocServiceInterface;
 use AIArmada\Docs\Contracts\DocumentLifecycle;
 use AIArmada\Docs\Models\Doc;
-use AIArmada\Docs\Contracts\DocServiceInterface;
 use AIArmada\Docs\States\Cancelled;
 use AIArmada\Docs\States\DocStatus;
 use AIArmada\Docs\States\Draft;
 use AIArmada\Docs\States\Paid;
 use AIArmada\Docs\States\Pending;
 use AIArmada\Docs\States\Refunded;
-use AIArmada\FilamentDocs\Support\DocPermissions;
 use AIArmada\FilamentDocs\Actions\RecordPaymentAction;
 use AIArmada\FilamentDocs\Exports\DocExporter;
 use AIArmada\FilamentDocs\Support\DocBulkActions;
+use AIArmada\FilamentDocs\Support\DocPermissions;
 use AIArmada\FilamentDocs\Support\DocsOwnerScope;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
@@ -134,10 +134,13 @@ final class DocsTable
 
                 Filter::make('this_month')
                     ->label('This Month')
-                    ->query(
-                        fn (Builder $query): Builder => $query->whereMonth('issue_date', CarbonImmutable::now()->month)
-                            ->whereYear('issue_date', CarbonImmutable::now()->year)
-                    ),
+                    ->query(function (Builder $query): Builder {
+                        $start = CarbonImmutable::now()->startOfMonth();
+                        $next = $start->addMonth();
+
+                        return $query->where('issue_date', '>=', $start->toDateString())
+                            ->where('issue_date', '<', $next->toDateString());
+                    }),
             ])
             ->headerActions([
                 ExportAction::make()

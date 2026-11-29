@@ -219,12 +219,14 @@ it('reuses identical PDF inputs and regenerates changed document and template co
     expect(Storage::disk('local')->get($path))->toBe('original');
 
     $doc->update(['notes' => 'Edited notes']);
-    expect($storePdf->execute((string) $doc->getKey()))->toBe($path);
-    expect(Storage::disk('local')->get($path))->toBe('edited');
+    $editedPath = $storePdf->execute((string) $doc->getKey());
+    expect($editedPath)->not->toBe($path)
+        ->and(Storage::disk('local')->get($editedPath))->toBe('edited');
 
     $template->update(['layout' => [['type' => DocTemplateBlockType::DocumentHeader->value, 'data' => []]]]);
-    expect($storePdf->execute((string) $doc->getKey()))->toBe($path);
-    expect(Storage::disk('local')->get($path))->toBe('template changed');
+    $templatePath = $storePdf->execute((string) $doc->getKey());
+    expect($templatePath)->not->toBe($editedPath)
+        ->and(Storage::disk('local')->get($templatePath))->toBe('template changed');
 });
 
 it('retries PDF publication if document content changes while the driver is rendering', function (): void {

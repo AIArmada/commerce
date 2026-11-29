@@ -14,12 +14,20 @@ final readonly class DeleteStoredDocumentPdf implements DocumentPdfCleanup
 {
     public function execute(string $docId, string $docType, ?string $path): void
     {
-        if ($path === null || $path !== DocPdfPath::forDocument($docType, $docId)) {
+        if ($path === null || ! DocPdfPath::belongsToDocument($docType, $docId, $path)) {
             return;
         }
 
+        $disk = DocPdfPath::diskForType($docType);
+        $directory = DocPdfPath::directoryForDocument($docType, $docId);
+
         try {
-            if (! Storage::disk(DocPdfPath::diskForType($docType))->delete($path)) {
+            $storage = Storage::disk($disk);
+            $paths = str_starts_with($path, $directory . '/')
+                ? [...$storage->files($directory), $path]
+                : [$path];
+
+            if (! $storage->delete(array_values(array_unique($paths)))) {
                 Log::warning('Failed to delete stored document PDF.', [
                     'doc_id' => $docId,
                     'pdf_path' => $path,

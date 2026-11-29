@@ -55,7 +55,7 @@ final class OrderHeld extends Transition
             $reason = $this->reason;
             $heldBy = $this->heldBy;
 
-            $order->getConnection()->afterCommit(function () use ($order, $reason, $heldBy): void {
+            $this->afterCommitInOwner($order, function () use ($order, $reason, $heldBy): void {
                 event(new OrderHeldEvent($order, $reason, $heldBy));
             });
 

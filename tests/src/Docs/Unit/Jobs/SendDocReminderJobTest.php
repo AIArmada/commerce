@@ -6,12 +6,14 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Docs\Features\Delivery\Actions\DeliverDocReminders;
 use AIArmada\Docs\Features\Delivery\Actions\DocEmailService;
 use AIArmada\Docs\Features\Delivery\EntryPoints\Jobs\SendDocReminderJob;
+use AIArmada\Docs\Features\Delivery\Models\DocEmail;
 use AIArmada\Docs\Features\Delivery\Models\DocEmailTemplate;
 use AIArmada\Docs\Features\Delivery\Queries\DueDocReminders;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\States\Overdue;
 use AIArmada\Docs\States\Paid;
 use AIArmada\Docs\States\Sent;
+use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -22,6 +24,67 @@ uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
     Mail::fake();
+});
+
+test('prevents overlapping fan-out and per-owner reminder batches', function (): void {
+    $fanOut = new SendDocReminderJob;
+    $ownerA = new SendDocReminderJob(ownerType: 'App\\Models\\User', ownerId: 'a', ownerBatch: true);
+    $ownerB = new SendDocReminderJob(ownerType: 'App\\Models\\User', ownerId: 'b', ownerBatch: true);
+    $doc = new SendDocReminderJob(docId: '01a224a5-cc50-705e-afb0-fc519654e380');
+
+    expect($fanOut)->toBeInstanceOf(ShouldBeUnique::class)
+        ->and($fanOut->uniqueId())->not->toBe($ownerA->uniqueId())
+        ->and($ownerA->uniqueId())->not->toBe($ownerB->uniqueId())
+        ->and($ownerA->uniqueId())->not->toBe($doc->uniqueId())
+        ->and($doc->uniqueId())->toBe((new SendDocReminderJob(docId: '01a224a5-cc50-705e-afb0-fc519654e380'))->uniqueId());
+});
+
+test('overdue scheduled reminders retain the recipient name', function (): void {
+    Queue::fake();
+
+    $doc = Doc::factory()->create([
+        'status' => Overdue::class,
+        'due_date' => now()->subDays(2),
+        'customer_data' => ['email' => 'named@example.test', 'name' => 'Named Recipient'],
+    ]);
+
+    $email = app(DocEmailService::class)->sendScheduledReminder(
+        (string) $doc->getKey(),
+        1,
+        true,
+        app(DueDocReminders::class),
+    );
+
+    expect($email?->recipient_name)->toBe('Named Recipient');
+});
+
+test('explicit reminder templates resolve without requiring the send trigger', function (): void {
+    Queue::fake();
+
+    $template = DocEmailTemplate::query()->create([
+        'name' => 'Explicit reminder',
+        'slug' => 'explicit-reminder',
+        'doc_type' => 'invoice',
+        'trigger' => 'reminder',
+        'subject' => 'Explicit reminder subject',
+        'body' => 'Explicit reminder body',
+        'is_active' => true,
+    ]);
+
+    $doc = Doc::factory()->create(['doc_type' => 'invoice']);
+
+    $emailId = app(DocEmailService::class)->sendTo(
+        docId: (string) $doc->getKey(),
+        recipientEmail: 'explicit@example.test',
+        recipientName: 'Explicit Recipient',
+        templateId: (string) $template->getKey(),
+    );
+
+    $email = DocEmail::query()->findOrFail($emailId);
+
+    expect($email->doc_email_template_id)->toBe($template->getKey())
+        ->and($email->subject)->toBe('Explicit reminder subject')
+        ->and($email->recipient_name)->toBe('Explicit Recipient');
 });
 
 test('sends reminder for specific doc', function (): void {
@@ -93,6 +156,7 @@ test('owner fan-out fails fast on malformed owner tuple rows', function (): void
 
     $doc = Doc::factory()->create([
         'status' => Sent::class,
+        'due_date' => now()->addDay(),
         'customer_data' => ['email' => 'tuple-malformed@example.com'],
     ]);
 

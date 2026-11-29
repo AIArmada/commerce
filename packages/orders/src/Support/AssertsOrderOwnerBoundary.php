@@ -6,6 +6,8 @@ namespace AIArmada\Orders\Support;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Orders\Models\Order;
+use Closure;
+use Illuminate\Database\Eloquent\Model;
 use RuntimeException;
 
 trait AssertsOrderOwnerBoundary
@@ -50,5 +52,32 @@ trait AssertsOrderOwnerBoundary
                 $operation,
             ));
         }
+    }
+
+    protected function afterCommitInOwner(Order $order, Closure $callback): void
+    {
+        if (! (bool) config('orders.owner.enabled', false)) {
+            $order->getConnection()->afterCommit($callback);
+
+            return;
+        }
+
+        $owner = $this->ownerForDispatch($order);
+        $order->getConnection()->afterCommit(static fn () => OwnerContext::withOwner($owner, $callback));
+    }
+
+    private function ownerForDispatch(Order $order): ?Model
+    {
+        $current = OwnerContext::resolve();
+
+        if ($current !== null && $order->belongsToOwner($current)) {
+            return $current;
+        }
+
+        if (! $order->hasOwner() && OwnerContext::isExplicitGlobal()) {
+            return null;
+        }
+
+        return OwnerContext::fromTypeAndIdOrFail($order->owner_type, $order->owner_id);
     }
 }

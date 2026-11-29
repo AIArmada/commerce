@@ -17,6 +17,7 @@ use AIArmada\Docs\States\Pending;
 use AIArmada\Docs\States\Refunded;
 use AIArmada\Docs\States\Sent;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use LogicException;
 
 final readonly class ManageDocuments implements DocumentLifecycle
@@ -31,7 +32,7 @@ final readonly class ManageDocuments implements DocumentLifecycle
                 return false;
             }
 
-            return OwnerContext::withOwner(OwnerContext::fromTypeAndIdOrFail($doc->owner_type, $doc->owner_id), function () use ($doc, $target, $notes): bool {
+            return $this->withDocumentOwner($doc, function () use ($doc, $target, $notes): bool {
                 $this->transition($doc, $target, $notes);
 
                 return $doc->status->equals($target);
@@ -64,7 +65,7 @@ final readonly class ManageDocuments implements DocumentLifecycle
                 return false;
             }
 
-            OwnerContext::withOwner(OwnerContext::fromTypeAndIdOrFail($doc->owner_type, $doc->owner_id), fn () => $this->transition($doc, $target, $notes));
+            $this->withDocumentOwner($doc, fn () => $this->transition($doc, $target, $notes));
 
             return true;
         });
@@ -76,9 +77,8 @@ final readonly class ManageDocuments implements DocumentLifecycle
         sort($docIds, SORT_STRING);
 
         (new Doc)->getConnection()->transaction(function () use ($docIds): void {
-            foreach ($docIds as $docId) {
-                $doc = $this->lockDocument($docId);
-                OwnerContext::withOwner(OwnerContext::fromTypeAndIdOrFail($doc->owner_type, $doc->owner_id), function () use ($doc): void {
+            foreach ($this->lockDocuments($docIds) as $doc) {
+                $this->withDocumentOwner($doc, function () use ($doc): void {
                     if ($doc->hasFinancialEvidence()) {
                         throw new LogicException('Documents with payment or e-invoice evidence cannot be deleted.');
                     }
@@ -100,15 +100,14 @@ final readonly class ManageDocuments implements DocumentLifecycle
             $marked = 0;
             $skipped = 0;
 
-            foreach ($docIds as $docId) {
-                $doc = $this->lockDocument($docId);
-
+            foreach ($this->lockDocuments($docIds) as $doc) {
                 if (! $doc->status->equals(Draft::class) && ! $doc->status->equals(Pending::class)) {
                     $skipped++;
+
                     continue;
                 }
 
-                OwnerContext::withOwner(OwnerContext::fromTypeAndIdOrFail($doc->owner_type, $doc->owner_id), fn () => $this->transition($doc, Sent::class, $notes));
+                $this->withDocumentOwner($doc, fn () => $this->transition($doc, Sent::class, $notes));
                 $marked++;
             }
 
@@ -120,8 +119,6 @@ final readonly class ManageDocuments implements DocumentLifecycle
     private function transition(Doc $doc, string $target, ?string $notes): void
     {
         $oldStatus = $doc->status;
-        $doc->status->transitionTo($target);
-
         $timestamp = match ($target) {
             Sent::class => 'sent_at',
             Paid::class => 'paid_at',
@@ -132,8 +129,10 @@ final readonly class ManageDocuments implements DocumentLifecycle
         };
 
         if ($timestamp !== null && $doc->{$timestamp} === null) {
-            $doc->update([$timestamp => CarbonImmutable::now()]);
+            $doc->{$timestamp} = CarbonImmutable::now();
         }
+
+        $doc->status->transitionTo($target);
 
         $doc->statusHistories()->create([
             'status' => $target,
@@ -144,10 +143,74 @@ final readonly class ManageDocuments implements DocumentLifecycle
 
     private function lockDocument(string $docId): Doc
     {
+        $doc = Doc::query()->forOwner()->lockForUpdate()->find($docId);
+
+        if ($doc instanceof Doc) {
+            return $doc;
+        }
+
         if (config('docs.owner.enabled', false)) {
             OwnerWriteGuard::findOrFailForOwner(Doc::class, $docId);
         }
 
-        return Doc::query()->forOwner()->lockForUpdate()->findOrFail($docId);
+        throw (new ModelNotFoundException)->setModel(Doc::class, [$docId]);
+    }
+
+    /**
+     * @param  list<string>  $docIds
+     * @return list<Doc>
+     */
+    private function lockDocuments(array $docIds): array
+    {
+        if ($docIds === []) {
+            return [];
+        }
+
+        $docs = Doc::query()
+            ->forOwner()
+            ->whereKey($docIds)
+            ->lockForUpdate()
+            ->get()
+            ->keyBy(static fn (Doc $doc): string => (string) $doc->getKey());
+
+        $locked = [];
+
+        foreach ($docIds as $docId) {
+            $doc = $docs->get($docId);
+
+            if (! $doc instanceof Doc) {
+                if (config('docs.owner.enabled', false)) {
+                    OwnerWriteGuard::findOrFailForOwner(Doc::class, $docId);
+                }
+
+                throw (new ModelNotFoundException)->setModel(Doc::class, [$docId]);
+            }
+
+            $locked[] = $doc;
+        }
+
+        return $locked;
+    }
+
+    private function withDocumentOwner(Doc $doc, callable $callback): mixed
+    {
+        if (! config('docs.owner.enabled', false)) {
+            return $callback();
+        }
+
+        $current = OwnerContext::resolve();
+
+        if ($current !== null && $doc->belongsToOwner($current)) {
+            return $callback();
+        }
+
+        if (! $doc->hasOwner() && OwnerContext::isExplicitGlobal()) {
+            return $callback();
+        }
+
+        return OwnerContext::withOwner(
+            OwnerContext::fromTypeAndIdOrFail($doc->owner_type, $doc->owner_id),
+            $callback,
+        );
     }
 }

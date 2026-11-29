@@ -78,16 +78,6 @@ final readonly class RelayOrderOutbox
             return 'dead';
         }
 
-        $order = Order::query()
-            ->withoutOwnerScope()
-            ->find($row->order_id);
-
-        if ($order === null) {
-            $this->markDead($row, "Order {$row->order_id} no longer exists; nothing to replay.");
-
-            return 'dead';
-        }
-
         // Conditional claim: exactly one relayer wins each row. The
         // attempt counter increments atomically and is read back so a
         // sweep requeue landing between the batch read and the claim
@@ -113,71 +103,38 @@ final readonly class RelayOrderOutbox
 
         $attempts = $row->attempts + 1;
 
+        $order = Order::query()
+            ->withoutOwnerScope()
+            ->find($row->order_id);
+
+        if ($order === null) {
+            $this->markDead($row, "Order {$row->order_id} no longer exists; nothing to replay.", $attempts);
+
+            return 'dead';
+        }
+
+        if ($row->owner_type !== $order->owner_type || (string) $row->owner_id !== (string) $order->owner_id || ($order->hasOwner() && $order->owner === null)) {
+            $this->markDead($row, 'Order owner does not match the outbox message owner.', $attempts);
+
+            return 'dead';
+        }
+
+        if ($order->status instanceof Canceled || $order->status instanceof Refunded || $order->status instanceof Fraud) {
+            $this->markSuppressed($row, 'Order was cancelled, refunded, or flagged as fraud; fulfillment suppressed.');
+
+            return 'suppressed';
+        }
+
+        $eventClass = $row->event_class;
+
         try {
-            $eventClass = $row->event_class;
-
-            /** @var 'dead'|'suppressed'|'skipped'|null $terminal */
-            $terminal = $order->getConnection()->transaction(function () use ($eventClass, $order, $row, $attempts): ?string {
-                // Serialize replay with lifecycle changes: the order lock
-                // is held through dispatch, so a cancel/refund either
-                // commits first (row suppressed below, cleanup already
-                // ran) or blocks until dispatch commits (cleanup runs
-                // after, same as the live path). A deadlock here fails
-                // the row into retry like any other dispatch error.
-                $locked = Order::query()
-                    ->withoutOwnerScope()
-                    ->whereKey($order->getKey())
-                    ->lockForUpdate()
-                    ->first();
-
-                $claim = OrderOutboxMessage::query()
-                    ->system()
-                    ->whereKey($row->getKey())
-                    ->where('status', OutboxStatus::Relaying->value)
-                    ->where('attempts', $attempts)
-                    ->lockForUpdate()
-                    ->first();
-
-                if (! $claim instanceof OrderOutboxMessage) {
-                    return 'skipped';
-                }
-
-                if (! $locked instanceof Order) {
-                    $this->markDead($row, "Order {$row->order_id} no longer exists; nothing to replay.", $attempts);
-
-                    return 'dead';
-                }
-
-                if ($row->owner_type !== $locked->owner_type || (string) $row->owner_id !== (string) $locked->owner_id || ($locked->hasOwner() && $locked->owner === null)) {
-                    $this->markDead($row, 'Order owner does not match the outbox message owner.', $attempts);
-
-                    return 'dead';
-                }
-
-                if ($locked->status instanceof Canceled || $locked->status instanceof Refunded || $locked->status instanceof Fraud) {
-                    $this->markSuppressed($row, 'Order was cancelled, refunded, or flagged as fraud; fulfillment suppressed.');
-
-                    return 'suppressed';
-                }
-
-                OwnerContext::withOwner($locked->owner, static function () use ($eventClass, $locked, $row): void {
-                    event(new $eventClass($locked, $row->transaction_id, $row->gateway));
-                });
-
-                $claim->forceFill([
-                    'status' => OutboxStatus::Relayed,
-                    'claimed_at' => null,
-                    'relayed_at' => CarbonImmutable::now(),
-                    'next_retry_at' => null,
-                    'last_error' => null,
-                ])->save();
-
-                return null;
+            OwnerContext::withOwner($order->owner, static function () use ($eventClass, $order, $row): void {
+                event(new $eventClass($order, $row->transaction_id, $row->gateway));
             });
 
-            if ($terminal !== null) {
-                return $terminal;
-            }
+            $this->markRelayed($row, $attempts);
+
+            return 'relayed';
         } catch (Throwable $exception) {
             Log::warning('orders.outbox.relay_failed', [
                 'outbox_id' => $row->getKey(),
@@ -210,8 +167,23 @@ final readonly class RelayOrderOutbox
 
             return 'failed';
         }
+    }
 
-        return 'relayed';
+    private function markRelayed(OrderOutboxMessage $row, int $attempts): void
+    {
+        OrderOutboxMessage::query()
+            ->system()
+            ->whereKey($row->getKey())
+            ->where('status', OutboxStatus::Relaying->value)
+            ->where('attempts', $attempts)
+            ->update([
+                'status' => OutboxStatus::Relayed->value,
+                'claimed_at' => null,
+                'relayed_at' => CarbonImmutable::now(),
+                'next_retry_at' => null,
+                'last_error' => null,
+                'updated_at' => CarbonImmutable::now(),
+            ]);
     }
 
     private function markSuppressed(OrderOutboxMessage $row, string $reason): void

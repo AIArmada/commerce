@@ -188,7 +188,7 @@ final readonly class RegisterOrderRefund implements CancellationRefundReservatio
                 (string) $refund->getKey(),
                 $metadata,
             );
-            $order->getConnection()->afterCommit(static fn () => event($event));
+            $this->afterCommitInOwner($order, static fn () => event($event));
         }
 
         return $order;
@@ -535,7 +535,7 @@ final readonly class RegisterOrderRefund implements CancellationRefundReservatio
 
         if ($changed) {
             $event = new OrderRefundFailed($failed->order, $failed, $reason, $failed->metadata ?? []);
-            $failed->getConnection()->afterCommit(static fn () => event($event));
+            $this->afterCommitInOwner($failed->order, static fn () => event($event));
         }
 
         return $failed;

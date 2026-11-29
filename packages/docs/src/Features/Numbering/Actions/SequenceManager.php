@@ -40,15 +40,20 @@ final readonly class SequenceManager implements DocumentSequence
         $type = $docType instanceof DocType ? $docType->value : $docType;
 
         return OwnerContext::withOwner($owner, function () use ($type, $owner): string {
-            // Serialize first-use creation: the unique index cannot cover
-            // owner-less rows on all drivers, so the lock closes the race.
-            return Cache::lock(SequenceWriteLock::key($owner), 60)->block(5, function () use ($type, $owner): string {
-                return DB::transaction(function () use ($type, $owner): string {
-                    $sequence = $this->getActiveSequence($type, $owner);
+            $number = DB::transaction(function () use ($type, $owner): ?string {
+                $sequence = $this->getActiveSequence($type, $owner, forUpdate: false);
 
-                    if (! $sequence) {
-                        $sequence = $this->createDefaultSequenceResilient($type, $owner);
-                    }
+                return $sequence === null ? null : $this->advance($sequence);
+            });
+
+            if ($number !== null) {
+                return $number;
+            }
+
+            return Cache::lock(SequenceWriteLock::key($owner, $type), 60)->block(5, function () use ($type, $owner): string {
+                return DB::transaction(function () use ($type, $owner): string {
+                    $sequence = $this->getActiveSequence($type, $owner)
+                        ?? $this->createDefaultSequenceResilient($type, $owner);
 
                     return $this->advance($sequence);
                 });
@@ -143,39 +148,46 @@ final readonly class SequenceManager implements DocumentSequence
         $type = $docType instanceof DocType ? $docType->value : $docType;
 
         return OwnerContext::withOwner($owner, function () use ($type, $number, $owner): bool {
-            return Cache::lock(SequenceWriteLock::key($owner), 60)->block(5, function () use ($type, $number, $owner): bool {
+            $existing = $this->getActiveSequence($type, $owner, forUpdate: false);
+
+            if ($existing !== null) {
+                return DB::transaction(fn (): bool => $this->reserveOnSequence($existing, $number));
+            }
+
+            return Cache::lock(SequenceWriteLock::key($owner, $type), 60)->block(5, function () use ($type, $number, $owner): bool {
                 return DB::transaction(function () use ($type, $number, $owner): bool {
-                    $sequence = $this->getActiveSequence($type, $owner);
+                    $sequence = $this->getActiveSequence($type, $owner)
+                        ?? $this->createDefaultSequenceResilient($type, $owner);
 
-                    if (! $sequence) {
-                        $sequence = $this->createDefaultSequenceResilient($type, $owner);
-                    }
-
-                    $periodKey = $sequence->getCurrentPeriodKey();
-
-                    $sequenceNumber = $sequence->numbers()
-                        ->where('period_key', $periodKey)
-                        ->lockForUpdate()
-                        ->first();
-
-                    if (! $sequenceNumber) {
-                        $sequence->numbers()->create([
-                            'period_key' => $periodKey,
-                            'last_number' => $number,
-                        ]);
-
-                        return true;
-                    }
-
-                    // Only update if the reserved number is higher
-                    if ($number > $sequenceNumber->last_number) {
-                        $sequenceNumber->update(['last_number' => $number]);
-                    }
-
-                    return true;
+                    return $this->reserveOnSequence($sequence, $number);
                 });
             });
         });
+    }
+
+    private function reserveOnSequence(DocSequence $sequence, int $number): bool
+    {
+        $periodKey = $sequence->getCurrentPeriodKey();
+
+        $sequenceNumber = $sequence->numbers()
+            ->where('period_key', $periodKey)
+            ->lockForUpdate()
+            ->first();
+
+        if (! $sequenceNumber) {
+            $sequence->numbers()->create([
+                'period_key' => $periodKey,
+                'last_number' => $number,
+            ]);
+
+            return true;
+        }
+
+        if ($number > $sequenceNumber->last_number) {
+            $sequenceNumber->update(['last_number' => $number]);
+        }
+
+        return true;
     }
 
     private function createDefaultSequenceResilient(string $docType, ?Model $owner): DocSequence

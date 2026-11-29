@@ -37,6 +37,7 @@ return new class extends Migration
             $table->unique(['doc_id', 'transaction_id'], $paymentsTable . '_doc_transaction_unique');
             $table->index('doc_id', $paymentsTable . '_doc_id_index');
             $table->index('paid_at', $paymentsTable . '_paid_at_index');
+            $table->index(['doc_id', 'status', 'currency'], $paymentsTable . '_doc_status_currency_index');
         });
 
         // Phase 3: Email Templates
@@ -124,6 +125,7 @@ return new class extends Migration
             $table->index('doc_id', $approvalsTable . '_doc_id_index');
             $table->index('status', $approvalsTable . '_status_index');
             $table->index('assigned_to', $approvalsTable . '_assigned_to_index');
+            $table->index(['owner_type', 'owner_id', 'assigned_to', 'status'], $approvalsTable . '_owner_assignee_status_index');
         });
 
         // Phase 5: E-Invoice Submissions

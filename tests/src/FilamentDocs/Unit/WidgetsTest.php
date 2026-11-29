@@ -17,6 +17,7 @@ use AIArmada\FilamentDocs\Widgets\DocStatsWidget;
 use AIArmada\FilamentDocs\Widgets\RecentDocumentsWidget;
 use AIArmada\FilamentDocs\Widgets\RevenueChartWidget;
 use AIArmada\FilamentDocs\Widgets\StatusBreakdownWidget;
+use Filament\Support\RawJs;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 
@@ -63,7 +64,11 @@ it('builds RevenueChartWidget data, options, and type', function (): void {
     expect($data['labels'])->toHaveCount(30);
     expect($data['datasets'][0]['data'])->toHaveCount(30);
     expect(filamentDocs_invokeMethod($widget, 'getType'))->toBe('line');
-    expect(filamentDocs_invokeMethod($widget, 'getOptions'))->toBeArray();
+
+    $options = filamentDocs_invokeMethod($widget, 'getOptions');
+
+    expect($options)->toBeArray()
+        ->and($options['scales']['y']['ticks']['callback'])->toBeInstanceOf(RawJs::class);
 });
 
 it('builds StatusBreakdownWidget data and color mapping', function (): void {

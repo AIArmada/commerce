@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\FilamentOrders\Resources\OrderResource;
 use AIArmada\Orders\Contracts\OrderAdministration;
 use AIArmada\Orders\Models\Order;
+use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -99,11 +100,11 @@ class OrdersTable
                         return $query
                             ->when(
                                 $data['from'],
-                                fn (Builder $query, $date) => $query->whereDate('created_at', '>=', $date)
+                                fn (Builder $query, $date) => $query->where('created_at', '>=', CarbonImmutable::parse($date)->startOfDay())
                             )
                             ->when(
                                 $data['until'],
-                                fn (Builder $query, $date) => $query->whereDate('created_at', '<=', $date)
+                                fn (Builder $query, $date) => $query->where('created_at', '<', CarbonImmutable::parse($date)->addDay()->startOfDay())
                             );
                     }),
             ])

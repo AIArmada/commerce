@@ -20,10 +20,12 @@ final readonly class RegisterOrderPayment
         string $gateway,
         int $amount,
         array $metadata = [],
+        ?int $expectedGrandTotal = null,
+        ?string $expectedCurrency = null,
     ): Order {
         $this->assertOwnerBoundaryForMutation($order, __METHOD__);
 
-        $transition = new PaymentConfirmed($order, $transactionId, $gateway, $amount, $metadata);
+        $transition = new PaymentConfirmed($order, $transactionId, $gateway, $amount, $metadata, $expectedGrandTotal, $expectedCurrency);
 
         return $transition->handle();
     }

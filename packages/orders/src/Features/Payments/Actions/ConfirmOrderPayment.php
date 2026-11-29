@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\Orders\Features\Payments\Actions;
 
-use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\Orders\Contracts\OrderPaymentConfirmation;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\Support\AssertsOrderOwnerBoundary;
-use InvalidArgumentException;
 
 final readonly class ConfirmOrderPayment implements OrderPaymentConfirmation
 {
@@ -23,16 +21,18 @@ final readonly class ConfirmOrderPayment implements OrderPaymentConfirmation
 
     public function confirmCheckout(string $orderId, string $transactionId, string $gateway, int $amount, string $currency, array $metadata = []): void
     {
-        (new Order)->getConnection()->transaction(function () use ($orderId, $transactionId, $gateway, $amount, $currency, $metadata): void {
-            $order = Order::query()->forOwner()->lockForUpdate()->findOrFail($orderId);
-            $this->assertOwnerBoundaryForMutation($order, __METHOD__);
+        $order = Order::query()->forOwner()->findOrFail($orderId);
+        $this->assertOwnerBoundaryForMutation($order, __METHOD__);
 
-            if ((int) $order->grand_total !== $amount || MoneyFormatter::normalizeCurrency($order->currency) !== MoneyFormatter::normalizeCurrency($currency)) {
-                throw new InvalidArgumentException('Checkout payment does not match the locked order total and currency.');
-            }
-
-            $this->payments->execute($order, $transactionId, $gateway, $amount, $metadata);
-        });
+        $this->payments->execute(
+            order: $order,
+            transactionId: $transactionId,
+            gateway: $gateway,
+            amount: $amount,
+            metadata: $metadata,
+            expectedGrandTotal: $amount,
+            expectedCurrency: $currency,
+        );
     }
 
     public function settleOutstanding(string $orderId, string $transactionId, string $gateway): void

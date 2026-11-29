@@ -114,24 +114,27 @@ final class FilamentOrdersCache
             'payment_failed' => PaymentFailed::$name,
         ];
 
+        $revenueStatuses = [Canceled::$name, Refunded::$name, Returned::$name, Fraud::$name];
+        $revenueSql = 'paid_at IS NOT NULL AND currency = ? AND status NOT IN (?, ?, ?, ?)';
+
         $selects = [
             'SUM(CASE WHEN created_at >= ? AND created_at < ? THEN 1 ELSE 0 END) AS today_orders',
             'SUM(CASE WHEN created_at >= ? AND created_at < ? THEN 1 ELSE 0 END) AS yesterday_orders',
-            'SUM(CASE WHEN created_at >= ? AND created_at < ? AND paid_at IS NOT NULL AND currency = ? THEN grand_total ELSE 0 END) AS today_revenue',
-            'SUM(CASE WHEN created_at >= ? AND created_at < ? AND paid_at IS NOT NULL AND currency = ? THEN grand_total ELSE 0 END) AS yesterday_revenue',
+            'SUM(CASE WHEN created_at >= ? AND created_at < ? AND ' . $revenueSql . ' THEN grand_total ELSE 0 END) AS today_revenue',
+            'SUM(CASE WHEN created_at >= ? AND created_at < ? AND ' . $revenueSql . ' THEN grand_total ELSE 0 END) AS yesterday_revenue',
             'SUM(CASE WHEN status IN (?, ?) THEN 1 ELSE 0 END) AS pending_orders',
-            'SUM(CASE WHEN created_at >= ? AND created_at < ? AND paid_at IS NOT NULL AND currency = ? THEN grand_total ELSE 0 END) AS monthly_revenue',
-            'SUM(CASE WHEN created_at >= ? AND created_at < ? AND paid_at IS NOT NULL AND currency = ? THEN grand_total ELSE 0 END) AS last_month_revenue',
+            'SUM(CASE WHEN created_at >= ? AND created_at < ? AND ' . $revenueSql . ' THEN grand_total ELSE 0 END) AS monthly_revenue',
+            'SUM(CASE WHEN created_at >= ? AND created_at < ? AND ' . $revenueSql . ' THEN grand_total ELSE 0 END) AS last_month_revenue',
         ];
 
         $bindings = [
             $today, $tomorrow,
             $yesterday, $today,
-            $today, $tomorrow, $currency,
-            $yesterday, $today, $currency,
+            $today, $tomorrow, $currency, ...$revenueStatuses,
+            $yesterday, $today, $currency, ...$revenueStatuses,
             PendingPayment::$name, Processing::$name,
-            $thisMonth, $nextMonth, $currency,
-            $lastMonth, $thisMonth, $currency,
+            $thisMonth, $nextMonth, $currency, ...$revenueStatuses,
+            $lastMonth, $thisMonth, $currency, ...$revenueStatuses,
         ];
 
         foreach ($statusNames as $key => $statusName) {

@@ -115,8 +115,8 @@ it('generates pdfs only for docs inside the job owner scope (M4)', function (): 
 
     $pathA = $docA->fresh()->pdf_path;
     $pathB = $docB->fresh()->pdf_path;
-    expect($pathA)->toBe('docs/' . $docA->id . '.pdf')
-        ->and($pathB)->toBe('docs/' . $docB->id . '.pdf')
+    expect($pathA)->toStartWith('docs/' . $docA->id . '/')
+        ->and($pathB)->toStartWith('docs/' . $docB->id . '/')
         ->and($pathB)->not->toBe($pathA);
     Storage::disk('local')->assertExists([$pathA, $pathB]);
 });

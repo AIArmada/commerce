@@ -92,7 +92,7 @@ final class OrderCanceled extends Transition
             $reason = $this->reason;
             $canceledBy = $this->canceledBy;
 
-            $order->getConnection()->afterCommit(function () use ($order, $reason, $canceledBy): void {
+            $this->afterCommitInOwner($order, function () use ($order, $reason, $canceledBy): void {
                 event(new OrderCanceledEvent($order, $reason, $canceledBy));
                 event(new OrderCancelInitiated($order, $reason, $canceledBy));
             });

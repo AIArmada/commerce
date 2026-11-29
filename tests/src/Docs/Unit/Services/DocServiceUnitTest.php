@@ -12,6 +12,7 @@ use AIArmada\Docs\Numbering\DocumentNumberRegistry;
 use AIArmada\Docs\Runtime\DocumentRendering;
 use AIArmada\Docs\States\Draft;
 use AIArmada\Docs\States\Sent;
+use AIArmada\Docs\Support\DocPdfPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Spatie\LaravelPdf\Facades\Pdf;
@@ -54,10 +55,11 @@ test('generatePdf creates and stores pdf', function (): void {
         ->andReturn($pdfBuilderMock);
 
     $path = $this->service->generatePdf($doc);
+    $expected = DocPdfPath::forDocument('invoice', (string) $doc->id, (string) $doc->fresh()->pdf_fingerprint);
 
-    expect($path)->toBe('docs/' . $doc->id . '.pdf');
-    Storage::disk('docs')->assertExists('docs/' . $doc->id . '.pdf');
-    expect($doc->fresh()->pdf_path)->toBe('docs/' . $doc->id . '.pdf');
+    expect($path)->toBe($expected);
+    Storage::disk('docs')->assertExists($expected);
+    expect($doc->fresh()->pdf_path)->toBe($expected);
 });
 
 test('generatePdf sanitizes doc_number to prevent path traversal', function (): void {
@@ -79,10 +81,11 @@ test('generatePdf sanitizes doc_number to prevent path traversal', function (): 
     Pdf::shouldReceive('html')->andReturn($pdfBuilderMock);
 
     $path = $this->service->generatePdf($doc);
+    $expected = DocPdfPath::forDocument('invoice', (string) $doc->id, (string) $doc->fresh()->pdf_fingerprint);
 
-    expect($path)->toBe('docs/' . $doc->id . '.pdf');
-    Storage::disk('docs')->assertExists('docs/' . $doc->id . '.pdf');
-    expect($doc->fresh()->pdf_path)->toBe('docs/' . $doc->id . '.pdf');
+    expect($path)->toBe($expected);
+    Storage::disk('docs')->assertExists($expected);
+    expect($doc->fresh()->pdf_path)->toBe($expected);
 });
 
 test('downloadPdf returns existing path if exists', function (): void {
@@ -99,7 +102,7 @@ test('downloadPdf returns existing path if exists', function (): void {
     app(DocumentPdfPublisher::class)->execute((string) $doc->getKey());
 
     $path = $this->service->downloadPdf($doc);
-    expect($path)->toBe('docs/' . $doc->id . '.pdf');
+    expect($path)->toBe(DocPdfPath::forDocument('invoice', (string) $doc->id, (string) $doc->fresh()->pdf_fingerprint));
 });
 
 test('downloadPdf generates pdf if missing', function (): void {
@@ -125,7 +128,7 @@ test('downloadPdf generates pdf if missing', function (): void {
     Pdf::shouldReceive('html')->andReturn($pdfBuilderMock);
 
     $path = $this->service->downloadPdf($doc);
-    expect($path)->toBe('docs/' . $doc->id . '.pdf');
+    expect($path)->toBe(DocPdfPath::forDocument('invoice', (string) $doc->id, (string) $doc->fresh()->pdf_fingerprint));
 });
 
 test('markAsSent marks doc as sent', function (): void {

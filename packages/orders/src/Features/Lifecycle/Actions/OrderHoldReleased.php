@@ -55,7 +55,7 @@ final class OrderHoldReleased extends Transition
             $reason = $this->reason;
             $releasedBy = $this->releasedBy;
 
-            $order->getConnection()->afterCommit(function () use ($order, $reason, $releasedBy): void {
+            $this->afterCommitInOwner($order, function () use ($order, $reason, $releasedBy): void {
                 event(new OrderHoldReleasedEvent($order, $reason, $releasedBy));
             });
 

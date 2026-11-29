@@ -11,6 +11,7 @@ use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\Runtime\DocumentRendering;
 use AIArmada\Docs\Support\DocPdfPath;
 use Illuminate\Support\Facades\Storage;
+use LogicException;
 use RuntimeException;
 
 final readonly class StoreDocumentPdf implements DocumentPdfPublisher
@@ -22,6 +23,12 @@ final readonly class StoreDocumentPdf implements DocumentPdfPublisher
 
     public function execute(string $id): string
     {
+        $connection = (new Doc)->getConnection();
+
+        if ($connection->transactionLevel() > 0 && ! app()->runningUnitTests()) {
+            throw new LogicException('Document PDFs must be published after the surrounding database transaction commits.');
+        }
+
         if (config('docs.owner.enabled', false)) {
             OwnerWriteGuard::findOrFailForOwner(Doc::class, $id);
         }
@@ -29,7 +36,7 @@ final readonly class StoreDocumentPdf implements DocumentPdfPublisher
         for ($attempt = 0; $attempt < 3; $attempt++) {
             $snapshot = Doc::query()->forOwner(includeGlobal: false)->findOrFail($id);
             [$html, $options, $fingerprint] = $this->renderer->pdfInput($snapshot);
-            $path = DocPdfPath::forDocument($snapshot->doc_type, $id);
+            $path = DocPdfPath::forDocument($snapshot->doc_type, $id, $fingerprint);
             $disk = DocPdfPath::diskForType($snapshot->doc_type);
             $storage = Storage::disk($disk);
 
@@ -37,27 +44,20 @@ final readonly class StoreDocumentPdf implements DocumentPdfPublisher
                 return $path;
             }
 
-            // Keep the expensive PDF driver outside the database transaction.
             $bytes = $this->pdfRenderer->render($html, $options);
 
-            $published = $snapshot->getConnection()->transaction(function () use ($id, $fingerprint, $path, $disk, $bytes): bool {
+            if (! $storage->exists($path) && ! $storage->put($path, $bytes)) {
+                throw new RuntimeException('Document PDF could not be stored.');
+            }
+
+            $published = $connection->transaction(function () use ($id, $fingerprint, $path, $disk): bool {
                 $locked = Doc::query()->forOwner(includeGlobal: false)->lockForUpdate()->findOrFail($id);
                 [, , $currentFingerprint] = $this->renderer->pdfInput($locked);
 
                 if ($currentFingerprint !== $fingerprint
-                    || DocPdfPath::forDocument($locked->doc_type, $id) !== $path
+                    || DocPdfPath::forDocument($locked->doc_type, $id, $fingerprint) !== $path
                     || DocPdfPath::diskForType($locked->doc_type) !== $disk) {
                     return false;
-                }
-
-                $storage = Storage::disk($disk);
-
-                if ($locked->pdf_path === $path && $locked->pdf_fingerprint === $fingerprint && $storage->exists($path)) {
-                    return true;
-                }
-
-                if (! $storage->put($path, $bytes)) {
-                    throw new RuntimeException('Document PDF could not be stored.');
                 }
 
                 $locked->forceFill(['pdf_path' => $path, 'pdf_fingerprint' => $fingerprint])->save();

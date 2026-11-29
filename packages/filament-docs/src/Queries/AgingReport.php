@@ -14,6 +14,7 @@ use AIArmada\Docs\States\Pending;
 use AIArmada\Docs\States\Sent;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 
 final readonly class AgingReport
 {
@@ -60,7 +61,7 @@ final readonly class AgingReport
     }
 
     /** @template TModel of \Illuminate\Database\Eloquent\Model
-     * @param Builder<TModel> $query
+     * @param  Builder<TModel>  $query
      * @return Builder<TModel>
      */
     public static function filterBucket(Builder $query, string $bucket, CarbonImmutable $today): Builder
@@ -79,12 +80,57 @@ final readonly class AgingReport
     public function summary(): array
     {
         $today = CarbonImmutable::today();
-        $summary = array_fill_keys(['current', '1-30', '31-60', '61-90', '90+'], ['count' => 0, 'amount_minor' => 0]);
+        $outstanding = 'CASE WHEN total_minor > COALESCE(paid_minor, 0) THEN total_minor - COALESCE(paid_minor, 0) ELSE 0 END';
 
-        foreach (self::query()->cursor() as $doc) {
-            $bucket = self::bucket(self::daysOverdue($doc, $today));
-            $summary[$bucket]['count']++;
-            $summary[$bucket]['amount_minor'] += self::outstanding($doc);
+        $buckets = [
+            'current' => ['from' => $today->toDateString(), 'before' => null],
+            '1-30' => ['from' => $today->subDays(30)->toDateString(), 'before' => $today->toDateString()],
+            '31-60' => ['from' => $today->subDays(60)->toDateString(), 'before' => $today->subDays(30)->toDateString()],
+            '61-90' => ['from' => $today->subDays(90)->toDateString(), 'before' => $today->subDays(60)->toDateString()],
+            '90+' => ['from' => null, 'before' => $today->subDays(90)->toDateString()],
+        ];
+
+        $selects = [];
+        $bindings = [];
+
+        foreach ($buckets as $bucket => $range) {
+            $condition = match ($bucket) {
+                'current' => 'due_date >= ?',
+                '90+' => 'due_date < ?',
+                default => 'due_date >= ? AND due_date < ?',
+            };
+            $alias = 'bucket_' . preg_replace('/[^a-z0-9]+/', '_', $bucket);
+
+            $selects[] = "SUM(CASE WHEN {$condition} THEN 1 ELSE 0 END) as {$alias}_count";
+            $selects[] = "COALESCE(SUM(CASE WHEN {$condition} THEN {$outstanding} ELSE 0 END), 0) as {$alias}_amount";
+
+            $rangeBindings = [];
+
+            if ($range['from'] !== null) {
+                $rangeBindings[] = $range['from'];
+            }
+
+            if ($range['before'] !== null) {
+                $rangeBindings[] = $range['before'];
+            }
+
+            $bindings = [...$bindings, ...$rangeBindings, ...$rangeBindings];
+        }
+
+        $row = DB::query()
+            ->fromSub(self::query()->toBase(), 'documents')
+            ->selectRaw(implode(', ', $selects), $bindings)
+            ->first();
+
+        $summary = [];
+
+        foreach (array_keys($buckets) as $bucket) {
+            $alias = 'bucket_' . preg_replace('/[^a-z0-9]+/', '_', $bucket);
+
+            $summary[$bucket] = [
+                'count' => (int) ($row?->{$alias . '_count'} ?? 0),
+                'amount_minor' => (int) ($row?->{$alias . '_amount'} ?? 0),
+            ];
         }
 
         return $summary;

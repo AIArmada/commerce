@@ -13,11 +13,40 @@ use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\Support\DocRichContentStorage;
 use AIArmada\FilamentDocs\Drivers\FilamentRichContentRenderer;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Spatie\LaravelPdf\Facades\Pdf;
 use Spatie\LaravelPdf\PdfBuilder;
 
 uses(TestCase::class);
+
+final class DenyDocumentViewPolicy
+{
+    public function view(User $user, Doc $doc): bool
+    {
+        return false;
+    }
+}
+
+it('enforces a registered record policy over the coarse document ability', function (): void {
+    config()->set('docs.owner.enabled', false);
+
+    $user = User::factory()->create();
+    $doc = Doc::factory()->create(['pdf_path' => null]);
+
+    Gate::define('document.view', static fn (): bool => true);
+    Gate::policy(Doc::class, DenyDocumentViewPolicy::class);
+
+    $this->actingAs($user)
+        ->get(route('filament-docs.documents.view', ['doc' => $doc->getKey()]))
+        ->assertForbidden();
+});
+
+it('does not install a global doc route binder for unrelated routes', function (): void {
+    Route::middleware('web')->get('/unrelated/{doc}', static fn (string $doc): string => $doc);
+
+    $this->get('/unrelated/plain-value')->assertSee('plain-value');
+});
 
 it('renders authenticated online previews without an existing pdf', function (): void {
     config()->set('docs.owner.enabled', false);
@@ -116,7 +145,14 @@ it('serves public share routes with private no-store headers', function (): void
         ->assertHeader('Cache-Control', 'no-store, private')
         ->assertHeader('Referrer-Policy', 'no-referrer')
         ->assertHeader('X-Content-Type-Options', 'nosniff')
-        ->assertHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+        ->assertHeader('X-Robots-Tag', 'noindex, nofollow, noarchive')
+        ->assertDownload();
+
+    $this->get(route('docs.share.pdf', ['token' => $shareLink->plainToken()]))
+        ->assertSuccessful()
+        ->assertDownload();
+
+    expect($doc->fresh()->pdf_path)->not->toBeNull();
 });
 
 it('renders owner scoped public share links without ambient owner context', function (): void {

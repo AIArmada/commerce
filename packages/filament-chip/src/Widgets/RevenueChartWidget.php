@@ -10,6 +10,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentChip\Support\PurchaseRevenueExpressions;
 use AIArmada\FilamentChip\Widgets\Concerns\RequiresChipOwnerContext;
 use Carbon\CarbonImmutable;
+use Filament\Support\RawJs;
 use Filament\Widgets\ChartWidget;
 
 final class RevenueChartWidget extends ChartWidget
@@ -71,7 +72,7 @@ final class RevenueChartWidget extends ChartWidget
                 'y' => [
                     'beginAtZero' => true,
                     'ticks' => [
-                        'callback' => 'function(value) { return "' . config('filament-chip.default_currency', 'MYR') . ' " + value.toLocaleString(); }',
+                        'callback' => RawJs::make('function(value) { return "' . config('filament-chip.default_currency', 'MYR') . ' " + value.toLocaleString(); }'),
                     ],
                 ],
             ],

@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
+use AIArmada\CommerceSupport\Traits\HasOwnerScopeKey;
 use AIArmada\Docs\Contracts\DocumentPdfCleanup;
 use AIArmada\Docs\Runtime\ApprovalRelationModel;
 use AIArmada\Docs\Runtime\DeliveryRelationModels;
@@ -43,6 +44,7 @@ use Spatie\ModelStates\HasStates;
  * @property string|null $docable_id
  * @property string|null $owner_type
  * @property string|null $owner_id
+ * @property string $owner_scope
  * @property DocStatus $status
  * @property CarbonImmutable $issue_date
  * @property CarbonImmutable|null $due_date
@@ -68,21 +70,37 @@ use Spatie\ModelStates\HasStates;
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  * @property-read RelatedDocTemplate|null $template
+ *
  * @phpstan-type RelatedDocTemplate \AIArmada\Docs\Features\Templates\Models\DocTemplate
+ *
  * @property-read Collection<int, RelatedDocStatusHistory> $statusHistories
+ *
  * @phpstan-type RelatedDocStatusHistory \AIArmada\Docs\Features\Lifecycle\Models\DocStatusHistory
+ *
  * @property-read Collection<int, RelatedDocPayment> $payments
+ *
  * @phpstan-type RelatedDocPayment \AIArmada\Docs\Features\Payments\Models\DocPayment
+ *
  * @property-read Collection<int, RelatedDocVersion> $versions
+ *
  * @phpstan-type RelatedDocVersion \AIArmada\Docs\Features\Versioning\Models\DocVersion
+ *
  * @property-read Collection<int, RelatedDocEmail> $emails
+ *
  * @phpstan-type RelatedDocEmail \AIArmada\Docs\Features\Delivery\Models\DocEmail
+ *
  * @property-read Collection<int, RelatedDocApproval> $approvals
+ *
  * @phpstan-type RelatedDocApproval \AIArmada\Docs\Features\Approvals\Models\DocApproval
+ *
  * @property-read Collection<int, RelatedDocShareLink> $shareLinks
+ *
  * @phpstan-type RelatedDocShareLink \AIArmada\Docs\Features\Delivery\Models\DocShareLink
+ *
  * @property-read RelatedDocEInvoiceSubmission|null $eInvoiceSubmission
+ *
  * @phpstan-type RelatedDocEInvoiceSubmission \AIArmada\Docs\Features\Lifecycle\Models\DocEInvoiceSubmission
+ *
  * @property-read Model|null $docable
  */
 final class Doc extends Model implements Auditable
@@ -91,6 +109,7 @@ final class Doc extends Model implements Auditable
     use HasFactory;
     use HasOwner;
     use HasOwnerScopeConfig;
+    use HasOwnerScopeKey;
     use HasStates;
     use HasUuids;
     use LogsCommerceActivity;

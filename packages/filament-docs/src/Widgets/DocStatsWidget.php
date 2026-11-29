@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentDocs\Widgets;
 
+use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\Docs\Models\Doc;
@@ -21,6 +22,49 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 final class DocStatsWidget extends BaseWidget
 {
     protected function getStats(): array
+    {
+        /** @var array{total: int, draft: int, pending: int, paid: int, overdue: int, revenue: int, outstanding: int} $data */
+        $data = OwnerCache::remember(
+            OwnerUiScope::resolveOwner(Doc::class),
+            'filament-docs.stats',
+            30,
+            fn (): array => $this->buildStatsData(),
+        );
+
+        $currency = MoneyFormatter::normalizeCurrency((string) config('docs.defaults.currency', 'MYR'));
+
+        return [
+            Stat::make('Total Documents', $data['total'])
+                ->description('All documents')
+                ->descriptionIcon(Heroicon::DocumentText)
+                ->color('primary'),
+
+            Stat::make('Draft', $data['draft'])
+                ->description('Awaiting finalization')
+                ->descriptionIcon(Heroicon::PencilSquare)
+                ->color('gray'),
+
+            Stat::make('Pending/Sent', $data['pending'])
+                ->description('Awaiting payment')
+                ->descriptionIcon(Heroicon::Clock)
+                ->color('warning'),
+
+            Stat::make('Paid', $data['paid'])
+                ->description(MoneyFormatter::formatMinor($data['revenue'], $currency))
+                ->descriptionIcon(Heroicon::CheckCircle)
+                ->color('success'),
+
+            Stat::make('Overdue', $data['overdue'])
+                ->description(MoneyFormatter::formatMinor($data['outstanding'], $currency) . ' outstanding')
+                ->descriptionIcon(Heroicon::ExclamationTriangle)
+                ->color($data['overdue'] > 0 ? 'danger' : 'success'),
+        ];
+    }
+
+    /**
+     * @return array{total: int, draft: int, pending: int, paid: int, overdue: int, revenue: int, outstanding: int}
+     */
+    private function buildStatsData(): array
     {
         $draft = DocStatus::normalize(Draft::class);
         $pending = DocStatus::normalize(Pending::class);
@@ -46,40 +90,14 @@ final class DocStatsWidget extends BaseWidget
             ->selectRaw('COALESCE(SUM(CASE WHEN status = ? AND currency = ? AND total_minor > COALESCE(paid_minor, 0) THEN total_minor - COALESCE(paid_minor, 0) ELSE 0 END), 0) as overdue_revenue', [$overdue, $currency])
             ->first();
 
-        $totalDocs = (int) ($row?->total_count ?? 0);
-        $draftCount = (int) ($row?->draft_count ?? 0);
-        $pendingCount = (int) ($row?->pending_count ?? 0);
-        $paidCount = (int) ($row?->paid_count ?? 0);
-        $overdueCount = (int) ($row?->overdue_count ?? 0);
-
-        $totalRevenue = (int) ($row?->paid_revenue ?? 0);
-        $pendingRevenue = (int) ($row?->overdue_revenue ?? 0);
-
         return [
-            Stat::make('Total Documents', $totalDocs)
-                ->description('All documents')
-                ->descriptionIcon(Heroicon::DocumentText)
-                ->color('primary'),
-
-            Stat::make('Draft', $draftCount)
-                ->description('Awaiting finalization')
-                ->descriptionIcon(Heroicon::PencilSquare)
-                ->color('gray'),
-
-            Stat::make('Pending/Sent', $pendingCount)
-                ->description('Awaiting payment')
-                ->descriptionIcon(Heroicon::Clock)
-                ->color('warning'),
-
-            Stat::make('Paid', $paidCount)
-                ->description(MoneyFormatter::formatMinor($totalRevenue, $currency))
-                ->descriptionIcon(Heroicon::CheckCircle)
-                ->color('success'),
-
-            Stat::make('Overdue', $overdueCount)
-                ->description(MoneyFormatter::formatMinor($pendingRevenue, $currency) . ' outstanding')
-                ->descriptionIcon(Heroicon::ExclamationTriangle)
-                ->color($overdueCount > 0 ? 'danger' : 'success'),
+            'total' => (int) ($row?->total_count ?? 0),
+            'draft' => (int) ($row?->draft_count ?? 0),
+            'pending' => (int) ($row?->pending_count ?? 0),
+            'paid' => (int) ($row?->paid_count ?? 0),
+            'overdue' => (int) ($row?->overdue_count ?? 0),
+            'revenue' => (int) ($row?->paid_revenue ?? 0),
+            'outstanding' => (int) ($row?->overdue_revenue ?? 0),
         ];
     }
 

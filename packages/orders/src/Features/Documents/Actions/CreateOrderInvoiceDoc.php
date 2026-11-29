@@ -22,22 +22,37 @@ final readonly class CreateOrderInvoiceDoc
         $order = $this->resolveOrderForDocument((string) $order->getKey());
 
         return $this->runWithinOrderOwnerScope($order, function () use ($order, $transactionId, $gateway): ?string {
-            return $order->getConnection()->transaction(function () use ($order, $transactionId, $gateway): ?string {
-                $order = $order->newQuery()->lockForUpdate()->findOrFail($order->getKey());
-                $this->assertOwnerBoundaryForMutation($order, 'generate order document');
+            $generatePdf = (bool) config('orders.integrations.docs.generate_pdf', false);
+            $existing = $generatePdf ? $this->findExistingDoc($this->docService, $order, DocType::Invoice) : null;
 
-                if ($this->findExistingDoc($this->docService, $order, DocType::Invoice) !== null) {
+            if ($existing !== null) {
+                $this->docService->generatePdf($existing, save: true);
+
+                return null;
+            }
+
+            $docId = $order->getConnection()->transaction(function () use ($order, $transactionId, $gateway): ?string {
+                $locked = $order->newQuery()->lockForUpdate()->findOrFail($order->getKey());
+                $this->assertOwnerBoundaryForMutation($locked, 'generate order document');
+
+                if ($this->findExistingDoc($this->docService, $locked, DocType::Invoice) !== null) {
                     return null;
                 }
 
                 return $this->docService->create($this->buildDocData(
-                    order: $order,
+                    order: $locked,
                     docType: DocType::Invoice,
                     transactionId: $transactionId,
                     gateway: $gateway,
-                    generatePdf: (bool) config('orders.integrations.docs.generate_pdf', false),
+                    generatePdf: false,
                 ));
             });
+
+            if ($docId !== null && $generatePdf) {
+                $this->docService->generatePdf($docId, save: true);
+            }
+
+            return $docId;
         });
     }
 }

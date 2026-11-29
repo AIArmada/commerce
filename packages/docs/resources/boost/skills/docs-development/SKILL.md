@@ -15,6 +15,8 @@ description: Develop Docs integrations using Laravel Dune boundaries. Document c
 - Use `Contracts\DocumentTemplates` for document template mutations and default selection.
 - Use `Contracts\DocumentEmailTemplates` for email template creation, editing, duplication, and removal.
 - Keep rendering and delivery tenant-scoped; public share and tracking endpoints must validate their tokens and prevent sensitive caching.
+- Use `Contracts\DocumentPdfPublisher` after transactions commit; it reuses fingerprint-matched artifacts, uploads content-addressed files, and never renders inside a surrounding transaction.
+- Document numbers are unique per owner scope (`owner_scope` + `doc_number`), including deterministic global uniqueness. Do not bypass the unique index with raw inserts.
 - Use the canonical `EntryPoints` namespaces for jobs and HTTP controllers.
 
 ```php

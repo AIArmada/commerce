@@ -133,7 +133,7 @@ final class RefundCompleted extends Transition
                 (string) $lockedRefund->getKey(),
                 $lockedRefund->metadata ?? [],
             );
-            $lockedOrder->getConnection()->afterCommit(static fn () => event($event));
+            $this->afterCommitInOwner($lockedOrder, static fn () => event($event));
 
             return $lockedOrder;
         });

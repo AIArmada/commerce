@@ -49,7 +49,7 @@ final class PaymentFailed extends Transition
             $this->order->refresh();
 
             $event = new OrderPaymentFailed($this->order, $this->reason);
-            $this->order->getConnection()->afterCommit(static fn () => event($event));
+            $this->afterCommitInOwner($this->order, static fn () => event($event));
 
             return $this->order;
         });

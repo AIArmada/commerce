@@ -84,7 +84,7 @@ final class DocMail extends Mailable
         $owner = OwnerContext::fromTypeAndIdOrFail($this->doc->owner_type, $this->doc->owner_id);
         $pdfPath = OwnerContext::withOwner($owner, fn (): string => $docService->generatePdf((string) $this->doc->getKey(), save: true));
 
-        if ($pdfPath !== DocPdfPath::forDocument($this->doc->doc_type, (string) $this->doc->getKey()) || ! Storage::disk($disk)->exists($pdfPath)) {
+        if (! DocPdfPath::belongsToDocument($this->doc->doc_type, (string) $this->doc->getKey(), $pdfPath) || ! Storage::disk($disk)->exists($pdfPath)) {
             throw new RuntimeException('Document PDF is unavailable.');
         }
 

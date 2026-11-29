@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentDocs\Pages;
 
+use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
-use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\Docs\Contracts\DocumentApprovals;
 use AIArmada\Docs\Enums\DocApprovalStatus;
-use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\Features\Approvals\Models\DocApproval;
+use AIArmada\Docs\Models\Doc;
 use AIArmada\FilamentDocs\Resources\DocResource;
 use AIArmada\FilamentDocs\Support\DocPermissions;
 use AIArmada\FilamentDocs\Support\DocsOwnerScope;
@@ -150,7 +150,10 @@ final class PendingApprovalsPage extends Page implements HasTable
                     ->options(fn (): array => OwnerUiScope::apply(Doc::query(), includeGlobal: false)
                         ->distinct()
                         ->pluck('doc_type', 'doc_type')
-                        ->toArray()),
+                        ->toArray())
+                    ->query(fn (Builder $query, array $data): Builder => filled($data['value'] ?? null)
+                        ? $query->whereHas('doc', fn (Builder $docQuery): Builder => $docQuery->where('doc_type', $data['value']))
+                        : $query),
             ])
             ->actions([
                 Action::make('approve')

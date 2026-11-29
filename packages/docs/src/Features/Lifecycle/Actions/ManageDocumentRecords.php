@@ -5,22 +5,23 @@ declare(strict_types=1);
 namespace AIArmada\Docs\Features\Lifecycle\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
-use AIArmada\Docs\Contracts\DocumentVersions;
 use AIArmada\Docs\Contracts\DocumentLifecycle;
+use AIArmada\Docs\Contracts\DocumentPdfPublisher;
 use AIArmada\Docs\Contracts\DocumentSequence;
+use AIArmada\Docs\Contracts\DocumentVersions;
 use AIArmada\Docs\Data\DocData;
 use AIArmada\Docs\Data\DocType;
-use AIArmada\Docs\Contracts\DocumentPdfPublisher;
 use AIArmada\Docs\Models\Doc;
-use AIArmada\Docs\Runtime\TemplateRelationModel;
 use AIArmada\Docs\Numbering\DocumentNumberRegistry;
+use AIArmada\Docs\Runtime\DocumentRecords;
+use AIArmada\Docs\Runtime\DocumentRendering;
+use AIArmada\Docs\Runtime\TemplateRelationModel;
 use AIArmada\Docs\States\Cancelled;
 use AIArmada\Docs\States\DocStatus;
 use AIArmada\Docs\States\Draft;
 use AIArmada\Docs\States\Sent;
-use AIArmada\Docs\Runtime\DocumentRecords;
-use AIArmada\Docs\Runtime\DocumentRendering;
 use AIArmada\Docs\Support\DocPdfPath;
 use AIArmada\Docs\Support\DocTypeKey;
 use Carbon\CarbonImmutable;
@@ -81,7 +82,7 @@ final readonly class ManageDocumentRecords implements DocumentRecords
 
         $owner = $this->resolveOwner();
 
-        return (new Doc)->getConnection()->transaction(function () use ($data, $type, $docType, $owner): Doc {
+        $doc = (new Doc)->getConnection()->transaction(function () use ($data, $type, $docType, $owner): Doc {
             $docNumber = $data->docNumber ?? $this->sequenceManager->nextNumber($type->value);
             $this->assertDocNumberAvailable($docNumber, $owner);
 
@@ -164,16 +165,16 @@ final readonly class ManageDocumentRecords implements DocumentRecords
 
             OwnerContext::withOwner(OwnerContext::fromTypeAndIdOrFail($doc->owner_type, $doc->owner_id), fn (): string => app(DocumentVersions::class)->capture((string) $doc->getKey(), 'Initial creation'));
 
-            // Load relationships
             $doc->loadMissing(['template', 'docable']);
-
-            // Generate PDF if requested
-            if ($data->generatePdf ?? false) {
-                $this->generatePdf($doc);
-            }
 
             return $doc;
         });
+
+        if ($data->generatePdf ?? false) {
+            $this->generatePdf($doc);
+        }
+
+        return $doc;
     }
 
     /**
@@ -666,11 +667,10 @@ final readonly class ManageDocumentRecords implements DocumentRecords
 
     private function assertDocNumberAvailable(string $docNumber, ?Model $owner): void
     {
-        $query = Doc::query()->where('doc_number', $docNumber);
-
-        if (config('docs.owner.enabled', false)) {
-            $query->forOwner($owner, false);
-        }
+        $query = Doc::query()
+            ->withoutOwnerScope()
+            ->where('owner_scope', OwnerScopeKey::forOwner($owner))
+            ->where('doc_number', $docNumber);
 
         if ($query->exists()) {
             throw new InvalidArgumentException("Document number [{$docNumber}] is already in use.");

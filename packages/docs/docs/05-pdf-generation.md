@@ -13,7 +13,8 @@ $docService = app(DocumentRecords::class);
 
 // Generate and save to disk
 $pdfPath = $docService->generatePdf($document, save: true);
-// Returns the disk-relative path, e.g. "docs/<document-uuid>.pdf"
+// Returns the disk-relative content-addressed path, e.g.
+// "docs/<document-uuid>/<render-fingerprint>.pdf"
 // (path prefix comes from docs.storage.path or docs.types.{type}.storage.path)
 
 // Generate without saving (returns PDF content)
@@ -36,6 +37,10 @@ return response($pdfContent)
 // Reuses the PDF only when its rendered input fingerprint matches.
 $pdfPath = $docService->downloadPdf($document);
 ```
+
+PDF publication renders and uploads outside the database transaction, then takes a short row lock to compare the current render fingerprint and publish the stored path. A document edit produces a new content-addressed path instead of overwriting an artifact another request may still be serving. Generate PDFs after any surrounding transaction commits; the publisher rejects in-transaction calls outside the test suite.
+
+Public share-link PDFs always resolve through the publisher, so a valid cached artifact is streamed without invoking the PDF driver, and the PDF route has its own tighter throttle.
 
 ## PDF Configuration
 
@@ -79,7 +84,7 @@ $document = $docService->create(DocData::from([
 
 ## Storage Configuration
 
-Stored PDF filenames use the immutable document UUID, not the invoice number, so equal numbers across owners cannot overwrite one another. Customer download filenames still use the document number.
+Stored PDF keys use the immutable document UUID plus the render fingerprint, not the invoice number, so equal numbers across owners cannot overwrite one another and a render change never replaces an artifact still being served. Customer download filenames still use the document number.
 
 Configure global defaults in `config/docs.php`:
 

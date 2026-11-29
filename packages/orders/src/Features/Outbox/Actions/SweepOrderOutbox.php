@@ -37,10 +37,31 @@ final readonly class SweepOrderOutbox
         $retentionDays = (int) config('orders.outbox.retention_days', 30);
 
         if ($retentionDays > 0) {
-            $purged = OrderOutboxMessage::query()
-                ->system()
-                ->relayedBefore(CarbonImmutable::now()->subDays($retentionDays))
-                ->delete();
+            $cutoff = CarbonImmutable::now()->subDays($retentionDays);
+
+            do {
+                $ids = OrderOutboxMessage::query()
+                    ->system()
+                    ->relayedBefore($cutoff)
+                    ->orderBy('id')
+                    ->limit(1000)
+                    ->pluck('id');
+
+                if ($ids->isEmpty()) {
+                    break;
+                }
+
+                $deleted = OrderOutboxMessage::query()
+                    ->system()
+                    ->whereKey($ids->all())
+                    ->delete();
+
+                $purged += $deleted;
+
+                if ($deleted === 0) {
+                    break;
+                }
+            } while (true);
         }
 
         $dead = OrderOutboxMessage::query()

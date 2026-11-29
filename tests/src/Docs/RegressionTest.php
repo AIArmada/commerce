@@ -33,6 +33,7 @@ use AIArmada\Docs\States\Draft;
 use AIArmada\Docs\States\Paid;
 use AIArmada\Docs\States\PartiallyPaid;
 use AIArmada\Docs\States\Sent;
+use AIArmada\Docs\Support\DocPdfPath;
 use AIArmada\Docs\Support\DocTypeKey;
 use AIArmada\Docs\Support\TemplateBlockRegistry;
 use Carbon\CarbonImmutable;
@@ -526,7 +527,7 @@ test('public tracking and share routes are throttled', function (): void {
 
         $middleware = collect($route->gatherMiddleware())->implode(',');
 
-        expect($middleware)->toContain('throttle:60,1');
+        expect($middleware)->toContain($name === 'docs.share.pdf' ? 'throttle:10,1' : 'throttle:60,1');
     }
 });
 
@@ -673,7 +674,9 @@ test('caller pdf options are constrained to safe values', function (): void {
 
     Pdf::shouldReceive('html')->once()->andReturn($pdfBuilder);
 
-    expect(app(DocumentRecords::class)->generatePdf($doc))->toBe('docs/' . $doc->id . '.pdf');
+    $path = app(DocumentRecords::class)->generatePdf($doc);
+
+    expect($path)->toBe(DocPdfPath::forDocument('invoice', (string) $doc->id, (string) $doc->fresh()->pdf_fingerprint));
 });
 
 // --- Cache sanity for the sequence lock path ---

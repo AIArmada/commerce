@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Orders\Features\Lifecycle\Actions;
 
-use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Orders\Contracts\OrderOutboxWriter;
 use AIArmada\Orders\Events\OrderFulfillmentRequired;
 use AIArmada\Orders\Events\OrderProcessingStarted;
@@ -68,10 +67,7 @@ final class FreeOrderConfirmed extends Transition
                 app(OrderOutboxWriter::class)->stage((string) $order->getKey(), OrderFulfillmentRequired::class, (string) $order->getKey(), 'free'),
             ];
 
-            $order->getConnection()->afterCommit(function () use ($order, $outboxIds): void {
-                $owner = OwnerContext::fromTypeAndIdOrFail($order->owner_type, $order->owner_id);
-                OwnerContext::withOwner($owner, static fn () => app(OrderOutboxWriter::class)->dispatchReplayable((string) $order->getKey(), $outboxIds, (string) $order->getKey(), 'free'));
-            });
+            $this->afterCommitInOwner($order, static fn () => app(OrderOutboxWriter::class)->dispatchReplayable((string) $order->getKey(), $outboxIds, (string) $order->getKey(), 'free'));
 
             return $order;
         });

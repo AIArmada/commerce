@@ -10,10 +10,10 @@ use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Docs\Contracts\DocumentEmailSender;
 use AIArmada\Docs\Enums\EmailStatus;
 use AIArmada\Docs\Features\Delivery\EntryPoints\Jobs\SendDocEmailJob;
-use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\Features\Delivery\Models\DocEmail;
 use AIArmada\Docs\Features\Delivery\Models\DocEmailTemplate;
 use AIArmada\Docs\Features\Delivery\Queries\DueDocReminders;
+use AIArmada\Docs\Models\Doc;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\ValidationException;
@@ -97,7 +97,7 @@ final class DocEmailService implements DocumentEmailSender
             }
 
             $name = $doc->customer_data['name'] ?? null;
-            $name = ! $overdue && is_string($name) && mb_trim($name) !== '' ? $name : null;
+            $name = is_string($name) && mb_trim($name) !== '' ? $name : null;
             $today = CarbonImmutable::today();
             $dueDate = $doc->due_date;
             if ($dueDate === null) {
@@ -126,7 +126,7 @@ final class DocEmailService implements DocumentEmailSender
     }
 
     /** @param array<string, mixed> $variables
-     * @param array<string, mixed> $metadata
+     * @param  array<string, mixed>  $metadata
      */
     private function createEmail(
         Doc $doc,
@@ -152,8 +152,8 @@ final class DocEmailService implements DocumentEmailSender
             $doc = $doc->newQuery()->findOrFail($doc->getKey());
         }
 
-        $trigger ??= $template?->trigger ?? 'send';
-        $template = $this->resolveTemplate($doc, $template === null ? null : (string) $template->getKey(), $trigger);
+        $trigger = $trigger ?? $template?->trigger ?? 'send';
+        $template = $template ?? $this->findTemplate($doc, $trigger);
 
         // Build variables for template
         $templateVars = $this->buildVariables($doc, $variables);
@@ -218,15 +218,14 @@ final class DocEmailService implements DocumentEmailSender
         return $query->orderBy('id')->first();
     }
 
-    public function resolveTemplate(Doc $doc, ?string $templateId = null, string $trigger = 'send'): ?DocEmailTemplate
+    public function resolveTemplate(Doc $doc, ?string $templateId = null, ?string $trigger = null): ?DocEmailTemplate
     {
         if ($templateId === null || $templateId === '') {
-            return $this->findTemplate($doc, $trigger);
+            return $this->findTemplate($doc, $trigger ?? 'send');
         }
 
         $template = $this->getTemplateQueryForDoc($doc)
             ->where('doc_type', $doc->doc_type)
-            ->where('trigger', $trigger)
             ->where('is_active', true)
             ->find($templateId);
 

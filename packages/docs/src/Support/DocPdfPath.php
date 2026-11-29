@@ -9,18 +9,52 @@ use InvalidArgumentException;
 
 final class DocPdfPath
 {
-    public static function forDocument(string $docType, string $docId): string
+    public static function forDocument(string $docType, string $docId, ?string $fingerprint = null): string
     {
         if (! Str::isUuid($docId)) {
             throw new InvalidArgumentException('A persisted document UUID is required.');
         }
 
+        $base = self::basePath($docType);
+
+        if ($fingerprint === null) {
+            $filename = $docId . '.pdf';
+
+            return $base === '' ? $filename : "{$base}/{$filename}";
+        }
+
+        if (preg_match('/^[a-f0-9]{64}$/', $fingerprint) !== 1) {
+            throw new InvalidArgumentException('A document PDF fingerprint must be a lowercase SHA-256 hash.');
+        }
+
+        $path = $docId . '/' . $fingerprint . '.pdf';
+
+        return $base === '' ? $path : "{$base}/{$path}";
+    }
+
+    public static function directoryForDocument(string $docType, string $docId): string
+    {
+        if (! Str::isUuid($docId)) {
+            throw new InvalidArgumentException('A persisted document UUID is required.');
+        }
+
+        $base = self::basePath($docType);
+
+        return $base === '' ? $docId : "{$base}/{$docId}";
+    }
+
+    public static function belongsToDocument(string $docType, string $docId, string $path): bool
+    {
+        return $path === self::forDocument($docType, $docId)
+            || str_starts_with($path, self::directoryForDocument($docType, $docId) . '/');
+    }
+
+    private static function basePath(string $docType): string
+    {
         $key = DocTypeKey::sanitize($docType);
         $path = $key === null ? null : config("docs.types.{$key}.storage.path");
-        $base = mb_trim(is_string($path) && $path !== '' ? $path : (string) config('docs.storage.path', 'docs'), '/');
-        $filename = $docId . '.pdf';
 
-        return $base === '' ? $filename : "{$base}/{$filename}";
+        return mb_trim(is_string($path) && $path !== '' ? $path : (string) config('docs.storage.path', 'docs'), '/');
     }
 
     public static function filename(string $docNumber, ?string $docType = null): string

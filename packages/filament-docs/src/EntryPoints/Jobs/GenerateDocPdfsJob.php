@@ -20,6 +20,12 @@ final class GenerateDocPdfsJob implements OwnerScopedJob, ShouldQueue
     use Queueable;
     use SerializesModels;
 
+    public int $timeout = 300;
+
+    public int $tries = 3;
+
+    public int $backoff = 60;
+
     /**
      * @param  array<int, string>  $docIds
      */

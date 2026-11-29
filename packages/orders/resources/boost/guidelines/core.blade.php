@@ -8,6 +8,7 @@
 - Use `Contracts\OrderInvoiceNumber` for persistent invoice identity; never mint a new number on every download.
 - Keep Spatie PDF and Browsershot infrastructure in `Drivers\SpatieOrderDocumentRenderer`, bound through `Runtime\OrderDocumentRenderer`.
 - Use `Runtime\OrderInvoiceDownload` for authorized invoice responses without importing feature internals or the PDF SDK.
+- After-commit order event dispatch must restore the order owner. Outbox relay claims rows before loading the order and never holds an order row lock through synchronous listener dispatch.
 
 ```php
 use AIArmada\Orders\Contracts\OrderInvoiceNumber;

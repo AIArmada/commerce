@@ -61,7 +61,7 @@ final class OrderReturned extends Transition
             $reason = $this->reason;
             $returnedBy = $this->returnedBy;
 
-            $order->getConnection()->afterCommit(function () use ($order, $reason, $returnedBy): void {
+            $this->afterCommitInOwner($order, function () use ($order, $reason, $returnedBy): void {
                 event(new OrderReturnedEvent($order, $reason, $returnedBy));
             });
 

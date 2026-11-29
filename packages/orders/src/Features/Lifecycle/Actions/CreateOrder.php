@@ -352,7 +352,7 @@ final readonly class CreateOrder
 
             $order->status->transitionTo(PendingPayment::class);
 
-            $order->getConnection()->afterCommit(function () use ($order): void {
+            $this->afterCommitInOwner($order, static function () use ($order): void {
                 event(new OrderCreated($order));
             });
 

@@ -385,7 +385,7 @@ Commands delegate to the concrete `Features\\Outbox\\Actions\\RelayOrderOutbox::
 
 The sweep requeues rows stuck in `relaying` past the claim timeout, purges `relayed` history past retention, and reports `dead` rows. Dead rows need operator review — the sweep never repairs or invents rows.
 
-Lifecycle suppression: cancelling an order, completing a full refund, or flagging it as fraud terminally suppresses that order's unrelayed rows in the same transaction (`suppressed`, with the reason in `last_error`), so replay can never fulfill after cancel/refund cleanup ran or while an order is under investigation. Partial refunds leave staged rows untouched. The relay additionally re-validates the order lifecycle under a row lock after claiming each row and holds that lock through dispatch, so a cancel landing mid-relay either suppresses first or cleans up after — replay can never overtake cleanup. Suppressed rows are terminal and need no operator review.
+Lifecycle suppression: cancelling an order, completing a full refund, or flagging it as fraud terminally suppresses that order's unrelayed rows in the same transaction (`suppressed`, with the reason in `last_error`), so replay can never fulfill after cancel/refund cleanup ran or while an order is under investigation. Partial refunds leave staged rows untouched. The relay claims each row, re-validates the order lifecycle and owner without holding an order row lock during listener dispatch, then records relay success or failure on that row independently. Replayable consumers re-check order state, and delivery remains at-least-once. Suppressed rows are terminal and need no operator review.
 
 ## Order Documents
 
@@ -393,7 +393,7 @@ Lifecycle suppression: cancelling an order, completing a full refund, or flaggin
 
 Use `CreateOrderInvoiceDoc` when you want to create a Docs record for a paid order.
 
-Automatic `OrderPaid` invoice generation is disabled by default. Turn on `orders.integrations.docs.enabled` only when you want that event listener to create persisted Docs invoices automatically.
+Automatic `OrderPaid` invoice generation is disabled by default. Turn on `orders.integrations.docs.enabled` only when you want that event listener to create persisted Docs invoices automatically. The paid-order invoice and payment-confirmation listeners are queued after commit, restore the order owner before acting, and are safe to retry: invoice creation reuses any existing order invoice and confirmation emails use a per-order/transaction idempotency marker.
 
 ```php
 use AIArmada\Orders\Contracts\OrderDocuments;

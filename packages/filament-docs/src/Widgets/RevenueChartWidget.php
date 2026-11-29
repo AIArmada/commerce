@@ -10,6 +10,7 @@ use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\States\DocStatus;
 use AIArmada\Docs\States\Paid;
 use Carbon\CarbonImmutable;
+use Filament\Support\RawJs;
 use Filament\Widgets\ChartWidget;
 use Illuminate\Support\Facades\DB;
 
@@ -80,7 +81,7 @@ final class RevenueChartWidget extends ChartWidget
                 'y' => [
                     'beginAtZero' => true,
                     'ticks' => [
-                        'callback' => 'function(value) { return ' . json_encode($currencyPrefix) . ' + value.toLocaleString(); }',
+                        'callback' => RawJs::make('function(value) { return ' . json_encode($currencyPrefix) . ' + value.toLocaleString(); }'),
                     ],
                 ],
             ],

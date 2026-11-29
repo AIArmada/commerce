@@ -132,17 +132,40 @@ final class DueDocReminders
     }
 
     /**
-     * Enumerate the owner tuples that have documents for reminder fan-out.
+     * Enumerate the owner tuples that have documents eligible for reminder fan-out.
      *
      * @return Collection<int, ParsedOwnerTuple>
      */
-    public function ownerTuples(): Collection
+    public function ownerTuples(?int $daysBeforeDue = null, ?int $daysAfterOverdue = null): Collection
     {
         $columns = OwnerTupleColumns::forModelClass(Doc::class);
+        $today = CarbonImmutable::today();
 
-        return Doc::query()
+        $query = Doc::query()
             ->withoutOwnerScope()
             ->select([$columns->ownerTypeColumn, $columns->ownerIdColumn])
+            ->whereNotNull('due_date')
+            ->whereJsonContainsKey('customer_data->email');
+
+        if ($daysBeforeDue !== null || $daysAfterOverdue !== null) {
+            $dueSoonEnd = $today->addDays($daysBeforeDue ?? 0)->addDay();
+            $overdueEnd = $today->subDays($daysAfterOverdue ?? 0)->addDay();
+
+            $query->where(function (Builder $query) use ($today, $dueSoonEnd, $overdueEnd): void {
+                $query->where(function (Builder $dueSoon) use ($today, $dueSoonEnd): void {
+                    $dueSoon->whereIn('status', [Sent::value(), Pending::value()])
+                        ->where('due_date', '>=', $today->toDateString())
+                        ->where('due_date', '<', $dueSoonEnd->toDateString());
+                })->orWhere(function (Builder $overdue) use ($overdueEnd): void {
+                    $overdue->where('status', Overdue::value())
+                        ->where('due_date', '<', $overdueEnd->toDateString());
+                });
+            });
+        } else {
+            $query->whereIn('status', [Sent::value(), Pending::value(), Overdue::value()]);
+        }
+
+        return $query
             ->distinct()
             ->get()
             ->map(static fn (object $row): ParsedOwnerTuple => OwnerTupleParser::fromRow($row, $columns));

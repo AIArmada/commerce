@@ -9,8 +9,11 @@ use Illuminate\Database\Eloquent\Model;
 
 final readonly class SequenceWriteLock
 {
-    public static function key(?Model $owner): string
+    public static function key(?Model $owner, ?string $docType = null): string
     {
-        return 'docs.sequence-first-use.' . OwnerScopeKey::forOwner($owner);
+        $ownerKey = OwnerScopeKey::forOwner($owner);
+        $typeKey = $docType === null || $docType === '' ? 'all' : hash('sha256', $docType);
+
+        return 'docs.sequence-first-use.' . $ownerKey . '.' . $typeKey;
     }
 }

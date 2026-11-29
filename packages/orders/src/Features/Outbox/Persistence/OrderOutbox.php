@@ -17,7 +17,9 @@ use AIArmada\Orders\States\Fraud;
 use AIArmada\Orders\States\Refunded;
 use AIArmada\Orders\Support\AssertsOrderOwnerBoundary;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
+use Throwable;
 
 /**
  * In-transaction staging for the order outbox.
@@ -85,19 +87,15 @@ final readonly class OrderOutbox implements OrderOutboxWriter
     }
 
     /**
-     * Live-dispatch staged rows, serialized with lifecycle changes. Call
-     * from an after-commit hook: the order is re-locked and its status
-     * re-read, so a cancel, full refund, or fraud flag that committed
-     * first wins (replayable dispatch skipped — the lifecycle transition
-     * already suppressed the rows) while a later lifecycle change lands
-     * after the dispatch, same as ever. Rows are marked relayed only
-     * when the dispatch actually runs.
+     * Live-dispatch staged rows, serialized with lifecycle changes only for
+     * the short claim transaction. Rows are claimed before dispatch and the
+     * dispatch itself runs without holding an order row lock.
      *
      * @param  list<string|null>  $ids
      */
     public function dispatchReplayable(string $orderId, array $ids, string $transactionId, string $gateway): void
     {
-        (new Order)->getConnection()->transaction(function () use ($orderId, $ids, $transactionId, $gateway): void {
+        $prepared = (new Order)->getConnection()->transaction(function () use ($orderId, $ids, $transactionId, $gateway): ?array {
             $locked = Order::query()
                 ->withoutGlobalScope(OwnerScope::class)
                 ->whereKey($orderId)
@@ -109,54 +107,112 @@ final readonly class OrderOutbox implements OrderOutboxWriter
                 || $locked->status instanceof Refunded
                 || $locked->status instanceof Fraud
                 || ($locked->hasOwner() && $locked->owner === null)) {
-                return;
+                return null;
             }
 
             $this->assertOwnerBoundaryForMutation($locked, __METHOD__);
 
-            OwnerContext::withOwner($locked->owner, function () use ($locked, $ids, $transactionId, $gateway): void {
-                // Disabled outbox: no durable rows were staged.
-                if ($ids === [null, null] && ! config('orders.outbox.enabled', true)) {
-                    event(new OrderProcessingStarted($locked, $transactionId, $gateway));
-                    event(new OrderFulfillmentRequired($locked, $transactionId, $gateway));
+            if ($ids === [null, null] && ! config('orders.outbox.enabled', true)) {
+                return ['order' => $locked, 'owner' => $locked->owner, 'rows' => [], 'disabled' => true];
+            }
 
-                    return;
+            $candidates = OrderOutboxMessage::query()
+                ->withoutGlobalScope(OwnerScope::class)
+                ->where('order_id', $locked->getKey())
+                ->whereIn('id', array_values(array_filter($ids)))
+                ->where('status', OutboxStatus::Pending->value)
+                ->where('owner_type', $locked->owner_type)
+                ->where('owner_id', $locked->owner_id)
+                ->where('transaction_id', $transactionId)
+                ->where('gateway', $gateway)
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            $claimed = [];
+
+            foreach (array_unique(array_filter($ids)) as $id) {
+                $row = $candidates->get($id);
+
+                if (! $row instanceof OrderOutboxMessage || ! in_array($row->event_class, OrderOutboxMessage::REPLAYABLE_EVENTS, true)) {
+                    continue;
                 }
 
-                $rows = OrderOutboxMessage::query()
+                $updated = OrderOutboxMessage::query()
                     ->withoutGlobalScope(OwnerScope::class)
-                    ->where('order_id', $locked->getKey())
-                    ->whereIn('id', array_values(array_filter($ids)))
+                    ->whereKey($id)
                     ->where('status', OutboxStatus::Pending->value)
-                    ->where('owner_type', $locked->owner_type)
-                    ->where('owner_id', $locked->owner_id)
-                    ->where('transaction_id', $transactionId)
-                    ->where('gateway', $gateway)
-                    ->orderBy('id')
-                    ->lockForUpdate()
-                    ->get()
-                    ->keyBy('id');
+                    ->update([
+                        'status' => OutboxStatus::Relaying->value,
+                        'claimed_at' => CarbonImmutable::now(),
+                        'updated_at' => CarbonImmutable::now(),
+                    ]);
 
-                // Preserve staging order and skip rows already claimed or delivered
-                // by a relay worker before the after-commit callback ran.
-                foreach (array_unique(array_filter($ids)) as $id) {
-                    $row = $rows->get($id);
-                    if (! $row instanceof OrderOutboxMessage || ! in_array($row->event_class, OrderOutboxMessage::REPLAYABLE_EVENTS, true)) {
-                        continue;
-                    }
+                if ($updated === 1) {
+                    $claimed[] = ['id' => (string) $id, 'event_class' => $row->event_class];
+                }
+            }
 
-                    $eventClass = $row->event_class;
-                    event(new $eventClass($locked, $transactionId, $gateway));
+            return ['order' => $locked, 'owner' => $locked->owner, 'rows' => $claimed, 'disabled' => false];
+        });
 
-                    $row->forceFill([
-                        'status' => OutboxStatus::Relayed,
+        if ($prepared === null) {
+            return;
+        }
+
+        /** @var Order $order */
+        $order = $prepared['order'];
+        $owner = $prepared['owner'];
+
+        if ($prepared['disabled']) {
+            OwnerContext::withOwner($owner, static function () use ($order, $transactionId, $gateway): void {
+                event(new OrderProcessingStarted($order, $transactionId, $gateway));
+                event(new OrderFulfillmentRequired($order, $transactionId, $gateway));
+            });
+
+            return;
+        }
+
+        foreach ($prepared['rows'] as $row) {
+            $eventClass = $row['event_class'];
+
+            try {
+                OwnerContext::withOwner($owner, static fn () => event(new $eventClass($order, $transactionId, $gateway)));
+
+                OrderOutboxMessage::query()
+                    ->withoutGlobalScope(OwnerScope::class)
+                    ->whereKey($row['id'])
+                    ->where('status', OutboxStatus::Relaying->value)
+                    ->update([
+                        'status' => OutboxStatus::Relayed->value,
                         'relayed_at' => CarbonImmutable::now(),
                         'claimed_at' => null,
                         'next_retry_at' => null,
                         'last_error' => null,
-                    ])->save();
-                }
-            });
-        });
+                        'updated_at' => CarbonImmutable::now(),
+                    ]);
+            } catch (Throwable $exception) {
+                OrderOutboxMessage::query()
+                    ->withoutGlobalScope(OwnerScope::class)
+                    ->whereKey($row['id'])
+                    ->where('status', OutboxStatus::Relaying->value)
+                    ->update([
+                        'status' => OutboxStatus::Failed->value,
+                        'claimed_at' => null,
+                        'next_retry_at' => CarbonImmutable::now()->addSeconds((int) config('orders.outbox.retry_base_seconds', 60)),
+                        'last_error' => $exception->getMessage(),
+                        'updated_at' => CarbonImmutable::now(),
+                    ]);
+
+                Log::warning('orders.outbox.live_dispatch_failed', [
+                    'outbox_id' => $row['id'],
+                    'order_id' => $orderId,
+                    'event_class' => $eventClass,
+                    'message' => $exception->getMessage(),
+                ]);
+
+                throw $exception;
+            }
+        }
     }
 }

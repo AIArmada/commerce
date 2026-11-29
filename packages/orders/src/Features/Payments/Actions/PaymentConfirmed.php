@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Orders\Features\Payments\Actions;
 
-use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\Orders\Contracts\OrderOutboxWriter;
 use AIArmada\Orders\Contracts\OrderPaymentLifecycle;
 use AIArmada\Orders\Enums\PaymentStatus;
@@ -40,6 +40,8 @@ final class PaymentConfirmed extends Transition
         private int $amount,
         /** @var array<string, mixed> */
         private array $metadata = [],
+        private ?int $expectedGrandTotal = null,
+        private ?string $expectedCurrency = null,
     ) {}
 
     public function handle(): Order
@@ -59,6 +61,11 @@ final class PaymentConfirmed extends Transition
                 ->lockForUpdate()
                 ->findOrFail($this->order->getKey());
             $this->assertOwnerBoundaryForMutation($this->order, __METHOD__);
+
+            if (($this->expectedGrandTotal !== null && (int) $this->order->grand_total !== $this->expectedGrandTotal)
+                || ($this->expectedCurrency !== null && MoneyFormatter::normalizeCurrency($this->order->currency) !== MoneyFormatter::normalizeCurrency($this->expectedCurrency))) {
+                throw new InvalidArgumentException('Checkout payment does not match the locked order total and currency.');
+            }
 
             $existingPayment = $this->order->payments()
                 ->where('gateway', $this->gateway)
@@ -145,18 +152,14 @@ final class PaymentConfirmed extends Transition
             $gateway = $this->gateway;
             $amount = $this->amount;
 
-            $order->getConnection()->afterCommit(function () use ($order, $transactionId, $gateway, $amount, $outboxIds): void {
-                // The payment really happened: its non-replayable event
-                // fires per accepted payment with the actual amount, so
-                // revenue recognition records every receipt exactly once.
-                $owner = OwnerContext::fromTypeAndIdOrFail($order->owner_type, $order->owner_id);
-                OwnerContext::withOwner($owner, static fn () => event(new OrderPaid($order, $transactionId, $gateway, $amount)));
+            $this->afterCommitInOwner($order, static function () use ($order, $transactionId, $gateway, $amount, $outboxIds): void {
+                event(new OrderPaid($order, $transactionId, $gateway, $amount));
 
                 if ($outboxIds === []) {
                     return;
                 }
 
-                OwnerContext::withOwner($owner, static fn () => app(OrderOutboxWriter::class)->dispatchReplayable((string) $order->getKey(), $outboxIds, $transactionId, $gateway));
+                app(OrderOutboxWriter::class)->dispatchReplayable((string) $order->getKey(), $outboxIds, $transactionId, $gateway);
             });
 
             return $originalOrder;
