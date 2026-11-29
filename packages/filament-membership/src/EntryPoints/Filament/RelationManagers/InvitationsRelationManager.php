@@ -14,7 +14,9 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 abstract class InvitationsRelationManager extends MembershipRelationManager
 {
@@ -22,18 +24,46 @@ abstract class InvitationsRelationManager extends MembershipRelationManager
 
     public function table(Table $table): Table
     {
+        $labels = static::roleLabels();
+        $channels = app(InvitationChannelManager::class);
+
         return $table
+            ->defaultSort('created_at', 'desc')
             ->columns([
-                TextColumn::make('channel')->badge(),
+                TextColumn::make('channel')->badge()
+                    ->formatStateUsing(static fn (string $state): string => $channels->hasChannel($state) ? $channels->channel($state)->label() : $state),
                 TextColumn::make('recipient')->searchable(),
-                TextColumn::make('status')->badge(),
-                TextColumn::make('role')->badge(),
+                TextColumn::make('status')->badge()
+                    ->getStateUsing(static fn (MembershipInvitation $record): string => static::effectiveStatus($record)->label())
+                    ->color(static fn (string $state): string => match ($state) {
+                        'Accepted' => 'success',
+                        'Revoked' => 'danger',
+                        'Expired' => 'warning',
+                        default => 'gray',
+                    }),
+                TextColumn::make('role')->badge()
+                    ->formatStateUsing(static fn (string $state): string => $labels[$state] ?? $state),
                 TextColumn::make('expires_at')->dateTime(),
                 TextColumn::make('accepted_at')->dateTime()->placeholder('-'),
                 TextColumn::make('revoked_at')->dateTime()->placeholder('-'),
             ])
+            ->filters([
+                SelectFilter::make('status')
+                    ->options(collect(InvitationStatus::cases())->mapWithKeys(static fn (InvitationStatus $status): array => [$status->value => $status->label()])->all())
+                    ->query(static function (Builder $query, array $data): Builder {
+                        $status = InvitationStatus::tryFrom((string) ($data['value'] ?? ''));
+
+                        return match ($status) {
+                            InvitationStatus::Expired => $query->where(fn (Builder $nested): Builder => $nested->where('status', InvitationStatus::Expired)->orWhere(fn (Builder $pending): Builder => $pending->where('status', InvitationStatus::Pending)->where('expires_at', '<=', now()))),
+                            InvitationStatus::Pending => $query->where('status', InvitationStatus::Pending)->where(fn (Builder $nested): Builder => $nested->whereNull('expires_at')->orWhere('expires_at', '>', now())),
+                            null => $query,
+                            default => $query->where('status', $status),
+                        };
+                    }),
+            ])
             ->headerActions([
                 Action::make('invite')
+                    ->authorize(fn (): bool => $this->canMutate())
                     ->form([
                         Select::make('channel')
                             ->options(fn (): array => app(InvitationChannelManager::class)->options())
@@ -45,18 +75,24 @@ abstract class InvitationsRelationManager extends MembershipRelationManager
                     ->action(function (InvitationsRelationManager $livewire, array $data): void {
                         $subject = $livewire->authorizedSubject();
                         $actor = $livewire->actor();
-                        app(InviteMemberAction::class)->handle(
+                        $channel = $data['channel'] ?? null;
+                        abort_unless(is_string($channel) && app(InvitationChannelManager::class)->hasChannel($channel), 422, 'Invalid invitation channel.');
+                        $recipient = $data['recipient'] ?? null;
+                        abort_unless(is_string($recipient), 422, 'Invalid invitation recipient.');
+                        $role = static::assignableRole($data['role'] ?? null);
+                        $livewire->runMutation(fn () => app(InviteMemberAction::class)->handle(
                             $subject,
-                            $data['recipient'],
-                            static::assignableRole($data['role'] ?? null),
+                            $recipient,
+                            $role,
                             $actor,
                             null,
-                            $data['channel'],
-                        );
+                            $channel,
+                        ), 'Unable to send this invitation. Check the recipient and channel.');
                     }),
             ])
             ->actions([
                 Action::make('revoke')
+                    ->authorize(fn (): bool => $this->canMutate())
                     ->label('Revoke')
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
@@ -65,8 +101,14 @@ abstract class InvitationsRelationManager extends MembershipRelationManager
                     ->action(function (InvitationsRelationManager $livewire, MembershipInvitation $record): void {
                         $subject = $livewire->authorizedSubject();
                         static::assertSubject($subject, $record);
-                        app(RevokeInvitationAction::class)->handle($record, $livewire->actor());
+                        abort_unless($record->isValid(), 422, 'This invitation is no longer pending.');
+                        $livewire->runMutation(fn () => app(RevokeInvitationAction::class)->handle($record, $livewire->actor()));
                     }),
             ]);
+    }
+
+    public static function effectiveStatus(MembershipInvitation $record): InvitationStatus
+    {
+        return $record->isExpired() ? InvitationStatus::Expired : $record->status;
     }
 }
