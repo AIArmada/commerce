@@ -31,6 +31,17 @@ interface MerchantLedger
      */
     public function voidPosted(string $source, string $sourceRef, string $externalReference, string $reason, string $eventType = 'purchase'): ?PostedConversion;
 
+    public function adjustPosted(
+        string $source,
+        string $sourceRef,
+        string $externalReference,
+        string $adjustmentReference,
+        int $deltaRevenueMinor,
+        int $deltaCommissionMinor,
+        string $reason,
+        string $eventType = 'purchase',
+    ): ?PostedConversion;
+
     public function findPosting(string $source, string $sourceRef, string $externalReference, string $eventType = 'purchase'): ?PostedConversion;
 
     /**
