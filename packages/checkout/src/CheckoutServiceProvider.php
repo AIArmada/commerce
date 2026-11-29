@@ -27,6 +27,7 @@ use AIArmada\Checkout\Steps\PersistCustomerStep;
 use AIArmada\Checkout\Steps\ProcessPaymentStep;
 use AIArmada\Checkout\Steps\ResolveCustomerStep;
 use AIArmada\Checkout\Steps\ValidateCartStep;
+use AIArmada\Checkout\Support\CheckoutDiscountCommitmentBuffer;
 use AIArmada\Checkout\Support\CheckoutProcessGuard;
 use AIArmada\Checkout\Support\CheckoutStepOrderPolicy;
 use AIArmada\Checkout\Support\ChipIntegrationRegistrar;
@@ -184,6 +185,7 @@ final class CheckoutServiceProvider extends PackageServiceProvider
         $this->app->alias(CheckoutService::class, 'checkout');
 
         $this->app->scoped(CheckoutProcessGuard::class, fn (): CheckoutProcessGuard => new CheckoutProcessGuard);
+        $this->app->scoped(CheckoutDiscountCommitmentBuffer::class, fn (): CheckoutDiscountCommitmentBuffer => new CheckoutDiscountCommitmentBuffer);
     }
 
     protected function registerDefaultSteps(): void

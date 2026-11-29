@@ -9,21 +9,17 @@ use AIArmada\Checkout\Contracts\DiscountProvider;
 use AIArmada\Checkout\Data\DiscountCommitment;
 use AIArmada\Checkout\Data\DiscountProposal;
 use AIArmada\Checkout\Data\StepResult;
-use AIArmada\Checkout\Drivers\PromotionsAdapter;
-use AIArmada\Checkout\Drivers\VouchersAdapter;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Services\DiscountCompositionService;
+use AIArmada\Checkout\Support\CheckoutDiscountCommitmentBuffer;
 use AIArmada\Checkout\Support\CompositeCartRevalidator;
 use Carbon\CarbonImmutable;
 
 final class ApplyDiscountsStep extends AbstractCheckoutStep
 {
-    /** @var array<string, DiscountCommitment>|null */
-    private ?array $activeCommitments = null;
-
     public function __construct(
-        private readonly ?PromotionsAdapter $promotionsAdapter = null,
-        private readonly ?VouchersAdapter $vouchersAdapter = null,
+        private readonly ?DiscountProvider $promotionsAdapter = null,
+        private readonly ?DiscountProvider $vouchersAdapter = null,
         private readonly ?CartManagerInterface $cartManager = null,
     ) {}
 
@@ -78,7 +74,11 @@ final class ApplyDiscountsStep extends AbstractCheckoutStep
         $totalDiscount = $result['totalDiscount'];
         $allocations = $result['allocations'];
 
-        $this->activeCommitments = $composition->commit($session, $allocations);
+        $buffer = app(CheckoutDiscountCommitmentBuffer::class);
+        $sessionId = (string) $session->getKey();
+        $buffer->forget($sessionId);
+        $commitments = $composition->commit($session, $allocations);
+        $buffer->remember($sessionId, $commitments);
 
         $discountData['allocations'] = array_map(
             fn (DiscountProposal $p) => $p->toArray(),
@@ -86,7 +86,7 @@ final class ApplyDiscountsStep extends AbstractCheckoutStep
         );
         $discountData['commitments'] = array_map(
             static fn (DiscountCommitment $commitment): array => $commitment->toArray(),
-            $this->activeCommitments,
+            $commitments,
         );
         $discountData['total_discount'] = $totalDiscount;
         $discountData['applied_at'] = CarbonImmutable::now()->toIso8601String();
@@ -101,6 +101,12 @@ final class ApplyDiscountsStep extends AbstractCheckoutStep
             $this->refreshCartSnapshot($session);
         }
 
+        if ($session->getConnection()->transactionLevel() > 0) {
+            $session->getConnection()->afterCommit(static fn () => $buffer->forget($sessionId));
+        } else {
+            $buffer->forget($sessionId);
+        }
+
         return $this->success('Discounts applied', [
             'total_discount' => $totalDiscount,
             'allocations_count' => count($allocations),
@@ -109,12 +115,14 @@ final class ApplyDiscountsStep extends AbstractCheckoutStep
 
     public function compensate(CheckoutSession $session): StepResult
     {
-        $commitments = $this->activeCommitments ?? $this->persistedCommitments($session);
+        $buffer = app(CheckoutDiscountCommitmentBuffer::class);
+        $sessionId = (string) $session->getKey();
+        $commitments = $buffer->get($sessionId) ?? $this->persistedCommitments($session);
 
         if ($commitments !== []) {
             $composition = $this->compositionService();
             $composition->release($session, $commitments);
-            $this->activeCommitments = null;
+            $buffer->forget($sessionId);
         }
 
         $session->forceFill([
