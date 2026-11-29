@@ -20,8 +20,8 @@ use AIArmada\Affiliates\Support\PayoutMinimums;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
-use InvalidArgumentException;
 use Illuminate\Support\Facades\Log;
+use InvalidArgumentException;
 use LogicException;
 
 final readonly class ApplyConversionAccounting
@@ -165,7 +165,7 @@ final readonly class ApplyConversionAccounting
                 ])->save();
             }
 
-            if (! $target->equals(QualifiedConversion::class)) {
+            if ($target->equals(QualifiedConversion::class) === false) {
                 $root->forceFill(['held_minor' => 0])->save();
             }
 
@@ -193,7 +193,7 @@ final readonly class ApplyConversionAccounting
             $net = (int) $root->commission_minor;
 
             foreach ($children as $child) {
-                if (! $child->status->equals(ApprovedConversion::class)) {
+                if ($child->status->equals(ApprovedConversion::class) === false) {
                     continue;
                 }
 
