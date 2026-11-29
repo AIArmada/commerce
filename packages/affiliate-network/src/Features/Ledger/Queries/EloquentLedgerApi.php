@@ -82,8 +82,8 @@ final class EloquentLedgerApi implements LedgerApi
             ->whereIn('offer_id', array_keys($metrics))
             ->where('occurred_at', '>=', $since)
             ->whereIn('status', [LegStatus::Pending, LegStatus::Posted, LegStatus::Reversed])
-            ->whereNull('parent_leg_id')
-            ->selectRaw('offer_id, status, COUNT(*) as conversions, SUM(revenue_minor) as revenue_minor, SUM(payout_minor) as payout_minor')
+            ->where(static fn ($query) => $query->whereNull('parent_leg_id')->orWhereNotNull('adjustment_sequence'))
+            ->selectRaw('offer_id, status, COUNT(CASE WHEN parent_leg_id IS NULL THEN 1 END) as conversions, SUM(revenue_minor) as revenue_minor, SUM(payout_minor) as payout_minor')
             ->groupBy('offer_id', 'status')
             ->get();
 
