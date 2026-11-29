@@ -19,7 +19,7 @@ use AIArmada\Checkout\Enums\PaymentStatus;
 use AIArmada\Checkout\Events\CheckoutCompleted;
 use AIArmada\Checkout\Events\CheckoutFailed;
 use AIArmada\Checkout\Exceptions\InvalidCheckoutStateException;
-use AIArmada\Checkout\Http\Controllers\PaymentCallbackController;
+use AIArmada\Checkout\EntryPoints\Http\Controllers\PaymentCallbackController;
 use AIArmada\Checkout\Integrations\Payment\CashierChipProcessor;
 use AIArmada\Checkout\Integrations\Payment\CashierProcessor;
 use AIArmada\Checkout\Integrations\Payment\ChipProcessor;

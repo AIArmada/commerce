@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Checkout\Contracts\CheckoutServiceInterface;
 use AIArmada\Checkout\Data\CheckoutResult;
-use AIArmada\Checkout\Http\Controllers\PaymentCallbackController;
+use AIArmada\Checkout\EntryPoints\Http\Controllers\PaymentCallbackController;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\States\AwaitingPayment;
 use AIArmada\Checkout\States\Completed;

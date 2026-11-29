@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Checkout\Http\Controllers;
+namespace AIArmada\Checkout\EntryPoints\Http\Controllers;
 
 use AIArmada\Checkout\Actions\BuildCheckoutSessionViewData;
 use AIArmada\Checkout\Actions\HandleCheckoutPaymentCallback;
