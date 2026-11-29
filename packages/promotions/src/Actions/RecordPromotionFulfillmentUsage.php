@@ -9,7 +9,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleParser;
-use AIArmada\Orders\Actions\MergeOrderMetadata;
+use AIArmada\Orders\Contracts\OrderMetadataWriter;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Promotions\Models\Promotion;
 use Illuminate\Database\Eloquent\Model;
@@ -223,7 +223,7 @@ final readonly class RecordPromotionFulfillmentUsage
     private function persistCountedPromotionIds(Order $order, ?Model $owner, array $countedPromotionIds): void
     {
         OwnerContext::withOwner($owner, static function () use ($order, $countedPromotionIds): void {
-            app(MergeOrderMetadata::class)->handle((string) $order->getKey(), [
+            app(OrderMetadataWriter::class)->merge((string) $order->getKey(), [
                 'promotions_usage_counted' => $countedPromotionIds,
             ]);
         });

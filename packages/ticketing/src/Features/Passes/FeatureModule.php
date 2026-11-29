@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace AIArmada\Ticketing\Features\Passes;
 
+use AIArmada\Orders\Events\OrderCanceled;
+use AIArmada\Orders\Events\OrderFlaggedAsFraud;
 use AIArmada\Orders\Events\OrderFulfillmentRequired;
+use AIArmada\Orders\Events\OrderRefunded;
 use AIArmada\Ticketing\Contracts\PassIssuerInterface;
 use AIArmada\Ticketing\Contracts\PassTransferServiceInterface;
 use AIArmada\Ticketing\Events\PassTransferred;
 use AIArmada\Ticketing\Features\Passes\Api\PassesApi;
 use AIArmada\Ticketing\Features\Passes\EntryPoints\Listeners\IssuePassesOnFulfillment;
+use AIArmada\Ticketing\Features\Passes\EntryPoints\Listeners\RevokePassesOnOrderTerminal;
 use AIArmada\Ticketing\Features\Passes\EntryPoints\Listeners\SendTransferNotifications;
 use AIArmada\Ticketing\Features\Passes\Models\Pass;
 use AIArmada\Ticketing\Features\Passes\Persistence\PassIssuer;
@@ -41,6 +45,15 @@ final class FeatureModule implements FeatureModuleContract
 
         if (config('ticketing.features.auto_issue_passes', true) && TicketingIntegration::ordersAvailable() && class_exists(OrderFulfillmentRequired::class)) {
             Event::listen(OrderFulfillmentRequired::class, IssuePassesOnFulfillment::class);
+        }
+
+        if (config('ticketing.features.auto_revoke_passes_on_order_terminal', true) && TicketingIntegration::ordersAvailable()) {
+            Event::listen(OrderCanceled::class, RevokePassesOnOrderTerminal::class);
+            Event::listen(OrderFlaggedAsFraud::class, RevokePassesOnOrderTerminal::class);
+
+            if (class_exists(OrderRefunded::class)) {
+                Event::listen(OrderRefunded::class, RevokePassesOnOrderTerminal::class);
+            }
         }
     }
 }

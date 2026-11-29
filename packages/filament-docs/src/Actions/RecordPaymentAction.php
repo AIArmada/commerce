@@ -5,14 +5,16 @@ declare(strict_types=1);
 namespace AIArmada\FilamentDocs\Actions;
 
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
-use AIArmada\Docs\Enums\DocPaymentStatus;
+use AIArmada\Docs\Contracts\DocumentPaymentRecorder;
 use AIArmada\Docs\Models\Doc;
-use AIArmada\Docs\Services\DocPaymentRecorder;
 use AIArmada\Docs\States\Overdue;
 use AIArmada\Docs\States\PartiallyPaid;
 use AIArmada\Docs\States\Pending;
 use AIArmada\Docs\States\Sent;
+use AIArmada\FilamentDocs\Queries\DocumentPaymentTotals;
+use AIArmada\FilamentDocs\Support\DocPermissions;
 use AIArmada\FilamentDocs\Support\DocsOwnerScope;
+use AIArmada\FilamentDocs\Support\PaymentAmount;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DateTimePicker;
@@ -36,6 +38,7 @@ final class RecordPaymentAction
     public static function make(): Action
     {
         return Action::make('record_payment')
+            ->authorize(fn (): bool => DocPermissions::allows(DocPermissions::DOCUMENT, 'update'))
             ->label('Record Payment')
             ->icon(Heroicon::OutlinedBanknotes)
             ->color('success')
@@ -54,28 +57,22 @@ final class RecordPaymentAction
         ], true);
     }
 
-    private static function getTotalPaid(Doc $record): int
-    {
-        return (int) $record->payments()->where('status', DocPaymentStatus::Paid->value)->sum('amount_minor');
-    }
-
     /**
      * @return array<int, Component>
      */
     private static function getFormSchema(Doc $record): array
     {
-        $remainingMinor = $record->total_minor - self::getTotalPaid($record);
+        $remainingMinor = max(0, $record->total_minor - DocumentPaymentTotals::paidMinor($record));
 
         return [
             TextInput::make('amount_minor')
                 ->label('Payment Amount (minor units)')
                 ->required()
-                ->numeric()
+                ->integer()
                 ->minValue(1)
                 ->step(1)
                 ->default($remainingMinor)
                 ->maxValue($remainingMinor)
-                ->dehydrateStateUsing(static fn (mixed $state): int => (int) $state)
                 ->helperText('Outstanding: ' . MoneyFormatter::formatMinor($remainingMinor, $record->currency)),
 
             Select::make('payment_method')
@@ -112,10 +109,10 @@ final class RecordPaymentAction
     {
         DocsOwnerScope::assertCanMutateRecord($record, 'Document not found.');
 
-        $amountMinor = (int) $data['amount_minor'];
+        $amountMinor = PaymentAmount::parse($data['amount_minor'] ?? null);
 
         try {
-            app(DocPaymentRecorder::class)->record($record, [
+            app(DocumentPaymentRecorder::class)->record((string) $record->getKey(), [
                 'amount_minor' => $amountMinor,
                 'currency' => $record->currency,
                 'payment_method' => $data['payment_method'],

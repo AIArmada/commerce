@@ -8,6 +8,7 @@ use AIArmada\CashierChip\Enums\SubscriptionStatus;
 use AIArmada\CashierChip\Features\Subscriptions\Models\Subscription;
 use AIArmada\FilamentCashierChip\Concerns\InteractsWithCashierChipData;
 use Carbon\CarbonImmutable;
+use Filament\Support\RawJs;
 use Filament\Widgets\ChartWidget;
 use Override;
 
@@ -73,7 +74,7 @@ final class RevenueChartWidget extends ChartWidget
                 'y' => [
                     'beginAtZero' => true,
                     'ticks' => [
-                        'callback' => "function(value) { return '{$currency} ' + value.toLocaleString(); }",
+                        'callback' => RawJs::make("function(value) { return '{$currency} ' + value.toLocaleString(); }"),
                     ],
                 ],
             ],

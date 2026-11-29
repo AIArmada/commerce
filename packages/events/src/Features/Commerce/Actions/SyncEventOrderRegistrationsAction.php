@@ -7,7 +7,8 @@ namespace AIArmada\Events\Features\Commerce\Actions;
 use AIArmada\Events\Contracts\RegistrationServiceInterface;
 use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
 use AIArmada\Events\Features\Registrations\Api\RegistrationSummary;
-use Illuminate\Support\Facades\DB;
+use AIArmada\Events\Platform\ModelResolver;
+use Illuminate\Database\ConnectionInterface;
 use InvalidArgumentException;
 
 final class SyncEventOrderRegistrationsAction
@@ -46,9 +47,16 @@ final class SyncEventOrderRegistrationsAction
         return $count;
     }
 
+    private function connection(): ConnectionInterface
+    {
+        $registrationClass = ModelResolver::registrationClass();
+
+        return (new $registrationClass)->getConnection();
+    }
+
     private function syncPaid(RegistrationSummary $summary): void
     {
-        DB::transaction(function () use ($summary): void {
+        $this->connection()->transaction(function () use ($summary): void {
             // Serialize overlapping fulfillment deliveries per
             // registration: approve on a locked fresh copy so only the
             // delivery that performs the transition emits the approval.
@@ -61,7 +69,7 @@ final class SyncEventOrderRegistrationsAction
 
     private function syncFree(RegistrationSummary $summary): void
     {
-        DB::transaction(function () use ($summary): void {
+        $this->connection()->transaction(function () use ($summary): void {
             // Same locked approve as the paid path, but the payment
             // status is already 'free' from creation: never write it.
             $this->registrations->lock($summary->id);
@@ -72,7 +80,7 @@ final class SyncEventOrderRegistrationsAction
 
     private function syncCancelled(RegistrationSummary $summary): void
     {
-        DB::transaction(function () use ($summary): void {
+        $this->connection()->transaction(function () use ($summary): void {
             $this->registrations->lock($summary->id);
 
             $this->registrationService->cancel($summary->id, 'Order cancelled');
@@ -82,7 +90,7 @@ final class SyncEventOrderRegistrationsAction
 
     private function syncRefunded(RegistrationSummary $summary): void
     {
-        DB::transaction(function () use ($summary): void {
+        $this->connection()->transaction(function () use ($summary): void {
             $this->registrations->lock($summary->id);
 
             $this->registrationService->refund($summary->id, 'Order refunded');
@@ -92,7 +100,7 @@ final class SyncEventOrderRegistrationsAction
 
     private function syncRefundFailed(RegistrationSummary $summary): void
     {
-        DB::transaction(function () use ($summary): void {
+        $this->connection()->transaction(function () use ($summary): void {
             $this->registrations->lock($summary->id);
 
             $current = $this->registrations->summarize($summary->id);

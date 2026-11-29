@@ -75,6 +75,30 @@ but SQLite cannot exercise those row locks in tests. Run PostgreSQL concurrency
 verification against a real PostgreSQL instance before treating lock behavior as
 proven.
 
+### Passes remain valid after an order is canceled or refunded
+
+**Cause**: Ticketing was not listening to order terminal events, or the terminal
+event was lost before the listener ran.
+
+**Solution**: Keep
+`ticketing.features.auto_revoke_passes_on_order_terminal` enabled, confirm the
+`aiarmada/orders` package is installed, and replay the terminal transition.
+Revocation matches passes by `metadata.order_id`, is owner-scoped, and is
+idempotent. Terminal order events are after-commit notifications, so a crash
+between the order commit and the listener leaves passes active until the
+transition is replayed.
+
+### Split fulfillment fails closed inside an outer transaction
+
+**Cause**: Orders and passes use different connections, and the fulfillment or
+revocation listener was called while either connection already had an open
+transaction.
+
+**Solution**: Call the listener outside application transactions. The supported
+split deployment keeps Orders on `ORDERS_DB_CONNECTION` and passes on the
+default or their configured connection. Passes and pass holders must share one
+connection.
+
 ### Table Name Collisions
 
 **Problem**: Existing `ticket_types` or `ticket_passes` tables conflict with the package.

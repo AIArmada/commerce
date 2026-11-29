@@ -9,14 +9,16 @@ use AIArmada\Chip\Events\PurchasePaid;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Jnt\Features\Orders\Models\JntOrder;
 use AIArmada\Jnt\Features\Tracking\Models\JntTrackingEvent;
+use AIArmada\Orders\Contracts\OrderMetadataWriter;
+use AIArmada\Orders\Contracts\OrderPaymentConfirmation;
 use AIArmada\Orders\Models\Order;
-use AIArmada\Orders\Services\OrderService;
 use Illuminate\Support\Facades\Log;
 
 final class HandleChipPaymentSuccess
 {
     public function __construct(
-        private readonly OrderService $orderService,
+        private readonly OrderPaymentConfirmation $payments,
+        private readonly OrderMetadataWriter $metadata,
     ) {}
 
     /**
@@ -43,8 +45,7 @@ final class HandleChipPaymentSuccess
             return;
         }
 
-        // Don't process if already paid
-        if ($order->isPaid() || $order->payments()->where('transaction_id', $event->getPurchaseId())->exists()) {
+        if ($order->isPaid()) {
             $this->ensureShipmentCreated($order);
 
             Log::info('Order already marked as paid', [
@@ -55,8 +56,12 @@ final class HandleChipPaymentSuccess
             return;
         }
 
-        $this->orderService->confirmPayment(
-            order: $order,
+        if ($order->payments()->where('transaction_id', $event->getPurchaseId())->exists()) {
+            return;
+        }
+
+        $this->payments->confirm(
+            orderId: (string) $order->getKey(),
             transactionId: $event->getPurchaseId(),
             gateway: 'chip',
             amount: $event->getAmount(),
@@ -67,17 +72,21 @@ final class HandleChipPaymentSuccess
             ],
         );
 
-        $order->metadata = array_merge($order->metadata ?? [], [
+        $this->metadata->merge((string) $order->getKey(), [
             'chip_purchase_id' => $event->getPurchaseId(),
             'chip_payment_method' => $event->getPaymentMethod(),
             'chip_paid_at' => now()->toISOString(),
         ]);
-        $order->save();
+        $order->refresh();
 
         Log::info('Order updated to paid status', [
             'order_id' => $order->id,
             'order_number' => $order->order_number,
         ]);
+
+        if (! $order->isPaid()) {
+            return;
+        }
 
         $this->ensureShipmentCreated($order);
 
