@@ -113,7 +113,7 @@ final class ReceiveStockAction
                     quantity: (int) $data['quantity'],
                     reason: $reason,
                     note: $data['notes'] ?? null,
-                    userId: Auth::id(),
+                    userId: Auth::id() === null ? null : (string) Auth::id(),
                     occurredAt: isset($data['received_at']) ? CarbonImmutable::parse($data['received_at']) : null,
                 );
 

@@ -27,6 +27,9 @@ use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
+use Illuminate\Support\LazyCollection;
+use Throwable;
 
 final class PricesRelationManager extends RelationManager
 {
@@ -216,7 +219,27 @@ final class PricesRelationManager extends RelationManager
             ])
             ->bulkActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make()
+                        ->authorizeIndividualRecords('delete')
+                        ->using(function (DeleteBulkAction $action, Collection | LazyCollection $records): void {
+                            $reported = false;
+
+                            foreach ($records as $record) {
+                                try {
+                                    if (! $record instanceof Price
+                                        || ! app(SavePrice::class)->delete($record)) {
+                                        $action->reportBulkProcessingFailure();
+                                    }
+                                } catch (Throwable $exception) {
+                                    $action->reportBulkProcessingFailure();
+
+                                    if (! $reported) {
+                                        report($exception);
+                                        $reported = true;
+                                    }
+                                }
+                            }
+                        }),
                 ]),
             ]);
     }

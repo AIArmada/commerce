@@ -9,6 +9,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Spatie\LaravelSettings\Exceptions\MissingSettings;
 
 final readonly class UpdatePricingSettings
 {
@@ -32,7 +33,21 @@ final readonly class UpdatePricingSettings
             throw ValidationException::withMessages(['maximumOrderValue' => 'The maximum order value must not be below the minimum.']);
         }
 
-        $settings = app(PricingSettings::class);
+        try {
+            $settings = app(PricingSettings::class);
+        } catch (MissingSettings) {
+            $settings = new PricingSettings([
+                'defaultCurrency' => 'MYR',
+                'decimalPlaces' => 2,
+                'pricesIncludeTax' => false,
+                'roundingMode' => 'half_up',
+                'minimumOrderValue' => 0,
+                'maximumOrderValue' => 0,
+                'promotionalPricingEnabled' => true,
+                'tieredPricingEnabled' => true,
+                'customerGroupPricingEnabled' => false,
+            ]);
+        }
 
         $settings->defaultCurrency = (string) Arr::get($validated, 'defaultCurrency', 'MYR');
         $settings->decimalPlaces = (int) Arr::get($validated, 'decimalPlaces', 2);

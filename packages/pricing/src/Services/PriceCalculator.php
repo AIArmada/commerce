@@ -49,6 +49,7 @@ final class PriceCalculator implements PriceCalculatorInterface
         }
 
         $context['effective_at'] = $this->resolveEffectiveAt($context);
+        $effectiveAt = $context['effective_at'];
         $priceListId = Arr::get($context, 'price_list_id');
         $priceList = is_string($priceListId) && $priceListId !== ''
             ? EligiblePriceLists::query($context, $context['effective_at'], $this->resolveCurrency($context))->whereKey($priceListId)->first()
@@ -56,8 +57,10 @@ final class PriceCalculator implements PriceCalculatorInterface
 
         $results = [];
 
+        $preloadedPrices = $this->prefetchPriceListPrices($lines, $priceList, $effectiveAt, $this->resolveCurrency($context));
+
         foreach ($lines as $index => $line) {
-            $results[$index] = $this->calculateWithList($line['item'], $line['quantity'] ?? 1, $context, $priceList, true);
+            $results[$index] = $this->calculateWithList($line['item'], $line['quantity'] ?? 1, $context, $priceList, true, $preloadedPrices);
         }
 
         return $results;
@@ -68,7 +71,55 @@ final class PriceCalculator implements PriceCalculatorInterface
         return $this->calculateWithList($item, $quantity, $context, null, false);
     }
 
-    private function calculateWithList(Priceable $item, int $quantity, array $context, ?PriceList $resolvedList, bool $listResolved): PriceResultData
+    /**
+     * @param  array<int, array{item: Priceable, quantity?: int}>  $lines
+     * @return array<string, list<Price>>
+     */
+    private function prefetchPriceListPrices(array $lines, ?PriceList $priceList, CarbonImmutable $effectiveAt, string $currency): array
+    {
+        if (! $priceList instanceof PriceList) {
+            return [];
+        }
+
+        $identifiers = [];
+
+        foreach ($lines as $line) {
+            $item = $line['item'];
+
+            $identifiers[$this->getPriceableMorphType($item)][(string) $item->getBuyableIdentifier()] = true;
+        }
+
+        $prices = [];
+
+        foreach ($identifiers as $type => $ids) {
+            foreach (array_keys($ids) as $id) {
+                $prices[$type . '|' . $id] = [];
+            }
+        }
+
+        foreach ($identifiers as $type => $ids) {
+            $rows = Price::query()
+                ->active($effectiveAt)
+                ->where('price_list_id', $priceList->id)
+                ->where('priceable_type', $type)
+                ->whereIn('priceable_id', array_keys($ids))
+                ->where('currency', $currency)
+                ->orderByDesc('min_quantity')
+                ->orderBy('id')
+                ->get();
+
+            foreach ($rows as $row) {
+                $prices[$type . '|' . $row->priceable_id][] = $row;
+            }
+        }
+
+        return $prices;
+    }
+
+    /**
+     * @param  array<string, list<Price>>|null  $preloadedPrices
+     */
+    private function calculateWithList(Priceable $item, int $quantity, array $context, ?PriceList $resolvedList, bool $listResolved, ?array $preloadedPrices = null): PriceResultData
     {
         $effectiveAt = $this->resolveEffectiveAt($context);
         $context['effective_at'] = $effectiveAt;
@@ -138,6 +189,7 @@ final class PriceCalculator implements PriceCalculatorInterface
             $quantity,
             $effectiveAt,
             $context,
+            $item instanceof Model ? $item : null,
         );
         if ($promotionResult !== null) {
             $breakdown[] = ['type' => 'promotion', 'price' => $promotionResult['price'], 'promotion' => $promotionResult['name']];
@@ -155,7 +207,7 @@ final class PriceCalculator implements PriceCalculatorInterface
             return $result;
         }
 
-        $priceListResult = $this->getPriceListPrice($priceableType, $priceableId, $quantity, $currency, $effectiveAt, $resolvedList);
+        $priceListResult = $this->getPriceListPrice($priceableType, $priceableId, $quantity, $currency, $effectiveAt, $resolvedList, $preloadedPrices);
         if ($priceListResult !== null) {
             $breakdown[] = ['type' => 'price_list', 'price' => $priceListResult['price'], 'list' => $priceListResult['name']];
 
@@ -189,10 +241,36 @@ final class PriceCalculator implements PriceCalculatorInterface
         return get_class($item);
     }
 
-    private function getPriceListPrice(string $priceableType, string $priceableId, int $quantity, string $currency, CarbonImmutable $effectiveAt, ?PriceList $priceList): ?array
+    /**
+     * @param  array<string, list<Price>>|null  $preloadedPrices
+     */
+    private function getPriceListPrice(string $priceableType, string $priceableId, int $quantity, string $currency, CarbonImmutable $effectiveAt, ?PriceList $priceList, ?array $preloadedPrices = null): ?array
     {
         if (! $priceList) {
             return null;
+        }
+
+        $preloaded = $preloadedPrices[$priceableType . '|' . $priceableId] ?? null;
+
+        if (is_array($preloaded)) {
+            $amount = null;
+
+            foreach ($preloaded as $price) {
+                if ($price->min_quantity <= $quantity) {
+                    $amount = $price->amount;
+
+                    break;
+                }
+            }
+
+            if ($amount === null) {
+                return null;
+            }
+
+            return [
+                'price' => (int) $amount,
+                'name' => $priceList->name,
+            ];
         }
 
         $price = Price::query()->active($effectiveAt)

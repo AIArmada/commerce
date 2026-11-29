@@ -13,6 +13,7 @@
       "AIArmada\\Inventory\\Features\\Stock\\Actions\\TransferInventory",
       "AIArmada\\Inventory\\Features\\Stock\\Actions\\AdjustInventory",
       "AIArmada\\Inventory\\Features\\Stock\\Actions\\UpdateInventoryLevel",
+      "AIArmada\\Inventory\\Features\\Stock\\Actions\\DeleteInventoryLevel",
       "AIArmada\\Inventory\\Features\\Stock\\Actions\\BootstrapInventory",
       "AIArmada\\Inventory\\Features\\Stock\\Actions\\SetDefaultInventoryQuantity",
       "AIArmada\\Inventory\\Features\\Stock\\Persistence\\ReservationStockStore",

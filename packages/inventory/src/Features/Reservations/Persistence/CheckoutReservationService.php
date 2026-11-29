@@ -269,6 +269,35 @@ final class CheckoutReservationService implements CheckoutReservationServiceInte
         return $outcome;
     }
 
+    public function commitByCartAcrossOwners(string $cartId, string $orderId): bool
+    {
+        $group = $this->findGroupAcrossOwners($cartId);
+
+        if (! $group instanceof InventoryReservation) {
+            return false;
+        }
+
+        $owner = $group->owner_type === null && $group->owner_id === null
+            ? null
+            : OwnerContext::fromTypeAndIdOrFail($group->owner_type, $group->owner_id);
+
+        OwnerContext::withOwner($owner, fn (): ReservationOutcome => $this->commit($cartId, $orderId));
+
+        return true;
+    }
+
+    private function findGroupAcrossOwners(string $reference): ?InventoryReservation
+    {
+        if (mb_trim($reference) === '') {
+            return null;
+        }
+
+        return InventoryReservation::query()
+            ->withoutOwnerScope()
+            ->where('reference', $reference)
+            ->first();
+    }
+
     public function extend(string $reference, int $ttlSeconds): ReservationOutcome
     {
         if ($ttlSeconds <= 0) {
@@ -321,28 +350,55 @@ final class CheckoutReservationService implements CheckoutReservationServiceInte
      */
     public function cleanupExpiredReservations(): int
     {
-        $now = CarbonImmutable::now();
+        $keepExpiredForMinutes = max(0, (int) config('inventory.cleanup.keep_expired_for_minutes', 0));
+        $deleted = 0;
 
-        return DB::transaction(function () use ($now): int {
-            $groups = (new ExpiredReservations)->query($now)->lockForUpdate()->get();
+        do {
+            $batch = DB::transaction(function () use ($keepExpiredForMinutes): array {
+                $now = CarbonImmutable::now();
+                $groups = (new ExpiredReservations)->query($now)->orderBy('id')->limit(100)->lockForUpdate()->get();
 
-            $deleted = 0;
+                $batchDeleted = 0;
 
-            foreach ($groups as $group) {
-                if ($group->status === InventoryReservation::STATE_RESERVED) {
-                    $this->expireIfNeeded($group);
+                foreach ($groups as $group) {
+                    if ($group->status === InventoryReservation::STATE_RESERVED) {
+                        $this->expireIfNeeded($group);
+
+                        if ($keepExpiredForMinutes > 0) {
+                            continue;
+                        }
+
+                        if (! $group->delete()) {
+                            throw new RuntimeException('Inventory reservation deletion was cancelled.');
+                        }
+
+                        $batchDeleted++;
+
+                        continue;
+                    }
+
+                    if ($keepExpiredForMinutes > 0
+                        && $group->updated_at !== null
+                        && $group->updated_at > $now->subMinutes($keepExpiredForMinutes)) {
+                        continue;
+                    }
+
+                    $this->allocationService->releaseAllForReservationGroup($group->id);
+
+                    if (! $group->delete()) {
+                        throw new RuntimeException('Inventory reservation deletion was cancelled.');
+                    }
+
+                    $batchDeleted++;
                 }
 
-                $this->allocationService->releaseAllForReservationGroup($group->id);
-                if (! $group->delete()) {
-                    throw new RuntimeException('Inventory reservation deletion was cancelled.');
-                }
+                return ['deleted' => $batchDeleted, 'processed' => $groups->count()];
+            });
 
-                $deleted++;
-            }
+            $deleted += $batch['deleted'];
+        } while ($batch['processed'] === 100);
 
-            return $deleted;
-        });
+        return $deleted;
     }
 
     private function outcome(InventoryReservation $group): ReservationOutcome

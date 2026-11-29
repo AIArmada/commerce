@@ -16,6 +16,7 @@ use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Schema;
+use Illuminate\Validation\ValidationException;
 use UnitEnum;
 
 /**
@@ -166,7 +167,15 @@ final class ManagePricingSettings extends Page
         /** @var array<string, mixed> $state */
         $state = $this->data ?? [];
 
-        app(UpdatePricingSettings::class)->execute($state);
+        try {
+            app(UpdatePricingSettings::class)->execute($state);
+        } catch (ValidationException $exception) {
+            throw ValidationException::withMessages(
+                collect($exception->errors())
+                    ->mapWithKeys(static fn (array $messages, string $key): array => ['data.' . $key => $messages])
+                    ->all(),
+            );
+        }
 
         Notification::make()
             ->title(__('Saved'))

@@ -48,7 +48,7 @@ final class InventorySerialForm
                                     modifyQueryUsing: fn (Builder $query): Builder => InventoryOwnerScope::applyToLocationQuery($query),
                                 )
                                 ->searchable()
-                                ->preload(),
+                                ->optionsLimit(50),
 
                             Select::make('batch_id')
                                 ->label('Batch')
@@ -60,7 +60,7 @@ final class InventorySerialForm
                                     modifyQueryUsing: fn (Builder $query): Builder => InventoryOwnerScope::forMutation($query),
                                 )
                                 ->searchable()
-                                ->preload(),
+                                ->optionsLimit(50),
 
                             Select::make('status')
                                 ->label('Status')

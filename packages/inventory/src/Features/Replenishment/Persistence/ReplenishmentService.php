@@ -283,35 +283,37 @@ final class ReplenishmentService
      */
     public function getStatistics(): array
     {
-        $suggestionsQuery = InventoryReorderSuggestion::query()
-            ->actionable()
-            ->with('supplierLeadtime');
-
+        $suggestionsQuery = InventoryReorderSuggestion::query()->actionable();
         $this->applyOwnerScopeToSuggestionQuery($suggestionsQuery);
 
-        $suggestions = $suggestionsQuery->get();
+        $counts = (clone $suggestionsQuery)
+            ->toBase()
+            ->selectRaw('COUNT(*) AS total')
+            ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS pending', [ReorderSuggestionStatus::Pending->value])
+            ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS approved', [ReorderSuggestionStatus::Approved->value])
+            ->selectRaw('SUM(CASE WHEN urgency = ? THEN 1 ELSE 0 END) AS critical', [ReorderUrgency::Critical->value])
+            ->first();
 
-        $pending = $suggestions->where('status', ReorderSuggestionStatus::Pending)->count();
-        $approved = $suggestions->where('status', ReorderSuggestionStatus::Approved)->count();
         $orderedQuery = InventoryReorderSuggestion::query()
             ->where('status', ReorderSuggestionStatus::Ordered);
-
         $this->applyOwnerScopeToSuggestionQuery($orderedQuery);
 
-        $ordered = $orderedQuery->count();
-        $critical = $suggestions->where('urgency', ReorderUrgency::Critical)->count();
+        $suggestionTable = (new InventoryReorderSuggestion)->getTable();
+        $leadtimeTable = (new InventorySupplierLeadtime)->getTable();
 
-        $totalValue = $suggestions->sum(function ($s) {
-            $unitCost = $s->supplierLeadtime?->unit_cost_minor ?? 0;
-
-            return $s->suggested_quantity * $unitCost;
-        });
+        $totalValue = (clone $suggestionsQuery)
+            ->leftJoin($leadtimeTable, $leadtimeTable . '.id', '=', $suggestionTable . '.supplier_leadtime_id')
+            ->sum(DB::raw(sprintf(
+                '(%s.suggested_quantity * COALESCE(%s.unit_cost_minor, 0))',
+                $suggestionTable,
+                $leadtimeTable,
+            )));
 
         return [
-            'pending' => $pending,
-            'approved' => $approved,
-            'ordered' => $ordered,
-            'critical' => $critical,
+            'pending' => (int) ($counts->pending ?? 0),
+            'approved' => (int) ($counts->approved ?? 0),
+            'ordered' => $orderedQuery->count(),
+            'critical' => (int) ($counts->critical ?? 0),
             'total_value' => (int) $totalValue,
         ];
     }

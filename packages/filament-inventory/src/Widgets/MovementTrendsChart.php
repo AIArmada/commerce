@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentInventory\Widgets;
 
+use AIArmada\FilamentInventory\Persistence\InventoryStatsCache;
 use AIArmada\Inventory\Features\Stock\Queries\MovementAnalysisReport;
 use Carbon\Carbon;
 use Filament\Widgets\ChartWidget;
@@ -23,8 +24,13 @@ final class MovementTrendsChart extends ChartWidget
 
     protected function getData(): array
     {
-        $report = app(MovementAnalysisReport::class);
-        $trends = $report->getDailyMovementTrends();
+        /** @var array<int, array<string, int>> $trendRows */
+        $trendRows = app(InventoryStatsCache::class)->remember(
+            'daily_movement_trends',
+            fn (): array => app(MovementAnalysisReport::class)->getDailyMovementTrends()->values()->all(),
+        );
+
+        $trends = collect($trendRows);
 
         return [
             'datasets' => [

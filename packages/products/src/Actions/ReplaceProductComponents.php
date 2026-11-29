@@ -15,6 +15,7 @@ use AIArmada\Products\Models\Variant;
 use AIArmada\Products\Services\CompositePackageService;
 use AIArmada\Products\Services\CompositePackageValidator;
 use AIArmada\Products\Support\CompositeBuyableRegistry;
+use AIArmada\Products\Support\CompositePackageOperations;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -97,13 +98,15 @@ final readonly class ReplaceProductComponents
                 ->where('parent_variant_id', $parentVariant?->getKey())
                 ->delete();
 
-            foreach ($prepared as $row) {
-                $created = ProductComponent::query()->create($row);
+            app(CompositePackageOperations::class)->withoutShippingSync(function () use ($prepared): void {
+                foreach ($prepared as $row) {
+                    $created = ProductComponent::query()->create($row);
 
-                if (! $created->exists) {
-                    throw new RuntimeException('Composite component creation was cancelled.');
+                    if (! $created->exists) {
+                        throw new RuntimeException('Composite component creation was cancelled.');
+                    }
                 }
-            }
+            });
 
             $current = $this->service->componentsFor($parent, $parentVariant);
 

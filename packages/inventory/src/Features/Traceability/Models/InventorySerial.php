@@ -16,6 +16,7 @@ use AIArmada\Inventory\Features\Traceability\States\Available;
 use AIArmada\Inventory\Features\Traceability\States\Reserved;
 use AIArmada\Inventory\Features\Traceability\States\SerialStatus;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
+use AIArmada\Inventory\Support\InventoryOwnerWriteGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -388,6 +389,8 @@ final class InventorySerial extends Model implements Auditable
             if (! InventoryOwnerScope::isEnabled()) {
                 return;
             }
+
+            InventoryOwnerWriteGuard::assertSaving($serial, null, 'Inventory serial');
 
             $resolvedOwnerType = null;
             $resolvedOwnerId = null;

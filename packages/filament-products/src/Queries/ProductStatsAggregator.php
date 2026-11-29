@@ -13,11 +13,16 @@ final readonly class ProductStatsAggregator
     /** @return array<string, int|float> */
     public function getStats(): array
     {
-        $owner = OwnerContext::resolve();
-        OwnerContext::assertResolvedOrExplicitGlobal(
-            $owner,
-            'Product statistics require an owner context or explicit global context.',
-        );
+        $owner = (bool) config('products.features.owner.enabled', false)
+            ? OwnerContext::resolve()
+            : null;
+
+        if ((bool) config('products.features.owner.enabled', false)) {
+            OwnerContext::assertResolvedOrExplicitGlobal(
+                $owner,
+                'Product statistics require an owner context or explicit global context.',
+            );
+        }
 
         return ProductStatsCache::remember($owner, fn (): array => (new CatalogStatistics)->execute());
     }

@@ -184,7 +184,7 @@ final class InventoryAllocationService implements CartStockReservations
             }
 
             return $allocations;
-        });
+        }, 3);
     }
 
     /**
@@ -228,7 +228,7 @@ final class InventoryAllocationService implements CartStockReservations
             }
 
             return $quantity;
-        });
+        }, 3);
     }
 
     /**
@@ -270,7 +270,7 @@ final class InventoryAllocationService implements CartStockReservations
             }
 
             return $totalReleased;
-        });
+        }, 3);
     }
 
     /**
@@ -305,7 +305,7 @@ final class InventoryAllocationService implements CartStockReservations
             }
 
             return $totalReleased;
-        });
+        }, 3);
     }
 
     /**
@@ -332,7 +332,7 @@ final class InventoryAllocationService implements CartStockReservations
             }
 
             return $totalReleased;
-        });
+        }, 3);
     }
 
     /**
@@ -374,7 +374,7 @@ final class InventoryAllocationService implements CartStockReservations
             }
 
             return $movements;
-        });
+        }, 3);
     }
 
     /**
@@ -409,7 +409,7 @@ final class InventoryAllocationService implements CartStockReservations
             }
 
             return $movements;
-        });
+        }, 3);
     }
 
     /**
@@ -626,18 +626,26 @@ final class InventoryAllocationService implements CartStockReservations
      */
     public function cleanupExpired(): int
     {
-        return DB::transaction(function (): int {
-            $allocationsQuery = InventoryOwnerScope::forMutation(
-                InventoryAllocation::query()
-                    ->expired()
-                    ->whereNull('reservation_group_id')
-                    ->lockForUpdate()
-            );
+        $count = 0;
 
-            $allocations = $allocationsQuery->get();
+        do {
+            $batch = DB::transaction(function (): int {
+                $allocations = InventoryOwnerScope::forMutation(
+                    InventoryAllocation::query()
+                        ->expired()
+                        ->whereNull('reservation_group_id')
+                        ->orderBy('id')
+                        ->limit(100)
+                        ->lockForUpdate()
+                )->get();
 
-            return $this->cleanupAllocationCollection($allocations);
-        });
+                return $this->cleanupAllocationCollection($allocations);
+            }, 3);
+
+            $count += $batch;
+        } while ($batch === 100);
+
+        return $count;
     }
 
     /**

@@ -26,6 +26,7 @@ final class ApplyPromotionalAdjustment
         int $quantity,
         CarbonImmutable $effectiveAt,
         array $context = [],
+        ?Model $priceable = null,
     ): ?array {
         if (! interface_exists(PromotionServiceInterface::class) || ! app()->bound(PromotionServiceInterface::class)) {
             return null;
@@ -47,6 +48,7 @@ final class ApplyPromotionalAdjustment
             $quantity,
             $effectiveAt,
             $context,
+            $priceable,
         );
 
         /** @var PromotionServiceInterface $promotionService */
@@ -79,8 +81,9 @@ final class ApplyPromotionalAdjustment
         int $quantity,
         CarbonImmutable $effectiveAt,
         array $context,
+        ?Model $priceable = null,
     ): TargetingContext {
-        $priceable = $this->resolvePriceable($promotionableType, $promotionableId);
+        $priceable ??= $this->resolvePriceable($promotionableType, $promotionableId);
 
         $item = new class($promotionableId, $quantity, $priceable)
         {

@@ -15,6 +15,7 @@ use AIArmada\Inventory\Features\Backorders\States\PartiallyFulfilled;
 use AIArmada\Inventory\Features\Backorders\States\Pending;
 use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
+use AIArmada\Inventory\Support\InventoryOwnerWriteGuard;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -99,6 +100,8 @@ final class InventoryBackorder extends Model implements Auditable
                 return;
             }
 
+            InventoryOwnerWriteGuard::assertSaving($backorder, null, 'Inventory backorder');
+
             $owner = InventoryOwnerScope::resolveOwner();
 
             if ($backorder->owner_type === null xor $backorder->owner_id === null) {
@@ -109,12 +112,10 @@ final class InventoryBackorder extends Model implements Auditable
                 if ($backorder->owner_type !== null || $backorder->owner_id !== null) {
                     throw new AuthorizationException('Cannot write owned backorders without an owner context.');
                 }
-
-                return;
             }
 
             if ($backorder->location_id !== null) {
-                $location = app(LocationVisibility::class)->scopedOwner($backorder->location_id);
+                $location = app(LocationVisibility::class)->writableOwner($backorder->location_id);
 
                 if ($location === null) {
                     throw new AuthorizationException('Invalid location for backorder in current owner context.');
@@ -137,6 +138,10 @@ final class InventoryBackorder extends Model implements Auditable
             }
 
             if ($backorder->owner_type !== null || $backorder->owner_id !== null) {
+                return;
+            }
+
+            if ($owner === null) {
                 return;
             }
 

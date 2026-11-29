@@ -325,6 +325,6 @@ class PriceList extends AtomicPriceListPersistence implements Auditable
             throw new AuthorizationException(sprintf('%s must reference an accessible owner-scoped record.', $attribute));
         }
 
-        OwnerScopedPricingReference::assertAccessible($modelClass, $value, $priceList->owner_type, $priceList->owner_id, $attribute);
+        OwnerScopedPricingReference::assertAccessible($modelClass, $value, $priceList->owner_type, $priceList->owner_id, $attribute, true);
     }
 }

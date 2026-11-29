@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Pricing\Queries;
 
+use AIArmada\CommerceSupport\Data\OwnerScopeConfig;
+use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -12,11 +14,33 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 
 final readonly class OwnerScopedPricingReference
 {
-    public static function assertAccessible(?string $type, int | string | null $id, ?string $ownerType, int | string | null $ownerId, string $label): void
-    {
-        $type = $type === null ? null : (Relation::getMorphedModel($type) ?? $type);
+    public static function assertAccessible(
+        ?string $type,
+        int | string | null $id,
+        ?string $ownerType,
+        int | string | null $ownerId,
+        string $label,
+        bool $allowMissingClass = false,
+    ): void {
+        if (! (bool) config('pricing.features.owner.enabled', false)) {
+            return;
+        }
 
-        if ($type === null || ! class_exists($type) || ! is_a($type, Model::class, true)) {
+        if ($type === null || mb_trim($type) === '') {
+            throw new AuthorizationException("{$label} does not reference a valid model type.");
+        }
+
+        $type = Relation::getMorphedModel($type) ?? $type;
+
+        if (! class_exists($type)) {
+            if ($allowMissingClass) {
+                return;
+            }
+
+            throw new AuthorizationException("{$label} references an unresolved model type.");
+        }
+
+        if (! is_a($type, Model::class, true)) {
             return;
         }
 
@@ -24,19 +48,42 @@ final readonly class OwnerScopedPricingReference
             return;
         }
 
-        $query = $type::query()->whereKey($id);
-        $model = $query->getModel();
-        $typeColumn = $model->qualifyColumn('owner_type');
-        $idColumn = $model->qualifyColumn('owner_id');
+        /** @var Model $model */
+        $model = new $type;
 
-        $query->where(function (Builder $scope) use ($ownerType, $ownerId, $typeColumn, $idColumn): void {
-            $scope->where(function (Builder $global) use ($typeColumn, $idColumn): void {
-                $global->whereNull($typeColumn)->whereNull($idColumn);
+        if (! method_exists($type, 'ownerScopeConfig')) {
+            return;
+        }
+
+        $config = call_user_func([$type, 'ownerScopeConfig']);
+
+        if (! $config instanceof OwnerScopeConfig) {
+            return;
+        }
+
+        if ($id === null || (is_string($id) && mb_trim($id) === '')) {
+            throw new AuthorizationException("{$label} does not reference a persisted record.");
+        }
+
+        $query = $type::query()->withoutGlobalScope(OwnerScope::class)->whereKey($id);
+        $ownerTypeColumn = $model->qualifyColumn($config->ownerTypeColumn);
+        $ownerIdColumn = $model->qualifyColumn($config->ownerIdColumn);
+        $includeGlobal = (bool) config('pricing.features.owner.include_global', false);
+
+        $query->where(function (Builder $scope) use ($ownerType, $ownerId, $ownerTypeColumn, $ownerIdColumn, $includeGlobal): void {
+            if ($ownerType === null || $ownerId === null) {
+                $scope->whereNull($ownerTypeColumn)->whereNull($ownerIdColumn);
+
+                return;
+            }
+
+            $scope->where(function (Builder $owned) use ($ownerType, $ownerId, $ownerTypeColumn, $ownerIdColumn): void {
+                $owned->where($ownerTypeColumn, $ownerType)->where($ownerIdColumn, $ownerId);
             });
 
-            if ($ownerType !== null && $ownerId !== null) {
-                $scope->orWhere(function (Builder $owned) use ($ownerType, $ownerId, $typeColumn, $idColumn): void {
-                    $owned->where($typeColumn, $ownerType)->where($idColumn, $ownerId);
+            if ($includeGlobal) {
+                $scope->orWhere(function (Builder $global) use ($ownerTypeColumn, $ownerIdColumn): void {
+                    $global->whereNull($ownerTypeColumn)->whereNull($ownerIdColumn);
                 });
             }
         });

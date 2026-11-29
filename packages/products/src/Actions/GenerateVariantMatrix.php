@@ -100,7 +100,9 @@ final readonly class GenerateVariantMatrix implements VariantGeneratorInterface
                     productId: $locked->getKey(),
                     ownerType: $locked->owner_type,
                     ownerId: $locked->owner_id,
-                    ownerIsGlobal: $locked->owner_type === null && $locked->owner_id === null,
+                    ownerIsGlobal: (bool) config('products.features.owner.enabled', false)
+                        && $locked->owner_type === null
+                        && $locked->owner_id === null,
                 )->afterCommit();
 
                 return [$locked, collect()];
@@ -130,8 +132,25 @@ final readonly class GenerateVariantMatrix implements VariantGeneratorInterface
         // combination (including batches above 50 combinations) rolls back
         // every insert instead of committing earlier combinations.
         DB::transaction(function () use ($product, $prepared, $variants): void {
+            $owner = $product->owner;
+
+            $keyed = Variant::query()
+                ->forOwner($owner, false)
+                ->where('product_id', $product->getKey())
+                ->whereNotNull('combination_key')
+                ->with('optionValues:id')
+                ->get()
+                ->keyBy('combination_key');
+
+            $keyless = Variant::query()
+                ->forOwner($owner, false)
+                ->where('product_id', $product->getKey())
+                ->whereNull('combination_key')
+                ->with('optionValues:id')
+                ->get();
+
             foreach ($prepared as $combination) {
-                $variants->push($this->createOrReuseVariant($product, $combination));
+                $variants->push($this->createOrReuseVariant($product, $combination, $keyed, $keyless));
             }
         });
 
@@ -238,16 +257,14 @@ final readonly class GenerateVariantMatrix implements VariantGeneratorInterface
 
     /**
      * @param  array{values: array<int, OptionValue>, ids: list<string>, key: string, sku: string, default: bool}  $combination
+     * @param  Collection<string, Variant>  $keyed
+     * @param  Collection<int, Variant>  $keyless
      */
-    private function createOrReuseVariant(Product $product, array $combination): Variant
+    private function createOrReuseVariant(Product $product, array $combination, Collection $keyed, Collection $keyless): Variant
     {
         $owner = $product->owner;
 
-        $existing = Variant::query()
-            ->forOwner($owner, false)
-            ->where('product_id', $product->getKey())
-            ->where('combination_key', $combination['key'])
-            ->first();
+        $existing = $keyed->get($combination['key']);
 
         if ($existing instanceof Variant) {
             if ($this->hasMembership($existing, $combination['ids'])) {
@@ -257,20 +274,38 @@ final readonly class GenerateVariantMatrix implements VariantGeneratorInterface
             // Membership changed outside the generator (direct pivot edits):
             // repair the stale key, then give the freed combination its own
             // variant again instead of collapsing the two together.
+            $keyed->forget($combination['key']);
             $this->repairCombinationKey($existing, $owner);
+
+            if ($existing->combination_key === null) {
+                $keyless->push($existing);
+            } else {
+                $keyed->put((string) $existing->combination_key, $existing);
+            }
         }
 
-        $adopted = $this->findByMembership($product, $owner, $combination['ids']);
+        $adopted = $this->findByMembership($keyless, $combination['ids']);
 
         if ($adopted instanceof Variant) {
             if (! $adopted->update(['combination_key' => $combination['key']])) {
                 throw new RuntimeException('Variant identity update was cancelled.');
             }
 
+            $index = $keyless->search(static fn (Variant $candidate): bool => $candidate->is($adopted));
+
+            if ($index !== false) {
+                $keyless->forget($index);
+            }
+
+            $keyed->put($combination['key'], $adopted);
+
             return $adopted;
         }
 
-        return $this->insertVariant($product, $combination);
+        $created = $this->insertVariant($product, $combination);
+        $keyed->put($combination['key'], $created);
+
+        return $created;
     }
 
     /**
@@ -363,10 +398,17 @@ final readonly class GenerateVariantMatrix implements VariantGeneratorInterface
      */
     private function hasMembership(Variant $variant, array $ids): bool
     {
-        $membership = $variant->optionValues()
-            ->pluck('id')
-            ->map(static fn ($id): string => (string) $id)
-            ->all();
+        if ($variant->relationLoaded('optionValues')) {
+            $membership = $variant->optionValues
+                ->pluck('id')
+                ->map(static fn ($id): string => (string) $id)
+                ->all();
+        } else {
+            $membership = $variant->optionValues()
+                ->pluck('id')
+                ->map(static fn ($id): string => (string) $id)
+                ->all();
+        }
 
         sort($membership);
 
@@ -380,10 +422,9 @@ final readonly class GenerateVariantMatrix implements VariantGeneratorInterface
      */
     private function repairCombinationKey(Variant $variant, ?Model $owner): void
     {
-        $actualIds = $variant->optionValues()
-            ->pluck('id')
-            ->map(static fn ($id): string => (string) $id)
-            ->all();
+        $actualIds = $variant->relationLoaded('optionValues')
+            ? $variant->optionValues->pluck('id')->map(static fn ($id): string => (string) $id)->all()
+            : $variant->optionValues()->pluck('id')->map(static fn ($id): string => (string) $id)->all();
 
         sort($actualIds);
 
@@ -406,18 +447,11 @@ final readonly class GenerateVariantMatrix implements VariantGeneratorInterface
      * pivot membership already matches the combination exactly.
      *
      * @param  list<string>  $ids
+     * @param  Collection<int, Variant>  $keyless
      */
-    private function findByMembership(Product $product, ?Model $owner, array $ids): ?Variant
+    private function findByMembership(Collection $keyless, array $ids): ?Variant
     {
-        /** @var Variant|null $variant */
-        $variant = Variant::query()
-            ->forOwner($owner, false)
-            ->where('product_id', $product->getKey())
-            ->whereNull('combination_key')
-            ->get()
-            ->first(fn (Variant $candidate): bool => $this->hasMembership($candidate, $ids));
-
-        return $variant;
+        return $keyless->first(fn (Variant $candidate): bool => $this->hasMembership($candidate, $ids));
     }
 
     /**

@@ -51,7 +51,7 @@ final class InventoryDemandResolver
      *     sources: array<string, array{name: string, quantity: int}>
      * }>
      */
-    public static function forOrder(iterable $items): array
+    public static function forOrder(iterable $items, bool $shippingOnly = false): array
     {
         $demand = [];
         $resolved = [];
@@ -60,12 +60,12 @@ final class InventoryDemandResolver
             $components = CompositeComponents::fromOrderItem($item);
 
             if ($components === null) {
-                self::addOrdinaryOrderItem($demand, $item);
+                self::addOrdinaryOrderItem($demand, $item, $shippingOnly);
 
                 continue;
             }
 
-            self::addComponents($demand, $components, $item->quantity, (string) $item->getKey(), $item->name, $resolved);
+            self::addComponents($demand, $components, $item->quantity, (string) $item->getKey(), $item->name, $resolved, $shippingOnly);
         }
 
         return self::sorted($demand);
@@ -105,7 +105,7 @@ final class InventoryDemandResolver
      *     sources: array<string, array{name: string, quantity: int}>
      * }>  $demand
      */
-    private static function addOrdinaryOrderItem(array &$demand, OrderItem $item): void
+    private static function addOrdinaryOrderItem(array &$demand, OrderItem $item, bool $shippingOnly = false): void
     {
         $model = $item->purchasable;
 
@@ -114,6 +114,10 @@ final class InventoryDemandResolver
         }
 
         if (! CompositeComponents::tracksInventory($model)) {
+            return;
+        }
+
+        if ($shippingOnly && ! CompositeComponents::requiresShipping($model)) {
             return;
         }
 
@@ -142,13 +146,14 @@ final class InventoryDemandResolver
         string $sourceId,
         string $sourceName,
         array &$resolved,
+        bool $shippingOnly = false,
     ): void {
         if ($packageQuantity <= 0) {
             return;
         }
 
         foreach ($components as $component) {
-            if (! $component['tracks_inventory']) {
+            if (! $component['tracks_inventory'] || ($shippingOnly && ! $component['requires_shipping'])) {
                 continue;
             }
 

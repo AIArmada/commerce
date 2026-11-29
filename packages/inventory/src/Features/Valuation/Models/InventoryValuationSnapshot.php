@@ -10,7 +10,11 @@ use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Inventory\Database\Factories\InventoryValuationSnapshotFactory;
 use AIArmada\Inventory\Enums\CostingMethod;
+use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
+use AIArmada\Inventory\Support\InventoryOwnerScope;
+use AIArmada\Inventory\Support\InventoryOwnerWriteGuard;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -162,6 +166,48 @@ final class InventoryValuationSnapshot extends Model implements Auditable
     protected static function newFactory(): InventoryValuationSnapshotFactory
     {
         return InventoryValuationSnapshotFactory::new();
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (InventoryValuationSnapshot $snapshot): void {
+            if (! InventoryOwnerScope::isEnabled()) {
+                return;
+            }
+
+            $location = $snapshot->location_id === null
+                ? null
+                : app(LocationVisibility::class)->writableOwner($snapshot->location_id);
+
+            if ($snapshot->location_id !== null && $location === null) {
+                throw new AuthorizationException('Invalid location for valuation snapshot in current owner context.');
+            }
+
+            InventoryOwnerWriteGuard::assertSaving($snapshot, $location, 'Inventory valuation snapshot');
+
+            if ($location !== null && $location['owner_type'] !== null && $location['owner_id'] !== null) {
+                $snapshot->owner_type = $location['owner_type'];
+                $snapshot->owner_id = $location['owner_id'];
+
+                return;
+            }
+
+            if ($snapshot->owner_type !== null || $snapshot->owner_id !== null) {
+                return;
+            }
+
+            if (! (bool) config('inventory.owner.auto_assign_on_create', true)) {
+                return;
+            }
+
+            $owner = InventoryOwnerScope::resolveOwner();
+
+            if ($owner === null) {
+                return;
+            }
+
+            $snapshot->assignOwner($owner);
+        });
     }
 
     protected function casts(): array

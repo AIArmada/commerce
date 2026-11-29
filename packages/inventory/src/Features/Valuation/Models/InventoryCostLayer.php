@@ -14,6 +14,7 @@ use AIArmada\Inventory\Enums\CostingMethod;
 use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
 use AIArmada\Inventory\Features\Traceability\Api\BatchIdentity;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
+use AIArmada\Inventory\Support\InventoryOwnerWriteGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -85,6 +86,8 @@ final class InventoryCostLayer extends Model implements Auditable
             if (! InventoryOwnerScope::isEnabled()) {
                 return;
             }
+
+            InventoryOwnerWriteGuard::assertSaving($layer, null, 'Inventory cost layer');
 
             $owner = InventoryOwnerScope::resolveOwner();
             OwnerContext::assertResolvedOrExplicitGlobal($owner);

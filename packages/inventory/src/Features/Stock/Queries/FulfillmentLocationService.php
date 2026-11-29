@@ -230,7 +230,7 @@ final readonly class FulfillmentLocationService
     {
         $order->loadMissing('items.purchasable');
 
-        return collect(InventoryDemandResolver::forOrder($order->items))
+        return collect(InventoryDemandResolver::forOrder($order->items, true))
             ->map(static fn (array $entry, string $key): array => [
                 'model' => $entry['model'],
                 'quantity' => $entry['quantity'],

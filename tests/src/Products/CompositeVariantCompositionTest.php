@@ -298,3 +298,25 @@ it('allows a disabled tier to contain draft components but prevents premature ac
         ->toThrow(InvalidCompositePackageException::class, 'must be active')
         ->and($draft->refresh()->is_enabled)->toBeFalse();
 });
+
+it('deletes an active composite product together with its enabled variants and components', function (): void {
+    $service = variantCompositeLeaf('Deletable Composite Service', 100);
+    $parent = variantCompositeParent('Deletable Composite Parent');
+    $bronze = variantCompositeOption($parent, 'Deletable Bronze');
+    $gold = variantCompositeOption($parent, 'Deletable Gold');
+
+    app(ReplaceProductComponents::class)->handle($parent, [
+        ['component_product_id' => $service->id, 'quantity' => 1],
+    ], $bronze);
+
+    app(ReplaceProductComponents::class)->handle($parent, [
+        ['component_product_id' => $service->id, 'quantity' => 2],
+    ], $gold);
+
+    $parent = app(PublishCompositeProduct::class)->handle($parent);
+
+    expect($parent->delete())->toBeTrue()
+        ->and(Product::query()->withoutOwnerScope()->whereKey($parent->getKey())->exists())->toBeFalse()
+        ->and(Variant::query()->withoutOwnerScope()->where('product_id', $parent->getKey())->exists())->toBeFalse()
+        ->and(Product::query()->withoutOwnerScope()->whereKey($service->getKey())->exists())->toBeTrue();
+});

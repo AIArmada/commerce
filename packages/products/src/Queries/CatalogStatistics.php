@@ -16,10 +16,12 @@ final readonly class CatalogStatistics
     /** @return array<string, int|float> */
     public function execute(): array
     {
-        OwnerContext::assertResolvedOrExplicitGlobal(
-            OwnerContext::resolve(),
-            'Product statistics require an owner context or explicit global context.',
-        );
+        if ((bool) config('products.features.owner.enabled', false)) {
+            OwnerContext::assertResolvedOrExplicitGlobal(
+                OwnerContext::resolve(),
+                'Product statistics require an owner context or explicit global context.',
+            );
+        }
 
         $now = CarbonImmutable::now();
         $lastWeekStart = $now->subWeek();

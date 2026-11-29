@@ -43,7 +43,7 @@ final class TierResolver implements TierResolverInterface
                 $q->whereNull('price_list_id');
             });
 
-        $tier = $query->orderByDesc('min_quantity')->orderBy('id')->first();
+        $tier = $query->orderByDesc('min_quantity')->orderBy('amount')->orderBy('id')->first();
 
         if (! $tier) {
             return null;

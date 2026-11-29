@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentInventory\Resources\InventoryLevelResource\Tables;
 
+use AIArmada\FilamentInventory\Actions\DeleteInventoryLevelBulkAction;
 use AIArmada\Inventory\Data\AllocationStrategy;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Support\Icons\Heroicon;
@@ -128,7 +128,7 @@ final class InventoryLevelsTable
             ])
             ->bulkActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make()
+                    DeleteInventoryLevelBulkAction::make()
                         ->label('Delete selected')
                         ->icon(Heroicon::OutlinedTrash)
                         ->requiresConfirmation(),

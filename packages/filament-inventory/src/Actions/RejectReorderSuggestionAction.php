@@ -19,6 +19,7 @@ final class RejectReorderSuggestionAction
             ->icon('heroicon-o-x-mark')
             ->color('danger')
             ->requiresConfirmation()
+            ->authorize('update')
             ->action(function (InventoryReorderSuggestion $record): void {
                 if (! InventoryOwnerScope::forMutation(InventoryReorderSuggestion::query())->whereKey($record->getKey())->exists()) {
                     Notification::make()

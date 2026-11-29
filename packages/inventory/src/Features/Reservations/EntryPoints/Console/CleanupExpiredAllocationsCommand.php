@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\Inventory\Features\Reservations\EntryPoints\Console;
 
+use AIArmada\CommerceSupport\Support\OwnerBatchRunner;
 use AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation;
 use AIArmada\Inventory\Features\Reservations\Persistence\CheckoutReservationService;
 use AIArmada\Inventory\Features\Reservations\Persistence\InventoryAllocationService;
 use AIArmada\Inventory\Features\Reservations\Queries\ExpiredReservations;
-use AIArmada\Inventory\Features\Stock\Api\LocationOwnerBatch;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
@@ -32,7 +32,10 @@ final class CleanupExpiredAllocationsCommand extends Command
 
         $this->info('Cleaning up expired inventory allocations...');
 
-        $runner = app(LocationOwnerBatch::class);
+        $runner = new OwnerBatchRunner(
+            InventoryAllocation::class,
+            ['enabled' => 'inventory.owner.enabled'],
+        );
 
         $runner->forEach(function () use ($allocationService, $reservationService, $isDryRun): void {
             $this->processScoped($allocationService, $reservationService, $isDryRun);
@@ -47,9 +50,7 @@ final class CleanupExpiredAllocationsCommand extends Command
         bool $isDryRun,
     ): void {
         if ($isDryRun) {
-            $allocationsQuery = InventoryOwnerScope::applyToLocationQuery(
-                InventoryAllocation::query()->expired()->whereNull('reservation_group_id')
-            );
+            $allocationsQuery = InventoryAllocation::query()->expired()->whereNull('reservation_group_id');
 
             $count = $allocationsQuery->count();
 

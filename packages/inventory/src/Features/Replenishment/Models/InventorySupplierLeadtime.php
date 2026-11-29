@@ -10,6 +10,7 @@ use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Inventory\Database\Factories\InventorySupplierLeadtimeFactory;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
+use AIArmada\Inventory\Support\InventoryOwnerWriteGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -98,6 +99,8 @@ final class InventorySupplierLeadtime extends Model implements Auditable
                 return;
             }
 
+            InventoryOwnerWriteGuard::assertSaving($leadtime, null, 'Inventory supplier leadtime');
+
             $owner = InventoryOwnerScope::resolveOwner();
 
             if ($leadtime->owner_type === null xor $leadtime->owner_id === null) {
@@ -108,18 +111,23 @@ final class InventorySupplierLeadtime extends Model implements Auditable
                 if ($leadtime->owner_type !== null || $leadtime->owner_id !== null) {
                     throw new AuthorizationException('Cannot write owned supplier leadtimes without an owner context.');
                 }
-
-                return;
             }
 
-            $inventoryable = $leadtime->inventoryable;
-            if ($inventoryable instanceof Model) {
+            if ($leadtime->inventoryable_type !== null || $leadtime->inventoryable_id !== null) {
+                $inventoryable = $leadtime->inventoryable;
+
+                if (! $inventoryable instanceof Model) {
+                    throw new AuthorizationException('Invalid inventoryable for supplier leadtime in current owner context.');
+                }
+
                 /** @var string|null $inventoryableOwnerType */
                 $inventoryableOwnerType = $inventoryable->getAttribute('owner_type');
                 /** @var int|string|null $inventoryableOwnerId */
                 $inventoryableOwnerId = $inventoryable->getAttribute('owner_id');
 
                 if ($inventoryableOwnerType !== null && $inventoryableOwnerId !== null) {
+                    InventoryOwnerWriteGuard::assertReferencedOwner($inventoryable, 'Inventory leadtime inventoryable');
+
                     $leadtime->owner_type = $inventoryableOwnerType;
                     $leadtime->owner_id = $inventoryableOwnerId;
 
@@ -132,6 +140,10 @@ final class InventorySupplierLeadtime extends Model implements Auditable
             }
 
             if ($leadtime->owner_type !== null || $leadtime->owner_id !== null) {
+                return;
+            }
+
+            if ($owner === null) {
                 return;
             }
 

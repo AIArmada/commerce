@@ -6,6 +6,7 @@ namespace AIArmada\FilamentInventory\Widgets;
 
 use AIArmada\Inventory\Features\Stock\Queries\StockLevelReport;
 use Filament\Widgets\ChartWidget;
+use Illuminate\Support\Collection;
 
 final class AbcAnalysisChart extends ChartWidget
 {
@@ -17,6 +18,9 @@ final class AbcAnalysisChart extends ChartWidget
 
     protected ?string $maxHeight = '300px';
 
+    /** @var Collection<int, array<string, mixed>>|null */
+    private ?Collection $analysis = null;
+
     public static function canView(): bool
     {
         return config('filament-inventory.features.abc_analysis_chart', true);
@@ -24,8 +28,7 @@ final class AbcAnalysisChart extends ChartWidget
 
     public function getDescription(): string
     {
-        $report = app(StockLevelReport::class);
-        $analysis = $report->getAbcAnalysis();
+        $analysis = $this->analysis();
 
         if ($analysis->isEmpty()) {
             return 'No valued inventory in the reporting currency.';
@@ -40,8 +43,7 @@ final class AbcAnalysisChart extends ChartWidget
 
     protected function getData(): array
     {
-        $report = app(StockLevelReport::class);
-        $analysis = $report->getAbcAnalysis();
+        $analysis = $this->analysis();
 
         $classACounts = $analysis->where('classification', 'A')->count();
         $classBCounts = $analysis->where('classification', 'B')->count();
@@ -66,6 +68,12 @@ final class AbcAnalysisChart extends ChartWidget
     protected function getType(): string
     {
         return 'doughnut';
+    }
+
+    /** @return Collection<int, array<string, mixed>> */
+    private function analysis(): Collection
+    {
+        return $this->analysis ??= app(StockLevelReport::class)->getAbcAnalysis();
     }
 
     protected function getOptions(): array

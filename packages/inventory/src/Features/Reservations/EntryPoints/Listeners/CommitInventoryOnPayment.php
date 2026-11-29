@@ -7,12 +7,14 @@ namespace AIArmada\Inventory\Features\Reservations\EntryPoints\Listeners;
 use AIArmada\Cashier\Events\PaymentSucceeded as CashierPaymentSucceeded;
 use AIArmada\CashierChip\Events\PaymentSucceeded as CashierChipPaymentSucceeded;
 use AIArmada\Inventory\Contracts\ProvidesInventoryCommitContext;
+use AIArmada\Inventory\Features\Reservations\Persistence\CheckoutReservationService;
 use AIArmada\Inventory\Features\Reservations\Persistence\InventoryAllocationService;
 
 final readonly class CommitInventoryOnPayment
 {
     public function __construct(
-        private InventoryAllocationService $allocationService
+        private InventoryAllocationService $allocationService,
+        private ?CheckoutReservationService $reservationService = null,
     ) {}
 
     /**
@@ -24,6 +26,11 @@ final readonly class CommitInventoryOnPayment
         $orderId = $this->getOrderReference($event);
 
         if ($cartId !== null) {
+            if ($orderId !== null
+                && ($this->reservationService ?? app(CheckoutReservationService::class))->commitByCartAcrossOwners($cartId, $orderId)) {
+                return;
+            }
+
             $this->allocationService->commit($cartId, $orderId);
         }
     }

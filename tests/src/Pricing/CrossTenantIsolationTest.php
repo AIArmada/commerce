@@ -180,8 +180,8 @@ it('auto-assigns the resolved owner to new pricing records when enabled', functi
 
     $price = Price::query()->create([
         'price_list_id' => $priceList->id,
-        'priceable_type' => 'TestProduct',
-        'priceable_id' => 'auto-price-item',
+        'priceable_type' => $owner->getMorphClass(),
+        'priceable_id' => $owner->getKey(),
         'amount' => 2_500,
         'currency' => 'MYR',
     ]);
@@ -352,4 +352,33 @@ it('rejects global prices and tiers referencing tenant-owned records', function 
 
         expect($price->exists)->toBeTrue();
     });
+});
+
+it('rejects unresolved pricing morph types instead of skipping owner validation', function (): void {
+    config([
+        'pricing.features.owner.enabled' => true,
+        'pricing.features.owner.include_global' => false,
+    ]);
+
+    $owner = User::query()->create([
+        'name' => 'Unresolved Morph Owner',
+        'email' => 'pricing-unresolved-morph@example.com',
+        'password' => 'secret',
+    ]);
+
+    bindPricingOwner($owner);
+
+    $list = PriceList::query()->create([
+        'name' => 'Unresolved Morph List',
+        'slug' => 'unresolved-morph-list',
+        'currency' => 'MYR',
+    ]);
+
+    expect(fn () => Price::query()->create([
+        'price_list_id' => $list->id,
+        'priceable_type' => 'unregistered-pricing-morph-alias',
+        'priceable_id' => 'missing-record',
+        'amount' => 100,
+        'currency' => 'MYR',
+    ]))->toThrow(AuthorizationException::class);
 });

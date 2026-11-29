@@ -121,7 +121,7 @@ final class ShipStockAction
                         quantity: (int) $data['quantity'],
                         reason: $reason,
                         note: $data['notes'] ?? null,
-                        userId: Auth::id(),
+                        userId: Auth::id() === null ? null : (string) Auth::id(),
                         occurredAt: isset($data['shipped_at']) ? CarbonImmutable::parse($data['shipped_at']) : null,
                     );
 

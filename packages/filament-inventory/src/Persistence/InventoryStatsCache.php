@@ -31,8 +31,11 @@ final readonly class InventoryStatsCache
      */
     public function remember(string $key, Closure $callback): mixed
     {
+        $owner = null;
+
         if (InventoryOwnerScope::isEnabled()) {
-            OwnerContext::assertResolvedOrExplicitGlobal(InventoryOwnerScope::resolveOwner());
+            $owner = InventoryOwnerScope::resolveOwner();
+            OwnerContext::assertResolvedOrExplicitGlobal($owner);
         }
 
         $ttl = config('filament-inventory.cache.stats_ttl', self::CACHE_TTL_SECONDS);
@@ -41,11 +44,15 @@ final readonly class InventoryStatsCache
             return $callback();
         }
 
+        $suffix = InventoryOwnerScope::cacheKeySuffix();
+
         /** @var T $cached */
-        $cached = Cache::flexible(
-            self::CACHE_PREFIX . $key . '|' . InventoryOwnerScope::cacheKeySuffix(),
-            [$ttl, $ttl],
-            $callback,
+        $cached = Cache::remember(
+            self::CACHE_PREFIX . $key . '|' . $suffix,
+            $ttl,
+            static fn (): mixed => InventoryOwnerScope::isEnabled()
+                ? OwnerContext::withOwner($owner, $callback)
+                : $callback(),
         );
 
         return $cached;

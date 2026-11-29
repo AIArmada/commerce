@@ -149,9 +149,15 @@ final readonly class BatchService
     public function quarantine(InventoryBatch $batch, string $reason): InventoryBatch
     {
         return DB::transaction(function () use ($batch, $reason): InventoryBatch {
+            $this->releaseBatchAllocations($batch);
+
             $batch = $this->lockBatch($batch);
             if ($batch->status !== BatchStatus::Active->value || $batch->is_expired) {
                 throw new InvalidArgumentException('Only active, unexpired batches can be quarantined');
+            }
+
+            if ($batch->quantity_reserved > 0) {
+                throw new InvalidArgumentException('Cannot quarantine a batch with active reservations');
             }
 
             $batch->update([
@@ -159,8 +165,6 @@ final readonly class BatchService
                 'quarantine_reason' => $reason,
                 'quarantined_at' => CarbonImmutable::now(),
             ]);
-
-            $this->releaseBatchAllocations($batch);
 
             return $batch->refresh();
         }, 3);
@@ -202,16 +206,22 @@ final readonly class BatchService
         }
 
         return DB::transaction(function () use ($batches, $reason): Collection {
+            foreach ($batches->modelKeys() as $batchId) {
+                $this->reservations->releaseForBatch((string) $batchId);
+            }
+
             $batches = $this->lockBatches($batches);
 
             foreach ($batches as $batch) {
+                if ($batch->quantity_reserved > 0) {
+                    throw new InvalidArgumentException('Cannot recall a batch with active reservations');
+                }
+
                 $batch->update([
                     'status' => BatchStatus::Recalled->value,
                     'recall_reason' => $reason,
                     'recalled_at' => CarbonImmutable::now(),
                 ]);
-
-                $this->releaseBatchAllocations($batch);
             }
 
             // Get representative inventoryable for event
@@ -396,17 +406,29 @@ final readonly class BatchService
     public function processExpiredBatches(): int
     {
         return DB::transaction(function (): int {
-            $expiredBatches = $this->ownedQuery()
+            $batchIds = $this->ownedQuery()
                 ->where('status', BatchStatus::Active->value)
                 ->expired()
+                ->orderBy('id')
+                ->pluck('id');
+
+            foreach ($batchIds as $batchId) {
+                $this->reservations->releaseForBatch((string) $batchId);
+            }
+
+            $expiredBatches = $this->ownedQuery()
+                ->whereKey($batchIds)
                 ->orderBy('id')
                 ->lockForUpdate()
                 ->with('inventoryable')
                 ->get();
 
             foreach ($expiredBatches as $batch) {
+                if ($batch->quantity_reserved > 0) {
+                    throw new InvalidArgumentException('Cannot expire a batch with active reservations');
+                }
+
                 $batch->update(['status' => BatchStatus::Expired->value]);
-                $this->releaseBatchAllocations($batch);
 
                 if ($batch->inventoryable !== null) {
                     Event::dispatch(new BatchExpired($batch, $batch->inventoryable));

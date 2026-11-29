@@ -175,6 +175,13 @@ final class ReleaseOrderInventory
             return;
         }
 
+        $reservations = app(CheckoutReservationService::class);
+        $reservation = $reservations->find($cartId);
+
+        if ($reservation->state === InventoryReservation::STATE_RESERVED) {
+            $reservations->release($cartId);
+        }
+
         $released = $this->allocationService->releaseAllForCart($cartId);
 
         if ($released > 0) {

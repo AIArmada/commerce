@@ -119,7 +119,7 @@ final class CycleCountAction
                     newQuantity: $countedQuantity,
                     reason: 'cycle_count',
                     note: $counter !== null && $counter !== '' ? "Counted by {$counter}" : null,
-                    userId: Auth::id(),
+                    userId: Auth::id() === null ? null : (string) Auth::id(),
                 );
 
                 $systemQuantity = (int) $movement->quantity_before;

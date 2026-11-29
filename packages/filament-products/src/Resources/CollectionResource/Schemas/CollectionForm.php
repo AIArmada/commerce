@@ -207,8 +207,8 @@ class CollectionForm
                                     )
                                     ->multiple()
                                     ->saveRelationshipsUsing(fn (Collection $record, ?array $state) => app(SyncCatalogRelationships::class)->syncCollectionProducts($record, $state ?? []))
-                                    ->preload()
                                     ->searchable()
+                                    ->optionsLimit(50)
                                     ->helperText('For manual collections only'),
                             ])
                             ->visible(fn (Get $get) => $get('type') !== 'automatic'),

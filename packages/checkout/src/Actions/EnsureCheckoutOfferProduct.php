@@ -6,6 +6,7 @@ namespace AIArmada\Checkout\Actions;
 
 use AIArmada\Checkout\Data\CheckoutOfferProductData;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
 use AIArmada\Inventory\Features\Stock\Services\InventoryService;
 use AIArmada\Pricing\Actions\EnsureListPrice;
 use AIArmada\Pricing\Actions\EnsurePriceListBySlug;
@@ -13,6 +14,7 @@ use AIArmada\Products\Actions\EnsureProductBySlug;
 use AIArmada\Products\Models\Product;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 final readonly class EnsureCheckoutOfferProduct
 {
@@ -70,7 +72,11 @@ final readonly class EnsureCheckoutOfferProduct
                 $offer->currency,
             );
 
-            if (($offer->minimumOnHand ?? 0) > 0 && config('checkout.integrations.inventory.enabled', false) && class_exists(InventoryService::class)) {
+            if (($offer->minimumOnHand ?? 0) > 0
+                && config('checkout.integrations.inventory.enabled', false)
+                && class_exists(InventoryService::class)
+                && class_exists(InventoryLevel::class)
+                && Schema::hasTable((new InventoryLevel)->getTable())) {
                 app(InventoryService::class)->bootstrapAtDefault($product, $offer->minimumOnHand, $offer->inventoryReason, $offer->inventoryNote);
             }
 

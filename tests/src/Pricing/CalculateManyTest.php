@@ -157,3 +157,47 @@ it('does not resolve price lists for empty batches', function (): void {
 
     expect($queries)->toBe([]);
 });
+
+it('prefetches price rows for every line in a bounded number of queries', function (): void {
+    $list = PriceList::create([
+        'name' => 'Bounded Batch List',
+        'slug' => 'bounded-batch-list-' . uniqid(),
+        'currency' => 'MYR',
+        'is_default' => true,
+        'is_active' => true,
+    ]);
+
+    $lines = [];
+
+    for ($index = 0; $index < 20; $index++) {
+        $itemId = 'bounded-' . $index . '-' . uniqid();
+
+        Price::create([
+            'price_list_id' => $list->id,
+            'priceable_type' => BatchPricingItem::class,
+            'priceable_id' => $itemId,
+            'amount' => 500 + $index,
+            'currency' => 'MYR',
+        ]);
+
+        $lines[] = ['item' => new BatchPricingItem($itemId, 9000)];
+    }
+
+    DB::enableQueryLog();
+    $results = $this->calculator->calculateMany($lines);
+    $queries = DB::getQueryLog();
+    DB::disableQueryLog();
+
+    $priceRowQueries = array_filter(
+        $queries,
+        fn (array $query): bool => str_contains($query['query'], 'from "prices"')
+            && ! str_contains($query['query'], 'count('),
+    );
+
+    expect($results)->toHaveCount(20)
+        ->and($priceRowQueries)->toHaveCount(1);
+
+    foreach ($results as $index => $result) {
+        expect($result->finalPrice)->toBe(500 + $index);
+    }
+});

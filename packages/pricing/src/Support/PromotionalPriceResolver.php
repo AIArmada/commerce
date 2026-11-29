@@ -6,6 +6,7 @@ namespace AIArmada\Pricing\Support;
 
 use AIArmada\Pricing\Actions\ApplyPromotionalAdjustment;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Model;
 
 final class PromotionalPriceResolver
 {
@@ -29,6 +30,7 @@ final class PromotionalPriceResolver
         int $quantity,
         CarbonImmutable $effectiveAt,
         array $context = [],
+        ?Model $priceable = null,
     ): ?array {
         if (! $this->isEnabled()) {
             return null;
@@ -41,6 +43,7 @@ final class PromotionalPriceResolver
             $quantity,
             $effectiveAt,
             $context,
+            $priceable,
         );
     }
 }

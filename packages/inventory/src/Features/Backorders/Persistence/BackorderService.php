@@ -277,19 +277,34 @@ final class BackorderService
         $openBackordersQuery = InventoryBackorder::query()->whereIn('status', InventoryBackorder::openStatuses());
         $this->applyOwnerScopeToBackorderQuery($openBackordersQuery);
 
-        $openBackorders = $openBackordersQuery->get();
+        $aggregate = (clone $openBackordersQuery)
+            ->toBase()
+            ->selectRaw('COUNT(*) AS total_open')
+            ->selectRaw('COALESCE(SUM(quantity_requested - quantity_fulfilled - quantity_cancelled), 0) AS total_quantity')
+            ->selectRaw('SUM(CASE WHEN promised_at IS NOT NULL AND promised_at < ? THEN 1 ELSE 0 END) AS overdue', [CarbonImmutable::now()])
+            ->first();
 
         $byPriority = [];
+
         foreach (BackorderPriority::cases() as $priority) {
-            $byPriority[$priority->value] = $openBackorders
-                ->where('priority', $priority)
-                ->count();
+            $byPriority[$priority->value] = 0;
+        }
+
+        $priorityRows = (clone $openBackordersQuery)
+            ->toBase()
+            ->select('priority')
+            ->selectRaw('COUNT(*) AS aggregate')
+            ->groupBy('priority')
+            ->pluck('aggregate', 'priority');
+
+        foreach ($priorityRows as $priority => $count) {
+            $byPriority[(string) $priority] = (int) $count;
         }
 
         return [
-            'total_open' => $openBackorders->count(),
-            'total_quantity' => $openBackorders->sum(fn ($b) => $b->quantityRemaining()),
-            'overdue' => $openBackorders->filter(fn ($b) => $b->isOverdue())->count(),
+            'total_open' => (int) ($aggregate->total_open ?? 0),
+            'total_quantity' => (int) ($aggregate->total_quantity ?? 0),
+            'overdue' => (int) ($aggregate->overdue ?? 0),
             'by_priority' => $byPriority,
         ];
     }

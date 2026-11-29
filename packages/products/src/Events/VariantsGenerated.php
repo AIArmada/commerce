@@ -6,11 +6,12 @@ namespace AIArmada\Products\Events;
 
 use AIArmada\Products\Models\Product;
 use AIArmada\Products\Models\Variant;
+use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Collection;
 
-final class VariantsGenerated
+final class VariantsGenerated implements ShouldDispatchAfterCommit
 {
     use Dispatchable;
     use SerializesModels;

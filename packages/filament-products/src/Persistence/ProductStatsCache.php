@@ -16,11 +16,11 @@ final class ProductStatsCache
     /** @param Closure(): array<string, int|float> $load @return array<string, int|float> */
     public static function remember(?Model $owner, Closure $load): array
     {
-        if ($owner !== null && config('products.features.owner.include_global', false)) {
-            return $load();
-        }
+        $key = (bool) config('products.features.owner.include_global', false)
+            ? self::KEY . '.include-global'
+            : self::KEY;
 
-        return OwnerCache::remember($owner, self::KEY, 60, $load);
+        return OwnerCache::remember($owner, $key, 60, $load);
     }
 
     public static function forgetFor(Model $model): void
@@ -30,5 +30,6 @@ final class ProductStatsCache
             : OwnerContext::resolve();
 
         OwnerCache::forget($owner, self::KEY);
+        OwnerCache::forget($owner, self::KEY . '.include-global');
     }
 }

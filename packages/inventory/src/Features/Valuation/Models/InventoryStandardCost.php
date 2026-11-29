@@ -10,6 +10,7 @@ use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Inventory\Database\Factories\InventoryStandardCostFactory;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
+use AIArmada\Inventory\Support\InventoryOwnerWriteGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -65,6 +66,8 @@ final class InventoryStandardCost extends Model implements Auditable
             if (! InventoryOwnerScope::isEnabled()) {
                 return;
             }
+
+            InventoryOwnerWriteGuard::assertSaving($cost, null, 'Inventory standard cost');
 
             $owner = InventoryOwnerScope::resolveOwner();
 

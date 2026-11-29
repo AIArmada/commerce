@@ -32,6 +32,7 @@ final readonly class EnsureListPrice
                 'amount' => $amount,
                 'compare_amount' => $compareAmount,
                 'currency' => $currency,
+                'deactivated_at' => null,
             ];
 
             $query = Price::query()->forOwner()->where($identity);

@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentPricing\Policies;
 
+use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentPricing\Policies\Concerns\HandlesPricingOwnerScoping;
 use AIArmada\Pricing\Models\Price;
 use Illuminate\Auth\Access\HandlesAuthorization;
+use Illuminate\Contracts\Auth\Access\Authorizable;
 
 final class PricePolicy
 {
@@ -23,7 +25,7 @@ final class PricePolicy
      */
     public function viewAny(mixed $user): bool
     {
-        return true;
+        return $this->allowed($user, 'price.viewAny');
     }
 
     /**
@@ -31,7 +33,8 @@ final class PricePolicy
      */
     public function view(mixed $user, Price $price): bool
     {
-        return $this->canAccessPrice($price);
+        return $this->allowed($user, 'price.view')
+            && $this->canAccessPrice($price);
     }
 
     /**
@@ -39,7 +42,7 @@ final class PricePolicy
      */
     public function create(mixed $user): bool
     {
-        return true;
+        return $this->allowed($user, 'price.create');
     }
 
     /**
@@ -47,7 +50,8 @@ final class PricePolicy
      */
     public function update(mixed $user, Price $price): bool
     {
-        return $this->canMutate($price);
+        return $this->allowed($user, 'price.update')
+            && $this->canMutate($price);
     }
 
     /**
@@ -55,7 +59,7 @@ final class PricePolicy
      */
     public function updateAny(mixed $user): bool
     {
-        return $this->viewAny($user);
+        return $this->allowed($user, 'price.update');
     }
 
     /**
@@ -63,7 +67,8 @@ final class PricePolicy
      */
     public function delete(mixed $user, Price $price): bool
     {
-        return $this->canMutate($price);
+        return $this->allowed($user, 'price.delete')
+            && $this->canMutate($price);
     }
 
     /**
@@ -71,6 +76,13 @@ final class PricePolicy
      */
     public function duplicate(mixed $user, Price $price): bool
     {
-        return $this->canMutate($price);
+        return $this->allowed($user, 'price.update')
+            && $this->canMutate($price);
+    }
+
+    private function allowed(mixed $user, string $ability): bool
+    {
+        return FilamentPermission::hasAbility($ability)
+            || ($user instanceof Authorizable && $user->can($ability));
     }
 }

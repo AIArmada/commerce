@@ -20,6 +20,7 @@ final class ApproveReorderSuggestionAction
             ->icon('heroicon-o-check')
             ->color('success')
             ->requiresConfirmation()
+            ->authorize('update')
             ->action(function (InventoryReorderSuggestion $record): void {
                 if (! InventoryOwnerScope::forMutation(InventoryReorderSuggestion::query())->whereKey($record->getKey())->exists()) {
                     Notification::make()
@@ -31,7 +32,7 @@ final class ApproveReorderSuggestionAction
                     return;
                 }
 
-                $approved = ApproveReorderSuggestion::run($record, Auth::id());
+                $approved = ApproveReorderSuggestion::run($record, Auth::id() === null ? null : (string) Auth::id());
 
                 if (! $approved) {
                     Notification::make()

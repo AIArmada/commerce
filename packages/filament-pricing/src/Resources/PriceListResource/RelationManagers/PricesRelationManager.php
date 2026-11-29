@@ -7,8 +7,6 @@ namespace AIArmada\FilamentPricing\Resources\PriceListResource\RelationManagers;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
-use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\FilamentPricing\Actions\DeletePricingBulkAction;
 use AIArmada\FilamentPricing\Support\CatalogReference;
 use AIArmada\Pricing\Actions\SavePrice;
@@ -33,11 +31,6 @@ final class PricesRelationManager extends RelationManager
 
     protected static ?string $title = 'Prices';
 
-    private function resolveOwner(): ?Model
-    {
-        return OwnerContext::resolve();
-    }
-
     public function form(Schema $schema): Schema
     {
         return $schema
@@ -59,14 +52,8 @@ final class PricesRelationManager extends RelationManager
                     ->getSearchResultsUsing(function (string $search, Get $get): array {
                         $type = $get('priceable_type');
 
-                        $owner = $this->resolveOwner();
-
                         if ($type === Product::class) {
-                            $query = OwnerQuery::applyToEloquentBuilder(
-                                Product::query(),
-                                $owner,
-                                (bool) config('products.features.owner.include_global', false)
-                            );
+                            $query = CatalogReference::applyOwnerScope(Product::query(), 'products');
 
                             return LikeSearch::whereLike($query, 'name', LikeSearch::contains($search))
                                 ->limit(50)
@@ -79,12 +66,8 @@ final class PricesRelationManager extends RelationManager
 
                             return $variantQuery
                                 ->with('product')
-                                ->whereHas('product', function ($query) use ($owner): void {
-                                    OwnerQuery::applyToEloquentBuilder(
-                                        $query,
-                                        $owner,
-                                        (bool) config('products.features.owner.include_global', false)
-                                    );
+                                ->whereHas('product', function ($query): void {
+                                    CatalogReference::applyOwnerScope($query, 'products');
                                 })
                                 ->where(function ($query) use ($search): void {
                                     $pattern = LikeSearch::contains($search);
@@ -106,18 +89,12 @@ final class PricesRelationManager extends RelationManager
 
                         $type = $get('priceable_type');
 
-                        $owner = $this->resolveOwner();
-
                         if (! in_array($type, CatalogReference::allowedTypes(), true)) {
                             return null;
                         }
 
                         /** @var Builder<Model> $query */
-                        $query = OwnerQuery::applyToEloquentBuilder(
-                            $type::query(),
-                            $owner,
-                            (bool) config('products.features.owner.include_global', false),
-                        );
+                        $query = CatalogReference::applyOwnerScope($type::query(), 'products');
 
                         $record = $query
                             ->whereKey($value)
@@ -184,7 +161,23 @@ final class PricesRelationManager extends RelationManager
 
                 Tables\Columns\TextColumn::make('priceable.name')
                     ->label('Product')
-                    ->searchable(),
+                    ->searchable(query: function (Builder $query, string $search): Builder {
+                        $pattern = LikeSearch::contains($search);
+
+                        return $query->whereHasMorph(
+                            'priceable',
+                            [Product::class, Variant::class],
+                            static function (Builder $inner, string $type) use ($pattern): void {
+                                if ($type === Product::class) {
+                                    LikeSearch::whereLike($inner, 'name', $pattern);
+
+                                    return;
+                                }
+
+                                LikeSearch::whereLike($inner, 'sku', $pattern);
+                            },
+                        );
+                    }),
 
                 Tables\Columns\TextColumn::make('amount')
                     ->label('Price')

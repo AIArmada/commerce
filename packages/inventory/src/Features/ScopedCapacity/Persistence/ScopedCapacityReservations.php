@@ -14,6 +14,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -36,7 +37,7 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
         $requirements = $this->normalize($lines);
 
         return $this->withReferenceLock($reference, function () use ($reference, $requirements, $ttlSeconds): ScopedCapacityOutcome {
-            return DB::transaction(function () use ($reference, $requirements, $ttlSeconds): ScopedCapacityOutcome {
+            $result = DB::transaction(function () use ($reference, $requirements, $ttlSeconds): ScopedCapacityOutcome | RuntimeException {
                 $existing = $this->referenceHolds($reference);
 
                 if ($existing->isNotEmpty()) {
@@ -59,7 +60,7 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
                     ksort($requested);
 
                     if ($recorded !== $requested || $existing->contains(fn (CapacityHold $hold): bool => $hold->state !== CapacityHold::HELD)) {
-                        throw new RuntimeException('Capacity reference has already been used for another or terminal reservation.');
+                        return new RuntimeException('Capacity reference has already been used for another or terminal reservation.');
                     }
 
                     return $this->outcome($reference, $existing);
@@ -75,7 +76,7 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
                     $pool = $this->poolQuery($line->resourceKey, $line->scopeKey)->first();
 
                     if (! $pool instanceof CapacityPool) {
-                        throw new RuntimeException('Requested capacity resource has not been provisioned.');
+                        return new RuntimeException('Requested capacity resource has not been provisioned.');
                     }
 
                     $poolIds[$line->key()] = (string) $pool->getKey();
@@ -94,7 +95,7 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
                     $pool = $pools[$line->key()];
                     $pool->refresh();
                     if ($pool->available() < $line->quantity) {
-                        throw new RuntimeException('Insufficient scoped resource capacity.');
+                        return new RuntimeException('Insufficient scoped resource capacity.');
                     }
                 }
 
@@ -119,6 +120,12 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
 
                 return $this->outcome($reference, $this->referenceHolds($reference));
             });
+
+            if ($result instanceof RuntimeException) {
+                throw $result;
+            }
+
+            return $result;
         });
     }
 
@@ -191,17 +198,19 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
 
     public function available(string $resourceKey, string $scopeKey): ?int
     {
-        return DB::transaction(function () use ($resourceKey, $scopeKey): ?int {
-            $pool = $this->poolQuery($resourceKey, $scopeKey)->lockForUpdate()->first();
-            if (! $pool instanceof CapacityPool) {
-                return null;
-            }
+        $pool = $this->poolQuery($resourceKey, $scopeKey)->first();
 
-            $this->expireHolds([$pool->id]);
-            $pool->refresh();
+        if (! $pool instanceof CapacityPool) {
+            return null;
+        }
 
-            return $pool->available();
-        });
+        $held = (int) $this->ownerQuery(CapacityHold::query())
+            ->where('pool_id', $pool->id)
+            ->where('state', CapacityHold::HELD)
+            ->where('expires_at', '>', CarbonImmutable::now())
+            ->sum('quantity');
+
+        return $pool->capacity - $pool->committed - $held;
     }
 
     public function setCapacity(string $resourceKey, string $scopeKey, int $capacity): void
@@ -248,7 +257,7 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
         $this->assertReference($reference);
 
         return $this->withReferenceLock($reference, function () use ($reference, $mutate): ScopedCapacityOutcome {
-            return DB::transaction(function () use ($reference, $mutate): ScopedCapacityOutcome {
+            $result = DB::transaction(function () use ($reference, $mutate): ScopedCapacityOutcome | RuntimeException {
                 $holds = $this->referenceHolds($reference);
                 if ($holds->isEmpty()) {
                     throw new RuntimeException('Capacity reservation reference not found.');
@@ -262,24 +271,46 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
                 }
 
                 foreach ($holds as $hold) {
-                    $mutate($hold, $pools[$hold->pool_id]);
+                    try {
+                        $mutate($hold, $pools[$hold->pool_id]);
+                    } catch (RuntimeException $exception) {
+                        return $exception;
+                    }
                 }
 
                 return $this->outcome($reference, $this->referenceHolds($reference));
             });
+
+            if ($result instanceof RuntimeException) {
+                throw $result;
+            }
+
+            return $result;
         });
     }
 
     /** @return array<string, CapacityPool> */
     private function lockPools(array $ids): array
     {
-        $pools = [];
         $ids = array_values(array_unique($ids));
         sort($ids);
 
+        if ($ids === []) {
+            return [];
+        }
+
+        $pools = $this->ownerQuery(CapacityPool::query())
+            ->whereKey($ids)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get()
+            ->keyBy(static fn (CapacityPool $pool): string => (string) $pool->getKey())
+            ->all();
+
         foreach ($ids as $id) {
-            $pool = $this->ownerQuery(CapacityPool::query())->whereKey($id)->lockForUpdate()->firstOrFail();
-            $pools[$id] = $pool;
+            if (! isset($pools[$id])) {
+                throw (new ModelNotFoundException)->setModel(CapacityPool::class, $id);
+            }
         }
 
         return $pools;
@@ -299,8 +330,23 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
             ->lockForUpdate()
             ->get();
 
+        if ($expired->isEmpty()) {
+            return;
+        }
+
+        $pools = $this->ownerQuery(CapacityPool::query())
+            ->whereKey($expired->pluck('pool_id')->unique()->values()->all())
+            ->orderBy('id')
+            ->get()
+            ->keyBy(static fn (CapacityPool $pool): string => (string) $pool->getKey());
+
         foreach ($expired as $hold) {
-            $pool = $this->ownerQuery(CapacityPool::query())->whereKey($hold->pool_id)->firstOrFail();
+            $pool = $pools->get((string) $hold->pool_id);
+
+            if (! $pool instanceof CapacityPool) {
+                throw (new ModelNotFoundException)->setModel(CapacityPool::class, $hold->pool_id);
+            }
+
             $pool->reserved -= $hold->quantity;
             $pool->save();
             $hold->state = CapacityHold::EXPIRED;

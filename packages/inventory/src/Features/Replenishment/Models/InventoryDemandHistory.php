@@ -10,6 +10,7 @@ use AIArmada\Inventory\Database\Factories\InventoryDemandHistoryFactory;
 use AIArmada\Inventory\Enums\DemandPeriodType;
 use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
+use AIArmada\Inventory\Support\InventoryOwnerWriteGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -70,6 +71,8 @@ final class InventoryDemandHistory extends Model
                 return;
             }
 
+            InventoryOwnerWriteGuard::assertSaving($demandHistory, null, 'Inventory demand history');
+
             $owner = InventoryOwnerScope::resolveOwner();
 
             if ($demandHistory->owner_type === null xor $demandHistory->owner_id === null) {
@@ -80,12 +83,10 @@ final class InventoryDemandHistory extends Model
                 if ($demandHistory->owner_type !== null || $demandHistory->owner_id !== null) {
                     throw new AuthorizationException('Cannot write owned demand history without an owner context.');
                 }
-
-                return;
             }
 
             if ($demandHistory->location_id !== null) {
-                $location = app(LocationVisibility::class)->scopedOwner($demandHistory->location_id);
+                $location = app(LocationVisibility::class)->writableOwner($demandHistory->location_id);
 
                 if ($location === null) {
                     throw new AuthorizationException('Invalid location for demand history in current owner context.');
@@ -108,6 +109,10 @@ final class InventoryDemandHistory extends Model
             }
 
             if ($demandHistory->owner_type !== null || $demandHistory->owner_id !== null) {
+                return;
+            }
+
+            if ($owner === null) {
                 return;
             }
 

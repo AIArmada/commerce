@@ -25,6 +25,8 @@ beforeEach(function (): void {
 
     config()->set('pricing.features.owner.enabled', true);
     config()->set('pricing.features.owner.include_global', false);
+
+    Gate::before(static fn (): bool => true);
 });
 
 it('registers owner-aware pricing policies', function (): void {

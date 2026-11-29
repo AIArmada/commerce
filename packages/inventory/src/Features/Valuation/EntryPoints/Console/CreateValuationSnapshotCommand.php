@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace AIArmada\Inventory\Features\Valuation\EntryPoints\Console;
 
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Inventory\Enums\CostingMethod;
 use AIArmada\Inventory\Features\Stock\Api\LocationOwnerBatch;
+use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
 use AIArmada\Inventory\Features\Valuation\Persistence\ValuationService;
+use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
 use Exception;
 use Illuminate\Console\Command;
@@ -39,7 +42,11 @@ final class CreateValuationSnapshotCommand extends Command
             : null;
 
         if ($locationId !== null) {
-            return $this->createSnapshot($valuationService, $method, $locationId, $date);
+            return $this->withLocationOwner(
+                $locationId,
+                app(LocationVisibility::class),
+                fn (): int => $this->createSnapshot($valuationService, $method, $locationId, $date),
+            );
         }
 
         $this->info('Creating valuation snapshots...');
@@ -54,6 +61,33 @@ final class CreateValuationSnapshotCommand extends Command
         $failed = in_array(self::FAILURE, $result, true);
 
         return $failed ? self::FAILURE : self::SUCCESS;
+    }
+
+    private function withLocationOwner(string $locationId, LocationVisibility $locations, callable $callback): int
+    {
+        if (! InventoryOwnerScope::isEnabled()) {
+            return $callback();
+        }
+
+        $location = $locations->ownerTuple($locationId);
+
+        if ($location === null) {
+            $this->error('Invalid location for the current owner context.');
+
+            return self::FAILURE;
+        }
+
+        try {
+            $owner = $location['owner_type'] === null && $location['owner_id'] === null
+                ? null
+                : OwnerContext::fromTypeAndIdOrFail($location['owner_type'], $location['owner_id']);
+        } catch (Exception $exception) {
+            $this->error("Failed to resolve the location owner: {$exception->getMessage()}");
+
+            return self::FAILURE;
+        }
+
+        return OwnerContext::withOwner($owner, $callback);
     }
 
     private function createSnapshot(

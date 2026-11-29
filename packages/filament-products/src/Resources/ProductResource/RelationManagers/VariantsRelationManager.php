@@ -31,7 +31,9 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\LazyCollection;
 use Illuminate\Validation\Rules\Unique;
+use Throwable;
 
 final class VariantsRelationManager extends RelationManager
 {
@@ -233,7 +235,28 @@ final class VariantsRelationManager extends RelationManager
             ])
             ->bulkActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make()
+                        ->authorizeIndividualRecords('delete')
+                        ->using(function (DeleteBulkAction $action, Collection | LazyCollection $records): void {
+                            $reported = false;
+                            $product = $this->catalogProduct();
+
+                            foreach ($records as $record) {
+                                try {
+                                    if (! $record instanceof Variant
+                                        || ! app(SaveVariant::class)->delete($product, $record)) {
+                                        $action->reportBulkProcessingFailure();
+                                    }
+                                } catch (Throwable $exception) {
+                                    $action->reportBulkProcessingFailure();
+
+                                    if (! $reported) {
+                                        report($exception);
+                                        $reported = true;
+                                    }
+                                }
+                            }
+                        }),
                     BulkAction::make('enable')
                         ->label('Enable')
                         ->icon('heroicon-o-check-circle')

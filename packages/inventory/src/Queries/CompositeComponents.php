@@ -111,6 +111,17 @@ final class CompositeComponents
         return true;
     }
 
+    public static function requiresShipping(Model $model): bool
+    {
+        $value = $model->getAttribute('requires_shipping');
+
+        if ($value !== null) {
+            return (bool) $value;
+        }
+
+        return true;
+    }
+
     /**
      * @param  class-string<Model>  $class
      */

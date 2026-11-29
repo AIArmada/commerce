@@ -34,7 +34,9 @@ final readonly class UpdateCompositeProduct
             }
 
             $product = $query->whereKey($record->getKey())->lockForUpdate()->firstOrFail();
-            $isComposite = $product->type === ProductType::Composite;
+            $requestedType = $data['type'] ?? $product->type;
+            $requestedType = $requestedType instanceof ProductType ? $requestedType : ProductType::tryFrom((string) $requestedType);
+            $isComposite = $requestedType === ProductType::Composite;
             $requested = $data['status'] ?? $product->status;
             $status = $requested instanceof ProductStatus ? $requested : ProductStatus::tryFrom((string) $requested);
             $publish = $isComposite && $status === ProductStatus::Active && $product->status !== ProductStatus::Active;

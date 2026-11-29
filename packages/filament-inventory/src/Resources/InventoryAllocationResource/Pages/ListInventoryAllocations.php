@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentInventory\Resources\InventoryAllocationResource\Pages;
 
+use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentInventory\Resources\InventoryAllocationResource;
 use AIArmada\Inventory\Features\Reservations\Facades\InventoryAllocation;
 use Filament\Actions\Action;
@@ -21,6 +22,7 @@ final class ListInventoryAllocations extends ListRecords
                 ->label('Cleanup Expired')
                 ->icon('heroicon-o-trash')
                 ->color('danger')
+                ->authorize(fn (): bool => FilamentPermission::hasAbility('inventory-allocation.update'))
                 ->requiresConfirmation()
                 ->modalHeading('Cleanup Expired Allocations')
                 ->modalDescription('This will release all expired allocations and restore stock to available inventory.')

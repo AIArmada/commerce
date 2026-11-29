@@ -102,7 +102,7 @@ final class AdjustStockAction
                     newQuantity: (int) $data['new_quantity'],
                     reason: $data['reason'],
                     note: $data['notes'] ?? null,
-                    userId: Auth::id(),
+                    userId: Auth::id() === null ? null : (string) Auth::id(),
                 );
 
                 Notification::make()

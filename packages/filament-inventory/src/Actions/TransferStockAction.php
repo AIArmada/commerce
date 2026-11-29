@@ -123,7 +123,7 @@ final class TransferStockAction
                         toLocationId: $toLocationId,
                         quantity: (int) $data['quantity'],
                         note: $data['notes'] ?? null,
-                        userId: Auth::id(),
+                        userId: Auth::id() === null ? null : (string) Auth::id(),
                     );
 
                     $fromLocation = InventoryOwnerScope::forMutation(InventoryLocation::query())

@@ -27,22 +27,25 @@ final class CustomerPriceResolver implements CustomerPriceResolverInterface
 
         $effectiveAt = $this->resolveEffectiveAt($context);
         $currency = $this->resolveCurrency($context);
+        $priceTable = (new Price)->getTable();
+
+        $eligibleLists = EligiblePriceLists::query($context, $effectiveAt, $currency)
+            ->where('customer_id', $customerId)
+            ->select(['id', 'priority']);
 
         $price = Price::query()
-            ->where('priceable_type', $priceableType)
-            ->where('priceable_id', $priceableId)
-            ->where('currency', $currency)
+            ->select($priceTable . '.*')
+            ->joinSub($eligibleLists, 'customer_price_lists', $priceTable . '.price_list_id', '=', 'customer_price_lists.id')
+            ->where($priceTable . '.priceable_type', $priceableType)
+            ->where($priceTable . '.priceable_id', $priceableId)
+            ->where($priceTable . '.currency', $currency)
             ->active($effectiveAt)
             ->forQuantity($quantity)
-            ->whereIn(
-                'price_list_id',
-                EligiblePriceLists::query($context, $effectiveAt, $currency)
-                    ->where('customer_id', $customerId)
-                    ->select('id')
-            )
-            ->orderByDesc('min_quantity')
-            ->orderBy('id')
-            ->value('amount');
+            ->orderByDesc('customer_price_lists.priority')
+            ->orderByDesc($priceTable . '.min_quantity')
+            ->orderBy($priceTable . '.amount')
+            ->orderBy($priceTable . '.id')
+            ->value($priceTable . '.amount');
 
         return $price === null ? null : (int) $price;
     }

@@ -7,8 +7,6 @@ namespace AIArmada\Products;
 use AIArmada\Products\Actions\GenerateVariantMatrix;
 use AIArmada\Products\Contracts\CompositeCapacityResolverInterface;
 use AIArmada\Products\Contracts\VariantGeneratorInterface;
-use AIArmada\Products\Enums\ProductStatus;
-use AIArmada\Products\Enums\ProductType;
 use AIArmada\Products\Models\Attribute;
 use AIArmada\Products\Models\AttributeGroup;
 use AIArmada\Products\Models\AttributeSet;
@@ -29,7 +27,7 @@ use AIArmada\Products\Policies\OptionPolicy;
 use AIArmada\Products\Policies\OptionValuePolicy;
 use AIArmada\Products\Policies\ProductPolicy;
 use AIArmada\Products\Policies\VariantPolicy;
-use AIArmada\Products\Services\CompositePackageService;
+use AIArmada\Products\Support\CompositePackageOperations;
 use AIArmada\Products\Support\StockBackedCompositeCapacityResolver;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Gate;
@@ -52,44 +50,13 @@ final class ProductsServiceProvider extends PackageServiceProvider
     {
         $this->app->bind(VariantGeneratorInterface::class, GenerateVariantMatrix::class);
         $this->app->bind(CompositeCapacityResolverInterface::class, StockBackedCompositeCapacityResolver::class);
+        $this->app->scoped(CompositePackageOperations::class);
     }
 
     public function bootingPackage(): void
     {
         Relation::morphMap((array) config('products.composite_buyable_types', []));
         $this->registerPolicies();
-        $this->registerCompositeGuards();
-    }
-
-    protected function registerCompositeGuards(): void
-    {
-        Product::saving(function (Product $product): void {
-            $type = $product->type;
-
-            if (! $type instanceof ProductType || $type !== ProductType::Composite) {
-                return;
-            }
-
-            // Shipping belongs to the components, not the commercial parent.
-            $requiresShipping = $product->exists && $this->app
-                ->make(CompositePackageService::class)
-                ->requiresShippingFor($product);
-            $product->setAttribute('requires_shipping', $requiresShipping);
-            $product->setAttribute('tracks_inventory', false);
-            // Composite variants own independent component graphs; do not override
-            // an explicitly enabled supports_variants capability.
-
-            if ($product->getAttribute('price_mode') === null || $product->getAttribute('price_mode') === '') {
-                $product->setAttribute('price_mode', 'fixed');
-            }
-
-            $status = $product->status;
-
-            if ($status instanceof ProductStatus && $status === ProductStatus::Active) {
-                $this->app->make(CompositePackageService::class)->assertPublishable($product);
-            }
-        });
-
     }
 
     protected function registerPolicies(): void

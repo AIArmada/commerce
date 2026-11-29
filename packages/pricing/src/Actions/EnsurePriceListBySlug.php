@@ -9,6 +9,7 @@ use AIArmada\Pricing\Models\PriceList;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 use RuntimeException;
 
 final readonly class EnsurePriceListBySlug
@@ -16,7 +17,13 @@ final readonly class EnsurePriceListBySlug
     /** @param array<string, mixed> $attributes */
     public function execute(string $slug, array $attributes): PriceList
     {
-        return DB::transaction(function () use ($slug, $attributes): PriceList {
+        $name = Arr::get($attributes, 'name');
+
+        if (! is_string($name) || mb_trim($name) === '') {
+            throw new InvalidArgumentException('A price list name is required.');
+        }
+
+        return DB::transaction(function () use ($slug, $attributes, $name): PriceList {
             $query = PriceList::query();
             $owner = null;
 
@@ -32,8 +39,12 @@ final readonly class EnsurePriceListBySlug
 
             if ($list === null) {
                 try {
-                    $list = DB::transaction(function () use ($slug, $attributes, $owner): PriceList {
-                        $candidate = new PriceList(['slug' => $slug, 'name' => $attributes['name']]);
+                    $list = DB::transaction(function () use ($slug, $attributes, $owner, $name): PriceList {
+                        $candidate = new PriceList([
+                            ...Arr::except($attributes, ['id', 'slug', 'owner_type', 'owner_id']),
+                            'slug' => $slug,
+                            'name' => $name,
+                        ]);
 
                         if ($owner !== null) {
                             $candidate->assignOwner($owner);
@@ -45,6 +56,8 @@ final readonly class EnsurePriceListBySlug
 
                         return $candidate;
                     });
+
+                    return $list;
                 } catch (UniqueConstraintViolationException $exception) {
                     $list = (clone $query)->where('slug', $slug)->lockForUpdate()->first();
 

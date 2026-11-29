@@ -217,8 +217,10 @@ final readonly class ImportCatalogProducts
         }
 
         foreach (['is_featured' => false, 'is_taxable' => true, 'requires_shipping' => true] as $key => $default) {
-            if (array_key_exists($key, $record) && mb_trim((string) $record[$key]) !== '') {
-                $value = filter_var($record[$key], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+            $raw = $record[$key] ?? null;
+
+            if (array_key_exists($key, $record) && $raw !== null && (! is_string($raw) || mb_trim($raw) !== '')) {
+                $value = filter_var($raw, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
 
                 if ($value === null) {
                     throw new Exception("The {$key} value is invalid.");

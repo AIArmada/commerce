@@ -13,6 +13,7 @@ use AIArmada\Inventory\Enums\ReorderSuggestionStatus;
 use AIArmada\Inventory\Enums\ReorderUrgency;
 use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
+use AIArmada\Inventory\Support\InventoryOwnerWriteGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -124,6 +125,8 @@ final class InventoryReorderSuggestion extends Model implements Auditable
                 return;
             }
 
+            InventoryOwnerWriteGuard::assertSaving($suggestion, null, 'Inventory reorder suggestion');
+
             $owner = InventoryOwnerScope::resolveOwner();
 
             if ($suggestion->owner_type === null xor $suggestion->owner_id === null) {
@@ -134,12 +137,10 @@ final class InventoryReorderSuggestion extends Model implements Auditable
                 if ($suggestion->owner_type !== null || $suggestion->owner_id !== null) {
                     throw new AuthorizationException('Cannot write owned reorder suggestions without an owner context.');
                 }
-
-                return;
             }
 
             if ($suggestion->location_id !== null) {
-                $location = app(LocationVisibility::class)->scopedOwner($suggestion->location_id);
+                $location = app(LocationVisibility::class)->writableOwner($suggestion->location_id);
 
                 if ($location === null) {
                     throw new AuthorizationException('Invalid location for reorder suggestion in current owner context.');
@@ -154,7 +155,7 @@ final class InventoryReorderSuggestion extends Model implements Auditable
             }
 
             if ($suggestion->supplier_leadtime_id !== null) {
-                $supplierLeadtime = InventorySupplierLeadtime::query()
+                $supplierLeadtime = InventoryOwnerScope::forMutation(InventorySupplierLeadtime::query())
                     ->select(['id', 'owner_type', 'owner_id'])
                     ->find($suggestion->supplier_leadtime_id);
 
@@ -162,12 +163,29 @@ final class InventoryReorderSuggestion extends Model implements Auditable
                     throw new AuthorizationException('Invalid supplier leadtime for reorder suggestion in current owner context.');
                 }
 
-                if ($suggestion->owner_type !== $supplierLeadtime->owner_type || $suggestion->owner_id !== $supplierLeadtime->owner_id) {
+                $suggestionOwnerType = $suggestion->owner_type ?? $owner?->getMorphClass();
+                $suggestionOwnerId = $suggestion->owner_id ?? $owner?->getKey();
+
+                if ($suggestionOwnerType !== $supplierLeadtime->owner_type
+                    || (string) $suggestionOwnerId !== (string) $supplierLeadtime->owner_id) {
                     throw new AuthorizationException('Reorder suggestion supplier leadtime must belong to the same owner context.');
+                }
+
+                if ($suggestion->owner_type === null && $suggestion->owner_id === null
+                    && ($supplierLeadtime->owner_type !== null || $supplierLeadtime->owner_id !== null)) {
+                    if ($owner === null) {
+                        throw new AuthorizationException('Cannot write owned reorder suggestions without an owner context.');
+                    }
+
+                    $suggestion->assignOwner($owner);
                 }
             }
 
             if ($suggestion->owner_type !== null || $suggestion->owner_id !== null) {
+                return;
+            }
+
+            if ($owner === null) {
                 return;
             }
 

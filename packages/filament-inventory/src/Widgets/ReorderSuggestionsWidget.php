@@ -12,6 +12,7 @@ use Carbon\CarbonImmutable;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
+use Illuminate\Support\Facades\Gate;
 
 final class ReorderSuggestionsWidget extends TableWidget
 {
@@ -23,7 +24,8 @@ final class ReorderSuggestionsWidget extends TableWidget
 
     public static function canView(): bool
     {
-        return config('filament-inventory.features.reorder_suggestions_widget', true);
+        return (bool) config('filament-inventory.features.reorder_suggestions_widget', true)
+            && Gate::allows('viewAny', InventoryReorderSuggestion::class);
     }
 
     public function table(Table $table): Table
@@ -92,8 +94,10 @@ final class ReorderSuggestionsWidget extends TableWidget
                     ->color(fn (InventoryReorderSuggestion $record): string => $record->status->color()),
             ])
             ->actions([
-                ApproveReorderSuggestionAction::make(),
-                RejectReorderSuggestionAction::make(),
+                ApproveReorderSuggestionAction::make()
+                    ->authorize('update'),
+                RejectReorderSuggestionAction::make()
+                    ->authorize('update'),
             ])
             ->emptyStateHeading('No Pending Suggestions')
             ->emptyStateDescription('All stock levels are healthy.')

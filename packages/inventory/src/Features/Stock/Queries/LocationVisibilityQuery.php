@@ -28,9 +28,12 @@ final readonly class LocationVisibilityQuery implements LocationVisibility
         return $location === null ? null : ['owner_type' => $location->owner_type, 'owner_id' => $location->owner_id];
     }
 
-    public function scopedOwner(string $locationId): ?array
+    public function ownerTuple(string $locationId): ?array
     {
-        $location = InventoryLocation::query()->find($locationId, ['owner_type', 'owner_id']);
+        $location = InventoryLocation::query()
+            ->withoutOwnerScope()
+            ->whereKey($locationId)
+            ->first(['owner_type', 'owner_id']);
 
         return $location === null ? null : ['owner_type' => $location->owner_type, 'owner_id' => $location->owner_id];
     }

@@ -864,14 +864,24 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
         });
 
         static::saving(function (Product $product): void {
-            if ($product->exists && $product->isCompositeProduct()) {
-                $product->requires_shipping = app(CompositePackageService::class)
-                    ->requiresShippingFor($product);
+            if (! $product->isCompositeProduct()) {
+                return;
             }
-        });
 
-        static::saving(function (Product $product): void {
-            if (! $product->isCompositeProduct() || $product->status !== ProductStatus::Active) {
+            $basisPoints = (int) ($product->discount_basis_points ?? 0);
+            if ($basisPoints < 0 || $basisPoints > 10000) {
+                throw new InvalidCompositePackageException('Composite discount basis points must be between 0 and 10000.');
+            }
+
+            $product->requires_shipping = $product->exists
+                && app(CompositePackageService::class)->requiresShippingFor($product);
+            $product->tracks_inventory = false;
+
+            if ($product->price_mode === null) {
+                $product->price_mode = CompositePriceMode::Fixed;
+            }
+
+            if ($product->status !== ProductStatus::Active) {
                 return;
             }
 
@@ -879,9 +889,7 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
                 throw new InvalidCompositePackageException('An active composite package must contain at least one component.');
             }
 
-            if ($product->isDirty(['status', 'type', 'currency', 'is_taxable', 'tax_class', 'sku', 'price_mode', 'discount_basis_points'])) {
-                app(CompositePackageService::class)->assertPublishable($product);
-            }
+            app(CompositePackageService::class)->assertPublishable($product);
         });
 
         static::updating(function (Product $product): void {
