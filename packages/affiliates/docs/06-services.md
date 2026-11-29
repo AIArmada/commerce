@@ -38,7 +38,7 @@ Public referral path capture and view context are handled by the Attribution fea
 
 `RecordAffiliateConversion` accepts `origin` and `source_ref` in the
 payload to stamp provenance (e.g. `origin: network` with the network
-link code in `source_ref`). `ReverseAffiliateConversion` is idempotent
+link code in `source_ref`). External ledger identity includes `event_type`; external commission is persisted exactly as resolved by its source, not clamped by merchant commission settings. `ReverseAffiliateConversion` is idempotent
 on (conversion, reason): the original is marked reversed and a negated
 companion conversion posts, so sum-based readers stay correct.
 `VoidAffiliateConversion` rejects holding/approved conversions
@@ -371,7 +371,10 @@ The network talks to merchants only through merchant-vocabulary seams in
 source key:
 
 - `MerchantLedger` — post externally-attributed conversions into merchant
-  books. Idempotent on (source, source ref); `postingsForExternalReference`
+  books. Idempotent on (source, source ref, external reference, event type).
+  `adjustPosted()` records an idempotent signed revenue and commission delta
+  under the root posting, with exact owner-scoped accounting. Approval and
+  reversal process the group atomically. `postingsForExternalReference`
   feeds the dual-reporting collision report (the same sale posted by two
   origins means two systems paid it).
 - `MerchantIdentity` — resolve merchant affiliates by id or verified general

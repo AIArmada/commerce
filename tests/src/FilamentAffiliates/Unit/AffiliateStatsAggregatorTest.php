@@ -12,6 +12,7 @@ use AIArmada\Affiliates\States\Draft;
 use AIArmada\Affiliates\States\Pending;
 use AIArmada\CommerceSupport\Settings\ExchangeRateSettings;
 use AIArmada\FilamentAffiliates\Features\Reporting\Queries\AffiliateStatsAggregator;
+use AIArmada\FilamentAffiliates\Support\ConversionCountProjection;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Str;
 
@@ -133,4 +134,34 @@ test('stats widget aggregator converts mixed-currency commissions when rates exi
     expect($stats['pending_commission_minor'])->toBe(2000)
         ->and($stats['commission_currency'])->toBe('USD')
         ->and($stats['commission_converted'])->toBeTrue();
+});
+
+test('adjustment companions contribute money but not conversion counts', function (): void {
+    $affiliate = createAffiliate(['status' => Active::class]);
+    $root = AffiliateConversion::create([
+        'affiliate_id' => $affiliate->getKey(),
+        'affiliate_code' => $affiliate->code,
+        'conversion_type' => 'external',
+        'commission_minor' => 1000,
+        'commission_currency' => 'USD',
+        'status' => ApprovedConversion::class,
+    ]);
+
+    AffiliateConversion::create([
+        'affiliate_id' => $affiliate->getKey(),
+        'affiliate_code' => $affiliate->code,
+        'conversion_type' => 'adjustment',
+        'parent_conversion_id' => $root->getKey(),
+        'commission_minor' => -400,
+        'commission_currency' => 'USD',
+        'status' => ApprovedConversion::class,
+    ]);
+
+    $stats = app(AffiliateStatsAggregator::class)->overview();
+    $projected = Affiliate::query()->selectSub(ConversionCountProjection::query(), 'conversion_count')->whereKey($affiliate->getKey())->firstOrFail();
+
+    expect($stats['total_conversions'])->toBe(1)
+        ->and($stats['total_commission_minor'])->toBe(600)
+        ->and($stats['conversion_rate'])->toEqual(100.0)
+        ->and((int) $projected->getAttribute('conversion_count'))->toBe(1);
 });

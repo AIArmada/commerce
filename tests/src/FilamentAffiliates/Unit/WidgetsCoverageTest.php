@@ -94,6 +94,47 @@ it('PerformanceOverviewWidget builds stats and computes changes', function (): v
         ->and($stats[1]->getDescription())->toBe('+125.0% from last month');
 });
 
+it('PerformanceOverviewWidget counts roots in both months and nets signed adjustments', function (): void {
+    Carbon::setTestNow('2024-03-15 12:00:00');
+    $affiliate = Affiliate::create([
+        'code' => 'PERF-ADJUST-' . Str::uuid(),
+        'name' => 'Performance Adjustment Affiliate',
+        'status' => Active::class,
+        'commission_type' => 'percentage',
+        'commission_rate' => 500,
+        'currency' => 'USD',
+    ]);
+
+    foreach ([now()->startOfMonth()->addDay(), now()->subMonth()->startOfMonth()->addDay()] as $occurredAt) {
+        $attributes = [
+            'affiliate_id' => $affiliate->getKey(),
+            'affiliate_code' => $affiliate->code,
+            'commission_currency' => 'USD',
+            'status' => ApprovedConversion::class,
+            'occurred_at' => $occurredAt,
+        ];
+        $root = AffiliateConversion::create($attributes + [
+            'conversion_type' => 'external',
+            'value_minor' => 10000,
+            'commission_minor' => 1000,
+        ]);
+        AffiliateConversion::create($attributes + [
+            'conversion_type' => 'adjustment',
+            'parent_conversion_id' => $root->getKey(),
+            'value_minor' => -4000,
+            'commission_minor' => -400,
+        ]);
+    }
+
+    $stats = (new ReflectionMethod(PerformanceOverviewWidget::class, 'computeStats'))->invoke(new PerformanceOverviewWidget, null);
+
+    expect($stats['this_month_conversions'])->toBe(1)
+        ->and($stats['last_month_conversions'])->toBe(1)
+        ->and($stats['this_month_revenue'])->toBe(6000)
+        ->and($stats['last_month_revenue'])->toBe(6000)
+        ->and($stats['this_month_commission'])->toBe(600);
+});
+
 it('PerformanceOverviewWidget refuses to trend mixed-currency revenue without rates', function (): void {
     Carbon::setTestNow('2024-03-15 12:00:00');
     OwnerCache::forget(null, 'filament-affiliates.performance-overview');

@@ -55,7 +55,7 @@ function postBooksLeg(AffiliateOfferLink $link, int $revenueMinor, string $curre
 
 final class RecordingNetworkLedgerFake implements NetworkLedger
 {
-    /** @var list<array{string, string, string}> */
+    /** @var list<array{string, string, string, string}> */
     public array $voided = [];
 
     public function post(NetworkConversionDraft $draft): ?NetworkPostedConversion
@@ -63,15 +63,27 @@ final class RecordingNetworkLedgerFake implements NetworkLedger
         return null;
     }
 
-    public function findPosted(string $linkId, string $externalReference): ?NetworkPostedConversion
+    public function findPosted(string $linkId, string $externalReference, string $eventType = 'purchase'): ?NetworkPostedConversion
     {
         return null;
     }
 
-    public function voidPosting(string $linkId, string $externalReference, string $reason): ?NetworkPostedConversion
+    public function voidPosting(string $linkId, string $externalReference, string $reason, string $eventType = 'purchase'): ?NetworkPostedConversion
     {
-        $this->voided[] = [$linkId, $externalReference, $reason];
+        $this->voided[] = [$linkId, $externalReference, $reason, $eventType];
 
+        return null;
+    }
+
+    public function adjustPosting(
+        string $sourceRef,
+        string $externalReference,
+        string $adjustmentReference,
+        int $deltaRevenueMinor,
+        int $deltaCommissionMinor,
+        string $reason,
+        string $eventType = 'purchase',
+    ): ?NetworkPostedConversion {
         return null;
     }
 
@@ -305,7 +317,7 @@ describe('ledger leg actions', function (): void {
         $second = app(ReverseConversionLeg::class)->execute((string) $leg->getKey(), 'chargeback');
 
         expect($second->getKey())->toBe($first->getKey())
-            ->and($fake->voided)->toBe([[(string) $link->getKey(), 'BOOKS-REVOID', 'chargeback']]);
+            ->and($fake->voided)->toBe([[(string) $link->getKey(), 'BOOKS-REVOID', 'chargeback', 'purchase']]);
     });
 
     test('reversing a companion is an idempotent no-op', function (): void {

@@ -73,6 +73,15 @@ final class AffiliateConversionInfolist
                     ]),
                 ]),
 
+            Section::make('Conversion Identity')
+                ->schema([
+                    Grid::make(3)->schema([
+                        TextEntry::make('conversion_type')->label('Type')->badge()->placeholder('—'),
+                        TextEntry::make('event_type')->label('Event')->badge(),
+                        TextEntry::make('parent_conversion_id')->label('Original Conversion')->copyable()->placeholder('—'),
+                    ]),
+                ]),
+
             Section::make('Amounts')
                 ->schema([
                     Grid::make(4)->schema([
@@ -90,7 +99,7 @@ final class AffiliateConversionInfolist
                             ->label('Commission')
                             ->formatStateUsing(fn ($state, $record): string => MoneyFormatter::formatMinor((int) $state, $record->commission_currency ?? config('affiliates.currency.default', 'MYR')))
                             ->badge()
-                            ->color('success')
+                            ->color(fn (AffiliateConversion $record): string => $record->commission_minor < 0 ? 'danger' : 'success')
                             ->weight(FontWeight::Bold),
 
                         TextEntry::make('commission_currency')

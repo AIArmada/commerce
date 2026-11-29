@@ -18,12 +18,14 @@ use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Http\Controllers\VoidN
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\LedgerReconciliationQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use AIArmada\Affiliates\Contracts\NetworkPostbackGateway;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Links\Models\Link;
 use AIArmada\Links\Models\LinkClick;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
 
 function bugFixSite(string $domain): AffiliateSite
@@ -234,6 +236,64 @@ describe('bug fix regressions', function (): void {
 
         expect(bugFixReport(array_merge($base, ['coupon_code' => 'SAVE10A']))->getData(true)['duplicate'])->toBeTrue()
             ->and(bugFixReport(array_merge($base, ['coupon_code' => 'SAVE10B']))->getData(true)['duplicate'])->toBeTrue();
+    });
+
+    test('merchant SDK parses actual controller responses and enforces report restrictions', function (): void {
+        $site = bugFixSite('sdk-bridge.example');
+        $offer = bugFixOffer($site, ['restrictions' => ['allowed_countries' => ['MY'], 'allowed_channels' => ['social'], 'allowed_devices' => ['mobile']]]);
+        $affiliate = bugFixAffiliate();
+        $link = AffiliateOfferLink::factory()->forOffer($offer)->forAffiliateId((string) $affiliate->getKey())->create(['currency' => 'MYR']);
+
+        config([
+            'affiliates.merchant.network_url' => 'https://sdk-bridge.example',
+            'affiliates.merchant.site' => $site->domain,
+            'affiliates.merchant.token' => 'site-secret',
+        ]);
+
+        Http::fake(function ($request) {
+            $path = (string) parse_url($request->url(), PHP_URL_PATH);
+            $controller = match ($path) {
+                '/api/affiliate-network/conversions' => ReportNetworkConversionController::class,
+                '/api/affiliate-network/conversions/adjust' => AdjustNetworkConversionController::class,
+                '/api/affiliate-network/conversions/void' => VoidNetworkConversionController::class,
+            };
+            $response = app()->call($controller, [
+                'request' => Request::create($path, 'POST', $request->data(), [], [], ['HTTP_AUTHORIZATION' => 'Bearer site-secret']),
+            ]);
+
+            return Http::response($response->getData(true), $response->getStatusCode());
+        });
+
+        $gateway = app(NetworkPostbackGateway::class);
+        $clickedAt = CarbonImmutable::now()->subMinute();
+        $code = $link->link->slug;
+
+        $blocked = $gateway->report($code, 'SDK-BLOCKED', 10000, $clickedAt, country: 'US', channel: 'social', device: 'mobile');
+
+        expect($blocked->ok)->toBeFalse()
+            ->and($blocked->status)->toBe(422)
+            ->and(NetworkConversionLeg::query()->where('external_reference', 'SDK-BLOCKED')->exists())->toBeFalse();
+
+        $reported = $gateway->report($code, 'SDK-ORDER', 10000, $clickedAt, currency: 'MYR', country: 'MY', channel: 'social', device: 'mobile');
+
+        expect($reported->ok)->toBeTrue()
+            ->and($reported->decision)->toBe(['winner' => 'network', 'reason' => 'engine_unattributed'])
+            ->and($reported->legStatus)->toBe('posted')
+            ->and($reported->duplicate)->toBeFalse()
+            ->and($reported->body)->not->toBeNull();
+
+        $adjusted = $gateway->adjustConversion($code, 'SDK-ORDER', 'SDK-ADJUST', deltaRevenueMinor: -2000);
+
+        expect($adjusted->ok)->toBeTrue()
+            ->and($adjusted->legStatus)->toBe('posted');
+
+        $voided = $gateway->voidConversion($code, 'SDK-ORDER');
+        $retry = $gateway->voidConversion($code, 'SDK-ORDER');
+
+        expect($voided->ok)->toBeTrue()
+            ->and($voided->legStatus)->toBe('reversed')
+            ->and($voided->duplicate)->toBeFalse()
+            ->and($retry->duplicate)->toBeTrue();
     });
 
     test('postback endpoints authenticate before validating the payload', function (): void {

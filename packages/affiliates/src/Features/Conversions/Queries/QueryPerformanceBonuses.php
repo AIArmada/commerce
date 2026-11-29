@@ -90,7 +90,7 @@ final readonly class QueryPerformanceBonuses implements PerformanceBonusQueries
         $grammar = $connection->getQueryGrammar();
         $purposeColumn = $grammar->wrap("{$affiliatesTable}.purpose");
         $valueColumn = $grammar->wrap("{$conversionsTable}.value_minor");
-        $idColumn = $grammar->wrap("{$conversionsTable}.id");
+        $parentColumn = $grammar->wrap("{$conversionsTable}.parent_conversion_id");
         $commissionColumn = $grammar->wrap("{$conversionsTable}.commission_minor");
         $revenueExpression = "COALESCE({$valueColumn}, 0)";
 
@@ -110,9 +110,9 @@ final readonly class QueryPerformanceBonuses implements PerformanceBonusQueries
                 "{$affiliatesTable}.name as affiliate_name",
                 "{$affiliatesTable}.code as affiliate_code",
                 $connection->raw("SUM({$revenueExpression}) as total_revenue"),
-                $connection->raw("COUNT({$idColumn}) as total_conversions"),
+                $connection->raw("COUNT(CASE WHEN {$parentColumn} IS NULL THEN 1 END) as total_conversions"),
                 $connection->raw("SUM({$commissionColumn}) as total_commissions"),
-                $connection->raw("AVG({$revenueExpression}) as avg_order_value"),
+                $connection->raw("COALESCE(1.0 * SUM({$revenueExpression}) / NULLIF(COUNT(CASE WHEN {$parentColumn} IS NULL THEN 1 END), 0), 0) as avg_order_value"),
             ])
             ->whereBetween("{$conversionsTable}.occurred_at", [$from, $to])
             ->where("{$conversionsTable}.status", ApprovedConversion::value())

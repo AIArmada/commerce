@@ -10,6 +10,7 @@ use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Carbon\CarbonImmutable;
+use InvalidArgumentException;
 
 final readonly class AdministerConversion implements ConversionAdministration
 {
@@ -28,6 +29,12 @@ final readonly class AdministerConversion implements ConversionAdministration
             $target = ConversionStatus::resolveStateClassFor($status->value, $conversion);
 
             if ($conversion->status->equals($target)) {
+                return true;
+            }
+
+            if ($status === Status::Rejected && $conversion->conversion_type === 'external') {
+                $this->voider->handle($conversion, 'Administrative rejection');
+
                 return true;
             }
 
@@ -91,6 +98,12 @@ final readonly class AdministerConversion implements ConversionAdministration
             OwnerWriteGuard::findOrFailForOwner(AffiliateConversion::class, $conversionId);
         }
 
-        return AffiliateConversion::query()->lockForUpdate()->findOrFail($conversionId);
+        $conversion = AffiliateConversion::query()->lockForUpdate()->findOrFail($conversionId);
+
+        if ($conversion->conversion_type === 'adjustment') {
+            throw new InvalidArgumentException('Manage adjustment status through its original conversion.');
+        }
+
+        return $conversion;
     }
 }

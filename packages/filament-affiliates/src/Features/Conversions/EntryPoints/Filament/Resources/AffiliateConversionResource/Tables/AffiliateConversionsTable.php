@@ -41,11 +41,20 @@ final class AffiliateConversionsTable
                     ->placeholder('—')
                     ->searchable(),
 
+                TextColumn::make('conversion_type')
+                    ->label('Type')
+                    ->badge()
+                    ->toggleable(),
+
+                TextColumn::make('event_type')
+                    ->label('Event')
+                    ->toggleable(),
+
                 TextColumn::make('commission_minor')
                     ->label('Commission')
                     ->formatStateUsing(fn (AffiliateConversion $record): string => MoneyFormatter::formatMinor($record->commission_minor, $record->commission_currency))
                     ->badge()
-                    ->color('success')
+                    ->color(fn (AffiliateConversion $record): string => $record->commission_minor < 0 ? 'danger' : 'success')
                     ->sortable(),
 
                 TextColumn::make('status')
@@ -102,7 +111,7 @@ final class AffiliateConversionsTable
                     ->color('success')
                     ->icon(Heroicon::OutlinedCheck)
                     ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['affiliate_conversion.update', 'affiliate.approve']))
-                    ->visible(fn (AffiliateConversion $record): bool => $record->status->canTransitionTo(ApprovedConversion::class))
+                    ->visible(fn (AffiliateConversion $record): bool => $record->conversion_type !== 'adjustment' && $record->status->canTransitionTo(ApprovedConversion::class))
                     ->requiresConfirmation()
                     ->action(fn (AffiliateConversion $record): bool => self::updateStatus($record, ApprovedConversion::class)),
                 Action::make('reject')
@@ -110,7 +119,7 @@ final class AffiliateConversionsTable
                     ->color('danger')
                     ->icon(Heroicon::OutlinedXMark)
                     ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['affiliate_conversion.update', 'affiliate.approve']))
-                    ->visible(fn (AffiliateConversion $record): bool => $record->status->canTransitionTo(RejectedConversion::class))
+                    ->visible(fn (AffiliateConversion $record): bool => $record->conversion_type !== 'adjustment' && $record->status->canTransitionTo(RejectedConversion::class))
                     ->requiresConfirmation()
                     ->action(fn (AffiliateConversion $record): bool => self::updateStatus($record, RejectedConversion::class)),
                 Action::make('mark_paid')
@@ -118,7 +127,7 @@ final class AffiliateConversionsTable
                     ->color('primary')
                     ->icon(Heroicon::OutlinedBanknotes)
                     ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['affiliate_conversion.update', 'affiliate.approve']))
-                    ->visible(fn (AffiliateConversion $record): bool => $record->status->canTransitionTo(PaidConversion::class))
+                    ->visible(fn (AffiliateConversion $record): bool => $record->conversion_type !== 'adjustment' && $record->status->canTransitionTo(PaidConversion::class))
                     ->requiresConfirmation()
                     ->action(fn (AffiliateConversion $record): bool => self::updateStatus($record, PaidConversion::class)),
                 Action::make('reverse')
@@ -126,7 +135,7 @@ final class AffiliateConversionsTable
                     ->color('danger')
                     ->icon(Heroicon::OutlinedArrowUturnLeft)
                     ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['affiliate_conversion.update', 'affiliate.approve']))
-                    ->visible(fn (AffiliateConversion $record): bool => $record->status->canTransitionTo(ReversedConversion::class))
+                    ->visible(fn (AffiliateConversion $record): bool => $record->conversion_type !== 'adjustment' && $record->status->canTransitionTo(ReversedConversion::class))
                     ->form([
                         TextInput::make('reason')
                             ->label('Reason')

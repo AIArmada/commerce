@@ -58,11 +58,11 @@ final class AffiliateStatsAggregator
 
         $conversionRows = $this->conversionQuery($owner)
             ->toBase()
-            ->selectRaw('commission_currency as currency, COUNT(*) as total')
+            ->selectRaw('commission_currency as currency, COUNT(CASE WHEN parent_conversion_id IS NULL THEN 1 END) as total')
             ->selectRaw('COALESCE(SUM(CASE WHEN status = ? THEN commission_minor ELSE 0 END), 0) as pending_commission', [$pendingConversion])
             ->selectRaw('COALESCE(SUM(CASE WHEN status = ? THEN commission_minor ELSE 0 END), 0) as paid_commission', [$paidConversion])
             ->selectRaw('COALESCE(SUM(commission_minor), 0) as total_commission')
-            ->selectRaw('SUM(CASE WHEN status IN (?, ?) THEN 1 ELSE 0 END) as approved', [$approvedConversion, $paidConversion])
+            ->selectRaw('SUM(CASE WHEN parent_conversion_id IS NULL AND status IN (?, ?) THEN 1 ELSE 0 END) as approved', [$approvedConversion, $paidConversion])
             ->groupBy('commission_currency')
             ->get();
 

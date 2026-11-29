@@ -23,5 +23,6 @@ final readonly class ExternalConversion
         public ?string $affiliateEmail = null,
         /** @var array<string, mixed> */
         public array $metadata = [],
+        public string $eventType = 'purchase',
     ) {}
 }

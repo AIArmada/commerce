@@ -136,10 +136,10 @@ final class FakeNetworkLedger implements NetworkLedger
         );
     }
 
-    public function findPosted(string $linkId, string $externalReference): ?NetworkPostedConversion
+    public function findPosted(string $linkId, string $externalReference, string $eventType = 'purchase'): ?NetworkPostedConversion
     {
         foreach ($this->posted as $draft) {
-            if ($draft->linkId === $linkId && $draft->externalReference === $externalReference) {
+            if ($draft->linkId === $linkId && $draft->externalReference === $externalReference && $draft->eventType === $eventType) {
                 return new NetworkPostedConversion(
                     id: 'posted-' . $draft->externalReference,
                     affiliateCode: 'FAKE',
@@ -153,9 +153,9 @@ final class FakeNetworkLedger implements NetworkLedger
         return null;
     }
 
-    public function voidPosting(string $linkId, string $externalReference, string $reason): ?NetworkPostedConversion
+    public function voidPosting(string $linkId, string $externalReference, string $reason, string $eventType = 'purchase'): ?NetworkPostedConversion
     {
-        $found = $this->findPosted($linkId, $externalReference);
+        $found = $this->findPosted($linkId, $externalReference, $eventType);
 
         if ($found === null) {
             return null;
@@ -170,6 +170,18 @@ final class FakeNetworkLedger implements NetworkLedger
         );
     }
 
+    public function adjustPosting(
+        string $sourceRef,
+        string $externalReference,
+        string $adjustmentReference,
+        int $deltaRevenueMinor,
+        int $deltaCommissionMinor,
+        string $reason,
+        string $eventType = 'purchase',
+    ): ?NetworkPostedConversion {
+        return null;
+    }
+
     public function rowsForLink(string $linkId): array
     {
         $rows = [];
@@ -180,6 +192,8 @@ final class FakeNetworkLedger implements NetworkLedger
                     'commission_currency' => $draft->currency,
                     'value_minor' => $draft->revenueMinor,
                     'commission_minor' => $draft->commissionMinor,
+                    'conversion_type' => 'external',
+                    'event_type' => $draft->eventType,
                 ];
             }
         }
@@ -198,6 +212,7 @@ final class FakeNetworkLedger implements NetworkLedger
                     'source_ref' => $draft->linkId,
                     'commission_currency' => $draft->currency,
                     'commission_minor' => $draft->commissionMinor,
+                    'event_type' => $draft->eventType,
                 ];
             }
         }
