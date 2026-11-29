@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentRewards\Resources\RewardBenefitItemResource\Pages;
 
+use AIArmada\FilamentRewards\Resources\Concerns\PreloadsRewardAdminLookups;
 use AIArmada\FilamentRewards\Resources\RewardBenefitItemResource\RewardBenefitItemResource;
 use AIArmada\FilamentRewards\Support\RewardAdminPresenter;
 use AIArmada\Rewards\Features\Benefits\Actions\CreateRewardBenefitItemAction;
@@ -26,6 +27,8 @@ use InvalidArgumentException;
 
 class ListRewardBenefitItems extends ListRecords
 {
+    use PreloadsRewardAdminLookups;
+
     protected static string $resource = RewardBenefitItemResource::class;
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentRewards\Resources\RewardPayeeResource\Pages;
 
+use AIArmada\FilamentRewards\Resources\Concerns\PreloadsRewardAdminLookups;
 use AIArmada\FilamentRewards\Resources\RewardPayeeResource\RewardPayeeResource;
 use AIArmada\FilamentRewards\Support\RewardAdminPresenter;
 use AIArmada\Rewards\Features\Finance\Actions\VerifyRewardPayeeAction;
@@ -22,7 +23,14 @@ use InvalidArgumentException;
 
 class ListRewardPayees extends ListRecords
 {
+    use PreloadsRewardAdminLookups;
+
     protected static string $resource = RewardPayeeResource::class;
+
+    protected function rewardLookupRecipientSource(): string
+    {
+        return 'record';
+    }
 
     /**
      * @return list<Action>

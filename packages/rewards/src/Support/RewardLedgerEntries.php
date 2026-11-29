@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Rewards\Support;
 
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
@@ -64,6 +65,25 @@ final class RewardLedgerEntries
     {
         if ($reason === '' || mb_strlen($reason) > 191) {
             throw new InvalidArgumentException('Reason must be a non-empty string up to 191 characters.');
+        }
+    }
+
+    /**
+     * External adapters must run outside every caller transaction. A nested
+     * caller rolls back its durable in-flight claim while the provider call
+     * has already happened, so the action refuses before touching state.
+     */
+    public static function assertOutsideTransaction(string $operation): void
+    {
+        // Test harnesses wrap each case in one database transaction. Treat
+        // that harness baseline as the process boundary so a nested caller
+        // inside the case (level 2) still fails the guard.
+        $baseline = app()->runningUnitTests() ? 1 : 0;
+
+        if (DB::transactionLevel() > $baseline) {
+            throw new InvalidArgumentException(
+                "{$operation} must run outside a database transaction; dispatch it after the outer transaction commits."
+            );
         }
     }
 }

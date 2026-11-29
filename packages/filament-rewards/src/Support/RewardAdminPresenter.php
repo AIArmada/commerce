@@ -186,7 +186,7 @@ final class RewardAdminPresenter
 
         return match ($value) {
             'active', 'approved', 'fulfilled', 'granted' => 'success',
-            'held', 'pending_review', 'open', 'in_review', 'ready' => 'warning',
+            'held', 'pending_review', 'open', 'in_review', 'ready', 'submitting', 'confirming', 'cancelling', 'cancel_confirmed', 'reconciling' => 'warning',
             'rejected', 'reversed', 'cancelled' => 'danger',
             default => 'gray',
         };
@@ -282,6 +282,11 @@ final class RewardAdminPresenter
         }
 
         return self::recipientLabel((string) $record->getAttribute('recipient_type'), $recipientId);
+    }
+
+    public static function awardRecipientLabel(string $awardId, string $fallback = ''): string
+    {
+        return app(RewardAdminLookupCache::class)->awardRecipientLabel($awardId, $fallback);
     }
 
     public static function projectedRecipientLabel(Model $record, string $fallback = ''): string

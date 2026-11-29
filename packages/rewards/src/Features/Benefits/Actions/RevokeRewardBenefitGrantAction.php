@@ -65,6 +65,10 @@ final readonly class RevokeRewardBenefitGrantAction
             throw new InvalidArgumentException('Unknown reward benefit grant.');
         }
 
+        if ((string) $pre->fulfillment_adapter === 'coupon') {
+            RewardLedgerEntries::assertOutsideTransaction('Coupon revocation');
+        }
+
         if ((string) $pre->fulfillment_adapter !== 'coupon') {
             return DB::transaction(function () use ($grantId, $reason, $decided, $actorType, $actorId, $actorRole): RewardBenefitGrant {
                 $locked = $this->lockGrant($grantId);

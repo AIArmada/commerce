@@ -1,0 +1,157 @@
+<?php
+
+declare(strict_types=1);
+
+use AIArmada\Authz\Features\Authorization\Models\Role;
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
+use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
+use AIArmada\CommerceSupport\Support\NullOwnerResolver;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\FilamentRewards\Queries\RewardProgramScopeQuery;
+use AIArmada\FilamentRewards\Resources\RewardAwardResource\RewardAwardResource;
+use AIArmada\FilamentRewards\Support\RewardAdminLookupCache;
+use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
+use AIArmada\Rewards\Features\Finance\Models\RewardPayoutRequest;
+use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
+use Illuminate\Support\Facades\DB;
+
+it('loads a visible award page recipient labels with one typed query', function (): void {
+    $program = RewardProgram::factory()->create();
+    $users = User::factory()->count(6)->create();
+
+    $awards = $users->map(fn (User $user): RewardAward => RewardAward::factory()->create([
+        'program_id' => $program->getKey(),
+        'recipient_type' => 'user',
+        'recipient_id' => (string) $user->getKey(),
+    ]));
+
+    $cache = app(RewardAdminLookupCache::class);
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    $cache->preloadRecipients($awards);
+    $queries = DB::getQueryLog();
+    DB::disableQueryLog();
+
+    expect($queries)->toHaveCount(1)
+        ->and($cache->recipientLabel('user', (string) $users->first()->getKey()))
+        ->toBe((string) $users->first()->email);
+});
+
+it('loads award-linked payout labels with two bounded queries regardless of page size', function (): void {
+    $program = RewardProgram::factory()->create();
+    $users = User::factory()->count(8)->create();
+    $payouts = collect();
+
+    foreach ($users as $user) {
+        $award = RewardAward::factory()->create([
+            'program_id' => $program->getKey(),
+            'recipient_type' => 'user',
+            'recipient_id' => (string) $user->getKey(),
+        ]);
+
+        $payouts->push(RewardPayoutRequest::factory()->create([
+            'award_id' => $award->getKey(),
+            'program_id' => $program->getKey(),
+            'operation_key' => 'reward-payout:' . $award->getKey(),
+        ]));
+    }
+
+    $cache = app(RewardAdminLookupCache::class);
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    $cache->preloadRecipientsViaAward($payouts);
+    $queries = DB::getQueryLog();
+    DB::disableQueryLog();
+
+    expect($queries)->toHaveCount(2)
+        ->and($cache->recipientLabel('user', (string) $users->last()->getKey()))
+        ->toBe((string) $users->last()->email);
+});
+
+it('does not add a recipient subquery to the safely scoped award list query', function (): void {
+    $program = RewardProgram::factory()->create();
+    $user = User::factory()->create();
+
+    RewardAward::factory()->count(4)->create([
+        'program_id' => $program->getKey(),
+        'recipient_type' => 'user',
+        'recipient_id' => (string) $user->getKey(),
+    ]);
+
+    $cache = app(RewardAdminLookupCache::class);
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    $records = RewardAwardResource::getEloquentQuery()->limit(4)->get();
+    $cache->preloadRecipients($records);
+    $queries = DB::getQueryLog();
+    DB::disableQueryLog();
+
+    expect($records)->toHaveCount(4)
+        ->and($queries)->toHaveCount(2);
+});
+
+it('fails closed when no owner context is resolved for the visible program scope', function (): void {
+    RewardProgram::factory()->count(2)->create();
+
+    request()->attributes->remove(OwnerContext::REQUEST_KEY);
+    app()->instance(OwnerResolverInterface::class, new NullOwnerResolver);
+
+    expect(fn () => RewardProgramScopeQuery::applyProgramColumn(RewardAward::query())->get())
+        ->toThrow(NoCurrentOwnerException::class);
+});
+
+it('does not query a recipient type for marks alone', function (): void {
+    $program = RewardProgram::factory()->create();
+    $user = User::factory()->create();
+
+    $awards = RewardAward::factory()->count(3)->create([
+        'program_id' => $program->getKey(),
+        'recipient_id' => (string) $user->getKey(),
+    ]);
+
+    $cache = app(RewardAdminLookupCache::class);
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    $cache->markListed($awards);
+    $queries = DB::getQueryLog();
+    DB::disableQueryLog();
+
+    expect($queries)->toBe([]);
+});
+
+it('does not repeat the scoped authorization query for records already listed', function (): void {
+    $staff = User::factory()->create();
+    $staff->assignRole(Role::findOrCreate('admin', 'web'));
+
+    $this->actingAs($staff);
+
+    $program = RewardProgram::factory()->create();
+    $user = User::factory()->create();
+
+    $awards = RewardAward::factory()->count(4)->create([
+        'program_id' => $program->getKey(),
+        'recipient_id' => (string) $user->getKey(),
+    ]);
+
+    $cache = app(RewardAdminLookupCache::class);
+    $cache->markListed($awards);
+
+    RewardAwardResource::canView($awards->first());
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    foreach ($awards as $award) {
+        expect(RewardAwardResource::canView($award))->toBeTrue();
+    }
+
+    $queries = DB::getQueryLog();
+    DB::disableQueryLog();
+
+    expect($queries)->toBe([]);
+});

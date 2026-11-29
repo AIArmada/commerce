@@ -15,12 +15,14 @@ use AIArmada\Rewards\Features\Finance\Models\RewardPayoutRequest;
 use AIArmada\Rewards\Features\Finance\Persistence\RewardBudgetLedger;
 use AIArmada\Rewards\Features\Finance\Persistence\RewardPayoutGuard;
 use AIArmada\Rewards\Features\Finance\Queries\RewardPayoutInstructionMapper;
+use AIArmada\Rewards\Features\Finance\Support\RewardPayoutLease;
 use AIArmada\Rewards\Support\RewardLedgerEntries;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
@@ -49,6 +51,7 @@ final readonly class SubmitRewardPayoutAction
         string $actorRole,
         ?CarbonInterface $decidedAt = null,
     ): RewardPayoutRequest {
+        RewardLedgerEntries::assertOutsideTransaction('Payout submission');
         RewardPayoutGuard::findOrFail($request);
 
         RewardLedgerEntries::assertActor($actorType, $actorId, $actorRole);
@@ -109,9 +112,14 @@ final readonly class SubmitRewardPayoutAction
 
                     $this->assertLiveFeeMatchesFrozen($row, $gross);
 
+                    $attempt = RewardBudgetLedger::attemptOf($row->evidence);
                     $evidence = $row->evidence ?? [];
                     $evidence['submission_started_at'] = $decided->toIso8601String();
                     $evidence['submission_reference'] = self::payoutReferenceFor($row);
+                    $evidence['submission_attempt'] = $attempt;
+                    $evidence['submission_previous_status'] = $row->status->value;
+                    $evidence['submission_token'] = (string) Str::uuid();
+                    $evidence['submission_lease_expires_at'] = RewardPayoutLease::expiresAt($decided)->toIso8601String();
 
                     $row->forceFill([
                         'status' => RewardPayoutRequestStatus::Submitting,
@@ -127,7 +135,15 @@ final readonly class SubmitRewardPayoutAction
                 // preserves the replay-safe operation reference.
                 $outcome = app(RewardPayoutExecutor::class)->submit(RewardPayoutInstructionMapper::fromRequest($submission));
 
-                return $this->recordOutcome($requestId, $outcome, $actorType, $actorId, $actorRole, $decided);
+                return $this->recordOutcome(
+                    $requestId,
+                    (string) ($submission->evidence['submission_token'] ?? ''),
+                    $outcome,
+                    $actorType,
+                    $actorId,
+                    $actorRole,
+                    $decided,
+                );
             });
         } catch (LockTimeoutException) {
             throw new InvalidArgumentException('Another payout send for this request is in flight; retry the submission.');
@@ -136,13 +152,14 @@ final readonly class SubmitRewardPayoutAction
 
     private function recordOutcome(
         string $requestId,
+        string $submissionToken,
         RewardPayoutExecution $outcome,
         string $actorType,
         ?string $actorId,
         string $actorRole,
         CarbonImmutable $decided,
     ): RewardPayoutRequest {
-        return DB::transaction(function () use ($requestId, $outcome, $actorType, $actorId, $actorRole, $decided): RewardPayoutRequest {
+        return DB::transaction(function () use ($requestId, $submissionToken, $outcome, $actorType, $actorId, $actorRole, $decided): RewardPayoutRequest {
             $pre = RewardPayoutRequest::query()->whereKey($requestId)->firstOrFail();
 
             // Award -> request -> funding: the shared cross-domain order,
@@ -152,6 +169,26 @@ final readonly class SubmitRewardPayoutAction
             $row = RewardPayoutRequest::query()->whereKey($requestId)->lockForUpdate()->firstOrFail();
 
             RewardBudgetLedger::lockFunding((string) $row->program_id, (string) $row->currency);
+
+            if ($row->status === RewardPayoutRequestStatus::Confirmed) {
+                return $row;
+            }
+
+            $currentToken = (string) ($row->evidence['submission_token'] ?? '');
+
+            if ($submissionToken === '' || ! hash_equals($submissionToken, $currentToken)) {
+                throw new InvalidArgumentException('Payout submission was superseded by a newer attempt; refusing the stale provider outcome.');
+            }
+
+            if (! in_array($row->status, [
+                RewardPayoutRequestStatus::Submitting,
+                RewardPayoutRequestStatus::Unknown,
+                RewardPayoutRequestStatus::Submitted,
+            ], true)) {
+                throw new InvalidArgumentException(
+                    'Payout state changed while the send was in flight; refusing to record the stale provider outcome. Reconcile the payout instead.'
+                );
+            }
 
             $this->storeExternalRefs($row, $outcome);
 

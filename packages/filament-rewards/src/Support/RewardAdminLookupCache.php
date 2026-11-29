@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentRewards\Support;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\QueryException;
@@ -32,30 +33,123 @@ final class RewardAdminLookupCache
     /** @var array<string, bool> */
     private array $visibleRecords = [];
 
+    /** @var array<string, string> */
+    private array $awardRecipients = [];
+
     public function recipientLabel(string $recipientType, string $recipientId): string
     {
-        $key = $this->ownerKey() . '|' . $recipientType . '|' . $recipientId;
+        $key = $this->recipientKey($recipientType, $recipientId);
 
         if (array_key_exists($key, $this->recipients)) {
             return $this->recipients[$key];
         }
 
-        $label = $recipientId;
-        $class = Relation::getMorphedModel($recipientType) ?? $recipientType;
+        $this->preloadRecipientPairs([$recipientType => [$recipientId => true]]);
 
-        if (is_string($class) && class_exists($class) && is_subclass_of($class, Model::class)) {
-            try {
-                $model = $class::query()->whereKey($recipientId)->first();
+        return $this->recipients[$key] ?? $recipientId;
+    }
 
-                if ($model instanceof Model) {
-                    $label = $this->modelLabel($model, $recipientId);
-                }
-            } catch (QueryException) {
-                $label = $recipientId;
+    /**
+     * Batch-load labels for the visible table page, one typed Eloquent query
+     * per recipient morph type. Recipient global scopes and each model's own
+     * connection apply; a raw cross-table subselect cannot preserve either.
+     */
+    public function preloadRecipients(
+        iterable $records,
+        string $typeAttribute = 'recipient_type',
+        string $idAttribute = 'recipient_id',
+    ): void {
+        $pairs = [];
+
+        foreach ($records as $record) {
+            if (! $record instanceof Model) {
+                continue;
+            }
+
+            $type = $record->getAttribute($typeAttribute);
+            $id = $record->getAttribute($idAttribute);
+
+            if (! is_string($type) || $type === '' || (! is_string($id) && ! is_int($id)) || (string) $id === '') {
+                continue;
+            }
+
+            $pairs[$type][(string) $id] = true;
+        }
+
+        $this->preloadRecipientPairs($pairs);
+    }
+
+    /**
+     * Resolve labels for records that reference an award (payouts/appeals).
+     */
+    public function preloadRecipientsViaAward(
+        iterable $records,
+        string $awardAttribute = 'award_id',
+        string $relation = 'award',
+    ): void {
+        $awardIds = [];
+        $awards = [];
+
+        foreach ($records as $record) {
+            if (! $record instanceof Model) {
+                continue;
+            }
+
+            if ($record->relationLoaded($relation) && $record->getRelation($relation) instanceof RewardAward) {
+                $awards[] = $record->getRelation($relation);
+
+                continue;
+            }
+
+            $awardId = $record->getAttribute($awardAttribute);
+
+            if (is_string($awardId) && $awardId !== '') {
+                $awardIds[$awardId] = true;
             }
         }
 
-        return $this->recipients[$key] = $label;
+        if ($awardIds !== []) {
+            foreach (RewardAward::query()
+                ->whereKey(array_keys($awardIds))
+                ->get(['id', 'recipient_type', 'recipient_id']) as $award) {
+                $awards[] = $award;
+            }
+        }
+
+        $pairs = [];
+
+        foreach ($awards as $award) {
+            $pairs[(string) $award->recipient_type][(string) $award->recipient_id] = true;
+        }
+
+        $this->preloadRecipientPairs($pairs);
+
+        foreach ($awards as $award) {
+            $this->awardRecipients[$this->ownerKey() . '|' . (string) $award->getKey()] = $this->recipients[
+                $this->recipientKey((string) $award->recipient_type, (string) $award->recipient_id)
+            ] ?? (string) $award->recipient_id;
+        }
+    }
+
+    public function awardRecipientLabel(string $awardId, string $fallback = ''): string
+    {
+        return $this->awardRecipients[$this->ownerKey() . '|' . $awardId] ?? $fallback;
+    }
+
+    /**
+     * Mark records resolved by a safely scoped table query. A later
+     * direct-record canView() on the same instance still misses the cache and
+     * performs the scoped existence check, so direct access remains guarded.
+     */
+    public function markListed(iterable $records): void
+    {
+        foreach ($records as $record) {
+            if (! $record instanceof Model) {
+                continue;
+            }
+
+            $this->visibleRecords[$this->ownerKey() . '|' . $record::class . '|' . (string) $record->getKey()] = true;
+        }
     }
 
     public function labelForModel(Model $model, string $recipientId): string
@@ -103,6 +197,51 @@ final class RewardAdminLookupCache
         }
 
         return $this->memoized[$key] = $resolve();
+    }
+
+    /**
+     * @param  array<string, array<string, true>>  $pairs
+     */
+    private function preloadRecipientPairs(array $pairs): void
+    {
+        foreach ($pairs as $type => $ids) {
+            $keys = array_keys($ids);
+
+            foreach ($keys as $id) {
+                $this->recipients[$this->recipientKey($type, $id)] ??= $id;
+            }
+
+            $class = Relation::getMorphedModel($type) ?? $type;
+
+            if ($type === 'user' && (! is_string($class) || ! class_exists($class))) {
+                $configured = config('auth.providers.users.model');
+                $class = is_string($configured) ? $configured : $class;
+            }
+
+            if (! is_string($class) || ! class_exists($class) || ! is_subclass_of($class, Model::class)) {
+                continue;
+            }
+
+            try {
+                $models = $class::query()->whereKey($keys)->get();
+
+                foreach ($models as $model) {
+                    if (! $model instanceof Model) {
+                        continue;
+                    }
+
+                    $id = (string) $model->getKey();
+                    $this->recipients[$this->recipientKey($type, $id)] = $this->modelLabel($model, $id);
+                }
+            } catch (QueryException) {
+                // Keep the fail-closed ID fallback for unsupported rows.
+            }
+        }
+    }
+
+    private function recipientKey(string $recipientType, string $recipientId): string
+    {
+        return $this->ownerKey() . '|' . $recipientType . '|' . $recipientId;
     }
 
     private function ownerKey(): string

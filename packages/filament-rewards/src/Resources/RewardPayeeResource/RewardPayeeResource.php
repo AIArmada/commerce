@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\FilamentRewards\Resources\RewardPayeeResource;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\FilamentRewards\Queries\RewardProgramScopeQuery;
 use AIArmada\FilamentRewards\Resources\RewardPayeeResource\Pages\ListRewardPayees;
 use AIArmada\FilamentRewards\Resources\RewardPayeeResource\Tables\RewardPayeesTable;
 use AIArmada\FilamentRewards\Resources\StaffRewardResource;
@@ -40,15 +39,18 @@ class RewardPayeeResource extends StaffRewardResource
     {
         $config = RewardPayee::ownerScopeConfig();
 
-        $query = $config->enabled
-            ? RewardPayee::query()->forOwner(OwnerContext::resolveConfigured($config), $config->includeGlobal)
-            : RewardPayee::query();
+        if (! $config->enabled) {
+            return RewardPayee::query();
+        }
 
-        return RewardProgramScopeQuery::withRecipientLabel(
-            $query,
-            $query->getModel()->qualifyColumn('recipient_type'),
-            $query->getModel()->qualifyColumn('recipient_id'),
+        $owner = OwnerContext::resolveConfigured($config);
+
+        OwnerContext::assertResolvedOrExplicitGlobal(
+            $owner,
+            'Reward payees require an owner context or explicit global context.',
         );
+
+        return RewardPayee::query()->forOwner($owner, $config->includeGlobal);
     }
 
     #[Override]

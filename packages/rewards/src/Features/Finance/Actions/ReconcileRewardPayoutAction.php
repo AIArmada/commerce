@@ -12,26 +12,26 @@ use AIArmada\Rewards\Features\Finance\Models\RewardPayoutRequest;
 use AIArmada\Rewards\Features\Finance\Persistence\RewardBudgetLedger;
 use AIArmada\Rewards\Features\Finance\Persistence\RewardPayoutGuard;
 use AIArmada\Rewards\Features\Finance\Queries\RewardPayoutInstructionMapper;
+use AIArmada\Rewards\Features\Finance\Support\RewardPayoutLease;
 use AIArmada\Rewards\Support\RewardLedgerEntries;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
- * Reconcile an unknown or submitted payout against the provider.
+ * Reconcile an unknown, submitted, or stuck in-flight payout.
  *
- * The provider query runs outside any transaction, under the affiliate
- * send mutex. A legitimate late completion settles BOTH ledgers through
- * the canonical package transition (payout completed, backing
- * provider completion) plus the app spend; a confirmed provider failure or
- * cancellation fails both ledgers and releases the attempt's
- * reservation; anything else keeps the request with the original
- * operation and payee intact. No new operation is ever created here and
- * no money is released while the old operation may still succeed.
+ * The action first commits a durable Reconciling claim, then queries the
+ * provider outside every transaction. A Submitting or Confirming row may be
+ * claimed only after its durable operation lease expires: the original send
+ * or confirmation is then proven stale before the provider is queried. The
+ * claim blocks cancel/confirm/reversal while the provider result is recorded;
+ * a later outcome reuses the same operation identity, never a new one.
  */
 final readonly class ReconcileRewardPayoutAction
 {
@@ -44,6 +44,7 @@ final readonly class ReconcileRewardPayoutAction
         string $actorRole,
         ?CarbonInterface $decidedAt = null,
     ): RewardPayoutRequest {
+        RewardLedgerEntries::assertOutsideTransaction('Payout reconciliation');
         RewardPayoutGuard::findOrFail($request);
 
         RewardLedgerEntries::assertActor($actorType, $actorId, $actorRole);
@@ -68,17 +69,24 @@ final readonly class ReconcileRewardPayoutAction
             RewardPayoutRequestStatus::Submitted,
             RewardPayoutRequestStatus::Submitting,
             RewardPayoutRequestStatus::Confirming,
+            RewardPayoutRequestStatus::Reconciling,
         ], true)) {
             throw new InvalidArgumentException('Only unknown, submitted, or in-flight payouts can be reconciled.');
         }
 
-        if ($pre->external_payout_id === null && $pre->status !== RewardPayoutRequestStatus::Submitting) {
-            throw new InvalidArgumentException('Payout carries no provider operation; submit it first.');
+        if ($pre->status === RewardPayoutRequestStatus::Submitting
+            && ($pre->evidence['submission_started_at'] ?? null) === null) {
+            throw new InvalidArgumentException('Payout carries no durable submission attempt; refusing to reconcile an unsent request.');
         }
 
         if ($pre->status === RewardPayoutRequestStatus::Submitting
-            && ! is_string($pre->evidence['submission_started_at'] ?? null)) {
-            throw new InvalidArgumentException('Payout carries no durable submission attempt; refusing to reconcile an unsent request.');
+            && RewardPayoutLease::isActive($pre->evidence, 'submission_lease_expires_at', $decided)) {
+            throw new InvalidArgumentException('Payout send is still inside its operation lease; retry reconciliation after the lease expires.');
+        }
+
+        if ($pre->status === RewardPayoutRequestStatus::Confirming
+            && RewardPayoutLease::isActive($pre->evidence, 'confirmation_lease_expires_at', $decided)) {
+            throw new InvalidArgumentException('Payout confirmation is still inside its operation lease; retry reconciliation after the lease expires.');
         }
 
         try {
@@ -89,30 +97,79 @@ final readonly class ReconcileRewardPayoutAction
                 $actorRole,
                 $decided,
             ): RewardPayoutRequest {
-                $gated = DB::transaction(fn (): RewardPayoutRequest => $this->lockedRequest($requestId));
+                $claim = $this->claimReconciliation($requestId, $decided);
+                $token = (string) data_get($claim->evidence, 'reconciliation.token', '');
 
                 // Provider query and provider-ledger settlement run outside
-                // every transaction, under the send mutex. A later DB failure
-                // leaves the durable status untouched and reconciliation
-                // replays the idempotent settlement.
-                $status = app(RewardPayoutExecutor::class)->status(RewardPayoutInstructionMapper::fromRequest($gated));
+                // every transaction under the durable Reconciling claim.
+                $status = app(RewardPayoutExecutor::class)->status(RewardPayoutInstructionMapper::fromRequest($claim));
                 $status = mb_strtolower(mb_trim($status));
 
                 if (in_array($status, ['completed', 'complete', 'paid', 'succeeded', 'success'], true)) {
-                    $this->settlePackage($gated, 'completed');
+                    $this->settlePackage($claim, 'completed');
                 } elseif (in_array($status, ['failed', 'failure', 'cancelled', 'canceled', 'rejected', 'declined'], true)) {
-                    $this->settlePackage($gated, 'failed');
+                    $this->settlePackage($claim, 'failed');
                 }
 
-                return $this->apply($requestId, $status, $actorType, $actorId, $actorRole, $decided);
+                return $this->apply($requestId, $token, $status, $actorType, $actorId, $actorRole, $decided);
             });
         } catch (LockTimeoutException) {
             throw new InvalidArgumentException('Another payout operation for this request is in flight; retry the reconciliation.');
         }
     }
 
+    /**
+     * Commits the durable settle claim. A stuck Submitting/Confirming row is
+     * claimable only after the original operation lease expires.
+     */
+    private function claimReconciliation(string $requestId, CarbonImmutable $decided): RewardPayoutRequest
+    {
+        return DB::transaction(function () use ($requestId, $decided): RewardPayoutRequest {
+            $row = $this->lockedRequest($requestId);
+
+            if ($row->status === RewardPayoutRequestStatus::Reconciling) {
+                return $row;
+            }
+
+            if (! in_array($row->status, [
+                RewardPayoutRequestStatus::Unknown,
+                RewardPayoutRequestStatus::Submitted,
+                RewardPayoutRequestStatus::Submitting,
+                RewardPayoutRequestStatus::Confirming,
+            ], true)) {
+                throw new InvalidArgumentException('Only unknown, submitted, or in-flight payouts can be reconciled.');
+            }
+
+            if ($row->status === RewardPayoutRequestStatus::Submitting
+                && RewardPayoutLease::isActive($row->evidence, 'submission_lease_expires_at', $decided)) {
+                throw new InvalidArgumentException('Payout send is still inside its operation lease; retry reconciliation after the lease expires.');
+            }
+
+            if ($row->status === RewardPayoutRequestStatus::Confirming
+                && RewardPayoutLease::isActive($row->evidence, 'confirmation_lease_expires_at', $decided)) {
+                throw new InvalidArgumentException('Payout confirmation is still inside its operation lease; retry reconciliation after the lease expires.');
+            }
+
+            $evidence = $row->evidence ?? [];
+            $evidence['reconciliation'] = [
+                'previous_status' => $row->status->value,
+                'started_at' => $decided->toIso8601String(),
+                'token' => (string) Str::uuid(),
+                'lease_expires_at' => RewardPayoutLease::expiresAt($decided)->toIso8601String(),
+            ];
+
+            $row->forceFill([
+                'status' => RewardPayoutRequestStatus::Reconciling,
+                'evidence' => $evidence,
+            ])->save();
+
+            return $row->refresh();
+        });
+    }
+
     private function apply(
         string $requestId,
+        string $reconciliationToken,
         string $status,
         string $actorType,
         ?string $actorId,
@@ -121,6 +178,7 @@ final readonly class ReconcileRewardPayoutAction
     ): RewardPayoutRequest {
         return DB::transaction(function () use (
             $requestId,
+            $reconciliationToken,
             $status,
             $actorType,
             $actorId,
@@ -129,13 +187,14 @@ final readonly class ReconcileRewardPayoutAction
         ): RewardPayoutRequest {
             $row = $this->lockedRequest($requestId);
 
-            if (! in_array($row->status, [
-                RewardPayoutRequestStatus::Unknown,
-                RewardPayoutRequestStatus::Submitted,
-                RewardPayoutRequestStatus::Submitting,
-                RewardPayoutRequestStatus::Confirming,
-            ], true)) {
+            if ($row->status !== RewardPayoutRequestStatus::Reconciling) {
                 return $row;
+            }
+
+            $currentToken = (string) data_get($row->evidence, 'reconciliation.token', '');
+
+            if ($reconciliationToken === '' || ! hash_equals($reconciliationToken, $currentToken)) {
+                throw new InvalidArgumentException('Payout reconciliation was superseded by a newer claim; refusing the stale provider result.');
             }
 
             $total = (int) $row->amount_minor + ((string) $row->fee_payer === 'program' ? (int) $row->fee_minor : 0);
@@ -173,10 +232,16 @@ final readonly class ReconcileRewardPayoutAction
                     RewardBudgetLedger::lockedBalances($programId, $currency)
                 );
 
+                $evidence = $row->evidence ?? [];
+                $evidence['reconciliation']['provider_status'] = $status;
+                $evidence['reconciliation']['finished_at'] = $decided->toIso8601String();
+
                 $row->forceFill([
                     'status' => RewardPayoutRequestStatus::Confirmed,
                     'failure_code' => null,
+                    'evidence' => $evidence,
                     'confirmed_by' => $actorId,
+                    'submitted_at' => $row->submitted_at ?? $decided,
                     'confirmed_at' => $decided,
                 ])->save();
 
@@ -207,15 +272,19 @@ final readonly class ReconcileRewardPayoutAction
                     RewardBudgetLedger::lockedBalances($programId, $currency)
                 );
 
+                $evidence = $row->evidence ?? [];
+                $evidence['reconciliation']['provider_status'] = $status;
+                $evidence['reconciliation']['finished_at'] = $decided->toIso8601String();
+
                 $fill = [
                     'status' => RewardPayoutRequestStatus::Failed,
                     'failure_code' => 'PROVIDER_RECONCILED_' . $status,
+                    'evidence' => $evidence,
                 ];
 
                 if ($attempt <= 1) {
                     $fill['failed_at'] = $decided;
                 } else {
-                    $evidence = $row->evidence ?? [];
                     $refailures = $evidence['refailures'] ?? [];
                     $refailures[] = [
                         'at' => $decided->toIso8601String(),
@@ -234,15 +303,15 @@ final readonly class ReconcileRewardPayoutAction
             $evidence = $row->evidence ?? [];
             $evidence['last_reconciled_at'] = $decided->toIso8601String();
             $evidence['last_provider_status'] = $status;
+            $evidence['reconciliation']['provider_status'] = $status;
+            $evidence['reconciliation']['finished_at'] = $decided->toIso8601String();
 
-            $fill = [
+            $row->forceFill([
                 'status' => in_array($status, ['submitted', 'pending', 'processing', 'in_progress'], true)
                     ? RewardPayoutRequestStatus::Submitted
                     : RewardPayoutRequestStatus::Unknown,
                 'evidence' => $evidence,
-            ];
-
-            $row->forceFill($fill)->save();
+            ])->save();
 
             return $row->refresh();
         });
@@ -252,7 +321,8 @@ final readonly class ReconcileRewardPayoutAction
      * Settles the provider ledger through the bound executor: completing
      * records provider completion, failing records provider failure. The
      * executor records the outcome core passes in; core only stamps what
-     * the provider outcome proves.
+     * the provider outcome proves. The stable request/operation identity
+     * makes a resumed settlement safe.
      */
     private function settlePackage(RewardPayoutRequest $row, string $externalStatus): void
     {

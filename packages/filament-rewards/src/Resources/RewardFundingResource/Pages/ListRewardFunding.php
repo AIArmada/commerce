@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentRewards\Resources\RewardFundingResource\Pages;
 
+use AIArmada\FilamentRewards\Resources\Concerns\PreloadsRewardAdminLookups;
 use AIArmada\FilamentRewards\Resources\RewardFundingResource\RewardFundingResource;
 use AIArmada\FilamentRewards\Support\RewardAdminPresenter;
 use AIArmada\Rewards\Features\Finance\Actions\RecordRewardFundingAction;
@@ -25,6 +26,8 @@ use InvalidArgumentException;
 
 class ListRewardFunding extends ListRecords
 {
+    use PreloadsRewardAdminLookups;
+
     protected static string $resource = RewardFundingResource::class;
 
     /**

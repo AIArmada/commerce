@@ -11,31 +11,25 @@ use AIArmada\Membership\Models\MembershipApplication;
 use AIArmada\Membership\Models\MembershipInvitation;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 
 final readonly class CancelPendingMembershipRequestsAction
 {
     public function handle(Model $subject): void
     {
-        DB::transaction(function () use ($subject): void {
+        $connection = $subject->getConnection();
+
+        $connection->transaction(function () use ($subject, $connection): void {
             $subject->newQuery()->whereKey($subject->getKey())->lockForUpdate()->firstOrFail();
 
-            $this->cancelChildren($subject);
+            $this->cancelChildren($subject, $connection->getName());
         });
     }
 
-    public function handleDeleted(Model $subject): void
-    {
-        DB::transaction(function () use ($subject): void {
-            $this->cancelChildren($subject);
-        });
-    }
-
-    private function cancelChildren(Model $subject): void
+    private function cancelChildren(Model $subject, ?string $connection): void
     {
         $now = CarbonImmutable::now();
 
-        MembershipApplication::query()->whereMorphedTo('subject', $subject)
+        MembershipApplication::on($connection)->whereMorphedTo('subject', $subject)
             ->withoutGlobalScope(OwnerScope::class)
             ->where('status', ApplicationStatus::Pending->value)
             ->update([
@@ -43,7 +37,7 @@ final readonly class CancelPendingMembershipRequestsAction
                 'cancelled_at' => $now,
             ]);
 
-        MembershipInvitation::query()->whereMorphedTo('subject', $subject)
+        MembershipInvitation::on($connection)->whereMorphedTo('subject', $subject)
             ->withoutGlobalScope(OwnerScope::class)
             ->where('status', InvitationStatus::Pending->value)
             ->update([

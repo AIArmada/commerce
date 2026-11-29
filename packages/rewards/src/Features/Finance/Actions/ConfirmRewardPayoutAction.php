@@ -12,12 +12,14 @@ use AIArmada\Rewards\Features\Finance\Models\RewardPayoutRequest;
 use AIArmada\Rewards\Features\Finance\Persistence\RewardBudgetLedger;
 use AIArmada\Rewards\Features\Finance\Persistence\RewardPayoutGuard;
 use AIArmada\Rewards\Features\Finance\Queries\RewardPayoutInstructionMapper;
+use AIArmada\Rewards\Features\Finance\Support\RewardPayoutLease;
 use AIArmada\Rewards\Support\RewardLedgerEntries;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
@@ -48,6 +50,7 @@ final readonly class ConfirmRewardPayoutAction
         string $actorRole,
         ?CarbonInterface $decidedAt = null,
     ): RewardPayoutRequest {
+        RewardLedgerEntries::assertOutsideTransaction('Payout confirmation');
         RewardPayoutGuard::findOrFail($request);
 
         RewardLedgerEntries::assertActor($actorType, $actorId, $actorRole);
@@ -87,6 +90,7 @@ final readonly class ConfirmRewardPayoutAction
                 $decided,
             ): RewardPayoutRequest {
                 $row = $this->beginConfirmation($requestId, $actorId, $decided);
+                $token = (string) ($row->evidence['confirmation_token'] ?? '');
 
                 // Provider completion outside every transaction; the durable
                 // Confirming state keeps settlement retry-safe.
@@ -96,7 +100,7 @@ final readonly class ConfirmRewardPayoutAction
                     ['reference' => $bankReference, 'status' => 'manual-confirmed']
                 );
 
-                return $this->finishConfirmation($requestId, $transferEvidence, $bankReference, $actorId, $actorRole, $decided);
+                return $this->finishConfirmation($requestId, $token, $transferEvidence, $bankReference, $actorId, $actorRole, $decided);
             });
         } catch (LockTimeoutException) {
             throw new InvalidArgumentException('Another payout operation for this request is in flight; retry the confirmation.');
@@ -116,14 +120,6 @@ final readonly class ConfirmRewardPayoutAction
 
             $locked = RewardPayoutRequest::query()->whereKey($requestId)->lockForUpdate()->firstOrFail();
 
-            if ($locked->status === RewardPayoutRequestStatus::Confirming) {
-                return $locked;
-            }
-
-            if ($locked->status !== RewardPayoutRequestStatus::Submitted) {
-                throw new InvalidArgumentException('Only submitted payouts can be confirmed.');
-            }
-
             if ((string) $locked->award_id !== $award->id) {
                 throw new InvalidArgumentException('Payout award binding is incoherent.');
             }
@@ -140,6 +136,14 @@ final readonly class ConfirmRewardPayoutAction
                 throw new InvalidArgumentException('Submitted payout carries no provider operation; refusing blind confirmation.');
             }
 
+            if ($locked->status === RewardPayoutRequestStatus::Confirming) {
+                return $locked;
+            }
+
+            if ($locked->status !== RewardPayoutRequestStatus::Submitted) {
+                throw new InvalidArgumentException('Only submitted payouts can be confirmed.');
+            }
+
             $total = (int) $locked->amount_minor + ((string) $locked->fee_payer === 'program' ? (int) $locked->fee_minor : 0);
 
             $balances = RewardBudgetLedger::lockedBalances((string) $locked->program_id, (string) $locked->currency);
@@ -150,6 +154,8 @@ final readonly class ConfirmRewardPayoutAction
 
             $evidence = $locked->evidence ?? [];
             $evidence['confirmation_started_at'] = $decided->toIso8601String();
+            $evidence['confirmation_token'] = (string) Str::uuid();
+            $evidence['confirmation_lease_expires_at'] = RewardPayoutLease::expiresAt($decided)->toIso8601String();
 
             $locked->forceFill([
                 'status' => RewardPayoutRequestStatus::Confirming,
@@ -162,13 +168,14 @@ final readonly class ConfirmRewardPayoutAction
 
     private function finishConfirmation(
         string $requestId,
+        string $confirmationToken,
         array $transferEvidence,
         string $bankReference,
         ?string $actorId,
         string $actorRole,
         CarbonImmutable $decided,
     ): RewardPayoutRequest {
-        return DB::transaction(function () use ($requestId, $transferEvidence, $bankReference, $actorId, $actorRole, $decided): RewardPayoutRequest {
+        return DB::transaction(function () use ($requestId, $confirmationToken, $transferEvidence, $bankReference, $actorId, $actorRole, $decided): RewardPayoutRequest {
             $pre = RewardPayoutRequest::query()->whereKey($requestId)->firstOrFail();
 
             app(RewardAwardLockApi::class)->lockScopedAward((string) $pre->award_id);
@@ -181,6 +188,12 @@ final readonly class ConfirmRewardPayoutAction
 
             if ($locked->status !== RewardPayoutRequestStatus::Confirming) {
                 throw new InvalidArgumentException('Payout confirmation is no longer in flight.');
+            }
+
+            $currentToken = (string) ($locked->evidence['confirmation_token'] ?? '');
+
+            if ($confirmationToken !== '' && ! hash_equals($confirmationToken, $currentToken)) {
+                throw new InvalidArgumentException('Payout confirmation was superseded by a newer attempt; refusing the stale settlement.');
             }
 
             $total = (int) $locked->amount_minor + ((string) $locked->fee_payer === 'program' ? (int) $locked->fee_minor : 0);

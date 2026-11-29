@@ -316,15 +316,17 @@ every new invitation emits a delivery event.
 ## Deleting a Subject
 
 Deleting a `HasMembers` subject cancels its pending applications and revokes
-its pending invitations across all owner scopes after the delete commits, in
-its own transaction. A vetoed or failed delete never strands cancelled
-requests, and membership actions that resolve the subject under lock cannot
-create new pending rows after the delete. Terminal history is preserved. The
-cleanup uses mass updates, so application and invitation model events do not
-fire, and the timestamps are recorded without actor attribution
-(`cancelled_by`/`revoked_by` stay null). Member pivot rows, member user
-records, and authorization roles are intentionally untouched; the host model
-owns that cleanup when its domain requires it.
+its pending invitations across all owner scopes in the same transaction as the
+delete, after locking the subject row first. The trait wraps `delete()` so a
+vetoing `deleting` listener or a failed child update rolls the whole unit
+back; an already-open caller transaction remains the unit. Membership actions
+that resolve the subject under lock cannot create new pending rows after the
+delete. Terminal history is preserved. The cleanup uses mass updates, so
+application and invitation model events do not fire, and the timestamps are
+recorded without actor attribution (`cancelled_by`/`revoked_by` stay null).
+Member pivot rows, member user records, and authorization roles are
+intentionally untouched; the host model owns that cleanup when its domain
+requires it.
 
 ## Apply for Membership
 

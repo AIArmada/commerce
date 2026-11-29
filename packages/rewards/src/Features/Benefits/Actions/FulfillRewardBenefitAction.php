@@ -6,6 +6,7 @@ namespace AIArmada\Rewards\Features\Benefits\Actions;
 
 use AIArmada\Rewards\Contracts\RewardBenefitCouponFulfillment;
 use AIArmada\Rewards\Contracts\RewardRecipientResolver;
+use AIArmada\Rewards\Data\RewardCouponTerms;
 use AIArmada\Rewards\Data\RewardReservationSubmissionStatus;
 use AIArmada\Rewards\Enums\RewardBenefitGrantStatus;
 use AIArmada\Rewards\Enums\RewardBenefitStockKind;
@@ -112,11 +113,14 @@ final readonly class FulfillRewardBenefitAction
         array $handoffEvidence,
         CarbonImmutable $decided,
     ): RewardBenefitGrant {
-        $prepared = DB::transaction(function () use ($grantId, $decided): RewardBenefitGrant {
+        RewardLedgerEntries::assertOutsideTransaction('Coupon fulfillment');
+
+        /** @var array{grant: RewardBenefitGrant, terms: RewardCouponTerms|null} $prepared */
+        $prepared = DB::transaction(function () use ($grantId, $decided): array {
             $locked = $this->lockGrant($grantId);
 
             if ($locked->status === RewardBenefitGrantStatus::Issued) {
-                return $locked;
+                return ['grant' => $locked, 'terms' => null];
             }
 
             if (! in_array($locked->status, [RewardBenefitGrantStatus::Reserved, RewardBenefitGrantStatus::Issuing], true)) {
@@ -124,28 +128,48 @@ final readonly class FulfillRewardBenefitAction
             }
 
             $item = $this->lockItem($locked);
-            $this->assertItemFulfillable($item, $decided);
-            $this->assertCouponTerms($item);
 
             if ($locked->status === RewardBenefitGrantStatus::Reserved) {
+                $this->assertItemFulfillable($item, $decided);
+
+                $terms = RewardCouponMapper::terms($item);
+                $terms->assertValidVoucherTerms();
+
                 $evidence = $locked->evidence ?? [];
                 $evidence['fulfillment_started_at'] = $decided->toIso8601String();
+                $evidence['coupon_terms'] = $terms->toSnapshot();
 
                 $locked->forceFill([
                     'status' => RewardBenefitGrantStatus::Issuing,
                     'evidence' => $evidence,
                 ])->save();
+
+                return ['grant' => $locked->refresh(), 'terms' => $terms];
             }
 
-            return $locked->refresh();
+            $frozen = $locked->evidence['coupon_terms'] ?? null;
+
+            if (! is_array($frozen)) {
+                throw new InvalidArgumentException('Coupon fulfillment is in flight without frozen voucher terms; refusing to re-issue mutable terms.');
+            }
+
+            $terms = RewardCouponTerms::fromSnapshot($frozen);
+            $terms->assertValidVoucherTerms();
+
+            return ['grant' => $locked, 'terms' => $terms];
         });
 
-        if ($prepared->status === RewardBenefitGrantStatus::Issued) {
-            return $prepared;
+        if ($prepared['grant']->status === RewardBenefitGrantStatus::Issued) {
+            return $prepared['grant'];
         }
 
-        $item = RewardBenefitItem::query()->whereKey((string) $prepared->item_id)->firstOrFail();
-        $externalRef = $this->issueCoupon($prepared, $item, $decided);
+        $terms = $prepared['terms'];
+
+        if (! $terms instanceof RewardCouponTerms) {
+            throw new InvalidArgumentException('Coupon fulfillment is missing its frozen terms.');
+        }
+
+        $externalRef = $this->issueCoupon($prepared['grant'], $terms, $decided);
 
         return DB::transaction(function () use ($grantId, $externalRef, $handoffEvidence, $actorType, $actorId, $actorRole, $decided): RewardBenefitGrant {
             $locked = $this->lockGrant($grantId);
@@ -158,8 +182,10 @@ final readonly class FulfillRewardBenefitAction
                 throw new InvalidArgumentException('Coupon fulfillment is no longer in flight.');
             }
 
+            // The coupon was already issued against frozen terms. Expiry or
+            // edits on the mutable catalog item must not strand that
+            // successful issue; the item row is locked only for the stock leg.
             $lockedItem = $this->lockItem($locked);
-            $this->assertItemFulfillable($lockedItem, $decided);
 
             $this->consumeAndIssue($locked, $lockedItem, $externalRef, $handoffEvidence, $actorType, $actorId, $actorRole, $decided);
 
@@ -187,15 +213,6 @@ final readonly class FulfillRewardBenefitAction
     {
         if ($item->expires_at !== null && ! $item->expires_at->greaterThan($decided)) {
             throw new InvalidArgumentException('Benefit item has expired; expire or cancel the grant instead.');
-        }
-    }
-
-    private function assertCouponTerms(RewardBenefitItem $item): void
-    {
-        $config = $item->fulfillment_config['voucher'] ?? null;
-
-        if (! is_array($config)) {
-            throw new InvalidArgumentException('Coupon fulfillment requires frozen voucher terms on the catalog item.');
         }
     }
 
@@ -269,11 +286,9 @@ final readonly class FulfillRewardBenefitAction
 
     private function issueCoupon(
         RewardBenefitGrant $grant,
-        RewardBenefitItem $item,
+        RewardCouponTerms $terms,
         CarbonImmutable $decided,
     ): string {
-        $this->assertCouponTerms($item);
-
         $allowed = RewardLedgerEntries::recipientTypes();
 
         if (! in_array((string) $grant->recipient_type, $allowed, true)) {
@@ -286,6 +301,6 @@ final readonly class FulfillRewardBenefitAction
 
         // Recipient-bound issuance through the bound coupon contract.
         // Validation and usage recording refuse any other account.
-        return app(RewardBenefitCouponFulfillment::class)->issue(RewardCouponMapper::grant($grant), RewardCouponMapper::terms($item), $decided);
+        return app(RewardBenefitCouponFulfillment::class)->issue(RewardCouponMapper::grant($grant), $terms, $decided);
     }
 }

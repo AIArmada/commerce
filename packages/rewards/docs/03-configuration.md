@@ -76,9 +76,15 @@ rail) never reaches another tenant's programs.
 ],
 
 'payouts' => [
-    'methods' => ['manual'],   // methods the default catalog serves
+    'methods' => ['manual'],           // methods the default catalog serves
+    'operation_lease_seconds' => 300,  // stale send/confirm takeover window
 ],
 ```
+
+`operation_lease_seconds` is the durable lease a payout action records
+before calling a provider. Reconciliation can demote a `submitting` or
+`confirming` request only after this lease expires; the stable operation
+identity makes a resumed provider call safe.
 
 To disable payout execution explicitly, configure `methods` as an
 empty array and bind `RewardPayoutExecutor` to

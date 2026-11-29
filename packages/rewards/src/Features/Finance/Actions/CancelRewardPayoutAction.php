@@ -12,12 +12,14 @@ use AIArmada\Rewards\Features\Finance\Models\RewardPayoutRequest;
 use AIArmada\Rewards\Features\Finance\Persistence\RewardBudgetLedger;
 use AIArmada\Rewards\Features\Finance\Persistence\RewardPayoutGuard;
 use AIArmada\Rewards\Features\Finance\Queries\RewardPayoutInstructionMapper;
+use AIArmada\Rewards\Features\Finance\Support\RewardPayoutLease;
 use AIArmada\Rewards\Support\RewardLedgerEntries;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use Throwable;
@@ -25,19 +27,17 @@ use Throwable;
 /**
  * Cancel a payout request.
  *
- * The durable provider operation is inspected before anything moves: a
- * request WITH a bound operation is never treated as never-submitted.
- * Operations the provider may hold cancel ONLY when the provider
- * confirms the cancel through the bound executor: cancel=false,
- * unsupported, or uncertain is NOT confirmed failure — the request
- * stays with its reservation and original operation intact, and
- * reconciliation must accept legitimate late completion.
- * Submitted/confirmed rows never cancel here; post-payment correction
- * flows through the recovery workflow.
+ * A provider-backed operation is never cancelled on a guess. The action
+ * commits a durable Cancelling claim BEFORE asking the provider, then records
+ * the provider-confirmed phase (CancelConfirmed) before releasing the
+ * reservation and closing as Cancelled. A denied or uncertain provider
+ * cancel restores the prior status with the reservation intact, so an
+ * ambiguous operation is never stranded or silently released.
  *
- * The per-request send mutex serializes cancellation against in-flight
- * submits, reconciles, and confirmations, so a cancel can never slip
- * between a provider send and its recording.
+ * Direct cancellation is only for requested/approved rows that never held a
+ * provider operation. Unknown rows are always ambiguous — even without a
+ * provider id — because the original send may have reached the rail. They
+ * cancel only through the provider-confirmed path.
  */
 final readonly class CancelRewardPayoutAction
 {
@@ -51,6 +51,7 @@ final readonly class CancelRewardPayoutAction
         string $reason,
         ?CarbonInterface $decidedAt = null,
     ): RewardPayoutRequest {
+        RewardLedgerEntries::assertOutsideTransaction('Payout cancellation');
         RewardPayoutGuard::findOrFail($request);
 
         RewardLedgerEntries::assertActor($actorType, $actorId, $actorRole);
@@ -74,10 +75,14 @@ final readonly class CancelRewardPayoutAction
         if (! in_array($pre->status, [
             RewardPayoutRequestStatus::Requested,
             RewardPayoutRequestStatus::Approved,
+            RewardPayoutRequestStatus::Submitted,
             RewardPayoutRequestStatus::Unknown,
             RewardPayoutRequestStatus::Cancelling,
+            RewardPayoutRequestStatus::CancelConfirmed,
         ], true)) {
-            throw new InvalidArgumentException('Only requested, approved, unknown, or in-flight payouts can be cancelled.');
+            throw new InvalidArgumentException(
+                'Only requested, approved, submitted, unknown, or in-flight payouts can be cancelled.'
+            );
         }
 
         $preAward = app(RewardAwardLockApi::class)->findAwardDecision((string) $pre->award_id);
@@ -94,24 +99,35 @@ final readonly class CancelRewardPayoutAction
                 $actorRole,
                 $decided,
             ): RewardPayoutRequest {
-                $plan = $this->plan($requestId);
+                $claim = $this->claimCancellation($requestId, $decided);
 
-                if ($plan === 'direct') {
+                if ($claim['plan'] === 'direct') {
                     return $this->cancelDirect($requestId, $actorType, $actorId, $actorRole, $decided);
                 }
 
-                $current = RewardPayoutRequest::query()->whereKey($requestId)->firstOrFail();
+                $row = $claim['row'];
 
-                if ($current->status !== RewardPayoutRequestStatus::Cancelling && ! $this->confirmProviderCancel($requestId)) {
-                    throw new InvalidArgumentException(
-                        'Refused: the provider did not confirm cancellation. The payout keeps its status and reservation; resubmit or reconcile instead.'
-                    );
+                if ($row->status === RewardPayoutRequestStatus::Cancelling) {
+                    $providerConfirmed = $this->confirmProviderCancel($row);
+
+                    if (! $providerConfirmed) {
+                        $this->denyCancellation($requestId, $decided);
+
+                        throw new InvalidArgumentException(
+                            'Refused: the provider did not confirm cancellation. The payout keeps its status and reservation; resubmit or reconcile instead.'
+                        );
+                    }
+
+                    $row = $this->markProviderConfirmed($requestId, $decided);
                 }
 
-                $row = $this->beginProviderCancellation($requestId);
+                if ($row->status !== RewardPayoutRequestStatus::CancelConfirmed) {
+                    throw new InvalidArgumentException('Payout cancellation is no longer in flight.');
+                }
 
                 // Provider settlement outside every transaction; the durable
-                // Cancelling state keeps the reservation until it completes.
+                // CancelConfirmed phase keeps the reservation until the local
+                // release commits exactly once.
                 app(RewardPayoutExecutor::class)->settle(
                     RewardPayoutInstructionMapper::fromRequest($row),
                     'cancelled',
@@ -126,38 +142,68 @@ final readonly class CancelRewardPayoutAction
     }
 
     /**
-     * Inspects the durable operation under the shared locks and returns
-     * the cancellation plan: direct (no provider operation exists), or
-     * provider (the provider may hold the operation — its cancel must
-     * confirm outside the transaction through the bound executor).
+     * Commits the durable cancellation claim before any provider call.
      *
-     * @return 'direct'|'provider'
+     * @return array{plan: 'direct'|'provider', row: RewardPayoutRequest}
      */
-    private function plan(string $requestId): string
+    private function claimCancellation(string $requestId, CarbonImmutable $decided): array
     {
-        return DB::transaction(function () use ($requestId): string {
-            $locked = $this->lockedRequest($requestId);
+        return DB::transaction(function () use ($requestId, $decided): array {
+            $row = $this->lockedRequest($requestId);
 
-            if ($locked->status === RewardPayoutRequestStatus::Cancelling) {
-                return 'provider';
+            if ($row->status === RewardPayoutRequestStatus::Cancelled) {
+                throw new InvalidArgumentException('Payout is already cancelled.');
             }
 
-            if (! in_array($locked->status, [
+            if ($row->status === RewardPayoutRequestStatus::CancelConfirmed) {
+                return ['plan' => 'provider', 'row' => $row];
+            }
+
+            if ($row->status === RewardPayoutRequestStatus::Cancelling) {
+                $confirmedAt = data_get($row->evidence, 'cancellation.provider_cancel_confirmed_at');
+
+                if (is_string($confirmedAt) && $confirmedAt !== '') {
+                    $row->forceFill(['status' => RewardPayoutRequestStatus::CancelConfirmed])->save();
+
+                    return ['plan' => 'provider', 'row' => $row->refresh()];
+                }
+
+                return ['plan' => 'provider', 'row' => $row];
+            }
+
+            if (! in_array($row->status, [
                 RewardPayoutRequestStatus::Requested,
                 RewardPayoutRequestStatus::Approved,
+                RewardPayoutRequestStatus::Submitted,
                 RewardPayoutRequestStatus::Unknown,
             ], true)) {
-                throw new InvalidArgumentException('Only requested, approved, or unknown payouts can be cancelled.');
+                throw new InvalidArgumentException('Only requested, approved, submitted, or unknown payouts can be cancelled.');
             }
 
-            return $locked->external_payout_id === null ? 'direct' : 'provider';
+            if (in_array($row->status, [RewardPayoutRequestStatus::Requested, RewardPayoutRequestStatus::Approved], true)
+                && $row->external_payout_id === null) {
+                return ['plan' => 'direct', 'row' => $row];
+            }
+
+            $evidence = $row->evidence ?? [];
+            $evidence['cancellation'] = [
+                'previous_status' => $row->status->value,
+                'started_at' => $decided->toIso8601String(),
+                'token' => (string) Str::uuid(),
+                'lease_expires_at' => RewardPayoutLease::expiresAt($decided)->toIso8601String(),
+            ];
+
+            $row->forceFill([
+                'status' => RewardPayoutRequestStatus::Cancelling,
+                'evidence' => $evidence,
+            ])->save();
+
+            return ['plan' => 'provider', 'row' => $row->refresh()];
         });
     }
 
-    private function confirmProviderCancel(string $requestId): bool
+    private function confirmProviderCancel(RewardPayoutRequest $row): bool
     {
-        $row = RewardPayoutRequest::query()->whereKey($requestId)->firstOrFail();
-
         // Provider call outside every transaction, under the send mutex.
         try {
             return app(RewardPayoutExecutor::class)->cancel(RewardPayoutInstructionMapper::fromRequest($row)) === true;
@@ -176,18 +222,30 @@ final readonly class CancelRewardPayoutAction
         return DB::transaction(function () use ($requestId, $actorType, $actorId, $actorRole, $decided): RewardPayoutRequest {
             $row = $this->lockedRequest($requestId);
 
+            if ($row->status === RewardPayoutRequestStatus::Cancelled) {
+                return $row;
+            }
+
             if (! in_array($row->status, [
                 RewardPayoutRequestStatus::Requested,
                 RewardPayoutRequestStatus::Approved,
-                RewardPayoutRequestStatus::Unknown,
-            ], true)) {
-                throw new InvalidArgumentException('Only requested, approved, or unknown payouts can be cancelled.');
+            ], true) || $row->external_payout_id !== null) {
+                throw new InvalidArgumentException('Only requested or approved payouts without a provider operation can be cancelled directly.');
             }
 
             $this->releaseReservation($row, 'cancel', $actorType, $actorId, $actorRole, $decided);
 
+            $evidence = $row->evidence ?? [];
+            $evidence['cancellation'] = [
+                'previous_status' => $row->status->value,
+                'provider_operation' => false,
+                'started_at' => $decided->toIso8601String(),
+                'finished_at' => $decided->toIso8601String(),
+            ];
+
             $row->forceFill([
                 'status' => RewardPayoutRequestStatus::Cancelled,
+                'evidence' => $evidence,
                 'cancelled_at' => $decided,
                 'binding_key' => null,
             ])->save();
@@ -196,26 +254,63 @@ final readonly class CancelRewardPayoutAction
         });
     }
 
-    private function beginProviderCancellation(string $requestId): RewardPayoutRequest
+    private function markProviderConfirmed(string $requestId, CarbonImmutable $decided): RewardPayoutRequest
     {
-        return DB::transaction(function () use ($requestId): RewardPayoutRequest {
+        return DB::transaction(function () use ($requestId, $decided): RewardPayoutRequest {
             $row = $this->lockedRequest($requestId);
 
-            if ($row->status === RewardPayoutRequestStatus::Cancelling) {
+            if ($row->status === RewardPayoutRequestStatus::CancelConfirmed) {
                 return $row;
             }
 
-            if (! in_array($row->status, [
-                RewardPayoutRequestStatus::Requested,
-                RewardPayoutRequestStatus::Approved,
-                RewardPayoutRequestStatus::Unknown,
-            ], true)) {
-                throw new InvalidArgumentException('Only requested, approved, or unknown payouts can be cancelled.');
+            if ($row->status !== RewardPayoutRequestStatus::Cancelling) {
+                throw new InvalidArgumentException('Payout cancellation is no longer in flight.');
             }
 
-            $row->forceFill(['status' => RewardPayoutRequestStatus::Cancelling])->save();
+            $evidence = $row->evidence ?? [];
+            $evidence['cancellation'] = array_merge($evidence['cancellation'] ?? [], [
+                'provider_cancel_confirmed_at' => $decided->toIso8601String(),
+            ]);
+
+            $row->forceFill([
+                'status' => RewardPayoutRequestStatus::CancelConfirmed,
+                'evidence' => $evidence,
+            ])->save();
 
             return $row->refresh();
+        });
+    }
+
+    private function denyCancellation(string $requestId, CarbonImmutable $decided): void
+    {
+        DB::transaction(function () use ($requestId, $decided): void {
+            $row = $this->lockedRequest($requestId);
+
+            if ($row->status !== RewardPayoutRequestStatus::Cancelling) {
+                return;
+            }
+
+            $previous = data_get($row->evidence, 'cancellation.previous_status');
+            $restored = is_string($previous) ? RewardPayoutRequestStatus::tryFrom($previous) : null;
+
+            if (! in_array($restored, [
+                RewardPayoutRequestStatus::Requested,
+                RewardPayoutRequestStatus::Approved,
+                RewardPayoutRequestStatus::Submitted,
+                RewardPayoutRequestStatus::Unknown,
+            ], true)) {
+                throw new InvalidArgumentException('Payout cancellation claim lost its previous status; reconcile instead.');
+            }
+
+            $evidence = $row->evidence ?? [];
+            $evidence['cancellation'] = array_merge($evidence['cancellation'] ?? [], [
+                'denied_at' => $decided->toIso8601String(),
+            ]);
+
+            $row->forceFill([
+                'status' => $restored,
+                'evidence' => $evidence,
+            ])->save();
         });
     }
 
@@ -233,14 +328,20 @@ final readonly class CancelRewardPayoutAction
                 return $row;
             }
 
-            if ($row->status !== RewardPayoutRequestStatus::Cancelling) {
+            if ($row->status !== RewardPayoutRequestStatus::CancelConfirmed) {
                 throw new InvalidArgumentException('Payout cancellation is no longer in flight.');
             }
 
             $this->releaseReservation($row, 'cancel', $actorType, $actorId, $actorRole, $decided);
 
+            $evidence = $row->evidence ?? [];
+            $evidence['cancellation'] = array_merge($evidence['cancellation'] ?? [], [
+                'finished_at' => $decided->toIso8601String(),
+            ]);
+
             $row->forceFill([
                 'status' => RewardPayoutRequestStatus::Cancelled,
+                'evidence' => $evidence,
                 'cancelled_at' => $decided,
                 'binding_key' => null,
             ])->save();

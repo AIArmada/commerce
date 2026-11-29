@@ -11,6 +11,8 @@ final readonly class RewardPayoutInstructionMapper
 {
     public static function fromRequest(RewardPayoutRequest $request): RewardPayoutInstruction
     {
+        $reference = data_get($request->evidence, 'submission_reference');
+
         return new RewardPayoutInstruction(
             id: (string) $request->getKey(),
             awardId: $request->award_id,
@@ -22,7 +24,7 @@ final readonly class RewardPayoutInstructionMapper
             feePayer: $request->fee_payer,
             processor: $request->processor,
             operationKey: $request->operation_key,
-            firstReference: $request->first_reference,
+            firstReference: is_string($reference) && $reference !== '' ? $reference : $request->first_reference,
             payeeSnapshot: $request->payee_snapshot,
             status: $request->status->value,
             externalPayoutId: $request->external_payout_id,

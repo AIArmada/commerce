@@ -33,9 +33,10 @@ class RewardPayoutsTable
                 TextColumn::make('first_reference')->label('Reference')->searchable(),
                 TextColumn::make('recipient_label')
                     ->label('Recipient')
-                    ->state(function (RewardPayoutRequest $record): string {
-                        return RewardAdminPresenter::projectedRecipientLabel($record, '—');
-                    }),
+                    ->state(fn (RewardPayoutRequest $record): string => RewardAdminPresenter::awardRecipientLabel(
+                        (string) $record->award_id,
+                        '—',
+                    )),
                 TextColumn::make('amount_minor')->label('Amount (minor)')->numeric(),
                 TextColumn::make('currency')->badge(),
                 TextColumn::make('processor')->badge(),
@@ -58,6 +59,8 @@ class RewardPayoutsTable
                     'confirming' => 'Confirming',
                     'confirmed' => 'Confirmed',
                     'cancelling' => 'Cancelling',
+                    'cancel_confirmed' => 'Cancel confirmed',
+                    'reconciling' => 'Reconciling',
                     'failed' => 'Failed',
                     'unknown' => 'Unknown',
                     'cancelled' => 'Cancelled',
@@ -135,9 +138,15 @@ class RewardPayoutsTable
                     ->icon(Heroicon::OutlinedArrowPath)
                     ->color('warning')
                     ->requiresConfirmation()
-                    ->modalHeading('Reconcile unknown payout')
-                    ->modalDescription('Re-queries the provider. Late completion is accepted; confirmed failure releases the reservation; anything else stays unknown.')
-                    ->visible(fn (RewardPayoutRequest $record): bool => $record->status === RewardPayoutRequestStatus::Unknown)
+                    ->modalHeading('Reconcile payout')
+                    ->modalDescription('Re-queries the provider under a durable settle claim. Late completion is accepted; confirmed failure releases the reservation; a stuck send is demoted only after its operation lease expires.')
+                    ->visible(fn (RewardPayoutRequest $record): bool => in_array($record->status, [
+                        RewardPayoutRequestStatus::Unknown,
+                        RewardPayoutRequestStatus::Submitted,
+                        RewardPayoutRequestStatus::Submitting,
+                        RewardPayoutRequestStatus::Confirming,
+                        RewardPayoutRequestStatus::Reconciling,
+                    ], true))
                     ->action(function (RewardPayoutRequest $record, ReconcileRewardPayoutAction $reconcile): void {
                         $staff = RewardAdminPresenter::staffActor();
                         abort_unless($staff !== null, 403);
@@ -159,9 +168,16 @@ class RewardPayoutsTable
                     ->color('danger')
                     ->requiresConfirmation()
                     ->modalHeading('Cancel payout')
-                    ->modalDescription('Unknown payouts cancel only when the provider confirms. An unconfirmed cancel keeps the reservation — reconcile instead.')
+                    ->modalDescription('Provider-backed payouts persist a durable cancellation claim before the provider is asked. An unconfirmed cancel keeps the reservation and restores the prior state — reconcile instead.')
                     ->schema([Textarea::make('reason')->label('Cancellation reason')->required()->maxLength(2000)->rows(3)])
-                    ->visible(fn (RewardPayoutRequest $record): bool => in_array($record->status, [RewardPayoutRequestStatus::Requested, RewardPayoutRequestStatus::Approved, RewardPayoutRequestStatus::Unknown], true))
+                    ->visible(fn (RewardPayoutRequest $record): bool => in_array($record->status, [
+                        RewardPayoutRequestStatus::Requested,
+                        RewardPayoutRequestStatus::Approved,
+                        RewardPayoutRequestStatus::Submitted,
+                        RewardPayoutRequestStatus::Unknown,
+                        RewardPayoutRequestStatus::Cancelling,
+                        RewardPayoutRequestStatus::CancelConfirmed,
+                    ], true))
                     ->action(function (RewardPayoutRequest $record, array $data, CancelRewardPayoutAction $cancel): void {
                         $staff = RewardAdminPresenter::staffActor();
                         abort_unless($staff !== null, 403);

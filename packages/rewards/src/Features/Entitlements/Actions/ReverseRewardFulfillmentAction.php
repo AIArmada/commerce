@@ -140,6 +140,8 @@ final readonly class ReverseRewardFulfillmentAction
             RewardPayoutRequestStatus::Submitted->value,
             RewardPayoutRequestStatus::Confirming->value,
             RewardPayoutRequestStatus::Cancelling->value,
+            RewardPayoutRequestStatus::CancelConfirmed->value,
+            RewardPayoutRequestStatus::Reconciling->value,
             RewardPayoutRequestStatus::Unknown->value,
         ], true)) {
             throw new InvalidArgumentException(

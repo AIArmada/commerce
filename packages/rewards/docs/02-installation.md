@@ -28,6 +28,21 @@ php artisan migrate
 - `aiarmada/commerce-support`
 - A bound `OwnerResolverInterface` when `rewards.owner.enabled` is true (see [configuration](03-configuration.md)).
 
+## Schema rollout for earlier installations
+
+The owning reward migrations predate this conversion and are edited in
+place. They add owner columns/keys to funding sources and payees, the payout
+cancellation/reconciliation phases, budget/stock/point bucket rows, and the
+benefit/coupon fulfillment terms. This package ships no data backfill.
+
+An installation that already ran an earlier migration set must verify these
+columns, indexes, and uniqueness rules exist before enabling owner-scoped
+funding, payee, payout, or coupon traffic. If they are absent, plan an
+operator-controlled schema rollout against the package migrations and
+reconcile existing data under the host's ownership model before deployment.
+Do not run these migrations against a database whose pre-existing rows have
+no defined owner.
+
 Next: [configuration](03-configuration.md).
 
 ## Upgrading from the pre-Dune rewards package

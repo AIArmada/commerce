@@ -80,6 +80,7 @@ return [
 
     'payouts' => [
         'methods' => ['manual'],
+        'operation_lease_seconds' => 300,
     ],
 
 ];

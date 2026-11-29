@@ -11,9 +11,7 @@ use AIArmada\Rewards\Features\Finance\Models\RewardBudgetBucket;
 use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Program-boundary scoping for admin table queries.
@@ -122,91 +120,6 @@ final class RewardProgramScopeQuery
                 ->select($program->qualifyColumn('title'))
                 ->whereColumn($program->getQualifiedKeyName(), $query->getModel()->qualifyColumn('program_id')),
         ]);
-    }
-
-    /**
-     * Project a recipient label from the configured recipient morph types.
-     * The type/id expressions may be real columns or correlated subqueries
-     * (for example an award-linked ledger row).
-     *
-     * @template TModel of Model
-     *
-     * @param  Builder<TModel>  $query
-     * @return Builder<TModel>
-     */
-    public static function withRecipientLabel(Builder $query, string $typeExpression, string $idExpression): Builder
-    {
-        $parts = [];
-        $bindings = [];
-
-        foreach ((array) config('rewards.recipient_types', []) as $type) {
-            if (! is_string($type) || $type === '') {
-                continue;
-            }
-
-            $class = Relation::getMorphedModel($type) ?? $type;
-
-            if ($type === 'user' && ! class_exists($class)) {
-                $class = (string) config('auth.providers.users.model', '');
-            }
-
-            if (! is_string($class) || ! class_exists($class) || ! is_subclass_of($class, Model::class)) {
-                continue;
-            }
-
-            /** @var Model $model */
-            $model = new $class;
-            $table = $model->getTable();
-            $column = null;
-
-            foreach (['email', 'name', 'display_name'] as $candidate) {
-                if (Schema::hasColumn($table, $candidate)) {
-                    $column = $candidate;
-
-                    break;
-                }
-            }
-
-            if ($column === null) {
-                continue;
-            }
-
-            $parts[] = 'CASE WHEN ' . $typeExpression . ' = ? THEN'
-                . ' (SELECT ' . $column . ' FROM ' . $table
-                . ' WHERE ' . $model->getQualifiedKeyName() . ' = ' . $idExpression . ' LIMIT 1) END';
-            $bindings[] = $type;
-        }
-
-        if ($parts === []) {
-            return $query;
-        }
-
-        self::ensureBaseColumns($query);
-
-        $labelSql = count($parts) === 1
-            ? $parts[0]
-            : 'COALESCE(' . implode(', ', $parts) . ')';
-
-        return $query->selectRaw($labelSql . ' AS recipient_label', $bindings);
-    }
-
-    /**
-     * @template TModel of Model
-     *
-     * @param  Builder<TModel>  $query
-     * @return Builder<TModel>
-     */
-    public static function withAwardRecipientLabel(Builder $query, string $awardColumn = 'award_id'): Builder
-    {
-        $award = new RewardAward;
-        $model = $query->getModel();
-        $id = $model->qualifyColumn($awardColumn);
-
-        return self::withRecipientLabel(
-            $query,
-            '(SELECT recipient_type FROM ' . $award->getTable() . ' WHERE ' . $award->getQualifiedKeyName() . ' = ' . $id . ' LIMIT 1)',
-            '(SELECT recipient_id FROM ' . $award->getTable() . ' WHERE ' . $award->getQualifiedKeyName() . ' = ' . $id . ' LIMIT 1)',
-        );
     }
 
     /**

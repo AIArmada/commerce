@@ -7,22 +7,35 @@ namespace AIArmada\Rewards\Drivers;
 use AIArmada\Rewards\Contracts\RewardBenefitCouponFulfillment;
 use AIArmada\Rewards\Data\RewardCouponGrant;
 use AIArmada\Rewards\Data\RewardCouponTerms;
+use AIArmada\Rewards\Support\RewardLedgerEntries;
+use BackedEnum;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\QueryException;
 use InvalidArgumentException;
 
 /**
  * Optional aiarmada/vouchers coupon fulfillment adapter for benefit grants.
+ *
+ * Issuance is replay-safe: the voucher code is derived from the grant key,
+ * an existing matching voucher is reused, and the wallet claim is idempotent.
+ * A partial issue (voucher created, wallet write failed) therefore completes
+ * on retry without creating a second code. Revocation delegates to the
+ * voucher-owned atomic revoke, which serializes against usage on the voucher
+ * row instead of taking a lock outside a transaction.
  */
 final class VouchersRewardBenefitCouponFulfillment implements RewardBenefitCouponFulfillment
 {
     public function issue(RewardCouponGrant $grant, RewardCouponTerms $item, CarbonImmutable $decided): string
     {
+        $this->assertOutsideTransaction('Coupon issuance');
+
         $createActionClass = 'AIArmada\\Vouchers\\Actions\\CreateVoucher';
         $addToWalletClass = 'AIArmada\\Vouchers\\Actions\\AddVoucherToWallet';
+        $voucherClass = 'AIArmada\\Vouchers\\Models\\Voucher';
 
-        if (! class_exists($createActionClass) || ! class_exists($addToWalletClass)) {
+        if (! class_exists($createActionClass) || ! class_exists($addToWalletClass) || ! class_exists($voucherClass)) {
             throw new InvalidArgumentException('The vouchers package public API is unavailable.');
         }
 
@@ -38,34 +51,55 @@ final class VouchersRewardBenefitCouponFulfillment implements RewardBenefitCoupo
             throw new InvalidArgumentException('Coupon recipient account is missing or unsupported.');
         }
 
-        $code = 'RB-' . mb_strtoupper(mb_substr(hash('sha256', (string) $grant->grantKey), 0, 12));
+        $code = self::codeFor($grant);
+        $value = $this->fixedValue($config, $grant);
 
-        app($createActionClass)->handle([
-            'code' => $code,
-            'name' => mb_substr((string) $item->title, 0, 120),
-            'type' => 'fixed',
-            'value' => ((int) $config['value']) * ((int) $grant->quantity),
-            'currency' => (string) $config['currency'],
-            'usage_limit' => 1,
-            'usage_limit_per_user' => 1,
-            'starts_at' => $decided,
-            'expires_at' => $item->expiresAt,
-            'description' => 'Reward benefit grant ' . $grant->grantKey,
-            'metadata' => [
-                'assignee' => [
-                    'type' => (string) $grant->recipientType,
-                    'id' => (string) $grant->recipientId,
-                ],
-                'grant_key' => (string) $grant->grantKey,
-            ],
-        ]);
+        $voucher = $this->findVoucher($voucherClass, $code);
+
+        if (! $voucher instanceof Model) {
+            try {
+                app($createActionClass)->handle([
+                    'code' => $code,
+                    'name' => mb_substr((string) $item->title, 0, 120),
+                    'type' => 'fixed',
+                    'value' => $value,
+                    'currency' => (string) $config['currency'],
+                    'usage_limit' => 1,
+                    'usage_limit_per_user' => 1,
+                    'starts_at' => $decided,
+                    'expires_at' => $item->expiresAt,
+                    'description' => 'Reward benefit grant ' . $grant->grantKey,
+                    'metadata' => [
+                        'assignee' => [
+                            'type' => (string) $grant->recipientType,
+                            'id' => (string) $grant->recipientId,
+                        ],
+                        'grant_key' => (string) $grant->grantKey,
+                    ],
+                ]);
+            } catch (QueryException $exception) {
+                $voucher = $this->findVoucher($voucherClass, $code);
+
+                if (! $voucher instanceof Model) {
+                    throw $exception;
+                }
+            }
+
+            $voucher = $this->findVoucher($voucherClass, $code);
+
+            if (! $voucher instanceof Model) {
+                throw new InvalidArgumentException('Coupon issuance did not persist the expected voucher.');
+            }
+        }
+
+        $this->assertMatchingVoucher($voucher, $grant, $value, (string) $config['currency']);
 
         app($addToWalletClass)->handle($code, $holder, [
             'grant_key' => (string) $grant->grantKey,
             'benefit_key' => (string) $item->benefitKey,
         ]);
 
-        return $code;
+        return (string) $voucher->getAttribute('code');
     }
 
     public function assertCanonicalUsage(RewardCouponGrant $grant, array $useEvidence): void
@@ -130,34 +164,88 @@ final class VouchersRewardBenefitCouponFulfillment implements RewardBenefitCoupo
 
     public function revoke(RewardCouponGrant $grant): void
     {
-        $voucherClass = 'AIArmada\\Vouchers\\Models\\Voucher';
-        $usageClass = 'AIArmada\\Vouchers\\Models\\VoucherUsage';
-        $expireActionClass = 'AIArmada\\Vouchers\\Actions\\ExpireVoucher';
+        $this->assertOutsideTransaction('Coupon revocation');
 
-        if (! class_exists($voucherClass) || ! class_exists($usageClass) || ! class_exists($expireActionClass)) {
+        $revokeActionClass = 'AIArmada\\Vouchers\\Actions\\RevokeVoucher';
+
+        if (! class_exists($revokeActionClass)) {
             throw new InvalidArgumentException('The vouchers package public API is unavailable.');
         }
 
+        app($revokeActionClass)->handle((string) $grant->externalReference);
+    }
+
+    public static function codeFor(RewardCouponGrant $grant): string
+    {
+        return 'RB-' . mb_strtoupper(mb_substr(hash('sha256', (string) $grant->grantKey), 0, 12));
+    }
+
+    /**
+     * @param  class-string<Model>  $voucherClass
+     */
+    private function findVoucher(string $voucherClass, string $code): ?Model
+    {
         /** @var Model|null $voucher */
         $voucher = $voucherClass::query()
-            ->where('code', (string) $grant->externalReference)
-            ->lockForUpdate()
+            ->where('code', $code)
             ->first();
 
-        if (! $voucher instanceof Model) {
-            throw new InvalidArgumentException('Issued coupon is missing; refusing revocation.');
+        return $voucher;
+    }
+
+    /**
+     * @param  array<string, mixed>  $config
+     */
+    private function fixedValue(array $config, RewardCouponGrant $grant): int
+    {
+        $unit = $config['value'] ?? null;
+        $currency = $config['currency'] ?? null;
+
+        if (! is_int($unit) && ! (is_string($unit) && ctype_digit($unit))) {
+            throw new InvalidArgumentException('Coupon fulfillment requires an integer fixed value.');
         }
 
-        $used = $usageClass::query()
-            ->where('voucher_id', $voucher->getKey())
-            ->lockForUpdate()
-            ->exists();
-
-        if ($used) {
-            throw new InvalidArgumentException('Coupon was used; revocation is closed — open a recovery case instead.');
+        if ((int) $unit <= 0) {
+            throw new InvalidArgumentException('Coupon fulfillment requires a positive fixed value.');
         }
 
-        app($expireActionClass)->handle((string) $grant->externalReference);
+        if (! is_string($currency) || ! preg_match('/^[A-Z]{3}$/', $currency)) {
+            throw new InvalidArgumentException('Coupon fulfillment requires a three-letter currency.');
+        }
+
+        if ((int) $grant->quantity <= 0) {
+            throw new InvalidArgumentException('Coupon fulfillment requires a positive quantity.');
+        }
+
+        return (int) $unit * (int) $grant->quantity;
+    }
+
+    private function assertMatchingVoucher(Model $voucher, RewardCouponGrant $grant, int $value, string $currency): void
+    {
+        $metadata = $voucher->getAttribute('metadata');
+
+        if (! is_array($metadata)
+            || (string) ($metadata['grant_key'] ?? '') !== (string) $grant->grantKey
+            || (string) data_get($metadata, 'assignee.type') !== (string) $grant->recipientType
+            || (string) data_get($metadata, 'assignee.id') !== (string) $grant->recipientId
+        ) {
+            throw new InvalidArgumentException('Coupon code collides with a voucher issued for different frozen terms; refusing the replay.');
+        }
+
+        $type = $voucher->getAttribute('type');
+        $type = $type instanceof BackedEnum ? (string) $type->value : (string) $type;
+
+        if ($type !== 'fixed'
+            || (int) $voucher->getAttribute('value') !== $value
+            || mb_strtoupper((string) $voucher->getAttribute('currency')) !== mb_strtoupper($currency)
+        ) {
+            throw new InvalidArgumentException('Coupon code collides with a voucher for different frozen terms; refusing the replay.');
+        }
+    }
+
+    private function assertOutsideTransaction(string $operation): void
+    {
+        RewardLedgerEntries::assertOutsideTransaction($operation);
     }
 
     private function resolveRecipientModel(string $recipientType, string $recipientId): ?Model

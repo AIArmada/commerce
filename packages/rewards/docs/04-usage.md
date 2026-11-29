@@ -199,15 +199,34 @@ Registration and verification fail closed: a method missing from
 `rewards.payouts.methods` is refused with `Payout method [x] is not
 configured` instead of storing a destination the host cannot pay.
 
-Payout submission, confirmation, cancellation, coupon issuance, and coupon
-revocation commit a durable in-flight state (`submitting`, `confirming`,
-`cancelling`, `issuing`, `revoking`) before any external adapter call. The
-adapter then runs outside every database transaction and a short second
-transaction records the outcome. If the process dies after the adapter
-succeeds, reconcile payout requests; retry benefit grant issuance/revocation
-with the same action. The operation identity (request operation key / grant
-key) makes the adapter call idempotent, and the in-flight state blocks
-reversal and competing lifecycle actions until it is resolved.
+Payout submission, confirmation, cancellation, reconciliation, coupon
+issuance, and coupon revocation commit a durable in-flight state
+(`submitting`, `confirming`, `cancelling`, `reconciling`, `issuing`,
+`revoking`) before any external adapter call. The adapter then runs outside
+every database transaction and a short second transaction records the
+outcome. Calling these actions inside an outer transaction is refused: a
+rolled-back outer transaction would otherwise leave a provider side effect
+without its durable claim. Dispatch the action after the outer transaction
+commits instead. Coupon issuance reuses the grant-derived code and completes
+a missing wallet claim on retry; revocation delegates to the voucher-owned
+atomic revoke, so it serializes with canonical usage on the voucher row.
+
+Provider cancellation is two-phase. `cancelling` is the durable claim
+committed before the provider is asked; `cancel_confirmed` records the
+provider's confirmation before the reservation is released and the request
+closes as `cancelled`. A denied or uncertain provider cancel restores the
+previous status — `requested`, `approved`, `submitted`, or `unknown` — with
+its reservation intact. Only requested/approved requests that never held a
+provider operation cancel directly; every `unknown` request is
+provider-ambiguous even when it has no external id.
+
+Reconciliation commits `reconciling` before querying or settling the
+provider. A `submitting` or `confirming` request is claimable only after its
+operation lease expires; otherwise the reconcile is refused while the
+original call may still be running. A stuck send that resolves to an
+ambiguous provider status becomes `unknown`, which can then be cancelled or
+retried under the same operation identity. Confirmed failure releases the
+attempt and permits a new request attempt.
 
 Cancelling a request that never held a provider operation clears its award
 binding. A later request for the same award creates a new immutable attempt
