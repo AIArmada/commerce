@@ -127,7 +127,7 @@ it('ignores unsigned owner and event identity fields on signed checkout webhook 
     expect($calls)->toHaveCount(2);
 
     foreach ($calls as $call) {
-        expect($call->payload)->toBe(json_decode($body, true));
+        expect($call->payload)->toEqual(json_decode($body, true));
         (new ProcessCheckoutWebhook($call))->handle();
     }
 

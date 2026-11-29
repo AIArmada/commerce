@@ -6,7 +6,10 @@ namespace AIArmada\Jnt\Features\Tracking\EntryPoints\Jobs;
 
 use AIArmada\CommerceSupport\Features\Webhooks\EntryPoints\CommerceWebhookProcessor;
 use AIArmada\Jnt\Features\Tracking\Actions\ProcessTrackingWebhook;
+use AIArmada\Jnt\Features\Tracking\Models\JntWebhookLog;
+use Illuminate\Support\Str;
 use Spatie\WebhookClient\Models\WebhookCall;
+use Throwable;
 
 /**
  * Process J&T Express webhook events.
@@ -16,6 +19,9 @@ use Spatie\WebhookClient\Models\WebhookCall;
 class ProcessJntWebhook extends CommerceWebhookProcessor
 {
     public int $tries = 1;
+
+    /** @var array<string, mixed> */
+    private array $trackingOutcome = [];
 
     public function __construct(WebhookCall $webhookCall)
     {
@@ -130,11 +136,24 @@ class ProcessJntWebhook extends CommerceWebhookProcessor
     /** @param array<string, mixed> $payload */
     protected function processEvent(string $eventType, array $payload): void
     {
-        (new ProcessTrackingWebhook($this->webhookCall))->execute(
+        $this->trackingOutcome = (new ProcessTrackingWebhook($this->webhookCall))->execute(
             $eventType,
             $payload,
             $this->decodeBizContent($payload),
             $this->sanitizePayloadForLogging($payload),
         );
+    }
+
+    /** @return array<string, mixed> */
+    protected function outcomeAttributes(?Throwable $error, float $processingTimeMs): array
+    {
+        if ($error !== null) {
+            return [
+                'processing_status' => JntWebhookLog::STATUS_FAILED,
+                'processing_error' => Str::limit($error->getMessage(), 2000),
+            ];
+        }
+
+        return $this->trackingOutcome;
     }
 }
