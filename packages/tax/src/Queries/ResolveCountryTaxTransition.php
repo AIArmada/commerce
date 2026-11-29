@@ -29,6 +29,7 @@ final readonly class ResolveCountryTaxTransition
         }
 
         $definition = null;
+
         foreach ($preset->zones as $candidate) {
             if ($candidate['code'] === $zoneCode) {
                 $definition = $candidate;
@@ -100,6 +101,8 @@ final readonly class ResolveCountryTaxTransition
 
         $class = TaxOwnerScope::applyStrict(TaxClass::query())
             ->where('slug', $taxClass)
+            ->where('owner_type', $zone->owner_type)
+            ->where('owner_id', $zone->owner_id)
             ->when($lock, fn ($query) => $query->lockForUpdate())
             ->first();
 
@@ -110,6 +113,8 @@ final readonly class ResolveCountryTaxTransition
         $records = TaxOwnerScope::applyStrict(TaxRate::query())
             ->where('zone_id', $zone->id)
             ->where('tax_class', $taxClass)
+            ->where('owner_type', $zone->owner_type)
+            ->where('owner_id', $zone->owner_id)
             ->orderBy('id')
             ->when($lock, fn ($query) => $query->lockForUpdate())
             ->get();

@@ -6,8 +6,8 @@ namespace AIArmada\Tax\Actions;
 
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
-use AIArmada\Tax\Queries\TaxOwnerScope;
 use AIArmada\Tax\Queries\ResolveCountryTaxTransition;
+use AIArmada\Tax\Queries\TaxOwnerScope;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use RuntimeException;
@@ -46,6 +46,8 @@ final readonly class ScheduleCountryTaxRateAction
 
             if ($owner !== null) {
                 $replacement->assignOwner($owner);
+            } elseif (! config('tax.features.owner.enabled', false)) {
+                $replacement->forceFill(['owner_type' => $current->owner_type, 'owner_id' => $current->owner_id]);
             }
 
             if (! $replacement->save()) {

@@ -143,3 +143,36 @@ it('schedules a confirmed rate transition through Artisan', function (): void {
     expect($old->refresh()->effective_until?->toIso8601String())->toBe('2027-09-30T17:00:00+00:00')
         ->and(TaxRate::query()->where('zone_id', $old->zone_id)->where('tax_class', 'standard')->where('rate', 1000)->exists())->toBeTrue();
 });
+
+it('schedules existing owned records when owner scoping is disabled', function (): void {
+    config(['tax.features.owner.enabled' => true]);
+    $owner = User::factory()->create();
+    $old = OwnerContext::withOwner($owner, fn () => unscheduleThaiRate());
+    config(['tax.features.owner.enabled' => false]);
+
+    $id = app(ScheduleCountryTaxRateAction::class)->execute('TH', 'TH', 'standard', $old->id, 700, 1000, new DateTimeImmutable('2027-09-30T17:00:00Z'));
+
+    expect(TaxRate::query()->findOrFail($id)->zone_id)->toBe($old->zone_id)
+        ->and($old->refresh()->effective_until?->toIso8601String())->toBe('2027-09-30T17:00:00+00:00');
+});
+
+it('returns a clean command failure when persistence is cancelled or owner options are empty', function (): void {
+    $old = unscheduleThaiRate();
+    $arguments = [
+        'country' => 'TH',
+        'zone' => 'TH',
+        'class' => 'standard',
+        'rate-id' => $old->id,
+        'expected-rate' => '700',
+        'expected-new-rate' => '1000',
+        'effective-from' => '2027-09-30T17:00:00Z',
+        '--confirm' => true,
+    ];
+
+    $this->artisan('tax:schedule-country-rate', $arguments + ['--owner-type' => '', '--owner-id' => ''])->assertFailed();
+
+    TaxRate::creating(fn (): bool => false);
+
+    $this->artisan('tax:schedule-country-rate', $arguments)->assertFailed();
+    expect($old->refresh()->effective_until)->toBeNull();
+});

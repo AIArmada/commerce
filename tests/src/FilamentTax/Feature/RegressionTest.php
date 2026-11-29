@@ -786,3 +786,64 @@ it('requires rate creation and update permissions plus zone and rate view before
         CarbonImmutable::setTestNow();
     }
 });
+
+it('does not authorize a global zone review from an owned scope even when global reads are enabled', function (): void {
+    config(['tax.features.owner.enabled' => true, 'tax.features.owner.include_global' => true]);
+    $user = roundTwoUser('global-country-review@example.com');
+    test()->actingAs($user);
+    roundTwoGrant('tax.zones.view', 'tax.rates.view');
+
+    $global = OwnerContext::withOwner(null, function (): TaxZone {
+        app(InstallCountryTaxAction::class)->execute('SG');
+
+        return TaxZone::query()->where('code', 'SG')->firstOrFail();
+    });
+
+    OwnerContext::withOwner($user, function () use ($global): void {
+        app(InstallCountryTaxAction::class)->execute('SG');
+
+        $page = new class extends ViewTaxZone
+        {
+            public function getHeaderActions(): array
+            {
+                return parent::getHeaderActions();
+            }
+        };
+        $page->record = $global;
+        $action = collect($page->getHeaderActions())->first(fn (Action $candidate): bool => $candidate->getName() === 'reviewCountryRates');
+
+        expect($action->isAuthorized())->toBeFalse();
+    });
+});
+
+it('hides scheduling choices when installed rates conflict or the zone differs from its preset', function (): void {
+    config(['tax.features.owner.enabled' => false]);
+    test()->actingAs(roundTwoUser('country-schedule-conflict@example.com'));
+    roundTwoGrant('tax.zones.view', 'tax.rates.view', 'tax.rates.update', 'tax.rates.create');
+    app(InstallCountryTaxAction::class)->execute('TH');
+    $zone = TaxZone::query()->where('code', 'TH')->firstOrFail();
+    $rate = TaxRate::query()->where('zone_id', $zone->id)->where('rate', 700)->firstOrFail();
+    $future = TaxRate::query()->where('zone_id', $zone->id)->where('rate', 1000)->firstOrFail();
+    $rate->update(['effective_until' => null]);
+
+    $options = function () use ($rate): array {
+        $page = new ViewTaxRate;
+        $page->record = $rate->refresh();
+        $method = new ReflectionMethod($page, 'presetTransitionOptions');
+
+        return $method->invoke($page);
+    };
+
+    CarbonImmutable::setTestNow(new CarbonImmutable('2026-11-30T00:00:00Z'));
+
+    try {
+        expect($options())->toBeEmpty();
+        $future->delete();
+        expect($options())->toHaveKey('700|1000|2027-09-30T17:00:00Z');
+
+        $zone->update(['priority' => 99]);
+        expect($options())->toBeEmpty();
+    } finally {
+        CarbonImmutable::setTestNow();
+    }
+});

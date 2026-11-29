@@ -8,6 +8,7 @@ use AIArmada\Tax\Actions\InstallCountryTaxAction;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
 use AIArmada\Tax\Queries\ReviewCountryTaxRates;
+use Illuminate\Support\Facades\DB;
 
 it('compares installed schedules without mutating rates', function (): void {
     app(InstallCountryTaxAction::class)->execute('SG');
@@ -87,4 +88,28 @@ it('flags changed zone geography and priority rather than treating matching rate
     expect($difference['installed'])->toContain('countries: MY')
         ->and($difference['baseline'])->toContain('countries: SG')
         ->and($zone->refresh()->priority)->toBe(99);
+});
+
+it('reviews existing owned records when owner scoping is disabled', function (): void {
+    config(['tax.features.owner.enabled' => true]);
+    $owner = User::factory()->create();
+    OwnerContext::withOwner($owner, fn () => app(InstallCountryTaxAction::class)->execute('SG'));
+
+    config(['tax.features.owner.enabled' => false]);
+
+    expect(collect(app(ReviewCountryTaxRates::class)->execute('SG'))->pluck('status')->unique()->values()->all())->toBe(['matches'])
+        ->and(app(InstallCountryTaxAction::class)->execute('SG')->zonesCreated)->toBe(0);
+});
+
+it('does not query installed zones for an unknown preset zone code', function (): void {
+    $reviewer = app(ReviewCountryTaxRates::class);
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        expect($reviewer->execute('SG', 'UNKNOWN'))->toBeEmpty()
+            ->and(DB::getQueryLog())->toBeEmpty();
+    } finally {
+        DB::disableQueryLog();
+    }
 });

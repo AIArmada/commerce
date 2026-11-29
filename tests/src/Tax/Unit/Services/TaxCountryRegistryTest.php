@@ -299,3 +299,30 @@ it('keeps every bundled preset structurally consistent with its source catalog a
         }
     }
 });
+
+it('registers region-only tax classes and reuses immutable country presets', function (): void {
+    $system = new DataCountryTaxSystem('ZZ', [
+        'name' => 'Example',
+        'type' => 'vat',
+        'currency' => 'USD',
+        'tax_id_label' => 'Tax ID',
+        'prices_include_tax' => false,
+        'shipping_taxable' => true,
+        'rates' => ['standard' => 1000],
+        'regions' => [
+            'ZZ-A' => ['name' => 'Example region', 'states' => ['A'], 'rates' => ['regional-only' => 500]],
+        ],
+    ]);
+
+    $preset = $system->preset();
+
+    expect($system->preset())->toBe($preset)
+        ->and(array_column($preset->classes, 'slug'))->toContain('regional-only');
+
+    $registry = app(TaxCountryRegistry::class);
+
+    foreach (['CA', 'MY', 'US', 'SG'] as $code) {
+        $country = $registry->forCountry($code);
+        expect($country->preset())->toBe($country->preset());
+    }
+});
