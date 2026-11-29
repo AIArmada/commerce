@@ -167,7 +167,7 @@ return [
         'shipping_taxable' => true,
         'tax_id_pattern' => '/^IE(?:[0-9]{7}[A-Z]{1,2}|[0-9][A-Z][0-9]{5}[A-Z])$/D',
         'eu' => true,
-        'rates' => ['standard' => 2300, 'reduced' => 1350, 'reduced-9' => 900, 'zero' => 0, 'exempt' => 0],
+        'rates' => ['standard' => 2300, 'reduced' => 1350, 'reduced-9' => 900, 'livestock' => 480, 'zero' => 0, 'exempt' => 0],
     ],
     'SE' => [
         'name' => 'Sweden VAT',
@@ -339,7 +339,14 @@ return [
         'shipping_taxable' => true,
         'tax_id_pattern' => '/^LV[0-9]{11}$/D',
         'eu' => true,
-        'rates' => ['standard' => 2100, 'reduced' => 1200, 'reduced-5' => 500, 'zero' => 0, 'exempt' => 0],
+        'rates' => ['standard' => 2100, 'reduced' => 1200, 'reduced-5' => 500, 'essential-food' => 2100, 'zero' => 0, 'exempt' => 0],
+        'temporary_rates' => [
+            'essential-food' => [
+                'rate' => 1200,
+                'effective_from' => '2026-06-30T21:00:00Z',
+                'effective_until' => '2027-06-30T21:00:00Z',
+            ],
+        ],
     ],
     'LT' => [
         'name' => 'Lithuania VAT',
@@ -450,6 +457,7 @@ return [
         'tax_id_label' => 'Tax Registration Number',
         'prices_include_tax' => true,
         'shipping_taxable' => true,
+        'tax_id_pattern' => '/^[0-9]{15}$/D',
         'rates' => ['standard' => 500, 'zero' => 0, 'exempt' => 0],
     ],
     'SA' => [
@@ -459,6 +467,7 @@ return [
         'tax_id_label' => 'VAT Registration Number',
         'prices_include_tax' => true,
         'shipping_taxable' => true,
+        'tax_id_pattern' => '/^3[0-9]{13}3$/D',
         'rates' => ['standard' => 1500, 'zero' => 0, 'exempt' => 0],
     ],
     'BH' => [
@@ -486,6 +495,7 @@ return [
         'tax_id_label' => 'VAT Number',
         'prices_include_tax' => true,
         'shipping_taxable' => true,
+        'tax_id_pattern' => '/^CHE(?:-?[0-9]{9}|-[0-9]{3}\.[0-9]{3}\.[0-9]{3})(?:MWST|TVA|IVA)$/D',
         'rates' => ['standard' => 810, 'reduced' => 260, 'accommodation' => 380, 'zero' => 0, 'exempt' => 0],
     ],
     'NO' => [
@@ -495,6 +505,7 @@ return [
         'tax_id_label' => 'VAT Registration Number',
         'prices_include_tax' => true,
         'shipping_taxable' => true,
+        'tax_id_pattern' => '/^(?:NO)?[0-9]{9}MVA$/D',
         'rates' => ['standard' => 2500, 'food' => 1500, 'reduced' => 1200, 'zero' => 0, 'exempt' => 0],
     ],
     'ZA' => [
@@ -504,6 +515,7 @@ return [
         'tax_id_label' => 'VAT Registration Number',
         'prices_include_tax' => true,
         'shipping_taxable' => true,
+        'tax_id_pattern' => '/^[0-9]{10}$/D',
         'rates' => ['standard' => 1500, 'zero' => 0, 'exempt' => 0],
     ],
 ];

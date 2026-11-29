@@ -141,3 +141,34 @@ it('preserves Swedish food VAT relief as nonoverlapping effective windows', func
         ->and($food[1]['effective_until'])->toBe('2027-12-31T23:00:00Z')
         ->and($food[2]['effective_from'])->toBe($food[1]['effective_until']);
 });
+
+it('models Latvia essential food relief as a dated rate and restores the ordinary rate', function (): void {
+    $preset = app(TaxCountryRegistry::class)->forCountry('LV')->preset();
+    $food = collect($preset?->rates)->where('tax_class', 'essential-food')->values();
+
+    expect($food->pluck('rate')->all())->toBe([2100, 1200, 2100])
+        ->and($food[0]['effective_until'])->toBe('2026-06-30T21:00:00Z')
+        ->and($food[1]['effective_from'])->toBe($food[0]['effective_until'])
+        ->and($food[1]['effective_until'])->toBe('2027-06-30T21:00:00Z')
+        ->and($food[2]['effective_from'])->toBe($food[1]['effective_until']);
+});
+
+it('exposes the Irish livestock VAT band separately from ordinary reduced rates', function (): void {
+    $preset = app(TaxCountryRegistry::class)->forCountry('IE')->preset();
+
+    expect(collect($preset?->rates)->firstWhere('tax_class', 'livestock')['rate'])->toBe(480);
+});
+
+it('checks documented international tax registration formats', function (string $country, string $valid, string $invalid): void {
+    $system = app(TaxCountryRegistry::class)->forCountry($country);
+
+    expect($system->validateTaxId($valid))->toBeTrue()
+        ->and($system->validateTaxId($invalid))->toBeFalse();
+})->with([
+    ['AE', '123456789012345', '1234567890'],
+    ['SA', '312345678901233', '112345678901233'],
+    ['CH', 'CHE-123.456.789 MWST', 'CHE-123.456.789 VAT'],
+    ['CH', 'CHE123456789 TVA', '123456789'],
+    ['NO', 'NO123456789MVA', '123456789'],
+    ['ZA', '4123456789', '123456789'],
+]);
