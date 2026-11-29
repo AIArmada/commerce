@@ -38,16 +38,24 @@ final class EloquentLedgerApi implements LedgerApi
         ?string $couponCode,
         string $externalReference,
         string $eventType = 'purchase',
+        ?string $siteId = null,
+        ?string $offerId = null,
     ): ?NetworkLegSnapshot {
         $query = NetworkConversionLeg::query()
             ->withoutGlobalScopes()
             ->where('external_reference', $externalReference)
             ->where('event_type', $eventType);
 
+        if ($siteId !== null) {
+            $query->where('site_id', $siteId);
+        }
+
         if ($linkId !== null && $linkId !== '') {
             $query->where('link_id', $linkId);
-        } elseif ($couponCode !== null && $couponCode !== '') {
+        } elseif ($couponCode !== null && $couponCode !== '' && $siteId !== null) {
             $query->whereNull('link_id')->where('coupon_code', mb_strtoupper(mb_trim($couponCode)));
+        } elseif ($offerId !== null && $offerId !== '') {
+            $query->whereNull('link_id')->whereNull('coupon_code')->where('offer_id', $offerId);
         } else {
             return null;
         }
