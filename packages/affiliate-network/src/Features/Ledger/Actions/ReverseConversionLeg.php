@@ -11,6 +11,7 @@ use AIArmada\AffiliateNetwork\Events\ConversionReversed;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
+use AIArmada\AffiliateNetwork\Platform\LedgerSourceRef;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -123,10 +124,12 @@ final class ReverseConversionLeg
 
     private function voidLedgerPosting(NetworkConversionLeg $leg, string $reason): void
     {
-        if ($this->ledger === null || $leg->link_id === null) {
+        if ($this->ledger === null) {
             return;
         }
 
-        $this->ledger->voidPosting((string) $leg->link_id, (string) $leg->external_reference, $reason);
+        $sourceRef = LedgerSourceRef::forLeg($leg->link_id, $leg->coupon_code, (string) $leg->offer_id);
+
+        $this->ledger->voidPosting($sourceRef, (string) $leg->external_reference, $reason, (string) $leg->event_type);
     }
 }
