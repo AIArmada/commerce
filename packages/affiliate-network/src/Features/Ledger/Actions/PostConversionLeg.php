@@ -48,6 +48,9 @@ final class PostConversionLeg
         ?string $subId3 = null,
         array $metadata = [],
         ?CarbonImmutable $occurredAt = null,
+        ?string $country = null,
+        ?string $channel = null,
+        ?string $device = null,
     ): NetworkConversionLeg {
         $idempotencyKey = $this->idempotencyKey($linkId, $couponId, $externalReference, $eventType);
 
@@ -64,7 +67,7 @@ final class PostConversionLeg
         $site = $this->sites->findByIdUnscoped($siteId ?? $offer?->siteId ?? '');
 
         if ($offer instanceof OfferRecord) {
-            $this->assertRestrictions($offer, $revenueMinor, $currency, $occurredAt);
+            $this->assertRestrictions($offer, $revenueMinor, $currency, $country, $channel, $device);
         }
 
         $pricingCurrency = $this->pricingCurrency($offer, $site?->budgetCurrency);
@@ -172,9 +175,14 @@ final class PostConversionLeg
         OfferRecord $offer,
         int $revenueMinor,
         ?string $currency,
-        CarbonImmutable $occurredAt,
+        ?string $country,
+        ?string $channel,
+        ?string $device,
     ): void {
         $reason = $this->catalog->evaluateRestrictions($offer, new RestrictionContext(
+            country: $country,
+            channel: $channel,
+            device: $device,
             orderMinor: max(0, $revenueMinor),
             currency: $currency,
         ));
