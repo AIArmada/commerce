@@ -75,3 +75,16 @@ it('compares every scheduled window and detects disabled rates', function (): vo
     expect($row['status'])->toBe('different')
         ->and($row['installed'])->toContain('inactive');
 });
+
+it('flags changed zone geography and priority rather than treating matching rates as sufficient', function (): void {
+    app(InstallCountryTaxAction::class)->execute('SG');
+    $zone = TaxZone::query()->where('code', 'SG')->firstOrFail();
+    $zone->update(['countries' => ['MY'], 'priority' => 99]);
+
+    $rows = collect(app(ReviewCountryTaxRates::class)->execute('SG'));
+    $difference = $rows->firstWhere('status', 'zone-different');
+
+    expect($difference['installed'])->toContain('countries: MY')
+        ->and($difference['baseline'])->toContain('countries: SG')
+        ->and($zone->refresh()->priority)->toBe(99);
+});

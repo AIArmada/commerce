@@ -5,6 +5,11 @@
     </p>
     @if ($review)
         <p class="text-sm">Bundled review: {{ $review['reviewed_on'] }} ({{ $review['coverage'] }})</p>
+        <ul class="list-disc pl-5 text-sm">
+            @foreach ($review['sources'] as $source)
+                <li><a class="break-all underline" href="{{ $source }}" target="_blank" rel="noopener noreferrer">{{ $source }}</a></li>
+            @endforeach
+        </ul>
     @endif
     @if (empty($rows))
         <p class="text-sm">No preset matches this zone code.</p>

@@ -30,8 +30,9 @@ final readonly class ReviewCountryTaxRates
         }
 
         $owner = TaxOwnerScope::resolve([]);
+        $definitions = array_values(array_filter($preset->zones, static fn (array $zone): bool => $zoneCode === null || $zone['code'] === $zoneCode));
         $zones = $this->owned(TaxZone::query(), $owner)
-            ->whereIn('code', array_column($preset->zones, 'code'))
+            ->whereIn('code', array_column($definitions, 'code'))
             ->get()
             ->keyBy('code');
         $rates = $this->owned(TaxRate::query(), $owner)
@@ -41,18 +42,35 @@ final readonly class ReviewCountryTaxRates
 
         $rows = [];
 
-        foreach ($preset->zones as $definition) {
+        foreach ($definitions as $definition) {
             $code = $definition['code'];
-
-            if ($zoneCode !== null && $code !== $zoneCode) {
-                continue;
-            }
 
             $zone = $zones->get($code);
             if ($zone === null) {
                 $rows[] = $this->row($code, '—', 'Not installed', 'Preset zone', 'missing-zone');
 
                 continue;
+            }
+
+            $installedGeography = $this->geography(
+                $zone->type->value,
+                $zone->countries ?? [],
+                $zone->states ?? [],
+                $zone->postcodes ?? [],
+                $zone->priority,
+                $zone->is_active,
+            );
+            $expectedGeography = $this->geography(
+                $definition['type'],
+                $definition['countries'],
+                $definition['states'] ?? [],
+                $definition['postcodes'] ?? [],
+                $definition['priority'] ?? 0,
+                true,
+            );
+
+            if ($installedGeography !== $expectedGeography) {
+                $rows[] = $this->row($code, '—', $installedGeography, $expectedGeography, 'zone-different');
             }
 
             $expected = [];
@@ -118,6 +136,28 @@ final readonly class ReviewCountryTaxRates
         }
 
         return $rows;
+    }
+
+    /**
+     * @param  list<string>  $countries
+     * @param  list<string>  $states
+     * @param  list<string>  $postcodes
+     */
+    private function geography(string $type, array $countries, array $states, array $postcodes, int $priority, bool $active): string
+    {
+        sort($countries);
+        sort($states);
+        sort($postcodes);
+
+        return sprintf(
+            '%s | countries: %s | states: %s | postcodes: %s | priority: %d | %s',
+            $type,
+            implode(', ', $countries),
+            implode(', ', $states),
+            implode(', ', $postcodes),
+            $priority,
+            $active ? 'active' : 'inactive',
+        );
     }
 
     private function describe(int | float $rate, bool $shipping, bool $compound, int $priority, bool $active, ?string $from, ?string $until): string
