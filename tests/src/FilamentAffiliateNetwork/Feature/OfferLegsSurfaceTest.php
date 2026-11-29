@@ -11,6 +11,7 @@ use AIArmada\AffiliateNetwork\Features\Sites\Actions\CreateSite;
 use AIArmada\AffiliateNetwork\Features\Sites\Actions\RotateCatalogToken;
 use AIArmada\AffiliateNetwork\Features\Sites\Actions\UpdateSite;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource;
 use AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\RelationManagers\CouponsRelationManager;
 use AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\RelationManagers\CreativesRelationManager;
@@ -26,6 +27,7 @@ use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
 
 class FilamentOfferHarness extends Component implements HasSchemas, HasTable
@@ -61,6 +63,21 @@ describe('offer legs surface', function (): void {
             ->and($table->getColumn('fee_minor'))->not->toBeNull()
             ->and($table->getColumn('payout_minor'))->not->toBeNull()
             ->and($table->getColumn('status'))->not->toBeNull();
+    });
+
+    test('reverse action is visible only for authorized root legs', function (): void {
+        $admin = User::factory()->create();
+        $this->actingAs($admin);
+        Gate::before(static fn (): bool => true);
+        $host = new FilamentOfferHarness;
+        $root = new NetworkConversionLeg(['status' => LegStatus::Posted]);
+        $child = new NetworkConversionLeg(['status' => LegStatus::Posted, 'parent_leg_id' => 'root-id', 'adjustment_sequence' => 1]);
+        $action = (new LegsRelationManager)->table(Table::make($host))->getAction('reverse');
+
+        $action->livewire($host)->record($root);
+        expect($action->isVisible())->toBeTrue();
+        $action->record($child);
+        expect($action->isVisible())->toBeFalse();
     });
 
     test('legs table reverse action reverses a posted leg', function (): void {

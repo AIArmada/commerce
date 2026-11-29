@@ -118,17 +118,19 @@ payout, status, locks at, occurred.
 |---|---|---|
 | **Lock matured** (header) | always | `LockMaturedLegs::execute()` |
 | **Adjust** | `pending`/`posted` and no parent leg | `AdjustConversionLeg` (reference, delta, reason) |
-| **Reverse** | `posted` | `ReverseConversionLeg` (reason) |
+| **Reverse** | `posted` and no parent leg | `ReverseConversionLeg` (reason) |
 
 ```php
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\AdjustConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\LockMaturedLegs;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ReverseConversionLeg;
+use AIArmada\FilamentAffiliateNetwork\Platform\NetworkAdminAccess;
 use Filament\Actions\Action;
 
 Action::make('lock_matured')
     ->label('Lock matured')
+    ->authorize(fn (): bool => NetworkAdminAccess::allows())
     ->icon('heroicon-o-lock-closed')
     ->color('info')
     ->requiresConfirmation()
@@ -136,6 +138,7 @@ Action::make('lock_matured')
 
 Action::make('adjust')
     ->label('Adjust')
+    ->authorize(fn (): bool => NetworkAdminAccess::allows())
     ->color('warning')
     ->visible(fn ($record): bool => in_array($record->status, [LegStatus::Pending, LegStatus::Posted], true)
         && $record->parent_leg_id === null)
@@ -148,8 +151,9 @@ Action::make('adjust')
 
 Action::make('reverse')
     ->label('Reverse')
+    ->authorize(fn (): bool => NetworkAdminAccess::allows())
     ->color('danger')
-    ->visible(fn ($record): bool => $record->status === LegStatus::Posted)
+    ->visible(fn ($record): bool => $record->status === LegStatus::Posted && $record->parent_leg_id === null)
     ->action(fn ($record, array $data) => app(ReverseConversionLeg::class)->execute(
         (string) $record->getKey(),
         (string) $data['reason'],

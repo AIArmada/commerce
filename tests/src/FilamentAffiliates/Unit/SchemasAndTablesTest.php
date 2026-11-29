@@ -1,10 +1,19 @@
 <?php
 
 declare(strict_types=1);
+use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
+use AIArmada\Affiliates\Features\Conversions\States\PendingConversion;
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Relations\ConversionsRelationManager;
 use AIArmada\FilamentAffiliates\Features\Identity\EntryPoints\Filament\Resources\AffiliateResource\Schemas\AffiliateForm;
 use Filament\Schemas\Concerns\InteractsWithSchemas;
 use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Schemas\Schema;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
 
 it('conversion resource schemas use neutral reference fields', function (): void {
@@ -99,9 +108,10 @@ it('AffiliatePayoutsTable uses canonical payout status values', function (): voi
         ->not->toContain("updateStatus(\$payout, 'queued')");
 });
 
-class AffiliateFormSchemaHostComponent extends Component implements HasSchemas
+class AffiliateFormSchemaHostComponent extends Component implements HasSchemas, HasTable
 {
     use InteractsWithSchemas;
+    use InteractsWithTable;
 
     public ?array $data = [];
 
@@ -121,4 +131,23 @@ it('affiliate form keeps computed network depth read-only', function (): void {
     expect($field)->not->toBeNull()
         ->and($field->isDisabled())->toBeTrue()
         ->and($field->isDehydrated())->toBeFalse();
+});
+
+it('conversion relation actions are hidden on adjustment rows', function (): void {
+    $admin = User::factory()->create();
+    $this->actingAs($admin);
+    Gate::before(static fn (): bool => true);
+    $host = new AffiliateFormSchemaHostComponent;
+    $table = (new ConversionsRelationManager)->table(Table::make($host));
+
+    foreach (['approve' => PendingConversion::class, 'reject' => PendingConversion::class, 'mark_paid' => ApprovedConversion::class] as $name => $status) {
+        $action = $table->getAction($name);
+        $root = new AffiliateConversion(['status' => $status, 'conversion_type' => 'external']);
+        $child = new AffiliateConversion(['status' => $status, 'conversion_type' => 'adjustment', 'parent_conversion_id' => 'root-id']);
+
+        $action->livewire($host)->record($root);
+        expect($action->isVisible())->toBeTrue();
+        $action->record($child);
+        expect($action->isVisible())->toBeFalse();
+    }
 });
