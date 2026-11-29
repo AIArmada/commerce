@@ -10,6 +10,7 @@ use AIArmada\Membership\Enums\InvitationStatus;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Models\MembershipInvitation;
 use AIArmada\Membership\Support\InvitationChannelManager;
+use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -54,8 +55,8 @@ abstract class InvitationsRelationManager extends MembershipRelationManager
                         $status = InvitationStatus::tryFrom((string) ($data['value'] ?? ''));
 
                         return match ($status) {
-                            InvitationStatus::Expired => $query->where(fn (Builder $nested): Builder => $nested->where('status', InvitationStatus::Expired)->orWhere(fn (Builder $pending): Builder => $pending->where('status', InvitationStatus::Pending)->where('expires_at', '<=', now()))),
-                            InvitationStatus::Pending => $query->where('status', InvitationStatus::Pending)->where(fn (Builder $nested): Builder => $nested->whereNull('expires_at')->orWhere('expires_at', '>', now())),
+                            InvitationStatus::Expired => $query->where(fn (Builder $nested): Builder => $nested->where('status', InvitationStatus::Expired)->orWhere(fn (Builder $pending): Builder => $pending->where('status', InvitationStatus::Pending)->where('expires_at', '<=', CarbonImmutable::now()))),
+                            InvitationStatus::Pending => $query->where('status', InvitationStatus::Pending)->where(fn (Builder $nested): Builder => $nested->whereNull('expires_at')->orWhere('expires_at', '>', CarbonImmutable::now())),
                             null => $query,
                             default => $query->where('status', $status),
                         };

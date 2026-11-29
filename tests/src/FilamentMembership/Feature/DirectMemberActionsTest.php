@@ -52,6 +52,18 @@ it('permits explicit host-scoped additions but never changes an existing role th
         ->firstWhere(fn ($candidate): bool => $candidate->getName() === 'addMember');
     expect($action)->not->toBeNull();
 
+    try {
+        $action->livewire($manager)->call([
+            'data' => ['email' => ['eligible@example.com'], 'role' => MemberRole::Editor->value],
+        ]);
+
+        $this->fail('Non-string email payloads must be rejected.');
+    } catch (HttpException $exception) {
+        expect($exception->getStatusCode())->toBe(422);
+    }
+
+    expect($subject->members()->whereKey($eligible->getKey())->exists())->toBeFalse();
+
     $action->livewire($manager)->call([
         'data' => ['email' => '  ELIGIBLE@example.com  ', 'role' => MemberRole::Editor->value],
     ]);

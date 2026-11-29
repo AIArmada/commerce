@@ -37,7 +37,7 @@ abstract class MembersRelationManager extends MembershipRelationManager
             ])
             ->headerActions($this->allowsDirectAddition() ? [
                 Action::make('addMember')
-                    ->authorize(fn (): bool => $this->allowsDirectAddition() && $this->canMutate())
+                    ->authorize(fn (): bool => $this->canMutate())
                     ->form([
                         TextInput::make('email')->email()->required(),
                         Select::make('role')->options(static::assignableRoles())->default(MemberRole::Viewer->value)->required(),

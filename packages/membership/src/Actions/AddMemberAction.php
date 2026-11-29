@@ -106,6 +106,10 @@ final class AddMemberAction
             $member = $this->members->find($lockedSubject, $user);
 
             if ($member === null) {
+                if ($protectOwner) {
+                    throw new AuthorizationException('Membership not found.');
+                }
+
                 throw new RuntimeException('Cannot change the role of a non-member.');
             }
 

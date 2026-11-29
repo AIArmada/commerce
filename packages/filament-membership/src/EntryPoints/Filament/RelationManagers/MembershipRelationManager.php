@@ -31,12 +31,12 @@ abstract class MembershipRelationManager extends RelationManager
     #[Unexposed]
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
-        return static::allows($ownerRecord, static::authorizeSubjectView(...));
+        return self::allows($ownerRecord, static::authorizeSubjectView(...));
     }
 
     protected function canMutate(): bool
     {
-        return static::allows($this->getOwnerRecord(), static::authorizeSubject(...));
+        return self::allows($this->getOwnerRecord(), static::authorizeSubject(...));
     }
 
     /** @param Closure(Model): void $authorize */

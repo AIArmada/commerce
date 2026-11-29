@@ -53,7 +53,7 @@ final class RemoveMemberAction
                 $lockedSubject->assertMemberCanBeRemoved(MembershipIdentityMapper::fromModel($member), $role?->value);
             }
 
-            $this->members->relation($subject)->detach($user->getKey());
+            $this->members->relation($lockedSubject)->detach($user->getKey());
 
             if ($role !== null) {
                 $this->roleSync->revokeFromUser($subject, $user, $role);

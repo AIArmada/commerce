@@ -41,7 +41,7 @@ abstract class ApplicationsRelationManager extends MembershipRelationManager
                         ApplicationStatus::Cancelled => 'gray',
                     }),
                 TextColumn::make('justification')->limit(100)->wrap(),
-                TextColumn::make('granted_role')->badge()
+                TextColumn::make('granted_role')->badge()->placeholder('-')
                     ->formatStateUsing(static fn (string $state): string => $labels[$state] ?? $state),
                 TextColumn::make('reviewer.name'),
                 TextColumn::make('created_at')->dateTime()->sortable(),
