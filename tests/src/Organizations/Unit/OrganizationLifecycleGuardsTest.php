@@ -7,6 +7,7 @@ use AIArmada\Commerce\Tests\Organizations\OrganizationsTestCase;
 use AIArmada\Membership\Actions\AddMemberAction;
 use AIArmada\Membership\Contracts\MembershipHook;
 use AIArmada\Membership\Enums\MemberRole;
+use AIArmada\Membership\Support\LockedMembershipSubject;
 use AIArmada\Organizations\Actions\AddOrganizationMemberAction;
 use AIArmada\Organizations\Actions\ArchiveOrganizationAction;
 use AIArmada\Organizations\Actions\ChangeOrganizationMemberRoleAction;
@@ -393,7 +394,7 @@ it('rejects an organization actor with a colliding member primary key', function
 it('rejects reuse of a membership subject lock after its operation', function (): void {
     $creator = User::factory()->create();
     $organization = CreateOrganizationAction::make()->handle($creator, ['name' => 'Expired Lock']);
-    $lock = \AIArmada\Membership\Support\LockedMembershipSubject::run($organization, fn ($locked) => $locked);
+    $lock = LockedMembershipSubject::run($organization, fn ($locked) => $locked);
 
     expect(fn () => $lock->subject())->toThrow(LogicException::class);
 });

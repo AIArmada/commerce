@@ -24,7 +24,7 @@ final readonly class ApproveExemptionAction
     }
 
     /**
-     * @param list<int|string> $ids
+     * @param  list<int|string>  $ids
      */
     public function executeMany(array $ids): void
     {

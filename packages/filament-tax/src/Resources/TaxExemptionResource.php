@@ -48,7 +48,9 @@ final class TaxExemptionResource extends Resource
         $query = OwnerUiScope::apply(TaxExemption::query(), includeGlobal: false);
 
         return $query->whereIn('exemptable_type', array_keys(ExemptableEntityQuery::types()))
-            ->with(['exemptable' => static fn (MorphTo $relation) => ExemptableEntityQuery::constrainMorph($relation), 'taxZone']);
+            ->with(['exemptable' => static function (MorphTo $relation): void {
+                ExemptableEntityQuery::constrainMorph($relation);
+            }, 'taxZone']);
     }
 
     public static function form(Schema $schema): Schema

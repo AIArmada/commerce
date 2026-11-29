@@ -6,9 +6,9 @@ namespace AIArmada\FilamentTax\Resources\TaxExemptionResource\Tables;
 
 use AIArmada\FilamentTax\Actions\DownloadTaxExemptionCertificateAction;
 use AIArmada\FilamentTax\Support\FilamentTaxAuthz;
-use AIArmada\Tax\Actions\Exemption\ApproveExemptionsAction;
+use AIArmada\Tax\Actions\Exemption\ApproveExemptionAction;
 use AIArmada\Tax\Actions\Exemption\DeleteTaxExemptionsAction;
-use AIArmada\Tax\Actions\Exemption\RejectExemptionsAction;
+use AIArmada\Tax\Actions\Exemption\RejectExemptionAction;
 use AIArmada\Tax\Actions\Exemption\RenewTaxExemptionAction;
 use AIArmada\Tax\Models\TaxExemption;
 use AIArmada\Tax\Queries\ExemptableEntityQuery;
@@ -168,7 +168,7 @@ final class TaxExemptionsTable
                         ->visible(fn (TaxExemption $record): bool => $record->isPending() || $record->status instanceof UnderReviewState)
                         ->requiresConfirmation()
                         ->action(function (TaxExemption $record): void {
-                            app(ApproveExemptionsAction::class)->execute([$record->getKey()]);
+                            app(ApproveExemptionAction::class)->executeMany([$record->getKey()]);
                         })
                         ->successNotificationTitle('Exemption approved'),
                     Action::make('renew')
@@ -206,7 +206,7 @@ final class TaxExemptionsTable
                     ->color('success')
                     ->requiresConfirmation()
                     ->action(function ($records): void {
-                        app(ApproveExemptionsAction::class)->execute($records->modelKeys());
+                        app(ApproveExemptionAction::class)->executeMany($records->modelKeys());
                     })
                     ->deselectRecordsAfterCompletion(),
                 BulkAction::make('reject')
@@ -217,7 +217,7 @@ final class TaxExemptionsTable
                     ->color('danger')
                     ->requiresConfirmation()
                     ->action(function ($records): void {
-                        app(RejectExemptionsAction::class)->execute($records->modelKeys(), 'Bulk rejected');
+                        app(RejectExemptionAction::class)->executeMany($records->modelKeys(), 'Bulk rejected');
                     })
                     ->deselectRecordsAfterCompletion(),
                 BulkAction::make('delete')

@@ -23,7 +23,7 @@ final readonly class RejectExemptionAction
     }
 
     /**
-     * @param list<int|string> $ids
+     * @param  list<int|string>  $ids
      */
     public function executeMany(array $ids, string $reason): void
     {

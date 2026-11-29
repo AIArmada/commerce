@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
-use AIArmada\Tax\Actions\Exemption\ApproveExemptionsAction;
-use AIArmada\Tax\Actions\Exemption\RejectExemptionsAction;
+use AIArmada\Tax\Actions\Exemption\ApproveExemptionAction;
+use AIArmada\Tax\Actions\Exemption\RejectExemptionAction;
 use AIArmada\Tax\Models\TaxExemption;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 
 it('locks a bulk approval set once without per-record relocking', function (): void {
@@ -13,7 +14,7 @@ it('locks a bulk approval set once without per-record relocking', function (): v
     DB::flushQueryLog();
     DB::enableQueryLog();
 
-    app(ApproveExemptionsAction::class)->execute($exemptions->modelKeys());
+    app(ApproveExemptionAction::class)->executeMany($exemptions->modelKeys());
 
     $selects = collect(DB::getQueryLog())
         ->pluck('query')
@@ -31,7 +32,7 @@ it('locks a bulk rejection set once without per-record relocking', function (): 
     DB::flushQueryLog();
     DB::enableQueryLog();
 
-    app(RejectExemptionsAction::class)->execute($exemptions->modelKeys(), 'Bulk rejected');
+    app(RejectExemptionAction::class)->executeMany($exemptions->modelKeys(), 'Bulk rejected');
 
     $selects = collect(DB::getQueryLog())
         ->pluck('query')
@@ -47,14 +48,14 @@ it('rolls back bulk approval when any requested exemption is not pending or unde
     $pending = TaxExemption::factory()->pending()->create();
     $rejected = TaxExemption::factory()->rejected()->create();
 
-    expect(fn () => app(ApproveExemptionsAction::class)->execute([$pending->getKey(), $rejected->getKey()]))
-        ->toThrow(\Illuminate\Auth\Access\AuthorizationException::class);
+    expect(fn () => app(ApproveExemptionAction::class)->executeMany([$pending->getKey(), $rejected->getKey()]))
+        ->toThrow(AuthorizationException::class);
 
     expect($pending->fresh()->isPending())->toBeTrue()
         ->and($rejected->fresh()->isRejected())->toBeTrue();
 });
 
 it('does not expose an unlocked tax exemption state transition', function (): void {
-    expect((new ReflectionMethod(\AIArmada\Tax\Actions\Exemption\ApproveExemptionAction::class, 'executeLocked'))->isPrivate())->toBeTrue()
-        ->and((new ReflectionMethod(\AIArmada\Tax\Actions\Exemption\RejectExemptionAction::class, 'executeLocked'))->isPrivate())->toBeTrue();
+    expect((new ReflectionMethod(ApproveExemptionAction::class, 'executeLocked'))->isPrivate())->toBeTrue()
+        ->and((new ReflectionMethod(RejectExemptionAction::class, 'executeLocked'))->isPrivate())->toBeTrue();
 });

@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\FilamentOrganizations\Resources\OrganizationResource\RelationManagers;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
-use AIArmada\Membership\Support\InvitationChannelManager;
 use AIArmada\Membership\Enums\InvitationStatus;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Models\MembershipInvitation;
+use AIArmada\Membership\Support\InvitationChannelManager;
 use AIArmada\Organizations\Actions\InviteOrganizationMemberAction;
 use AIArmada\Organizations\Actions\RevokeOrganizationInvitationAction;
 use AIArmada\Organizations\Models\Organization;

@@ -236,5 +236,4 @@ final class TaxExemptionForm
             ])
             ->columns(3);
     }
-
 }

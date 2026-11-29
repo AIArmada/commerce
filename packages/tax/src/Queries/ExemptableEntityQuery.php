@@ -16,7 +16,9 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 
 final class ExemptableEntityQuery
 {
-    /** @return array<class-string<Model>, string> */
+    /**
+     * @return array<class-string<Model>, string>
+     */
     public static function classes(): array
     {
         $classes = [];
@@ -37,7 +39,9 @@ final class ExemptableEntityQuery
         return $classes;
     }
 
-    /** @return array<string, string> */
+    /**
+     * @return array<string, string>
+     */
     public static function types(): array
     {
         $types = [];
@@ -49,7 +53,9 @@ final class ExemptableEntityQuery
         return $types;
     }
 
-    /** @return class-string<Model>|null */
+    /**
+     * @return class-string<Model>|null
+     */
     public static function resolve(string $type): ?string
     {
         $class = Relation::getMorphedModel($type) ?? $type;
@@ -59,7 +65,8 @@ final class ExemptableEntityQuery
 
     /**
      * @template TModel of Model
-     * @param Builder<TModel> $query
+     *
+     * @param  Builder<TModel>  $query
      * @return Builder<TModel>
      */
     public static function scope(Builder $query): Builder
@@ -89,7 +96,9 @@ final class ExemptableEntityQuery
         );
     }
 
-    /** @return Builder<Model>|null */
+    /**
+     * @return Builder<Model>|null
+     */
     public static function query(string $type): ?Builder
     {
         $class = self::resolve($type);
@@ -101,7 +110,7 @@ final class ExemptableEntityQuery
     {
         $constraints = [];
 
-        foreach (self::classes() as $class => $label) {
+        foreach (array_keys(self::classes()) as $class) {
             $constraints[$class] = static fn (Builder $query): Builder => self::scope($query);
         }
 
