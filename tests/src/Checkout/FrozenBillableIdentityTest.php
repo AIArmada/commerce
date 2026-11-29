@@ -150,9 +150,9 @@ function chk11Session(?Model $billable = null, ?Model $customer = null): Checkou
     return $session;
 }
 
-function chk11Request(Model $billable, string $idempotencyKey = 'chk11-session:attempt:1'): PaymentRequest
+function chk11Request(Model $billable, string $idempotencyKey = 'chk11-session:attempt:1', ?string $billableType = null): PaymentRequest
 {
-    $type = $billable::class;
+    $type = $billableType ?? $billable::class;
     $id = (string) $billable->getKey();
     $customerId = method_exists($billable, 'chipId') ? $billable->chipId() : null;
 
@@ -369,8 +369,7 @@ it('charges a frozen alias request through the morph map', function (): void {
         'chip_id' => 'cli_direct_alias_chk12',
     ]);
 
-    $request = chk11Request($billable, 'chk12-direct-alias:attempt:1');
-    $request->billableType = 'chk12_direct_alias';
+    $request = chk11Request($billable, 'chk12-direct-alias:attempt:1', 'chk12_direct_alias');
 
     $session = chk11Session($billable);
     $first = app(CashierChipProcessor::class)->createPayment($session, $request);
@@ -393,11 +392,9 @@ it('rejects unknown and non-model frozen aliases', function (): void {
         'chip_id' => 'cli_bad_alias_chk12',
     ]);
 
-    $unknown = chk11Request($billable, 'chk12-unknown-alias:attempt:1');
-    $unknown->billableType = 'chk12_missing_alias';
+    $unknown = chk11Request($billable, 'chk12-unknown-alias:attempt:1', 'chk12_missing_alias');
 
-    $nonModel = chk11Request($billable, 'chk12-non-model-alias:attempt:1');
-    $nonModel->billableType = 'chk12_not_a_model';
+    $nonModel = chk11Request($billable, 'chk12-non-model-alias:attempt:1', 'chk12_not_a_model');
 
     $unknownResult = app(CashierChipProcessor::class)->createPayment(chk11Session($billable), $unknown);
     $nonModelResult = app(CashierChipProcessor::class)->createPayment(chk11Session($billable), $nonModel);

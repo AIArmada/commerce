@@ -164,7 +164,6 @@ final class CashierChipProcessor implements PaymentCompensationInterface, Paymen
             'checkout_gateway' => $this->getIdentifier(),
         ]);
 
-        /** @phpstan-ignore method.notFound */
         $payment = $customer->charge($request->amount, null, [
             'product_name' => $request->description,
             'success_url' => $request->successUrl,

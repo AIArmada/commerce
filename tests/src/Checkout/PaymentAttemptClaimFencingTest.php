@@ -9,6 +9,7 @@ use AIArmada\Cashier\GatewayManager;
 use AIArmada\Checkout\Actions\CheckoutFinalizer;
 use AIArmada\Checkout\Actions\HandleCheckoutPaymentCallback;
 use AIArmada\Checkout\Contracts\PaymentCompensationInterface;
+use AIArmada\Checkout\Data\CheckoutStatus;
 use AIArmada\Checkout\Data\PaymentClaimStatus;
 use AIArmada\Checkout\Data\PaymentRequest;
 use AIArmada\Checkout\Data\PaymentResult;
@@ -258,7 +259,7 @@ describe('claim and fence gateway attempts', function (): void {
         $second = $service->processCheckout($stale);
 
         expect($second->success)->toBeTrue()
-            ->and($second->status)->toBeInstanceOf(Completed::class)
+            ->and($second->status)->toBe(CheckoutStatus::Completed)
             ->and($tracker->creates)->toBe(1)
             ->and($stale->fresh()->status)->toBeInstanceOf(Completed::class)
             ->and($stale->fresh()->payment_id)->toBe('pay_1')

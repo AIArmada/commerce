@@ -133,8 +133,7 @@ final class CreateOrderStep extends AbstractCheckoutStep
             }
 
             // Persist order_id immediately — before payment confirmation — so retries reuse this order
-            $session->order_id = $order->id;
-            $session->save();
+            CheckoutSessionStore::persist($session, ['order_id' => $order->id]);
         }
 
         // Keep checkout provenance available to OrderPaid subscribers for
