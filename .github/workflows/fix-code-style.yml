@@ -1,89 +1,79 @@
 name: fix-code-style
-
 on:
-  push:
-    branches: ['**']
-    paths:
-      - '**/*.php'
-      - 'composer.json'
-      - 'composer.lock'
-      - 'pint.json'
-      - 'rector.php'
-      - '.github/workflows/fix-code-style.yml'
+  workflow_dispatch:
   pull_request:
     branches: [main, develop]
-    paths:
-      - '**/*.php'
-      - 'composer.json'
-      - 'composer.lock'
-      - 'pint.json'
-      - 'rector.php'
-      - '.github/workflows/fix-code-style.yml'
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
-  cancel-in-progress: true
-
+    types: [labeled]
 permissions:
   contents: read
-
 jobs:
   fix-code-style:
+    if: github.event_name == 'workflow_dispatch' || (github.event.label.name == 'auto-fix' && github.event.pull_request.head.repo.full_name == github.repository)
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
-    if: github.actor != 'github-actions[bot]' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
-    env:
-      TARGET_REF: ${{ github.head_ref || github.ref_name }}
+    timeout-minutes: 20
     permissions:
       contents: write
+      pull-requests: write
+    env:
+      TARGET_REF: ${{ github.head_ref || github.ref_name }}
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-          ref: ${{ env.TARGET_REF }}
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: 8.5
-          extensions: mbstring, pdo, pgsql, json
-          coverage: none
-          tools: composer:v2
-
-      - name: Get Composer cache directory
-        id: composer-cache
-        run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
-
-      - name: Cache Composer dependencies
-        uses: actions/cache@v5
-        with:
-          path: ${{ steps.composer-cache.outputs.dir }}
-          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
-          restore-keys: ${{ runner.os }}-composer-
-
-      - name: Install dependencies
+      - name: Validate target branch
         env:
-          COMPOSER_AUTH: '{"http-basic":{"packages.filamentphp.com":{"username":"${{ secrets.COMPOSER_AUTH_USERNAME }}","password":"${{ secrets.COMPOSER_AUTH_PASSWORD }}"}}}'
-        run: composer install --no-scripts --prefer-dist --no-interaction --no-progress
-
-      - name: Run Pint (fix)
-        run: vendor/bin/pint
-
-      - name: Run Rector (fix)
-        run: vendor/bin/rector --no-progress-bar
-
-      - name: Commit changes (if any)
+          REF_TYPE: ${{ github.ref_type }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
-          if git diff --quiet; then
-            echo "No code style changes to commit."
-            exit 0
+          if [[ "$TARGET_REF" == main || "$TARGET_REF" == develop ]]; then
+            echo "::error::Refusing to push directly to $TARGET_REF"
+            exit 1
           fi
-
+          if [[ -z "$TARGET_REF" || ( "$EVENT_NAME" == workflow_dispatch && "$REF_TYPE" != branch ) ]]; then
+            echo "::error::Code style fixes require a branch"
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          ref: ${{ env.TARGET_REF }}
+          token: ${{ secrets.GH_ACCESS_TOKEN }}
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+          run-scripts: 'false'
+      - name: Restore rector cache
+        uses: actions/cache/restore@v6
+        with:
+          path: var/cache/rector
+          key: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-
+      - name: Run rector
+        id: run-rector
+        run: vendor/bin/rector --no-progress-bar
+      - name: Save rector cache
+        if: ${{ !cancelled() && steps.run-rector.outcome != 'skipped' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: var/cache/rector
+          key: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Run Pint
+        run: vendor/bin/pint --parallel
+      - name: Commit changes
+        run: |
+          if git diff --quiet; then exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          git add -A
+          git add -u
           git commit -m "chore(style): apply Pint and Rector"
-          git push origin HEAD:${TARGET_REF}
-
-  # Note: check-pint and check-rector jobs removed - now handled by ci.yml
+          git push origin "HEAD:refs/heads/$TARGET_REF"
+      - name: Remove auto-fix label
+        continue-on-error: true
+        if: ${{ always() && github.event_name == 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: gh pr edit "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --remove-label auto-fix
