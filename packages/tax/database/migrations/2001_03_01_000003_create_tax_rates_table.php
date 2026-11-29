@@ -19,7 +19,7 @@ return new class extends Migration
             $table->text('description')->nullable();
 
             // Rate as basis points (600 = 6.00%)
-            $table->unsignedInteger('rate');
+            $table->decimal('rate', 6, 1);
 
             // Compound tax (applied after other taxes)
             $table->boolean('is_compound')->default(false);
@@ -33,11 +33,15 @@ return new class extends Migration
             // Flags
             $table->boolean('is_active')->default(true);
 
+            $table->timestampTz('effective_from')->nullable();
+            $table->timestampTz('effective_until')->nullable();
+
             $table->timestampsTz();
 
             // Indexes
             $table->index(['zone_id', 'tax_class', 'is_active']);
             $table->index(['is_active', 'priority']);
+            $table->index(['zone_id', 'is_active', 'effective_from', 'effective_until'], 'tax_rates_effective_window_index');
             $table->index(
                 ['zone_id', 'tax_class', 'is_active', 'is_compound', 'priority'],
                 'tax_rates_zone_class_active_compound_priority_index',

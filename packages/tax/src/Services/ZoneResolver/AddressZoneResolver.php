@@ -7,6 +7,7 @@ namespace AIArmada\Tax\Services\ZoneResolver;
 use AIArmada\Tax\Contracts\TaxZoneResolverCacheInterface;
 use AIArmada\Tax\Models\TaxZone;
 use AIArmada\Tax\Queries\TaxOwnerScope;
+use AIArmada\Tax\Services\TaxAddressNormalizer;
 use Illuminate\Database\Eloquent\Builder;
 
 final class AddressZoneResolver implements TaxZoneResolverCacheInterface, TaxZoneResolverInterface
@@ -52,25 +53,14 @@ final class AddressZoneResolver implements TaxZoneResolverCacheInterface, TaxZon
             return null;
         }
 
-        $address = $context[$this->getAddressPriority() . '_address'] ?? null;
+        $address = TaxAddressNormalizer::fromContext($context, $this->getAddressPriority());
 
-        if (! is_array($address) || $address === []) {
-            $address = $context['address'] ?? null;
-        }
-
-        if (! is_array($address) || $address === []) {
+        if ($address === null) {
             return null;
         }
 
-        $country = $address['country'] ?? null;
-        $state = $address['state'] ?? null;
-        $postcode = $address['postcode'] ?? null;
-
-        if (! is_string($country) || mb_trim($country) === ''
-            || ($state !== null && ! is_string($state))
-            || ($postcode !== null && ! is_string($postcode))) {
-            return null;
-        }
+        ['country' => $country, 'state' => $state, 'postcode' => $postcode] = $address;
+        $context['owner'] = TaxOwnerScope::resolve($context);
         $cacheKey = $this->buildCacheKey($country, $state, $postcode, $context);
 
         if (array_key_exists($cacheKey, $this->resolvedZones)) {
@@ -119,6 +109,10 @@ final class AddressZoneResolver implements TaxZoneResolverCacheInterface, TaxZon
     {
         /** @var Builder<TaxZone> $query */
         $query = TaxOwnerScope::apply(TaxZone::forAddress($country, $state, $postcode), $context);
+
+        if (($context['owner'] ?? null) !== null && TaxOwnerScope::includesGlobal()) {
+            $query->orderByRaw('case when owner_id is null then 1 else 0 end');
+        }
 
         return $query
             ->orderBy('id')

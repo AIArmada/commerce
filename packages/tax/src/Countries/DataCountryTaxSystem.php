@@ -1,0 +1,110 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AIArmada\Tax\Countries;
+
+use AIArmada\Tax\Data\CountryTaxPresetData;
+use AIArmada\Tax\Data\TaxSystemType;
+
+class DataCountryTaxSystem extends BaseCountryTaxSystem
+{
+    /**
+     * @param  array{name: string, type: string, currency: string, tax_id_label: string, prices_include_tax: bool, shipping_taxable: bool, tax_id_pattern?: string, rates: array<string, int>, temporary_rates?: array<string, array{rate: int, effective_from: ?string, effective_until: string}>, eu?: bool}  $definition
+     */
+    public function __construct(
+        private readonly string $code,
+        private readonly array $definition,
+    ) {}
+
+    public function countryCode(): string
+    {
+        return $this->code;
+    }
+
+    public function name(): string
+    {
+        return $this->definition['name'];
+    }
+
+    public function type(): TaxSystemType
+    {
+        return TaxSystemType::from($this->definition['type']);
+    }
+
+    public function currency(): string
+    {
+        return $this->definition['currency'];
+    }
+
+    public function taxIdLabel(): string
+    {
+        return $this->definition['tax_id_label'];
+    }
+
+    public function pricesIncludeTax(): bool
+    {
+        return $this->definition['prices_include_tax'];
+    }
+
+    public function shippingTaxable(): bool
+    {
+        return $this->definition['shipping_taxable'];
+    }
+
+    public function validateTaxId(string $taxId): bool
+    {
+        $pattern = $this->definition['tax_id_pattern'] ?? null;
+        $normalized = preg_replace('/\s+/', '', mb_strtoupper(mb_trim($taxId)));
+
+        return $normalized !== null && $normalized !== '' && ($pattern === null || preg_match($pattern, $normalized) === 1);
+    }
+
+    public function hasPreset(): bool
+    {
+        return true;
+    }
+
+    public function preset(): CountryTaxPresetData
+    {
+        $classes = [];
+        $rates = [];
+
+        foreach ($this->definition['rates'] as $slug => $rate) {
+            $classes[] = ['slug' => $slug, 'name' => ucfirst($slug), 'position' => count($classes), 'is_default' => $slug === 'standard'];
+            $attributes = [
+                'zone_code' => $this->code,
+                'tax_class' => $slug,
+                'name' => $this->name() . ' ' . ucfirst($slug),
+                'rate' => $rate,
+                'is_shipping' => $this->shippingTaxable() && $slug === 'standard',
+            ];
+            $temporary = $this->definition['temporary_rates'][$slug] ?? null;
+
+            if ($temporary === null) {
+                $rates[] = $attributes;
+
+                continue;
+            }
+
+            if ($temporary['effective_from'] !== null) {
+                $rates[] = $attributes + ['effective_until' => $temporary['effective_from']];
+            }
+            $rates[] = array_replace($attributes, [
+                'name' => $attributes['name'] . ' (temporary)',
+                'rate' => $temporary['rate'],
+                ...($temporary['effective_from'] === null ? [] : ['effective_from' => $temporary['effective_from']]),
+                'effective_until' => $temporary['effective_until'],
+            ]);
+            $rates[] = $attributes + ['effective_from' => $temporary['effective_until']];
+        }
+
+        return new CountryTaxPresetData($this->code, $classes, [[
+            'code' => $this->code,
+            'name' => $this->name(),
+            'type' => 'country',
+            'countries' => [$this->code],
+            'priority' => 10,
+        ]], $rates);
+    }
+}

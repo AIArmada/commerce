@@ -36,7 +36,7 @@ describe('TaxRate', function (): void {
     it('rejects invalid rates before they are persisted', function (): void {
         $zone = TaxZone::factory()->create();
 
-        foreach ([-1, 10001, 12.5, 'invalid'] as $rate) {
+        foreach ([-1, 10001, 12.55, 'invalid'] as $rate) {
             expect(fn () => TaxRate::create([
                 'zone_id' => $zone->id,
                 'name' => 'Invalid rate',
@@ -232,4 +232,51 @@ describe('TaxRate', function (): void {
         $this->assertInstanceOf(Auditable::class, $rate);
         $this->assertEquals(800, $rate->refresh()->rate);
     });
+});
+
+it('does not silently convert an unset rate into zero', function (): void {
+    $rate = new TaxRate;
+
+    expect($rate->rate)->toBeNull()
+        ->and(fn () => $rate->getRateDecimal())->toThrow(LogicException::class);
+
+    $rate->rate = 0;
+
+    expect($rate->rate)->toBe(0)
+        ->and($rate->requiredRate())->toBe(0);
+});
+
+it('clears optional effective windows for null and blank inputs', function (): void {
+    $zone = TaxZone::create(['name' => 'Scheduled', 'code' => 'SCHEDULED']);
+    $rate = TaxRate::create([
+        'zone_id' => $zone->id,
+        'name' => 'Scheduled rate',
+        'rate' => 600,
+        'effective_from' => '2026-01-01T00:00:00Z',
+        'effective_until' => '2027-01-01T00:00:00Z',
+    ]);
+
+    $rate->update(['effective_from' => '', 'effective_until' => " \t "]);
+
+    expect($rate->refresh()->effective_from)->toBeNull()
+        ->and($rate->effective_until)->toBeNull()
+        ->and($rate->getRawOriginal('effective_from'))->toBeNull()
+        ->and($rate->getRawOriginal('effective_until'))->toBeNull()
+        ->and($rate->getEffectiveFromAttribute(''))->toBeNull()
+        ->and($rate->getEffectiveUntilAttribute('  '))->toBeNull()
+        ->and(TaxRate::query()->effectiveAt(new DateTimeImmutable('2030-01-01T00:00:00Z'))->whereKey($rate->id)->exists())->toBeTrue();
+});
+
+it('qualifies effective window columns when joining another rate table', function (): void {
+    $zone = TaxZone::create(['name' => 'Scheduled', 'code' => 'SCHEDULED']);
+    $rate = TaxRate::create(['zone_id' => $zone->id, 'name' => 'Rate', 'rate' => 600]);
+    $table = $rate->getTable();
+
+    $count = TaxRate::query()
+        ->join($table . ' as other_rates', $table . '.id', '=', 'other_rates.id')
+        ->effectiveAt(new DateTimeImmutable('2026-01-01T00:00:00Z'))
+        ->whereKey($rate->id)
+        ->count();
+
+    expect($count)->toBe(1);
 });

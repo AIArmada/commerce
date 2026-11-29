@@ -14,6 +14,7 @@ use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\Rules\Unique;
 
 final class TaxZoneForm
@@ -72,7 +73,8 @@ final class TaxZoneForm
                                 TagsInput::make('countries')
                                     ->label('Countries')
                                     ->helperText('ISO country codes (MY, SG, etc.)')
-                                    ->placeholder('Add country code'),
+                                    ->placeholder('Add country code')
+                                    ->suggestions(fn (): array => self::countrySuggestions()),
 
                                 TagsInput::make('states')
                                     ->label('States/Regions')
@@ -92,6 +94,20 @@ final class TaxZoneForm
                     ->schema([
                         Section::make('Settings')
                             ->schema([
+                                Select::make('prices_include_tax')
+                                    ->label('Prices include tax')
+                                    ->options(['1' => 'Yes', '0' => 'No'])
+                                    ->placeholder('Inherit default')
+                                    ->formatStateUsing(fn ($state): ?string => $state === null ? null : (string) (int) $state)
+                                    ->dehydrateStateUsing(fn ($state): ?bool => $state === null || $state === '' ? null : (bool) $state),
+
+                                Select::make('shipping_taxable')
+                                    ->label('Shipping taxable')
+                                    ->options(['1' => 'Yes', '0' => 'No'])
+                                    ->placeholder('Inherit default')
+                                    ->formatStateUsing(fn ($state): ?string => $state === null ? null : (string) (int) $state)
+                                    ->dehydrateStateUsing(fn ($state): ?bool => $state === null || $state === '' ? null : (bool) $state),
+
                                 Toggle::make('is_active')
                                     ->label('Active')
                                     ->default(true),
@@ -110,5 +126,31 @@ final class TaxZoneForm
                     ->columnSpan(['lg' => 1]),
             ])
             ->columns(3);
+    }
+
+    /** @return list<string> */
+    private static function countrySuggestions(): array
+    {
+        return once(static function (): array {
+            $resolver = 'AIArmada\\Addressing\\Support\\ModelResolver';
+
+            if (! class_exists($resolver) || ! app()->bound('addressing.model-default.country')) {
+                return [];
+            }
+
+            $class = $resolver::countryClass();
+
+            if (! is_a($class, Model::class, true)) {
+                return [];
+            }
+
+            $model = new $class;
+
+            if (! $model->getConnection()->getSchemaBuilder()->hasTable($model->getTable())) {
+                return [];
+            }
+
+            return $model->newQuery()->orderBy('iso2')->pluck('iso2')->all();
+        });
     }
 }

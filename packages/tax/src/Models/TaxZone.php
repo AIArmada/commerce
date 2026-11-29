@@ -36,12 +36,14 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property string $code
  * @property string|null $description
  * @property ZoneType $type
- * @property array|null $countries
- * @property array|null $states
- * @property array|null $postcodes
+ * @property list<string>|null $countries
+ * @property list<string>|null $states
+ * @property list<string>|null $postcodes
  * @property int $priority
  * @property bool $is_default
  * @property bool $is_active
+ * @property bool|null $prices_include_tax
+ * @property bool|null $shipping_taxable
  */
 class TaxZone extends Model implements Auditable
 {
@@ -70,6 +72,8 @@ class TaxZone extends Model implements Auditable
         'priority',
         'is_default',
         'is_active',
+        'prices_include_tax',
+        'shipping_taxable',
     ];
 
     /**
@@ -92,6 +96,8 @@ class TaxZone extends Model implements Auditable
             'priority' => 'integer',
             'is_default' => 'boolean',
             'is_active' => 'boolean',
+            'prices_include_tax' => 'boolean',
+            'shipping_taxable' => 'boolean',
         ];
     }
 
@@ -156,27 +162,27 @@ class TaxZone extends Model implements Auditable
      */
     public function scopeForAddress(Builder $query, string $country, ?string $state = null, ?string $postcode = null): Builder
     {
-        return $query
-            ->active()
-            ->where(function (Builder $builder) use ($country): void {
-                $builder
-                    ->whereNull('countries')
-                    ->orWhereJsonLength('countries', 0)
-                    ->orWhereJsonContains('countries', $country);
-            })
-            ->where(function (Builder $builder) use ($state): void {
-                $builder->whereNull('states')->orWhereJsonLength('states', 0);
+        $countryColumn = $query->qualifyColumn('countries');
+        $stateColumn = $query->qualifyColumn('states');
+        $postcodeColumn = $query->qualifyColumn('postcodes');
+        $country = mb_strtoupper(mb_trim($country));
+        $state = $state === null ? null : mb_strtoupper(mb_trim($state));
 
-                if ($state !== null && mb_trim($state) !== '') {
-                    $builder->orWhereJsonContains('states', $state);
+        return $query
+            ->where($query->qualifyColumn('is_active'), true)
+            ->where(function (Builder $builder) use ($country, $countryColumn): void {
+                $builder->whereNull($countryColumn)
+                    ->orWhereJsonContains($countryColumn, $country);
+            })
+            ->where(function (Builder $builder) use ($state, $stateColumn): void {
+                $builder->whereNull($stateColumn);
+
+                if ($state !== null && $state !== '') {
+                    $builder->orWhereJsonContains($stateColumn, $state);
                 }
             })
-            ->when($postcode === null || mb_trim($postcode) === '', function (Builder $builder): void {
-                $builder->where(function (Builder $inner): void {
-                    $inner->whereNull('postcodes')->orWhereJsonLength('postcodes', 0);
-                });
-            })
-            ->orderBy('priority', 'desc');
+            ->when($postcode === null || mb_trim($postcode) === '', fn (Builder $builder): Builder => $builder->whereNull($postcodeColumn))
+            ->orderBy($query->qualifyColumn('priority'), 'desc');
     }
 
     // =========================================================================
@@ -188,24 +194,27 @@ class TaxZone extends Model implements Auditable
      */
     public function matchesAddress(string $country, ?string $state = null, ?string $postcode = null): bool
     {
-        // Check country match
-        if (! empty($this->countries) && ! in_array($country, $this->countries, true)) {
+        $countries = self::normalizeGeography($this->countries);
+        $states = self::normalizeGeography($this->states);
+        $postcodes = self::normalizeGeography($this->postcodes);
+
+        if ($countries !== null && ! in_array(mb_strtoupper(mb_trim($country)), $countries, true)) {
             return false;
         }
 
         // A restricted zone requires a matching state.
-        if (! empty($this->states) && ($state === null || mb_trim($state) === '' || ! in_array($state, $this->states, true))) {
+        if ($states !== null && ($state === null || ! in_array(mb_strtoupper(mb_trim($state)), $states, true))) {
             return false;
         }
 
         // Check postcode match (if postcodes are specified)
-        if (! empty($this->postcodes)) {
+        if ($postcodes !== null) {
             if ($postcode === null || mb_trim($postcode) === '') {
                 return false;
             }
 
             $matches = false;
-            foreach ($this->postcodes as $pattern) {
+            foreach ($postcodes as $pattern) {
                 if (PostcodeMatcher::matches($postcode, $pattern)) {
                     $matches = true;
 
@@ -263,6 +272,12 @@ class TaxZone extends Model implements Auditable
                 }
             }
 
+            foreach (['countries', 'states', 'postcodes'] as $field) {
+                if ($zone->isDirty($field)) {
+                    $zone->{$field} = self::normalizeGeography($zone->getAttribute($field));
+                }
+            }
+
             self::assertCodeIsUnique($zone);
         });
 
@@ -277,6 +292,24 @@ class TaxZone extends Model implements Auditable
         static::deleted(static function (): void {
             self::clearResolverCache();
         });
+    }
+
+    /** @return list<string>|null */
+    private static function normalizeGeography(mixed $values): ?array
+    {
+        if (! is_array($values)) {
+            return null;
+        }
+
+        $normalized = [];
+
+        foreach ($values as $value) {
+            if (is_string($value) && mb_trim($value) !== '') {
+                $normalized[] = mb_strtoupper(mb_trim($value));
+            }
+        }
+
+        return $normalized === [] ? null : array_values(array_unique($normalized));
     }
 
     private static function clearResolverCache(): void

@@ -448,3 +448,7 @@ If you need different table names (e.g., for prefix/suffix):
 ```
 
 Models automatically use these configured names via `getTable()`.
+
+## Country systems
+
+Configure `tax.countries.systems` to override a country definition. `TAX_USE_COUNTRY_DEFAULTS` controls whether country pricing and shipping flags override global settings. `TAX_SELLER_COUNTRY` supplies the seller ISO2 code for country-specific rules. See [Country Tax Systems](08-countries.md).

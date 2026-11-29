@@ -29,6 +29,8 @@ class TaxRateFactory extends Factory
             'is_shipping' => true,
             'priority' => 0,
             'is_active' => true,
+            'effective_from' => null,
+            'effective_until' => null,
         ];
     }
 
@@ -39,7 +41,7 @@ class TaxRateFactory extends Factory
         ]);
     }
 
-    public function withRate(int $basisPoints): static
+    public function withRate(int | float $basisPoints): static
     {
         return $this->state(fn (array $attributes) => [
             'rate' => $basisPoints,

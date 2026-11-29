@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\Tax\Services;
 
 use AIArmada\CommerceSupport\Support\MoneyNormalizer;
+use AIArmada\Tax\Contracts\CountryTaxSystemInterface;
 use AIArmada\Tax\Contracts\TaxCalculatorInterface;
+use AIArmada\Tax\Data\CountryTaxRateData;
+use AIArmada\Tax\Data\CountryTaxZoneData;
 use AIArmada\Tax\Data\TaxResultData;
 use AIArmada\Tax\Events\TaxCalculated;
 use AIArmada\Tax\Events\TaxExemptionApplied;
@@ -17,6 +20,7 @@ use AIArmada\Tax\Queries\TaxOwnerScope;
 use AIArmada\Tax\Services\RateApplier\TaxRateApplierInterface;
 use AIArmada\Tax\Services\ZoneResolver\TaxZoneResolverInterface;
 use AIArmada\Tax\Settings\TaxSettings;
+use DateTimeInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -28,6 +32,7 @@ class TaxCalculator implements TaxCalculatorInterface
     public function __construct(
         private readonly TaxZoneResolverInterface $zoneResolver,
         private readonly TaxRateApplierInterface $rateApplier,
+        private readonly ?TaxCountryRegistry $countryRegistry = null,
     ) {}
 
     public function calculateTax(
@@ -66,13 +71,45 @@ class TaxCalculator implements TaxCalculatorInterface
             return $this->createZeroResult(null, $context);
         }
 
+        $countrySystem = $this->resolveCountrySystem($zone, $context);
+
+        if (($context['is_shipping'] ?? false) && ! $this->resolveFlag('shipping_taxable', $zone, $context, $countrySystem)) {
+            return $this->createZeroResult($zone->id, $context, $zone);
+        }
+
         $rates = $this->getRates($taxClass, $zone, (bool) ($context['is_shipping'] ?? false), $context, $memo instanceof TaxCalculationMemo ? $memo : null);
+        if ($rates->isEmpty()) {
+            return $this->createZeroResult($zone->id, $context, $zone);
+        }
+
+        $filtered = $countrySystem->filterRates(
+            $rates->map(static fn (TaxRate $rate): CountryTaxRateData => new CountryTaxRateData(
+                $rate->id,
+                $rate->name,
+                $rate->tax_class ?? 'standard',
+                $rate->requiredRate(),
+                $rate->is_compound,
+                $rate->is_shipping,
+                $rate->priority,
+            ))->values()->all(),
+            new CountryTaxZoneData(
+                $zone->id,
+                $zone->code,
+                array_values($zone->countries ?? []),
+                array_values($zone->states ?? []),
+                array_values($zone->postcodes ?? []),
+            ),
+            $context,
+        );
+
+        $allowedIds = array_fill_keys(array_map(static fn (CountryTaxRateData $rate): string => $rate->id, $filtered), true);
+        $rates = $rates->filter(static fn (TaxRate $rate): bool => isset($allowedIds[$rate->id]))->values();
 
         if ($rates->isEmpty()) {
             return $this->createZeroResult($zone->id, $context, $zone);
         }
 
-        $pricesIncludeTax = $this->getPricesIncludeTax();
+        $pricesIncludeTax = $this->resolveFlag('prices_include_tax', $zone, $context, $countrySystem);
         $result = $this->rateApplier->apply($amountInCents, $rates, $pricesIncludeTax);
         $primaryRate = $result['primary_rate'];
 
@@ -84,7 +121,7 @@ class TaxCalculator implements TaxCalculatorInterface
             taxAmount: $result['total'],
             rateId: $primaryRate->id,
             rateName: $primaryRate->name,
-            ratePercentage: $primaryRate->rate,
+            ratePercentage: $primaryRate->requiredRate(),
             zoneId: $zone->id,
             zoneName: $zone->name,
             includedInPrice: $pricesIncludeTax,
@@ -99,12 +136,6 @@ class TaxCalculator implements TaxCalculatorInterface
 
     public function calculateShippingTax(int $shippingAmountInCents, ?string $zoneId = null, array $context = []): TaxResultData
     {
-        $context['owner'] = TaxOwnerScope::resolve($context);
-
-        if (! $this->isShippingTaxable()) {
-            return $this->createZeroResult($zoneId, $context);
-        }
-
         $context['is_shipping'] = true;
 
         return $this->calculateTax($shippingAmountInCents, 'standard', $zoneId, $context);
@@ -115,10 +146,17 @@ class TaxCalculator implements TaxCalculatorInterface
      */
     protected function getRates(string $taxClass, TaxZone $zone, bool $isShipping, array $context, ?TaxCalculationMemo $memo = null): Collection
     {
+        $at = $context['calculated_at'] ?? $memo?->effectiveAt();
+
+        if ($at !== null && ! $at instanceof DateTimeInterface) {
+            throw new InvalidArgumentException('Tax calculation time must implement DateTimeInterface.');
+        }
+
         $query = TaxRate::query()
             ->where('zone_id', $zone->id)
             ->where('tax_class', $taxClass)
             ->active()
+            ->effectiveAt($at)
             ->orderBy('is_compound', 'asc')
             ->orderBy('priority', 'desc')
             ->orderBy('id');
@@ -134,12 +172,12 @@ class TaxCalculator implements TaxCalculatorInterface
             return $rates;
         };
 
-        if ($memo === null) {
+        if ($memo === null || $at === null) {
             return $resolve();
         }
 
         return $memo->rates(
-            $this->memoOwnerKey($context) . '|' . (TaxOwnerScope::includesGlobal() ? 'with-global' : 'owned') . '|' . $zone->id . '|' . $taxClass . '|' . ($isShipping ? 'shipping' : 'items'),
+            $this->memoOwnerKey($context) . '|' . (TaxOwnerScope::includesGlobal() ? 'with-global' : 'owned') . '|' . $zone->id . '|' . $taxClass . '|' . ($isShipping ? 'shipping' : 'items') . '|' . $at->format('U.u'),
             $resolve,
         );
     }
@@ -295,24 +333,50 @@ class TaxCalculator implements TaxCalculatorInterface
         return (bool) config('tax.features.enabled', true);
     }
 
-    private function getPricesIncludeTax(): bool
+    /**
+     * @param  array<string, mixed>  $context
+     */
+    private function resolveCountrySystem(TaxZone $zone, array $context): CountryTaxSystemInterface
     {
-        $settings = $this->getTaxSettings();
-        if ($settings) {
-            return $settings->pricesIncludeTax;
+        $registry = $this->countryRegistry ?? app(TaxCountryRegistry::class);
+        $countries = array_map(static fn (string $country): string => mb_strtoupper(mb_trim($country)), $zone->countries ?? []);
+
+        if (count($countries) === 1) {
+            return $registry->forCountry($countries[0]);
         }
 
-        return (bool) config('tax.defaults.prices_include_tax', false);
+        $country = TaxAddressNormalizer::fromContext($context)['country'] ?? null;
+
+        if ($countries !== [] && ! in_array($country, $countries, true)) {
+            return $registry->forCountry(null);
+        }
+
+        return $registry->forCountry($country);
     }
 
-    private function isShippingTaxable(): bool
+    /**
+     * @param  'prices_include_tax'|'shipping_taxable'  $key
+     * @param  array<string, mixed>  $context
+     */
+    private function resolveFlag(string $key, TaxZone $zone, array $context, CountryTaxSystemInterface $system): bool
     {
-        $settings = $this->getTaxSettings();
-        if ($settings) {
-            return $settings->shippingTaxable;
+        if (isset($context[$key])) {
+            if (! is_bool($context[$key])) {
+                throw new InvalidArgumentException("Tax calculation flag {$key} must be a boolean.");
+            }
+
+            return $context[$key];
         }
 
-        return (bool) config('tax.defaults.calculate_tax_on_shipping', true);
+        if ($zone->{$key} !== null) {
+            return $zone->{$key};
+        }
+
+        if (! config('tax.countries.use_system_defaults', true)) {
+            $system = ($this->countryRegistry ?? app(TaxCountryRegistry::class))->forCountry(null);
+        }
+
+        return $key === 'prices_include_tax' ? $system->pricesIncludeTax() : $system->shippingTaxable();
     }
 
     private function getTaxSettings(): ?TaxSettings

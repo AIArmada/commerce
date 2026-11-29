@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use AIArmada\Tax\Countries\Systems\CanadaTaxSystem;
+use AIArmada\Tax\Countries\Systems\MalaysiaTaxSystem;
+use AIArmada\Tax\Countries\Systems\UnitedStatesTaxSystem;
+
 $tablePrefix = (string) env('TAX_TABLE_PREFIX', env('COMMERCE_TABLE_PREFIX', ''));
 
 return [
@@ -38,6 +42,16 @@ return [
     | Features
     |--------------------------------------------------------------------------
     */
+    'countries' => [
+        'use_system_defaults' => env('TAX_USE_COUNTRY_DEFAULTS', true),
+        'seller_country' => env('TAX_SELLER_COUNTRY', 'MY'),
+        'systems' => [
+            MalaysiaTaxSystem::class,
+            CanadaTaxSystem::class,
+            UnitedStatesTaxSystem::class,
+        ],
+    ],
+
     'features' => [
         'enabled' => env('TAX_ENABLED', true),
 

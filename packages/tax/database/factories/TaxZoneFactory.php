@@ -30,6 +30,8 @@ class TaxZoneFactory extends Factory
             'priority' => 0,
             'is_default' => false,
             'is_active' => true,
+            'prices_include_tax' => null,
+            'shipping_taxable' => null,
         ];
     }
 

@@ -48,6 +48,7 @@ final class DefaultZoneResolver implements TaxZoneResolverCacheInterface, TaxZon
 
     public function resolve(?string $zoneId, array $context): ?TaxZone
     {
+        $context['owner'] = TaxOwnerScope::resolve($context);
         $cacheKey = $this->buildCacheKey($context);
 
         if (array_key_exists($cacheKey, $this->resolvedZones)) {
@@ -58,12 +59,16 @@ final class DefaultZoneResolver implements TaxZoneResolverCacheInterface, TaxZon
             $this->resolvedZones = [];
         }
 
-        $defaultZone = TaxOwnerScope::apply(TaxZone::query(), $context)
+        $query = TaxOwnerScope::apply(TaxZone::query(), $context)
             ->default()
             ->active()
-            ->orderByDesc('priority')
-            ->orderBy('id')
-            ->first();
+            ->orderByDesc('priority');
+
+        if (($context['owner'] ?? null) !== null && TaxOwnerScope::includesGlobal()) {
+            $query->orderByRaw('case when owner_id is null then 1 else 0 end');
+        }
+
+        $defaultZone = $query->orderBy('id')->first();
 
         if ($defaultZone !== null) {
             return $this->resolvedZones[$cacheKey] = $defaultZone;

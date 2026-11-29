@@ -1,0 +1,84 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AIArmada\Tax\Commands;
+
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Tax\Actions\InstallCountryTaxAction;
+use AIArmada\Tax\Services\TaxCountryRegistry;
+use Illuminate\Console\Command;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use InvalidArgumentException;
+
+final class InstallCountryTaxCommand extends Command
+{
+    protected $signature = 'tax:install-country {country? : ISO2 country code} {--default : Mark the new primary zone as default} {--list : List available country tax systems} {--global : Explicitly install in global scope} {--owner-type= : Owner morph alias or model class} {--owner-id= : Persisted owner ID}';
+
+    protected $description = 'Install a non-destructive country tax starter preset';
+
+    public function handle(TaxCountryRegistry $registry, InstallCountryTaxAction $installer): int
+    {
+        if ($this->option('list')) {
+            $rows = [];
+
+            foreach ($registry->all() as $code => $system) {
+                if ($system->hasPreset()) {
+                    $rows[] = [$code, $system->name(), $system->type()->label(), $system->currency()];
+                }
+            }
+
+            $this->table(['Code', 'System', 'Type', 'Currency'], $rows);
+
+            return self::SUCCESS;
+        }
+
+        $country = $this->argument('country');
+
+        if (! is_string($country) || mb_trim($country) === '') {
+            $this->error('Provide a country code or use --list.');
+
+            return self::FAILURE;
+        }
+
+        try {
+            $install = fn () => $installer->execute($country, (bool) $this->option('default'));
+            $global = (bool) $this->option('global');
+            $ownerType = $this->option('owner-type');
+            $ownerId = $this->option('owner-id');
+
+            if (($ownerType === null) !== ($ownerId === null) || ($global && $ownerType !== null)) {
+                throw new InvalidArgumentException('Use either --global or both --owner-type and --owner-id.');
+            }
+
+            if (! config('tax.features.owner.enabled', false) && $ownerType !== null) {
+                throw new InvalidArgumentException('Owner targeting requires tax owner scoping to be enabled.');
+            }
+
+            if ($global) {
+                $result = OwnerContext::withOwner(null, $install);
+            } elseif (is_string($ownerType) && is_string($ownerId)) {
+                $owner = OwnerContext::fromTypeAndIdOrFail($ownerType, $ownerId);
+                $result = OwnerContext::withOwner($owner, $install);
+            } else {
+                if (config('tax.features.owner.enabled', false) && OwnerContext::resolve() === null && ! OwnerContext::isExplicitGlobal()) {
+                    throw new InvalidArgumentException('No tax owner is resolved. Specify --global or both --owner-type and --owner-id.');
+                }
+
+                $result = $install();
+            }
+        } catch (InvalidArgumentException | ModelNotFoundException $exception) {
+            $this->error($exception->getMessage());
+
+            return self::FAILURE;
+        }
+
+        $this->table(['Records', 'Created', 'Skipped'], [
+            ['Classes', $result->classesCreated, $result->classesSkipped],
+            ['Zones', $result->zonesCreated, $result->zonesSkipped],
+            ['Rates', $result->ratesCreated, $result->ratesSkipped],
+        ]);
+
+        return self::SUCCESS;
+    }
+}

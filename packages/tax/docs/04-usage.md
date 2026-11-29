@@ -77,7 +77,7 @@ $result = Tax::calculateTax(10000, 'standard', $zoneId);
 $result->taxAmount;        // int: Tax in cents (e.g., 600)
 $result->rateId;           // ?string: Primary rate UUID (`null` on zero-tax results)
 $result->rateName;         // string: Rate display name (e.g., "SST")
-$result->ratePercentage;   // int: Rate in basis points (e.g., 600 = 6.00%)
+$result->ratePercentage;   // int|float: Primary rate in basis points (e.g., 997.5 = 9.975%)
 $result->zoneId;           // ?string: Zone UUID (`null` when no zone resolved)
 $result->zoneName;         // string: Zone display name (e.g., "Malaysia")
 $result->includedInPrice;  // bool: Whether tax was extracted (tax-inclusive)
@@ -636,3 +636,7 @@ class CheckoutService
 ```
 
 Rate updates through `SaveTaxRateAction` lock submitted parent references first, then load the writable rate row under an exclusive lock before applying the supplied fields. Concurrent partial edits to different fields preserve both changes; conflicting writes to the same field are serialized, with the later write taking precedence.
+
+## Country presets and dated calculations
+
+Use `php artisan tax:install-country --list` to discover presets and `php artisan tax:install-country SG` to install one. Pass `calculated_at` as a `DateTimeInterface` to select rates at a specific instant. Context keys `prices_include_tax` and `shipping_taxable` override zone and country defaults. See [Country Tax Systems](08-countries.md).

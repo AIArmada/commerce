@@ -139,6 +139,7 @@ final class TaxAdapter implements CheckoutTaxProvider
 
         return [
             'currency' => $session->currency,
+            'calculated_at' => now()->toImmutable(),
             'address' => $preferredAddress,
             'shipping_address' => $shippingAddress,
             'billing_address' => $billingAddress,

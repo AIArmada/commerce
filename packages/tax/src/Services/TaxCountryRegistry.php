@@ -1,0 +1,86 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AIArmada\Tax\Services;
+
+use AIArmada\Tax\Contracts\CountryTaxSystemInterface;
+use AIArmada\Tax\Countries\DataCountryTaxSystem;
+use AIArmada\Tax\Countries\Systems\EuCountryTaxSystem;
+use AIArmada\Tax\Countries\Systems\GenericCountryTaxSystem;
+use InvalidArgumentException;
+
+final class TaxCountryRegistry
+{
+    /** @var array<string, CountryTaxSystemInterface> */
+    private array $systems = [];
+
+    public function __construct(private readonly GenericCountryTaxSystem $fallback)
+    {
+        /** @var array<string, array{name: string, type: string, currency: string, tax_id_label: string, prices_include_tax: bool, shipping_taxable: bool, tax_id_pattern?: string, rates: array<string, int>, temporary_rates?: array<string, array{rate: int, effective_from: ?string, effective_until: string}>, eu?: bool}> $definitions */
+        $definitions = require __DIR__ . '/../../resources/countries.php';
+
+        foreach ($definitions as $code => $definition) {
+            $this->systems[$code] = ($definition['eu'] ?? false)
+                ? new EuCountryTaxSystem($code, $definition)
+                : new DataCountryTaxSystem($code, $definition);
+        }
+
+        foreach (self::configuredClasses() as $class) {
+            $system = app($class);
+            $code = $system->countryCode();
+
+            if (preg_match('/^[A-Z]{2}$/D', $code) !== 1) {
+                throw new InvalidArgumentException('Configured tax country system must return an uppercase ISO2 country code.');
+            }
+
+            $this->systems[$code] = $system;
+        }
+
+        ksort($this->systems);
+    }
+
+    /** @return list<class-string<CountryTaxSystemInterface>> */
+    public static function configuredClasses(): array
+    {
+        $configured = config('tax.countries.systems', []);
+
+        if (! is_array($configured)) {
+            throw new InvalidArgumentException('Configured tax country systems must be an array of class strings.');
+        }
+
+        $classes = [];
+
+        foreach ($configured as $class) {
+            if (! is_string($class) || ! is_a($class, CountryTaxSystemInterface::class, true)) {
+                throw new InvalidArgumentException('Configured tax country systems must implement CountryTaxSystemInterface.');
+            }
+
+            $classes[] = $class;
+        }
+
+        return $classes;
+    }
+
+    public function forCountry(?string $countryCode): CountryTaxSystemInterface
+    {
+        return $this->systems[mb_strtoupper(mb_trim($countryCode ?? ''))] ?? $this->fallback;
+    }
+
+    public function has(string $countryCode): bool
+    {
+        return isset($this->systems[mb_strtoupper(mb_trim($countryCode))]);
+    }
+
+    /** @return array<string, CountryTaxSystemInterface> */
+    public function all(): array
+    {
+        return $this->systems;
+    }
+
+    /** @return list<string> */
+    public function availableCodes(): array
+    {
+        return array_keys($this->systems);
+    }
+}

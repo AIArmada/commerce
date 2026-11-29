@@ -35,7 +35,7 @@ final class RatesTable
 
                 TextColumn::make('rate')
                     ->label('Rate')
-                    ->formatStateUsing(fn ($state) => number_format((float) $state / 100, 2) . '%')
+                    ->formatStateUsing(fn ($state) => number_format((float) $state / 100, floor((float) $state) === (float) $state ? 2 : 3) . '%')
                     ->alignEnd(),
 
                 IconColumn::make('is_compound')

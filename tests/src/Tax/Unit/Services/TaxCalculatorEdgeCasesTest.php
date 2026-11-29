@@ -445,7 +445,8 @@ describe('TaxCalculatorEdgeCases', function (): void {
             'shipping_address' => ['country' => 'SG'],
         ]);
 
-        $this->assertEquals(800, $result->taxAmount);
+        $this->assertEquals(741, $result->taxAmount);
+        $this->assertTrue($result->includedInPrice);
     });
 
     it('zone resolution disabled via config', function (): void {
@@ -513,6 +514,7 @@ describe('TaxCalculatorEdgeCases', function (): void {
             'billing_address' => ['country' => 'SG'],
         ]);
 
-        $this->assertEquals(900, $result->taxAmount);
+        $this->assertEquals(826, $result->taxAmount);
+        $this->assertTrue($result->includedInPrice);
     });
 });

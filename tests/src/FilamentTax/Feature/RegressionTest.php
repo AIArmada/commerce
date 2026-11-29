@@ -23,6 +23,7 @@ use AIArmada\FilamentTax\Resources\TaxExemptionResource\Tables\TaxExemptionsTabl
 use AIArmada\FilamentTax\Resources\TaxRateResource;
 use AIArmada\FilamentTax\Resources\TaxRateResource\Tables\TaxRatesTable;
 use AIArmada\FilamentTax\Resources\TaxZoneResource;
+use AIArmada\FilamentTax\Resources\TaxZoneResource\Pages\ListTaxZones;
 use AIArmada\FilamentTax\Resources\TaxZoneResource\RelationManagers\RatesRelationManager\Tables\RatesTable;
 use AIArmada\FilamentTax\Resources\TaxZoneResource\Tables\TaxZonesTable;
 use AIArmada\FilamentTax\Widgets\ExpiringExemptionsWidget;
@@ -677,4 +678,39 @@ it('caches the expiring exemptions navigation badge', function (): void {
     DB::disableQueryLog();
 
     OwnerCache::forget(OwnerContext::resolve(), 'filament-tax.nav-badge.expiring-exemptions');
+});
+
+it('requires all three creation permissions before installing a country preset', function (): void {
+    config()->set('tax.features.owner.enabled', false);
+    test()->actingAs(roundTwoUser('country-install-action@example.com'));
+
+    $action = function (): Action {
+        $page = new class extends ListTaxZones
+        {
+            public function getHeaderActions(): array
+            {
+                return parent::getHeaderActions();
+            }
+        };
+
+        return collect($page->getHeaderActions())->first(fn (Action $candidate): bool => $candidate->getName() === 'installCountry');
+    };
+
+    roundTwoGrant('tax.zones.create');
+
+    expect($action()->isAuthorized())->toBeFalse()
+        ->and(fn () => $action()->call(['data' => ['country' => 'SG']]))->toThrow(AuthorizationException::class)
+        ->and(TaxZone::query()->where('code', 'SG')->exists())->toBeFalse();
+
+    roundTwoGrant('tax.classes.create', 'tax.rates.create');
+
+    $allowed = $action();
+    expect($allowed->isAuthorized())->toBeTrue();
+
+    $allowed->call(['data' => ['country' => 'SG', 'set_as_default' => true]]);
+
+    $zone = TaxZone::query()->where('code', 'SG')->firstOrFail();
+
+    expect($zone->is_default)->toBeTrue()
+        ->and(TaxRate::query()->where('zone_id', $zone->id)->where('rate', 900)->exists())->toBeTrue();
 });

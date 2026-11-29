@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Tax\Actions\SaveTaxZoneAction;
 use AIArmada\Tax\Models\TaxClass;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -77,16 +78,20 @@ final class TaxRateForm
                                     ->required()
                                     ->minValue(0)
                                     ->maxValue(100)
-                                    ->step(0.01)
+                                    ->step(0.001)
                                     ->default(0)
-                                    ->formatStateUsing(fn ($state): ?float => $state === null ? null : ((int) $state) / 100)
-                                    ->dehydrateStateUsing(fn ($state): int => (int) round(((float) $state) * 100))
+                                    ->formatStateUsing(fn ($state): ?float => $state === null ? null : ((float) $state) / 100)
+                                    ->dehydrateStateUsing(fn ($state): float => round(((float) $state) * 100, 1))
                                     ->helperText('Tax percentage (e.g., 6 for 6%)'),
                             ])
                             ->columns(2),
 
                         Section::make('Application Rules')
                             ->schema([
+                                DateTimePicker::make('effective_from')->timezone('UTC')->label('Effective from'),
+
+                                DateTimePicker::make('effective_until')->timezone('UTC')->label('Effective until'),
+
                                 Toggle::make('is_compound')
                                     ->label('Compound Tax')
                                     ->helperText('Calculate this tax on top of other taxes')
@@ -125,12 +130,14 @@ final class TaxRateForm
                                         $rateFromFormState = $get('rate');
 
                                         if ($rateFromFormState !== null) {
-                                            return number_format((float) $rateFromFormState, 2) . '%';
+                                            $percentage = (float) $rateFromFormState;
+
+                                            return number_format($percentage, abs($percentage * 100 - round($percentage * 100)) < 0.00000001 ? 2 : 3) . '%';
                                         }
 
-                                        $storedRate = (int) ($record?->rate ?? 0);
+                                        $storedRate = (float) ($record?->rate ?? 0);
 
-                                        return number_format($storedRate / 100, 2) . '%';
+                                        return number_format($storedRate / 100, floor($storedRate) === $storedRate ? 2 : 3) . '%';
                                     }),
 
                                 Placeholder::make('created_info')
