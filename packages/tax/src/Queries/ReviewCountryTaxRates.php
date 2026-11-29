@@ -46,6 +46,7 @@ final readonly class ReviewCountryTaxRates
             $code = $definition['code'];
 
             $zone = $zones->get($code);
+
             if ($zone === null) {
                 $rows[] = $this->row($code, '—', 'Not installed', 'Preset zone', 'missing-zone');
 
@@ -74,6 +75,7 @@ final readonly class ReviewCountryTaxRates
             }
 
             $expected = [];
+
             foreach ($preset->rates as $rate) {
                 if ($rate['zone_code'] !== $code) {
                     continue;
@@ -170,7 +172,7 @@ final readonly class ReviewCountryTaxRates
     {
         return sprintf(
             '%s%% | shipping: %s | compound: %s | priority: %d | %s | [%s, %s)',
-            rtrim(rtrim(number_format($rate / 100, 3, '.', ''), '0'), '.'),
+            mb_rtrim(mb_rtrim(number_format($rate / 100, 3, '.', ''), '0'), '.'),
             $shipping ? 'yes' : 'no',
             $compound ? 'yes' : 'no',
             $priority,
