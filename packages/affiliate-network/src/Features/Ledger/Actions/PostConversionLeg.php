@@ -52,7 +52,7 @@ final class PostConversionLeg
         ?string $channel = null,
         ?string $device = null,
     ): NetworkConversionLeg {
-        $idempotencyKey = $this->idempotencyKey($linkId, $couponId, $externalReference, $eventType);
+        $idempotencyKey = $this->idempotencyKey($linkId, $couponId, $offerId, $externalReference, $eventType);
 
         $existing = $this->findByIdempotencyKey($idempotencyKey);
 
@@ -162,11 +162,11 @@ final class PostConversionLeg
             ->first();
     }
 
-    private function idempotencyKey(?string $linkId, ?string $couponId, string $externalReference, string $eventType): string
+    private function idempotencyKey(?string $linkId, ?string $couponId, string $offerId, string $externalReference, string $eventType): string
     {
         $prefix = $linkId !== null && $linkId !== ''
             ? 'leg:link:' . $linkId
-            : 'leg:coupon:' . (string) $couponId;
+            : ($couponId !== null && $couponId !== '' ? 'leg:coupon:' . $couponId : 'leg:offer:' . $offerId);
 
         return $prefix . ':' . $externalReference . ':' . $eventType;
     }
