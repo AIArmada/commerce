@@ -94,9 +94,6 @@ class NormalizedCartSynchronizer
             $cartModel->assignOwner($owner);
         }
 
-        $initialAmount = (int) $items->sum(
-            static fn (BaseCartItem $item): int => $item->getRawSubtotal()
-        );
         $subtotalWithoutConditions = (int) $items->sum(
             static fn (BaseCartItem $item): int => $item->getRawSubtotalWithoutConditions()
         );
@@ -109,7 +106,7 @@ class NormalizedCartSynchronizer
         $cartModel->last_activity_at = $this->resolveLastActivityAt($metadata, $cartModel->last_activity_at, $storageSnapshot);
         $cartModel->checkout_started_at = $this->resolveMetadataTimestamp($metadata, 'checkout_started_at', $cartModel->checkout_started_at);
         $cartModel->checkout_abandoned_at = $this->resolveMetadataTimestamp($metadata, 'checkout_abandoned_at', $cartModel->checkout_abandoned_at);
-        $pipelineResult = $cart->evaluateConditionPipeline(conditions: $conditions, initialAmount: $initialAmount);
+        $pipelineResult = $cart->evaluateConditionPipeline(conditions: $conditions, items: $items);
 
         $cartModel->subtotal = $subtotalWithoutConditions;
         $cartModel->total = $pipelineResult->total();

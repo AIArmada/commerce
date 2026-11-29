@@ -144,3 +144,19 @@ it('keeps non-cart shipping phase adjustments outside the shipping bucket', func
     expect(Cart::getRawTotal())->toBe(10850)
         ->and(Cart::getRawShippingTotal())->toBe(1000);
 })->with([true, false]);
+
+it('evaluates explicitly supplied items without reading newer live cart items', function (): void {
+    Cart::clear();
+    Cart::add('a', 'A', 1000, 1);
+    $cart = Cart::getCurrentCart();
+    $items = $cart->getItems();
+    Cart::addCondition(new CartCondition('discount', 'discount', 'items@item_discount/per-item', -100));
+    $conditions = $cart->getConditions();
+    Cart::add('b', 'B', 2000, 1);
+
+    $result = $cart->evaluateConditionPipeline(conditions: $conditions, items: $items);
+
+    expect($result->initialAmount)->toBe(1000)
+        ->and($result->itemTotals())->toBe(['a' => 900])
+        ->and($result->total())->toBe(900);
+});

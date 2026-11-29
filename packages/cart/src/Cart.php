@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Cart;
 
+use AIArmada\Cart\Collections\CartCollection;
 use AIArmada\Cart\Collections\CartConditionCollection;
 use AIArmada\Cart\Conditions\CartCondition;
 use AIArmada\Cart\Conditions\ConditionProviderRegistry;
@@ -387,6 +388,7 @@ final class Cart implements CheckoutableInterface
         ?callable $configure = null,
         ?CartConditionCollection $conditions = null,
         ?int $initialAmount = null,
+        ?CartCollection $items = null,
     ): ConditionPipelineResult {
         $pipeline = $this->pipelineFactory?->createEager() ?? new ConditionPipeline;
 
@@ -394,7 +396,7 @@ final class Cart implements CheckoutableInterface
             $configure($pipeline);
         }
 
-        return $pipeline->process(new ConditionPipelineContext($this, $conditions, $initialAmount));
+        return $pipeline->process(new ConditionPipelineContext($this, $conditions, $initialAmount, $items));
     }
 
     /**

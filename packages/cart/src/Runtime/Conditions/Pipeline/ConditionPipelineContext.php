@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Cart\Runtime\Conditions\Pipeline;
 
 use AIArmada\Cart\Cart;
+use AIArmada\Cart\Collections\CartCollection;
 use AIArmada\Cart\Collections\CartConditionCollection;
 
 final class ConditionPipelineContext
@@ -20,7 +21,8 @@ final class ConditionPipelineContext
     public function __construct(
         private Cart $cart,
         private ?CartConditionCollection $conditions = null,
-        ?int $initialAmount = null
+        ?int $initialAmount = null,
+        private readonly ?CartCollection $items = null,
     ) {
         $this->explicitConditions = $conditions !== null;
         $this->explicitInitialAmount = $initialAmount;
@@ -60,7 +62,7 @@ final class ConditionPipelineContext
 
     public function state(): ConditionPipelineState
     {
-        return $this->state ??= new ConditionPipelineState($this->cart->getItems());
+        return $this->state ??= new ConditionPipelineState($this->items ?? $this->cart->getItems());
     }
 
     public function initialAmount(): int
