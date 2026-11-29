@@ -35,7 +35,8 @@ final class RatesForm
 
                 TextInput::make('rate')
                     ->label('Rate (basis points)')
-                    ->integer()
+                    ->numeric()
+                    ->step(0.1)
                     ->minValue(0)
                     ->maxValue(10000)
                     ->required()

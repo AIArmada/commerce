@@ -36,7 +36,7 @@ describe('TaxRate', function (): void {
     it('rejects invalid rates before they are persisted', function (): void {
         $zone = TaxZone::factory()->create();
 
-        foreach ([-1, 10001, 12.5, 'invalid'] as $rate) {
+        foreach ([-1, 10001, 12.55, 'invalid'] as $rate) {
             expect(fn () => TaxRate::create([
                 'zone_id' => $zone->id,
                 'name' => 'Invalid rate',

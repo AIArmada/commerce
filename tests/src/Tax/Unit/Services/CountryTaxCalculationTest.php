@@ -82,3 +82,19 @@ it('requires verified cross border EU business tax registration before reverse c
         ->and($calculator->calculateTax(10000, 'standard', $zone->id, $context + ['customer_tax_id_verified' => true])->taxAmount)->toBe(0)
         ->and($calculator->calculateTax(10000, 'standard', $zone->id, array_replace($context, ['seller_country' => 'DE', 'customer_tax_id_verified' => true]))->taxAmount)->toBe(1900);
 });
+
+it('calculates Quebec GST and QST without rounding the statutory rate', function (): void {
+    app(InstallCountryTaxAction::class)->execute('CA');
+    $result = app(TaxCalculator::class)->calculateTax(100000, context: [
+        'address' => ['country' => 'CA', 'state' => 'qc'],
+        'currency' => 'CAD',
+    ]);
+
+    expect($result->taxAmount)->toBe(14975)
+        ->and($result->breakdown)->toContain([
+            'name' => 'QST',
+            'rate' => 997.5,
+            'amount' => 9975,
+            'is_compound' => false,
+        ]);
+});

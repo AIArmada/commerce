@@ -78,10 +78,10 @@ final class TaxRateForm
                                     ->required()
                                     ->minValue(0)
                                     ->maxValue(100)
-                                    ->step(0.01)
+                                    ->step(0.001)
                                     ->default(0)
-                                    ->formatStateUsing(fn ($state): ?float => $state === null ? null : ((int) $state) / 100)
-                                    ->dehydrateStateUsing(fn ($state): int => (int) round(((float) $state) * 100))
+                                    ->formatStateUsing(fn ($state): ?float => $state === null ? null : ((float) $state) / 100)
+                                    ->dehydrateStateUsing(fn ($state): float => round(((float) $state) * 100, 1))
                                     ->helperText('Tax percentage (e.g., 6 for 6%)'),
                             ])
                             ->columns(2),
@@ -130,12 +130,12 @@ final class TaxRateForm
                                         $rateFromFormState = $get('rate');
 
                                         if ($rateFromFormState !== null) {
-                                            return number_format((float) $rateFromFormState, 2) . '%';
+                                            return number_format((float) $rateFromFormState, 3) . '%';
                                         }
 
-                                        $storedRate = (int) ($record?->rate ?? 0);
+                                        $storedRate = (float) ($record?->rate ?? 0);
 
-                                        return number_format($storedRate / 100, 2) . '%';
+                                        return number_format($storedRate / 100, 3) . '%';
                                     }),
 
                                 Placeholder::make('created_info')

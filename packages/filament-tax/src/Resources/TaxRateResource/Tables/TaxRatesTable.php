@@ -50,7 +50,7 @@ final class TaxRatesTable
 
                 TextColumn::make('rate')
                     ->label('Rate')
-                    ->formatStateUsing(fn (int $state): string => number_format($state / 100, 2))
+                    ->formatStateUsing(fn (int | float $state): string => number_format($state / 100, is_int($state) ? 2 : 3))
                     ->suffix('%')
                     ->sortable()
                     ->weight('bold'),
