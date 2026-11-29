@@ -886,15 +886,17 @@ it('does not propagate callback credentials or frozen provider requests to order
             'callback_token_created_at' => 'timestamp',
             'payment_attempt' => ['request' => ['success_url' => 'secret-url']],
             'gateway_response' => ['secret' => 'provider-data'],
+            'checkout_compensation_log' => [['data' => ['gateway_response' => ['secret' => 'nested']]]],
+            'payment_failure_operation' => ['token' => 'secret-operation'],
+            'obsolete_attempt_receipts' => [['secret' => 'receipt']],
             'affiliate_commission' => ['strategy' => 'registration_lines'],
         ],
     );
 
     expect($metadata['payment_gateway'])->toBe('frozen')
-        ->and($metadata['payment_data'])->not->toHaveKeys(['callback_token', 'callback_token_created_at', 'payment_attempt', 'gateway_response'])
+        ->and(array_keys($metadata['payment_data']))->toBe(['gateway', 'affiliate_commission'])
         ->and($metadata['payment_data']['affiliate_commission']['strategy'])->toBe('registration_lines');
 });
-
 
 it('creates orders with exact frozen line taxes and excludes shipping tax from item tax', function (): void {
     config()->set('checkout.create_order.confirm_payment', false);

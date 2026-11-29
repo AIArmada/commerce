@@ -30,7 +30,7 @@ final readonly class ProcessConversionMaturity implements ConversionMaturity
         return $connection->transaction(function () use ($conversionId, $connection): bool {
             $conversion = AffiliateConversion::query()->lockForUpdate()->find($conversionId);
 
-            if ($conversion === null || ! $conversion->status->equals(QualifiedConversion::class)
+            if ($conversion === null || $conversion->conversion_type === 'adjustment' || ! $conversion->status->equals(QualifiedConversion::class)
                 || $conversion->occurred_at === null
                 || $conversion->occurred_at->addDays($this->maturityDays())->isFuture()) {
                 return false;
@@ -60,6 +60,7 @@ final readonly class ProcessConversionMaturity implements ConversionMaturity
         $model = new AffiliateConversion;
         $query = AffiliateConversion::query()
             ->where('status', QualifiedConversion::value())
+            ->whereNull('parent_conversion_id')
             ->where('occurred_at', '<=', CarbonImmutable::now()->subDays($this->maturityDays()))
             ->whereIn($model->qualifyColumn('affiliate_id'), CommercialAffiliateCandidates::query($model->getConnection(), requirePayoutEligibility: true));
 

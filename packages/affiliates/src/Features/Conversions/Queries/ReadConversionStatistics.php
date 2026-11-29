@@ -24,7 +24,7 @@ final readonly class ReadConversionStatistics implements ConversionStatisticsRea
     {
         $query = $this->query($connectionIdentity, $from, $until, $statuses, $includeGlobal, $inclusiveUntil);
 
-        return $affiliateIds === [] ? 0 : $query->whereIn('affiliate_id', $affiliateIds)->count();
+        return $affiliateIds === [] ? 0 : $query->whereIn('affiliate_id', $affiliateIds)->whereNull('parent_conversion_id')->count();
     }
 
     public function totals(string $affiliateId, string $fallbackCurrency, int $connectionIdentity, ?DateTimeInterface $from = null, ?DateTimeInterface $until = null, ?array $statuses = null, bool $includeGlobal = true, bool $inclusiveUntil = false): array
@@ -32,7 +32,7 @@ final readonly class ReadConversionStatistics implements ConversionStatisticsRea
         $rows = $this->query($connectionIdentity, $from, $until, $statuses, $includeGlobal, $inclusiveUntil)
             ->where('affiliate_id', $affiliateId)
             ->toBase()
-            ->selectRaw('commission_currency AS currency, COUNT(*) AS conversion_count, COALESCE(SUM(value_minor), 0) AS revenue_minor, COALESCE(SUM(commission_minor), 0) AS commission_minor')
+            ->selectRaw('commission_currency AS currency, COUNT(CASE WHEN parent_conversion_id IS NULL THEN 1 END) AS conversion_count, COALESCE(SUM(value_minor), 0) AS revenue_minor, COALESCE(SUM(commission_minor), 0) AS commission_minor')
             ->groupBy('commission_currency')
             ->get();
 
@@ -48,7 +48,7 @@ final readonly class ReadConversionStatistics implements ConversionStatisticsRea
             $rows = $this->query($connectionIdentity, $from, $until, null, $includeGlobal, true)
                 ->whereIn('affiliate_id', $ids)
                 ->toBase()
-                ->selectRaw('commission_currency AS currency, COUNT(*) AS conversion_count, COALESCE(SUM(value_minor), 0) AS revenue_minor, COALESCE(SUM(commission_minor), 0) AS commission_minor')
+                ->selectRaw('commission_currency AS currency, COUNT(CASE WHEN parent_conversion_id IS NULL THEN 1 END) AS conversion_count, COALESCE(SUM(value_minor), 0) AS revenue_minor, COALESCE(SUM(commission_minor), 0) AS commission_minor')
                 ->groupBy('commission_currency')
                 ->get();
 

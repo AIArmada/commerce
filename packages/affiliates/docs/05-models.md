@@ -129,12 +129,14 @@ use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 | `subject_instance` | string | Neutral subject instance/context |
 | `subject_title_snapshot` | string | Snapshot title for subject |
 | `external_reference` | string | Neutral external reference |
-| `conversion_type` | string | Conversion category (`purchase`, etc.) |
-| `subtotal_minor` | int | Order subtotal in minor units |
-| `value_minor` | int | Neutral conversion value in minor units |
+| `conversion_type` | string | Conversion category (`external`, `adjustment`, `reversal`, `purchase`, etc.) |
+| `event_type` | string | Event identity; defaults to `purchase` |
+| `parent_conversion_id` | uuid | Original posting for an adjustment or reversal |
+| `subtotal_minor` | int | Signed order subtotal or adjustment delta in minor units |
+| `value_minor` | int | Signed conversion value or adjustment delta in minor units |
 | `commission_minor` | int | Commission amount in minor units |
 | `commission_currency` | string | Required. Denominates both `value_minor` and `commission_minor`; no database default — writers must set it explicitly |
-| `held_minor` | int | Amount this conversion recorded in the balance holding pool (0 when off-record); approval releases from it and credits any uncovered remainder, then zeroes it |
+| `held_minor` | int | Recorded holding amount, signed for an adjustment companion; group approval releases the net holding amount and clears it |
 | `status` | ConversionStatus | pending, qualified, approved, rejected, reversed, paid |
 | `occurred_at` | timestamp | When conversion occurred |
 | `approved_at` | timestamp | When approved or matured into the payout-eligible state |
@@ -151,7 +153,7 @@ $conversion->affiliate_payout_id; // nullable payout identity
 `commission_currency` are the canonical conversion fields. Cart identity remains on the
 attribution record and is not copied into conversion metadata.
 
-Balance side effects are handled by the model hooks:
+Balance side effects are handled by `ApplyConversionAccounting`:
 
 - pending or qualified conversions add commission to `holding_minor`
 - approved conversions release commission into `available_minor`
@@ -163,14 +165,14 @@ reaches a terminal state, so reverse/void/reject paths cannot move
 money out from under a payout in flight. Cancel or fail the payout
 first to release its conversions.
 
-Pre-existing rows keep `held_minor = 0`: the migration adds the
-column without a data update, and the approval arithmetic credits
-the full commission from the applied mutator amounts instead.
-Residuals derive from applied amounts, so every approval credits
-exactly `commission_minor` to available regardless of pool state.
-Only the display-only lifetime total can drift on divergent legacy
-rows, and any pool shortfall is reported via
-`HoldingShortfallDetected` (see [Events](12-events.md)).
+External adjustment rows preserve the original gross commission and record
+signed deltas. Pending or qualified groups mature together; approved or paid
+roots receive exact signed changes in available balance. Payout selection nets
+approved signed adjustment rows against positive conversions, preserving the
+amounts and links of completed payouts. Reverse or reject the root rather than
+individual adjustment rows. Ordinary holding shortfalls are reported via
+`HoldingShortfallDetected` (see [Events](12-events.md)); inconsistent adjusted
+holding totals fail closed.
 
 ### AffiliatePayout
 

@@ -32,7 +32,7 @@ final readonly class SelectPayoutConversions implements PayoutConversionSelectio
 
         $query = AffiliateConversion::query()->forOwner(includeGlobal: ! OwnerScopeOverride::suppressIncludeGlobal() && (bool) config('affiliates.owner.include_global', false))
             ->whereIn('id', $conversionIds)
-            ->where('commission_minor', '>', 0)
+            ->where(static fn ($query) => $query->where('commission_minor', '>', 0)->orWhere(static fn ($adjustments) => $adjustments->where('conversion_type', 'adjustment')->where('commission_minor', '<', 0)))
             ->where('status', ApprovedConversion::value())
             ->whereNull('affiliate_payout_id')
             ->select(['affiliate_id', 'owner_type', 'owner_id', 'commission_currency', 'commission_minor', 'conversion_type'])
@@ -78,6 +78,10 @@ final readonly class SelectPayoutConversions implements PayoutConversionSelectio
             $onlyRewardAwards = $onlyRewardAwards && $row->conversion_type === 'reward_award';
         }
 
+        if ($total <= 0) {
+            throw new InvalidArgumentException('A payout requires a positive net commission.');
+        }
+
         return new PayoutSelectionRecord($affiliateId, $ownerType, $ownerId, $currency, $total, $rows->count(), $onlyRewardAwards);
     }
 
@@ -94,7 +98,8 @@ final readonly class SelectPayoutConversions implements PayoutConversionSelectio
             ->where('status', ApprovedConversion::value())
             ->whereNull('affiliate_payout_id')
             ->whereRaw('UPPER(commission_currency) = ?', [mb_strtoupper($currency)])
-            ->where('commission_minor', '>', 0)
+            ->where(static fn ($query) => $query->where('commission_minor', '>', 0)->orWhere(static fn ($adjustments) => $adjustments->where('conversion_type', 'adjustment')->where('commission_minor', '<', 0)))
+            ->orderByRaw('CASE WHEN commission_minor < 0 THEN 0 ELSE 1 END')
             ->orderBy('occurred_at')
             ->orderBy('id')
             ->select(['id', 'commission_minor']);
@@ -117,7 +122,7 @@ final readonly class SelectPayoutConversions implements PayoutConversionSelectio
             $amountMinor += $commissionMinor;
         }
 
-        return new PayoutAllocation($conversionIds, $amountMinor);
+        return $amountMinor > 0 ? new PayoutAllocation($conversionIds, $amountMinor) : new PayoutAllocation([], 0);
     }
 
     private function assertConnection(int $connectionIdentity, bool $requiresTransaction): void

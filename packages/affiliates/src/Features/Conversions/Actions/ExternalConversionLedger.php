@@ -9,11 +9,12 @@ use AIArmada\Affiliates\Contracts\MerchantLedger;
 use AIArmada\Affiliates\Data\ExternalConversion;
 use AIArmada\Affiliates\Data\PostedConversion;
 use AIArmada\Affiliates\Events\AffiliateConversionRecorded;
-use AIArmada\Affiliates\Features\Commissions\Api\CommissionPricing;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
+use AIArmada\Affiliates\Features\Conversions\States\PaidConversion;
 use AIArmada\Affiliates\Features\Conversions\States\RejectedConversion;
+use AIArmada\Affiliates\Features\Conversions\States\ReversedConversion;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudApi;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReader;
@@ -34,7 +35,7 @@ use RuntimeException;
  *
  * Commission math arrives resolved on the draft; this service persists
  * the row, runs fraud and accounting, and emits the conversion event.
- * Posting is idempotent on (source, source ref, external reference).
+ * Posting is idempotent on (source, source ref, external reference, event type).
  */
 final readonly class ExternalConversionLedger implements MerchantLedger
 {
@@ -51,6 +52,10 @@ final readonly class ExternalConversionLedger implements MerchantLedger
 
     public function postExternalConversion(ExternalConversion $draft): ?PostedConversion
     {
+        if ($draft->commissionMinor < 0) {
+            throw new InvalidArgumentException('External conversion commission must not be negative.');
+        }
+
         $affiliate = $this->resolveAffiliate($draft);
 
         if ($affiliate === null) {
@@ -76,11 +81,8 @@ final readonly class ExternalConversionLedger implements MerchantLedger
             : EloquentRecordReference::resolve(new RecordReference($reference->ownerType, $reference->ownerId));
 
         $autoApprove = (bool) config('affiliates.commissions.auto_approve', false);
-        $idempotencyKey = hash('sha256', implode('|', [
-            $draft->source,
-            $draft->sourceRef,
-            $draft->externalReference,
-        ]));
+        $eventType = self::normalizeEventType($draft->eventType);
+        $idempotencyKey = self::idempotencyKeyFor($draft->source, $draft->sourceRef, $draft->externalReference, $eventType);
         $attributes = [
             'idempotency_key' => $idempotencyKey,
             'affiliate_id' => $reference->id,
@@ -90,9 +92,10 @@ final readonly class ExternalConversionLedger implements MerchantLedger
             'subject_key' => $draft->externalReference,
             'external_reference' => $draft->externalReference,
             'conversion_type' => 'external',
+            'event_type' => $eventType,
             'subtotal_minor' => $draft->revenueMinor,
             'value_minor' => $draft->revenueMinor,
-            'commission_minor' => app(CommissionPricing::class)->clamp($draft->commissionMinor),
+            'commission_minor' => $draft->commissionMinor,
             'commission_currency' => $draft->currency,
             'status' => $autoApprove ? ApprovedConversion::class : config('affiliates.commissions.default_status', 'pending'),
             'origin' => $draft->source,
@@ -148,16 +151,16 @@ final readonly class ExternalConversionLedger implements MerchantLedger
         return $conversion instanceof AffiliateConversion ? self::toPostedConversion($conversion) : null;
     }
 
-    public function findPosting(string $source, string $sourceRef, string $externalReference): ?PostedConversion
+    public function findPosting(string $source, string $sourceRef, string $externalReference, string $eventType = 'purchase'): ?PostedConversion
     {
-        $conversion = $this->queryPosted($source, $sourceRef, $externalReference)->first();
+        $conversion = $this->queryPosted($source, $sourceRef, $externalReference, $eventType)->first();
 
         return $conversion instanceof AffiliateConversion ? self::toPostedConversion($conversion) : null;
     }
 
-    public function voidPosted(string $source, string $sourceRef, string $externalReference, string $reason): ?PostedConversion
+    public function voidPosted(string $source, string $sourceRef, string $externalReference, string $reason, string $eventType = 'purchase'): ?PostedConversion
     {
-        $conversion = $this->queryPosted($source, $sourceRef, $externalReference)->first();
+        $conversion = $this->queryPosted($source, $sourceRef, $externalReference, $eventType)->first();
 
         if (! $conversion instanceof AffiliateConversion) {
             return null;
@@ -178,6 +181,99 @@ final readonly class ExternalConversionLedger implements MerchantLedger
         return self::toPostedConversion($settled);
     }
 
+    public function adjustPosted(
+        string $source,
+        string $sourceRef,
+        string $externalReference,
+        string $adjustmentReference,
+        int $deltaRevenueMinor,
+        int $deltaCommissionMinor,
+        string $reason,
+        string $eventType = 'purchase',
+    ): ?PostedConversion {
+        if (mb_trim($adjustmentReference) === '') {
+            throw new InvalidArgumentException('Adjustments require a non-empty reference.');
+        }
+
+        $original = $this->queryPosted($source, $sourceRef, $externalReference, $eventType)->first();
+
+        if (! $original instanceof AffiliateConversion) {
+            return null;
+        }
+
+        $owner = OwnerContext::fromTypeAndId($original->owner_type, $original->owner_id);
+        if ($original->owner_id !== null && $owner === null) {
+            throw new RuntimeException('External conversion owner no longer exists.');
+        }
+
+        $connection = $original->getConnection();
+
+        return OwnerContext::withOwner($owner, fn (): PostedConversion => $connection->transaction(function () use ($original, $adjustmentReference, $deltaRevenueMinor, $deltaCommissionMinor, $reason): PostedConversion {
+            $locked = AffiliateConversion::query()->whereKey($original->getKey())->lockForUpdate()->firstOrFail();
+            $key = hash('sha256', implode('|', ['adjustment', (string) $locked->getKey(), $adjustmentReference]));
+            $existing = AffiliateConversion::query()->where('idempotency_key', $key)->first();
+
+            if ($existing instanceof AffiliateConversion) {
+                if ($existing->parent_conversion_id !== (string) $locked->getKey()
+                    || (int) $existing->value_minor !== $deltaRevenueMinor
+                    || (int) $existing->commission_minor !== $deltaCommissionMinor) {
+                    throw new InvalidArgumentException('Adjustment reference conflicts with an existing posting.');
+                }
+
+                return self::toPostedConversion($existing);
+            }
+
+            if ($locked->status->equals(RejectedConversion::class) || $locked->status->equals(ReversedConversion::class)) {
+                throw new InvalidArgumentException('Terminal conversions cannot be adjusted.');
+            }
+
+            $locked->assertNotReservedByOpenPayout();
+            $children = AffiliateConversion::query()->where('parent_conversion_id', $locked->getKey())
+                ->where('conversion_type', 'adjustment')->lockForUpdate()->get();
+
+            foreach ($children as $child) {
+                $child->assertNotReservedByOpenPayout();
+            }
+
+            if ((int) $locked->value_minor + (int) $children->sum('value_minor') + $deltaRevenueMinor < 0
+                || (int) $locked->commission_minor + (int) $children->sum('commission_minor') + $deltaCommissionMinor < 0) {
+                throw new InvalidArgumentException('An adjustment cannot reduce net conversion amounts below zero.');
+            }
+
+            $adjustment = $this->createIdempotent([
+                'idempotency_key' => $key,
+                'affiliate_id' => $locked->affiliate_id,
+                'affiliate_code' => $locked->affiliate_code,
+                'parent_conversion_id' => $locked->getKey(),
+                'conversion_type' => 'adjustment',
+                'event_type' => $locked->event_type,
+                'origin' => $locked->origin,
+                'source_ref' => $locked->source_ref,
+                'external_reference' => $locked->external_reference,
+                'subject_type' => $locked->subject_type,
+                'subject_key' => $locked->subject_key,
+                'subject_id' => $locked->subject_id,
+                'subject_instance' => $locked->subject_instance,
+                'subject_title_snapshot' => $locked->subject_title_snapshot,
+                'subtotal_minor' => $deltaRevenueMinor,
+                'value_minor' => $deltaRevenueMinor,
+                'commission_minor' => $deltaCommissionMinor,
+                'commission_currency' => $locked->commission_currency,
+                'status' => $locked->status->equals(PaidConversion::class) ? ApprovedConversion::class : $locked->status::class,
+                'owner_type' => $locked->owner_type,
+                'owner_id' => $locked->owner_id,
+                'occurred_at' => CarbonImmutable::now(),
+                'metadata' => ['adjustment_reference' => $adjustmentReference, 'adjustment_reason' => $reason],
+            ]);
+
+            if ($adjustment->wasRecentlyCreated) {
+                $this->accounting->applyAdjustment($adjustment, $locked);
+            }
+
+            return self::toPostedConversion($adjustment->refresh());
+        }, attempts: 3));
+    }
+
     public function postingsForSourceRef(string $source, string $sourceRef): array
     {
         return AffiliateConversion::query()
@@ -185,12 +281,15 @@ final readonly class ExternalConversionLedger implements MerchantLedger
             ->where('origin', $source)
             ->where('source_ref', $sourceRef)
             ->whereIn('status', self::ACTIVE_POSTING_STATUSES)
-            ->get(['commission_currency', 'value_minor', 'commission_minor', 'external_reference'])
+            ->whereIn('conversion_type', ['external', 'adjustment'])
+            ->get(['commission_currency', 'value_minor', 'commission_minor', 'external_reference', 'conversion_type', 'event_type'])
             ->map(fn (AffiliateConversion $row): array => [
                 'commission_currency' => $row->commission_currency,
                 'value_minor' => (int) $row->value_minor,
                 'commission_minor' => (int) $row->commission_minor,
                 'external_reference' => $row->external_reference,
+                'conversion_type' => $row->conversion_type,
+                'event_type' => $row->event_type,
             ])
             ->all();
     }
@@ -201,9 +300,10 @@ final readonly class ExternalConversionLedger implements MerchantLedger
             ->withoutOwnerScope()
             ->where('external_reference', $externalReference)
             ->whereIn('status', self::ACTIVE_POSTING_STATUSES)
-            ->get(['origin', 'source_ref', 'commission_currency', 'commission_minor'])
+            ->get(['origin', 'source_ref', 'commission_currency', 'commission_minor', 'event_type'])
             ->map(fn (AffiliateConversion $row): array => [
                 'origin' => $row->origin,
+                'event_type' => $row->event_type,
                 'source_ref' => $row->source_ref,
                 'commission_currency' => $row->commission_currency,
                 'commission_minor' => (int) $row->commission_minor,
@@ -279,7 +379,7 @@ final readonly class ExternalConversionLedger implements MerchantLedger
     /** @param array<string, mixed> $attributes */
     private function assertPostingIdentity(AffiliateConversion $conversion, array $attributes): void
     {
-        foreach (['origin', 'source_ref', 'external_reference', 'affiliate_id', 'conversion_type', 'owner_type', 'owner_id'] as $field) {
+        foreach (['origin', 'source_ref', 'external_reference', 'affiliate_id', 'conversion_type', 'event_type', 'owner_type', 'owner_id'] as $field) {
             if ((string) $conversion->getAttribute($field) !== (string) $attributes[$field]) {
                 throw new InvalidArgumentException('External conversion idempotency key conflicts with an existing posting.');
             }
@@ -294,14 +394,26 @@ final readonly class ExternalConversionLedger implements MerchantLedger
     /**
      * @return Builder<AffiliateConversion>
      */
-    private function queryPosted(string $source, string $sourceRef, string $externalReference): Builder
+    private function queryPosted(string $source, string $sourceRef, string $externalReference, string $eventType): Builder
     {
         return AffiliateConversion::query()
             ->withoutOwnerScope()
+            ->where('idempotency_key', self::idempotencyKeyFor($source, $sourceRef, $externalReference, $eventType))
             ->where('origin', $source)
             ->where('source_ref', $sourceRef)
             ->where('external_reference', $externalReference)
+            ->where('event_type', self::normalizeEventType($eventType))
             ->where('conversion_type', 'external');
+    }
+
+    private static function normalizeEventType(string $eventType): string
+    {
+        return mb_trim($eventType) !== '' ? mb_trim($eventType) : 'purchase';
+    }
+
+    private static function idempotencyKeyFor(string $source, string $sourceRef, string $externalReference, string $eventType): string
+    {
+        return hash('sha256', implode('|', [$source, $sourceRef, $externalReference, self::normalizeEventType($eventType)]));
     }
 
     private static function toPostedConversion(AffiliateConversion $conversion): PostedConversion

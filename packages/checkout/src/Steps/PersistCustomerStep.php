@@ -81,16 +81,14 @@ final class PersistCustomerStep extends AbstractCheckoutStep
 
     private function resolveActor(CheckoutSession $session): ?Model
     {
-        $authenticatedUser = auth()->check() ? auth()->user() : null;
-
-        if ($authenticatedUser instanceof Model) {
-            return $authenticatedUser;
+        if (array_key_exists('checkout_actor', $session->payment_data ?? [])) {
+            return $this->resolveStoredActor($session);
         }
 
-        $storedActor = $this->resolveStoredActor($session);
+        $authenticatedUser = auth()->check() ? auth()->user() : null;
 
-        if ($storedActor instanceof Model) {
-            return $storedActor;
+        if ($authenticatedUser instanceof Model && $this->actorOwnerConsistent($session, $authenticatedUser)) {
+            return $authenticatedUser;
         }
 
         $billable = $session->billable;

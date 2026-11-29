@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use AIArmada\Affiliates\Contracts\NetworkPostbackGateway;
+use AIArmada\Affiliates\Features\Merchant\Api\MerchantReferralReader;
+use AIArmada\Affiliates\Features\Merchant\EntryPoints\Jobs\ReportNetworkConversionJob;
 use AIArmada\Affiliates\Features\Merchant\EntryPoints\Middleware\CaptureNetworkReferral;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -38,6 +40,9 @@ describe('NetworkPostbackGateway extended payloads', function (): void {
             couponCode: 'SPRING10',
             eventType: 'subscription',
             subIds: ['sub1' => 'creator-a', 'sub2' => 'stories'],
+            country: 'MY',
+            channel: 'social',
+            device: 'mobile',
         );
 
         expect($result->ok)->toBeTrue();
@@ -50,13 +55,16 @@ describe('NetworkPostbackGateway extended payloads', function (): void {
                 && $request['event_type'] === 'subscription'
                 && $request['sub_id'] === 'creator-a'
                 && $request['sub_id_2'] === 'stories'
+                && $request['country'] === 'MY'
+                && $request['channel'] === 'social'
+                && $request['device'] === 'mobile'
                 && ! array_key_exists('sub_id_3', $data);
         });
     });
 
     test('adjusts a conversion with a new revenue value', function (): void {
         configureMerchant();
-        Http::fake(['*' => Http::response(['ok' => true, 'leg_status' => 'posted'], 200)]);
+        Http::fake(['*' => Http::response(['ok' => true, 'conversion' => ['status' => 'posted']], 200)]);
 
         $result = app(NetworkPostbackGateway::class)->adjustConversion(
             linkCode: 'link123',
@@ -67,7 +75,8 @@ describe('NetworkPostbackGateway extended payloads', function (): void {
         );
 
         expect($result->ok)->toBeTrue()
-            ->and($result->legStatus)->toBe('posted');
+            ->and($result->legStatus)->toBe('posted')
+            ->and($result->body['conversion']['status'])->toBe('posted');
 
         Http::assertSent(static function ($request): bool {
             return $request->url() === 'https://network.example/api/affiliate-network/conversions/adjust'
@@ -80,17 +89,18 @@ describe('NetworkPostbackGateway extended payloads', function (): void {
 
     test('voids a coupon-only conversion without a link code', function (): void {
         configureMerchant();
-        Http::fake(['*' => Http::response(['ok' => true, 'duplicate' => false, 'leg_status' => 'reversed'], 200)]);
+        Http::fake(['*' => Http::response(['ok' => true, 'duplicate' => false, 'conversion' => ['status' => 'reversed']], 200)]);
 
         $result = app(NetworkPostbackGateway::class)->voidConversion(
             linkCode: '',
             externalReference: 'COUPON-VOID-1',
-            reason: 'refund',
             couponCode: 'SPRING10',
             eventType: 'subscription',
         );
 
-        expect($result->ok)->toBeTrue();
+        expect($result->ok)->toBeTrue()
+            ->and($result->legStatus)->toBe('reversed')
+            ->and($result->duplicate)->toBeFalse();
 
         Http::assertSent(static function ($request): bool {
             $data = $request->data();
@@ -98,6 +108,8 @@ describe('NetworkPostbackGateway extended payloads', function (): void {
             return $request->url() === 'https://network.example/api/affiliate-network/conversions/void'
                 && $request['coupon_code'] === 'SPRING10'
                 && $request['event_type'] === 'subscription'
+                && array_key_exists('reason', $data)
+                && $data['reason'] === null
                 && ! array_key_exists('link_code', $data);
         });
     });
@@ -114,6 +126,45 @@ describe('NetworkPostbackGateway extended payloads', function (): void {
 
         expect($result->ok)->toBeFalse()
             ->and($result->error)->toBe('no network attribution');
+    });
+});
+
+describe('Merchant SDK integration helpers', function (): void {
+    test('registers the middleware alias and reads and clears typed referral context', function (): void {
+        expect(app('router')->getMiddleware()['affiliates.network_referral'])->toBe(CaptureNetworkReferral::class);
+
+        $request = merchantRequest(['anl' => 'link123', 'sub1' => 'alpha', 'sub3' => 'gamma']);
+        app(CaptureNetworkReferral::class)->handle($request, static fn ($req) => response('ok'));
+        $reader = app(MerchantReferralReader::class);
+        $context = $reader->read($request->session());
+
+        expect($context?->linkCode)->toBe('link123')
+            ->and($context?->clickedAt)->toBeInstanceOf(CarbonImmutable::class)
+            ->and($context?->subIds)->toBe(['sub1' => 'alpha', 'sub3' => 'gamma']);
+
+        $reader->clear($request->session());
+
+        expect($reader->read($request->session()))->toBeNull()
+            ->and($request->session()->has('affiliate_network.link_code_sub_ids'))->toBeFalse();
+    });
+
+    test('queued reports throw for transient server failures', function (): void {
+        configureMerchant();
+        Http::fake(['*' => Http::response(['message' => 'unavailable'], 503)]);
+
+        $job = new ReportNetworkConversionJob('link123', 'QUEUED-1', 1000, CarbonImmutable::now());
+        expect(fn () => $job->handle(app(NetworkPostbackGateway::class)))->toThrow(RuntimeException::class);
+    });
+
+    test('queued reports fail permanently for client validation failures', function (): void {
+        configureMerchant();
+        Http::fake(['*' => Http::response(['message' => 'invalid'], 422)]);
+
+        $job = (new ReportNetworkConversionJob('link123', 'QUEUED-2', 1000, CarbonImmutable::now()))->withFakeQueueInteractions();
+        $job->handle(app(NetworkPostbackGateway::class));
+
+        $job->assertFailed();
+        Http::assertSentCount(1);
     });
 });
 

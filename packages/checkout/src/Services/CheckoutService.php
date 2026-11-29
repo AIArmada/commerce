@@ -548,6 +548,12 @@ final class CheckoutService implements CheckoutServiceInterface
         $customerOwnerId = $customer->getAttribute('owner_id');
 
         if ($customerOwnerType === null && $customerOwnerId === null) {
+            $config = CheckoutSession::ownerScopeConfig();
+
+            if ($config->enabled && ! $config->includeGlobal && ! OwnerContext::isExplicitGlobal()) {
+                throw InvalidCheckoutStateException::customerNotFound($customerId);
+            }
+
             return;
         }
 
@@ -779,9 +785,8 @@ final class CheckoutService implements CheckoutServiceInterface
             throw InvalidCheckoutStateException::sessionNotFound((string) $session->getKey());
         }
 
-        // Owner tuples are immutable after creation, so re-reading the same
-        // locked PK cannot cross owners.
-        $session->refresh();
+        $session->setRawAttributes($locked->getAttributes(), true);
+        $session->setRelations([]);
     }
 
     /**

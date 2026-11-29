@@ -262,14 +262,26 @@ describe('AffiliateProgramTier Model', function (): void {
             AffiliateConversion::create($base + $conversion);
         }
 
+        $root = AffiliateConversion::query()->where('external_reference', 'volume-direct-and-attribution')->firstOrFail();
+        AffiliateConversion::create(array_replace($base, [
+            'external_reference' => 'volume-adjustment',
+            'conversion_type' => 'adjustment',
+            'parent_conversion_id' => $root->getKey(),
+            'affiliate_link_id' => $link->id,
+            'affiliate_attribution_id' => $attribution->id,
+            'status' => ApprovedConversion::class,
+            'value_minor' => -4000,
+            'commission_minor' => -200,
+        ]));
+
         $reader = app(TrackingLinkReader::class);
         $approved = $reader->programVolume($affiliate->id, $this->program->id, 'USD', approvedOnly: true);
         $all = $reader->programVolume($affiliate->id, $this->program->id, 'USD');
 
         expect($approved->count)->toBe(2)
-            ->and($approved->byCurrency)->toBe(['USD' => 20000])
+            ->and($approved->byCurrency)->toBe(['USD' => 16000])
             ->and($all->count)->toBe(3)
-            ->and($all->byCurrency)->toBe(['USD' => 30000])
+            ->and($all->byCurrency)->toBe(['USD' => 26000])
             ->and($reader->belongsTo($otherLink->id, $affiliate->id))->toBeFalse();
     });
 });

@@ -468,7 +468,7 @@ final class CheckoutServiceProvider extends PackageServiceProvider
         if ($this->hasInventoryPackage() && config('checkout.integrations.inventory.enabled', true)) {
             $this->app->singleton(CheckoutInventory::class, InventoryAdapter::class);
             $this->app->alias(CheckoutInventory::class, InventoryCompensationInterface::class);
-            $registry->register('reserve_inventory', new ReserveInventoryStep(
+            $registry->registerLazy('reserve_inventory', fn () => new ReserveInventoryStep(
                 inventoryAdapter: app(CheckoutInventory::class),
                 stepRegistry: $registry,
             ));
@@ -493,7 +493,7 @@ final class CheckoutServiceProvider extends PackageServiceProvider
     private function registerTaxStep(MutableStepRegistryInterface $registry): void
     {
         if ($this->hasTaxPackage() && config('checkout.integrations.tax.enabled', true)) {
-            $registry->register('calculate_tax', new CalculateTaxStep(
+            $registry->registerLazy('calculate_tax', fn () => new CalculateTaxStep(
                 taxAdapter: app(CheckoutTaxProvider::class),
             ));
         } else {
@@ -504,7 +504,7 @@ final class CheckoutServiceProvider extends PackageServiceProvider
     private function registerDiscountStep(MutableStepRegistryInterface $registry): void
     {
         if ($this->hasDiscountPackages() && $this->isDiscountsEnabled()) {
-            $registry->register('apply_discounts', new ApplyDiscountsStep(
+            $registry->registerLazy('apply_discounts', fn () => new ApplyDiscountsStep(
                 promotionsAdapter: app(PromotionsAdapter::class),
                 vouchersAdapter: app(VouchersAdapter::class),
             ));

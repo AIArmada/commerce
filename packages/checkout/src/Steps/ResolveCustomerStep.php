@@ -191,9 +191,11 @@ final class ResolveCustomerStep extends AbstractCheckoutStep
             }
         }
 
-        CheckoutSessionStore::persist($session, [
-            'billing_data' => $billingData,
-            'shipping_data' => $shippingData,
-        ]);
+        if ($billingData !== ($session->billing_data ?? []) || $shippingData !== ($session->shipping_data ?? [])) {
+            CheckoutSessionStore::persist($session, [
+                'billing_data' => $billingData,
+                'shipping_data' => $shippingData,
+            ]);
+        }
     }
 }

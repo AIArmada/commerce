@@ -1065,30 +1065,6 @@ final class PaymentAttemptManager
      * alone: a later generation, a definitive failure recorded by another
      * flow, or a terminal state all mean the execution lost ownership.
      */
-    private function ownsFailure(CheckoutSession $session, ?int $attemptNumber): bool
-    {
-        if ($session->status->is(Completed::class) || $session->status->is(AwaitingPayment::class)) {
-            return false;
-        }
-
-        if ($attemptNumber === null) {
-            return true;
-        }
-
-        if ((int) $session->payment_attempts !== $attemptNumber) {
-            return false;
-        }
-
-        if ($session->status->isTerminal()) {
-            return false;
-        }
-
-        // Only an unrecorded (reconcilable) generation can still be failed
-        // by the execution that claims it. A recorded outcome — including a
-        // definitive failure recorded by a callback — belongs to that flow.
-        return $this->outcomeClassification($session) === PaymentAttemptOutcome::Reconcile;
-    }
-
     private function claimNewAttempt(CheckoutSession $session, string $gateway, ?string $provider = null): PaymentAttemptClaim
     {
         $retryLimit = max(0, (int) config('checkout.payment.retry_limit', 3));
@@ -1352,6 +1328,7 @@ final class PaymentAttemptManager
             throw InvalidCheckoutStateException::sessionNotFound((string) $session->getKey());
         }
 
-        $session->refresh();
+        $this->syncSessionWithLocked($session, $locked);
+        $session->setRelations([]);
     }
 }

@@ -23,6 +23,7 @@ final class ConversionCountProjection
 
         return AffiliateConversion::query()->forOwner(includeGlobal: true)
             ->selectRaw('COUNT(*)')
+            ->whereNull($conversion->qualifyColumn('parent_conversion_id'))
             ->whereColumn($conversion->qualifyColumn('affiliate_id'), $affiliate->qualifyColumn('id'));
     }
 }

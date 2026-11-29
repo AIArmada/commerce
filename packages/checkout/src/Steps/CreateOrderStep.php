@@ -260,12 +260,21 @@ final class CreateOrderStep extends AbstractCheckoutStep
             'cart_instance' => $cartInstance,
             'payment_gateway' => $paymentData['gateway'] ?? $session->selected_payment_gateway,
             'payment_id' => $session->payment_id,
-            'payment_data' => array_diff_key($paymentData, array_flip([
-                'callback_token',
-                'callback_token_created_at',
-                'callback_token_consumed_at',
-                'payment_attempt',
-                'gateway_response',
+            'payment_data' => array_intersect_key($paymentData, array_flip([
+                'gateway',
+                'provider',
+                'payment_id',
+                'transaction_id',
+                'status',
+                'amount',
+                'currency',
+                'reference',
+                'type',
+                'processed_at',
+                'verification_status',
+                'verified_at',
+                'affiliate_commission',
+                'experiment_contexts',
             ])),
             'discount_data' => $session->discount_data,
             'tax_data' => $session->tax_data,
@@ -421,7 +430,6 @@ final class CreateOrderStep extends AbstractCheckoutStep
             'checkout_session_id' => $session->id,
             'payment_id' => $session->payment_id,
             'provider' => $paymentData['provider'] ?? $gateway,
-            'gateway_response' => $paymentData['gateway_response'] ?? null,
         ];
 
         try {

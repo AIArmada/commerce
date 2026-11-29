@@ -22,5 +22,6 @@ final class AffiliateConversionReversed
         public readonly ?string $sourceRef,
         public readonly ?string $externalReference,
         public readonly string $reason,
+        public readonly string $eventType = 'purchase',
     ) {}
 }

@@ -45,7 +45,8 @@ describe('Merchant SDK', function (): void {
         Http::fake(['*' => Http::response([
             'ok' => true,
             'duplicate' => false,
-            'decision' => ['winner' => 'network', 'reason' => 'last_touch'],
+            'decision' => ['attribution_winner' => 'network', 'attribution_decision_reason' => 'engine_unattributed'],
+            'conversion' => ['status' => 'posted'],
         ], 200)]);
 
         $networkClickedAt = CarbonImmutable::parse('2026-10-17T01:00:00+00:00');
@@ -61,7 +62,10 @@ describe('Merchant SDK', function (): void {
 
         expect($result->ok)->toBeTrue()
             ->and($result->status)->toBe(200)
-            ->and($result->decision)->toBe(['winner' => 'network', 'reason' => 'last_touch']);
+            ->and($result->decision)->toBe(['winner' => 'network', 'reason' => 'engine_unattributed'])
+            ->and($result->legStatus)->toBe('posted')
+            ->and($result->duplicate)->toBeFalse()
+            ->and($result->body['conversion']['status'])->toBe('posted');
 
         Http::assertSent(static function ($request) use ($engineTouchAt, $networkClickedAt): bool {
             return $request->url() === 'https://network.example/api/affiliate-network/conversions'
@@ -125,7 +129,7 @@ describe('Merchant SDK', function (): void {
         Http::fake(['*' => Http::response([
             'ok' => true,
             'duplicate' => false,
-            'leg_status' => 'reversed',
+            'conversion' => ['status' => 'reversed'],
         ], 200)]);
 
         $result = app(NetworkPostbackGateway::class)->voidConversion('link123', 'ORDER-7', 'customer_refund');

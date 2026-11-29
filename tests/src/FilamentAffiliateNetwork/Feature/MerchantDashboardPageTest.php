@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use AIArmada\AffiliateNetwork\Data\LegStatus;
+use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
+use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -26,6 +29,26 @@ describe('MerchantDashboardPage', function (): void {
         ]);
 
         expect($counts)->toBe([1, 1]);
+    });
+
+    test('pending lock count excludes adjustment companions', function (): void {
+        $site = AffiliateSite::factory()->verified()->create();
+        $offer = AffiliateOffer::factory()->forSite($site)->create();
+        $root = NetworkConversionLeg::factory()->create([
+            'offer_id' => $offer->getKey(),
+            'site_id' => $site->getKey(),
+            'status' => LegStatus::Pending,
+        ]);
+        NetworkConversionLeg::factory()->create([
+            'offer_id' => $offer->getKey(),
+            'site_id' => $site->getKey(),
+            'affiliate_id' => $root->affiliate_id,
+            'parent_leg_id' => $root->getKey(),
+            'adjustment_sequence' => 1,
+            'status' => LegStatus::Pending,
+        ]);
+
+        expect(app(MerchantDashboardPage::class)->getPendingLegsCount())->toBe(1);
     });
 
     test('merchant dashboard does not embed network-wide widgets', function (): void {

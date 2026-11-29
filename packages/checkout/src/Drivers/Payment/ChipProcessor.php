@@ -115,10 +115,10 @@ final class ChipProcessor implements PaymentCompensationInterface, PaymentProces
         try {
             $purchase = Chip::getPurchase($paymentId);
 
-            $this->syncPurchaseMirror($purchase->toArray());
+            $gatewayResponse = $purchase->toArray();
+            $this->syncPurchaseMirror($gatewayResponse);
 
             $paymentStatus = $this->statusMapper->fromPurchaseStatus($purchase->status);
-            $gatewayResponse = $purchase->toArray();
 
             return new PaymentResult(
                 status: $paymentStatus,

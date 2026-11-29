@@ -73,7 +73,7 @@ final readonly class ReadLinkConversions implements LinkConversionReader
         }
 
         $rows = $query->toBase()
-            ->selectRaw('commission_currency as currency, COUNT(*) as conversion_count, COALESCE(SUM(COALESCE(value_minor, 0)), 0) as total')
+            ->selectRaw('commission_currency as currency, COUNT(CASE WHEN parent_conversion_id IS NULL THEN 1 END) as conversion_count, COALESCE(SUM(COALESCE(value_minor, 0)), 0) as total')
             ->groupBy('commission_currency')->get();
 
         return new ProgramLinkVolume((int) $rows->sum('conversion_count'), RevenueVolume::foldRows($rows, $fallbackCurrency));

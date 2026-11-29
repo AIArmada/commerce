@@ -114,21 +114,30 @@ final class CashierProcessor implements ProviderAwarePaymentProcessorInterface
             $paymentId = is_string($paymentId) && mb_trim($paymentId) !== ''
                 ? mb_trim($paymentId)
                 : null;
-            $status = $payload['status'] ?? 'unknown';
+            $status = data_get($payload, 'data.object.payment_status')
+                ?? data_get($payload, 'data.object.status')
+                ?? $payload['status']
+                ?? 'unknown';
             $status = is_string($status) ? mb_strtolower(mb_trim($status)) : 'unknown';
 
             $paymentStatus = match ($status) {
-                'completed', 'success', 'paid' => PaymentStatus::Completed,
-                'failed', 'error' => PaymentStatus::Failed,
-                'cancelled', 'canceled' => PaymentStatus::Cancelled,
+                'completed', 'complete', 'success', 'succeeded', 'paid' => PaymentStatus::Completed,
+                'failed', 'error', 'payment_failed' => PaymentStatus::Failed,
+                'cancelled', 'canceled', 'expired' => PaymentStatus::Cancelled,
                 'refunded' => PaymentStatus::Refunded,
                 'partially_refunded' => PaymentStatus::PartiallyRefunded,
                 'pending_refund', 'attempted_refund' => PaymentStatus::Processing,
                 default => PaymentStatus::Processing,
             };
 
-            $amount = $this->minorAmount($payload['amount'] ?? data_get($payload, 'data.object.amount'));
-            $currency = $this->currency($payload['currency'] ?? data_get($payload, 'data.object.currency'));
+            $amount = $this->minorAmount(
+                data_get($payload, 'data.object.amount_received')
+                ?? data_get($payload, 'data.object.amount_total')
+                ?? data_get($payload, 'data.object.amount')
+                ?? $payload['amount']
+                ?? null,
+            );
+            $currency = $this->currency(data_get($payload, 'data.object.currency') ?? $payload['currency'] ?? null);
 
             if ($paymentStatus === PaymentStatus::Completed && ($amount === null || $currency === null)) {
                 return PaymentResult::failed(

@@ -283,3 +283,30 @@ it('keeps the payout create boundary commercial-purpose only', function (): void
 
     expect(OwnerContext::withOwner($owner, fn (): int => AffiliatePayout::query()->count()))->toBe(0);
 });
+
+it('rejects a non-positive adjustment-only payout with a form validation error', function (): void {
+    $owner = payoutPageOwner('negative-adjustment');
+    [$affiliate, $root] = payoutPageAffiliateAndConversion($owner, 'negative-adjustment');
+
+    OwnerContext::withOwner($owner, function () use ($affiliate, $root): void {
+        $adjustment = AffiliateConversion::create([
+            'affiliate_id' => $affiliate->getKey(),
+            'affiliate_code' => $affiliate->code,
+            'conversion_type' => 'adjustment',
+            'parent_conversion_id' => $root->getKey(),
+            'commission_minor' => -1000,
+            'commission_currency' => 'USD',
+            'status' => ApprovedConversion::class,
+        ]);
+
+        try {
+            invokePayoutPageCreation([
+                'affiliate_id' => (string) $affiliate->getKey(),
+                'conversion_ids' => [(string) $adjustment->getKey()],
+            ]);
+            test()->fail('Expected form validation failure.');
+        } catch (ValidationException $exception) {
+            expect($exception->errors()['data.conversion_ids'])->toContain('Selected conversions must total a positive net commission.');
+        }
+    });
+});

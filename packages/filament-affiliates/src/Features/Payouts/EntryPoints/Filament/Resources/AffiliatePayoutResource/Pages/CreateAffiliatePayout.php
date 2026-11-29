@@ -143,6 +143,12 @@ final class CreateAffiliatePayout extends CreateRecord
             ]);
         }
 
+        if ((int) $conversions->sum('commission_minor') <= 0) {
+            throw ValidationException::withMessages([
+                'data.conversion_ids' => 'Selected conversions must total a positive net commission.',
+            ]);
+        }
+
         foreach ($conversions as $conversion) {
             if ((string) $conversion->affiliate_id !== (string) $affiliate->getKey()) {
                 throw ValidationException::withMessages([
@@ -172,7 +178,8 @@ final class CreateAffiliatePayout extends CreateRecord
             ->forOwner()
             ->where('affiliate_id', (string) $affiliateId)
             ->where('status', ApprovedConversion::value())
-            ->whereNull('affiliate_payout_id');
+            ->whereNull('affiliate_payout_id')
+            ->where(static fn ($query) => $query->where('commission_minor', '>', 0)->orWhere(static fn ($adjustments) => $adjustments->where('conversion_type', 'adjustment')->where('commission_minor', '<', 0)));
 
         if ($selectedIds !== null) {
             $query->whereIn('id', $selectedIds);
@@ -195,6 +202,10 @@ final class CreateAffiliatePayout extends CreateRecord
             $reference = $conversion->external_reference ?: $conversion->source_ref ?: (string) $conversion->getKey();
             $currency = mb_strtoupper((string) $conversion->commission_currency);
             $amount = MoneyFormatter::decimalFromMinor((int) $conversion->commission_minor, $currency);
+            if ($conversion->conversion_type === 'adjustment') {
+                $reference .= ' (adjustment)';
+            }
+
             $options[(string) $conversion->getKey()] = sprintf('%s — %s %s', $reference, $amount, $currency);
         }
 
