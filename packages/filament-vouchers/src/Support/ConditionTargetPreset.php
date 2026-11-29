@@ -82,7 +82,7 @@ enum ConditionTargetPreset: string
         return match ($this) {
             self::CartSubtotal => 'Applies before shipping, tax, and payments (aggregate)',
             self::GrandTotal => 'Applies after shipping/tax/payment adjustments (aggregate)',
-            self::Shipments => 'Applies to each shipment/shipping group',
+            self::Shipments => 'Applies to the net shipping amount',
             self::Taxable => 'Applies to pre-tax amount (before tax calculation)',
             self::Items => 'Applies to every line item individually',
             self::Custom => 'Provide a custom DSL expression',
@@ -94,7 +94,7 @@ enum ConditionTargetPreset: string
         return match ($this) {
             self::CartSubtotal => Target::cart()->build(),
             self::GrandTotal => Target::cart()->phase(ConditionPhase::GRAND_TOTAL)->build(),
-            self::Shipments => Target::cart()->phase(ConditionPhase::SHIPPING)->applyPerGroup()->build(),
+            self::Shipments => Target::cart()->phase(ConditionPhase::SHIPPING)->applyAggregate()->build(),
             self::Taxable => Target::cart()->phase(ConditionPhase::TAXABLE)->build(),
             self::Items => Target::items()->build(),
             self::Custom => null,

@@ -11,6 +11,7 @@ use AIArmada\Membership\Queries\MembershipIdentityMapper;
 use AIArmada\Membership\Queries\MembershipMembersQuery;
 use AIArmada\Membership\Support\LockedMembershipSubject;
 use AIArmada\Membership\Support\MembershipSubjectGuard;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Lorisleiva\Actions\Concerns\AsAction;
 
@@ -24,18 +25,26 @@ final class RemoveMemberAction
         private readonly SyncMembershipRolesAction $roleSync,
     ) {}
 
-    public function handle(Model | LockedMembershipSubject $subject, Model $user): void
+    public function handle(Model | LockedMembershipSubject $subject, Model $user, bool $protectOwner = false): void
     {
-        LockedMembershipSubject::run($subject, function (LockedMembershipSubject $locked) use ($user): void {
+        LockedMembershipSubject::run($subject, function (LockedMembershipSubject $locked) use ($user, $protectOwner): void {
             $subject = $locked->subject();
             $this->subjectGuard->validate($subject);
             $member = $this->members->find($subject, $user);
 
             if ($member === null) {
+                if ($protectOwner) {
+                    throw new AuthorizationException('Membership not found.');
+                }
+
                 return;
             }
 
             $role = MemberRole::fromSpatieRoleName((string) $this->members->role($member));
+
+            if ($protectOwner && ($role === null || $role === MemberRole::Owner)) {
+                throw new AuthorizationException('Protected membership role.');
+            }
 
             if ($subject instanceof MembershipMutationGuard) {
                 $subject->assertMemberCanBeRemoved(MembershipIdentityMapper::fromModel($member), $role?->value);

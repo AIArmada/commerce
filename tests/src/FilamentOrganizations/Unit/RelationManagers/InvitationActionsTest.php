@@ -4,15 +4,12 @@ declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\FilamentOrganizations\FilamentOrganizationsTestCase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\FilamentOrganizations\RelationManagers\AbstractMemberInvitationsRelationManager;
+use AIArmada\FilamentMembership\EntryPoints\Filament\RelationManagers\InvitationsRelationManager as BaseInvitationsRelationManager;
 use AIArmada\FilamentOrganizations\Resources\OrganizationResource\RelationManagers\InvitationsRelationManager;
 use AIArmada\Membership\Actions\InviteMemberAction;
-use AIArmada\Membership\Actions\RevokeInvitationAction;
 use AIArmada\Membership\Enums\InvitationStatus;
 use AIArmada\Membership\Enums\MemberRole;
-use AIArmada\Membership\Models\MembershipInvitation;
 use AIArmada\Organizations\Actions\CreateOrganizationAction;
-use Carbon\CarbonInterface;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -104,26 +101,9 @@ it('refuses to revoke invitations from other organizations', function (): void {
 it('refuses cross-subject revocation through the abstract invitation manager', function (): void {
     [$org, $owner] = invitationOrganization('Abstract Revoke Home');
 
-    $manager = new class extends AbstractMemberInvitationsRelationManager
+    $manager = new class extends BaseInvitationsRelationManager
     {
-        protected function createInvitation(
-            Model $owner,
-            string $recipient,
-            string $role,
-            Model $actor,
-            ?CarbonInterface $expiresAt,
-            string $channel,
-        ): void {}
-
-        protected function revokeInvitation(
-            Model $owner,
-            MembershipInvitation $invitation,
-            Model $actor,
-        ): void {
-            app(RevokeInvitationAction::class)->handle($invitation, $actor);
-        }
-
-        protected function authorizeInvitationMutation(string $ability, Model $owner): void {}
+        protected static function authorizeSubject(Model $subject): void {}
     };
 
     $manager->ownerRecord = $org;
@@ -133,7 +113,7 @@ it('refuses cross-subject revocation through the abstract invitation manager', f
     $foreign = app(InviteMemberAction::class)->handle($otherOrg, 'foreign-abstract@example.com', MemberRole::Viewer, $otherOwner);
 
     $table = $manager->table(Table::make($manager));
-    $action = collect($table->getActions())->firstWhere(fn ($candidate): bool => $candidate->getName() === 'revokeInvitation');
+    $action = collect($table->getActions())->firstWhere(fn ($candidate): bool => $candidate->getName() === 'revoke');
 
     expect($action)->not->toBeNull();
 
@@ -146,4 +126,24 @@ it('refuses cross-subject revocation through the abstract invitation manager', f
     }
 
     expect($foreign->fresh()->status)->toBe(InvitationStatus::Pending);
+});
+
+it('rejects an unregistered invitation channel', function (): void {
+    [$org, $owner, $manager] = invitationOrganization();
+
+    expect(fn () => invitationAction('invite', $manager)->call([
+        'data' => ['channel' => 'not-registered', 'recipient' => 'recipient@example.com', 'role' => MemberRole::Viewer->value],
+    ]))->toThrow(HttpException::class)
+        ->and($org->invitations()->exists())->toBeFalse();
+});
+
+it('renders expired pending invitations as expired', function (): void {
+    [$org, $owner, $manager] = invitationOrganization();
+    $invitation = app(InviteMemberAction::class)->handle($org, 'expired@example.com', MemberRole::Viewer, $owner, now()->addMinute());
+
+    $this->travel(2)->minutes();
+
+    expect($invitation->status)->toBe(InvitationStatus::Pending)
+        ->and(InvitationsRelationManager::effectiveStatus($invitation))->toBe(InvitationStatus::Expired);
+    expect(fn () => invitationAction('revoke', $manager)->record($invitation)->call())->toThrow(HttpException::class);
 });

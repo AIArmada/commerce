@@ -77,7 +77,7 @@ final class ApproveMembershipApplicationAction
                 throw new RuntimeException('Membership application approval was cancelled.');
             }
 
-            AddMemberAction::make()->handle($locked, $applicant, $role);
+            AddMemberAction::make()->handle($locked, $applicant, $role, requireNew: true);
 
             $lockedSubject->getConnection()->afterCommit(static function () use ($lockedApplication): void {
                 MembershipApplicationApproved::dispatch($lockedApplication);
