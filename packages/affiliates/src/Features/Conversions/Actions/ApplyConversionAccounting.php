@@ -132,7 +132,7 @@ final readonly class ApplyConversionAccounting
      * on the root and its companions atomically. Paid rows retain their
      * original payout linkage and amount for historical payout integrity.
      *
-     * @param Collection<int, AffiliateConversion> $children
+     * @param  Collection<int, AffiliateConversion>  $children
      */
     private function transitionAdjustedRoot(AffiliateConversion $root, AffiliateBalance $balance, ConversionStatus $previous, Collection $children): void
     {
