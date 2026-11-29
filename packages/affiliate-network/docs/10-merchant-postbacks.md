@@ -171,12 +171,21 @@ Correct a previously reported conversion (partial refund, price fix).
 ```
 
 - Provide **either** `delta_revenue_minor` **or** `new_revenue_minor`
-  (`required_without` each other).
-- Idempotent on the adjustment reference (`adj:{legId}:{reference}`).
+  (exactly one must be provided).
+- Idempotent on the adjustment reference (`adj:{legId}:{reference}`). A replay
+  must carry the same delta or absolute target. Absolute revenue is measured
+  against the current net revenue, not the original gross amount.
 - Only `pending` or `posted` original legs may be adjusted; companion legs and
   terminal legs return `422`.
 - The adjustment posts a companion leg with proportional commission/fee/payout,
   updates link counters, and adjusts site prepaid balance when one is set.
+  The cumulative target cannot be negative; repeated proportional changes
+  compute against the original rate with cumulative rounding. Fulfilled roots
+  immediately propagate signed adjustments to merchant books. Deferred roots
+  replay their adjustments in sequence at fulfillment. Merchant statements
+  include signed unbilled adjustments without increasing the conversion count.
+  Issued statement totals are historical; later corrections appear in a
+  subsequent statement.
 - Unknown conversion returns `404`.
 
 Response: `{"ok": true, "conversion": {...}}`.
