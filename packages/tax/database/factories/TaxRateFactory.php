@@ -41,7 +41,7 @@ class TaxRateFactory extends Factory
         ]);
     }
 
-    public function withRate(int $basisPoints): static
+    public function withRate(int | float $basisPoints): static
     {
         return $this->state(fn (array $attributes) => [
             'rate' => $basisPoints,

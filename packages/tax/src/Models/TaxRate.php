@@ -34,7 +34,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property string|null $tax_class
  * @property string $name
  * @property string|null $description
- * @property int $rate
+ * @property int|float $rate
  * @property bool $is_compound
  * @property bool $is_shipping
  * @property int $priority
@@ -85,7 +85,6 @@ class TaxRate extends TaxModel implements Auditable
     protected function casts(): array
     {
         return [
-            'rate' => 'integer', // Stored as basis points (600 = 6.00%)
             'is_compound' => 'boolean',
             'is_shipping' => 'boolean',
             'priority' => 'integer',
@@ -103,10 +102,11 @@ class TaxRate extends TaxModel implements Auditable
             }
 
             if (! $rate->exists || $rate->isDirty('rate')) {
-                $basisPoints = filter_var($rate->getAttributes()['rate'] ?? null, FILTER_VALIDATE_INT);
+                $raw = $rate->getAttributes()['rate'] ?? null;
 
-                if ($basisPoints === false || $basisPoints < 0 || $basisPoints > 10000) {
-                    throw new InvalidArgumentException('Tax rate must be between 0 and 10000 basis points.');
+                if (! is_numeric($raw) || ! is_finite((float) $raw) || (float) $raw < 0 || (float) $raw > 10000
+                    || abs((float) $raw * 10 - round((float) $raw * 10)) > 0.00000001) {
+                    throw new InvalidArgumentException('Tax rate must be between 0 and 10000 basis points with at most one decimal place.');
                 }
             }
 
@@ -250,6 +250,13 @@ class TaxRate extends TaxModel implements Auditable
     // HELPERS
     // =========================================================================
 
+    public function getRateAttribute(mixed $value): int | float
+    {
+        $rate = (float) $value;
+
+        return floor($rate) === $rate ? (int) $rate : $rate;
+    }
+
     /**
      * Get the rate as a percentage (e.g., 6.00 for 6%).
      */
@@ -290,7 +297,7 @@ class TaxRate extends TaxModel implements Auditable
      */
     public function getFormattedRate(): string
     {
-        return number_format($this->getRatePercentage(), 2) . '%';
+        return number_format($this->getRatePercentage(), is_int($this->rate) ? 2 : 3) . '%';
     }
 
     // =========================================================================

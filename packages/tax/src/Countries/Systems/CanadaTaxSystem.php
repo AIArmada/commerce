@@ -40,6 +40,7 @@ final class CanadaTaxSystem extends DataCountryTaxSystem
             'NU' => ['GST' => 500],
             'ON' => ['HST' => 1300],
             'PE' => ['HST' => 1500],
+            'QC' => ['GST' => 500, 'QST' => 997.5],
             'SK' => ['GST' => 500, 'PST' => 600],
             'YT' => ['GST' => 500],
         ];

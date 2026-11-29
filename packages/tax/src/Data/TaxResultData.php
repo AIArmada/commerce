@@ -11,14 +11,14 @@ use Akaunting\Money\Money;
 final readonly class TaxResultData
 {
     /**
-     * @param  array<int, array{name: string, rate: int, amount: int, is_compound: bool}>  $breakdown
+     * @param  array<int, array{name: string, rate: int|float, amount: int, is_compound: bool}>  $breakdown
      */
     public function __construct(
         public int $taxAmount,
         public ?string $rateId,
         public string $rateName,
         /** Rate in basis points (e.g. 600 = 6.00%) */
-        public int $ratePercentage,
+        public int | float $ratePercentage,
         public ?string $zoneId,
         public string $zoneName,
         public bool $includedInPrice = false,
@@ -39,7 +39,7 @@ final readonly class TaxResultData
 
     public function getFormattedRate(): string
     {
-        return number_format($this->ratePercentage / 100, 2) . '%';
+        return number_format($this->ratePercentage / 100, is_int($this->ratePercentage) ? 2 : 3) . '%';
     }
 
     public function getSummary(): string

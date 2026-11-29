@@ -19,7 +19,7 @@ return new class extends Migration
             $table->text('description')->nullable();
 
             // Rate as basis points (600 = 6.00%)
-            $table->unsignedInteger('rate');
+            $table->decimal('rate', 6, 1);
 
             // Compound tax (applied after other taxes)
             $table->boolean('is_compound')->default(false);
