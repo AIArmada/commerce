@@ -33,6 +33,9 @@ final class HttpNetworkPostbackGateway implements NetworkPostbackGateway
         ?string $couponCode = null,
         string $eventType = 'purchase',
         array $subIds = [],
+        ?string $country = null,
+        ?string $channel = null,
+        ?string $device = null,
     ): NetworkPostbackResult {
         if (! $this->hasAttribution($linkCode, $couponCode)) {
             return new NetworkPostbackResult(false, error: 'no network attribution');
@@ -60,6 +63,12 @@ final class HttpNetworkPostbackGateway implements NetworkPostbackGateway
             'network_clicked_at' => $networkClickedAt->toIso8601String(),
         ];
 
+        foreach (['country' => $country, 'channel' => $channel, 'device' => $device] as $key => $value) {
+            if ($value !== null && $value !== '') {
+                $payload[$key] = $value;
+            }
+        }
+
         foreach (['sub_id' => ['sub1', 'sub_id'], 'sub_id_2' => ['sub2', 'sub_id_2'], 'sub_id_3' => ['sub3', 'sub_id_3']] as $target => $keys) {
             foreach ($keys as $key) {
                 $value = $subIds[$key] ?? null;
@@ -82,14 +91,14 @@ final class HttpNetworkPostbackGateway implements NetworkPostbackGateway
 
             $body = $response->json();
             $decision = is_array($body) && is_array($body['decision'] ?? null)
-                && is_string($body['decision']['winner'] ?? null)
-                && is_string($body['decision']['reason'] ?? null)
-                ? ['winner' => $body['decision']['winner'], 'reason' => $body['decision']['reason']]
+                && is_string($body['decision']['attribution_winner'] ?? null)
+                && is_string($body['decision']['attribution_decision_reason'] ?? null)
+                ? ['winner' => $body['decision']['attribution_winner'], 'reason' => $body['decision']['attribution_decision_reason']]
                 : null;
 
             $ok = $response->successful() && is_array($body) && ($body['ok'] ?? false) === true;
 
-            return new NetworkPostbackResult($ok, $response->status(), decision: $ok ? $decision : null, error: $ok ? null : 'network responded ' . $response->status());
+            return $this->result($ok, $response->status(), $body, $decision);
         } catch (Throwable) {
             return new NetworkPostbackResult(false, error: 'network transport failed');
         }
@@ -142,13 +151,9 @@ final class HttpNetworkPostbackGateway implements NetworkPostbackGateway
                 ], static fn (mixed $value): bool => $value !== null));
 
             $body = $response->json();
-            $legStatus = is_array($body) && is_string($body['leg_status'] ?? null)
-                ? $body['leg_status']
-                : null;
-
             $ok = $response->successful() && is_array($body) && ($body['ok'] ?? false) === true;
 
-            return new NetworkPostbackResult($ok, $response->status(), legStatus: $ok ? $legStatus : null, error: $ok ? null : 'network responded ' . $response->status());
+            return $this->result($ok, $response->status(), $body);
         } catch (Throwable) {
             return new NetworkPostbackResult(false, error: 'network transport failed');
         }
@@ -192,20 +197,36 @@ final class HttpNetworkPostbackGateway implements NetworkPostbackGateway
                     'coupon_code' => $couponCode,
                     'event_type' => $eventType,
                     'external_reference' => $externalReference,
-                    'reason' => $reason,
-                ], static fn (mixed $value): bool => $value !== null));
+                ], static fn (mixed $value): bool => $value !== null) + ['reason' => $reason]);
 
             $body = $response->json();
-            $legStatus = is_array($body) && is_string($body['leg_status'] ?? null)
-                ? $body['leg_status']
-                : null;
-
             $ok = $response->successful() && is_array($body) && ($body['ok'] ?? false) === true;
 
-            return new NetworkPostbackResult($ok, $response->status(), legStatus: $ok ? $legStatus : null, error: $ok ? null : 'network responded ' . $response->status());
+            return $this->result($ok, $response->status(), $body);
         } catch (Throwable) {
             return new NetworkPostbackResult(false, error: 'network transport failed');
         }
+    }
+
+    /**
+     * @param  array{winner: string, reason: string}|null  $decision
+     */
+    private function result(bool $ok, int $status, mixed $body, ?array $decision = null): NetworkPostbackResult
+    {
+        $body = is_array($body) ? $body : null;
+        $conversion = is_array($body['conversion'] ?? null) ? $body['conversion'] : [];
+        $legStatus = $conversion['status'] ?? null;
+        $duplicate = $body['duplicate'] ?? null;
+
+        return new NetworkPostbackResult(
+            ok: $ok,
+            status: $status,
+            decision: $ok ? $decision : null,
+            legStatus: $ok && is_string($legStatus) ? $legStatus : null,
+            duplicate: is_bool($duplicate) ? $duplicate : null,
+            body: $body,
+            error: $ok ? null : 'network responded ' . $status,
+        );
     }
 
     private function validBase(string $base): bool
