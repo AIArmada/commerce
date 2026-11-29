@@ -345,3 +345,37 @@ it('allocates promotions first then vouchers when both exceed cap', function ():
     expect($result['allocations'][1]->providerKey)->toBe('vouchers');
     expect($result['allocations'][1]->requestedAmount)->toBe(2000);
 });
+
+it('continues allocating nonmonetary free shipping after the monetary cap is exhausted', function (): void {
+    $session = mockSession(10000);
+
+    $provider = new class implements DiscountProvider
+    {
+        public function providerKey(): string
+        {
+            return 'vouchers';
+        }
+
+        public function evaluate(CheckoutSession $s, array $d): array
+        {
+            return [
+                new DiscountProposal('vouchers', 'voucher:AA-FIXED', 10000, code: 'AA-FIXED', priority: 50),
+                new DiscountProposal('vouchers', 'voucher:ZZ-FREESHIP', 0, code: 'ZZ-FREESHIP', priority: 0, meta: ['free_shipping' => true]),
+            ];
+        }
+
+        public function commit(CheckoutSession $s, array $a): array
+        {
+            return [];
+        }
+
+        public function release(CheckoutSession $s, array $c): void {}
+    };
+
+    $service = new DiscountCompositionService([$provider]);
+    $result = $service->evaluate($session, []);
+
+    expect($result['totalDiscount'])->toBe(10000)
+        ->and($result['allocations'])->toHaveCount(2)
+        ->and($result['allocations'][1]->meta['free_shipping'] ?? false)->toBeTrue();
+});

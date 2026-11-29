@@ -304,7 +304,8 @@ trait ManagesDynamicConditions
                     value: $conditionData['value'] ?? 0,
                     attributes: $conditionData['attributes'] ?? [],
                     order: $conditionData['order'] ?? 0,
-                    rules: $rules
+                    rules: $rules,
+                    maxDiscount: is_int($conditionData['max_discount'] ?? null) ? $conditionData['max_discount'] : null
                 );
 
                 // Register without persistence to avoid recursive metadata updates
@@ -476,7 +477,8 @@ trait ManagesDynamicConditions
             value: $data['value'] ?? 0,
             attributes: $data['attributes'] ?? [],
             order: $data['order'] ?? 0,
-            rules: $evaluatedRules
+            rules: $evaluatedRules,
+            maxDiscount: is_int($data['max_discount'] ?? null) ? $data['max_discount'] : null
         );
     }
 
@@ -632,6 +634,7 @@ trait ManagesDynamicConditions
             'target_scope' => $condition->getTargetDefinition()->scope->value,
             'target_definition' => $condition->getTargetDefinition()->toArray(),
             'value' => $condition->getValue(),
+            'max_discount' => $condition->getMaxDiscount(),
             'attributes' => $condition->getAttributes(),
             'order' => $condition->getOrder(),
             'rule_factory_key' => $ruleFactoryKey, // Can be string or array

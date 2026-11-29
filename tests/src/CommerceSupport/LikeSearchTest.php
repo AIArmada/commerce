@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Support\LikeSearch;
+use Illuminate\Database\MySqlConnection;
 use Illuminate\Database\PostgresConnection;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\Schema\Blueprint;
@@ -92,6 +93,15 @@ it('emits ilike with a single-backslash escape literal on pgsql', function (): v
     expect($sql)->toContain('ILIKE')
         ->and($sql)->toContain("ESCAPE '\\'")
         ->and($sql)->not->toContain("ESCAPE '\\\\'");
+});
+
+it('emits a double-backslash escape literal for mysql and mariadb', function (): void {
+    $builder = new QueryBuilder(new MySqlConnection(new PDO('sqlite::memory:'), '', '', ['driver' => 'mysql']));
+
+    $sql = LikeSearch::whereLike($builder->from('like_search_probe'), 'name', LikeSearch::contains('100%'))->toSql();
+
+    expect($sql)->toContain('LIKE')
+        ->and($sql)->toContain("ESCAPE '\\\\'");
 });
 
 it('exposes the driver-aware escape clause for expression predicates', function (): void {

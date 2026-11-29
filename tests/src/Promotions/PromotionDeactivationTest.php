@@ -3,9 +3,12 @@
 declare(strict_types=1);
 
 use AIArmada\Promotions\Actions\DeactivatePromotion;
+use AIArmada\Promotions\Actions\DeletePromotion;
 use AIArmada\Promotions\Events\PromotionDeactivated;
 use AIArmada\Promotions\Models\Promotion;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 
 it('stamps the deactivation time and returns a usable promotion', function (): void {
@@ -20,6 +23,30 @@ it('stamps the deactivation time and returns a usable promotion', function (): v
         ->and($promotion->fresh()->deactivated_at)->not->toBeNull();
 
     Event::assertDispatched(PromotionDeactivated::class);
+});
+
+it('does not dispatch deactivation events when the outer transaction rolls back', function (): void {
+    Event::fake([PromotionDeactivated::class]);
+
+    $promotion = Promotion::factory()->active()->create(['discount_value' => 10]);
+
+    expect(fn () => DB::transaction(function () use ($promotion): void {
+        app(DeactivatePromotion::class)->handle($promotion);
+
+        throw new RuntimeException('rollback');
+    }))->toThrow(RuntimeException::class);
+
+    expect($promotion->fresh()->is_active)->toBeTrue();
+
+    Event::assertNotDispatched(PromotionDeactivated::class);
+});
+
+it('deletes duplicate promotion selections once in a single batch', function (): void {
+    $promotion = Promotion::factory()->active()->create(['discount_value' => 10]);
+
+    app(DeletePromotion::class)->handleMany(new Collection([$promotion, $promotion, $promotion->fresh()]));
+
+    expect(Promotion::query()->whereKey($promotion->id)->exists())->toBeFalse();
 });
 
 it('reports an ended promotion as not currently active without a sweep', function (): void {

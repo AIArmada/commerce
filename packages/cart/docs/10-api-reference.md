@@ -530,8 +530,14 @@ enum ConditionApplication: string
     case PER_ITEM = 'per-item';
     case PER_UNIT = 'per-unit';
     case PER_GROUP = 'per-group';
+    case FREE_SHIPPING = 'free-shipping';
 }
 ```
+
+`PER_ITEM`, `PER_UNIT`, and `PER_GROUP` are targeting metadata. The pipeline
+applies cart-scope conditions once to the running cart amount; make a real
+per-item discount with `Cart::addItemCondition()`. `FREE_SHIPPING` waives the
+shipping charge calculated in the same cart calculation.
 
 ### ConditionFilterOperator
 
