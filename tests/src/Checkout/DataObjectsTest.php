@@ -15,6 +15,12 @@ use AIArmada\Checkout\States\PaymentFailed;
 use AIArmada\Checkout\Support\ChipPurchasePayloadBuilder;
 
 describe('StepResult', function (): void {
+    it('cannot override the observed marker with caller data', function (): void {
+        $result = StepResult::observed('process_payment', data: [StepResult::OBSERVED_KEY => false]);
+
+        expect($result->isObserved())->toBeTrue();
+    });
+
     it('can create a success result', function (): void {
         $result = StepResult::success('test_step', 'Success message', ['key' => 'value']);
 

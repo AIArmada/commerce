@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Data;
 
-use Spatie\LaravelData\Data;
-
-final class PaymentRequest extends Data
+final readonly class PaymentRequest
 {
     /**
      * @param  array<string, mixed>  $metadata

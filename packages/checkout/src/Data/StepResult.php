@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\Checkout\Data;
 
 use AIArmada\Checkout\Enums\StepStatus;
-use Spatie\LaravelData\Data;
 
-final class StepResult extends Data
+final readonly class StepResult
 {
     /**
      * Marker for a result where the step did not run because another flow
@@ -64,16 +63,28 @@ final class StepResult extends Data
 
     public function withFailureOrigin(PaymentFailureOrigin $origin): self
     {
-        $this->failureOrigin = $origin;
-
-        return $this;
+        return new self(
+            status: $this->status,
+            stepIdentifier: $this->stepIdentifier,
+            message: $this->message,
+            data: $this->data,
+            errors: $this->errors,
+            failureOrigin: $origin,
+            executionOrigin: $this->executionOrigin,
+        );
     }
 
     public function withExecutionOrigin(PaymentFailureOrigin $origin): self
     {
-        $this->executionOrigin = $origin;
-
-        return $this;
+        return new self(
+            status: $this->status,
+            stepIdentifier: $this->stepIdentifier,
+            message: $this->message,
+            data: $this->data,
+            errors: $this->errors,
+            failureOrigin: $this->failureOrigin,
+            executionOrigin: $origin,
+        );
     }
 
     /**
@@ -103,7 +114,7 @@ final class StepResult extends Data
             status: StepStatus::Processing,
             stepIdentifier: $stepIdentifier,
             message: $message,
-            data: array_merge([self::OBSERVED_KEY => true], $data),
+            data: [self::OBSERVED_KEY => true] + $data,
         );
     }
 

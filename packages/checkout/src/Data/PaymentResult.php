@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\Checkout\Data;
 
 use AIArmada\Checkout\Enums\PaymentStatus;
-use Spatie\LaravelData\Data;
 
-final class PaymentResult extends Data
+final readonly class PaymentResult
 {
     public function __construct(
         public PaymentStatus $status,
