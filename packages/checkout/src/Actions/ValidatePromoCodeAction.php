@@ -6,15 +6,18 @@ namespace AIArmada\Checkout\Actions;
 
 use AIArmada\Cart\Cart;
 use AIArmada\Checkout\Data\PromoCodeValidationResult;
+use AIArmada\Checkout\Support\PromotionTargetingCart;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Targeting\TargetingContext;
 use AIArmada\Promotions\Models\Promotion;
 use AIArmada\Promotions\Runtime\PromotionServiceInterface;
+use AIArmada\Vouchers\Conditions\VoucherCondition;
 use AIArmada\Vouchers\Data\VoucherData;
 use AIArmada\Vouchers\Data\VoucherType;
 use AIArmada\Vouchers\Data\VoucherValidationResult;
 use AIArmada\Vouchers\Runtime\VoucherServiceInterface;
 use AIArmada\Vouchers\Services\VoucherDiscountCalculator;
+use AIArmada\Vouchers\Support\VoucherDiscountBase;
 
 final class ValidatePromoCodeAction
 {
@@ -34,8 +37,9 @@ final class ValidatePromoCodeAction
         }
 
         $subtotal = $this->resolveSubtotal($context);
+        $voucherFailure = null;
 
-        $voucherResult = $this->validateVoucher($code, $context, $subtotal, $currency);
+        $voucherResult = $this->validateVoucher($code, $context, $subtotal, $currency, $voucherFailure);
 
         if ($voucherResult !== null) {
             return $voucherResult;
@@ -47,10 +51,12 @@ final class ValidatePromoCodeAction
             return $promotionResult;
         }
 
-        return PromoCodeValidationResult::invalid('This code is not valid. Check the spelling or try another code.');
+        return PromoCodeValidationResult::invalid(
+            $voucherFailure ?? 'This code is not valid. Check the spelling or try another code.'
+        );
     }
 
-    private function validateVoucher(string $code, array | Cart $context, int $subtotal, string $currency): ?PromoCodeValidationResult
+    private function validateVoucher(string $code, array | Cart $context, int $subtotal, string $currency, ?string &$voucherFailure): ?PromoCodeValidationResult
     {
         if (! interface_exists(VoucherServiceInterface::class)) {
             return null;
@@ -59,20 +65,32 @@ final class ValidatePromoCodeAction
         $voucherService = app(VoucherServiceInterface::class);
         $validation = $voucherService->validate($code, $context);
 
-        $voucherData = $this->resolveVoucherData($validation, $code, $voucherService);
+        if (! $validation->isValid) {
+            if ($voucherService->find($code) !== null) {
+                $voucherFailure = $validation->reason ?? 'This voucher cannot be applied to your cart.';
+            }
+
+            return null;
+        }
+
+        $voucherData = $this->resolveVoucherData($validation);
 
         if ($voucherData === null) {
             return null;
         }
 
         if (! $voucherData->isActive() || ! $voucherData->isWithinDateRange()) {
-            return PromoCodeValidationResult::invalid('This voucher is not active.');
+            $voucherFailure = 'This voucher is not active.';
+
+            return null;
         }
 
         $discount = $this->calculateDiscount($voucherData, $subtotal, $context);
 
-        if ($discount <= 0) {
-            return PromoCodeValidationResult::invalid('This voucher cannot be applied to your cart.');
+        if ($discount <= 0 && $voucherData->type !== VoucherType::FreeShipping) {
+            $voucherFailure = 'This voucher cannot be applied to your cart.';
+
+            return null;
         }
 
         $label = match ($voucherData->type) {
@@ -99,7 +117,7 @@ final class ValidatePromoCodeAction
         $targetingContext = $context instanceof Cart
             ? TargetingContext::fromCart($context, ['currency' => $currency])
             : new TargetingContext(
-                cart: (object) ['subtotal' => $subtotal],
+                cart: PromotionTargetingCart::fromArray($context),
                 metadata: ['currency' => $currency],
             );
 
@@ -129,20 +147,26 @@ final class ValidatePromoCodeAction
         );
     }
 
-    private function resolveVoucherData(
-        VoucherValidationResult $validation,
-        string $code,
-        VoucherServiceInterface $voucherService,
-    ): ?VoucherData {
-        return $validation->isValid ? $voucherService->find($code) : null;
+    private function resolveVoucherData(VoucherValidationResult $validation): ?VoucherData
+    {
+        $snapshot = $validation->getDetail('voucher');
+
+        if (! is_array($snapshot) || ! is_string($snapshot['id'] ?? null) || $snapshot['id'] === '') {
+            return null;
+        }
+
+        return VoucherData::fromArray($snapshot);
     }
 
     private function calculateDiscount(VoucherData $voucherData, int $subtotal, array | Cart $context): int
     {
         $calculator = $this->discountCalculator ?? app(VoucherDiscountCalculator::class);
-        $cart = $context instanceof Cart ? $context : null;
 
-        return $calculator->calculate($voucherData, $subtotal, $cart);
+        if ($context instanceof Cart) {
+            $subtotal = VoucherDiscountBase::forCart($context, VoucherCondition::targetFor($voucherData));
+        }
+
+        return $calculator->calculate($voucherData, $subtotal, $context instanceof Cart ? $context : null);
     }
 
     private function resolveSubtotal(array | Cart $context): int

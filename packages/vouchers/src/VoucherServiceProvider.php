@@ -12,6 +12,7 @@ use AIArmada\Vouchers\Data\VoucherData;
 use AIArmada\Vouchers\Facades\Voucher;
 use AIArmada\Vouchers\Features\CartIntegration\Api\VoucherValidation;
 use AIArmada\Vouchers\Features\CartIntegration\EntryPoints\CartManagerWithVouchers;
+use AIArmada\Vouchers\Features\Lifecycle\Support\OrdersTableAvailability;
 use AIArmada\Vouchers\Platform\ExtensionRegistry;
 use AIArmada\Vouchers\Platform\FeatureCatalog;
 use AIArmada\Vouchers\Platform\FeatureModule;
@@ -43,6 +44,7 @@ final class VoucherServiceProvider extends PackageServiceProvider
         $this->registerFeatures();
 
         $this->app->singleton(VoucherService::class);
+        $this->app->scoped(OrdersTableAvailability::class);
         $this->app->singleton(Services\VoucherDiscountCalculator::class);
         $this->app->singleton(VoucherRulesFactory::class, static fn () => new VoucherRulesFactory);
 

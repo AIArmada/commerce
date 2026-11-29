@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Vouchers\Features\Lifecycle\Support;
 
 use AIArmada\Vouchers\Data\VoucherType;
+use AIArmada\Vouchers\Features\Lifecycle\States\VoucherStatus;
 use Akaunting\Money\Currency;
 use Carbon\CarbonImmutable;
 use Illuminate\Validation\ValidationException;
@@ -53,11 +54,28 @@ final readonly class VoucherInputValidator
             $errors['value'] = 'Percentage values are basis points and cannot exceed 10000.';
         }
 
-        if (isset($data['currency']) && $data['currency'] !== '') {
-            $currency = is_string($data['currency']) ? mb_strtoupper($data['currency']) : '';
+        if (array_key_exists('currency', $data) && $data['currency'] !== null) {
+            $currency = is_string($data['currency']) ? mb_strtoupper(mb_trim($data['currency'])) : '';
 
             if (! preg_match('/^[A-Z]{3}$/', $currency) || ! array_key_exists($currency, Currency::getCurrencies())) {
                 $errors['currency'] = 'The currency must be a supported 3-letter code.';
+            }
+        }
+
+        if (array_key_exists('status', $data) && $data['status'] !== null) {
+            $status = $data['status'];
+            $valid = $status instanceof VoucherStatus;
+
+            if (! $valid && is_string($status)) {
+                $normalized = mb_trim($status);
+                $valid = $normalized !== '' && (
+                    (class_exists($normalized) && is_subclass_of($normalized, VoucherStatus::class))
+                    || in_array($normalized, VoucherStatus::all()->map(static fn (string $state): string => VoucherStatus::normalize($state))->all(), true)
+                );
+            }
+
+            if (! $valid) {
+                $errors['status'] = 'The status must be a valid voucher status.';
             }
         }
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Vouchers\Features\CartIntegration\Actions;
 
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use AIArmada\Vouchers\Exceptions\VoucherNotFoundException;
 use AIArmada\Vouchers\Features\CartIntegration\Api\VoucherReservations;
 use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherCatalog;
@@ -23,30 +25,29 @@ final class ManageVoucherReservations implements VoucherReservations
             throw VoucherNotFoundException::withCode($code);
         }
 
-        $cacheKey = $this->reservationCacheKey($id, $sessionId);
-        $sessionsKey = $this->reservationSessionsCacheKey($id);
-        $ttl = config('vouchers.reservation.ttl', 900); // 15 minutes default
+        $ownerKey = $this->ownerKey();
+        $cacheKey = $this->reservationCacheKey($id, $sessionId, $ownerKey);
+        $sessionsKey = $this->reservationSessionsCacheKey($id, $ownerKey);
+        $ttl = max(1, (int) config('vouchers.reservation.ttl', 900));
 
         $this->guardSessionIndex($sessionsKey, function () use ($sessionsKey, $sessionId, $ttl, $cacheKey, $id): void {
+            $now = CarbonImmutable::now();
+
             Cache::put($cacheKey, [
                 'voucher_id' => $id,
                 'session_id' => $sessionId,
-                'reserved_at' => CarbonImmutable::now()->toIso8601String(),
+                'reserved_at' => $now->toIso8601String(),
             ], $ttl);
-            $sessionIds = Cache::get($sessionsKey, []);
 
-            if (! is_array($sessionIds)) {
-                $sessionIds = [];
-            }
+            $sessionIds = $this->sessionIndex($sessionsKey);
 
-            $sessionIds = array_values(array_filter(
+            $sessionIds = array_filter(
                 $sessionIds,
-                fn (mixed $sid): bool => is_string($sid) && Cache::has($this->reservationCacheKey($id, $sid)),
-            ));
+                static fn (mixed $sessionExpiresAt): bool => is_int($sessionExpiresAt)
+                    && $sessionExpiresAt > $now->getTimestamp(),
+            );
 
-            if (! in_array($sessionId, $sessionIds, true)) {
-                $sessionIds[] = $sessionId;
-            }
+            $sessionIds[$sessionId] = $now->addSeconds($ttl)->getTimestamp();
 
             Cache::put($sessionsKey, $sessionIds, $ttl);
         });
@@ -54,6 +55,9 @@ final class ManageVoucherReservations implements VoucherReservations
 
     /**
      * Release a voucher reservation.
+     *
+     * With owner scoping enabled, an unscoped release clears the effective
+     * owner's reservation partition only.
      *
      * @param  string|null  $sessionId  When provided, only releases that session's reservation
      */
@@ -65,23 +69,17 @@ final class ManageVoucherReservations implements VoucherReservations
             return;
         }
 
-        $sessionsKey = $this->reservationSessionsCacheKey($id);
+        $ownerKey = $this->ownerKey();
+        $sessionsKey = $this->reservationSessionsCacheKey($id, $ownerKey);
 
         if ($sessionId !== null) {
-            $ttl = config('vouchers.reservation.ttl', 900);
+            $ttl = max(1, (int) config('vouchers.reservation.ttl', 900));
 
-            $this->guardSessionIndex($sessionsKey, function () use ($sessionsKey, $sessionId, $ttl, $id): void {
-                Cache::forget($this->reservationCacheKey($id, $sessionId));
-                $sessionIds = Cache::get($sessionsKey, []);
+            $this->guardSessionIndex($sessionsKey, function () use ($sessionsKey, $sessionId, $ttl, $id, $ownerKey): void {
+                Cache::forget($this->reservationCacheKey($id, $sessionId, $ownerKey));
+                $sessionIds = $this->sessionIndex($sessionsKey);
 
-                if (! is_array($sessionIds)) {
-                    return;
-                }
-
-                $sessionIds = array_values(array_filter(
-                    $sessionIds,
-                    fn (mixed $sid): bool => ! (is_string($sid) && $sid === $sessionId),
-                ));
+                unset($sessionIds[$sessionId]);
 
                 if ($sessionIds === []) {
                     Cache::forget($sessionsKey);
@@ -93,14 +91,10 @@ final class ManageVoucherReservations implements VoucherReservations
             return;
         }
 
-        $this->guardSessionIndex($sessionsKey, function () use ($sessionsKey, $id): void {
-            $sessionIds = Cache::get($sessionsKey, []);
-
-            if (is_array($sessionIds)) {
-                foreach ($sessionIds as $sid) {
-                    if (is_string($sid) && $sid !== '') {
-                        Cache::forget($this->reservationCacheKey($id, $sid));
-                    }
+        $this->guardSessionIndex($sessionsKey, function () use ($sessionsKey, $id, $ownerKey): void {
+            foreach (array_keys($this->sessionIndex($sessionsKey)) as $sid) {
+                if (is_string($sid) && $sid !== '') {
+                    Cache::forget($this->reservationCacheKey($id, $sid, $ownerKey));
                 }
             }
 
@@ -118,13 +112,34 @@ final class ManageVoucherReservations implements VoucherReservations
         $lock->block(5, $callback);
     }
 
-    private function reservationCacheKey(string $voucherId, string $sessionId): string
+    /** @return array<string, int> */
+    private function sessionIndex(string $sessionsKey): array
     {
-        return "voucher_reservation:{$voucherId}:{$sessionId}";
+        $sessions = Cache::get($sessionsKey, []);
+
+        return is_array($sessions) ? $sessions : [];
     }
 
-    private function reservationSessionsCacheKey(string $voucherId): string
+    private function ownerKey(): string
     {
-        return "voucher_reservation_sessions:{$voucherId}";
+        if (! config('vouchers.owner.enabled', false)) {
+            return OwnerScopeKey::GLOBAL;
+        }
+
+        return OwnerScopeKey::forOwner(OwnerContext::resolve());
+    }
+
+    private function reservationCacheKey(string $voucherId, string $sessionId, string $ownerKey): string
+    {
+        return $ownerKey === OwnerScopeKey::GLOBAL
+            ? "voucher_reservation:{$voucherId}:{$sessionId}"
+            : "voucher_reservation:{$ownerKey}:{$voucherId}:{$sessionId}";
+    }
+
+    private function reservationSessionsCacheKey(string $voucherId, string $ownerKey): string
+    {
+        return $ownerKey === OwnerScopeKey::GLOBAL
+            ? "voucher_reservation_sessions:{$voucherId}"
+            : "voucher_reservation_sessions:{$ownerKey}:{$voucherId}";
     }
 }

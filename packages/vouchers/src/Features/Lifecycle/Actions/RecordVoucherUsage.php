@@ -183,12 +183,15 @@ final class RecordVoucherUsage implements VoucherUsageRecorder
                 $newUsageCount = $currentUses + 1;
                 if ($newUsageCount >= $lockedVoucher->usage_limit) {
                     $lockedVoucher->status->transitionTo(Depleted::class);
-                    $lockedVoucher->save();
                 }
             }
 
             $snapshot = VoucherUsageSnapshot::fromModel($usage);
-            event(new VoucherUsageRecorded(VoucherSnapshot::fromModel($lockedVoucher), $snapshot));
+            $voucherSnapshot = VoucherSnapshot::fromModel($lockedVoucher);
+
+            $lockedVoucher->getConnection()->afterCommit(static function () use ($voucherSnapshot, $snapshot): void {
+                event(new VoucherUsageRecorded($voucherSnapshot, $snapshot));
+            });
 
             return $snapshot;
         });

@@ -13,28 +13,36 @@ final readonly class DeletePromotion
 {
     public function handle(Promotion $promotion): bool
     {
-        return $promotion->getConnection()->transaction(function () use ($promotion): bool {
-            $locked = config('promotions.features.owner.enabled', false)
-                ? OwnerWriteGuard::findOrFailForOwner(Promotion::class, $promotion->getKey(), lockForUpdate: true)
-                : Promotion::query()->whereKey($promotion->getKey())->lockForUpdate()->first();
-
-            return $locked instanceof Promotion && $locked->delete() === true;
-        });
+        return $promotion->getConnection()->transaction(fn (): bool => $this->deleteLocked((string) $promotion->getKey()));
     }
 
     /** @param Collection<int, Promotion> $records */
     public function handleMany(Collection $records): void
     {
-        if ($records->isEmpty()) {
+        $ids = $records->map(static fn (Promotion $record): string => (string) $record->getKey())
+            ->unique()
+            ->sort()
+            ->values();
+
+        if ($ids->isEmpty()) {
             return;
         }
 
-        (new Promotion)->getConnection()->transaction(function () use ($records): void {
-            foreach ($records->sortBy(static fn (Promotion $record): string => (string) $record->getKey()) as $record) {
-                if (! $this->handle($record)) {
+        (new Promotion)->getConnection()->transaction(function () use ($ids): void {
+            foreach ($ids as $id) {
+                if (! $this->deleteLocked($id)) {
                     throw new RuntimeException('Unable to delete promotion in the selected batch.');
                 }
             }
         });
+    }
+
+    private function deleteLocked(string $promotionId): bool
+    {
+        $locked = config('promotions.features.owner.enabled', false)
+            ? OwnerWriteGuard::findOrFailForOwner(Promotion::class, $promotionId, lockForUpdate: true)
+            : Promotion::query()->whereKey($promotionId)->lockForUpdate()->first();
+
+        return $locked instanceof Promotion && $locked->delete() === true;
     }
 }

@@ -13,7 +13,6 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -55,13 +54,7 @@ final class IssuePromotionVouchersAction extends Action
                 $count = self::clampIssueCount($data['count'] ?? 1);
                 $codePrefix = $this->normalizeCodePrefix($data['code_prefix'] ?? null);
 
-                $issue = static fn (): Collection => IssueVouchersFromPromotion::run($promotion, $count, $codePrefix);
-                $issued = $promotion->owner_type === null && $promotion->owner_id === null
-                    && OwnerContext::resolve() === null
-                    && ! config('promotions.features.owner.enabled', false)
-                    && ! config('vouchers.owner.enabled', false)
-                    ? OwnerContext::withOwner(null, $issue)
-                    : $issue();
+                $issued = IssueVouchersFromPromotion::run($promotion, $count, $codePrefix);
 
                 Notification::make()
                     ->title('Vouchers issued')

@@ -11,6 +11,7 @@ use AIArmada\Vouchers\Data\VoucherData;
 use AIArmada\Vouchers\Data\VoucherType;
 use AIArmada\Vouchers\Stacking\Enums\StackingMode;
 use AIArmada\Vouchers\Stacking\Enums\StackingRuleType;
+use AIArmada\Vouchers\Stacking\StackingContext;
 use AIArmada\Vouchers\Stacking\StackingPolicy;
 
 /**
@@ -154,7 +155,7 @@ describe('StackingPolicy', function (): void {
             $newVoucher = createPolicyVoucherCondition('NEW10');
             $existingVouchers = collect([createPolicyVoucherCondition('EXISTING')]);
 
-            $decision = $policy->canAdd($newVoucher, $existingVouchers, $cart);
+            $decision = $policy->canAdd($newVoucher, $existingVouchers, StackingContext::fromCart($cart));
 
             expect($decision->isAllowed())->toBeFalse();
             expect($decision->getReason())->toContain('one voucher');
@@ -168,7 +169,7 @@ describe('StackingPolicy', function (): void {
             $newVoucher = createPolicyVoucherCondition('NEW10');
             $existingVouchers = collect([]);
 
-            $decision = $policy->canAdd($newVoucher, $existingVouchers, $cart);
+            $decision = $policy->canAdd($newVoucher, $existingVouchers, StackingContext::fromCart($cart));
 
             expect($decision->isAllowed())->toBeTrue();
         });
@@ -182,7 +183,7 @@ describe('StackingPolicy', function (): void {
             $newVoucher = createPolicyVoucherCondition('NEW10');
             $existingVouchers = collect([createPolicyVoucherCondition('EXISTING')]);
 
-            $decision = $policy->canAdd($newVoucher, $existingVouchers, $cart);
+            $decision = $policy->canAdd($newVoucher, $existingVouchers, StackingContext::fromCart($cart));
 
             expect($decision->isAllowed())->toBeTrue();
         });
@@ -195,7 +196,7 @@ describe('StackingPolicy', function (): void {
             $cart = createPolicyTestCart();
             $newVoucher = createPolicyVoucherCondition('DISABLED');
 
-            $decision = $policy->canAdd($newVoucher, collect(), $cart);
+            $decision = $policy->canAdd($newVoucher, collect(), StackingContext::fromCart($cart));
 
             expect($decision->isDenied())->toBeTrue()
                 ->and($decision->getReason())->toBe('Vouchers are disabled');
@@ -207,7 +208,7 @@ describe('StackingPolicy', function (): void {
             $policy = new StackingPolicy;
             $cart = createPolicyTestCart();
 
-            $result = $policy->resolveConflict(collect([]), $cart);
+            $result = $policy->resolveConflict(collect([]), StackingContext::fromCart($cart));
 
             expect($result)->toBeEmpty();
         });
@@ -222,7 +223,7 @@ describe('StackingPolicy', function (): void {
                 createPolicyVoucherCondition('V2'),
             ]);
 
-            $result = $policy->resolveConflict($vouchers, $cart);
+            $result = $policy->resolveConflict($vouchers, StackingContext::fromCart($cart));
 
             expect($result->count())->toBe(2);
         });
@@ -238,7 +239,7 @@ describe('StackingPolicy', function (): void {
                 createPolicyVoucherCondition('V3', VoucherType::Fixed, 200),
             ]);
 
-            $result = $policy->resolveConflict($vouchers, $cart);
+            $result = $policy->resolveConflict($vouchers, StackingContext::fromCart($cart));
 
             expect($result->count())->toBeLessThanOrEqual(2);
         });
@@ -251,7 +252,7 @@ describe('StackingPolicy', function (): void {
             $voucher = createPolicyVoucherCondition('SINGLE');
             $vouchers = collect([$voucher]);
 
-            $result = $policy->getApplicationOrder($vouchers, $cart);
+            $result = $policy->getApplicationOrder($vouchers, StackingContext::fromCart($cart));
 
             expect($result->count())->toBe(1);
             expect($result->first())->toBe($voucher);
@@ -261,7 +262,7 @@ describe('StackingPolicy', function (): void {
             $policy = new StackingPolicy;
             $cart = createPolicyTestCart();
 
-            $result = $policy->getApplicationOrder(collect([]), $cart);
+            $result = $policy->getApplicationOrder(collect([]), StackingContext::fromCart($cart));
 
             expect($result)->toBeEmpty();
         });
@@ -275,7 +276,7 @@ describe('StackingPolicy', function (): void {
 
             $vouchers = collect([$lowPriority, $highPriority]);
 
-            $result = $policy->getApplicationOrder($vouchers, $cart);
+            $result = $policy->getApplicationOrder($vouchers, StackingContext::fromCart($cart));
 
             expect($result->first()->getVoucherCode())->toBe('HIGH');
         });
@@ -289,7 +290,7 @@ describe('StackingPolicy', function (): void {
 
             $vouchers = collect([$lowPriority, $noPriority]);
 
-            $result = $policy->getApplicationOrder($vouchers, $cart);
+            $result = $policy->getApplicationOrder($vouchers, StackingContext::fromCart($cart));
 
             // DEFAULT (100) should come before LOW (150)
             expect($result->first()->getVoucherCode())->toBe('DEFAULT');
@@ -310,8 +311,8 @@ it('enforces configured monetary, type, campaign and exclusion constraints', fun
         ['type' => 'mutual_exclusion', 'groups' => ['flash']],
     ] as $rule) {
         $policy = new StackingPolicy(rules: [$rule]);
-        expect($policy->canAdd($second, collect([$first]), $cart)->isDenied())->toBeTrue()
-            ->and($policy->resolveConflict(collect([$first, $second]), $cart)->count())->toBe(1);
+        expect($policy->canAdd($second, collect([$first]), StackingContext::fromCart($cart))->isDenied())->toBeTrue()
+            ->and($policy->resolveConflict(collect([$first, $second]), StackingContext::fromCart($cart))->count())->toBe(1);
     }
 });
 
@@ -321,8 +322,8 @@ it('resolves no-stacking mode to a single valid voucher and fails closed on unkn
     $second = createPolicyVoucherCondition('SECOND', VoucherType::Fixed, 1000);
 
     $policy = new StackingPolicy(mode: StackingMode::None, autoOptimize: true);
-    expect($policy->resolveConflict(collect([$first, $second]), $cart)->all())->toBe([$second]);
+    expect($policy->resolveConflict(collect([$first, $second]), StackingContext::fromCart($cart))->all())->toBe([$second]);
 
     $policy = new StackingPolicy(rules: [['type' => 'unknown']]);
-    expect($policy->canAdd($first, collect(), $cart)->isDenied())->toBeTrue();
+    expect($policy->canAdd($first, collect(), StackingContext::fromCart($cart))->isDenied())->toBeTrue();
 });

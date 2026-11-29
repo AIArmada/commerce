@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Vouchers\Data\WalletClaimData;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
@@ -12,6 +13,7 @@ use AIArmada\Vouchers\Features\Wallet\Models\VoucherWallet;
 use AIArmada\Vouchers\Services\VoucherService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 beforeEach(function (): void {
@@ -296,6 +298,39 @@ test('can check if voucher wallet entry can be used', function (): void {
         ->and($inactiveWallet->canBeUsed())->toBeFalse();
 });
 
+test('reuses the resolved voucher state across wallet availability checks', function (): void {
+    $user = TestWalletUser::create(['name' => 'Test User', 'email' => 'state-cache@example.com']);
+
+    $voucher = Voucher::create([
+        'code' => 'STATE-CACHE',
+        'name' => 'State Cache Voucher',
+        'type' => 'percentage',
+        'value' => 1000,
+        'currency' => 'MYR',
+        'status' => 'active',
+    ]);
+
+    $wallet = VoucherWallet::create([
+        'voucher_id' => $voucher->id,
+        'holder_id' => $user->id,
+        'holder_type' => $user->getMorphClass(),
+        'claimed_at' => now(),
+    ]);
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        expect($wallet->isExpired())->toBeFalse()
+            ->and($wallet->canBeUsed())->toBeTrue();
+    } finally {
+        $queries = DB::getQueryLog();
+        DB::disableQueryLog();
+    }
+
+    expect($queries)->toHaveCount(1);
+});
+
 test('can get available vouchers from wallet', function (): void {
     $user = TestWalletUser::create(['name' => 'Test User', 'email' => 'test@example.com']);
 
@@ -554,3 +589,60 @@ final class TestWalletUser extends Model
 
     protected $guarded = [];
 }
+
+test('re-resolves wallet voucher state after the effective owner or voucher identity changes', function (): void {
+    config([
+        'vouchers.owner.enabled' => true,
+        'vouchers.owner.include_global' => true,
+    ]);
+
+    $ownerA = TestWalletUser::create(['name' => 'Owner A', 'email' => 'owner-a@example.com']);
+    $ownerB = TestWalletUser::create(['name' => 'Owner B', 'email' => 'owner-b@example.com']);
+
+    $voucher = OwnerContext::withOwner(null, fn (): Voucher => Voucher::create([
+        'code' => 'OWNER-SWITCH',
+        'name' => 'Owner Switch Voucher',
+        'type' => 'percentage',
+        'value' => 1000,
+        'currency' => 'MYR',
+        'status' => 'active',
+    ]));
+
+    $other = OwnerContext::withOwner(null, fn (): Voucher => Voucher::create([
+        'code' => 'OWNER-SWITCH-OTHER',
+        'name' => 'Owner Switch Other',
+        'type' => 'percentage',
+        'value' => 1000,
+        'currency' => 'MYR',
+        'status' => 'active',
+        'expires_at' => now()->subDay(),
+    ]));
+
+    $wallet = OwnerContext::withOwner(null, fn (): VoucherWallet => VoucherWallet::create([
+        'voucher_id' => $voucher->id,
+        'holder_id' => $ownerA->id,
+        'holder_type' => $ownerA->getMorphClass(),
+        'claimed_at' => now(),
+    ]));
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        OwnerContext::withOwner($ownerA, fn () => expect($wallet->isExpired())->toBeFalse());
+        OwnerContext::withOwner($ownerB, fn () => expect($wallet->isExpired())->toBeFalse());
+
+        $wallet->voucher_id = $other->id;
+        expect($wallet->isExpired())->toBeTrue();
+    } finally {
+        $queries = DB::getQueryLog();
+        DB::disableQueryLog();
+    }
+
+    $voucherQueries = array_filter(
+        $queries,
+        static fn (array $query): bool => preg_match('/\bfrom ["`]?vouchers["`]?\b/', $query['query']) === 1,
+    );
+
+    expect($voucherQueries)->toHaveCount(3);
+});

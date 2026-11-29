@@ -6,6 +6,7 @@ namespace AIArmada\FilamentVouchers\Actions;
 
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
 use AIArmada\Cart\Runtime\CartInstanceManager;
+use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentVouchers\Support\CartSnapshotAccess;
 use AIArmada\Vouchers\Exceptions\VoucherException;
 use AIArmada\Vouchers\Features\CartIntegration\Api\CartVoucherApplicator;
@@ -27,6 +28,7 @@ final class ApplyVoucherToCartAction
             ->modalHeading('Apply Voucher to Cart')
             ->modalDescription('Enter a voucher code to apply a discount to this cart.')
             ->modalSubmitActionLabel('Apply Voucher')
+            ->authorize(static fn (): bool => FilamentPermission::hasAbility('voucher.update'))
             ->form([
                 TextInput::make('voucher_code')
                     ->label('Voucher Code')

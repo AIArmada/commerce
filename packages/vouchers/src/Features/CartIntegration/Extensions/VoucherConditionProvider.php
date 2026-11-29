@@ -5,16 +5,18 @@ declare(strict_types=1);
 namespace AIArmada\Vouchers\Features\CartIntegration\Extensions;
 
 use AIArmada\Cart\Cart;
+use AIArmada\Cart\Collections\CartConditionCollection;
 use AIArmada\Cart\Conditions\CartCondition;
-use AIArmada\Cart\Conditions\Enums\ConditionApplication;
-use AIArmada\Cart\Conditions\Enums\ConditionPhase;
-use AIArmada\Cart\Conditions\Enums\ConditionScope;
 use AIArmada\Cart\Runtime\ConditionProviderInterface;
 use AIArmada\Vouchers\Concerns\NormalizesVoucherCodes;
+use AIArmada\Vouchers\Conditions\VoucherCondition;
 use AIArmada\Vouchers\Data\VoucherData;
 use AIArmada\Vouchers\Data\VoucherType;
 use AIArmada\Vouchers\Features\CartIntegration\Api\VoucherValidation;
+use AIArmada\Vouchers\Stacking\Contracts\StackingPolicyInterface;
+use AIArmada\Vouchers\Stacking\StackingContext;
 use AIArmada\Vouchers\Support\VoucherCartMetadata;
+use AIArmada\Vouchers\Support\VoucherDiscountBase;
 
 /**
  * Provides voucher-based cart conditions.
@@ -45,9 +47,16 @@ final readonly class VoucherConditionProvider implements ConditionProviderInterf
     public function getConditionsFor(Cart $cart): array
     {
         $conditions = [];
+        $evaluationConditions = VoucherDiscountBase::conditionsForEvaluation($cart);
+        $existing = VoucherDiscountBase::appliedVouchers($cart, $evaluationConditions);
+        $providerOwned = $this->providerOwnedCodes($evaluationConditions);
+        $direct = array_diff_key($existing, $providerOwned);
+        $accepted = $existing;
+        $policy = app(StackingPolicyInterface::class);
+        $stackingContext = StackingContext::fromCart($cart);
 
         foreach ($this->metadataCodes($cart) as $code) {
-            if ($this->hasDirectCondition($cart, $code)) {
+            if (isset($direct[$code])) {
                 continue;
             }
 
@@ -59,11 +68,39 @@ final readonly class VoucherConditionProvider implements ConditionProviderInterf
                 continue;
             }
 
-            $condition = $this->createConditionFromVoucher(VoucherData::fromArray($snapshot));
+            $voucher = VoucherData::fromArray($snapshot);
+            $voucherCondition = new VoucherCondition($voucher, self::PRIORITY);
 
-            if ($condition !== null) {
-                $conditions[] = $condition;
+            if (! isset($providerOwned[$code])
+                && $policy->canAdd($voucherCondition, collect(array_values($accepted)), $stackingContext)->isDenied()) {
+                continue;
             }
+
+            if (isset($providerOwned[$code], $existing[$code])) {
+                $evaluationConditions->forget($existing[$code]->getName());
+            }
+
+            $target = $voucherCondition->getTargetDefinition();
+            $base = VoucherDiscountBase::fromConditions(
+                $cart,
+                $target,
+                self::PRIORITY,
+                $evaluationConditions,
+            );
+            $condition = $this->createConditionFromVoucher(
+                $voucher,
+                $voucherCondition,
+                $base,
+                VoucherDiscountBase::shippingAmountFrom($evaluationConditions),
+            );
+
+            if ($condition === null) {
+                continue;
+            }
+
+            $accepted[$code] = $voucherCondition;
+            $conditions[] = $condition;
+            $evaluationConditions->put($condition->getName(), $condition);
         }
 
         return $conditions;
@@ -112,6 +149,28 @@ final readonly class VoucherConditionProvider implements ConditionProviderInterf
         return array_values(array_unique($codes));
     }
 
+    /**
+     * @return array<string, true>
+     */
+    private function providerOwnedCodes(CartConditionCollection $conditions): array
+    {
+        $codes = [];
+
+        foreach ($conditions as $condition) {
+            $code = $condition->getAttribute('voucher_code');
+            $provider = $condition->getAttribute('__provider');
+
+            if ($condition->getType() === self::CONDITION_TYPE
+                && is_string($code)
+                && is_string($provider)
+                && $provider !== '') {
+                $codes[$this->normalizeCode($code)] = true;
+            }
+        }
+
+        return $codes;
+    }
+
     private function hasDirectCondition(Cart $cart, string $code): bool
     {
         foreach ($cart->getDynamicConditions() as $condition) {
@@ -146,73 +205,24 @@ final readonly class VoucherConditionProvider implements ConditionProviderInterf
     /**
      * Create a CartCondition from voucher data.
      */
-    private function createConditionFromVoucher(VoucherData $voucher): ?CartCondition
-    {
-        $value = $this->calculateConditionValue($voucher);
-
-        if ($value === null) {
+    private function createConditionFromVoucher(
+        VoucherData $voucher,
+        VoucherCondition $voucherCondition,
+        int $base,
+        int $shippingAmount,
+    ): ?CartCondition {
+        if (! in_array($voucher->type, [VoucherType::Percentage, VoucherType::Fixed, VoucherType::FreeShipping], true)) {
             return null;
         }
 
         return new CartCondition(
             name: 'voucher_' . $voucher->code,
             type: self::CONDITION_TYPE,
-            target: $this->buildTargetDefinition($voucher),
-            value: $value,
+            target: $voucherCondition->getTargetDefinition(),
+            value: $voucherCondition->valueForBase($base, $shippingAmount),
             attributes: $this->buildAttributes($voucher),
             order: self::PRIORITY
         );
-    }
-
-    /**
-     * Calculate the condition value based on voucher type.
-     *
-     * Note: Percentage values are stored as basis points (e.g., 1250 = 12.5%).
-     * Fixed values are stored as cents (e.g., 1000 = $10.00).
-     */
-    private function calculateConditionValue(VoucherData $voucher): ?string
-    {
-        return match ($voucher->type) {
-            VoucherType::Fixed => '-' . (string) $voucher->value,
-            VoucherType::Percentage => $this->formatPercentageValue($voucher->value),
-            VoucherType::FreeShipping => '-100%',
-            default => null,
-        };
-    }
-
-    /**
-     * Format a basis points value as a percentage string.
-     *
-     * @param  int  $basisPoints  Value in basis points (e.g., 1250 = 12.5%)
-     */
-    private function formatPercentageValue(int $basisPoints): string
-    {
-        $percentage = $basisPoints / 100;
-
-        if ($percentage === (int) $percentage) {
-            return '-' . (int) $percentage . '%';
-        }
-
-        return '-' . mb_rtrim(mb_rtrim(number_format($percentage, 2, '.', ''), '0'), '.') . '%';
-    }
-
-    /**
-     * Build the target definition for the condition.
-     *
-     * @return array<string, mixed>
-     */
-    private function buildTargetDefinition(VoucherData $voucher): array
-    {
-        $phase = match ($voucher->type) {
-            VoucherType::FreeShipping => ConditionPhase::SHIPPING,
-            default => ConditionPhase::CART_SUBTOTAL,
-        };
-
-        return [
-            'scope' => ConditionScope::CART->value,
-            'phase' => $phase->value,
-            'application' => ConditionApplication::AGGREGATE->value,
-        ];
     }
 
     /**

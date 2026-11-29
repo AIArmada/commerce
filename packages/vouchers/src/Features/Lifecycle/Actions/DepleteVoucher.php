@@ -26,7 +26,6 @@ final readonly class DepleteVoucher implements VoucherDepletion
             }
 
             $locked->status->transitionTo(Depleted::class);
-            $locked->saveOrFail();
         });
     }
 }

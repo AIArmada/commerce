@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Vouchers\Data\VoucherData;
 use AIArmada\Vouchers\Data\VoucherUsageData;
@@ -541,7 +543,7 @@ test('voucher service release clears all reservation cache keys for voucher', fu
 
     expect($reservationA)->toBeArray()
         ->and($reservationB)->toBeArray()
-        ->and($sessionsIndex)->toContain('session-a', 'session-b');
+        ->and($sessionsIndex)->toHaveKeys(['session-a', 'session-b']);
 
     $service->release('RESERVECLR');
 
@@ -569,8 +571,8 @@ test('it releases only one session when session id is provided', function (): vo
 
     expect(Cache::get("voucher_reservation:{$voucher->id}:session-a"))->toBeNull()
         ->and(Cache::get("voucher_reservation:{$voucher->id}:session-b"))->toBeArray()
-        ->and(Cache::get("voucher_reservation_sessions:{$voucher->id}"))->not->toContain('session-a')
-        ->and(Cache::get("voucher_reservation_sessions:{$voucher->id}"))->toContain('session-b');
+        ->and(Cache::get("voucher_reservation_sessions:{$voucher->id}"))->not->toHaveKey('session-a')
+        ->and(Cache::get("voucher_reservation_sessions:{$voucher->id}"))->toHaveKey('session-b');
 });
 
 test('it creates only one usage on duplicate commit', function (): void {
@@ -708,4 +710,52 @@ test('voucher catalog lookup does not aggregate unrelated usage rows', function 
     expect($found?->id)->toBe($voucher->id)
         ->and($queries)->toHaveCount(1)
         ->and(mb_strtolower($queries[0]['query']))->not->toContain('usages_count');
+});
+
+test('partitions a shared global voucher reservation and release by effective owner', function (): void {
+    config([
+        'vouchers.owner.enabled' => true,
+        'vouchers.owner.include_global' => true,
+    ]);
+
+    $ownerA = User::factory()->create();
+    $ownerB = User::factory()->create();
+
+    $voucher = OwnerContext::withOwner(null, fn (): Voucher => Voucher::create([
+        'code' => 'SHARED-OWNER-RESERVE',
+        'name' => 'Shared Owner Reserve',
+        'type' => 'percentage',
+        'value' => 10,
+        'currency' => 'MYR',
+        'status' => 'active',
+    ]));
+
+    $service = app(VoucherService::class);
+    $ownerKeyA = OwnerScopeKey::forOwner($ownerA);
+    $ownerKeyB = OwnerScopeKey::forOwner($ownerB);
+    $keyA = "voucher_reservation:{$ownerKeyA}:{$voucher->id}:shared-session";
+    $keyB = "voucher_reservation:{$ownerKeyB}:{$voucher->id}:shared-session";
+    $sessionsKeyA = "voucher_reservation_sessions:{$ownerKeyA}:{$voucher->id}";
+    $sessionsKeyB = "voucher_reservation_sessions:{$ownerKeyB}:{$voucher->id}";
+
+    OwnerContext::withOwner($ownerA, fn () => $service->reserve($voucher->code, 'shared-session'));
+    OwnerContext::withOwner($ownerB, fn () => $service->reserve($voucher->code, 'shared-session'));
+
+    expect(Cache::get($keyA))->toBeArray()
+        ->and(Cache::get($keyB))->toBeArray()
+        ->and(Cache::get($sessionsKeyA))->toHaveKey('shared-session')
+        ->and(Cache::get($sessionsKeyB))->toHaveKey('shared-session')
+        ->and(Cache::get($sessionsKeyA)['shared-session'])->toBeGreaterThan(now()->getTimestamp());
+
+    OwnerContext::withOwner($ownerA, fn () => $service->release($voucher->code));
+
+    expect(Cache::get($keyA))->toBeNull()
+        ->and(Cache::get($sessionsKeyA))->toBeNull()
+        ->and(Cache::get($keyB))->toBeArray()
+        ->and(Cache::get($sessionsKeyB))->toHaveKey('shared-session');
+
+    OwnerContext::withOwner($ownerB, fn () => $service->release($voucher->code, 'shared-session'));
+
+    expect(Cache::get($keyB))->toBeNull()
+        ->and(Cache::get($sessionsKeyB))->toBeNull();
 });

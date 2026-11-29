@@ -7,6 +7,7 @@ namespace AIArmada\FilamentVouchers\Widgets;
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
 use AIArmada\Cart\Runtime\CartInstanceManager;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRecordOwnerContext;
+use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\FilamentVouchers\Support\CartSnapshotAccess;
@@ -18,9 +19,11 @@ use AIArmada\Vouchers\Exceptions\VoucherException;
 use AIArmada\Vouchers\Features\CartIntegration\Api\CartVoucherApplicator;
 use AIArmada\Vouchers\Features\CartIntegration\EntryPoints\CartWithVouchers;
 use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherCatalog;
-use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherWalletReader;
+use AIArmada\Vouchers\Features\Lifecycle\Api\WalletVoucherState;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
+use AIArmada\Vouchers\Features\Lifecycle\Queries\VoucherSnapshot;
 use AIArmada\Vouchers\Services\VoucherDiscountCalculator;
+use Carbon\CarbonImmutable;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\Widget;
@@ -82,7 +85,13 @@ final class VoucherSuggestionsWidget extends Widget
             // Resolve the cart and its applied codes once instead of once
             // per candidate voucher.
             $appliedCodes = $this->appliedVoucherCodes();
-            $snapshots = app(VoucherWalletReader::class)->readMany($vouchers->modelKeys());
+            $snapshots = $vouchers->mapWithKeys(static fn (Voucher $voucher): array => [
+                $voucher->id => new WalletVoucherState(
+                    VoucherSnapshot::fromModel($voucher),
+                    $voucher->isExpired(),
+                    $voucher->canBeRedeemed(),
+                ),
+            ]);
 
             // Filter and calculate potential savings
             $suggestions = $vouchers
@@ -139,6 +148,8 @@ final class VoucherSuggestionsWidget extends Widget
      */
     public function applySuggestion(string $voucherId): void
     {
+        abort_unless(FilamentPermission::hasAbility('voucher.update'), 403);
+
         if (! $this->record instanceof Cart) {
             return;
         }
@@ -295,8 +306,12 @@ final class VoucherSuggestionsWidget extends Widget
             return "Save {$savingsPercentage}% on your order!";
         }
 
-        if ($voucher->expires_at && $voucher->expires_at->diffInDays() <= 3) {
-            return 'Expires in ' . $voucher->expires_at->diffInDays() . ' days!';
+        if ($voucher->expires_at?->isFuture()) {
+            $daysRemaining = (int) ceil(CarbonImmutable::now()->diffInDays($voucher->expires_at, false));
+
+            if ($daysRemaining <= 3) {
+                return 'Expires in ' . $daysRemaining . ' ' . ($daysRemaining === 1 ? 'day' : 'days') . '!';
+            }
         }
 
         if ($voucher->usage_limit) {

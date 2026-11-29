@@ -6,6 +6,7 @@ namespace AIArmada\FilamentVouchers\Extensions;
 
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
 use AIArmada\Cart\Runtime\CartInstanceManager;
+use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentVouchers\Support\CartSnapshotAccess;
 use AIArmada\Vouchers\Conditions\VoucherCondition;
 use AIArmada\Vouchers\Exceptions\VoucherException;
@@ -34,6 +35,7 @@ final class CartVoucherActions
             ->modalDescription('Enter a voucher code to apply a discount to this cart.')
             ->modalSubmitActionLabel('Apply')
             ->modalWidth('md')
+            ->authorize(static fn (): bool => FilamentPermission::hasAbility('voucher.update'))
             ->form([
                 TextInput::make('voucher_code')
                     ->label('Voucher Code')
@@ -138,6 +140,7 @@ final class CartVoucherActions
             ->requiresConfirmation()
             ->modalHeading('Remove Voucher')
             ->modalDescription("Are you sure you want to remove the voucher '{$voucherCode}'?")
+            ->authorize(static fn (): bool => FilamentPermission::hasAbility('voucher.update'))
             ->action(function (Cart $record) use ($voucherCode): void {
                 if (! CartSnapshotAccess::allows($record)) {
                     Notification::make()

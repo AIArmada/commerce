@@ -5,16 +5,23 @@ declare(strict_types=1);
 namespace AIArmada\Checkout\Integrations;
 
 use AIArmada\Cart\Cart;
+use AIArmada\Cart\Conditions\ConditionTarget;
+use AIArmada\Cart\Conditions\Enums\ConditionPhase;
 use AIArmada\Checkout\Contracts\DiscountProvider;
 use AIArmada\Checkout\Data\DiscountCommitment;
 use AIArmada\Checkout\Data\DiscountProposal;
+use AIArmada\Checkout\Data\ResolvedDiscountCode;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Support\CheckoutCartResolver;
+use AIArmada\Vouchers\Conditions\VoucherCondition;
 use AIArmada\Vouchers\Data\VoucherData;
 use AIArmada\Vouchers\Data\VoucherValidationResult;
 use AIArmada\Vouchers\Events\VoucherApplied;
 use AIArmada\Vouchers\Runtime\VoucherServiceInterface;
 use AIArmada\Vouchers\Services\VoucherDiscountCalculator;
+use AIArmada\Vouchers\Stacking\Contracts\StackingPolicyInterface;
+use AIArmada\Vouchers\Stacking\StackingContext;
+use AIArmada\Vouchers\Support\VoucherDiscountBase;
 use Illuminate\Support\Facades\Event;
 use InvalidArgumentException;
 use Throwable;
@@ -41,25 +48,44 @@ final class VouchersAdapter implements DiscountProvider
         $voucherService = app(VoucherServiceInterface::class);
         $validationContext = $this->cartResolver()->resolveVoucherValidationContext($session);
         $liveCart = $validationContext instanceof Cart ? $validationContext : null;
-        $codes = $this->mergeUnifiedVoucherCodes($session, $codes);
+        $resolvedDiscountCode = $this->discountCodeResolver()->resolve($session);
+        $codes = $this->mergeUnifiedVoucherCodes($codes, $resolvedDiscountCode, $session);
+        $stackingPolicy = app(StackingPolicyInterface::class);
+        $acceptedConditions = collect();
 
         $applied = [];
         $seenVoucherIds = [];
         $totalDiscount = 0;
+        $subtotal = max(0, (int) $session->subtotal);
+        $shipping = max(0, (int) $session->shipping_total);
+        $tax = max(0, (int) $session->tax_total);
+        $amounts = [
+            'subtotal' => $subtotal,
+            'shipping' => $shipping,
+            'tax' => $tax,
+            'grand_total' => $subtotal + $shipping + $tax,
+        ];
+        $stackingContext = $liveCart instanceof Cart
+            ? StackingContext::fromCart($liveCart)
+            : StackingContext::fromSubtotal($subtotal);
         $allowMultiple = config('checkout.integrations.vouchers.allow_multiple', false);
 
         foreach ($codes as $code) {
-            // Validate voucher
-            $validation = $this->normalizeValidationResult(
-                $voucherService->validate($code, $validationContext),
-            );
+            $voucher = $resolvedDiscountCode->isVoucher() && $resolvedDiscountCode->code === $code
+                ? $resolvedDiscountCode->voucher
+                : null;
 
-            if (! $validation['valid']) {
-                continue;
+            if (! is_array($voucher)) {
+                $validation = $this->normalizeValidationResult(
+                    $voucherService->validate($code, $validationContext),
+                );
+
+                if (! $validation['valid']) {
+                    continue;
+                }
+
+                $voucher = $validation['voucher'];
             }
-
-            // Calculate discount
-            $voucher = $validation['voucher'];
 
             if (! is_array($voucher) || isset($seenVoucherIds[$voucher['id']])) {
                 continue;
@@ -67,38 +93,59 @@ final class VouchersAdapter implements DiscountProvider
 
             $seenVoucherIds[$voucher['id']] = true;
             $code = (string) $voucher['code'];
-            $discount = $this->calculateVoucherDiscount($voucher, (int) $session->subtotal, $liveCart);
+            $voucherData = VoucherData::fromArray($voucher);
+            $voucherCondition = new VoucherCondition($voucherData, 100);
 
-            if ($discount > 0) {
-                // Reserve the voucher
-                if ($reserve) {
-                    $voucherService->reserve($code, $session->id, (string) $voucher['id']);
-                }
+            if ($stackingPolicy->canAdd($voucherCondition, $acceptedConditions, $stackingContext)->isDenied()) {
+                continue;
+            }
 
-                // Dispatch only for an actual cart application. Discount evaluation must stay
-                // side-effect free because it can run repeatedly during checkout retries.
-                if ($reserve && $liveCart !== null && class_exists(VoucherApplied::class)) {
-                    Event::dispatch(new VoucherApplied($liveCart, VoucherData::fromArray($voucher)));
-                }
+            $target = $voucherCondition->getTargetDefinition();
+            $base = VoucherDiscountBase::forAmounts(
+                $target,
+                $amounts['subtotal'],
+                $amounts['shipping'],
+                $amounts['tax'],
+                $amounts['grand_total'],
+            );
+            $discount = $this->calculateVoucherDiscount($voucher, $base, $liveCart);
+            $freeShipping = $voucherData->isFreeShipping();
 
-                $applied[] = [
-                    'voucher_id' => $voucher['id'],
-                    'code' => $code,
-                    'type' => $voucher['type'],
-                    'discount' => $discount,
-                    'promotion_id' => $voucher['promotion_id'] ?? null,
-                ];
+            if ($discount <= 0 && ! $freeShipping) {
+                continue;
+            }
 
-                $totalDiscount += $discount;
+            // Reserve the voucher
+            if ($reserve) {
+                $voucherService->reserve($code, $session->id, (string) $voucher['id']);
+            }
 
-                // Stop if multiple vouchers not allowed
-                if (! $allowMultiple) {
-                    break;
-                }
+            // Dispatch only for an actual cart application. Discount evaluation must stay
+            // side-effect free because it can run repeatedly during checkout retries.
+            if ($reserve && $liveCart !== null && class_exists(VoucherApplied::class)) {
+                Event::dispatch(new VoucherApplied($liveCart, $voucherData));
+            }
+
+            $applied[] = [
+                'voucher_id' => $voucher['id'],
+                'code' => $code,
+                'type' => $voucher['type'],
+                'discount' => $discount,
+                'free_shipping' => $freeShipping,
+                'promotion_id' => $voucher['promotion_id'] ?? null,
+            ];
+
+            $totalDiscount += $discount;
+            $this->reduceAmounts($amounts, $target, $discount);
+            $acceptedConditions = $acceptedConditions->push($voucherCondition);
+
+            // Stop if multiple vouchers not allowed
+            if (! $allowMultiple) {
+                break;
             }
         }
 
-        return ['applied' => $applied, 'discount' => $totalDiscount];
+        return ['applied' => $applied, 'discount' => min($totalDiscount, $subtotal)];
     }
 
     /**
@@ -196,12 +243,26 @@ final class VouchersAdapter implements DiscountProvider
      * @param  array<string>  $codes
      * @return array<string>
      */
-    private function mergeUnifiedVoucherCodes(CheckoutSession $session, array $codes): array
+    private function mergeUnifiedVoucherCodes(array $codes, ResolvedDiscountCode $resolvedDiscountCode, CheckoutSession $session): array
     {
-        $resolvedDiscountCode = $this->discountCodeResolver()->resolve($session);
-
-        if ($resolvedDiscountCode->isVoucher()) {
+        if ($resolvedDiscountCode->isVoucher() && is_string($resolvedDiscountCode->code)) {
             array_unshift($codes, $resolvedDiscountCode->code);
+        }
+
+        $conditions = $session->cart_snapshot['conditions'] ?? [];
+
+        if (is_array($conditions)) {
+            foreach ($conditions as $condition) {
+                if (! is_array($condition) || ($condition['type'] ?? null) !== 'voucher') {
+                    continue;
+                }
+
+                $code = data_get($condition, 'attributes.voucher_code');
+
+                if (is_string($code) && mb_trim($code) !== '') {
+                    $codes[] = mb_trim($code);
+                }
+            }
         }
 
         $normalized = array_filter(array_map(
@@ -210,6 +271,31 @@ final class VouchersAdapter implements DiscountProvider
         ));
 
         return array_values(array_unique($normalized));
+    }
+
+    /**
+     * @param  array{subtotal: int, shipping: int, tax: int, grand_total: int}  $amounts
+     */
+    private function reduceAmounts(array &$amounts, ConditionTarget $target, int $discount): void
+    {
+        if ($discount <= 0) {
+            return;
+        }
+
+        $amounts['grand_total'] = max(0, $amounts['grand_total'] - $discount);
+
+        match ($target->phase) {
+            ConditionPhase::PRE_ITEM,
+            ConditionPhase::ITEM_DISCOUNT,
+            ConditionPhase::ITEM_POST,
+            ConditionPhase::CART_SUBTOTAL,
+            ConditionPhase::TAXABLE => $amounts['subtotal'] = max(0, $amounts['subtotal'] - $discount),
+            ConditionPhase::SHIPPING => $amounts['shipping'] = max(0, $amounts['shipping'] - $discount),
+            ConditionPhase::TAX => $amounts['tax'] = max(0, $amounts['tax'] - $discount),
+            ConditionPhase::PAYMENT,
+            ConditionPhase::GRAND_TOTAL,
+            ConditionPhase::CUSTOM => null,
+        };
     }
 
     private function cartResolver(): CheckoutCartResolver
@@ -241,7 +327,10 @@ final class VouchersAdapter implements DiscountProvider
                 label: $applied['code'] ?? null,
                 code: $applied['code'] ?? null,
                 priority: 50,
-                meta: ['voucher_id' => $applied['voucher_id'] ?? null],
+                meta: [
+                    'voucher_id' => $applied['voucher_id'] ?? null,
+                    'free_shipping' => (bool) ($applied['free_shipping'] ?? false),
+                ],
             );
         }
 

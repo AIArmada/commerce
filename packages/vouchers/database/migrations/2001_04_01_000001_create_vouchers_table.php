@@ -22,6 +22,7 @@ return new class extends Migration
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->string('code');
+            $table->string('global_code_key')->nullable()->storedAs('CASE WHEN owner_type IS NULL AND owner_id IS NULL THEN code ELSE NULL END');
             $table->string('name');
             $table->text('description')->nullable();
 
@@ -47,7 +48,7 @@ return new class extends Migration
             // Validity period
             $table->timestampTz('starts_at')->nullable();
             $table->timestampTz('expires_at')->nullable();
-            $table->string('status')->default(Active::class); // active, paused, expired, depleted
+            $table->string('status')->default(Active::getMorphClass()); // active, paused, expired, depleted
 
             // Metadata
             $table->{$jsonType}('target_definition')->nullable();
@@ -71,14 +72,15 @@ return new class extends Migration
             $table->timestampsTz();
 
             // Indexes
-            $table->index('status');
             $table->index(['starts_at', 'expires_at']);
             // Codes are unique per owner so tenants can reuse names like WELCOME10.
             $table->unique(['owner_type', 'owner_id', 'code'], 'vouchers_owner_code_unique');
             // Note: nullableUuidMorphs('owner') already creates index on ['owner_type', 'owner_id']
+            $table->index('code');
             $table->index('type'); // For filtering by voucher type
             $table->index('expires_at'); // For expiration checks
             $table->index(['status', 'starts_at', 'expires_at'], 'vouchers_active_lookup_idx');
+            $table->unique('global_code_key', 'vouchers_global_code_unique');
             $table->index('currency');
             $table->index('stacking_priority');
             $table->index('promotion_id');
@@ -88,11 +90,6 @@ return new class extends Migration
             $table->index('depleted_at');
             $table->index('last_activated_at');
         });
-
-        // Enforce uniqueness for global codes as well as owned codes.
-        if (in_array(ConnectionDriver::name(Schema::getConnection()), ['pgsql', 'sqlite'], true)) {
-            DB::statement("CREATE UNIQUE INDEX vouchers_global_code_unique ON \"{$tableName}\" (code) WHERE owner_type IS NULL AND owner_id IS NULL");
-        }
 
         // Optional: create GIN indexes when using jsonb on PostgreSQL
         $jsonColumnType = commerce_json_column_type('vouchers', 'jsonb');

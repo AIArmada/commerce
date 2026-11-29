@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
+use AIArmada\Authz\Features\Authorization\Models\Permission;
 use AIArmada\Cart\Cart as LiveCart;
 use AIArmada\Cart\Data\CartSnapshotData;
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
 use AIArmada\Cart\Runtime\CartInstanceManager;
 use AIArmada\Cart\Testing\InMemoryStorage;
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\FilamentVouchers\Widgets\VoucherSuggestionsWidget;
 use AIArmada\Vouchers\Conditions\VoucherCondition;
@@ -14,6 +16,8 @@ use AIArmada\Vouchers\Data\VoucherType;
 use AIArmada\Vouchers\Features\CartIntegration\Api\CartVoucherApplicator;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use AIArmada\Vouchers\Features\Lifecycle\Queries\VoucherSnapshot;
+use Illuminate\Support\Facades\DB;
+use Spatie\Permission\PermissionRegistrar;
 
 uses(TestCase::class);
 
@@ -44,6 +48,17 @@ function suggestionVoucher(array $overrides = []): Voucher
 }
 
 it('applies suggestions by record key, resolving the code server-side', function (): void {
+    $user = User::query()->create([
+        'name' => 'Suggestion Operator',
+        'email' => 'suggestion-operator@example.com',
+        'password' => 'secret',
+    ]);
+    $user->givePermissionTo(Permission::findOrCreate('voucher.update', 'web'));
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+    $user->unsetRelation('permissions');
+    $user->can('voucher.update');
+    test()->actingAs($user);
+
     $cart = suggestionCart();
     $voucher = suggestionVoucher();
 
@@ -90,4 +105,30 @@ it('resolves the cart once no matter how many candidates exist', function (): vo
     $widget->record = $cart;
 
     expect($widget->getEligibleVouchers())->not->toBeEmpty();
+});
+
+it('builds suggestion snapshots from the loaded voucher set without a second query', function (): void {
+    $cart = suggestionCart();
+    suggestionVoucher();
+    suggestionVoucher();
+
+    $live = new LiveCart(new InMemoryStorage, $cart->identifier);
+    $manager = Mockery::mock(CartInstanceManager::class);
+    $manager->shouldReceive('resolveForSnapshot')->once()->andReturn($live);
+    app()->instance(CartInstanceManager::class, $manager);
+
+    $widget = app(VoucherSuggestionsWidget::class);
+    $widget->record = $cart;
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        expect($widget->getEligibleVouchers())->not->toBeEmpty();
+    } finally {
+        $queries = DB::getQueryLog();
+        DB::disableQueryLog();
+    }
+
+    expect($queries)->toHaveCount(1);
 });

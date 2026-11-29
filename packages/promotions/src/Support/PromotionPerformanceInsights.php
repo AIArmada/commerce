@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace AIArmada\Promotions\Support;
 
+use AIArmada\CommerceSupport\Persistence\OwnerCache;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Promotions\Models\Promotion;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
+use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
 use AIArmada\Vouchers\Features\Lifecycle\States\Active;
 use AIArmada\Vouchers\Features\Lifecycle\States\VoucherStatus;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
@@ -43,16 +47,32 @@ final class PromotionPerformanceInsights
     public function overview(): array
     {
         $baseQuery = $this->promotions();
+        $now = CarbonImmutable::now();
+
+        /** @var object{total_promotions: int|string, active_promotions: int|string, code_promotions: int|string, automatic_promotions: int|string, total_redemptions: int|string, code_redemptions: int|string, automatic_redemptions: int|string, active_redemptions: int|string} $counts */
+        $counts = (clone $baseQuery)
+            ->selectRaw(
+                'COUNT(*) as total_promotions, ' .
+                'SUM(CASE WHEN is_active = ? AND (ends_at IS NULL OR ends_at >= ?) THEN 1 ELSE 0 END) as active_promotions, ' .
+                'SUM(CASE WHEN code IS NOT NULL THEN 1 ELSE 0 END) as code_promotions, ' .
+                'SUM(CASE WHEN code IS NULL THEN 1 ELSE 0 END) as automatic_promotions, ' .
+                'COALESCE(SUM(usage_count), 0) as total_redemptions, ' .
+                'COALESCE(SUM(CASE WHEN code IS NOT NULL THEN usage_count ELSE 0 END), 0) as code_redemptions, ' .
+                'COALESCE(SUM(CASE WHEN code IS NULL THEN usage_count ELSE 0 END), 0) as automatic_redemptions, ' .
+                'COALESCE(SUM(CASE WHEN is_active = ? AND (ends_at IS NULL OR ends_at >= ?) THEN usage_count ELSE 0 END), 0) as active_redemptions',
+                [true, $now, true, $now],
+            )
+            ->first();
 
         return array_merge([
-            'total_promotions' => (clone $baseQuery)->count(),
-            'active_promotions' => (clone $baseQuery)->currentlyActive()->count(),
-            'code_promotions' => (clone $baseQuery)->whereNotNull('code')->count(),
-            'automatic_promotions' => (clone $baseQuery)->whereNull('code')->count(),
-            'total_redemptions' => $this->sumUsageCount(clone $baseQuery),
-            'code_redemptions' => $this->sumUsageCount((clone $baseQuery)->whereNotNull('code')),
-            'automatic_redemptions' => $this->sumUsageCount((clone $baseQuery)->whereNull('code')),
-            'active_redemptions' => $this->sumUsageCount((clone $baseQuery)->currentlyActive()),
+            'total_promotions' => (int) $counts->total_promotions,
+            'active_promotions' => (int) $counts->active_promotions,
+            'code_promotions' => (int) $counts->code_promotions,
+            'automatic_promotions' => (int) $counts->automatic_promotions,
+            'total_redemptions' => (int) $counts->total_redemptions,
+            'code_redemptions' => (int) $counts->code_redemptions,
+            'automatic_redemptions' => (int) $counts->automatic_redemptions,
+            'active_redemptions' => (int) $counts->active_redemptions,
         ], $this->issuedVoucherOverview(clone $baseQuery), $this->orderOverview());
     }
 
@@ -99,14 +119,6 @@ final class PromotionPerformanceInsights
 
     /**
      * @param  Builder<Promotion>  $query
-     */
-    private function sumUsageCount(Builder $query): int
-    {
-        return (int) $query->sum('usage_count');
-    }
-
-    /**
-     * @param  Builder<Promotion>  $query
      * @return array{issued_vouchers: int, redeemed_promotion_vouchers: int, active_promotion_vouchers: int}
      */
     private function issuedVoucherOverview(Builder $query): array
@@ -121,24 +133,31 @@ final class PromotionPerformanceInsights
             return $this->emptyIssuedVoucherOverview();
         }
 
-        $promotionIds = (clone $query)->pluck('id')->all();
-
-        if ($promotionIds === []) {
-            return $this->emptyIssuedVoucherOverview();
-        }
-
         /** @var Model $voucherModel */
         $voucherModel = new $voucherModelClass;
+        $voucherTable = $voucherModel->getTable();
+        $usageTable = (new VoucherUsage)->getTable();
+        $grammar = $voucherModel->getConnection()->getQueryGrammar();
+        $wrappedUsageTable = $grammar->wrapTable($usageTable);
+        $wrappedVoucherId = $grammar->wrap($voucherTable . '.id');
+        $wrappedUsageVoucherId = $grammar->wrap($usageTable . '.voucher_id');
+        $wrappedVoucherStatus = $grammar->wrap($voucherTable . '.status');
 
-        /** @var Builder<Model> $voucherQuery */
-        $voucherQuery = $voucherModel->newQuery()->whereIn('promotion_id', $promotionIds);
+        /** @var object{issued_vouchers: int|string, redeemed_promotion_vouchers: int|string, active_promotion_vouchers: int|string} $counts */
+        $counts = $voucherModel->newQuery()
+            ->whereIn('promotion_id', (clone $query)->select('id'))
+            ->selectRaw(
+                'COUNT(*) as issued_vouchers, ' .
+                "COALESCE(SUM(CASE WHEN EXISTS (SELECT 1 FROM {$wrappedUsageTable} WHERE {$wrappedUsageVoucherId} = {$wrappedVoucherId}) THEN 1 ELSE 0 END), 0) as redeemed_promotion_vouchers, " .
+                "COALESCE(SUM(CASE WHEN {$wrappedVoucherStatus} = ? THEN 1 ELSE 0 END), 0) as active_promotion_vouchers",
+                [VoucherStatus::normalize(Active::class)],
+            )
+            ->first();
 
         return [
-            'issued_vouchers' => (int) (clone $voucherQuery)->count(),
-            'redeemed_promotion_vouchers' => (int) (clone $voucherQuery)->whereHas('usages')->count(),
-            'active_promotion_vouchers' => (int) (clone $voucherQuery)
-                ->where('status', VoucherStatus::normalize(Active::class))
-                ->count(),
+            'issued_vouchers' => (int) $counts->issued_vouchers,
+            'redeemed_promotion_vouchers' => (int) $counts->redeemed_promotion_vouchers,
+            'active_promotion_vouchers' => (int) $counts->active_promotion_vouchers,
         ];
     }
 
@@ -168,15 +187,50 @@ final class PromotionPerformanceInsights
      */
     private function loadOrderPerformance(): array
     {
+        $owner = $this->resolveOrderOwner();
+
+        if (config('orders.owner.enabled', false)) {
+            OwnerContext::assertResolvedOrExplicitGlobal(
+                $owner,
+                'Promotion order insights require an owner context or explicit global context.',
+            );
+        }
+
+        return OwnerCache::remember(
+            $owner,
+            'promotions.order-performance',
+            60,
+            fn (): array => $this->buildOrderPerformance(),
+        );
+    }
+
+    private function resolveOrderOwner(): ?Model
+    {
+        if (! config('orders.owner.enabled', false)) {
+            return null;
+        }
+
+        return OwnerContext::resolveConfigured(Order::ownerScopeConfig());
+    }
+
+    /**
+     * @return array{
+     *     overview: array{total_orders: int, influenced_orders: int, code_influenced_orders: int, automatic_influenced_orders: int, influenced_revenue_minor: int, attributed_discount_minor: int, reporting_currency: string|null, currency_count: int, influenced_order_rate: float},
+     *     top: Collection<int, array{label: string, order_count: int, influenced_revenue_minor: int, attributed_discount_minor: int}>
+     * }
+     */
+    private function buildOrderPerformance(): array
+    {
         if (! $this->ordersAvailable()) {
             return ['overview' => $this->emptyOrderOverview(), 'top' => collect()];
         }
 
+        $totalOrders = (int) Order::query()->forOwner()->count();
         $orders = Order::query()->forOwner()
             ->select(['id', 'grand_total', 'currency', 'metadata'])
+            ->whereJsonLength('metadata->discount_data->allocations', '>', 0)
+            ->toBase()
             ->lazyById(500);
-
-        $totalOrders = 0;
 
         $influencedOrders = 0;
         $codeInfluencedOrders = 0;
@@ -187,8 +241,14 @@ final class PromotionPerformanceInsights
         $promotionPerformance = [];
 
         foreach ($orders as $order) {
-            $totalOrders++;
-            $appliedPromotions = $this->promotionAllocations($order->metadata);
+            $metadata = $order->metadata;
+
+            if (is_string($metadata)) {
+                $decoded = json_decode($metadata, true);
+                $metadata = is_array($decoded) ? $decoded : null;
+            }
+
+            $appliedPromotions = $this->promotionAllocations($metadata);
 
             if ($appliedPromotions === []) {
                 continue;

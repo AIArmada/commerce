@@ -8,6 +8,7 @@ use AIArmada\FilamentVouchers\Support\VoucherStatsAggregator;
 use AIArmada\Vouchers\Data\VoucherType;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
+use Illuminate\Support\Facades\DB;
 
 uses(TestCase::class);
 
@@ -73,6 +74,20 @@ it('aggregates voucher overview metrics', function (): void {
     expect($stats['expired'])->toBe(1);
     expect($stats['manual_redemptions'])->toBe(1);
     expect($stats['total_discount_minor'])->toBe(3000);
+});
+
+it('loads the overview with two aggregate queries', function (): void {
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        OwnerContext::withOwner(null, static fn () => app(VoucherStatsAggregator::class)->overview());
+    } finally {
+        $queries = DB::getQueryLog();
+        DB::disableQueryLog();
+    }
+
+    expect($queries)->toHaveCount(2);
 });
 
 it('delegates per-voucher statistics to the domain model', function (): void {

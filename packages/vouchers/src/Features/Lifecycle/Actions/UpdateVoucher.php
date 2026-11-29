@@ -69,7 +69,6 @@ final class UpdateVoucher implements VoucherUpdater
 
                 if ($normalized !== $locked->status->getValue()) {
                     $locked->status->transitionTo($target::class);
-                    $locked->save();
                 }
             }
 

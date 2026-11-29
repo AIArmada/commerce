@@ -8,9 +8,9 @@ use AIArmada\Cart\Cart as LiveCart;
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
 use AIArmada\Cart\Runtime\CartInstanceManager;
 use AIArmada\CommerceSupport\Support\ConnectionDriver;
-use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\FilamentCart\Resources\CartResource;
 use AIArmada\FilamentVouchers\Support\CartSnapshotAccess;
+use AIArmada\FilamentVouchers\Support\VoucherCartConditionQuery;
 use AIArmada\Vouchers\Conditions\VoucherCondition;
 use AIArmada\Vouchers\Data\VoucherData;
 use AIArmada\Vouchers\Exceptions\VoucherException;
@@ -258,25 +258,11 @@ final class FilamentCartBridge
         }
 
         try {
-            $escapedCode = LikeSearch::escape($voucherCode);
-
             /** @var Builder<Model> $query */
             $query = $model::query();
             $query = CartSnapshotAccess::scope($query);
-            $driver = ConnectionDriver::name($query->getConnection());
-            $escapeClause = LikeSearch::escapeClause($query);
 
-            return $query
-                ->whereNotNull('conditions')
-                ->where(function ($q) use ($voucherCode, $escapedCode, $driver, $escapeClause): void {
-                    $q->whereJsonContains('conditions', ['voucher' => $voucherCode]);
-
-                    match ($driver) {
-                        'pgsql' => $q->orWhereRaw("conditions::text ILIKE ? {$escapeClause}", ['%"code":"' . $escapedCode . '"%']),
-                        default => $q->orWhereRaw("conditions LIKE ? {$escapeClause}", ['%"code":"' . $escapedCode . '"%']),
-                    };
-                })
-                ->count();
+            return VoucherCartConditionQuery::apply($query, $voucherCode)->count();
         } catch (Throwable $exception) {
             Log::debug('FilamentCartBridge: Failed to count carts with voucher', [
                 'voucher_code' => $voucherCode,

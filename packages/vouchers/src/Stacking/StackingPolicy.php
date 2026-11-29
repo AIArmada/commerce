@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Vouchers\Stacking;
 
-use AIArmada\Cart\Cart;
 use AIArmada\Vouchers\Conditions\VoucherCondition;
 use AIArmada\Vouchers\Stacking\Contracts\StackingPolicyInterface;
 use AIArmada\Vouchers\Stacking\Enums\StackingMode;
@@ -17,9 +16,9 @@ use Illuminate\Support\Collection;
  * This is the canonical entry point for stacking logic. Clients create a policy
  * via static factories or the constructor, then use:
  *
- *     $policy->canAdd($newVoucher, $existingVouchers, $cart)  // StackingDecision
- *     $policy->resolveConflict($vouchers, $cart)              // Collection
- *     $policy->getApplicationOrder($vouchers, $cart)          // Collection
+ *     $policy->canAdd($newVoucher, $existingVouchers, $context)  // StackingDecision
+ *     $policy->resolveConflict($vouchers, $context)              // Collection
+ *     $policy->getApplicationOrder($vouchers, $context)          // Collection
  *
  * StackingPolicy evaluates configured rules in priority order.
  */
@@ -59,7 +58,7 @@ class StackingPolicy implements StackingPolicyInterface
     public function canAdd(
         VoucherCondition $newVoucher,
         Collection $existingVouchers,
-        Cart $cart
+        StackingContext $context
     ): StackingDecision {
         if ($this->mode === StackingMode::None && $existingVouchers->isNotEmpty()) {
             return StackingDecision::deny(
@@ -100,7 +99,7 @@ class StackingPolicy implements StackingPolicyInterface
         usort($rules, static fn (array $left, array $right): int => $left['rule']->getPriority() <=> $right['rule']->getPriority());
 
         foreach ($rules as $entry) {
-            $decision = $entry['rule']->evaluate($newVoucher, $existingVouchers, $cart, $entry['config']);
+            $decision = $entry['rule']->evaluate($newVoucher, $existingVouchers, $context, $entry['config']);
 
             if ($decision->isDenied()) {
                 return $decision;
@@ -112,7 +111,7 @@ class StackingPolicy implements StackingPolicyInterface
 
     public function resolveConflict(
         Collection $vouchers,
-        Cart $cart
+        StackingContext $context
     ): Collection {
         $accepted = $vouchers->take(0);
 
@@ -120,14 +119,14 @@ class StackingPolicy implements StackingPolicyInterface
         // Auto-optimization prefers higher estimated savings; it is not an
         // exhaustive combinatorial search.
         if ($this->autoOptimize) {
-            $subtotal = $cart->getRawSubtotalWithoutConditions();
+            $subtotal = $context->rawSubtotal;
             $vouchers = $vouchers->sortByDesc(
                 static fn (VoucherCondition $voucher): int => abs($voucher->getCalculatedValue($subtotal))
             );
         }
 
         foreach ($vouchers as $voucher) {
-            if ($this->canAdd($voucher, $accepted, $cart)->isAllowed()) {
+            if ($this->canAdd($voucher, $accepted, $context)->isAllowed()) {
                 $accepted->push($voucher);
             }
         }
@@ -137,7 +136,7 @@ class StackingPolicy implements StackingPolicyInterface
 
     public function getApplicationOrder(
         Collection $vouchers,
-        Cart $cart
+        StackingContext $context
     ): Collection {
         if ($vouchers->count() <= 1) {
             return $vouchers;

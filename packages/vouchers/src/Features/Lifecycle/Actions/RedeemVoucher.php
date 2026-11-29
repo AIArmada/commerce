@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Vouchers\Features\Lifecycle\Actions;
 
 use AIArmada\CommerceSupport\Data\RecordReference;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Vouchers\Data\VoucherType;
 use AIArmada\Vouchers\Exceptions\ManualRedemptionNotAllowedException;
@@ -13,16 +14,21 @@ use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherUsageRecorder;
 use AIArmada\Vouchers\Features\Lifecycle\Concerns\QueriesVouchers;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher as VoucherModel;
 use AIArmada\Vouchers\Features\Lifecycle\Queries\VoucherSnapshot;
+use AIArmada\Vouchers\Features\Lifecycle\Support\OrdersTableAvailability;
 use AIArmada\Vouchers\Services\VoucherDiscountCalculator;
 use Akaunting\Money\Currency;
 use Akaunting\Money\Money;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Validation\ValidationException;
 
 final class RedeemVoucher implements VoucherRedemption
 {
     use QueriesVouchers;
 
-    public function __construct(private readonly VoucherUsageRecorder $recorder) {}
+    public function __construct(
+        private readonly VoucherUsageRecorder $recorder,
+        private readonly OrdersTableAvailability $ordersTable,
+    ) {}
 
     /**
      * @param  array<string, mixed>|null  $metadata
@@ -80,7 +86,7 @@ final class RedeemVoucher implements VoucherRedemption
             ? $voucher->type
             : VoucherType::tryFrom((string) $voucher->type);
 
-        $order = $this->resolveOrder($orderId);
+        $order = $this->resolveOrder($orderId, $voucher);
         $redeemedBy = $order !== null && $order->customer_type !== null && $order->customer_id !== null
             ? new RecordReference((string) $order->customer_type, (string) $order->customer_id)
             : null;
@@ -153,14 +159,42 @@ final class RedeemVoucher implements VoucherRedemption
         return app(VoucherDiscountCalculator::class)->calculate(VoucherSnapshot::fromModel($voucher), (int) $subtotal);
     }
 
-    private function resolveOrder(string $orderId): ?Order
+    private function resolveOrder(string $orderId, VoucherModel $voucher): ?Order
     {
-        if (! class_exists(Order::class) || ! (new Order)->getConnection()->getSchemaBuilder()->hasTable((new Order)->getTable())) {
+        if (! class_exists(Order::class) || ! $this->ordersTable->check()) {
             return null;
         }
 
-        return Order::query()
-            ->select(['id', 'order_number', 'subtotal', 'discount_total', 'grand_total', 'customer_type', 'customer_id'])
+        $order = Order::query()
+            ->withoutOwnerScope()
+            ->select(['id', 'order_number', 'subtotal', 'discount_total', 'grand_total', 'customer_type', 'customer_id', 'owner_type', 'owner_id'])
             ->find($orderId);
+
+        if (! $order instanceof Order) {
+            return null;
+        }
+
+        if (! config('vouchers.owner.enabled', false)) {
+            if (config('orders.owner.enabled', false) && ! Order::query()->whereKey($order->getKey())->exists()) {
+                throw new AuthorizationException('The order is not visible in the current owner scope.');
+            }
+
+            return $order;
+        }
+
+        $currentOwner = OwnerContext::resolve();
+        $expectedOwnerType = $voucher->owner_type ?? $currentOwner?->getMorphClass();
+        $expectedOwnerId = $voucher->owner_type !== null ? $voucher->owner_id : $currentOwner?->getKey();
+
+        $orderMatchesOwner = $expectedOwnerType === null
+            ? $order->owner_type === null && $order->owner_id === null
+            : (string) $order->owner_type === (string) $expectedOwnerType
+                && (string) $order->owner_id === (string) $expectedOwnerId;
+
+        if (! $orderMatchesOwner) {
+            throw new AuthorizationException('The order does not belong to the voucher owner.');
+        }
+
+        return $order;
     }
 }

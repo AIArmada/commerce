@@ -16,6 +16,7 @@ use AIArmada\Vouchers\Features\CartIntegration\Queries\ReadCartVoucherConditions
 use AIArmada\Vouchers\Stacking\Contracts\StackingPolicyInterface;
 use AIArmada\Vouchers\Stacking\Enums\StackingMode;
 use AIArmada\Vouchers\Stacking\Enums\StackingRuleType;
+use AIArmada\Vouchers\Stacking\StackingContext;
 
 /**
  * InteractsWithVouchers adds voucher management capabilities to the Cart.
@@ -161,7 +162,7 @@ trait InteractsWithVouchers
         $mode = $policy->getMode();
 
         $vouchers = $this->getAppliedVouchers();
-        $orderedVouchers = $policy->getApplicationOrder(collect($vouchers), $cart)->all();
+        $orderedVouchers = $policy->getApplicationOrder(collect($vouchers), StackingContext::fromCart($cart))->all();
 
         foreach ($orderedVouchers as $voucher) {
             $discountAmount = abs($voucher->getCalculatedValue($baseValue));

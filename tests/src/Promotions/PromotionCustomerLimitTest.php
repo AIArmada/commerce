@@ -10,7 +10,7 @@ use AIArmada\Promotions\Models\Promotion;
 use AIArmada\Promotions\Services\PromotionService;
 use Illuminate\Support\Facades\DB;
 
-function orderWithPromotionAllocation(User $customer, Promotion $promotion, ?User $owner = null, mixed $amount = 1000): Order
+function orderWithPromotionAllocation(User $customer, Promotion $promotion, ?User $owner = null, mixed $amount = 1000, ?string $status = null): Order
 {
     $attributes = [
         'customer_id' => $customer->getKey(),
@@ -24,6 +24,10 @@ function orderWithPromotionAllocation(User $customer, Promotion $promotion, ?Use
             ],
         ],
     ];
+
+    if ($status !== null) {
+        $attributes['status'] = $status;
+    }
 
     if ($owner !== null) {
         return OwnerContext::withOwner($owner, fn (): Order => Order::factory()->create($attributes));
@@ -170,6 +174,32 @@ it('only counts canonical checkout allocations towards a customer limit', functi
             ]],
         ],
     ]);
+
+    $service = app(PromotionService::class);
+    $context = new TargetingContext(null, $customer);
+
+    expect($service->getApplicablePromotions($context)->pluck('id')->all())
+        ->toContain($promotion->getKey());
+
+    orderWithPromotionAllocation($customer, $promotion);
+
+    expect($service->getApplicablePromotions($context)->pluck('id')->all())
+        ->not->toContain($promotion->getKey());
+});
+
+it('does not consume a customer limit for canceled, failed, refunded, fraud, or returned orders', function (): void {
+    $customer = User::factory()->create();
+    $promotion = Promotion::factory()->automatic()->active()->create([
+        'discount_value' => 10,
+        'per_customer_limit' => 1,
+        'min_purchase_amount' => null,
+        'min_quantity' => null,
+        'usage_limit' => null,
+    ]);
+
+    foreach (['canceled', 'payment_failed', 'refunded', 'fraud', 'returned'] as $status) {
+        orderWithPromotionAllocation($customer, $promotion, status: $status);
+    }
 
     $service = app(PromotionService::class);
     $context = new TargetingContext(null, $customer);

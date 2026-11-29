@@ -52,7 +52,7 @@ final class BulkGenerateVouchersAction extends Action
                 ->maxLength(10)
                 ->alphaDash()
                 ->default('BULK')
-                ->helperText('Codes will be generated as PREFIX-XXXXXX'),
+                ->helperText('Codes will be generated as PREFIX-XXXXXXXX'),
 
             TextInput::make('name')
                 ->label('Voucher Name')

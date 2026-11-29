@@ -26,7 +26,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Carbon;
 use OwenIt\Auditing\Contracts\Auditable;
 use Spatie\Activitylog\Support\LogOptions;
@@ -216,28 +215,29 @@ class Voucher extends Model implements Auditable
     {
         $now = CarbonImmutable::now();
         $voucherTable = $this->getTable();
-
-        // Aggregate usage counts once and join them in, instead of running a
-        // correlated count subquery for every candidate row.
-        $usageCounts = VoucherUsage::query()
-            ->select('voucher_id')
-            ->selectRaw('COUNT(*) as usage_count')
-            ->groupBy('voucher_id');
+        $usageTable = (new VoucherUsage)->getTable();
+        $grammar = $query->getQuery()->getGrammar();
+        $wrappedUsageTable = $grammar->wrapTable($usageTable);
+        $wrappedUsageVoucherId = $grammar->wrap($usageTable . '.voucher_id');
+        $wrappedVoucherId = $grammar->wrap($voucherTable . '.id');
+        $wrappedUsageLimit = $grammar->wrap($voucherTable . '.usage_limit');
 
         return $query
             ->where($voucherTable . '.status', VoucherStatus::normalize(Active::class))
-            ->where(function (Builder $builder) use ($now): void {
-                $builder->whereNull('starts_at')->orWhere('starts_at', '<=', $now);
+            ->where(function (Builder $builder) use ($now, $voucherTable): void {
+                $builder->whereNull($voucherTable . '.starts_at')->orWhere($voucherTable . '.starts_at', '<=', $now);
             })
-            ->where(function (Builder $builder) use ($now): void {
-                $builder->whereNull('expires_at')->orWhere('expires_at', '>=', $now);
+            ->where(function (Builder $builder) use ($now, $voucherTable): void {
+                $builder->whereNull($voucherTable . '.expires_at')->orWhere($voucherTable . '.expires_at', '>=', $now);
             })
-            ->leftJoinSub($usageCounts, 'voucher_usage_counts', static function (JoinClause $join) use ($voucherTable): void {
-                $join->on('voucher_usage_counts.voucher_id', '=', $voucherTable . '.id');
-            })
-            ->where(function (Builder $builder) use ($voucherTable): void {
-                $builder->whereNull($voucherTable . '.usage_limit')
-                    ->orWhereRaw("COALESCE(voucher_usage_counts.usage_count, 0) < {$voucherTable}.usage_limit");
+            ->where(function (Builder $builder) use ($voucherTable, $wrappedUsageTable, $wrappedUsageVoucherId, $wrappedVoucherId, $wrappedUsageLimit): void {
+                $builder
+                    ->whereNull($voucherTable . '.usage_limit')
+                    ->orWhere(function (Builder $builder) use ($voucherTable, $wrappedUsageTable, $wrappedUsageVoucherId, $wrappedVoucherId, $wrappedUsageLimit): void {
+                        $builder
+                            ->whereNotNull($voucherTable . '.usage_limit')
+                            ->whereRaw("(SELECT COUNT(*) FROM {$wrappedUsageTable} WHERE {$wrappedUsageVoucherId} = {$wrappedVoucherId}) < {$wrappedUsageLimit}");
+                    });
             });
     }
 

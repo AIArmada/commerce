@@ -9,7 +9,9 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\Promotions\Enums\PromotionType;
 use AIArmada\Promotions\Models\Promotion;
+use AIArmada\Vouchers\Support\VoucherCodeGenerator;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -41,9 +43,11 @@ final class IssueVouchersFromPromotion
         return $promotion->getConnection()->transaction(function () use ($count, $codePrefix, $overrides, $promotion, $voucherService): Collection {
             $promotion = Promotion::query()->withoutGlobalScope(OwnerScope::class)->whereKey($promotion->getKey())->lockForUpdate()->firstOrFail();
             $owner = OwnerContext::resolve();
+            $ownerScopingEnabled = (bool) config('promotions.features.owner.enabled', false)
+                || (bool) config('vouchers.owner.enabled', false);
 
             if ($promotion->owner_type === null && $promotion->owner_id === null) {
-                if (! OwnerContext::isExplicitGlobal()) {
+                if ($ownerScopingEnabled && ! OwnerContext::isExplicitGlobal()) {
                     throw new NoCurrentOwnerException('Issuing vouchers from a global promotion requires explicit global context.');
                 }
             } elseif ($owner === null
@@ -53,19 +57,41 @@ final class IssueVouchersFromPromotion
             }
 
             $issued = collect();
+            $explicitCode = isset($overrides['code']);
+            $attempts = $explicitCode ? 1 : 5;
 
             for ($sequence = 1; $sequence <= $count; $sequence++) {
-                $payload = array_replace_recursive(
-                    $this->buildVoucherPayload($promotion, $sequence, $codePrefix),
-                    $overrides,
-                );
+                $voucher = null;
 
-                $payload['usage_limit'] = 1;
-                $payload['promotion_id'] = $promotion->id;
-                $payload['owner_type'] = $promotion->owner_type;
-                $payload['owner_id'] = $promotion->owner_id;
+                for ($attempt = 1; $attempt <= $attempts; $attempt++) {
+                    $payload = array_replace_recursive(
+                        $this->buildVoucherPayload($promotion, $sequence, $codePrefix),
+                        $overrides,
+                    );
 
-                $voucher = $voucherService->create($payload);
+                    $payload['usage_limit'] = 1;
+                    $payload['promotion_id'] = $promotion->id;
+                    $payload['owner_type'] = $promotion->owner_type;
+                    $payload['owner_id'] = $promotion->owner_id;
+
+                    if (! isset($payload['code'])) {
+                        $payload['code'] = $this->buildVoucherCode($promotion, $sequence, $codePrefix);
+                    }
+
+                    try {
+                        $voucher = $voucherService->create($payload);
+
+                        break;
+                    } catch (UniqueConstraintViolationException $exception) {
+                        if ($explicitCode || $attempt === $attempts) {
+                            throw $exception;
+                        }
+                    }
+                }
+
+                if ($voucher === null) {
+                    throw new LogicException('Unable to generate a unique promotion voucher code.');
+                }
 
                 if ($voucher->ownerType !== $promotion->owner_type
                     || ($voucher->ownerId === null) !== ($promotion->owner_id === null)
@@ -118,7 +144,6 @@ final class IssueVouchersFromPromotion
         $currency = (string) config('promotions.defaults.currency', config('vouchers.default_currency', 'MYR'));
 
         return [
-            'code' => $this->buildVoucherCode($promotion, $sequence, $codePrefix),
             'name' => $promotion->name . ($sequence > 1 ? " #{$sequence}" : ''),
             'description' => $promotion->description,
             'type' => $this->mapVoucherType($promotion->type),
@@ -140,7 +165,7 @@ final class IssueVouchersFromPromotion
     private function buildVoucherCode(Promotion $promotion, int $sequence, ?string $codePrefix): string
     {
         $basePrefix = $this->normalizeCodePrefix($codePrefix ?? $promotion->code ?? $promotion->name);
-        $randomSuffix = Str::upper(Str::random(8));
+        $randomSuffix = VoucherCodeGenerator::random(8);
         $sequencePrefix = $sequence > 1 ? "{$sequence}-" : '';
 
         if ($basePrefix === '') {

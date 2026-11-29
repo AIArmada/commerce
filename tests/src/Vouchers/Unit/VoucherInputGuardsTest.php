@@ -164,6 +164,32 @@ describe('voucher creation validation', function (): void {
 
         expect($voucher->currency)->toBe('USD');
     });
+
+    it('rejects a present but empty currency instead of persisting it', function (): void {
+        expect(fn (): VoucherData => CreateVoucher::run(['type' => 'fixed', 'value' => 100, 'currency' => '']))
+            ->toThrow(ValidationException::class);
+
+        expect(fn (): VoucherData => CreateVoucher::run(['type' => 'fixed', 'value' => 100, 'currency' => '   ']))
+            ->toThrow(ValidationException::class);
+    });
+
+    it('rejects unknown voucher statuses and accepts canonical status identifiers', function (): void {
+        expect(fn (): VoucherData => CreateVoucher::run(['type' => 'fixed', 'value' => 100, 'status' => 'not-a-state']))
+            ->toThrow(ValidationException::class);
+
+        $voucher = CreateVoucher::run(['type' => 'fixed', 'value' => 100, 'status' => 'paused']);
+
+        expect($voucher->status->value)->toBe('paused');
+    });
+
+    it('generates uniform secure codes from the unambiguous alphabet', function (): void {
+        config()->set('vouchers.code.prefix', '');
+        config()->set('vouchers.code.length', 8);
+
+        $voucher = CreateVoucher::run(['type' => 'fixed', 'value' => 100]);
+
+        expect($voucher->code)->toMatch('/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$/');
+    });
 });
 
 describe('wallet claim hardening', function (): void {

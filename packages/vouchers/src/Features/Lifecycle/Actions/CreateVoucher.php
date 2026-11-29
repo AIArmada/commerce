@@ -14,8 +14,8 @@ use AIArmada\Vouchers\Features\Lifecycle\Queries\VoucherSnapshot;
 use AIArmada\Vouchers\Features\Lifecycle\States\Active;
 use AIArmada\Vouchers\Features\Lifecycle\Support\VoucherAffiliateOwnershipGuard;
 use AIArmada\Vouchers\Features\Lifecycle\Support\VoucherInputValidator;
-use Illuminate\Database\QueryException;
-use Illuminate\Support\Str;
+use AIArmada\Vouchers\Support\VoucherCodeGenerator;
+use Illuminate\Database\UniqueConstraintViolationException;
 use LogicException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
@@ -98,12 +98,15 @@ final class CreateVoucher implements VoucherCreator
                     $voucher = VoucherModel::create($createData);
 
                     $snapshot = VoucherSnapshot::fromModel($voucher);
-                    event(new VoucherCreated($snapshot));
+
+                    $voucher->getConnection()->afterCommit(static function () use ($snapshot): void {
+                        event(new VoucherCreated($snapshot));
+                    });
 
                     return $snapshot;
                 });
-            } catch (QueryException $exception) {
-                if ($codeProvided || ! $this->isUniqueConstraintViolation($exception) || $attempt === $attempts) {
+            } catch (UniqueConstraintViolationException $exception) {
+                if ($codeProvided || $attempt === $attempts) {
                     throw $exception;
                 }
             }
@@ -118,11 +121,6 @@ final class CreateVoucher implements VoucherCreator
         $prefix = (string) config('vouchers.code.prefix', '');
         $length = (int) config('vouchers.code.length', 8);
 
-        return $this->normalizeCode($prefix . Str::random($length));
-    }
-
-    private function isUniqueConstraintViolation(QueryException $exception): bool
-    {
-        return in_array((string) ($exception->errorInfo[0] ?? $exception->getCode()), ['23000', '23505'], true);
+        return $this->normalizeCode($prefix . VoucherCodeGenerator::random(max(1, $length)));
     }
 }

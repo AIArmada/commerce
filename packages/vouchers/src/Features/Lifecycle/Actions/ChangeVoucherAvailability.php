@@ -27,7 +27,6 @@ final readonly class ChangeVoucherAvailability implements VoucherAvailability
             }
 
             $locked->status->transitionTo($target);
-            $locked->save();
         });
     }
 }

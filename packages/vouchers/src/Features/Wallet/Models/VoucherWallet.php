@@ -6,6 +6,8 @@ namespace AIArmada\Vouchers\Features\Wallet\Models;
 
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Vouchers\Data\VoucherData;
@@ -44,6 +46,10 @@ final class VoucherWallet extends Model implements Auditable
 
     protected static string $ownerScopeConfigKey = 'vouchers.owner';
 
+    private ?WalletVoucherState $resolvedVoucherState = null;
+
+    private ?string $resolvedVoucherStateKey = null;
+
     protected $fillable = [
         'voucher_id',
         'holder_type',
@@ -71,7 +77,33 @@ final class VoucherWallet extends Model implements Auditable
 
     private function voucherState(): ?WalletVoucherState
     {
-        return app(VoucherWalletReader::class)->readMany([$this->voucher_id])[$this->voucher_id] ?? null;
+        $key = $this->voucherStateKey();
+
+        if ($this->resolvedVoucherStateKey !== $key) {
+            $this->resolvedVoucherState = app(VoucherWalletReader::class)->readMany([$this->voucher_id])[$this->voucher_id] ?? null;
+            $this->resolvedVoucherStateKey = $key;
+        }
+
+        return $this->resolvedVoucherState;
+    }
+
+    private function voucherStateKey(): string
+    {
+        $voucherId = (string) $this->voucher_id;
+
+        if (! config('vouchers.owner.enabled', false)) {
+            return $voucherId . '|' . OwnerScopeKey::GLOBAL;
+        }
+
+        return $voucherId . '|' . OwnerScopeKey::forOwner(OwnerContext::resolve());
+    }
+
+    public function refresh(): static
+    {
+        $this->resolvedVoucherState = null;
+        $this->resolvedVoucherStateKey = null;
+
+        return parent::refresh();
     }
 
     /**

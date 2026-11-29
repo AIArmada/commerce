@@ -6,6 +6,8 @@ namespace AIArmada\FilamentVouchers\Resources\VoucherResource\Tables;
 
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentVouchers\Resources\VoucherWalletResource;
+use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherWalletReader;
+use AIArmada\Vouchers\Features\Lifecycle\Api\WalletVoucherState;
 use AIArmada\Vouchers\Features\Wallet\Api\WalletEntryDeletion;
 use AIArmada\Vouchers\Features\Wallet\Api\WalletTimestampTransition;
 use AIArmada\Vouchers\Features\Wallet\Models\VoucherWallet;
@@ -15,15 +17,37 @@ use Filament\Actions\DeleteBulkAction;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Collection;
+use WeakMap;
 
 final class WalletEntriesTable
 {
     public static function configure(Table $table): Table
     {
+        $walletStates = new WeakMap;
+
+        $stateFor = static function (VoucherWallet $record, HasTable $livewire) use ($walletStates): ?WalletVoucherState {
+            $records = $livewire->getTableRecords();
+
+            if (! isset($walletStates[$records])) {
+                $voucherIds = [];
+
+                foreach ($records as $wallet) {
+                    if ($wallet instanceof VoucherWallet) {
+                        $voucherIds[] = $wallet->voucher_id;
+                    }
+                }
+
+                $walletStates[$records] = app(VoucherWalletReader::class)->readMany(array_values(array_unique($voucherIds)));
+            }
+
+            return $walletStates[$records][(string) $record->voucher_id] ?? null;
+        };
+
         return $table
             ->defaultSort('created_at', 'desc')
             ->columns([
@@ -93,14 +117,14 @@ final class WalletEntriesTable
 
                 IconColumn::make('is_expired')
                     ->label('Expired?')
-                    ->state(fn (VoucherWallet $record): bool => $record->isExpired())
+                    ->state(fn (VoucherWallet $record, HasTable $livewire): bool => $stateFor($record, $livewire)?->expired ?? false)
                     ->boolean()
                     ->trueIcon(Heroicon::OutlinedXCircle)
                     ->falseIcon(Heroicon::OutlinedCheckCircle)
                     ->trueColor('danger')
                     ->falseColor('success')
                     ->tooltip(
-                        fn (VoucherWallet $record): string => $record->isExpired()
+                        fn (VoucherWallet $record, HasTable $livewire): string => ($stateFor($record, $livewire)?->expired ?? false)
                         ? 'This voucher has expired'
                         : 'This voucher is still valid'
                     )

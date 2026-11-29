@@ -8,6 +8,11 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Targeting\Contracts\TargetingEngineInterface;
 use AIArmada\CommerceSupport\Targeting\TargetingContext;
 use AIArmada\Orders\Models\Order;
+use AIArmada\Orders\States\Canceled;
+use AIArmada\Orders\States\Fraud;
+use AIArmada\Orders\States\PaymentFailed;
+use AIArmada\Orders\States\Refunded;
+use AIArmada\Orders\States\Returned;
 use AIArmada\Promotions\Models\Promotion;
 use AIArmada\Promotions\Runtime\PromotionServiceInterface;
 use Carbon\CarbonImmutable;
@@ -272,6 +277,13 @@ final class PromotionService implements PromotionServiceInterface
             $orders = Order::query()
                 ->forOwner(OwnerContext::resolve(), false)
                 ->where('customer_id', $customerId)
+                ->whereNotIn('status', [
+                    Canceled::getMorphClass(),
+                    Fraud::getMorphClass(),
+                    PaymentFailed::getMorphClass(),
+                    Refunded::getMorphClass(),
+                    Returned::getMorphClass(),
+                ])
                 ->select(['id', 'metadata']);
 
             if ($asOf !== null) {

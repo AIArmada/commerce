@@ -11,6 +11,7 @@ use AIArmada\Checkout\Listeners\RedeemVouchersOnCheckoutCompleted;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Vouchers\Data\VoucherData;
 use AIArmada\Vouchers\Data\VoucherStatus;
@@ -288,7 +289,7 @@ it('reserves and redeems the committed voucher identity when a tenant shadows a 
     $global = OwnerContext::withOwner(null, static fn (): Voucher => Voucher::query()->create($attributes));
     $owned = OwnerContext::withOwner($owner, static fn (): Voucher => Voucher::query()->create($attributes));
 
-    OwnerContext::withOwner($owner, function () use ($global, $owned): void {
+    OwnerContext::withOwner($owner, function () use ($global, $owned, $owner): void {
         $order = Order::factory()->create(['currency' => 'MYR']);
         $session = new CheckoutSession;
         $session->id = 'voucher-identity-session';
@@ -301,16 +302,115 @@ it('reserves and redeems the committed voucher identity when a tenant shadows a 
             new DiscountProposal('vouchers', 'voucher:CHECKOUT-IDENTITY', 100, code: 'CHECKOUT-IDENTITY', meta: ['voucher_id' => $global->id]),
         ]);
 
-        expect(Cache::get("voucher_reservation:{$global->id}:voucher-identity-session"))->toBeArray()
-            ->and(Cache::get("voucher_reservation:{$owned->id}:voucher-identity-session"))->toBeNull();
+        $ownerKey = OwnerScopeKey::forOwner($owner);
+
+        expect(Cache::get("voucher_reservation:{$ownerKey}:{$global->id}:voucher-identity-session"))->toBeArray()
+            ->and(Cache::get("voucher_reservation:{$ownerKey}:{$owned->id}:voucher-identity-session"))->toBeNull();
 
         $session->discount_data = ['commitments' => array_map(static fn ($commitment): array => $commitment->toArray(), $commitments)];
         app(RedeemVouchersOnCheckoutCompleted::class)->handle(new CheckoutCompleted($session));
 
         expect($global->usages()->count())->toBe(1)
             ->and($owned->usages()->count())->toBe(0)
-            ->and(Cache::get("voucher_reservation:{$global->id}:voucher-identity-session"))->toBeNull();
+            ->and(Cache::get("voucher_reservation:{$ownerKey}:{$global->id}:voucher-identity-session"))->toBeNull();
     });
+});
+
+it('applies a free shipping voucher even though its monetary discount is zero', function (): void {
+    Voucher::query()->create([
+        'code' => 'FREESHIP-CHECKOUT',
+        'name' => 'Free Shipping Checkout',
+        'type' => VoucherType::FreeShipping,
+        'value' => 0,
+        'currency' => 'USD',
+        'status' => 'active',
+    ]);
+
+    $session = new CheckoutSession;
+    $session->id = 'session-free-shipping';
+    $session->subtotal = 10000;
+    $session->currency = 'USD';
+
+    $result = (new VouchersAdapter)->applyVouchers($session, ['FREESHIP-CHECKOUT'], reserve: false);
+
+    expect($result['discount'])->toBe(0)
+        ->and($result['applied'])->toHaveCount(1)
+        ->and($result['applied'][0]['free_shipping'])->toBeTrue();
+});
+
+it('stacks vouchers against the remaining subtotal instead of the original subtotal', function (): void {
+    Cart::clear();
+    Cart::clearConditions();
+    Cart::clearMetadata();
+    Cart::clearVouchers();
+
+    Cart::add('stack-item', 'Stack Item', 10000, 1);
+
+    config()->set('checkout.integrations.vouchers.allow_multiple', true);
+    config()->set('vouchers.stacking.rules', [
+        ['type' => 'max_vouchers', 'value' => 2],
+    ]);
+
+    Voucher::query()->create([
+        'code' => 'STACK60A',
+        'name' => 'Stack 60 A',
+        'type' => VoucherType::Percentage,
+        'value' => 6000,
+        'currency' => 'USD',
+        'status' => 'active',
+    ]);
+
+    Voucher::query()->create([
+        'code' => 'STACK60B',
+        'name' => 'Stack 60 B',
+        'type' => VoucherType::Percentage,
+        'value' => 6000,
+        'currency' => 'USD',
+        'status' => 'active',
+    ]);
+
+    $session = new CheckoutSession;
+    $session->id = 'session-stacked-vouchers';
+    $session->cart_id = (string) Cart::getId();
+    $session->subtotal = 10000;
+    $session->currency = 'USD';
+
+    $result = (new VouchersAdapter)->applyVouchers($session, ['STACK60A', 'STACK60B'], reserve: false);
+
+    expect($result['discount'])->toBe(8400)
+        ->and($result['applied'])->toHaveCount(2)
+        ->and(array_column($result['applied'], 'discount'))->toBe([6000, 2400]);
+});
+
+it('reuses the resolved unified voucher snapshot instead of validating it twice', function (): void {
+    $voucherData = VoucherData::fromArray([
+        'id' => 'reused-voucher',
+        'code' => 'REUSE10',
+        'name' => 'Reused Voucher',
+        'type' => 'percentage',
+        'value' => 1000,
+        'currency' => 'USD',
+        'status' => 'active',
+    ]);
+
+    $service = mock(VoucherServiceInterface::class);
+    $service->shouldReceive('validate')
+        ->once()
+        ->andReturn(VoucherValidationResult::valid(['voucher' => $voucherData->toArray()]));
+
+    app()->instance(VoucherServiceInterface::class, $service);
+
+    $session = new CheckoutSession;
+    $session->id = 'session-reused-voucher';
+    $session->subtotal = 10000;
+    $session->currency = 'USD';
+    $session->billing_data = ['metadata' => ['promo_code' => 'REUSE10']];
+    $session->cart_snapshot = ['metadata' => []];
+
+    $result = (new VouchersAdapter)->applyVouchers($session, [], reserve: false);
+
+    expect($result['discount'])->toBe(1000)
+        ->and($result['applied'])->toHaveCount(1);
 });
 
 it('rejects a checkout voucher commitment without an exact identity', function (): void {
@@ -320,4 +420,91 @@ it('rejects a checkout voucher commitment without an exact identity', function (
     expect(fn () => (new VouchersAdapter)->commit($session, [
         new DiscountProposal('vouchers', 'voucher:CODE', 100, code: 'CODE'),
     ]))->toThrow(InvalidArgumentException::class);
+});
+
+it('evaluates fixed discounts at the shipping target base in live and frozen checkout', function (): void {
+    Cart::clear();
+    Cart::clearConditions();
+    Cart::clearMetadata();
+    Cart::clearVouchers();
+
+    Cart::add('target-base-item', 'Target Base Item', 10000, 1);
+    Cart::addShipping('Standard Shipping', 2000, null, 'standard');
+
+    Voucher::query()->create([
+        'code' => 'SHIPPING-FIXED',
+        'name' => 'Shipping Fixed',
+        'type' => VoucherType::Fixed,
+        'value' => 5000,
+        'currency' => 'USD',
+        'status' => 'active',
+        'target_definition' => [
+            'scope' => 'cart',
+            'phase' => 'shipping',
+            'application' => 'aggregate',
+        ],
+    ]);
+
+    $liveSession = new CheckoutSession;
+    $liveSession->id = 'target-base-live';
+    $liveSession->cart_id = (string) Cart::getId();
+    $liveSession->subtotal = 10000;
+    $liveSession->shipping_total = 2000;
+    $liveSession->currency = 'USD';
+
+    $frozenSession = new CheckoutSession;
+    $frozenSession->id = 'target-base-frozen';
+    $frozenSession->subtotal = 10000;
+    $frozenSession->shipping_total = 2000;
+    $frozenSession->currency = 'USD';
+
+    $live = (new VouchersAdapter)->applyVouchers($liveSession, ['SHIPPING-FIXED'], reserve: false);
+    $frozen = (new VouchersAdapter)->applyVouchers($frozenSession, ['SHIPPING-FIXED'], reserve: false);
+
+    expect($live['discount'])->toBe(2000)
+        ->and($frozen['discount'])->toBe(2000);
+});
+
+it('applies percentage limits at the grand total base with snapshot parity', function (): void {
+    Cart::clear();
+    Cart::clearConditions();
+    Cart::clearMetadata();
+    Cart::clearVouchers();
+
+    Cart::add('grand-base-item', 'Grand Base Item', 10000, 1);
+    Cart::addShipping('Standard Shipping', 2000, null, 'standard');
+
+    Voucher::query()->create([
+        'code' => 'GRAND-CAP',
+        'name' => 'Grand Cap',
+        'type' => VoucherType::Percentage,
+        'value' => 5000,
+        'max_discount' => 5500,
+        'currency' => 'USD',
+        'status' => 'active',
+        'target_definition' => [
+            'scope' => 'cart',
+            'phase' => 'grand_total',
+            'application' => 'aggregate',
+        ],
+    ]);
+
+    $liveSession = new CheckoutSession;
+    $liveSession->id = 'grand-cap-live';
+    $liveSession->cart_id = (string) Cart::getId();
+    $liveSession->subtotal = 10000;
+    $liveSession->shipping_total = 2000;
+    $liveSession->currency = 'USD';
+
+    $frozenSession = new CheckoutSession;
+    $frozenSession->id = 'grand-cap-frozen';
+    $frozenSession->subtotal = 10000;
+    $frozenSession->shipping_total = 2000;
+    $frozenSession->currency = 'USD';
+
+    $live = (new VouchersAdapter)->applyVouchers($liveSession, ['GRAND-CAP'], reserve: false);
+    $frozen = (new VouchersAdapter)->applyVouchers($frozenSession, ['GRAND-CAP'], reserve: false);
+
+    expect($live['discount'])->toBe(5500)
+        ->and($frozen['discount'])->toBe(5500);
 });

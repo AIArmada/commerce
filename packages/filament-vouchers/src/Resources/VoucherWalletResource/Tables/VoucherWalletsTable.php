@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentVouchers\Resources\VoucherWalletResource\Tables;
 
+use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\FilamentVouchers\Resources\VoucherResource;
+use AIArmada\Vouchers\Features\Wallet\Models\VoucherWallet;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\JoinClause;
 
 final class VoucherWalletsTable
 {
@@ -19,13 +22,17 @@ final class VoucherWalletsTable
         return $table
             ->modifyQueryUsing(static function (Builder $query): Builder {
                 $wallet = $query->getModel();
-                $voucherQuery = VoucherResource::getEloquentQuery();
-                $voucherId = $voucherQuery->getModel()->qualifyColumn('id');
+                $voucherQuery = VoucherResource::getEloquentQuery()->select(['id', 'code', 'name']);
 
                 return $query->select($wallet->qualifyColumn('*'))
+                    ->leftJoinSub(
+                        $voucherQuery,
+                        'voucher_lookup',
+                        static fn (JoinClause $join): JoinClause => $join->on('voucher_lookup.id', '=', $wallet->qualifyColumn('voucher_id')),
+                    )
                     ->addSelect([
-                        'voucher_code' => (clone $voucherQuery)->select('code')->whereColumn($voucherId, $wallet->qualifyColumn('voucher_id')),
-                        'voucher_name' => (clone $voucherQuery)->select('name')->whereColumn($voucherId, $wallet->qualifyColumn('voucher_id')),
+                        'voucher_code' => 'voucher_lookup.code',
+                        'voucher_name' => 'voucher_lookup.name',
                     ]);
             })
             ->columns([
@@ -50,9 +57,10 @@ final class VoucherWalletsTable
                     ->label('Holder ID')
                     ->toggleable(isToggledHiddenByDefault: true),
 
-                IconColumn::make('claimed_at')
+                IconColumn::make('is_claimed')
                     ->label('Claimed')
-                    ->boolean(),
+                    ->boolean()
+                    ->state(fn (VoucherWallet $record): bool => $record->claimed_at !== null),
 
                 TextColumn::make('claimed_at')
                     ->label('Claimed At')
@@ -60,9 +68,10 @@ final class VoucherWalletsTable
                     ->sortable()
                     ->toggleable(),
 
-                IconColumn::make('redeemed_at')
+                IconColumn::make('is_redeemed')
                     ->label('Redeemed')
-                    ->boolean(),
+                    ->boolean()
+                    ->state(fn (VoucherWallet $record): bool => $record->redeemed_at !== null),
 
                 TextColumn::make('redeemed_at')
                     ->label('Redeemed At')
@@ -95,6 +104,11 @@ final class VoucherWalletsTable
 
     private static function searchVoucher(Builder $query, string $column, string $search): Builder
     {
-        return $query->whereIn('voucher_id', VoucherResource::getEloquentQuery()->select('id')->where($column, 'like', '%' . $search . '%'));
+        $voucherQuery = VoucherResource::getEloquentQuery()->select('id');
+        $voucherModel = $voucherQuery->getModel();
+
+        LikeSearch::whereLike($voucherQuery, $voucherModel->qualifyColumn($column), LikeSearch::contains($search));
+
+        return $query->whereIn($query->getModel()->qualifyColumn('voucher_id'), $voucherQuery);
     }
 }

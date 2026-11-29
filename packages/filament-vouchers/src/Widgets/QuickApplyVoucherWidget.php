@@ -7,6 +7,7 @@ namespace AIArmada\FilamentVouchers\Widgets;
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
 use AIArmada\Cart\Runtime\CartInstanceManager;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRecordOwnerContext;
+use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentVouchers\Support\CartSnapshotAccess;
 use AIArmada\Vouchers\Exceptions\VoucherException;
 use AIArmada\Vouchers\Features\CartIntegration\Api\CartVoucherApplicator;
@@ -70,6 +71,8 @@ final class QuickApplyVoucherWidget extends Widget implements HasForms
 
     public function applyVoucher(): void
     {
+        abort_unless(FilamentPermission::hasAbility('voucher.update'), 403);
+
         $this->validate();
 
         if (! $this->record instanceof Cart) {

@@ -14,6 +14,8 @@ use AIArmada\Vouchers\Features\CartIntegration\Api\CartVoucherApplicator;
 use AIArmada\Vouchers\Features\CartIntegration\Api\VoucherValidation;
 use AIArmada\Vouchers\Features\CartIntegration\Queries\ReadCartVoucherConditions;
 use AIArmada\Vouchers\Stacking\Contracts\StackingPolicyInterface;
+use AIArmada\Vouchers\Stacking\StackingContext;
+use AIArmada\Vouchers\Support\VoucherDiscountBase;
 use AIArmada\Vouchers\Support\VoucherRulesFactory;
 use Lorisleiva\Actions\Concerns\AsAction;
 use Throwable;
@@ -66,7 +68,7 @@ final class ApplyVoucherToCart implements CartVoucherApplicator
         $decision = $policy->canAdd(
             $voucherCondition,
             $existingVouchers,
-            $cart,
+            StackingContext::fromCart($cart),
         );
 
         $conflicting = null;
@@ -82,7 +84,7 @@ final class ApplyVoucherToCart implements CartVoucherApplicator
                 static fn (VoucherCondition $existing): bool => $existing->getVoucherCode() === $conflicting->getVoucherCode()
             )->values();
 
-            if ($remaining->count() === $existingVouchers->count() || $policy->canAdd($voucherCondition, $remaining, $cart)->isDenied()) {
+            if ($remaining->count() === $existingVouchers->count() || $policy->canAdd($voucherCondition, $remaining, StackingContext::fromCart($cart))->isDenied()) {
                 throw new InvalidVoucherException($decision->getReason());
             }
         }
@@ -90,8 +92,16 @@ final class ApplyVoucherToCart implements CartVoucherApplicator
         VoucherRulesFactory::attachTo($cart);
 
         try {
+            $base = VoucherDiscountBase::forCart($cart, $voucherCondition->getTargetDefinition());
+            $condition = $voucherCondition->toCartCondition()->with([
+                'value' => $voucherCondition->valueForBase(
+                    $base,
+                    VoucherDiscountBase::shippingAmountFrom(VoucherDiscountBase::conditionsForEvaluation($cart)),
+                ),
+            ]);
+
             $cart->registerDynamicCondition(
-                $voucherCondition->toCartCondition(),
+                $condition,
                 null,
                 $voucherCondition->getRuleFactoryKey(),
                 $voucherCondition->getRuleFactoryContext()

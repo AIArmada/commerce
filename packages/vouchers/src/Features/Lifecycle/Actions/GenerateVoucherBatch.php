@@ -8,8 +8,8 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Vouchers\Data\VoucherType;
 use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherBatchIssuer;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
+use AIArmada\Vouchers\Support\VoucherCodeGenerator;
 use Illuminate\Database\UniqueConstraintViolationException;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 final readonly class GenerateVoucherBatch implements VoucherBatchIssuer
@@ -37,7 +37,7 @@ final readonly class GenerateVoucherBatch implements VoucherBatchIssuer
                 for ($attempt = 1; $attempt <= 5; $attempt++) {
                     try {
                         $this->createVoucher->handle([
-                            'code' => ($prefix === '' ? '' : $prefix . '-') . Str::upper(Str::random(6)),
+                            'code' => ($prefix === '' ? '' : $prefix . '-') . VoucherCodeGenerator::random(8),
                             'name' => $name . ' #' . $sequence,
                             'type' => $type,
                             'value' => $value,

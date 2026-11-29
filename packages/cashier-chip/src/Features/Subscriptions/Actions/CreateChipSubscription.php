@@ -147,7 +147,10 @@ final class CreateChipSubscription implements CreateSubscription
             }
 
             $reference = new RecordReference($subscription->getMorphClass(), (string) $subscription->getKey());
-            SubscriptionCreated::dispatch($reference);
+
+            $subscription->getConnection()->afterCommit(static function () use ($reference): void {
+                SubscriptionCreated::dispatch($reference);
+            });
 
             return $reference;
         });

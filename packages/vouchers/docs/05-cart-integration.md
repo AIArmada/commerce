@@ -59,6 +59,8 @@ try {
 
 The Action is the canonical entrypoint. It delegates to `ValidateVoucherCode::run()` for eligibility, runs the `StackingPolicy` to enforce stacking policy, and auto-replaces conflicting vouchers when `stacking.auto_replace` is enabled.
 
+Codes read from cart metadata are revalidated on every cart read by `VoucherConditionProvider`. The provider seeds stacking with vouchers already applied directly to the cart, evaluates the same `StackingPolicy` sequentially, honors an explicit `target_definition`, and caps fixed and percentage discounts at the amount actually available at that condition phase. A metadata code denied by stacking is never materialized as a cart condition.
+
 ## Removing Vouchers
 
 ### Via Cart Facade

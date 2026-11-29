@@ -46,9 +46,12 @@ final class ExpireVoucher implements VoucherExpiry
             }
 
             $voucher->status->transitionTo(Expired::class);
-            $voucher->save();
 
-            event(new VoucherExpired(VoucherSnapshot::fromModel($voucher)));
+            $snapshot = VoucherSnapshot::fromModel($voucher);
+
+            $voucher->getConnection()->afterCommit(static function () use ($snapshot): void {
+                event(new VoucherExpired($snapshot));
+            });
         });
     }
 }

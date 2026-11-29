@@ -71,7 +71,7 @@ function scopeVoucher(array $attributes = []): Voucher
 }
 
 describe('live voucher scope', function (): void {
-    it('aggregates usage with a single join instead of per-row subqueries', function (): void {
+    it('bounds usage checks to limited vouchers instead of aggregating voucher_usage', function (): void {
         $live = scopeVoucher(['usage_limit' => 5]);
         $atLimit = scopeVoucher(['usage_limit' => 1]);
 
@@ -91,9 +91,12 @@ describe('live voucher scope', function (): void {
         $queries = DB::getQueryLog();
         DB::disableQueryLog();
 
+        $sql = mb_strtolower($queries[0]['query']);
+
         expect($ids)->toContain($live->id)->not->toContain($atLimit->id)
             ->and($queries)->toHaveCount(1)
-            ->and(mb_strtolower($queries[0]['query']))->toContain('voucher_usage_counts');
+            ->and($sql)->toContain('select count(*)')
+            ->and($sql)->not->toContain('left join');
     });
 });
 

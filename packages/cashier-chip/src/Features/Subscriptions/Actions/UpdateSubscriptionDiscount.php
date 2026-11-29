@@ -51,12 +51,18 @@ final readonly class UpdateSubscriptionDiscount
 
     public function removeDiscount(Subscription $subscription): void
     {
-        $subscription->fill([
-            'coupon_id' => null,
-            'coupon_discount' => null,
-            'coupon_duration' => null,
-            'coupon_applied_at' => null,
-        ])->save();
+        $subscription->getConnection()->transaction(function () use ($subscription): void {
+            $locked = $subscription->newQuery()->forOwner(includeGlobal: false)->whereKey($subscription->getKey())->lockForUpdate()->firstOrFail();
+
+            $locked->fill([
+                'coupon_id' => null,
+                'coupon_discount' => null,
+                'coupon_duration' => null,
+                'coupon_applied_at' => null,
+            ])->saveOrFail();
+        });
+
+        $subscription->refresh();
     }
 
     private function validateCouponForApplication(string $couponId): Coupon

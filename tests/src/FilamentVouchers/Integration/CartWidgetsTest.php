@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Authz\Features\Authorization\Models\Permission;
 use AIArmada\Cart\Cart as LiveCart;
 use AIArmada\Cart\Data\CartSnapshotData;
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
@@ -13,6 +14,8 @@ use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
+use AIArmada\FilamentVouchers\Actions\ApplyVoucherToCartAction;
+use AIArmada\FilamentVouchers\Extensions\CartVoucherActions;
 use AIArmada\FilamentVouchers\Support\CartSnapshotAccess;
 use AIArmada\FilamentVouchers\Widgets\AppliedVouchersWidget;
 use AIArmada\FilamentVouchers\Widgets\QuickApplyVoucherWidget;
@@ -28,6 +31,8 @@ use AIArmada\Vouchers\Features\Lifecycle\Queries\VoucherSnapshot;
 use Filament\Schemas\Schema;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Spatie\Permission\PermissionRegistrar;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 uses(TestCase::class);
 
@@ -35,7 +40,27 @@ afterEach(function (): void {
     Mockery::close();
 });
 
+function actingWithVoucherUpdate(): User
+{
+    $user = User::query()->create([
+        'name' => 'Voucher Operator',
+        'email' => 'voucher-operator-' . uniqid() . '@example.com',
+        'password' => 'secret',
+    ]);
+
+    $user->givePermissionTo(Permission::findOrCreate('voucher.update', 'web'));
+
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+    $user->unsetRelation('permissions');
+    $user->can('voucher.update');
+
+    test()->actingAs($user);
+
+    return $user;
+}
+
 it('covers cart-related widgets and voucher suggestions', function (): void {
+    actingWithVoucherUpdate();
     config()->set('vouchers.owner.enabled', false);
 
     $cart = Cart::query()->create([
@@ -190,6 +215,7 @@ it('covers cart-related widgets and voucher suggestions', function (): void {
 });
 
 it('prevents voucher suggestions widget cross-tenant cart access when owner scoping enabled', function (): void {
+    actingWithVoucherUpdate();
     config()->set('vouchers.owner.enabled', true);
     config()->set('vouchers.owner.include_global', false);
 
@@ -243,6 +269,7 @@ it('prevents voucher suggestions widget cross-tenant cart access when owner scop
 });
 
 it('honors the exact owner scope when global voucher suggestions are suppressed', function (): void {
+    actingWithVoucherUpdate();
     config()->set('cart.owner.enabled', false);
     config()->set('vouchers.owner.enabled', true);
     config()->set('vouchers.owner.include_global', true);
@@ -291,4 +318,38 @@ it('honors the exact owner scope when global voucher suggestions are suppressed'
             $widget->applySuggestion((string) $global->getKey());
         });
     });
+});
+
+it('denies cart voucher mutations without the voucher update permission', function (): void {
+    config()->set('vouchers.owner.enabled', false);
+
+    $user = User::query()->create([
+        'name' => 'Read Only Operator',
+        'email' => 'read-only-operator@example.com',
+        'password' => 'secret',
+    ]);
+
+    test()->actingAs($user);
+
+    $cart = Cart::query()->create([
+        'instance' => 'default',
+        'identifier' => 'cart-read-only',
+        'currency' => 'USD',
+        'subtotal' => 10000,
+        'total' => 10000,
+    ]);
+
+    $quick = app(QuickApplyVoucherWidget::class);
+    $quick->record = $cart;
+    $quick->voucherCode = 'DENIED';
+
+    expect(fn () => $quick->applyVoucher())->toThrow(HttpException::class);
+
+    $suggestions = app(VoucherSuggestionsWidget::class);
+    $suggestions->record = $cart;
+
+    expect(fn () => $suggestions->applySuggestion('voucher-id'))->toThrow(HttpException::class)
+        ->and(ApplyVoucherToCartAction::make()->isAuthorized())->toBeFalse()
+        ->and(CartVoucherActions::applyVoucher()->isAuthorized())->toBeFalse()
+        ->and(CartVoucherActions::removeVoucher('DENIED')->isAuthorized())->toBeFalse();
 });

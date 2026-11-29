@@ -7,7 +7,9 @@ namespace AIArmada\Vouchers\Conditions;
 use AIArmada\Cart\Cart;
 use AIArmada\Cart\Conditions\CartCondition;
 use AIArmada\Cart\Conditions\ConditionTarget;
+use AIArmada\Cart\Conditions\Enums\ConditionApplication;
 use AIArmada\Cart\Conditions\Enums\ConditionPhase;
+use AIArmada\Cart\Conditions\Enums\ConditionScope;
 use AIArmada\Cart\Conditions\Target;
 use AIArmada\Cart\Models\CartItem;
 use AIArmada\Cart\Runtime\CartConditionConvertible;
@@ -63,7 +65,7 @@ class VoucherCondition implements Arrayable, CartConditionConvertible
 
         // Convert voucher to cart condition format
         $value = $this->formatVoucherValue($voucher);
-        $target = $targetDefinition ?? $this->determineTarget($voucher);
+        $target = $targetDefinition ?? self::targetFor($voucher);
 
         $this->name = "voucher_{$voucher->code}";
         $this->type = 'voucher';
@@ -509,7 +511,7 @@ class VoucherCondition implements Arrayable, CartConditionConvertible
         return match ($voucher->type) {
             VoucherType::Percentage => '-' . ($voucher->value / 100) . '%', // Convert basis points to percentage (1000 = 10.00%)
             VoucherType::Fixed => "-{$voucher->value}", // Value is already in cents
-            VoucherType::FreeShipping => '+0', // Free shipping is handled separately
+            VoucherType::FreeShipping => '+0',
             // Compound types - value is calculated dynamically
             VoucherType::BuyXGetY, VoucherType::Tiered, VoucherType::Bundle, VoucherType::Cashback => '+0',
         };
@@ -518,33 +520,95 @@ class VoucherCondition implements Arrayable, CartConditionConvertible
     /**
      * Determine the condition target definition based on voucher metadata and type.
      */
-    private function determineTarget(VoucherData $voucher): ConditionTarget
+    public static function targetFor(VoucherData $voucher): ConditionTarget
     {
         $explicitTarget = $voucher->targetDefinition;
-        if (is_array($explicitTarget) && $this->hasConditionTargetKeys($explicitTarget)) {
+
+        if (is_array($explicitTarget) && self::hasConditionTargetKeys($explicitTarget)) {
             return ConditionTarget::from($explicitTarget)
-                ->with($this->targetMeta($voucher));
+                ->with(self::targetMeta($voucher));
         }
 
         if ($voucher->type === VoucherType::FreeShipping) {
             return Target::cart()
-                ->phase(ConditionPhase::GRAND_TOTAL)
+                ->phase(ConditionPhase::SHIPPING)
                 ->applyAggregate()
-                ->withMeta($this->targetMeta($voucher))
+                ->withMeta(self::targetMeta($voucher))
                 ->build();
         }
 
         return Target::cart()
             ->phase(ConditionPhase::CART_SUBTOTAL)
             ->applyAggregate()
-            ->withMeta($this->targetMeta($voucher))
+            ->withMeta(self::targetMeta($voucher))
             ->build();
+    }
+
+    public function valueForBase(int $base, ?int $shippingAmount = null): string
+    {
+        if ($this->isFreeShipping()) {
+            return $shippingAmount === null || $shippingAmount <= 0
+                ? '+0'
+                : '-' . $shippingAmount;
+        }
+
+        if ($this->voucher->type === VoucherType::Percentage) {
+            if ($this->isCartAggregateTarget() && $base > 0) {
+                $discount = abs($this->getCalculatedValue($base));
+
+                if ($discount >= $base) {
+                    return '-' . $base;
+                }
+
+                if ($this->voucher->maxDiscount !== null) {
+                    return '-' . $discount;
+                }
+            }
+
+            if (! $this->isCartAggregateTarget() && $base > 0 && $this->voucher->maxDiscount !== null) {
+                $basisPoints = min(
+                    $this->voucher->value,
+                    intdiv($this->voucher->maxDiscount * 10000, $base),
+                );
+
+                return $this->formatPercentageValue($basisPoints);
+            }
+
+            return $this->formatPercentageValue($this->voucher->value);
+        }
+
+        if ($this->voucher->type === VoucherType::Fixed) {
+            if ($base > 0) {
+                return '-' . abs($this->getCalculatedValue($base));
+            }
+
+            return '-' . $this->voucher->value;
+        }
+
+        return '+0';
+    }
+
+    private function formatPercentageValue(int $basisPoints): string
+    {
+        $percentage = $basisPoints / 100;
+
+        if ($percentage === (int) $percentage) {
+            return '-' . (int) $percentage . '%';
+        }
+
+        return '-' . mb_rtrim(mb_rtrim(number_format($percentage, 2, '.', ''), '0'), '.') . '%';
+    }
+
+    private function isCartAggregateTarget(): bool
+    {
+        return $this->target->scope === ConditionScope::CART
+            && $this->target->application === ConditionApplication::AGGREGATE;
     }
 
     /**
      * @param  array<string, mixed>  $targetDefinition
      */
-    private function hasConditionTargetKeys(array $targetDefinition): bool
+    private static function hasConditionTargetKeys(array $targetDefinition): bool
     {
         return array_key_exists('scope', $targetDefinition)
             || array_key_exists('phase', $targetDefinition)
@@ -554,7 +618,7 @@ class VoucherCondition implements Arrayable, CartConditionConvertible
     /**
      * @return array<string, mixed>
      */
-    private function targetMeta(VoucherData $voucher): array
+    private static function targetMeta(VoucherData $voucher): array
     {
         return [
             'source' => 'voucher',

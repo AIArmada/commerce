@@ -20,6 +20,18 @@ final readonly class PromotionTargetingCart
         private array $metadata,
     ) {}
 
+    /**
+     * @param  array<string, mixed>  $context
+     */
+    public static function fromArray(array $context): self
+    {
+        return new self(
+            subtotal: max(0, (int) ($context['subtotal'] ?? 0)),
+            items: collect(),
+            metadata: is_array($context['metadata'] ?? null) ? $context['metadata'] : $context,
+        );
+    }
+
     public static function fromSession(CheckoutSession $session): self
     {
         $snapshot = $session->cart_snapshot ?? [];

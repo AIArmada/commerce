@@ -7,6 +7,7 @@ use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Tests\Fixtures\TestOwner;
+use AIArmada\Orders\Models\Order;
 use AIArmada\Vouchers\Data\VoucherType;
 use AIArmada\Vouchers\Exceptions\ManualRedemptionNotAllowedException;
 use AIArmada\Vouchers\Features\CartIntegration\Api\VoucherValidation as VoucherValidator;
@@ -22,7 +23,9 @@ use AIArmada\Vouchers\Services\VoucherService;
 use Akaunting\Money\Money;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 beforeEach(function (): void {
     Schema::dropIfExists('test_owners');
@@ -287,6 +290,53 @@ it('changes availability only for the exact owned voucher identity', function ()
     OwnerContext::withOwner($other, fn () => expect($foreign->refresh()->status)->toBeInstanceOf(Active::class));
 });
 
+it('refuses to attach another owner order to an owned voucher redemption', function (): void {
+    config([
+        'vouchers.owner.enabled' => true,
+        'orders.owner.enabled' => false,
+    ]);
+
+    $owner = TestOwner::create(['name' => 'Redeem Owner']);
+    $other = TestOwner::create(['name' => 'Foreign Order Owner']);
+
+    $voucher = OwnerContext::withOwner($owner, fn (): Voucher => Voucher::create([
+        'code' => 'REDEEM-OWNED',
+        'name' => 'Owned Redeem Voucher',
+        'type' => VoucherType::Fixed,
+        'value' => 100,
+        'currency' => 'USD',
+        'status' => 'active',
+    ]));
+
+    $foreignOrder = Order::factory()->create([
+        'currency' => 'USD',
+        'subtotal' => 1000,
+        'grand_total' => 900,
+    ]);
+
+    DB::table($foreignOrder->getTable())->where('id', $foreignOrder->getKey())->update([
+        'owner_type' => $other->getMorphClass(),
+        'owner_id' => (string) $other->getKey(),
+    ]);
+
+    $foreignOrder->refresh();
+
+    expect($voucher->owner_id)->toBe((string) $owner->getKey())
+        ->and($foreignOrder->owner_id)->toBe((string) $other->getKey());
+
+    OwnerContext::withOwner($owner, function () use ($voucher, $foreignOrder): void {
+        expect(fn () => app(VoucherService::class)->redeem(
+            $voucher->code,
+            (string) $foreignOrder->getKey(),
+            100,
+            'USD',
+            $voucher->id,
+        ))->toThrow(AuthorizationException::class);
+
+        expect(VoucherUsage::query()->where('voucher_id', $voucher->id)->count())->toBe(0);
+    });
+});
+
 it('rolls back an entire deletion batch when one identity belongs to another owner', function (): void {
     config(['vouchers.owner.enabled' => true]);
 
@@ -316,4 +366,151 @@ it('rolls back an entire deletion batch when one identity belongs to another own
     });
 
     OwnerContext::withOwner($other, fn () => expect(Voucher::query()->whereKey($foreign->id)->exists())->toBeTrue());
+});
+
+it('rejects a scope-hidden existing order before recording usage', function (): void {
+    config([
+        'vouchers.owner.enabled' => true,
+        'vouchers.owner.include_global' => true,
+        'orders.owner.enabled' => true,
+        'orders.owner.include_global' => false,
+    ]);
+
+    $owner = TestOwner::create(['name' => 'Scoped Redeem Owner']);
+    $other = TestOwner::create(['name' => 'Hidden Order Owner']);
+
+    $voucher = OwnerContext::withOwner($owner, fn (): Voucher => Voucher::create([
+        'code' => 'REDEEM-HIDDEN',
+        'name' => 'Hidden Order Voucher',
+        'type' => VoucherType::Fixed,
+        'value' => 100,
+        'currency' => 'USD',
+        'status' => 'active',
+    ]));
+
+    $hiddenOrder = OwnerContext::withOwner($other, fn (): Order => Order::factory()->create([
+        'currency' => 'USD',
+        'subtotal' => 1000,
+        'grand_total' => 900,
+    ]));
+
+    OwnerContext::withOwner($owner, function () use ($voucher, $hiddenOrder): void {
+        expect(fn () => app(VoucherService::class)->redeem(
+            $voucher->code,
+            (string) $hiddenOrder->getKey(),
+            100,
+            'USD',
+            $voucher->id,
+        ))->toThrow(AuthorizationException::class);
+
+        expect(VoucherUsage::query()->where('voucher_id', $voucher->id)->count())->toBe(0);
+    });
+});
+
+it('rejects a global order from an owned voucher context', function (): void {
+    config([
+        'vouchers.owner.enabled' => true,
+        'orders.owner.enabled' => false,
+    ]);
+
+    $owner = TestOwner::create(['name' => 'Global Order Owner']);
+
+    $voucher = OwnerContext::withOwner($owner, fn (): Voucher => Voucher::create([
+        'code' => 'REDEEM-GLOBAL-ORDER',
+        'name' => 'Global Order Voucher',
+        'type' => VoucherType::Fixed,
+        'value' => 100,
+        'currency' => 'USD',
+        'status' => 'active',
+    ]));
+
+    $globalOrder = Order::factory()->create([
+        'currency' => 'USD',
+        'subtotal' => 1000,
+        'grand_total' => 900,
+    ]);
+
+    expect($globalOrder->owner_type)->toBeNull()
+        ->and($globalOrder->owner_id)->toBeNull();
+
+    OwnerContext::withOwner($owner, function () use ($voucher, $globalOrder): void {
+        expect(fn () => app(VoucherService::class)->redeem(
+            $voucher->code,
+            (string) $globalOrder->getKey(),
+            100,
+            'USD',
+            $voucher->id,
+        ))->toThrow(AuthorizationException::class);
+
+        expect(VoucherUsage::query()->where('voucher_id', $voucher->id)->count())->toBe(0);
+    });
+});
+
+it('rejects a global order when an owner context uses a global voucher', function (): void {
+    config([
+        'vouchers.owner.enabled' => true,
+        'vouchers.owner.include_global' => true,
+        'orders.owner.enabled' => false,
+    ]);
+
+    $owner = TestOwner::create(['name' => 'Owned Context']);
+
+    $voucher = OwnerContext::withOwner(null, fn (): Voucher => Voucher::create([
+        'code' => 'REDEEM-GLOBAL-VOUCHER',
+        'name' => 'Global Voucher',
+        'type' => VoucherType::Fixed,
+        'value' => 100,
+        'currency' => 'USD',
+        'status' => 'active',
+    ]));
+
+    $globalOrder = Order::factory()->create([
+        'currency' => 'USD',
+        'subtotal' => 1000,
+        'grand_total' => 900,
+    ]);
+
+    OwnerContext::withOwner($owner, function () use ($voucher, $globalOrder): void {
+        expect(fn () => app(VoucherService::class)->redeem(
+            $voucher->code,
+            (string) $globalOrder->getKey(),
+            100,
+            'USD',
+            $voucher->id,
+        ))->toThrow(AuthorizationException::class);
+
+        expect(VoucherUsage::query()->where('voucher_id', $voucher->id)->count())->toBe(0);
+    });
+});
+
+it('records usage for an unknown external order id without inventing order data', function (): void {
+    config([
+        'vouchers.owner.enabled' => true,
+        'vouchers.owner.include_global' => true,
+    ]);
+
+    $voucher = OwnerContext::withOwner(null, fn (): Voucher => Voucher::create([
+        'code' => 'REDEEM-EXTERNAL',
+        'name' => 'External Order Voucher',
+        'type' => VoucherType::Fixed,
+        'value' => 100,
+        'currency' => 'USD',
+        'status' => 'active',
+    ]));
+
+    $externalOrderId = (string) Str::uuid();
+
+    OwnerContext::withOwner(null, fn () => app(VoucherService::class)->redeem(
+        $voucher->code,
+        $externalOrderId,
+        100,
+        'USD',
+        $voucher->id,
+    ));
+
+    $usage = VoucherUsage::query()->where('voucher_id', $voucher->id)->sole();
+
+    expect($usage->metadata['order_id'])->toBe($externalOrderId)
+        ->and($usage->metadata)->not->toHaveKey('order_number')
+        ->and($usage->metadata)->not->toHaveKey('subtotal');
 });

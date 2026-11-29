@@ -27,7 +27,9 @@ final readonly class DeactivatePromotion
                 'deactivated_at' => CarbonImmutable::now(),
             ]);
 
-            PromotionDeactivated::dispatch($locked);
+            $locked->getConnection()->afterCommit(static function () use ($locked): void {
+                PromotionDeactivated::dispatch($locked);
+            });
 
             return $locked;
         });

@@ -3,7 +3,10 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
+use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Promotions\Models\Promotion;
 use AIArmada\Promotions\Support\PromotionPerformanceInsights;
@@ -52,6 +55,7 @@ it('does not retain one owner order report when the same insights instance is re
 
             Order::factory()->create([
                 'grand_total' => $total,
+                'discount_total' => 100,
                 'currency' => 'MYR',
                 'metadata' => ['discount_data' => ['allocations' => [[
                     'provider_key' => 'promotions',
@@ -89,6 +93,7 @@ it('counts only valid positive promotion allocations in order analytics', functi
 
     Order::factory()->create([
         'grand_total' => 1000,
+        'discount_total' => 500,
         'currency' => 'MYR',
         'metadata' => ['discount_data' => ['allocations' => [
             $allocation,
@@ -101,6 +106,7 @@ it('counts only valid positive promotion allocations in order analytics', functi
 
     Order::factory()->create([
         'grand_total' => 2000,
+        'discount_total' => 0,
         'currency' => 'MYR',
         'metadata' => ['discount_data' => ['allocations' => [
             array_replace($allocation, ['provider_key' => 'vouchers']),
@@ -117,4 +123,62 @@ it('counts only valid positive promotion allocations in order analytics', functi
         ->and($overview['attributed_discount_minor'])->toBe(500)
         ->and($top['order_count'])->toBe(1)
         ->and($top['attributed_discount_minor'])->toBe(500);
+});
+
+it('counts positive promotion allocations even when discount_total does not imply attribution', function (): void {
+    $promotion = Promotion::factory()->active()->create(['name' => 'Zero Discount Total Campaign']);
+
+    Order::factory()->create([
+        'grand_total' => 900,
+        'discount_total' => 0,
+        'currency' => 'MYR',
+        'metadata' => ['discount_data' => ['allocations' => [[
+            'provider_key' => 'promotions',
+            'candidate_key' => 'promotion:' . $promotion->id,
+            'label' => 'Zero Discount Total Campaign',
+            'requested_amount' => 100,
+            'meta' => ['promotion_id' => $promotion->id],
+        ]]]],
+    ]);
+
+    $overview = app(PromotionPerformanceInsights::class)->overview();
+
+    expect($overview['influenced_orders'])->toBe(1)
+        ->and($overview['influenced_revenue_minor'])->toBe(900)
+        ->and($overview['attributed_discount_minor'])->toBe(100);
+});
+
+it('does not share the order insights cache between a missing owner and explicit global context', function (): void {
+    config()->set('orders.owner.enabled', true);
+    config()->set('orders.owner.include_global', false);
+
+    $owner = User::factory()->create();
+    $promotion = OwnerContext::withOwner($owner, fn (): Promotion => Promotion::factory()->active()->create(['name' => 'Scoped Campaign']));
+
+    OwnerContext::withOwner($owner, fn (): Order => Order::factory()->create([
+        'grand_total' => 1000,
+        'currency' => 'MYR',
+        'metadata' => ['discount_data' => ['allocations' => [[
+            'provider_key' => 'promotions',
+            'label' => 'Scoped Campaign',
+            'requested_amount' => 100,
+            'meta' => ['promotion_id' => $promotion->id],
+        ]]]],
+    ]));
+
+    $insights = app(PromotionPerformanceInsights::class);
+
+    $scoped = OwnerContext::withOwner($owner, fn (): array => $insights->overview());
+    $global = OwnerContext::withOwner(null, fn (): array => $insights->overview());
+
+    app()->instance(
+        OwnerResolverInterface::class,
+        new FixedOwnerResolver(null),
+    );
+
+    OwnerContext::flushState();
+
+    expect($scoped['influenced_orders'])->toBe(1)
+        ->and($global['influenced_orders'])->toBe(0)
+        ->and(fn () => $insights->topPromotionsByOrders())->toThrow(NoCurrentOwnerException::class);
 });
