@@ -93,7 +93,7 @@ use Spatie\ModelStates\HasStates;
  * @property-read EventOccurrence|null $rescheduledFromOccurrence
  * @property-read EventOccurrence|null $rescheduledToOccurrence
  */
-final class EventOccurrence extends Model implements HasMedia, InheritsOwnerScope
+class EventOccurrence extends Model implements HasMedia, InheritsOwnerScope
 {
     use HasContactMethods;
     use HasFactory;
@@ -177,7 +177,7 @@ final class EventOccurrence extends Model implements HasMedia, InheritsOwnerScop
      */
     public function event(): BelongsTo
     {
-        return $this->belongsTo(ModelResolver::eventClass());
+        return $this->belongsTo(ModelResolver::eventClass(), 'event_id');
     }
 
     /**
@@ -185,7 +185,10 @@ final class EventOccurrence extends Model implements HasMedia, InheritsOwnerScop
      */
     public function sessions(): HasMany
     {
-        return $this->hasMany(EventSession::class, 'event_occurrence_id');
+        /** @var class-string<EventSession> $model */
+        $model = ModelResolver::sessionClass();
+
+        return $this->hasMany($model, 'event_occurrence_id');
     }
 
     /**

@@ -41,6 +41,21 @@ final class SyncEventClassificationsAction
         $synced = DB::transaction(function () use ($eventId, $occurrenceId, $sessionId, $taxonomyValues, $taxonomyDefinitions, $explicitTermIds): int {
             $termIds = $this->resolveTermIds($taxonomyValues, $taxonomyDefinitions, $explicitTermIds);
 
+            if ($termIds->isNotEmpty()) {
+                $taxonomyIds = EventTerm::query()
+                    ->whereIn('id', $termIds->all())
+                    ->pluck('event_taxonomy_id')
+                    ->unique()
+                    ->values()
+                    ->all();
+
+                EventTaxonomy::query()
+                    ->whereKey($taxonomyIds)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get();
+            }
+
             $delete = EventClassification::query()->where('event_id', $eventId);
 
             if ($occurrenceId === null) {
@@ -64,6 +79,8 @@ final class SyncEventClassificationsAction
             /** @var Collection<string, EventTerm> $terms */
             $terms = EventTerm::query()
                 ->whereIn('id', $termIds->all())
+                ->orderBy('id')
+                ->lockForUpdate()
                 ->get()
                 ->keyBy(fn (EventTerm $term): string => (string) $term->getKey());
 
@@ -201,6 +218,8 @@ final class SyncEventClassificationsAction
         // Terms are intentional global vocabularies shared across owners,
         // so creation runs in explicit global context.
         return OwnerContext::withOwner(null, function () use ($taxonomy, $name): EventTerm {
+            EventTaxonomy::query()->whereKey($taxonomy->getKey())->lockForUpdate()->firstOrFail();
+
             $code = Str::slug($name);
 
             if ($code === '') {

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Venues\Models;
 
+use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\AddressLifecycle\Traits\HasAddresses;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Contacting\Features\ContactMethods\Concerns\HasContactMethods;
 use AIArmada\Contacting\Features\ContactMethods\Models\ContactMethod;
 use AIArmada\Contacting\Features\SocialProfiles\Concerns\HasSocialProfiles;
@@ -68,7 +70,9 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  */
 class Venue extends Model implements HasMedia
 {
-    use HasAddresses;
+    use HasAddresses {
+        primaryAddress as private primaryAddressRelation;
+    }
     use HasContactMethods;
     use HasFactory;
     use HasSocialProfiles;
@@ -123,6 +127,17 @@ class Venue extends Model implements HasMedia
         return $this->resolvePrimaryContactValue('website');
     }
 
+    public function primaryAddress(?string $type = null): ?Address
+    {
+        $address = $this->primaryAddressRelation($type);
+
+        if ($address instanceof Address || OwnerContext::isExplicitGlobal()) {
+            return $address;
+        }
+
+        return OwnerContext::withOwner(null, fn (): ?Address => $this->primaryAddressRelation($type));
+    }
+
     /**
      * @return BelongsTo<Model, $this>
      */
@@ -147,7 +162,7 @@ class Venue extends Model implements HasMedia
         /** @var class-string<TSpace> $spaceClass */
         $spaceClass = ModelResolver::venueSpaceClass();
 
-        return $this->hasMany($spaceClass);
+        return $this->hasMany($spaceClass, 'venue_id');
     }
 
     /**
@@ -160,7 +175,7 @@ class Venue extends Model implements HasMedia
      */
     public function facilities(): HasMany
     {
-        return $this->hasMany(VenueFacility::class);
+        return $this->hasMany(VenueFacility::class, 'venue_id');
     }
 
     /**
@@ -174,6 +189,10 @@ class Venue extends Model implements HasMedia
     private function resolvePrimaryContactValue(string $type): ?string
     {
         $contactMethod = $this->primaryContactMethod($type);
+
+        if (! $contactMethod instanceof ContactMethod && ! OwnerContext::isExplicitGlobal()) {
+            $contactMethod = OwnerContext::withOwner(null, fn (): ?ContactMethod => $this->primaryContactMethod($type));
+        }
 
         if (! $contactMethod instanceof ContactMethod) {
             return null;

@@ -59,6 +59,33 @@ $submissionClass = ModelResolver::resolve('submission');
 > does not resolve to an Eloquent model. Disabling an optional feature module
 > therefore disables every resolver call for its keys.
 
+### Binding rules, modules, and policies
+
+Each feature's `FeatureModule` registers its default model only while the config
+key is `null`. A host override must therefore be a supported subclass of the
+package base model, or the binding is rejected at resolution time. The
+following bases are non-final and support subclass bindings: `Event`,
+`EventOccurrence`, `EventSession`, `EventRegistration`,
+`EventRegistrationQuestion`, `EventAttendance`, `EventSubmission`,
+`EventManagementAssignment`, `Venue`, `VenueSpace`, `EventLocation`,
+`EventFacility`, `EventAttribute`, and `EventAudience`.
+
+`EventTemplate`, `EventTaxonomy`, `EventTerm`, `EventClassification`,
+`EventApprovalRequest`, `EventRegistrationParticipant`, `EventChangeLog`,
+`EventUpdate`, `EventEscalation`, `EventSearchDocument`, `EventWalkIn`, and
+`EventHeadcountLog` are final in this release. Use their supported extension
+seams (metadata, form extensions, or feature APIs) instead of replacing the
+class. Feature modules are discovered from `src/Features/<Feature>/feature.json`; cross-feature code calls
+the owning feature's `Api/` contract, never its `Models/`, `Actions/`, or
+`Queries/`.
+
+Laravel resolves policies by concrete model class, so registering a policy only
+for the package base class does not authorize a configured subclass. When you
+override `events.models.*`, register the same policy for the configured class
+(or map it with `Gate::policy(ConfiguredClass::class, Policy::class)`). This is a
+shared migration requirement for admin resources, import/export actions, and
+domain workflows.
+
 ### Database
 
 ```php

@@ -5,7 +5,9 @@ Modular Dune event platform for Laravel: 9 owned features (`Catalog`, `Venues`, 
 ### Key Conventions
 
 - Configure package options in `config/events.php` rather than calling `env()` directly.
-- Resolve configured models through `AIArmada\Events\Platform\ModelResolver` (`eventClass()`, `registrationClass()`, …) — never hard-code a concrete model class when the app may override `events.models.*`.
+- Resolve configured models through `AIArmada\Events\Platform\ModelResolver` (`eventClass()`, `registrationClass()`, …). Non-final bindings must extend their package base; `EventTemplate`, `EventTaxonomy`, `EventTerm`, `EventClassification`, approval/escalation, participant, change-log/update, search-document, walk-in/headcount models are final. Invalid bindings fail closed.
+- Register policies for each configured model subclass: Laravel resolves policies by concrete class, so a base-class policy does not authorize a host subclass.
+- Host form-extension fields on events/occurrences persist only when declared on the configured model's `$fillable`; `ManageEventAction` and occurrence actions reject owner/system IDs and lifecycle states/timestamps and validate `default_venue_id`. Final `EventTerm` extensions use dotted `metadata.*`, merged on edit.
 - Depend on public contracts under `AIArmada\Events\Contracts\` and feature `Api` classes (`Features\...\Api\`) plus immutable DTOs under `AIArmada\Events\Data\`. These expose only scalar IDs, arrays, and `final readonly` DTOs — no Eloquent models, no `spatie/laravel-data`.
 - Single-writer rule: every durable `table:*` resource is owned by exactly one feature listed in `src/Features/<Feature>/feature.json`. Mutate it only through that feature's `Actions`/`Persistence` classes; verify with `composer arch:check`.
 - No legacy surface: there is no `Events` facade and no legacy top-level namespaces under `AIArmada\Events` — update call sites instead of adding shims.

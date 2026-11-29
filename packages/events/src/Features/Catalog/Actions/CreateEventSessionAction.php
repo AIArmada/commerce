@@ -8,11 +8,12 @@ use AIArmada\Events\Events\EventSessionCreated;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
+use AIArmada\Events\Features\Catalog\Support\ScheduleLifecycle;
 use AIArmada\Events\Platform\EventContentNormalizer;
 use AIArmada\Events\Platform\EventWriteGuard;
+use AIArmada\Events\Platform\ModelResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 final class CreateEventSessionAction
@@ -32,7 +33,7 @@ final class CreateEventSessionAction
 
         $startsAt = blank($attributes['starts_at'] ?? null)
             ? CarbonImmutable::now()
-            : CarbonImmutable::parse($attributes['starts_at']);
+            : ScheduleLifecycle::parseTime($attributes['starts_at'], 'starts_at');
 
         $endsAt = $this->resolveEndsAt($attributes, $startsAt);
 
@@ -40,14 +41,24 @@ final class CreateEventSessionAction
             throw new InvalidArgumentException('Session end time must be after the start time.');
         }
 
-        $slugBase = blank($attributes['slug'] ?? null)
-            ? Str::slug($title)
-            : (string) $attributes['slug'];
+        ScheduleLifecycle::assertTimezone($attributes['timezone'] ?? null);
 
-        return DB::transaction(function () use ($occurrence, $attributes, $title, $startsAt, $endsAt, $slugBase): EventSession {
+        $status = blank($attributes['status'] ?? null)
+            ? EventSession::SCHEDULED
+            : ScheduleLifecycle::assertStatus($attributes['status']);
+
+        $lifecycleTimestamps = [];
+
+        if (($timestampColumn = ScheduleLifecycle::timestampColumn($status)) !== null) {
+            $lifecycleTimestamps[$timestampColumn] = CarbonImmutable::now();
+        }
+
+        $slugBase = ScheduleLifecycle::normalizeSlug($attributes['slug'] ?? null, $title);
+
+        return DB::transaction(function () use ($occurrence, $attributes, $title, $startsAt, $endsAt, $slugBase, $status, $lifecycleTimestamps): EventSession {
             /** @var EventOccurrence $occurrence */
             $occurrence = $occurrence->newQuery()
-                ->withoutOwnerScope()
+                ->withoutGlobalScope(EventWriteGuard::OWNER_SCOPE)
                 ->whereKey($occurrence->getKey())
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -62,12 +73,13 @@ final class CreateEventSessionAction
             $slug = $this->uniqueSlugInEvent((string) $event->getKey(), $slugBase);
 
             $sortOrder = blank($attributes['sort_order'] ?? null)
-                ? (int) EventSession::query()
+                ? (int) ModelResolver::sessionClass()::query()
                     ->where('event_occurrence_id', $occurrence->getKey())
                     ->max('sort_order') + 1
                 : (int) $attributes['sort_order'];
 
-            $session = EventSession::query()->create([
+            /** @var EventSession $session */
+            $session = ModelResolver::sessionClass()::query()->create([
                 'event_id' => $event->getKey(),
                 'event_occurrence_id' => $occurrence->getKey(),
                 'title' => $title,
@@ -83,9 +95,7 @@ final class CreateEventSessionAction
                 'timezone' => blank($attributes['timezone'] ?? null)
                     ? (blank($occurrence->timezone ?? null) ? 'UTC' : $occurrence->timezone)
                     : (string) $attributes['timezone'],
-                'status' => blank($attributes['status'] ?? null)
-                    ? 'scheduled'
-                    : (string) $attributes['status'],
+                'status' => $status,
                 'visibility' => $this->resolveVisibility($occurrence, $attributes),
                 'delivery_mode' => blank($attributes['delivery_mode'] ?? null)
                     ? (blank($occurrence->delivery_mode ?? null) ? 'in_person' : $occurrence->delivery_mode)
@@ -97,14 +107,15 @@ final class CreateEventSessionAction
                 'registration_mode' => $attributes['registration_mode'] ?? null,
                 'issue_passes_for_free' => $attributes['issue_passes_for_free'] ?? null,
                 'sort_order' => $sortOrder,
+                ...$lifecycleTimestamps,
                 'metadata' => $attributes['metadata'] ?? null,
             ]);
 
-            event(new EventSessionCreated(
+            DB::afterCommit(static fn () => event(new EventSessionCreated(
                 (string) $session->getKey(),
                 (string) $session->event_id,
                 $session->event_occurrence_id !== null ? (string) $session->event_occurrence_id : null,
-            ));
+            )));
 
             return $session;
         });
@@ -123,15 +134,15 @@ final class CreateEventSessionAction
             return null;
         }
 
-        return CarbonImmutable::parse($attributes['ends_at']);
+        return ScheduleLifecycle::parseTime($attributes['ends_at'], 'ends_at');
     }
 
     private function uniqueSlugInEvent(string $eventId, string $slug): string
     {
         $base = $slug === '' ? 'session' : $slug;
 
-        $query = EventSession::query()
-            ->withoutOwnerScope()
+        $query = ModelResolver::sessionClass()::query()
+            ->withoutGlobalScope(EventWriteGuard::OWNER_SCOPE)
             ->where('event_id', $eventId);
 
         if (str_contains($base, '\\')) {
@@ -164,7 +175,7 @@ final class CreateEventSessionAction
             $suffix++;
         }
 
-        while (EventSession::query()->withoutOwnerScope()->where('event_id', $eventId)->where('slug', $candidate)->exists()) {
+        while (ModelResolver::sessionClass()::query()->withoutGlobalScope(EventWriteGuard::OWNER_SCOPE)->where('event_id', $eventId)->where('slug', $candidate)->exists()) {
             $candidate = $base . '-' . $suffix;
             $suffix++;
         }
