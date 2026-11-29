@@ -25,6 +25,7 @@ use AIArmada\Commerce\Tests\FilamentAddressing\FilamentAddressingTestCase;
 use AIArmada\Commerce\Tests\FilamentAffiliateNetwork\FilamentAffiliateNetworkTestCase;
 use AIArmada\Commerce\Tests\FilamentAuthz\FilamentAuthzTestCase;
 use AIArmada\Commerce\Tests\FilamentInventory\FilamentInventoryTestCase;
+use AIArmada\Commerce\Tests\FilamentReferences\FilamentReferencesTestCase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Inventory\InventoryTestCase;
 use AIArmada\Commerce\Tests\Jnt\JntTestCase;
@@ -118,7 +119,6 @@ pest()->extend(TestCase::class)->in(
     'src/FilamentPersons',
     'src/Moderation',
     'src/References',
-    'src/FilamentReferences',
     'src/Links',
     'src/FilamentLinks',
     'src/Rewards',
@@ -180,6 +180,7 @@ pest()->extend(TaxTestCase::class)->in('src/Tax');
 pest()->extend(FilamentInventoryTestCase::class)->in('src/FilamentInventory');
 
 pest()->extend(FilamentAddressingTestCase::class)->in('src/FilamentAddressing');
+pest()->extend(FilamentReferencesTestCase::class)->in('src/FilamentReferences');
 
 pest()->extend(FilamentAuthzTestCase::class)->in('src/FilamentAuthzScoped');
 

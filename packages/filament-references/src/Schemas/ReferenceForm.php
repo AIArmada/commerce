@@ -17,6 +17,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 
 final class ReferenceForm
@@ -43,20 +44,29 @@ final class ReferenceForm
                     Select::make('record_kind')
                         ->options(self::kindOptions())
                         ->default(ReferenceRecordKind::Work->value)
-                        ->required(),
+                        ->required()
+                        ->live()
+                        ->afterStateUpdated(function (mixed $state, callable $set): void {
+                            $set('parent_id', null);
+
+                            if ($state !== ReferenceRecordKind::Edition->value) {
+                                $set('edition_number', null);
+                                $set('edition_label', null);
+                            }
+                        }),
                     Select::make('parent_id')
                         ->label('Parent reference')
                         ->searchable()
-                        ->getSearchResultsUsing(fn (string $search): array => Reference::query()
-                            ->whereIn('record_kind', [ReferenceRecordKind::Work->value, ReferenceRecordKind::Edition->value])
-                            ->when($recordId !== null, fn ($query) => $query->whereKeyNot($recordId))
-                            ->where('title', 'like', '%' . $search . '%')
+                        ->required(fn (callable $get): bool => $get('record_kind') !== ReferenceRecordKind::Work->value)
+                        ->rule('uuid')
+                        ->getSearchResultsUsing(fn (string $search, callable $get): array => self::parentQuery($get('record_kind'), $recordId)
+                            ->where('title', 'like', '%' . mb_substr($search, 0, 255) . '%')
                             ->orderBy('title')
                             ->limit(50)
                             ->pluck('title', 'id')
                             ->all())
-                        ->getOptionLabelUsing(fn (mixed $value): ?string => is_string($value) && Str::isUuid($value)
-                            ? Reference::query()->whereKey($value)->value('title')
+                        ->getOptionLabelUsing(fn (mixed $value, callable $get): ?string => is_string($value) && Str::isUuid($value)
+                            ? self::parentQuery($get('record_kind'), $recordId)->whereKey($value)->value('title')
                             : null)
                         ->helperText('Works have no parent. Editions belong to works; parts belong to works or editions.'),
                     TextInput::make('edition_number')->integer()->minValue(1)->maxValue(2147483647),
@@ -101,6 +111,21 @@ final class ReferenceForm
         }
 
         return $schema->components($sections);
+    }
+
+    /** @return Builder<Reference> */
+    public static function parentQuery(mixed $kind, ?string $recordId = null): Builder
+    {
+        $kind = $kind instanceof ReferenceRecordKind ? $kind->value : $kind;
+        $kinds = match ($kind) {
+            ReferenceRecordKind::Edition->value => [ReferenceRecordKind::Work->value],
+            ReferenceRecordKind::Part->value => [ReferenceRecordKind::Work->value, ReferenceRecordKind::Edition->value],
+            default => [],
+        };
+
+        return Reference::query()
+            ->whereIn('record_kind', $kinds)
+            ->when($recordId !== null, fn (Builder $query): Builder => $query->whereKeyNot($recordId));
     }
 
     /** @return array<string, string> */

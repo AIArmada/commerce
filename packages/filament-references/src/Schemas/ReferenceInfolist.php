@@ -54,7 +54,7 @@ final class ReferenceInfolist
                         ])->columns(3),
                     TextEntry::make('effective_authors')
                         ->label('Effective author identities')
-                        ->state(fn (Reference $record): array => $record->effectiveContributors(ReferenceContributorRole::Author)
+                        ->state(fn (Reference $record): array => $record->effectiveContributorReference()->contributorsForRole(ReferenceContributorRole::Author)->get()
                             ->map(fn (ReferenceContributor $link): string => $link->contributor_type . ': ' . $link->contributor_id)
                             ->all())
                         ->listWithLineBreaks()

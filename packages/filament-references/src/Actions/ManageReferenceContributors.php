@@ -10,6 +10,7 @@ use AIArmada\References\Enums\ReferenceContributorRole;
 use AIArmada\References\Enums\ReferenceRecordKind;
 use AIArmada\References\Models\Reference;
 use Filament\Actions\Action;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TagsInput;
 use Illuminate\Support\Facades\Gate;
@@ -24,6 +25,7 @@ final class ManageReferenceContributors
     {
         return Action::make('syncContributors')
             ->label('Replace contributor role')
+            ->requiresConfirmation()
             ->authorize(fn (Reference $record): bool => self::types() !== [] && ReferenceResource::canEdit($record))
             ->modalDescription('Enter the complete contributor ID set for the selected role and type. All previous links for that role are replaced; an empty set removes them.')
             ->schema([
@@ -33,11 +35,9 @@ final class ManageReferenceContributors
                         ->mapWithKeys(fn (ReferenceContributorRole $role): array => [$role->value => $role->label()])->all())
                     ->required(),
                 Select::make('type')->options(fn (): array => self::types())->required(),
-                TagsInput::make('ids')->label('Contributor UUIDs'),
+                TagsInput::make('ids')->label('Contributor UUIDs')->default([]),
             ])
             ->action(function (Reference $record, array $data): void {
-                abort_if(ReferenceResource::isReadOnly(), 403);
-                Gate::authorize('update', $record);
                 self::sync($record, $data);
             });
     }
@@ -54,12 +54,12 @@ final class ManageReferenceContributors
     public static function sync(Reference $record, array $data): void
     {
         abort_if(ReferenceResource::isReadOnly(), 403);
-        Gate::authorize('update', $record);
+        Gate::forUser(Filament::auth()->user())->authorize('update', $record);
 
         $data = Validator::make($data, [
             'role' => ['required', Rule::enum(ReferenceContributorRole::class)],
             'type' => ['required', Rule::in(array_keys(self::types()))],
-            'ids' => ['nullable', 'array', 'max:500'],
+            'ids' => ['present', 'array', 'max:500'],
             'ids.*' => ['required', 'uuid', 'distinct'],
         ])->validate();
 
@@ -68,7 +68,7 @@ final class ManageReferenceContributors
                 $record,
                 ReferenceContributorRole::from($data['role']),
                 $data['type'],
-                array_values($data['ids'] ?? []),
+                array_values($data['ids']),
             );
         } catch (InvalidArgumentException) {
             throw ValidationException::withMessages(['ids' => 'The contributor selection is invalid or inaccessible for this reference.']);

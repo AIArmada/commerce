@@ -9,10 +9,11 @@ use AIArmada\FilamentReferences\FilamentReferencesPlugin;
 use AIArmada\FilamentReferences\Resources\ReferenceResource;
 use AIArmada\References\Enums\ReferenceType;
 use AIArmada\References\Models\Reference;
+use Filament\Panel;
 use Illuminate\Validation\ValidationException;
 
 it('registers the references resource on a panel', function (): void {
-    $panel = \Filament\Panel::make()->id('references-test');
+    $panel = Panel::make()->id('references-test');
     FilamentReferencesPlugin::make()->register($panel);
 
     expect($panel->getResources())->toContain(ReferenceResource::class);
@@ -20,7 +21,7 @@ it('registers the references resource on a panel', function (): void {
 
 it('does not register a disabled resource', function (): void {
     config()->set('filament-references.resources.references.enabled', false);
-    $panel = \Filament\Panel::make()->id('references-disabled');
+    $panel = Panel::make()->id('references-disabled');
     FilamentReferencesPlugin::make()->register($panel);
 
     expect($panel->getResources())->not->toContain(ReferenceResource::class);
