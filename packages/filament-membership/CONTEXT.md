@@ -1,0 +1,7 @@
+# Filament Membership
+
+Reusable Filament 5 relation managers for subjects using `AIArmada\Membership\Traits\HasMembers`.
+
+Install `aiarmada/filament-membership` and extend the three abstract relation managers under `AIArmada\FilamentMembership\EntryPoints\Filament\RelationManagers`. Register the concrete managers in the host resource's `getRelations()`. Implement `authorizeSubject(Model $subject): void`, throwing an authorization exception on denial. Members require a host-scoped eligible user query and member relationship. Mutations delegate to core membership actions. Owner assignment and transfer are excluded; use the subject's ownership workflow. No panel-wide resources are registered automatically.
+
+Organization integration lives in `aiarmada/filament-organizations`. Tests live under the monorepo root `tests/src/FilamentMembership`.

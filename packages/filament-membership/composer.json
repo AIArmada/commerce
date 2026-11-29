@@ -1,0 +1,34 @@
+{
+    "name": "aiarmada/filament-membership",
+    "description": "Reusable Filament v5 membership administration for polymorphic subjects.",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "aiarmada/commerce-support": "self.version",
+        "aiarmada/membership": "self.version",
+        "filament/filament": "^5.11.1",
+        "php": "^8.5"
+    },
+    "require-dev": {
+        "nikic/php-parser": "^5"
+    },
+    "autoload": {
+        "psr-4": {
+            "AIArmada\\FilamentMembership\\": "src/"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true,
+    "scripts": {
+        "arch:boundaries": "@php tools/package-check.php",
+        "arch:boundaries:diff": "@php tools/package-check.php --diff-base=main",
+        "arch:writes": "@php tools/arch-writes.php",
+        "arch:check": [
+            "@arch:boundaries",
+            "@arch:writes"
+        ]
+    }
+}
