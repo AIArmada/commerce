@@ -416,3 +416,50 @@ it('deduplicates an overlapping same-owner delivery while a different owner can 
     expect($first->fresh()?->status)->toBe('processed')
         ->and($other->fresh()?->status)->toBe('processed');
 });
+
+it('supersedes a stale processing holder and rejects its late outcome', function (): void {
+    $payload = ['event_type' => 'payment.completed', 'id' => 'evt_zombie'];
+    $first = WebhookCall::query()->create(['name' => 'owner-dedup', 'url' => 'https://example.test/webhooks', 'payload' => $payload]);
+    $second = WebhookCall::query()->create(['name' => 'owner-dedup', 'url' => 'https://example.test/webhooks', 'payload' => $payload]);
+
+    expect(fn () => ProcessWebhookCallAction::run(
+        webhookCall: $first,
+        extractEventType: fn (array $data): string => $data['event_type'],
+        extractEventId: fn (array $data): string => $data['id'],
+        processEvent: function () use ($first, $second): void {
+            DB::table('webhook_calls')->where('id', $first->getKey())->update(['updated_at' => now()->subMinutes(31)]);
+            (new OwnerDedupWebhookProcessor($second))->handle();
+
+            throw new RuntimeException('late failure');
+        },
+    ))->toThrow(RuntimeException::class, 'late failure');
+
+    expect($first->fresh()?->status)->toBe('superseded')
+        ->and($second->fresh()?->status)->toBe('processed')
+        ->and($first->fresh()?->getAttribute('claim_token'))->toBeNull()
+        ->and(OwnerDedupWebhookProcessor::$processed)->toHaveCount(1);
+});
+
+it('fences an old worker after the same delivery is reclaimed', function (): void {
+    $call = WebhookCall::query()->create([
+        'name' => 'owner-dedup',
+        'url' => 'https://example.test/webhooks',
+        'payload' => ['event_type' => 'payment.completed', 'id' => 'evt_reclaimed'],
+    ]);
+
+    expect(fn () => ProcessWebhookCallAction::run(
+        webhookCall: $call,
+        extractEventType: fn (array $data): string => $data['event_type'],
+        extractEventId: fn (array $data): string => $data['id'],
+        processEvent: function () use ($call): void {
+            DB::table('webhook_calls')->where('id', $call->getKey())->update(['updated_at' => now()->subMinutes(31)]);
+            (new OwnerDedupWebhookProcessor($call->fresh()))->handle();
+
+            throw new RuntimeException('late failure');
+        },
+    ))->toThrow(RuntimeException::class, 'late failure');
+
+    expect($call->fresh()?->status)->toBe('processed')
+        ->and($call->fresh()?->exception)->toBeNull()
+        ->and($call->fresh()?->getAttribute('claim_token'))->toBeNull();
+});

@@ -68,20 +68,21 @@ it('atomically deduplicates concurrent PostgreSQL webhook claims and supersedes 
 
         (require dirname(__DIR__, 3) . '/packages/commerce-support/database/migrations/1970_01_01_000003_create_webhook_calls_table.php.stub')->up();
 
-        foreach ([false, true] as $failedHolder) {
+        foreach ([null, 'failed', 'processing'] as $holderStatus) {
             $payload = [
                 'event_type' => 'payment.completed',
-                'id' => $failedHolder ? 'evt_failed_race' : 'evt_fresh_race',
+                'id' => 'evt_' . ($holderStatus ?? 'fresh') . '_race',
                 '__owner_type' => 'team',
                 '__owner_id' => 'owner-one',
             ];
 
             $failed = null;
 
-            if ($failedHolder) {
+            if ($holderStatus !== null) {
                 $failed = createWebhookRaceCall($payload);
                 $failed->forceFill([
-                    'status' => 'failed',
+                    'status' => $holderStatus,
+                    'updated_at' => now()->subMinutes(31),
                     'event_type' => $payload['event_type'],
                     'event_id' => $payload['id'],
                     'owner_type' => 'team',

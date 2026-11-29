@@ -231,11 +231,41 @@ final class ProcessWebhookCallAction
             }
 
             if ($collisionRetries >= self::MAX_COLLISION_RETRIES) {
+                if ($this->settleDuplicate($webhookCall, $identity)) {
+                    return null;
+                }
+
                 throw $e;
             }
 
             return $this->claim($webhookCall, $eventType, $payload, $identity, $claimAttributes, $collisionRetries + 1);
         }
+    }
+
+    /** @param  array{event_type: string, event_id: string, owner_type: string|null, owner_id: string|null, owner_hash: string}  $identity */
+    private function settleDuplicate(WebhookCall $call, array $identity): bool
+    {
+        return DB::transaction(function () use ($call, $identity): bool {
+            $locked = WebhookCall::query()->whereKey($call->getKey())->lockForUpdate()->first();
+
+            if (! $locked instanceof WebhookCall || $locked->getAttribute('processed_at') !== null || $locked->getAttribute('status') === 'superseded') {
+                return true;
+            }
+
+            if ($locked->getAttribute('status') === 'processing' && ! $this->isStaleClaim($locked)) {
+                return true;
+            }
+
+            $holder = $this->findHolder($locked, $identity);
+
+            if (! $holder instanceof WebhookCall || $this->isReclaimable($holder)) {
+                return false;
+            }
+
+            $this->markProcessedAsDuplicate($locked, $identity);
+
+            return true;
+        });
     }
 
     /**
@@ -248,23 +278,13 @@ final class ProcessWebhookCallAction
      */
     private function releaseFailedHolder(WebhookCall $webhookCall, array $identity): bool
     {
-        $holder = WebhookCall::query()
-            ->where('name', $webhookCall->name)
-            ->whereKeyNot($webhookCall->getKey())
-            ->where('event_id', $identity['event_id'])
-            ->where('event_type', $identity['event_type'])
-            ->where('owner_hash', $identity['owner_hash'])
-            ->lockForUpdate()
-            ->first();
+        $holder = $this->findHolder($webhookCall, $identity);
 
         if (! $holder instanceof WebhookCall) {
             return true;
         }
 
-        $status = $holder->getAttribute('status');
-        $reclaimable = $status === 'failed' || ($status === 'processing' && $this->isStaleClaim($holder));
-
-        if ($holder->getAttribute('processed_at') !== null || ! $reclaimable) {
+        if (! $this->isReclaimable($holder)) {
             return false;
         }
 
@@ -275,6 +295,27 @@ final class ProcessWebhookCallAction
         ])->save();
 
         return true;
+    }
+
+    /** @param  array{event_type: string, event_id: string, owner_type: string|null, owner_id: string|null, owner_hash: string}  $identity */
+    private function findHolder(WebhookCall $webhookCall, array $identity): ?WebhookCall
+    {
+        return WebhookCall::query()
+            ->where('name', $webhookCall->name)
+            ->whereKeyNot($webhookCall->getKey())
+            ->where('event_id', $identity['event_id'])
+            ->where('event_type', $identity['event_type'])
+            ->where('owner_hash', $identity['owner_hash'])
+            ->lockForUpdate()
+            ->first();
+    }
+
+    private function isReclaimable(WebhookCall $holder): bool
+    {
+        $status = $holder->getAttribute('status');
+
+        return $holder->getAttribute('processed_at') === null
+            && ($status === 'failed' || ($status === 'processing' && $this->isStaleClaim($holder)));
     }
 
     private function isStaleClaim(WebhookCall $locked): bool
@@ -301,14 +342,11 @@ final class ProcessWebhookCallAction
     /**
      * Mark a duplicate delivery processed without keeping the claim stamps.
      *
-     * The claim stamps the dedup identity (event_id/event_type/owner_*)
-     * before dispatch. A duplicate carries no independent
-     * delivery, so the stamps are cleared: consumers sharing this table key
-     * their scopes off these columns (chip's Webhook model counts name +
-     * non-null event_type rows), and a stamped duplicate would masquerade
-     * as a real delivery.
+     * Clear dedup stamps but preserve trusted owner attribution for pruning.
+     * Duplicate rows remain excluded from delivery metrics.
+     *
+     * @param  array{event_type: string, event_id: string, owner_type: string|null, owner_id: string|null, owner_hash: string}  $identity
      */
-    /** @param array{event_type: string, event_id: string, owner_type: string|null, owner_id: string|null, owner_hash: string} $identity */
     private function markProcessedAsDuplicate(WebhookCall $call, array $identity): void
     {
         $call->forceFill([
