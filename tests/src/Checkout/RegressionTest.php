@@ -287,6 +287,31 @@ describe('startCheckout customer validation', function (): void {
         expect($session->customer_id)->toBe($ownedCustomer->id);
     });
 
+    it('rejects an owned customer in a global checkout even when customer scoping is disabled', function (): void {
+        config()->set('checkout.owner.enabled', false);
+        config()->set('customers.features.owner.enabled', false);
+
+        $owner = User::factory()->create();
+        $customer = Customer::create([
+            'first_name' => 'Owned',
+            'last_name' => 'Customer',
+            'email' => 'global-checkout-foreign@example.com',
+        ]);
+        $customer->forceFill([
+            'owner_type' => $owner->getMorphClass(),
+            'owner_id' => $owner->getKey(),
+        ])->save();
+
+        Cart::setIdentifier('global-checkout-customer-validation');
+        Cart::add('global-validation-sku', 'Checkout Item', 1500, 1);
+        $cartId = Cart::getId();
+
+        OwnerContext::withOwner(null, function () use ($cartId, $customer): void {
+            expect(fn () => app(CheckoutServiceInterface::class)->startCheckout($cartId, $customer->id))
+                ->toThrow(InvalidCheckoutStateException::class);
+        });
+    });
+
     it('rejects an unknown checkout customer id', function (): void {
         Cart::setIdentifier('checkout-validation-missing-cart');
         Cart::add('checkout-validation-missing-sku', 'Checkout Item', 1500, 1);
@@ -473,7 +498,13 @@ describe('stored actor allowlist', function (): void {
             'owner_id' => null,
         ]);
 
-        expect($method->invoke($step, $sessionA, $actorB))->toBeFalse()
+        $globalSession = new CheckoutSession;
+        $partialActor = new Customer;
+        $partialActor->forceFill(['owner_type' => 'users', 'owner_id' => null]);
+
+        expect($method->invoke($step, $globalSession, $actorA))->toBeFalse()
+            ->and($method->invoke($step, $sessionA, $partialActor))->toBeFalse()
+            ->and($method->invoke($step, $sessionA, $actorB))->toBeFalse()
             ->and($method->invoke($step, $sessionA, $actorA))->toBeTrue()
             ->and($method->invoke($step, $sessionA, $globalActor))->toBeTrue()
             ->and($method->invoke($step, $sessionA, new User))->toBeTrue();
@@ -1469,3 +1500,15 @@ function intakeSnapshotForCheckoutRegression(Order $order): OrderIntakeData
         paidTotal: $order->getTotalPaid(),
     );
 }
+
+it('rejects processing an expired pending checkout through an existing session model', function (): void {
+    $session = CheckoutSession::forceCreate([
+        'cart_id' => 'expired-pending-checkout',
+        'status' => Pending::class,
+        'expires_at' => now()->subMinute(),
+    ]);
+
+    expect(fn () => app(CheckoutServiceInterface::class)->processCheckout($session))
+        ->toThrow(InvalidCheckoutStateException::class)
+        ->and($session->fresh()->status)->toBeInstanceOf(Pending::class);
+});

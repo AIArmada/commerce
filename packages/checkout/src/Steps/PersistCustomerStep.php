@@ -190,12 +190,14 @@ final class PersistCustomerStep extends AbstractCheckoutStep
         $actorOwnerType = $actor->getAttribute('owner_type');
         $actorOwnerId = $actor->getAttribute('owner_id');
 
-        if ($actorOwnerType === null || $actorOwnerId === null) {
+        if ($actorOwnerType === null && $actorOwnerId === null) {
             return true;
         }
 
-        if ($session->owner_type === null || $session->owner_id === null) {
-            return true;
+        if ($actorOwnerType === null || $actorOwnerId === null
+            || $session->owner_type === null || $session->owner_id === null
+        ) {
+            return false;
         }
 
         return $actorOwnerType === $session->owner_type

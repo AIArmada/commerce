@@ -145,6 +145,10 @@ final class CheckoutService implements CheckoutServiceInterface
                         return 'rejected';
                     }
 
+                    if ($session->status->is(Pending::class) && $session->isExpired()) {
+                        throw InvalidCheckoutStateException::sessionExpired($session->id);
+                    }
+
                     if ($session->status->is(AwaitingPayment::class) && $session->payment_redirect_url !== null) {
                         return 'redirect';
                     }
@@ -470,7 +474,7 @@ final class CheckoutService implements CheckoutServiceInterface
         $customerModel = config('checkout.models.customer');
 
         if (! is_string($customerModel) || ! class_exists($customerModel) || ! is_subclass_of($customerModel, Model::class)) {
-            return;
+            throw InvalidCheckoutStateException::customerNotFound($customerId);
         }
 
         /** @var class-string<Model> $customerModel */
@@ -489,17 +493,18 @@ final class CheckoutService implements CheckoutServiceInterface
         $customerOwnerType = $customer->getAttribute('owner_type');
         $customerOwnerId = $customer->getAttribute('owner_id');
 
-        if ($customerOwnerType === null || $customerOwnerId === null) {
+        if ($customerOwnerType === null && $customerOwnerId === null) {
             return;
         }
 
         $owner = OwnerContext::resolve();
 
-        if (! $owner instanceof Model) {
-            return;
-        }
-
-        if ($customerOwnerType !== $owner->getMorphClass() || (string) $customerOwnerId !== (string) $owner->getKey()) {
+        if (! $owner instanceof Model
+            || $customerOwnerType === null
+            || $customerOwnerId === null
+            || $customerOwnerType !== $owner->getMorphClass()
+            || (string) $customerOwnerId !== (string) $owner->getKey()
+        ) {
             throw InvalidCheckoutStateException::customerNotFound($customerId);
         }
     }
