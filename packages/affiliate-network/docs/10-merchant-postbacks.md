@@ -114,6 +114,11 @@ target must resolve through the link or coupon (`404`).
 ### Decisions and idempotency
 
 Reporting is idempotent on `(link|coupon, external_reference, event_type)`.
+When fulfilled into merchant books, the canonical source reference is the link ID,
+`coupon:<site-id>:<normalized-code>` for coupon-only conversions, or
+`offer:<offer-id>` for direct offer conversions. Site-qualified coupon identity
+prevents collisions between merchants using the same coupon code. The event type
+is preserved across fulfillment and reversal.
 Redeliveries return `duplicate: true` with the original conversion and decision.
 A retry cannot change the winner even if it reports different touch times.
 Reasons: `last_touch` (both touches present, engine won),
