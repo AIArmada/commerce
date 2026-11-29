@@ -336,6 +336,8 @@ return [
         'prefix' => env('AFFILIATE_NETWORK_PREFIX', 'api/affiliate-network'),
         'site' => env('AFFILIATE_NETWORK_SITE'),
         'token' => env('AFFILIATE_NETWORK_TOKEN'),
+        'auto_register_middleware' => env('AFFILIATE_NETWORK_AUTO_REGISTER_MIDDLEWARE', false),
+        'middleware_group' => env('AFFILIATE_NETWORK_MIDDLEWARE_GROUP', 'web'),
         'referral_param' => env('AFFILIATE_NETWORK_REFERRAL_PARAM', 'anl'),
         'session_key' => env('AFFILIATE_NETWORK_SESSION_KEY', 'affiliate_network.link_code'),
         'connect_timeout_seconds' => env('AFFILIATE_NETWORK_CONNECT_TIMEOUT', 3),
