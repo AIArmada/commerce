@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Checkout\Listeners;
+namespace AIArmada\Checkout\Actions;
 
 use AIArmada\Checkout\Data\DiscountCommitment;
-use AIArmada\Checkout\Events\CheckoutCompleted;
+use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Vouchers\Runtime\VoucherServiceInterface;
 use InvalidArgumentException;
 
@@ -16,15 +16,14 @@ use InvalidArgumentException;
  * from a discount provider's commit method would either attach usage to the
  * checkout-session id or consume it before the payment can succeed.
  */
-final class RedeemVouchersOnCheckoutCompleted
+final readonly class RedeemCheckoutVouchers
 {
-    public function handle(CheckoutCompleted $event): void
+    public function handle(CheckoutSession $session): void
     {
         if (! interface_exists(VoucherServiceInterface::class)) {
             return;
         }
 
-        $session = $event->session;
         $commitments = $this->commitments($session->discount_data ?? []);
         $orderId = $session->order_id;
         $voucherService = app(VoucherServiceInterface::class);

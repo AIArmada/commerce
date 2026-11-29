@@ -7,7 +7,7 @@ use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\Checkout\Data\DiscountProposal;
 use AIArmada\Checkout\Events\CheckoutCompleted;
 use AIArmada\Checkout\Integrations\VouchersAdapter;
-use AIArmada\Checkout\Listeners\RedeemVouchersOnCheckoutCompleted;
+use AIArmada\Checkout\EntryPoints\Listeners\RedeemVouchersOnCheckoutCompleted;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;

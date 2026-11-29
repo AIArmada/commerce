@@ -13,7 +13,7 @@ use AIArmada\Checkout\Contracts\PaymentGatewayResolverInterface;
 use AIArmada\Checkout\Contracts\StepContributor;
 use AIArmada\Checkout\Events\CheckoutCompleted;
 use AIArmada\Checkout\Exceptions\MissingPaymentGatewayException;
-use AIArmada\Checkout\Listeners\RedeemVouchersOnCheckoutCompleted;
+use AIArmada\Checkout\EntryPoints\Listeners\RedeemVouchersOnCheckoutCompleted;
 use AIArmada\Checkout\Services\CheckoutService;
 use AIArmada\Checkout\Services\CheckoutStepRegistry;
 use AIArmada\Checkout\Services\PaymentAttemptManager;
