@@ -34,7 +34,13 @@ it('removes mutation pages and capabilities in read-only mode', function (): voi
         ->not->toHaveKey('edit')
         ->and(ReferenceResource::canCreate())->toBeFalse()
         ->and(ReferenceResource::canEdit(new Reference))->toBeFalse()
-        ->and(ReferenceResource::canDelete(new Reference))->toBeFalse();
+        ->and(ReferenceResource::canDelete(new Reference))->toBeFalse()
+        ->and(ReferenceResource::canDeleteAny())->toBeFalse()
+        ->and(ReferenceResource::canForceDelete(new Reference))->toBeFalse()
+        ->and(ReferenceResource::canForceDeleteAny())->toBeFalse()
+        ->and(ReferenceResource::canRestore(new Reference))->toBeFalse()
+        ->and(ReferenceResource::canRestoreAny())->toBeFalse()
+        ->and(ReferenceResource::canReplicate(new Reference))->toBeFalse();
 });
 
 it('retains owner scope in the resource query', function (): void {
@@ -67,4 +73,24 @@ it('rejects unconfigured contributor model types', function (): void {
         'type' => User::class,
         'ids' => [],
     ]))->toThrow(ValidationException::class);
+});
+
+it('normalizes navigation configuration and disables unsupported mutations', function (): void {
+    config()->set('filament-references.navigation.sort', '81');
+    config()->set('filament-references.navigation.group', []);
+    expect(ReferenceResource::getNavigationSort())->toBe(81)
+        ->and(ReferenceResource::getNavigationGroup())->toBeNull()
+        ->and(ReferenceResource::canDeleteAny())->toBeFalse()
+        ->and(ReferenceResource::canReplicate(new Reference))->toBeFalse();
+});
+
+it('ignores blank contributor allowlist entries', function (): void {
+    config()->set('filament-references.features.contributor_types', [
+        '' => 'Empty',
+        '   ' => 'Blank',
+        'no-label' => ' ',
+        User::class => 'People',
+    ]);
+
+    expect(ManageReferenceContributors::types())->toBe([User::class => 'People']);
 });
