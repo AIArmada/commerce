@@ -4,18 +4,19 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentRewards\Resources\RewardPayeeResource;
 
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentRewards\Resources\RewardPayeeResource\Pages\ListRewardPayees;
 use AIArmada\FilamentRewards\Resources\RewardPayeeResource\Tables\RewardPayeesTable;
-use AIArmada\FilamentRewards\Support\RewardAdminPresenter;
-use AIArmada\Rewards\Models\RewardPayee;
+use AIArmada\FilamentRewards\Resources\StaffRewardResource;
+use AIArmada\Rewards\Features\Finance\Models\RewardPayee;
 use BackedEnum;
-use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Override;
 use UnitEnum;
 
-class RewardPayeeResource extends Resource
+class RewardPayeeResource extends StaffRewardResource
 {
     public static function getNavigationGroup(): string | UnitEnum | null
     {
@@ -33,14 +34,23 @@ class RewardPayeeResource extends Resource
 
     protected static ?string $navigationLabel = 'Payees';
 
-    /**
-     * Payee rows are recipient-keyed by design and carry no program/owner
-     * column to scope on, so panel access is gated on the staff role instead.
-     */
     #[Override]
-    public static function canViewAny(): bool
+    public static function getEloquentQuery(): Builder
     {
-        return RewardAdminPresenter::staffActor() !== null;
+        $config = RewardPayee::ownerScopeConfig();
+
+        if (! $config->enabled) {
+            return RewardPayee::query();
+        }
+
+        $owner = OwnerContext::resolveConfigured($config);
+
+        OwnerContext::assertResolvedOrExplicitGlobal(
+            $owner,
+            'Reward payees require an owner context or explicit global context.',
+        );
+
+        return RewardPayee::query()->forOwner($owner, $config->includeGlobal);
     }
 
     #[Override]

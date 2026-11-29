@@ -4,21 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\Rewards\Support;
 
-use AIArmada\Rewards\Models\RewardAppeal;
-use AIArmada\Rewards\Models\RewardAppealDecision;
-use AIArmada\Rewards\Models\RewardAward;
-use AIArmada\Rewards\Models\RewardAwardEntry;
-use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
-/**
- * Shared append-only entry writers and actor validation for ledger actions.
- *
- * Seq is assigned under the parent row lock (callers hold it); the unique
- * (parent, seq) constraint arbitrates any residual race. Entries are never
- * updated, so history cannot be rewritten by later decisions.
- */
 final class RewardLedgerEntries
 {
     /**
@@ -80,72 +69,21 @@ final class RewardLedgerEntries
     }
 
     /**
-     * @param  array<string, mixed>|null  $evidence
+     * External adapters must run outside every caller transaction. A nested
+     * caller rolls back its durable in-flight claim while the provider call
+     * has already happened, so the action refuses before touching state.
      */
-    public static function appendAwardEntry(
-        RewardAward $award,
-        string $fromStatus,
-        string $toStatus,
-        string $actorType,
-        ?string $actorId,
-        string $actorRole,
-        string $reason,
-        ?array $evidence,
-        ?string $sourceOperationId,
-        CarbonImmutable $decidedAt,
-    ): RewardAwardEntry {
-        $maxSeq = (int) (RewardAwardEntry::query()
-            ->where('award_id', $award->getKey())
-            ->orderByDesc('seq')
-            ->lockForUpdate()
-            ->value('seq') ?? 0);
+    public static function assertOutsideTransaction(string $operation): void
+    {
+        // Test harnesses wrap each case in one database transaction. Treat
+        // that harness baseline as the process boundary so a nested caller
+        // inside the case (level 2) still fails the guard.
+        $baseline = app()->runningUnitTests() ? 1 : 0;
 
-        return RewardAwardEntry::query()->create([
-            'award_id' => $award->getKey(),
-            'seq' => $maxSeq + 1,
-            'from_status' => $fromStatus,
-            'to_status' => $toStatus,
-            'actor_type' => $actorType,
-            'actor_id' => $actorId,
-            'actor_role' => $actorRole,
-            'reason' => $reason,
-            'evidence' => $evidence,
-            'source_operation_id' => $sourceOperationId,
-            'decided_at' => $decidedAt,
-        ]);
-    }
-
-    /**
-     * @param  array<string, mixed>|null  $evidence
-     */
-    public static function appendAppealDecision(
-        RewardAppeal $appeal,
-        string $fromStatus,
-        string $toStatus,
-        string $actorType,
-        ?string $actorId,
-        string $actorRole,
-        string $reason,
-        ?array $evidence,
-        CarbonImmutable $decidedAt,
-    ): RewardAppealDecision {
-        $maxSeq = (int) (RewardAppealDecision::query()
-            ->where('appeal_id', $appeal->getKey())
-            ->orderByDesc('seq')
-            ->lockForUpdate()
-            ->value('seq') ?? 0);
-
-        return RewardAppealDecision::query()->create([
-            'appeal_id' => $appeal->getKey(),
-            'seq' => $maxSeq + 1,
-            'from_status' => $fromStatus,
-            'to_status' => $toStatus,
-            'actor_type' => $actorType,
-            'actor_id' => $actorId,
-            'actor_role' => $actorRole,
-            'reason' => $reason,
-            'evidence' => $evidence,
-            'decided_at' => $decidedAt,
-        ]);
+        if (DB::transactionLevel() > $baseline) {
+            throw new InvalidArgumentException(
+                "{$operation} must run outside a database transaction; dispatch it after the outer transaction commits."
+            );
+        }
     }
 }

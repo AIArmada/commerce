@@ -10,6 +10,8 @@ use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Models\MembershipInvitation;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Pivot;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 uses(FilamentOrganizationsTestCase::class);
 
@@ -25,6 +27,15 @@ test('abstract members and invitations relation managers expose reusable hooks a
 
     $membersRm = new class extends AbstractMembersRelationManager
     {
+        public bool $allowAdd = false;
+
+        protected function authorizeMutation(string $ability): void
+        {
+            if (! $this->allowAdd || $ability !== 'add') {
+                parent::authorizeMutation($ability);
+            }
+        }
+
         protected function addMember(Model $owner, Model $member, string $role): void {}
 
         protected function changeMemberRole(Model $owner, Model $member, string $role): void {}
@@ -36,19 +47,58 @@ test('abstract members and invitations relation managers expose reusable hooks a
             return $this->searchUsers($term);
         }
 
+        public function probeOptionLabel(mixed $value): ?string
+        {
+            return $this->getUserOptionLabel($value);
+        }
+
+        public function probeRoleValue(Model $member): ?string
+        {
+            return $this->getMemberRoleValue($member);
+        }
+
+        public function probeProtectedRole(Model $member): bool
+        {
+            return $this->memberHasProtectedRole($member);
+        }
+
         public function probeRoleOptions(): array
         {
             return $this->roleOptions();
         }
     };
 
+    expect(fn () => $membersRm->probeSearch('100%_'))->toThrow(HttpException::class)
+        ->and(fn () => $membersRm->probeOptionLabel('unknown'))->toThrow(HttpException::class);
+
+    $membersRm->allowAdd = true;
+
     $results = $membersRm->probeSearch('100%_');
     expect($results)->toHaveCount(1)
         ->and(array_values($results)[0])->toContain('100%_Special User')
         ->and($membersRm->probeRoleOptions())->toHaveKey(MemberRole::Owner->value);
 
+    config()->set('membership.role_mapping', ['owner' => 'team_owner', 'editor' => 'content_editor']);
+    $member = new User;
+    $pivot = new Pivot;
+    $pivot->setAttribute('role', 'content_editor');
+    $member->setRelation('pivot', $pivot);
+
+    expect($membersRm->probeRoleValue($member))->toBe(MemberRole::Editor->value)
+        ->and($membersRm->probeProtectedRole($member))->toBeFalse();
+
+    $pivot->setAttribute('role', 'team_owner');
+
+    expect($membersRm->probeRoleValue($member))->toBe(MemberRole::Owner->value)
+        ->and($membersRm->probeProtectedRole($member))->toBeTrue();
+
     $invitesRm = new class extends AbstractMemberInvitationsRelationManager
     {
+        public function probeAuthorization(Model $owner): void
+        {
+            $this->authorizeInvitationMutation('invite', $owner);
+        }
+
         protected function createInvitation(
             Model $owner,
             string $recipient,
@@ -65,5 +115,6 @@ test('abstract members and invitations relation managers expose reusable hooks a
         ): void {}
     };
 
-    expect($invitesRm)->toBeInstanceOf(AbstractMemberInvitationsRelationManager::class);
+    expect($invitesRm)->toBeInstanceOf(AbstractMemberInvitationsRelationManager::class)
+        ->and(fn () => $invitesRm->probeAuthorization(new User))->toThrow(HttpException::class);
 });

@@ -15,6 +15,7 @@ return new class extends Migration
         Schema::create(config('rewards.database.tables.payees', 'reward_payees'), function (Blueprint $table) use ($jsonType): void {
 
             $table->uuid('id')->primary();
+            $table->nullableMorphs('owner');
             $table->string('recipient_type', 191);
             $table->string('recipient_id', 191);
             $table->string('method', 32)->index();
@@ -28,6 +29,7 @@ return new class extends Migration
             $table->timestampTz('superseded_at')->nullable();
             $table->timestampsTz();
             $table->index(['recipient_type', 'recipient_id', 'status']);
+            $table->index(['owner_type', 'owner_id', 'recipient_type', 'recipient_id', 'status'], 'reward_payees_owner_recipient_status_idx');
         });
     }
 };

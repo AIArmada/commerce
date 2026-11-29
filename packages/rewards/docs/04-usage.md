@@ -9,11 +9,11 @@ All flows run through invokable actions (`lorisleiva/laravel-actions`). Every ex
 ## Create and activate a program
 
 ```php
-use AIArmada\Rewards\Actions\CreateRewardProgramAction;
-use AIArmada\Rewards\Actions\PublishRewardProgramVersionAction;
-use AIArmada\Rewards\Actions\TransitionRewardProgramStatusAction;
+use AIArmada\Rewards\Features\Programs\Actions\CreateRewardProgramAction;
+use AIArmada\Rewards\Features\Programs\Actions\PublishRewardProgramVersionAction;
+use AIArmada\Rewards\Features\Programs\Actions\TransitionRewardProgramStatusAction;
 use AIArmada\Rewards\Enums\RewardProgramMode;
-use AIArmada\Rewards\Enums\RewardProgramStatus;
+use AIArmada\Rewards\Data\RewardProgramStatus;
 use AIArmada\Rewards\Support\RewardPresetBuilders;
 use Carbon\CarbonImmutable;
 
@@ -38,15 +38,15 @@ TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active);
 ## Enroll a member and evaluate
 
 ```php
-use AIArmada\Rewards\Actions\EnrollRewardMemberAction;
-use AIArmada\Rewards\Actions\EvaluateRewardEntitlementAction;
-use AIArmada\Rewards\Enums\RewardBeneficiaryRole;
-use AIArmada\Rewards\Enums\RewardComponent;
+use AIArmada\Rewards\Features\Enrollment\Actions\EnrollRewardMemberAction;
+use AIArmada\Rewards\Features\Entitlements\Actions\EvaluateRewardEntitlementAction;
+use AIArmada\Rewards\Data\RewardBeneficiaryRole;
+use AIArmada\Rewards\Data\RewardComponent;
 
-EnrollRewardMemberAction::run($program, 'user', $memberId, $version, 'member-portal', $enrolledAt);
+EnrollRewardMemberAction::run((string) $program->getKey(), 'user', $memberId, (string) $version->getKey(), 'member-portal', $enrolledAt);
 
 $result = EvaluateRewardEntitlementAction::run(
-    $program, RewardComponent::Points, 'user', $memberId,
+    (string) $program->getKey(), RewardComponent::Points, 'user', $memberId,
     RewardBeneficiaryRole::Recipient, $sourceBusinessKey, $occurredAt,
 );
 
@@ -70,18 +70,18 @@ The beneficiary role names *which identity on the fact earns* and decides whethe
 | `Staff` | fact's actor id **and** actor role `staff` | eligible — the actor's own act |
 
 ```php
-use AIArmada\Rewards\Enums\RewardBeneficiaryRole;
+use AIArmada\Rewards\Data\RewardBeneficiaryRole;
 
 // Sharer-bound (default): the fact must be attributed, or the
 // evaluation freezes a permanent `late_attribution_refused` rejection.
 EvaluateRewardEntitlementAction::run(
-    $program, RewardComponent::Points, 'user', $memberId,
+    (string) $program->getKey(), RewardComponent::Points, 'user', $memberId,
     RewardBeneficiaryRole::Recipient, $sourceBusinessKey, $occurredAt,
 );
 
 // Actor-bound: the organizer's unattributed attendance still earns.
 EvaluateRewardEntitlementAction::run(
-    $program, RewardComponent::Points, 'user', $memberId,
+    (string) $program->getKey(), RewardComponent::Points, 'user', $memberId,
     RewardBeneficiaryRole::Participant, $sourceBusinessKey, $occurredAt,
 );
 ```
@@ -144,23 +144,23 @@ context. The host supplies its canonical source reader and binds
 the manual payout executor and method catalog.
 
 ```php
-use AIArmada\Rewards\Actions\ApproveRewardPayoutAction;
-use AIArmada\Rewards\Actions\ConfirmRewardPayoutAction;
-use AIArmada\Rewards\Actions\RecordRewardFundingAction;
-use AIArmada\Rewards\Actions\RecordRewardFundingSourceAction;
-use AIArmada\Rewards\Actions\RegisterRewardPayeeAction;
-use AIArmada\Rewards\Actions\RequestRewardPayoutAction;
-use AIArmada\Rewards\Actions\SubmitRewardPayoutAction;
-use AIArmada\Rewards\Actions\TransitionRewardAwardAction;
-use AIArmada\Rewards\Actions\VerifyRewardPayeeAction;
+use AIArmada\Rewards\Features\Finance\Actions\ApproveRewardPayoutAction;
+use AIArmada\Rewards\Features\Finance\Actions\ConfirmRewardPayoutAction;
+use AIArmada\Rewards\Features\Finance\Actions\RecordRewardFundingAction;
+use AIArmada\Rewards\Features\Finance\Actions\RecordRewardFundingSourceAction;
+use AIArmada\Rewards\Features\Finance\Actions\RegisterRewardPayeeAction;
+use AIArmada\Rewards\Features\Finance\Actions\RequestRewardPayoutAction;
+use AIArmada\Rewards\Features\Finance\Actions\SubmitRewardPayoutAction;
+use AIArmada\Rewards\Features\Entitlements\Actions\TransitionRewardAwardAction;
+use AIArmada\Rewards\Features\Finance\Actions\VerifyRewardPayeeAction;
 use AIArmada\Rewards\Enums\RewardAwardStatus;
 
 RecordRewardFundingSourceAction::run('sponsor-2026', 'MYR', 100000, 'user', $staffId, 'staff');
-RecordRewardFundingAction::run($program, 'MYR', 100000, 'sponsor-2026', 'user', $staffId, 'staff');
+RecordRewardFundingAction::run((string) $program->getKey(), 'MYR', 100000, 'sponsor-2026', 'user', $staffId, 'staff');
 
 $payee = VerifyRewardPayeeAction::run('user', $memberId, 'manual', 'acct-1', 'Manual handoff', 'user', $staffId, 'staff');
 
-$request = RequestRewardPayoutAction::run($award, $payee, 'manual', 'program', 'user', $staffId, 'staff');
+$request = RequestRewardPayoutAction::run((string) $award->getKey(), $payee, 'manual', 'program', 'user', $staffId, 'staff');
 
 $request = ApproveRewardPayoutAction::run($request, 'user', $approverId, 'staff', 'looks-good');
 
@@ -188,27 +188,78 @@ $fulfilled = TransitionRewardAwardAction::run(
 ```
 
 Submission remains Submitted. Perform the transfer before independent
-confirmation. Confirmation records the transfer evidence, spends the
-reserved budget and stamps `confirmed_at`; award fulfillment is a
-separate transition. Manual requests intentionally have a null
-`external_reference_id`. Reconciliation alone leaves them Submitted.
-Verification returns a new verified payee row, which subsequent
-requests must use.
+confirmation. Confirmation freezes the authorized confirmer, bank
+reference, transfer evidence, and payout instruction with its durable token
+before the provider call, then spends the reserved budget and stamps
+`confirmed_at`; award fulfillment is a separate transition. A recovery
+retry must present that exact attempt and settles the frozen instruction.
+Manual requests intentionally have a null `external_reference_id`.
+Reconciliation alone leaves them Submitted. Verification returns a new
+verified payee row, which subsequent requests must use.
 
 Registration and verification fail closed: a method missing from
 `rewards.payouts.methods` is refused with `Payout method [x] is not
 configured` instead of storing a destination the host cannot pay.
 
+Payout submission, confirmation, cancellation, reconciliation, coupon
+issuance, and coupon revocation commit a durable in-flight state
+(`submitting`, `confirming`, `cancelling`, `reconciling`, `issuing`,
+`revoking`) before any external adapter call. The adapter then runs outside
+every database transaction and a short second transaction records the
+outcome. Calling these actions inside an outer transaction is refused: a
+rolled-back outer transaction would otherwise leave a provider side effect
+without its durable claim. Dispatch the action after the outer transaction
+commits instead. Coupon issuance reuses the grant-derived code and completes
+a missing wallet claim on retry; revocation delegates to the voucher-owned
+atomic revoke, so it serializes with canonical usage on the voucher row. A
+definitive rejection (already used or missing coupon) releases `revoking`
+back to `issued` so the grant can be consumed or opened for recovery instead
+of stranding.
+
+Provider cancellation is two-phase. `cancelling` is the durable claim
+committed before the provider is asked; `cancel_confirmed` records the
+provider's confirmation before the reservation is released and the request
+closes as `cancelled`. A denied or uncertain provider cancel restores the
+previous status — `requested`, `approved`, `submitted`, or `unknown` — with
+its reservation intact. Only requested/approved requests that never held a
+provider operation cancel directly; every `unknown` request is
+provider-ambiguous even when it has no external id.
+
+Reconciliation commits `reconciling` before querying or settling the
+provider. A `submitting` or `confirming` request is claimable only after its
+real-time operation lease expires; otherwise the reconcile is refused while
+the original call may still be running. Lease expiry never proves a slow
+send was absent. A non-definitive provider string restores the durable
+operation state (`submitting`, `confirming`, `submitted`, or `unknown`)
+instead of pretending the operation never existed; an explicit provider
+`unknown` becomes `unknown`. The reservation, operation identity, and award
+remain blocked from release, reversal, and replacement until the provider
+returns a definitive completion/failure or confirms cancellation. Confirmed
+failure releases the attempt and permits a new request attempt.
+
+Cancelling a request that never held a provider operation clears its award
+binding. A later request for the same award allocates the next monotonic
+attempt under the award lock, with its own operation key, reference, and
+reservation movement key while retaining the cancelled row as history;
+confirmed and unknown provider operations are never replaced.
+
 ## Corrections sweep
 
 ```php
-use AIArmada\Rewards\Actions\ApplyRewardSourceCorrectionsAction;
+use AIArmada\Rewards\Features\Entitlements\Actions\ApplyRewardSourceCorrectionsAction;
 
 $report = ApplyRewardSourceCorrectionsAction::run('user', $staffId, 'staff', $decided, 200, [
     ['business_key' => $key, 'reason' => 'source-correction', 'evidence' => ['business_key' => $key]],
 ]);
 // $report: reversed, rejected, recoveries, contributions, skipped, errors
 ```
+
+Cash awards reverse or correct only after Finance proves the payout cannot
+still move money. An open, ambiguous, or in-flight payout records a
+per-award error and leaves the award unchanged until it is settled or
+cancelled; a confirmed payout reverses only through the recovery-aware
+fulfillment connector. Re-running the sweep converges once the payout is
+terminal.
 
 Or via Artisan with explicit keys (or the bound `RewardCorrectionKeySource`):
 
@@ -226,7 +277,7 @@ keys are trusted by design — the caller owns the business meaning of the key.
 System runs (`EvaluateRewardEntitlementJob`, `RecheckRewardAwardsJob`, the
 corrections sweep, and the sweep command) need no ambient owner: every
 unit of work fans out under the owning program's own owner context via
-`RewardProgramGuard::withProgramOwner()`. Global (platform) programs run
+`app(RewardProgramLockApi::class)->withProgramOwner()`. Global (platform) programs run
 under an explicit-global context. A program whose owner row was deleted
 fails per award — the queued job retries/dead-letters, and the sweep
 records a per-award entry in `errors` and continues with the rest.

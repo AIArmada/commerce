@@ -22,6 +22,7 @@ return [
             'award_entries' => env('REWARDS_TABLE_AWARD_ENTRIES', $tablePrefix . 'award_entries'),
             'point_lots' => env('REWARDS_TABLE_POINT_LOTS', $tablePrefix . 'point_lots'),
             'point_movements' => env('REWARDS_TABLE_POINT_MOVEMENTS', $tablePrefix . 'point_movements'),
+            'point_buckets' => env('REWARDS_TABLE_POINT_BUCKETS', $tablePrefix . 'point_buckets'),
             'badge_grants' => env('REWARDS_TABLE_BADGE_GRANTS', $tablePrefix . 'badge_grants'),
             'milestone_cycles' => env('REWARDS_TABLE_MILESTONE_CYCLES', $tablePrefix . 'milestone_cycles'),
             'milestone_contributions' => env('REWARDS_TABLE_MILESTONE_CONTRIBUTIONS', $tablePrefix . 'milestone_contributions'),
@@ -33,11 +34,13 @@ return [
             'point_operations' => env('REWARDS_TABLE_POINT_OPERATIONS', $tablePrefix . 'point_operations'),
             'point_reservation_submissions' => env('REWARDS_TABLE_POINT_RESERVATION_SUBMISSIONS', $tablePrefix . 'point_reservation_submissions'),
             'funding_entries' => env('REWARDS_TABLE_FUNDING_ENTRIES', $tablePrefix . 'funding_entries'),
+            'budget_buckets' => env('REWARDS_TABLE_BUDGET_BUCKETS', $tablePrefix . 'budget_buckets'),
             'budget_movements' => env('REWARDS_TABLE_BUDGET_MOVEMENTS', $tablePrefix . 'budget_movements'),
             'payees' => env('REWARDS_TABLE_PAYEES', $tablePrefix . 'payees'),
             'payout_requests' => env('REWARDS_TABLE_PAYOUT_REQUESTS', $tablePrefix . 'payout_requests'),
             'funding_sources' => env('REWARDS_TABLE_FUNDING_SOURCES', $tablePrefix . 'funding_sources'),
             'benefit_items' => env('REWARDS_TABLE_BENEFIT_ITEMS', $tablePrefix . 'benefit_items'),
+            'benefit_stock_buckets' => env('REWARDS_TABLE_BENEFIT_STOCK_BUCKETS', $tablePrefix . 'benefit_stock_buckets'),
             'benefit_stock_movements' => env('REWARDS_TABLE_BENEFIT_STOCK_MOVEMENTS', $tablePrefix . 'benefit_stock_movements'),
             'benefit_grants' => env('REWARDS_TABLE_BENEFIT_GRANTS', $tablePrefix . 'benefit_grants'),
             'recoveries' => env('REWARDS_TABLE_RECOVERIES', $tablePrefix . 'recoveries'),
@@ -77,6 +80,7 @@ return [
 
     'payouts' => [
         'methods' => ['manual'],
+        'operation_lease_seconds' => 300,
     ],
 
 ];

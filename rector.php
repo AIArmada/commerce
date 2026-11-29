@@ -10,9 +10,10 @@ return RectorConfig::configure()
         __DIR__ . '/tests',
     ])
     ->withSkip([
-        __DIR__ . '/packages/addressing/vendor',
+        __DIR__ . '/packages/*/vendor',
     ])
-    ->withoutParallel()
+    ->withParallel()
+    ->withCache(cacheDirectory: __DIR__ . '/var/cache/rector')
     ->withTypeCoverageLevel(0)
     ->withDeadCodeLevel(0)
     ->withCodeQualityLevel(0);

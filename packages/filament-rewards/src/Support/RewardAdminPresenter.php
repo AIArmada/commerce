@@ -4,17 +4,18 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentRewards\Support;
 
+use AIArmada\Rewards\Data\RewardComponent;
+use AIArmada\Rewards\Data\RewardProgramStatus;
+use AIArmada\Rewards\Data\RewardVerificationLevel;
 use AIArmada\Rewards\Enums\RewardAppealStatus;
 use AIArmada\Rewards\Enums\RewardAwardStatus;
-use AIArmada\Rewards\Enums\RewardComponent;
 use AIArmada\Rewards\Enums\RewardProgramMode;
-use AIArmada\Rewards\Enums\RewardProgramStatus;
-use AIArmada\Rewards\Enums\RewardVerificationLevel;
 use AIArmada\Rewards\Support\RewardRuleValidator;
 use BackedEnum;
+use Filament\Facades\Filament;
+use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -185,7 +186,7 @@ final class RewardAdminPresenter
 
         return match ($value) {
             'active', 'approved', 'fulfilled', 'granted' => 'success',
-            'held', 'pending_review', 'open', 'in_review', 'ready' => 'warning',
+            'held', 'pending_review', 'open', 'in_review', 'ready', 'submitting', 'confirming', 'cancelling', 'cancel_confirmed', 'reconciling' => 'warning',
             'rejected', 'reversed', 'cancelled' => 'danger',
             default => 'gray',
         };
@@ -203,9 +204,15 @@ final class RewardAdminPresenter
 
     public static function staffActor(): ?Authenticatable
     {
-        $user = auth()->user();
+        $user = self::authenticatedUser();
 
         if (! $user instanceof Authenticatable) {
+            return null;
+        }
+
+        $id = $user->getAuthIdentifier();
+
+        if ((! is_string($id) && ! is_int($id)) || mb_trim((string) $id) === '') {
             return null;
         }
 
@@ -215,12 +222,12 @@ final class RewardAdminPresenter
             return $user->hasAnyRole(is_array($roles) ? $roles : ['super_admin', 'admin']) ? $user : null;
         }
 
-        return $user;
+        return $user instanceof Authorizable && Gate::forUser($user)->allows('reward-staff') ? $user : null;
     }
 
     public static function staffRole(): string
     {
-        $user = auth()->user();
+        $user = self::authenticatedUser();
 
         if ($user instanceof Authenticatable && method_exists($user, 'hasRole') && $user->hasRole('super_admin')) {
             return 'admin';
@@ -229,42 +236,69 @@ final class RewardAdminPresenter
         return 'staff';
     }
 
+    public static function canStewardFraud(): bool
+    {
+        $user = self::staffActor();
+
+        return $user instanceof Authorizable && Gate::forUser($user)->allows('reward-fraud-steward');
+    }
+
     public static function canDecideAward(mixed $award, string $ability): bool
     {
-        $user = auth()->user();
+        $user = self::staffActor();
 
-        if (! $user instanceof Authenticatable) {
-            return false;
-        }
+        return $user instanceof Authorizable && Gate::forUser($user)->allows($ability, $award);
+    }
 
-        return Gate::forUser($user)->allows($ability, $award);
+    private static function authenticatedUser(): ?Authenticatable
+    {
+        return Filament::getCurrentPanel() !== null
+            ? Filament::auth()->user()
+            : auth()->user();
     }
 
     public static function canOperatePayout(mixed $request, string $ability): bool
     {
-        $user = auth()->user();
+        $user = self::staffActor();
 
-        if (! $user instanceof Authenticatable) {
-            return false;
-        }
-
-        return Gate::forUser($user)->allows($ability, $request);
+        return $user instanceof Authorizable && Gate::forUser($user)->allows($ability, $request);
     }
 
     public static function recipientLabel(string $recipientType, string $recipientId): string
     {
-        // Deliberately uncached: admin tables are paginated (bounded rows)
-        // and static caches leak across Octane requests.
-        $class = Relation::getMorphedModel($recipientType) ?? $recipientType;
+        return app(RewardAdminLookupCache::class)->recipientLabel($recipientType, $recipientId);
+    }
 
-        if (is_string($class) && class_exists($class) && is_subclass_of($class, Model::class)) {
-            $email = $class::query()->whereKey($recipientId)->value('email');
+    public static function recipientLabelFor(Model $record, string $relation = 'recipient'): string
+    {
+        $recipientId = (string) ($record->getAttribute('recipient_id') ?? '');
 
-            if (is_string($email) && $email !== '') {
-                return $email;
+        if ($record->relationLoaded($relation)) {
+            $recipient = $record->getRelation($relation);
+
+            if ($recipient instanceof Model) {
+                return app(RewardAdminLookupCache::class)->labelForModel($recipient, $recipientId);
             }
         }
 
-        return $recipientId;
+        return self::recipientLabel((string) $record->getAttribute('recipient_type'), $recipientId);
+    }
+
+    public static function awardRecipientLabel(string $awardId, string $fallback = ''): string
+    {
+        return app(RewardAdminLookupCache::class)->awardRecipientLabel($awardId, $fallback);
+    }
+
+    public static function projectedRecipientLabel(Model $record, string $fallback = ''): string
+    {
+        $projected = $record->getAttribute('recipient_label');
+
+        if (is_string($projected) && $projected !== '') {
+            return $projected;
+        }
+
+        $label = self::recipientLabelFor($record);
+
+        return $label !== '' ? $label : $fallback;
     }
 }

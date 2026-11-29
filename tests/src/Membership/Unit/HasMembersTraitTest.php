@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\DB;
 uses(MembershipTestCase::class);
 
 beforeEach(function (): void {
+    TestSubject::$vetoDeletion = false;
     request()->attributes->remove(OwnerContext::REQUEST_KEY);
     $this->subject = TestSubject::query()->create(['name' => 'Test Subject']);
     $this->subject2 = TestSubject::query()->create(['name' => 'Test Subject 2']);
@@ -112,7 +113,7 @@ it('cancels pending records and preserves terminal history when a subject is del
         'role' => MemberRole::Viewer->spatieRoleName(),
         'invited_by' => $this->user->getKey(),
     ]);
-    $terminalInvitation->transitionStatus(InvitationStatus::Accepted, $this->user);
+    $terminalInvitation->transitionTo(InvitationStatus::Accepted, $this->user)->save();
 
     AddMemberAction::make()->handle(
         subject: $this->subject,
@@ -143,6 +144,57 @@ it('cancels pending records and preserves terminal history when a subject is del
     $this->user->unsetRelation('roles');
     expect($this->user->hasRole(MemberRole::Viewer->spatieRoleName()))->toBeTrue();
     setPermissionsTeamId(null);
+});
+
+it('rolls back child cleanup when a deleting listener vetoes the subject delete', function (): void {
+    $pendingApplication = $this->createMembershipApplication([
+        'subject_type' => $this->subject->getMorphClass(),
+        'subject_id' => $this->subject->getKey(),
+        'applicant_id' => $this->user->getKey(),
+        'status' => ApplicationStatus::Pending,
+        'justification' => 'Pending before veto.',
+    ]);
+    $pendingInvitation = $this->createInvitation([
+        'subject_type' => $this->subject->getMorphClass(),
+        'subject_id' => $this->subject->getKey(),
+        'recipient' => 'veto@example.com',
+        'role' => MemberRole::Viewer->spatieRoleName(),
+        'invited_by' => $this->user->getKey(),
+    ]);
+
+    TestSubject::$vetoDeletion = true;
+
+    expect($this->subject->delete())->toBeFalse();
+
+    expect(TestSubject::query()->find($this->subject->getKey()))->not->toBeNull()
+        ->and($pendingApplication->fresh()->status)->toBe(ApplicationStatus::Pending)
+        ->and($pendingApplication->fresh()->cancelled_at)->toBeNull()
+        ->and($pendingInvitation->fresh()->status)->toBe(InvitationStatus::Pending)
+        ->and($pendingInvitation->fresh()->revoked_at)->toBeNull();
+});
+
+it('rolls back deletion and child cleanup with the caller transaction', function (): void {
+    $pendingApplication = $this->createMembershipApplication([
+        'subject_type' => $this->subject->getMorphClass(),
+        'subject_id' => $this->subject->getKey(),
+        'applicant_id' => $this->user->getKey(),
+        'status' => ApplicationStatus::Pending,
+        'justification' => 'Pending before rollback.',
+    ]);
+
+    try {
+        DB::transaction(function (): void {
+            $this->subject->delete();
+
+            throw new RuntimeException('rollback the whole unit');
+        });
+    } catch (RuntimeException) {
+        // expected
+    }
+
+    expect(TestSubject::query()->find($this->subject->getKey()))->not->toBeNull()
+        ->and($pendingApplication->fresh()->status)->toBe(ApplicationStatus::Pending)
+        ->and($pendingApplication->fresh()->cancelled_at)->toBeNull();
 });
 
 it('cascades pending lifecycle records across owner scopes', function (): void {
