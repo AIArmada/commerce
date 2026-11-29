@@ -134,7 +134,7 @@ final class EventLocation extends Model
      */
     public function event(): BelongsTo
     {
-        return $this->belongsTo(ModelResolver::eventClass());
+        return $this->belongsTo(ModelResolver::eventClass(), 'event_id');
     }
 
     /**
@@ -166,7 +166,7 @@ final class EventLocation extends Model
      */
     public function venue(): BelongsTo
     {
-        return $this->belongsTo(ModelResolver::venueClass());
+        return $this->belongsTo(ModelResolver::venueClass(), 'venue_id');
     }
 
     /**
@@ -174,7 +174,7 @@ final class EventLocation extends Model
      */
     public function venueSpace(): BelongsTo
     {
-        return $this->belongsTo(ModelResolver::venueSpaceClass());
+        return $this->belongsTo(ModelResolver::venueSpaceClass(), 'venue_space_id');
     }
 
     /**

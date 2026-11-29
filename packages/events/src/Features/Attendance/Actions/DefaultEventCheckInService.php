@@ -114,7 +114,8 @@ final class DefaultEventCheckInService implements EventCheckInService
             ?? null;
 
         $occurrenceId = $occurrenceId !== null ? (string) $occurrenceId : null;
-        $occurrenceId = $this->resolveOccurrenceId($eventId, $occurrenceId);
+        $isWalkIn = ($data['attendance_type'] ?? null) === 'walk_in';
+        $occurrenceId = $this->resolveOccurrenceId($eventId, $occurrenceId, $isWalkIn);
 
         if ($session !== null && (string) $session->getAttribute('event_occurrence_id') !== $occurrenceId) {
             throw new InvalidArgumentException('The selected session does not belong to the selected event occurrence.');
@@ -138,6 +139,7 @@ final class DefaultEventCheckInService implements EventCheckInService
         [$attendance, $wasCreated] = DB::transaction(function () use (
             $data,
             $eventId,
+            $isWalkIn,
             $occurrenceId,
             $participant,
             $pass,
@@ -164,6 +166,7 @@ final class DefaultEventCheckInService implements EventCheckInService
                 $eventId,
                 $occurrenceId,
                 $sessionId,
+                $isWalkIn,
             );
 
             $existing = $this->findActiveAttendance(
@@ -464,6 +467,7 @@ final class DefaultEventCheckInService implements EventCheckInService
         string $eventId,
         string $occurrenceId,
         ?string $sessionId,
+        bool $isWalkIn,
     ): void {
         if ($lockedPass instanceof Pass) {
             $passScope = $this->passScopeIds($lockedPass);
@@ -509,9 +513,7 @@ final class DefaultEventCheckInService implements EventCheckInService
             throw new InvalidArgumentException('The selected occurrence does not belong to the selected event.');
         }
 
-        if (! $this->lifecycle->canCheckIn($this->statusValue($occurrence))) {
-            throw new InvalidArgumentException('The selected occurrence is not accepting check-ins.');
-        }
+        $this->assertOccurrenceAcceptsCheckIn($occurrence, $isWalkIn);
     }
 
     /**
@@ -595,15 +597,14 @@ final class DefaultEventCheckInService implements EventCheckInService
         return $attendance;
     }
 
-    private function resolveOccurrenceId(string $eventId, ?string $occurrenceId): string
+    private function resolveOccurrenceId(string $eventId, ?string $occurrenceId, bool $isWalkIn): string
     {
         $occurrenceClass = ModelResolver::occurrenceClass();
 
         if ($occurrenceId === null) {
-            $statuses = config(
-                'events.lifecycle.occurrence.check_in_accepting_statuses',
-                ['scheduled', 'published', 'live'],
-            );
+            $statuses = $isWalkIn
+                ? config('events.lifecycle.occurrence.walk_in_accepting_statuses', ['scheduled', 'published', 'live'])
+                : config('events.lifecycle.occurrence.check_in_accepting_statuses', ['scheduled', 'published', 'live']);
 
             /** @var Model|null $occurrence */
             $occurrence = $occurrenceClass::query()
@@ -629,11 +630,21 @@ final class DefaultEventCheckInService implements EventCheckInService
             throw new InvalidArgumentException('The selected occurrence does not belong to the selected event.');
         }
 
-        if (! $this->lifecycle->canCheckIn($this->statusValue($occurrence))) {
+        $this->assertOccurrenceAcceptsCheckIn($occurrence, $isWalkIn);
+
+        return $occurrenceId;
+    }
+
+    private function assertOccurrenceAcceptsCheckIn(Model $occurrence, bool $isWalkIn): void
+    {
+        $acceptsCheckIn = $isWalkIn
+            ? $this->lifecycle->canWalkIn($this->statusValue($occurrence))
+            : $this->lifecycle->canCheckIn($this->statusValue($occurrence));
+
+        if (! $acceptsCheckIn) {
             throw new InvalidArgumentException('The selected occurrence is not accepting check-ins.');
         }
 
-        return $occurrenceId;
     }
 
     private function statusValue(Model $model): string

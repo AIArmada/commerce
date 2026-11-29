@@ -18,14 +18,13 @@ use AIArmada\Events\Features\Catalog\Models\EventLanguage;
 use AIArmada\Events\Features\Catalog\Models\EventLink;
 use AIArmada\Events\Features\Catalog\Models\EventMaterial;
 use AIArmada\Events\Features\Catalog\Models\EventMedia;
-use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventRecurrenceRule;
 use AIArmada\Events\Features\Catalog\Models\EventReference;
 use AIArmada\Events\Features\Catalog\Models\EventRevision;
 use AIArmada\Events\Features\Catalog\Models\EventSeriesItem;
-use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
 use AIArmada\Events\Platform\ExtensionRegistry;
+use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -76,12 +75,12 @@ final class DeleteCatalogScopeDependents
 
         DB::transaction(function () use ($scopeType, $scopeId, $column, $morphClass): void {
             if ($scopeType === 'event') {
-                $this->deleteThroughModels(EventOccurrence::class, 'event_id', $scopeId);
-                $this->deleteThroughModels(EventSession::class, 'event_id', $scopeId);
+                $this->deleteThroughModels(ModelResolver::occurrenceClass(), 'event_id', $scopeId);
+                $this->deleteThroughModels(ModelResolver::sessionClass(), 'event_id', $scopeId);
             }
 
             if ($scopeType === 'occurrence') {
-                $this->deleteThroughModels(EventSession::class, 'event_occurrence_id', $scopeId);
+                $this->deleteThroughModels(ModelResolver::sessionClass(), 'event_occurrence_id', $scopeId);
             }
 
             foreach (self::SCOPED_CHILDREN as $modelClass => $columns) {

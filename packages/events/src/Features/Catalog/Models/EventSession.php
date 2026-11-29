@@ -91,7 +91,7 @@ use Spatie\ModelStates\HasStates;
  * @property-read Collection<int, Model> $updates
  * @property-read Collection<int, SeatMap> $seatMaps
  */
-final class EventSession extends Model implements HasMedia, InheritsOwnerScope
+class EventSession extends Model implements HasMedia, InheritsOwnerScope
 {
     use HasContactMethods;
     use HasFactory;
@@ -174,7 +174,7 @@ final class EventSession extends Model implements HasMedia, InheritsOwnerScope
      */
     public function event(): BelongsTo
     {
-        return $this->belongsTo(ModelResolver::eventClass());
+        return $this->belongsTo(ModelResolver::eventClass(), 'event_id');
     }
 
     /**
@@ -182,7 +182,10 @@ final class EventSession extends Model implements HasMedia, InheritsOwnerScope
      */
     public function occurrence(): BelongsTo
     {
-        return $this->belongsTo(EventOccurrence::class, 'event_occurrence_id');
+        /** @var class-string<EventOccurrence> $model */
+        $model = ModelResolver::occurrenceClass();
+
+        return $this->belongsTo($model, 'event_occurrence_id');
     }
 
     /**

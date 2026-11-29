@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEvents\Extensions;
 
+use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\FilamentEvents\Contracts\EventFormExtension;
 use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
 use Filament\Schemas\Components\Component;
@@ -16,7 +17,7 @@ use Spatie\MediaLibrary\HasMedia;
  * Registered out of the box via `filament-events.resources.event_form_extensions`.
  * Hosts with different media needs can remove or replace it in config; the
  * collections and conversions come from the `events` package media profile.
- * Renders nothing when the resolved event model does not support media.
+ * Resolves the configured event model before rendering uploads.
  */
 final class DefaultEventMediaExtension implements EventFormExtension
 {
@@ -25,9 +26,9 @@ final class DefaultEventMediaExtension implements EventFormExtension
      */
     public function components(): array
     {
-        $eventClass = config('events.models.event');
+        $eventClass = ModelResolver::eventClass();
 
-        if (! is_string($eventClass) || ! is_a($eventClass, HasMedia::class, true)) {
+        if (! is_a($eventClass, HasMedia::class, true)) {
             return [];
         }
 

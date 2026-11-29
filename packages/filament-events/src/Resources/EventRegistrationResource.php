@@ -6,13 +6,16 @@ namespace AIArmada\FilamentEvents\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\LikeSearch;
+use AIArmada\Contacting\Features\ContactMethods\Models\ContactMethod;
 use AIArmada\Customers\Models\Customer;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
-use AIArmada\Events\Features\Registrations\Models\EventRegistrationParticipant;
 use AIArmada\Events\Features\Registrations\States\RegistrationStatus\RegistrationStatus;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\FilamentEvents\Actions\Exporter\EventRegistrationExporter;
+use AIArmada\FilamentEvents\Actions\Exporter\Jobs\OwnerAwarePrepareCsvExport;
 use AIArmada\FilamentEvents\Actions\Importer\EventRegistrationImporter;
+use AIArmada\FilamentEvents\Actions\Importer\Jobs\OwnerAwareImportCsv;
+use AIArmada\FilamentEvents\Support\OwnerContextOptions;
 use BackedEnum;
 use Filament\Actions\ExportAction;
 use Filament\Actions\ImportAction;
@@ -25,6 +28,9 @@ use Filament\Support\Contracts\HasColor;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use UnitEnum;
 
 final class EventRegistrationResource extends Resource
@@ -50,15 +56,22 @@ final class EventRegistrationResource extends Resource
         return is_numeric($sort) ? (int) $sort : null;
     }
 
-    /* @phpstan-ignore return.type */
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<EventRegistration> $query */
         $query = parent::getEloquentQuery();
 
         return $query
             ->whereHas('event', fn (Builder $eventQuery): Builder => OwnerUiScope::apply($eventQuery, includeGlobal: false))
-            ->with(['event', 'occurrence', 'registrant', 'participants.contactMethods']);
+            ->with([
+                'event',
+                'occurrence',
+                'registrant' => fn (MorphTo $relation): MorphTo => $relation->morphWith([
+                    Customer::class => [
+                        'resolvableContactMethods' => fn (MorphMany $contacts): MorphMany => $contacts->whereIn('type', ['email', 'phone']),
+                    ],
+                ]),
+                'displayParticipant.contactMethods',
+            ]);
     }
 
     public static function table(Table $table): Table
@@ -76,57 +89,69 @@ final class EventRegistrationResource extends Resource
                             return mb_trim(($registrant->first_name ?? '') . ' ' . ($registrant->last_name ?? ''));
                         }
 
-                        return $record->participants->first()?->name ?? '';
+                        return $record->displayParticipant?->name ?? '';
                     })
                     ->searchable(query: function (Builder $query, string $search): Builder {
                         $pattern = LikeSearch::contains($search);
 
-                        return $query
-                            ->whereHas('registrant', function (Builder $q) use ($pattern): void {
-                                LikeSearch::whereLike($q, 'first_name', $pattern);
-                                LikeSearch::orWhereLike($q, 'last_name', $pattern);
-                            })
-                            ->orWhereHas('participants', fn (Builder $q) => LikeSearch::whereLike($q, 'name', $pattern));
+                        return $query->where(function (Builder $nested) use ($pattern): void {
+                            $nested->whereHas('participants', fn (Builder $q) => LikeSearch::whereLike($q, 'name', $pattern));
+
+                            if (class_exists(Customer::class)) {
+                                $nested->orWhereHasMorph('registrant', [Customer::class], function (Builder $q) use ($pattern): void {
+                                    LikeSearch::whereLike($q, 'first_name', $pattern);
+                                    LikeSearch::orWhereLike($q, 'last_name', $pattern);
+                                });
+                            }
+                        });
                     }),
                 Tables\Columns\TextColumn::make('registrant.email')
                     ->label('Email')
                     ->state(function (EventRegistration $record): ?string {
                         $registrant = $record->registrant;
                         if ($registrant instanceof Customer) {
-                            return $registrant->resolveEmail()
-                                ?? static::participantContactValue($record->participants->first(), 'email');
+                            return static::registrantContact($registrant, 'email')
+                                ?? $record->displayParticipant?->resolveEmail();
                         }
 
-                        return static::participantContactValue($record->participants->first(), 'email');
+                        return $record->displayParticipant?->resolveEmail();
                     })
                     ->copyable()
                     ->searchable(query: function (Builder $query, string $search): Builder {
                         $pattern = LikeSearch::contains($search);
 
-                        return $query->whereHasMorph(
-                            'registrant',
-                            [Customer::class],
-                            fn (Builder $registrantQuery): Builder => $registrantQuery->whereHas(
-                                'contactMethods',
-                                fn (Builder $contactQuery): Builder => $contactQuery
-                                    ->where('type', 'email')
-                                    ->where(function (Builder $valueQuery) use ($pattern): void {
-                                        LikeSearch::whereLike($valueQuery, 'normalized_value', $pattern);
-                                        LikeSearch::orWhereLike($valueQuery, 'value', $pattern);
-                                    }),
-                            ),
-                        );
+                        $matchContact = static fn (Builder $contactQuery): Builder => $contactQuery
+                            ->where('type', 'email')
+                            ->whereNotNull('normalized_value')
+                            ->where(fn (Builder $validity): Builder => $validity->whereNull('valid_from')->orWhere('valid_from', '<=', now()))
+                            ->where(fn (Builder $validity): Builder => $validity->whereNull('valid_until')->orWhere('valid_until', '>=', now()))
+                            ->where(function (Builder $valueQuery) use ($pattern): void {
+                                LikeSearch::whereLike($valueQuery, 'normalized_value', $pattern);
+                                LikeSearch::orWhereLike($valueQuery, 'value', $pattern);
+                            });
+
+                        return $query->where(function (Builder $nested) use ($matchContact): void {
+                            $nested->whereHas('participants.contactMethods', $matchContact);
+
+                            if (class_exists(Customer::class)) {
+                                $nested->orWhereHasMorph(
+                                    'registrant',
+                                    [Customer::class],
+                                    fn (Builder $registrantQuery): Builder => $registrantQuery->whereHas('contactMethods', $matchContact),
+                                );
+                            }
+                        });
                     }),
                 Tables\Columns\TextColumn::make('registrant.phone')
                     ->label('Phone')
                     ->state(function (EventRegistration $record): ?string {
                         $registrant = $record->registrant;
                         if ($registrant instanceof Customer) {
-                            return $registrant->resolvePhone()
-                                ?? static::participantContactValue($record->participants->first(), 'phone');
+                            return static::registrantContact($registrant, 'phone')
+                                ?? $record->displayParticipant?->resolvePhone();
                         }
 
-                        return static::participantContactValue($record->participants->first(), 'phone');
+                        return $record->displayParticipant?->resolvePhone();
                     })
                     ->copyable(),
                 Tables\Columns\TextColumn::make('registrant.company')
@@ -161,15 +186,35 @@ final class EventRegistrationResource extends Resource
                 ImportAction::make()
                     ->importer(EventRegistrationImporter::class)
                     ->label('Import Registrations')
+                    ->job(OwnerAwareImportCsv::class)
+                    ->options(fn (): array => OwnerContextOptions::forCurrentOwner())
                     ->visible(fn (): bool => static::canCreate())
                     ->authorize(fn (): bool => static::canCreate()),
                 ExportAction::make()
                     ->exporter(EventRegistrationExporter::class)
-                    ->label('Export Registrations'),
+                    ->label('Export Registrations')
+                    ->job(OwnerAwarePrepareCsvExport::class)
+                    ->options(fn (): array => OwnerContextOptions::forCurrentOwner())
+                    ->visible(fn (): bool => static::canViewAny())
+                    ->authorize(fn (): bool => static::canViewAny()),
             ])
             ->actions([
                 ViewAction::make(),
             ]);
+    }
+
+    private static function registrantContact(Customer $customer, string $type): ?string
+    {
+        if (! $customer->relationLoaded('resolvableContactMethods')) {
+            return $type === 'email' ? $customer->resolveEmail() : $customer->resolvePhone();
+        }
+
+        /** @var Collection<int, ContactMethod> $contacts */
+        $contacts = $customer->getRelation('resolvableContactMethods');
+        $value = $contacts->firstWhere('type', $type)?->normalized_value;
+        $value = is_string($value) ? mb_trim($value) : '';
+
+        return $value === '' ? null : $value;
     }
 
     public static function infolist(Schema $schema): Schema
@@ -206,34 +251,5 @@ final class EventRegistrationResource extends Resource
             'index' => EventRegistrationResource\Pages\ListEventRegistrations::route('/'),
             'view' => EventRegistrationResource\Pages\ViewEventRegistration::route('/{record}'),
         ];
-    }
-
-    private static function participantContactValue(?EventRegistrationParticipant $participant, string $type): ?string
-    {
-        if (! $participant instanceof EventRegistrationParticipant) {
-            return null;
-        }
-
-        $contact = $participant->relationLoaded('contactMethods')
-            ? $participant->contactMethods
-                ->where('type', $type)
-                ->sortByDesc('is_primary')
-                ->sortBy('sort_order')
-                ->first()
-            : $participant->contactMethods()
-                ->where('type', $type)
-                ->orderByDesc('is_primary')
-                ->orderBy('sort_order')
-                ->first();
-
-        $value = $contact?->normalized_value ?? $contact?->value;
-
-        if (! is_string($value)) {
-            return null;
-        }
-
-        $value = mb_trim($value);
-
-        return $value !== '' ? $value : null;
     }
 }

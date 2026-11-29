@@ -6,15 +6,16 @@ namespace AIArmada\FilamentEvents\Pages;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\LikeSearch;
-use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
-use AIArmada\Events\Contracts\EventCheckInService;
+use AIArmada\Events\Contracts\EventAdministrativeCheckIn;
 use AIArmada\Events\Features\Catalog\Models\Event;
-use AIArmada\Events\Features\Registrations\Models\EventRegistration;
+use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Ticketing\Features\Passes\Models\Pass;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Schema;
@@ -23,6 +24,12 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use UnitEnum;
 
 final class CheckInConsole extends Page implements HasTable
@@ -35,11 +42,7 @@ final class CheckInConsole extends Page implements HasTable
 
     protected static ?string $slug = 'events/check-in';
 
-    public ?string $search = '';
-
     public ?string $passOrRegistration = '';
-
-    public array $checkInResult = [];
 
     public function table(Table $table): Table
     {
@@ -58,24 +61,25 @@ final class CheckInConsole extends Page implements HasTable
                     ->label('Check In')
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
+                    ->authorize(fn (Pass $record): bool => $this->canCheckInPass($record))
                     ->action(function (Pass $record): void {
-                        $registration = $record->registration;
-
-                        if (! $registration instanceof EventRegistration) {
-                            return;
+                        try {
+                            app(EventAdministrativeCheckIn::class)->checkInPass((string) $record->getKey(), Filament::auth()->user());
+                        } catch (ValidationException | InvalidArgumentException | ModelNotFoundException) {
+                            $this->notifyCheckInFailed();
                         }
-
-                        app(EventCheckInService::class)->checkInWithResult([
-                            'event_id' => $registration->event_id,
-                            'event_occurrence_id' => $record->occurrence_id ?? $registration->event_occurrence_id,
-                            'pass_id' => $record->id,
-                            'event_registration_id' => $registration->id,
-                            'attendance_type' => 'registered',
-                            'check_in_source' => 'admin',
-                        ]);
                     })
                     ->visible(fn (Pass $record) => $record->isValid()),
             ]);
+    }
+
+    public static function canAccess(): bool
+    {
+        $user = Filament::auth()->user();
+
+        return $user !== null
+            && parent::canAccess()
+            && Gate::forUser($user)->allows('viewAny', ModelResolver::registrationClass());
     }
 
     public static function getNavigationGroup(): string | UnitEnum | null
@@ -86,23 +90,26 @@ final class CheckInConsole extends Page implements HasTable
     private function getFilteredQuery(): Builder
     {
         $query = Pass::query()
-            ->with('registration')
-            ->where('registration_type', (new EventRegistration)->getMorphClass())
+            ->with(['registration.event.owner'])
+            ->where('registration_type', (new (ModelResolver::registrationClass()))->getMorphClass())
             ->whereHasMorph(
                 'registration',
-                [EventRegistration::class],
+                [ModelResolver::registrationClass()],
                 fn (Builder $registrationQuery): Builder => $registrationQuery
                     ->whereHas('event', fn (Builder $eventQuery): Builder => OwnerUiScope::apply($eventQuery, includeGlobal: false))
             );
 
-        if ($this->passOrRegistration) {
-            $pattern = LikeSearch::contains($this->passOrRegistration);
+        $search = mb_trim($this->passOrRegistration ?? '');
+
+        if ($search !== '') {
+            $pattern = LikeSearch::contains($search);
 
             $query->where(function (Builder $q) use ($pattern): void {
                 LikeSearch::whereLike($q, 'pass_no', $pattern);
-                $q->orWhereHas(
+                $q->orWhereHasMorph(
                     'registration',
-                    fn (Builder $r) => LikeSearch::whereLike($r, 'registration_no', $pattern)
+                    [ModelResolver::registrationClass()],
+                    fn (Builder $r) => LikeSearch::whereLike($r, 'registration_no', $pattern),
                 );
             });
         }
@@ -117,47 +124,60 @@ final class CheckInConsole extends Page implements HasTable
                 ->label('Search')
                 ->form([
                     TextInput::make('query')
-                        ->label('Pass Number, Registration #, or Name')
+                        ->maxLength(255)
+                        ->label('Pass Number or Registration #')
                         ->placeholder('e.g. PASS-ABC123 or REG-001')
                         ->autocomplete(false),
                 ])
                 ->action(function (array $data): void {
-                    $this->passOrRegistration = $data['query'];
+                    $this->passOrRegistration = $data['query'] ?? '';
+                    $this->resetPage();
                 }),
             Action::make('walkIn')
                 ->label('Walk-In Check-In')
                 ->icon('heroicon-o-user-plus')
                 ->color('warning')
+                ->authorize(fn (): bool => static::canAccess())
                 ->form([
                     Select::make('event_id')
                         ->label('Event')
                         ->searchable()
                         ->getSearchResultsUsing(function (string $search): array {
-                            $query = OwnerUiScope::apply(Event::query(), includeGlobal: false);
+                            $query = $this->walkInEvents();
                             LikeSearch::whereLike($query, 'title', LikeSearch::contains($search));
 
                             return $query
                                 ->orderBy('title')
                                 ->limit(50)
+                                ->get()
+                                ->filter($this->canManageAdmissions(...))
                                 ->pluck('title', 'id')
                                 ->all();
                         })
-                        ->getOptionLabelUsing(fn (mixed $value): ?string => OwnerUiScope::apply(Event::query(), includeGlobal: false)
-                            ->whereKey($value)
-                            ->value('title'))
+                        ->getOptionLabelUsing(function (mixed $value): ?string {
+                            if (! is_string($value) || ! Str::isUuid($value)) {
+                                return null;
+                            }
+
+                            $event = $this->walkInEvents()->find($value);
+
+                            return $event !== null && $this->canManageAdmissions($event) ? $event->title : null;
+                        })
                         ->required(),
-                    TextInput::make('attendee_name')->label('Name'),
-                    TextInput::make('attendee_email')->label('Email'),
+                    TextInput::make('attendee_name')->label('Name')->maxLength(255),
+                    TextInput::make('attendee_email')->label('Email')->email()->maxLength(255),
                 ])
                 ->action(function (array $data): void {
-                    OwnerWriteGuard::findOrFailForOwner(Event::class, $data['event_id']);
-
-                    app(EventCheckInService::class)->checkInWithResult([
-                        'event_id' => $data['event_id'],
-                        'attendance_type' => 'walk_in',
-                        'check_in_source' => 'admin',
-                        'metadata' => ['name' => $data['attendee_name'] ?? null, 'email' => $data['attendee_email'] ?? null],
-                    ]);
+                    try {
+                        app(EventAdministrativeCheckIn::class)->checkInWalkIn(
+                            $data['event_id'],
+                            Filament::auth()->user(),
+                            $data['attendee_name'] ?? null,
+                            $data['attendee_email'] ?? null,
+                        );
+                    } catch (ValidationException | InvalidArgumentException | ModelNotFoundException) {
+                        $this->notifyCheckInFailed();
+                    }
                 }),
         ];
     }
@@ -168,5 +188,45 @@ final class CheckInConsole extends Page implements HasTable
             ->components([
                 EmbeddedTable::make(),
             ]);
+    }
+
+    private function canCheckInPass(Pass $record): bool
+    {
+        $registration = $record->registration;
+
+        if (! $registration instanceof Model) {
+            return false;
+        }
+
+        $event = $registration->relationLoaded('event') ? $registration->getRelation('event') : null;
+
+        return $event instanceof Event && $this->canManageAdmissions($event);
+    }
+
+    /** @return Builder<Event> */
+    private function walkInEvents(): Builder
+    {
+        return OwnerUiScope::apply(ModelResolver::eventClass()::query(), includeGlobal: false)
+            ->with('owner')
+            ->whereHas('occurrences', fn (Builder $query): Builder => $query->whereIn(
+                'status',
+                config('events.lifecycle.occurrence.walk_in_accepting_statuses', ['scheduled', 'published', 'live']),
+            ));
+    }
+
+    private function canManageAdmissions(Event $event): bool
+    {
+        $user = Filament::auth()->user();
+
+        return $user !== null && Gate::forUser($user)->allows('manageAdmissions', $event);
+    }
+
+    private function notifyCheckInFailed(): void
+    {
+        Notification::make()
+            ->title('Check-in failed')
+            ->body('This pass or registration is no longer eligible for check-in.')
+            ->danger()
+            ->send();
     }
 }
