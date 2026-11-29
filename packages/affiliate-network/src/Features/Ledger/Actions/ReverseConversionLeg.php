@@ -128,7 +128,7 @@ final class ReverseConversionLeg
             return;
         }
 
-        $sourceRef = LedgerSourceRef::forLeg($leg->link_id, $leg->coupon_code, (string) $leg->offer_id);
+        $sourceRef = LedgerSourceRef::forLeg($leg->link_id, $leg->coupon_code, (string) $leg->offer_id, $leg->site_id);
 
         $this->ledger->voidPosting($sourceRef, (string) $leg->external_reference, $reason, (string) $leg->event_type);
     }
