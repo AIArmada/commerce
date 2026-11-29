@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentReferences\Schemas;
 
+use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\References\Enums\ReferencePartType;
 use AIArmada\References\Enums\ReferenceRecordKind;
 use AIArmada\References\Enums\ReferenceType;
@@ -47,7 +48,7 @@ final class ReferenceForm
                         ->afterStateUpdated(function (mixed $state, callable $set): void {
                             $set('parent_id', null);
 
-                            if ($state !== ReferenceRecordKind::Edition->value) {
+                            if (self::normalizeKind($state) !== ReferenceRecordKind::Edition->value) {
                                 $set('edition_number', null);
                                 $set('edition_label', null);
                             }
@@ -55,22 +56,22 @@ final class ReferenceForm
                     Select::make('parent_id')
                         ->label('Parent reference')
                         ->searchable()
-                        ->hidden(fn (callable $get): bool => $get('record_kind') === ReferenceRecordKind::Work->value)
+                        ->hidden(fn (callable $get): bool => self::normalizeKind($get('record_kind')) === ReferenceRecordKind::Work->value)
                         ->dehydratedWhenHidden()
-                        ->required(fn (callable $get): bool => $get('record_kind') !== ReferenceRecordKind::Work->value)
+                        ->required(fn (callable $get): bool => self::normalizeKind($get('record_kind')) !== ReferenceRecordKind::Work->value)
                         ->rule('uuid')
-                        ->rule(fn (callable $get) => Rule::prohibitedIf($get('record_kind') === ReferenceRecordKind::Work->value))
+                        ->rule(fn (callable $get) => Rule::prohibitedIf(self::normalizeKind($get('record_kind')) === ReferenceRecordKind::Work->value))
                         ->getSearchResultsUsing(fn (string $search, callable $get, ?Reference $record): array => self::searchParents($get('record_kind'), $search, $record?->id))
                         ->getOptionLabelUsing(fn (mixed $value, callable $get, ?Reference $record): ?string => self::parentLabel($get('record_kind'), $value, $record?->id))
                         ->helperText('Works have no parent. Editions belong to works; parts belong to works or editions.'),
                     TextInput::make('edition_number')->integer()->minValue(1)->maxValue(2147483647)
-                        ->hidden(fn (callable $get): bool => $get('record_kind') !== ReferenceRecordKind::Edition->value)
+                        ->hidden(fn (callable $get): bool => self::normalizeKind($get('record_kind')) !== ReferenceRecordKind::Edition->value)
                         ->dehydratedWhenHidden()
-                        ->rule(fn (callable $get) => Rule::prohibitedIf($get('record_kind') !== ReferenceRecordKind::Edition->value)),
+                        ->rule(fn (callable $get) => Rule::prohibitedIf(self::normalizeKind($get('record_kind')) !== ReferenceRecordKind::Edition->value)),
                     TextInput::make('edition_label')->maxLength(255)
-                        ->hidden(fn (callable $get): bool => $get('record_kind') !== ReferenceRecordKind::Edition->value)
+                        ->hidden(fn (callable $get): bool => self::normalizeKind($get('record_kind')) !== ReferenceRecordKind::Edition->value)
                         ->dehydratedWhenHidden()
-                        ->rule(fn (callable $get) => Rule::prohibitedIf($get('record_kind') !== ReferenceRecordKind::Edition->value)),
+                        ->rule(fn (callable $get) => Rule::prohibitedIf(self::normalizeKind($get('record_kind')) !== ReferenceRecordKind::Edition->value)),
                 ])->columns(2),
             Section::make('Citation parts')
                 ->schema([
@@ -124,7 +125,7 @@ final class ReferenceForm
     /** @return array<string, string> */
     public static function searchParents(mixed $kind, string $search, ?string $recordId = null): array
     {
-        if (! in_array($kind, [ReferenceRecordKind::Edition->value, ReferenceRecordKind::Part->value], true)) {
+        if (! in_array(self::normalizeKind($kind), [ReferenceRecordKind::Edition->value, ReferenceRecordKind::Part->value], true)) {
             return [];
         }
 
@@ -133,11 +134,10 @@ final class ReferenceForm
             return [];
         }
 
-        // Explicit portable escape character: backslashes remain literal on PostgreSQL and SQLite.
-        $pattern = '%' . strtr($term, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
+        $query = self::parentQuery($kind, $recordId);
+        LikeSearch::whereLike($query, 'title', LikeSearch::contains($term));
 
-        return self::parentQuery($kind, $recordId)
-            ->whereRaw("title LIKE ? ESCAPE '!'", [$pattern])
+        return $query
             ->orderBy('title')
             ->orderBy('id')
             ->limit(50)
@@ -147,7 +147,7 @@ final class ReferenceForm
 
     public static function parentLabel(mixed $kind, mixed $value, ?string $recordId = null): ?string
     {
-        if (! in_array($kind, [ReferenceRecordKind::Edition->value, ReferenceRecordKind::Part->value], true)
+        if (! in_array(self::normalizeKind($kind), [ReferenceRecordKind::Edition->value, ReferenceRecordKind::Part->value], true)
             || ! is_string($value) || ! Str::isUuid($value)) {
             return null;
         }
@@ -158,7 +158,7 @@ final class ReferenceForm
     /** @return Builder<Reference> */
     public static function parentQuery(mixed $kind, ?string $recordId = null): Builder
     {
-        $kind = $kind instanceof ReferenceRecordKind ? $kind->value : $kind;
+        $kind = self::normalizeKind($kind);
         $kinds = match ($kind) {
             ReferenceRecordKind::Edition->value => [ReferenceRecordKind::Work->value],
             ReferenceRecordKind::Part->value => [ReferenceRecordKind::Work->value, ReferenceRecordKind::Edition->value],
@@ -186,5 +186,10 @@ final class ReferenceForm
     public static function partOptions(): array
     {
         return collect(ReferencePartType::cases())->mapWithKeys(fn (ReferencePartType $type): array => [$type->value => $type->label()])->all();
+    }
+
+    private static function normalizeKind(mixed $kind): ?string
+    {
+        return $kind instanceof ReferenceRecordKind ? $kind->value : (is_string($kind) ? $kind : null);
     }
 }

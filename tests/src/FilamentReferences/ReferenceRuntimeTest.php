@@ -86,6 +86,7 @@ it('restricts parent options by kind and current owner', function (): void {
 
     expect(ReferenceForm::parentQuery('work')->count())->toBe(0)
         ->and(ReferenceForm::parentQuery('edition')->pluck('id')->all())->toBe([$work->id])
+        ->and(ReferenceForm::parentQuery(ReferenceRecordKind::Edition)->pluck('id')->all())->toBe([$work->id])
         ->and(ReferenceForm::parentQuery('part', $edition->id)->pluck('id')->all())->toBe([$work->id]);
 });
 
@@ -186,7 +187,10 @@ it('searches literal parent title wildcards without querying for works', functio
     $literal = Reference::create(['type' => ReferenceType::Book, 'title' => '100%_literal']);
     Reference::create(['type' => ReferenceType::Book, 'title' => '100XXliteral']);
 
-    expect(ReferenceForm::searchParents('edition', '%_'))->toBe([$literal->id => $literal->title]);
+    expect(ReferenceForm::searchParents('edition', '%_'))->toBe([$literal->id => $literal->title])
+        ->and(ReferenceForm::searchParents(ReferenceRecordKind::Edition, '%_'))->toBe([$literal->id => $literal->title])
+        ->and(ReferenceForm::parentLabel('part', $literal->id))->toBe($literal->title)
+        ->and(ReferenceForm::parentLabel(ReferenceRecordKind::Part, $literal->id))->toBe($literal->title);
 
     DB::enableQueryLog();
 
@@ -194,6 +198,8 @@ it('searches literal parent title wildcards without querying for works', functio
         DB::flushQueryLog();
         expect(ReferenceForm::searchParents('work', '%'))->toBe([])
             ->and(ReferenceForm::parentLabel('work', $literal->id))->toBeNull()
+            ->and(ReferenceForm::searchParents(ReferenceRecordKind::Work, '%'))->toBe([])
+            ->and(ReferenceForm::parentLabel(ReferenceRecordKind::Work, $literal->id))->toBeNull()
             ->and(DB::getQueryLog())->toBe([]);
     } finally {
         DB::disableQueryLog();
