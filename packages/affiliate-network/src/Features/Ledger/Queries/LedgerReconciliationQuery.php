@@ -216,7 +216,7 @@ final class LedgerReconciliationQuery
         }
 
         $posted = $legs->where('status', LegStatus::Posted)->whereNull('parent_leg_id');
-        $payable = $legs->where('status', LegStatus::Posted);
+        $payable = $legs->where('status', LegStatus::Posted)->filter(static fn (NetworkConversionLeg $leg): bool => $leg->parent_leg_id === null || $leg->adjustment_sequence !== null);
         $payoutByCurrency = [];
 
         foreach ($payable as $leg) {
