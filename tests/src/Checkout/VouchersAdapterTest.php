@@ -13,6 +13,7 @@ use AIArmada\Checkout\Events\CheckoutCompleted;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\States\Completed;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use AIArmada\Orders\Models\Order;
@@ -349,6 +350,10 @@ it('reserves and redeems the committed voucher identity when a tenant shadows a 
     expect($job->afterCommit)->toBeTrue()
         ->and($job->sessionId)->toBe($session->id)
         ->and($job->ownerId)->toBe($owner->getKey());
+
+    $resolver = mock(OwnerResolverInterface::class);
+    $resolver->shouldReceive('resolve')->andReturnNull();
+    app()->instance(OwnerResolverInterface::class, $resolver);
 
     OwnerContext::flushState();
     expect(OwnerContext::hasOverride())->toBeFalse()

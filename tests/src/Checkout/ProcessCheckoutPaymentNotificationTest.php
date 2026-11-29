@@ -289,7 +289,7 @@ it('stamps and deduplicates Stripe webhook deliveries by their actual event type
         'data' => ['object' => [
             'id' => 'pi_checkout_stripe_type',
             'status' => 'succeeded',
-            'metadata' => ['checkout_session_id' => $session->id],
+            'metadata' => ['checkout_session_id' => CheckoutPaymentReference::forSession($session)],
         ]],
     ];
 
