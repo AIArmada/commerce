@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\Membership\Actions;
 
-use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Membership\Data\InvitationActorData;
 use AIArmada\Membership\Enums\InvitationStatus;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Events\MembershipInvitationAccepted;
 use AIArmada\Membership\Models\MembershipInvitation;
 use AIArmada\Membership\Support\InvitationChannelManager;
+use AIArmada\Membership\Support\MembershipSubjectGuard;
 use AIArmada\Membership\Support\MembershipUserModel;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +23,7 @@ final class AcceptInvitationAction
 
     public function __construct(
         private readonly InvitationChannelManager $channels,
+        private readonly MembershipSubjectGuard $guard,
     ) {}
 
     public function handle(MembershipInvitation $invitation, Model $user, ?string $token = null): void
@@ -30,10 +31,7 @@ final class AcceptInvitationAction
         MembershipUserModel::assertPersisted($user);
 
         $acceptedInvitation = DB::transaction(function () use ($invitation, $token, $user): MembershipInvitation {
-            $guardedInvitation = OwnerWriteGuard::findOrFailForOwner(
-                MembershipInvitation::class,
-                (string) $invitation->getKey(),
-            );
+            $guardedInvitation = $this->guard->findInvitationOrFail((string) $invitation->getKey());
 
             $subject = $guardedInvitation->subject;
 
@@ -41,14 +39,14 @@ final class AcceptInvitationAction
                 throw new RuntimeException('Cannot accept an invitation whose subject no longer exists.');
             }
 
-            $subject->newQuery()->whereKey($subject->getKey())->lockForUpdate()->firstOrFail();
+            $lockedSubject = $subject->newQuery()->whereKey($subject->getKey())->lockForUpdate()->firstOrFail();
 
             $lockedInvitation = MembershipInvitation::query()
                 ->lockForUpdate()
                 ->whereKey($guardedInvitation->getKey())
                 ->firstOrFail();
 
-            if ($lockedInvitation->subject_type !== $subject->getMorphClass() || (string) $lockedInvitation->subject_id !== (string) $subject->getKey()) {
+            if ($lockedInvitation->subject_type !== $lockedSubject->getMorphClass() || (string) $lockedInvitation->subject_id !== (string) $lockedSubject->getKey()) {
                 throw new RuntimeException('Membership request subject changed during processing.');
             }
 
@@ -78,9 +76,10 @@ final class AcceptInvitationAction
             $lockedInvitation->transitionTo(InvitationStatus::Accepted, $user)->save();
 
             AddMemberAction::make()->handle(
-                $subject,
+                $lockedSubject,
                 $user,
                 $role,
+                lockSubject: false,
             );
 
             return $lockedInvitation;

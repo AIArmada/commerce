@@ -7,8 +7,12 @@ namespace AIArmada\Rewards\Features\Entitlements\Actions;
 use AIArmada\Rewards\Enums\RewardAdjustmentKind;
 use AIArmada\Rewards\Enums\RewardAdjustmentStatus;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAdjustment;
+use AIArmada\Rewards\Features\Entitlements\Models\RewardAppeal;
+use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use AIArmada\Rewards\Features\Entitlements\Persistence\RewardAwardGuard;
+use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use AIArmada\Rewards\Persistence\RewardUniqueViolation;
+use AIArmada\Rewards\Support\RewardDeadlock;
 use AIArmada\Rewards\Support\RewardLedgerEntries;
 use AIArmada\Rewards\Support\RewardOperationKeys;
 use Carbon\CarbonImmutable;
@@ -113,7 +117,7 @@ final readonly class AppendRewardAdjustmentAction
                 // Deadlock victims retry; every catch sits outside the
                 // transaction (PostgreSQL-safe). A concurrent same-key
                 // adjustment that won collapses the replay onto the winner.
-                if (self::isDeadlock($exception) && $attempt < 3) {
+                if (RewardDeadlock::matches($exception) && $attempt < 3) {
                     continue;
                 }
 
@@ -132,17 +136,6 @@ final readonly class AppendRewardAdjustmentAction
                 throw $exception;
             }
         }
-    }
-
-    private static function isDeadlock(QueryException $exception): bool
-    {
-        $code = (string) $exception->getCode();
-
-        if (in_array($code, ['40001', '1213'], true)) {
-            return true;
-        }
-
-        return mb_stripos($exception->getMessage(), 'deadlock') !== false;
     }
 
     /**
@@ -220,32 +213,62 @@ final readonly class AppendRewardAdjustmentAction
     private function assertAdjustmentChainInScope(string $adjustmentId): void
     {
         $visited = [];
+        $awardIds = [];
+        $appealIds = [];
 
         while (true) {
             if (isset($visited[$adjustmentId])) {
                 throw new InvalidArgumentException('Reward adjustment links contain a cycle.');
             }
 
+            if (count($visited) >= 64) {
+                throw new InvalidArgumentException('Reward adjustment chain exceeds the maximum depth of 64.');
+            }
+
             $visited[$adjustmentId] = true;
             $adjustment = RewardAdjustment::query()->whereKey($adjustmentId)->first();
 
             if (! $adjustment instanceof RewardAdjustment) {
-                return;
+                break;
             }
 
             if ($adjustment->award_id !== null) {
-                RewardAwardGuard::assertAwardInScopeWhenExists($adjustment->award_id);
+                $awardIds[(string) $adjustment->award_id] = true;
             }
 
             if ($adjustment->appeal_id !== null) {
-                RewardAwardGuard::assertAppealInScopeWhenExists($adjustment->appeal_id);
+                $appealIds[(string) $adjustment->appeal_id] = true;
             }
 
             if ($adjustment->linked_adjustment_id === null) {
-                return;
+                break;
             }
 
             $adjustmentId = $adjustment->linked_adjustment_id;
+        }
+
+        if ($appealIds !== []) {
+            $appeals = RewardAppeal::query()
+                ->whereIn('id', array_keys($appealIds))
+                ->get(['id', 'award_id']);
+
+            foreach ($appeals as $appeal) {
+                $awardIds[(string) $appeal->award_id] = true;
+            }
+        }
+
+        if ($awardIds === []) {
+            return;
+        }
+
+        $programs = RewardAward::query()
+            ->whereIn('id', array_keys($awardIds))
+            ->pluck('program_id')
+            ->filter()
+            ->unique();
+
+        foreach ($programs as $programId) {
+            app(RewardProgramLockApi::class)->assertProgramInScope((string) $programId);
         }
     }
 

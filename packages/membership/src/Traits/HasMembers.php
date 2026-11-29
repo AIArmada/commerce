@@ -27,19 +27,22 @@ use Illuminate\Support\Str;
  *
  * Deleting a subject cancels all pending applications and revokes all pending
  * invitations, including records from other owner scopes. Those two lifecycle
- * updates run in an application-level transaction. Terminal application and
- * invitation history is preserved. Member pivot rows, member user records, and
- * authorization roles are intentionally not changed by this generic trait;
- * host models own that cleanup when their domain requires it. The trait does
- * not refuse deletion because members exist, although host model policies and
- * observers may still veto the delete.
+ * updates run after the delete commits, in their own application-level
+ * transaction: a vetoed or failed delete never strands cancelled requests,
+ * and actions that resolve the subject under lock cannot create new pending
+ * rows afterwards. Terminal application and invitation history is preserved.
+ * Member pivot rows, member user records, and authorization roles are
+ * intentionally not changed by this generic trait; host models own that
+ * cleanup when their domain requires it. The trait does not refuse deletion
+ * because members exist, although host model policies and observers may still
+ * veto the delete.
  */
 trait HasMembers
 {
     public static function bootHasMembers(): void
     {
-        static::deleting(function (self $subject): void {
-            app(CancelPendingMembershipRequestsAction::class)->handle($subject);
+        static::deleted(function (self $subject): void {
+            app(CancelPendingMembershipRequestsAction::class)->handleDeleted($subject);
         });
     }
 

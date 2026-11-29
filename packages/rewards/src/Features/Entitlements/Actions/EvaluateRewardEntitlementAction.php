@@ -31,6 +31,7 @@ use AIArmada\Rewards\Features\Programs\Api\RewardProgramSnapshot;
 use AIArmada\Rewards\Persistence\RewardUniqueViolation;
 use AIArmada\Rewards\Queries\RewardModerationPolicyQuery;
 use AIArmada\Rewards\Support\RewardCapWindows;
+use AIArmada\Rewards\Support\RewardDeadlock;
 use AIArmada\Rewards\Support\RewardLedgerEntries;
 use AIArmada\Rewards\Support\RewardLedgerLockOrder;
 use Carbon\CarbonImmutable;
@@ -169,7 +170,7 @@ final readonly class EvaluateRewardEntitlementAction
                     $actorRole,
                 ));
             } catch (QueryException $exception) {
-                if ($attempt >= 3 || (! RewardUniqueViolation::matches($exception) && ! self::isDeadlock($exception))) {
+                if ($attempt >= 3 || (! RewardUniqueViolation::matches($exception) && ! RewardDeadlock::matches($exception))) {
                     throw $exception;
                 }
 
@@ -977,16 +978,5 @@ final readonly class EvaluateRewardEntitlementAction
     private function familyKeyFor(string $programId): string
     {
         return app(RewardProgramLockApi::class)->readProgram($programId)->familyKey;
-    }
-
-    private static function isDeadlock(QueryException $exception): bool
-    {
-        $code = (string) $exception->getCode();
-
-        if (in_array($code, ['40001', '1213'], true)) {
-            return true;
-        }
-
-        return mb_stripos($exception->getMessage(), 'deadlock') !== false;
     }
 }

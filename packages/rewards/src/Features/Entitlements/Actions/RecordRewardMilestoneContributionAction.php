@@ -21,6 +21,7 @@ use AIArmada\Rewards\Features\Programs\Api\RewardPolicySnapshot;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use AIArmada\Rewards\Persistence\RewardUniqueViolation;
 use AIArmada\Rewards\Queries\RewardModerationPolicyQuery;
+use AIArmada\Rewards\Support\RewardDeadlock;
 use AIArmada\Rewards\Support\RewardLedgerEntries;
 use AIArmada\Rewards\Support\RewardMilestoneCycleIdentity;
 use AIArmada\Rewards\Support\RewardPointInput;
@@ -188,7 +189,7 @@ final readonly class RecordRewardMilestoneContributionAction
                     $windowStart,
                 ));
             } catch (QueryException $exception) {
-                if ($attempt >= 3 || (! RewardUniqueViolation::matches($exception) && ! self::isDeadlock($exception))) {
+                if ($attempt >= 3 || (! RewardUniqueViolation::matches($exception) && ! RewardDeadlock::matches($exception))) {
                     throw $exception;
                 }
             }
@@ -638,16 +639,5 @@ final readonly class RecordRewardMilestoneContributionAction
         if (($milestone['first_only'] ?? false) === true && ! $fact->isFirstTime) {
             throw new InvalidArgumentException('Refused: this milestone accepts first-time facts only.');
         }
-    }
-
-    private static function isDeadlock(QueryException $exception): bool
-    {
-        $code = (string) $exception->getCode();
-
-        if (in_array($code, ['40001', '1213'], true)) {
-            return true;
-        }
-
-        return mb_stripos($exception->getMessage(), 'deadlock') !== false;
     }
 }

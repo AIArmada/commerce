@@ -7,10 +7,12 @@ namespace AIArmada\Rewards\Features\Points\Actions;
 use AIArmada\Rewards\Enums\RewardPointMovementKind;
 use AIArmada\Rewards\Features\Points\Models\RewardPointLot;
 use AIArmada\Rewards\Features\Points\Models\RewardPointMovement;
+use AIArmada\Rewards\Features\Points\Persistence\RewardPointBucketLock;
 use AIArmada\Rewards\Features\Points\Persistence\RewardPointLotScope;
 use AIArmada\Rewards\Features\Points\Persistence\RewardPointOperationAuthority;
 use AIArmada\Rewards\Features\Points\Queries\RewardPointLedger;
 use AIArmada\Rewards\Persistence\RewardUniqueViolation;
+use AIArmada\Rewards\Support\RewardDeadlock;
 use AIArmada\Rewards\Support\RewardOperationKeys;
 use AIArmada\Rewards\Support\RewardPointInput;
 use AIArmada\Rewards\Support\RewardRuleValidator;
@@ -109,7 +111,7 @@ final readonly class ReserveRewardPointsAction
                 // reservation key: the claim is idempotent, so the retry
                 // preserves a single immutable operation (every catch sits
                 // outside the transaction, PostgreSQL-safe).
-                if (self::isDeadlock($exception) && $attempt < 3) {
+                if (RewardDeadlock::matches($exception) && $attempt < 3) {
                     continue;
                 }
 
@@ -134,6 +136,7 @@ final readonly class ReserveRewardPointsAction
 
                 $winner = RewardPointMovement::query()
                     ->where('aggregate_operation_key', $aggregate)
+                    ->where('kind', RewardPointMovementKind::Reserve)
                     ->orderBy('operation_key')
                     ->get()
                     ->all();
@@ -147,17 +150,6 @@ final readonly class ReserveRewardPointsAction
                 return $winner;
             }
         }
-    }
-
-    private static function isDeadlock(QueryException $exception): bool
-    {
-        $code = (string) $exception->getCode();
-
-        if (in_array($code, ['40001', '1213'], true)) {
-            return true;
-        }
-
-        return mb_stripos($exception->getMessage(), 'deadlock') !== false;
     }
 
     /**
@@ -190,6 +182,8 @@ final readonly class ReserveRewardPointsAction
         ?string $actorId,
         string $aggregate,
     ): array {
+        RewardPointBucketLock::lock($recipientType, $recipientId, $familyKey, $unit);
+
         // Operation identity first, locks second: the unique claim binds the
         // logical reservation before any lot is touched, so contenders with
         // disjoint lots still serialize on the same row. A committed claim
@@ -204,6 +198,7 @@ final readonly class ReserveRewardPointsAction
         if (! $operation->wasRecentlyCreated) {
             $existing = RewardPointMovement::query()
                 ->where('aggregate_operation_key', $aggregate)
+                ->where('kind', RewardPointMovementKind::Reserve)
                 ->orderBy('operation_key')
                 ->get()
                 ->all();
@@ -217,7 +212,7 @@ final readonly class ReserveRewardPointsAction
             return $existing;
         }
 
-        $lots = RewardPointLedger::lockCandidateLots($recipientType, $recipientId, $familyKey, $unit);
+        $lots = RewardPointLedger::lockCandidateLots($recipientType, $recipientId, $familyKey, $unit, $occurred);
         RewardPointLotScope::assertAccessible($lots);
 
         $movements = $lots->isEmpty()

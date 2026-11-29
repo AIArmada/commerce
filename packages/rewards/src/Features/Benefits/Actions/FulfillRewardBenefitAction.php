@@ -29,10 +29,13 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * Manual adapter: the operator presents handoff evidence (who received
  * what, which reference) and the grant issues; the reservation closes as
  * delivered. Coupon adapter: the item's frozen fixed-value voucher terms
- * issue a recipient-bound single-use voucher into the recipient's wallet
- * (issuance consumes once; canonical usage is recorded only on actual
- * use via ConsumeRewardBenefitAction). Fulfill refuses on expired items —
- * the operator expires or cancels the grant instead.
+ * issue a recipient-bound single-use voucher into the recipient's wallet.
+ * The external issuance runs outside every database transaction: a DURABLE
+ * Issuing transition commits first, the idempotent coupon contract runs
+ * second, and a short final transaction records stock, the captured
+ * points, and Issued. A database failure after issuance leaves the grant
+ * Issuing so a retry re-issues the same grant key and completes exactly
+ * once; reversal/cancel flows refuse while issuance is in flight.
  */
 final readonly class FulfillRewardBenefitAction
 {
@@ -62,65 +65,178 @@ final readonly class FulfillRewardBenefitAction
             ? CarbonImmutable::now('UTC')
             : CarbonImmutable::parse($decidedAt)->setTimezone('UTC');
 
-        return DB::transaction(function () use ($grantId, $handoffEvidence, $actorType, $actorId, $actorRole, $decided): RewardBenefitGrant {
-            $locked = RewardBenefitGrant::query()->whereKey($grantId)->lockForUpdate()->first();
+        $pre = RewardBenefitGrant::query()->whereKey($grantId)->first();
 
-            if (! $locked instanceof RewardBenefitGrant) {
-                throw new InvalidArgumentException('Unknown reward benefit grant.');
+        if (! $pre instanceof RewardBenefitGrant) {
+            throw new InvalidArgumentException('Unknown reward benefit grant.');
+        }
+
+        if ((string) $pre->fulfillment_adapter === 'coupon') {
+            return $this->fulfillCoupon($grantId, $actorType, $actorId, $actorRole, $handoffEvidence, $decided);
+        }
+
+        return DB::transaction(function () use ($grantId, $handoffEvidence, $actorType, $actorId, $actorRole, $decided): RewardBenefitGrant {
+            $locked = $this->lockGrant($grantId);
+
+            if ($locked->status === RewardBenefitGrantStatus::Issued) {
+                return $locked;
             }
 
             if ($locked->status !== RewardBenefitGrantStatus::Reserved) {
                 throw new InvalidArgumentException('Only reserved grants can be fulfilled.');
             }
 
-            $item = RewardBenefitItem::query()->whereKey((string) $locked->item_id)->lockForUpdate()->firstOrFail();
+            $item = $this->lockItem($locked);
+            $this->assertItemFulfillable($item, $decided);
 
-            if ($item->expires_at !== null && ! $item->expires_at->greaterThan($decided)) {
-                throw new InvalidArgumentException('Benefit item has expired; expire or cancel the grant instead.');
+            $reference = mb_trim((string) ($handoffEvidence['handoff_reference'] ?? ''));
+
+            if ($reference === '' || mb_strlen($reference) > 191) {
+                throw new InvalidArgumentException('Manual fulfillment requires handoff_reference evidence of 1..191 characters.');
             }
 
-            $externalRef = null;
-
-            if ((string) $locked->fulfillment_adapter === 'coupon') {
-                $externalRef = $this->issueCoupon($locked, $item, $decided);
-            } else {
-                $reference = mb_trim((string) ($handoffEvidence['handoff_reference'] ?? ''));
-
-                if ($reference === '' || mb_strlen($reference) > 191) {
-                    throw new InvalidArgumentException('Manual fulfillment requires handoff_reference evidence of 1..191 characters.');
-                }
-
-                $externalRef = $reference;
-            }
-
-            if ($locked->reservation_key !== null) {
-                $this->captureReservation($locked, $decided, $actorType, $actorId, $externalRef);
-            }
-
-            RewardBenefitStockLedger::append(
-                RewardBenefitStockKind::Consume,
-                "stock-consume:{$locked->grant_key}",
-                (string) $item->getKey(),
-                (int) $locked->quantity,
-                (string) $locked->getKey(),
-                $actorType,
-                $actorId,
-                $actorRole,
-                $decided,
-            );
-
-            $evidence = $locked->evidence ?? [];
-            $evidence['fulfillment'] = $handoffEvidence;
-
-            $locked->forceFill([
-                'status' => RewardBenefitGrantStatus::Issued,
-                'external_ref' => $externalRef,
-                'evidence' => $evidence,
-                'issued_at' => $decided,
-            ])->save();
+            $this->consumeAndIssue($locked, $item, $reference, $handoffEvidence, $actorType, $actorId, $actorRole, $decided);
 
             return $locked->refresh();
         });
+    }
+
+    /**
+     * @param  array<string, mixed>  $handoffEvidence
+     */
+    private function fulfillCoupon(
+        string $grantId,
+        string $actorType,
+        ?string $actorId,
+        string $actorRole,
+        array $handoffEvidence,
+        CarbonImmutable $decided,
+    ): RewardBenefitGrant {
+        $prepared = DB::transaction(function () use ($grantId, $decided): RewardBenefitGrant {
+            $locked = $this->lockGrant($grantId);
+
+            if ($locked->status === RewardBenefitGrantStatus::Issued) {
+                return $locked;
+            }
+
+            if (! in_array($locked->status, [RewardBenefitGrantStatus::Reserved, RewardBenefitGrantStatus::Issuing], true)) {
+                throw new InvalidArgumentException('Only reserved grants can be fulfilled.');
+            }
+
+            $item = $this->lockItem($locked);
+            $this->assertItemFulfillable($item, $decided);
+            $this->assertCouponTerms($item);
+
+            if ($locked->status === RewardBenefitGrantStatus::Reserved) {
+                $evidence = $locked->evidence ?? [];
+                $evidence['fulfillment_started_at'] = $decided->toIso8601String();
+
+                $locked->forceFill([
+                    'status' => RewardBenefitGrantStatus::Issuing,
+                    'evidence' => $evidence,
+                ])->save();
+            }
+
+            return $locked->refresh();
+        });
+
+        if ($prepared->status === RewardBenefitGrantStatus::Issued) {
+            return $prepared;
+        }
+
+        $item = RewardBenefitItem::query()->whereKey((string) $prepared->item_id)->firstOrFail();
+        $externalRef = $this->issueCoupon($prepared, $item, $decided);
+
+        return DB::transaction(function () use ($grantId, $externalRef, $handoffEvidence, $actorType, $actorId, $actorRole, $decided): RewardBenefitGrant {
+            $locked = $this->lockGrant($grantId);
+
+            if ($locked->status === RewardBenefitGrantStatus::Issued) {
+                return $locked;
+            }
+
+            if ($locked->status !== RewardBenefitGrantStatus::Issuing) {
+                throw new InvalidArgumentException('Coupon fulfillment is no longer in flight.');
+            }
+
+            $lockedItem = $this->lockItem($locked);
+            $this->assertItemFulfillable($lockedItem, $decided);
+
+            $this->consumeAndIssue($locked, $lockedItem, $externalRef, $handoffEvidence, $actorType, $actorId, $actorRole, $decided);
+
+            return $locked->refresh();
+        });
+    }
+
+    private function lockGrant(string $grantId): RewardBenefitGrant
+    {
+        $locked = RewardBenefitGrant::query()->whereKey($grantId)->lockForUpdate()->first();
+
+        if (! $locked instanceof RewardBenefitGrant) {
+            throw new InvalidArgumentException('Unknown reward benefit grant.');
+        }
+
+        return $locked;
+    }
+
+    private function lockItem(RewardBenefitGrant $grant): RewardBenefitItem
+    {
+        return RewardBenefitItem::query()->whereKey((string) $grant->item_id)->lockForUpdate()->firstOrFail();
+    }
+
+    private function assertItemFulfillable(RewardBenefitItem $item, CarbonImmutable $decided): void
+    {
+        if ($item->expires_at !== null && ! $item->expires_at->greaterThan($decided)) {
+            throw new InvalidArgumentException('Benefit item has expired; expire or cancel the grant instead.');
+        }
+    }
+
+    private function assertCouponTerms(RewardBenefitItem $item): void
+    {
+        $config = $item->fulfillment_config['voucher'] ?? null;
+
+        if (! is_array($config)) {
+            throw new InvalidArgumentException('Coupon fulfillment requires frozen voucher terms on the catalog item.');
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $handoffEvidence
+     */
+    private function consumeAndIssue(
+        RewardBenefitGrant $grant,
+        RewardBenefitItem $item,
+        string $externalRef,
+        array $handoffEvidence,
+        string $actorType,
+        ?string $actorId,
+        string $actorRole,
+        CarbonImmutable $decided,
+    ): void {
+        RewardBenefitStockLedger::append(
+            RewardBenefitStockKind::Consume,
+            "stock-consume:{$grant->grant_key}",
+            (string) $item->getKey(),
+            (int) $grant->quantity,
+            (string) $grant->getKey(),
+            $actorType,
+            $actorId,
+            $actorRole,
+            $decided,
+        );
+
+        if ($grant->reservation_key !== null) {
+            $this->captureReservation($grant, $decided, $actorType, $actorId, $externalRef);
+        }
+
+        $evidence = $grant->evidence ?? [];
+        $evidence['fulfillment'] = $handoffEvidence;
+
+        $grant->forceFill([
+            'status' => RewardBenefitGrantStatus::Issued,
+            'external_ref' => $externalRef,
+            'evidence' => $evidence,
+            'issued_at' => $decided,
+        ])->save();
     }
 
     private function captureReservation(
@@ -156,11 +272,7 @@ final readonly class FulfillRewardBenefitAction
         RewardBenefitItem $item,
         CarbonImmutable $decided,
     ): string {
-        $config = $item->fulfillment_config['voucher'] ?? null;
-
-        if (! is_array($config)) {
-            throw new InvalidArgumentException('Coupon fulfillment requires frozen voucher terms on the catalog item.');
-        }
+        $this->assertCouponTerms($item);
 
         $allowed = RewardLedgerEntries::recipientTypes();
 

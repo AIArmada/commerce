@@ -12,10 +12,10 @@ use AIArmada\Rewards\Enums\RewardAwardStatus;
 use AIArmada\Rewards\Enums\RewardProgramMode;
 use AIArmada\Rewards\Support\RewardRuleValidator;
 use BackedEnum;
+use Filament\Facades\Filament;
 use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -204,7 +204,7 @@ final class RewardAdminPresenter
 
     public static function staffActor(): ?Authenticatable
     {
-        $user = auth()->user();
+        $user = self::authenticatedUser();
 
         if (! $user instanceof Authenticatable) {
             return null;
@@ -227,7 +227,7 @@ final class RewardAdminPresenter
 
     public static function staffRole(): string
     {
-        $user = auth()->user();
+        $user = self::authenticatedUser();
 
         if ($user instanceof Authenticatable && method_exists($user, 'hasRole') && $user->hasRole('super_admin')) {
             return 'admin';
@@ -250,6 +250,13 @@ final class RewardAdminPresenter
         return $user instanceof Authorizable && Gate::forUser($user)->allows($ability, $award);
     }
 
+    private static function authenticatedUser(): ?Authenticatable
+    {
+        return Filament::getCurrentPanel() !== null
+            ? Filament::auth()->user()
+            : auth()->user();
+    }
+
     public static function canOperatePayout(mixed $request, string $ability): bool
     {
         $user = self::staffActor();
@@ -259,18 +266,34 @@ final class RewardAdminPresenter
 
     public static function recipientLabel(string $recipientType, string $recipientId): string
     {
-        // Deliberately uncached: admin tables are paginated (bounded rows)
-        // and static caches leak across Octane requests.
-        $class = Relation::getMorphedModel($recipientType) ?? $recipientType;
+        return app(RewardAdminLookupCache::class)->recipientLabel($recipientType, $recipientId);
+    }
 
-        if (is_string($class) && class_exists($class) && is_subclass_of($class, Model::class)) {
-            $email = $class::query()->whereKey($recipientId)->value('email');
+    public static function recipientLabelFor(Model $record, string $relation = 'recipient'): string
+    {
+        $recipientId = (string) ($record->getAttribute('recipient_id') ?? '');
 
-            if (is_string($email) && $email !== '') {
-                return $email;
+        if ($record->relationLoaded($relation)) {
+            $recipient = $record->getRelation($relation);
+
+            if ($recipient instanceof Model) {
+                return app(RewardAdminLookupCache::class)->labelForModel($recipient, $recipientId);
             }
         }
 
-        return $recipientId;
+        return self::recipientLabel((string) $record->getAttribute('recipient_type'), $recipientId);
+    }
+
+    public static function projectedRecipientLabel(Model $record, string $fallback = ''): string
+    {
+        $projected = $record->getAttribute('recipient_label');
+
+        if (is_string($projected) && $projected !== '') {
+            return $projected;
+        }
+
+        $label = self::recipientLabelFor($record);
+
+        return $label !== '' ? $label : $fallback;
     }
 }

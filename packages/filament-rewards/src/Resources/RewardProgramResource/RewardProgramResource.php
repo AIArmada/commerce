@@ -46,7 +46,7 @@ class RewardProgramResource extends StaffRewardResource
     #[Override]
     public static function canCreate(): bool
     {
-        return RewardAdminPresenter::staffActor() !== null && parent::canCreate();
+        return RewardAdminPresenter::staffActor() !== null;
     }
 
     #[Override]

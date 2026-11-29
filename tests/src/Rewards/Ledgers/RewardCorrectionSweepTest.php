@@ -469,7 +469,14 @@ it('does not widen a tenant-scoped referral reversal or correction sweep to anot
     $key = 'src-tenant-sweep-2';
 
     OwnerContext::withOwner($other, static function () use ($key, $memberId, $staff): void {
-        app(RewardPointsEntitlementApi::class)->reversePoints($key, 'user', $memberId, 'recipient', 'referral-reversal', []);
+        expect(fn () => app(RewardPointsEntitlementApi::class)->reversePoints(
+            $key,
+            'user',
+            $memberId,
+            'recipient',
+            'referral-reversal',
+            [],
+        ))->toThrow(RuntimeException::class, 'outside the current owner scope');
 
         $report = ApplyRewardSourceCorrectionsAction::run(
             'user',

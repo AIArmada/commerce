@@ -44,7 +44,13 @@ class RewardAwardResource extends StaffRewardResource
     #[Override]
     public static function getEloquentQuery(): Builder
     {
-        return RewardProgramScopeQuery::applyProgramColumn(parent::getEloquentQuery());
+        $query = RewardProgramScopeQuery::applyProgramColumn(parent::getEloquentQuery());
+
+        return RewardProgramScopeQuery::withRecipientLabel(
+            $query,
+            $query->getModel()->qualifyColumn('recipient_type'),
+            $query->getModel()->qualifyColumn('recipient_id'),
+        );
     }
 
     public static function table(Table $table): Table

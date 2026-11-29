@@ -570,7 +570,7 @@ it('restricts owner picker search labels and submitted identities to the active 
     $query = app(RewardProgramOwnerQuery::class);
 
     OwnerContext::withOwner($owner, function () use ($query, $owner, $other): void {
-        expect($query->options()['platform'])->toBe('Platform')
+        expect($query->options())->not->toHaveKey('platform')
             ->and($query->search('member', null))->toBe([(string) $owner->getKey() => 'Current Owner'])
             ->and($query->search('member', 'Foreign'))->toBe([])
             ->and($query->label('member', (string) $other->getKey()))->toBeNull()
@@ -578,6 +578,14 @@ it('restricts owner picker search labels and submitted identities to the active 
             ->and($query->find('member', (string) $owner->getKey())?->is($owner))->toBeTrue()
             ->and($query->search('platform', null))->toBe([]);
     });
+
+    config()->set('rewards.owner.enabled', false);
+
+    try {
+        expect($query->options()['platform'])->toBe('Platform');
+    } finally {
+        config()->set('rewards.owner.enabled', true);
+    }
 
     OwnerContext::withOwner(null, function () use ($query, $owner): void {
         expect($query->search('member', null))->toBe([])

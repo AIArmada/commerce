@@ -119,18 +119,35 @@ final class RewardEvaluationCandidates
 
                 $milestones = [];
 
+                $eligibility = is_array($rules['eligibility'] ?? null) ? $rules['eligibility'] : [];
+                $eligibilityOutcomes = is_array($eligibility['outcomes'] ?? null) ? $eligibility['outcomes'] : [];
+
                 foreach (is_array($rules['milestones'] ?? null) ? $rules['milestones'] : [] as $milestone) {
-                    if (! is_array($milestone)
-                        || ! in_array($fact->outcome, $milestone['outcomes'] ?? [], true)
-                        || ! in_array($side['role']->value, $milestone['roles'] ?? [], true)) {
+                    if (! is_array($milestone)) {
                         continue;
                     }
 
-                    $minimum = RewardVerificationLevel::tryFrom((string) ($milestone['min_verification'] ?? ''));
+                    $outcomes = is_array($milestone['outcomes'] ?? null) ? $milestone['outcomes'] : $eligibilityOutcomes;
 
-                    if (! $minimum instanceof RewardVerificationLevel
-                        || ! $fact->verification->satisfiesFor($minimum, $fact->outcome, RewardModerationPolicyQuery::outcomes())
-                        || (($milestone['first_only'] ?? false) && ! $fact->isFirstTime)) {
+                    if (($eligibilityOutcomes !== [] && ! in_array($fact->outcome, $eligibilityOutcomes, true))
+                        || ($outcomes !== [] && ! in_array($fact->outcome, $outcomes, true))) {
+                        continue;
+                    }
+
+                    $roles = is_array($milestone['roles'] ?? null) ? $milestone['roles'] : [];
+
+                    if ($roles !== [] && ! in_array($side['role']->value, $roles, true)) {
+                        continue;
+                    }
+
+                    $minimum = RewardVerificationLevel::tryFrom((string) ($milestone['min_verification'] ?? $eligibility['min_verification'] ?? ''));
+
+                    if ($minimum instanceof RewardVerificationLevel
+                        && ! $fact->verification->satisfiesFor($minimum, $fact->outcome, RewardModerationPolicyQuery::outcomes())) {
+                        continue;
+                    }
+
+                    if (($milestone['first_only'] ?? false) === true && ! $fact->isFirstTime) {
                         continue;
                     }
 

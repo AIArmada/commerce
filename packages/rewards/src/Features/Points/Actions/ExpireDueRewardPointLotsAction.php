@@ -23,6 +23,7 @@ final readonly class ExpireDueRewardPointLotsAction
         $system = ! OwnerContext::hasOverride() && OwnerContext::resolve() === null;
         $movements = 0;
         $scopes = [];
+        $accessible = [];
 
         $lots = RewardPointLot::query()
             ->where('status', RewardPointLotStatus::Open)
@@ -34,7 +35,7 @@ final readonly class ExpireDueRewardPointLotsAction
         foreach ($lots as $lot) {
             if (! $system) {
                 try {
-                    RewardPointLotScope::assertAccessible([$lot]);
+                    RewardPointLotScope::assertAccessible([$lot], $accessible);
                 } catch (AuthorizationException) {
                     continue;
                 }

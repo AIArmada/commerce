@@ -150,67 +150,30 @@ final class RewardBudgetLedger
     }
 
     /**
-     * Lock the program's funding rows for this currency in sorted id order.
-     * Must be called inside the caller's transaction while holding the award
-     * lock; returns the confirmed funded total observed under lock.
-     *
-     * The scan itself is the locking read: locking reads observe the latest
-     * committed rows on every isolation, so no ordinary pre-read may feed
-     * the id list (a pre-read under an established repeatable-read
-     * snapshot would silently miss young funding rows).
+     * Lock the program's budget bucket for this currency and return the
+     * confirmed funded total. Must be called inside the caller's transaction
+     * while holding the award lock. The bucket is the single serialization
+     * point, so no historical funding row is locked or hydrated.
      */
     public static function lockFunding(string $programId, string $currency): int
     {
-        $currency = self::normalizeCurrency($currency);
+        $bucket = RewardBudgetBucketLedger::lock($programId, $currency);
 
-        return (int) RewardFundingEntry::query()
-            ->where('program_id', $programId)
-            ->where('currency', $currency)
-            ->orderBy('id')
-            ->lockForUpdate()
-            ->pluck('amount_minor')
-            ->sum();
+        return (int) $bucket->funded_minor;
     }
 
     /**
-     * Sum movements from rows locked in sorted id order. Locking reads
-     * observe the latest committed rows on every isolation; ordinary
-     * aggregates under an established snapshot do not, so the sums are
-     * computed in PHP from the locked rows (FOR UPDATE cannot pair with
-     * aggregate SQL on PostgreSQL). Every writer holds these same locks
-     * before appending.
+     * Read the balance legs from the locked bucket. Every writer holds the
+     * bucket first, so the counters are the authoritative current state and
+     * movement history is never gathered into PHP memory.
      *
      * @return array{funded: int, reserved: int, net_spent: int, available: int}
      */
-    public static function lockedBalances(string $programId, string $currency, int $lockedFunded): array
+    public static function lockedBalances(string $programId, string $currency): array
     {
-        $currency = self::normalizeCurrency($currency);
-
-        $rows = RewardBudgetMovement::query()
-            ->where('program_id', $programId)
-            ->where('currency', $currency)
-            ->orderBy('id')
-            ->lockForUpdate()
-            ->get(['kind', 'amount_minor']);
-
-        $byKind = [];
-
-        foreach ($rows as $row) {
-            $key = $row->kind instanceof RewardBudgetMovementKind ? $row->kind->value : (string) $row->kind;
-            $byKind[$key] = ($byKind[$key] ?? 0) + (int) $row->amount_minor;
-        }
-
-        $reserved = (int) ($byKind[RewardBudgetMovementKind::Reserve->value] ?? 0)
-            - (int) ($byKind[RewardBudgetMovementKind::Release->value] ?? 0);
-        $netSpent = (int) ($byKind[RewardBudgetMovementKind::Spend->value] ?? 0)
-            - (int) ($byKind[RewardBudgetMovementKind::Recover->value] ?? 0);
-
-        return [
-            'funded' => $lockedFunded,
-            'reserved' => $reserved,
-            'net_spent' => $netSpent,
-            'available' => $lockedFunded - $reserved - $netSpent,
-        ];
+        return RewardBudgetBucketLedger::snapshot(
+            RewardBudgetBucketLedger::lock($programId, $currency)
+        );
     }
 
     /**
@@ -253,8 +216,10 @@ final class RewardBudgetLedger
 
         RewardLedgerEntries::assertActor($actorType, $actorId, $actorRole);
 
+        $bucket = RewardBudgetBucketLedger::lock($programId, self::normalizeCurrency($currency));
+
         try {
-            return DB::transaction(static fn (): RewardBudgetMovement => RewardBudgetMovement::query()->create([
+            $movement = DB::transaction(static fn (): RewardBudgetMovement => RewardBudgetMovement::query()->create([
                 'movement_key' => $movementKey,
                 'program_id' => $programId,
                 'currency' => self::normalizeCurrency($currency),
@@ -293,5 +258,9 @@ final class RewardBudgetLedger
 
             throw new InvalidArgumentException('Budget movement key is already bound to different terms; supply a fresh key.', 0, $exception);
         }
+
+        RewardBudgetBucketLedger::applyMovement($bucket, $kind, $amountMinor);
+
+        return $movement;
     }
 }

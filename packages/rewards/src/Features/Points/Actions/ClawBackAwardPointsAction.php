@@ -11,6 +11,7 @@ use AIArmada\Rewards\Features\Entitlements\Api\RewardAwardLockApi;
 use AIArmada\Rewards\Features\Entitlements\Api\RewardDisputeApi;
 use AIArmada\Rewards\Features\Points\Models\RewardPointLot;
 use AIArmada\Rewards\Features\Points\Models\RewardPointMovement;
+use AIArmada\Rewards\Features\Points\Persistence\RewardPointBucketLock;
 use AIArmada\Rewards\Features\Points\Queries\RewardPointLedger;
 use AIArmada\Rewards\Support\RewardLedgerEntries;
 use AIArmada\Rewards\Support\RewardOperationKeys;
@@ -83,6 +84,20 @@ final readonly class ClawBackAwardPointsAction
 
         return DB::transaction(function () use ($awardId, $actorType, $actorId, $actorRole, $reason, $decided, $resolver): array {
             app(RewardAwardLockApi::class)->lockScopedAward($awardId);
+
+            RewardPointBucketLock::lockMany(
+                RewardPointLot::query()
+                    ->where('award_id', $awardId)
+                    ->get(['recipient_type', 'recipient_id', 'family_key', 'unit'])
+                    ->map(static fn (RewardPointLot $lot): array => [
+                        'recipient_type' => (string) $lot->recipient_type,
+                        'recipient_id' => (string) $lot->recipient_id,
+                        'family_key' => (string) $lot->family_key,
+                        'unit' => (string) $lot->unit,
+                    ])
+                    ->values()
+                    ->all()
+            );
 
             $lots = RewardPointLot::query()
                 ->where('award_id', $awardId)

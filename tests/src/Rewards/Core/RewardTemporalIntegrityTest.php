@@ -66,7 +66,6 @@ it('rejects backward acceptance and overlapping rejoin', function (): void {
         'member-portal',
         CarbonImmutable::parse('2026-06-12T00:00:00Z')
     );
-    LeaveRewardProgramAction::run($enrollment->refresh(), 'bye', CarbonImmutable::parse('2026-06-20T00:00:00Z'));
 
     expect(fn () => ReacceptRewardTermsAction::run(
         $enrollment->refresh(),
@@ -81,6 +80,15 @@ it('rejects backward acceptance and overlapping rejoin', function (): void {
         'member-portal',
         CarbonImmutable::parse('2026-06-05T00:00:00Z')
     ))->toThrow(InvalidArgumentException::class, 'cannot predate the enrollment');
+
+    LeaveRewardProgramAction::run($enrollment->refresh(), 'bye', CarbonImmutable::parse('2026-06-20T00:00:00Z'));
+
+    expect(fn () => ReacceptRewardTermsAction::run(
+        $enrollment->refresh(),
+        (string) $version->getKey(),
+        'member-portal',
+        CarbonImmutable::parse('2026-06-21T00:00:00Z')
+    ))->toThrow(InvalidArgumentException::class, 'Only active enrollments');
 
     expect(fn () => EnrollRewardMemberAction::run(
         (string) $program->getKey(),

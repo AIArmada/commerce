@@ -6,6 +6,7 @@ namespace AIArmada\Rewards\Features\Finance\Actions;
 
 use AIArmada\Rewards\Features\Finance\Models\RewardFundingEntry;
 use AIArmada\Rewards\Features\Finance\Models\RewardFundingSource;
+use AIArmada\Rewards\Features\Finance\Persistence\RewardBudgetBucketLedger;
 use AIArmada\Rewards\Features\Finance\Persistence\RewardBudgetLedger;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use AIArmada\Rewards\Persistence\RewardUniqueViolation;
@@ -114,20 +115,19 @@ final readonly class RecordRewardFundingAction
 
             $allocated = (int) RewardFundingEntry::query()
                 ->where('source_id', $source->getKey())
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->pluck('amount_minor')
-                ->sum();
+                ->sum('amount_minor');
 
             if ($allocated + $amountMinor > (int) $source->amount_minor) {
                 throw new InvalidArgumentException('Funding source cannot cover this allocation; refusing overallocation.');
             }
 
+            $bucket = RewardBudgetBucketLedger::lock($programId, $currency);
+
             try {
                 // Savepoint-scoped: a unique violation rolls back to the
                 // savepoint so the replay re-read below still runs on
                 // PostgreSQL (a bare failed insert would abort the txn).
-                return DB::transaction(static fn (): RewardFundingEntry => RewardFundingEntry::query()->create([
+                $entry = DB::transaction(static fn (): RewardFundingEntry => RewardFundingEntry::query()->create([
                     'program_id' => $programId,
                     'currency' => $currency,
                     'amount_minor' => $amountMinor,
@@ -139,6 +139,10 @@ final readonly class RecordRewardFundingAction
                     'funded_by_role' => $actorRole,
                     'funded_at' => $decided,
                 ]), 1);
+
+                RewardBudgetBucketLedger::addFunding($bucket, $amountMinor);
+
+                return $entry;
             } catch (QueryException $exception) {
                 if (! RewardUniqueViolation::matches($exception)) {
                     throw $exception;

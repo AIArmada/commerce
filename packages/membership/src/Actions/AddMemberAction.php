@@ -39,20 +39,56 @@ final class AddMemberAction
      */
     private static array $pivotIdColumnCache = [];
 
-    public function handle(Model $subject, Model $user, MemberRole $role): void
+    public function handle(Model $subject, Model $user, MemberRole $role, bool $lockSubject = true): void
     {
         $this->subjectGuard->validate($subject);
 
-        DB::transaction(function () use ($subject, $user, $role): void {
-            $subject->newQuery()->whereKey($subject->getKey())->lockForUpdate()->firstOrFail();
+        $change = ['kind' => 'none', 'from' => null];
 
-            $existingMember = $this->members->find($subject, $user);
+        DB::transaction(function () use ($subject, $user, $role, $lockSubject, &$change): void {
+            $lockedSubject = $lockSubject
+                ? $subject->newQuery()->whereKey($subject->getKey())->lockForUpdate()->firstOrFail()
+                : $subject;
 
-            $this->persist($subject, $user, $role, $existingMember);
+            $existingMember = $this->members->find($lockedSubject, $user);
+
+            if ($existingMember === null) {
+                if ($lockedSubject instanceof MembershipMutationGuard) {
+                    $lockedSubject->assertMemberCanBeAdded(MembershipIdentityMapper::fromModel($user), $role->value, null);
+                }
+
+                $this->persist($lockedSubject, $user, $role, null);
+
+                $change = ['kind' => 'added', 'from' => null];
+
+                return;
+            }
+
+            $existingRole = MemberRole::fromSpatieRoleName((string) $this->members->role($existingMember));
+
+            if ($existingRole === $role) {
+                return;
+            }
+
+            if (! $lockedSubject instanceof MembershipMutationGuard) {
+                throw new InvalidArgumentException('Existing members keep their current role; use an authorized role-change path.');
+            }
+
+            $lockedSubject->assertMemberRoleCanChange(
+                MembershipIdentityMapper::fromModel($existingMember),
+                $role->value,
+                $existingRole?->value,
+            );
+
+            $this->persist($lockedSubject, $user, $role, $existingMember);
+
+            $change = ['kind' => 'changed', 'from' => $existingRole?->value];
         });
 
-        if (app()->bound(MembershipHook::class)) {
+        if ($change['kind'] === 'added') {
             $this->notifyAdded($subject, $user, $role);
+        } elseif ($change['kind'] === 'changed' && is_string($change['from'])) {
+            $this->notifyRoleChanged($subject, $user, $change['from'], $role);
         }
     }
 
@@ -61,9 +97,9 @@ final class AddMemberAction
         $this->subjectGuard->validate($subject);
 
         $oldRole = DB::transaction(function () use ($subject, $user, $role): ?MemberRole {
-            $subject->newQuery()->whereKey($subject->getKey())->lockForUpdate()->firstOrFail();
+            $lockedSubject = $subject->newQuery()->whereKey($subject->getKey())->lockForUpdate()->firstOrFail();
 
-            $member = $this->members->find($subject, $user);
+            $member = $this->members->find($lockedSubject, $user);
 
             if ($member === null) {
                 throw new RuntimeException('Cannot change the role of a non-member.');
@@ -71,11 +107,11 @@ final class AddMemberAction
 
             $oldRole = MemberRole::fromSpatieRoleName((string) $this->members->role($member));
 
-            if ($subject instanceof MembershipMutationGuard) {
-                $subject->assertMemberRoleCanChange(MembershipIdentityMapper::fromModel($member), $role->value, $oldRole?->value);
+            if ($lockedSubject instanceof MembershipMutationGuard) {
+                $lockedSubject->assertMemberRoleCanChange(MembershipIdentityMapper::fromModel($member), $role->value, $oldRole?->value);
             }
 
-            $this->persist($subject, $user, $role, $member);
+            $this->persist($lockedSubject, $user, $role, $member);
 
             return $oldRole;
         });
@@ -112,37 +148,31 @@ final class AddMemberAction
         $membershipTable = $this->membershipTable($subject);
 
         try {
-            DB::transaction(function () use ($existingMember, $existingRole, $membershipTable, $relation, $role, $subject, $user): void {
-                if ($subject instanceof MembershipMutationGuard) {
-                    $subject->assertMemberCanBeAdded(MembershipIdentityMapper::fromModel($user), $role->value, MemberRole::fromSpatieRoleName((string) $existingRole)?->value);
+            $pivotData = [
+                'role' => $role->spatieRoleName(),
+            ];
+
+            if ($existingMember === null) {
+                $pivotData['joined_at'] = CarbonImmutable::now();
+
+                if ($this->pivotHasIdColumn($subject, $membershipTable)) {
+                    $pivotData['id'] = (string) Str::uuid();
                 }
+            }
 
-                $pivotData = [
-                    'role' => $role->spatieRoleName(),
-                ];
+            $relation->syncWithoutDetaching([
+                $user->getKey() => $pivotData,
+            ]);
 
-                if ($existingMember === null) {
-                    $pivotData['joined_at'] = CarbonImmutable::now();
+            $oldRole = is_string($existingRole)
+                ? MemberRole::fromSpatieRoleName($existingRole)
+                : null;
 
-                    if ($this->pivotHasIdColumn($subject, $membershipTable)) {
-                        $pivotData['id'] = (string) Str::uuid();
-                    }
-                }
+            if ($oldRole !== null && $oldRole !== $role) {
+                $this->roleSync->revokeFromUser($subject, $user, $oldRole);
+            }
 
-                $relation->syncWithoutDetaching([
-                    $user->getKey() => $pivotData,
-                ]);
-
-                $oldRole = is_string($existingRole)
-                    ? MemberRole::fromSpatieRoleName($existingRole)
-                    : null;
-
-                if ($oldRole !== null && $oldRole !== $role) {
-                    $this->roleSync->revokeFromUser($subject, $user, $oldRole);
-                }
-
-                $this->roleSync->assignToUser($subject, $user, $role);
-            });
+            $this->roleSync->assignToUser($subject, $user, $role);
         } catch (QueryException $exception) {
             if (! $this->isMembershipUniquenessViolation($exception, $membershipTable)) {
                 throw $exception;
@@ -154,11 +184,29 @@ final class AddMemberAction
 
     private function notifyAdded(Model $subject, Model $user, MemberRole $role): void
     {
+        if (! app()->bound(MembershipHook::class)) {
+            return;
+        }
+
         $subjectIdentity = MembershipIdentityMapper::fromModel($subject);
         $userIdentity = MembershipIdentityMapper::fromModel($user);
 
         DB::afterCommit(static function () use ($subjectIdentity, $userIdentity, $role): void {
             app(MembershipHook::class)->onMemberAdded($subjectIdentity, $userIdentity, $role->value);
+        });
+    }
+
+    private function notifyRoleChanged(Model $subject, Model $user, string $oldRole, MemberRole $role): void
+    {
+        if (! app()->bound(MembershipHook::class)) {
+            return;
+        }
+
+        $subjectIdentity = MembershipIdentityMapper::fromModel($subject);
+        $userIdentity = MembershipIdentityMapper::fromModel($user);
+
+        DB::afterCommit(static function () use ($subjectIdentity, $userIdentity, $oldRole, $role): void {
+            app(MembershipHook::class)->onMemberRoleChanged($subjectIdentity, $userIdentity, $oldRole, $role->value);
         });
     }
 
@@ -185,7 +233,7 @@ final class AddMemberAction
 
     private function isMembershipUniquenessViolation(QueryException $exception, string $membershipTable): bool
     {
-        $message = mb_strtolower($exception->getMessage());
+        $message = MembershipUniqueViolation::detail($exception);
 
         return MembershipUniqueViolation::matches($exception)
             && (str_contains($message, mb_strtolower($membershipTable))

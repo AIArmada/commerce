@@ -32,7 +32,7 @@ return new class extends Migration
             $table->{$jsonType}('meta')->nullable();
             $table->timestampsTz();
 
-            $table->index(['subject_type', 'subject_id']);
+            $table->index(['subject_type', 'subject_id', 'status']);
             $table->index('applicant_id');
             $table->index('status');
             $table->index('reviewer_id');

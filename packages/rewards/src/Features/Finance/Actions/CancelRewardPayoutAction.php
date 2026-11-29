@@ -75,8 +75,9 @@ final readonly class CancelRewardPayoutAction
             RewardPayoutRequestStatus::Requested,
             RewardPayoutRequestStatus::Approved,
             RewardPayoutRequestStatus::Unknown,
+            RewardPayoutRequestStatus::Cancelling,
         ], true)) {
-            throw new InvalidArgumentException('Only requested, approved, or unknown payouts can be cancelled.');
+            throw new InvalidArgumentException('Only requested, approved, unknown, or in-flight payouts can be cancelled.');
         }
 
         $preAward = app(RewardAwardLockApi::class)->findAwardDecision((string) $pre->award_id);
@@ -95,13 +96,29 @@ final readonly class CancelRewardPayoutAction
             ): RewardPayoutRequest {
                 $plan = $this->plan($requestId);
 
-                $providerConfirmed = $plan !== 'provider';
-
-                if ($plan === 'provider') {
-                    $providerConfirmed = $this->confirmProviderCancel($requestId);
+                if ($plan === 'direct') {
+                    return $this->cancelDirect($requestId, $actorType, $actorId, $actorRole, $decided);
                 }
 
-                return $this->apply($requestId, $plan, $providerConfirmed, $actorType, $actorId, $actorRole, $decided);
+                $current = RewardPayoutRequest::query()->whereKey($requestId)->firstOrFail();
+
+                if ($current->status !== RewardPayoutRequestStatus::Cancelling && ! $this->confirmProviderCancel($requestId)) {
+                    throw new InvalidArgumentException(
+                        'Refused: the provider did not confirm cancellation. The payout keeps its status and reservation; resubmit or reconcile instead.'
+                    );
+                }
+
+                $row = $this->beginProviderCancellation($requestId);
+
+                // Provider settlement outside every transaction; the durable
+                // Cancelling state keeps the reservation until it completes.
+                app(RewardPayoutExecutor::class)->settle(
+                    RewardPayoutInstructionMapper::fromRequest($row),
+                    'cancelled',
+                    ['reference' => (string) ($row->provider_reference ?? $row->first_reference)]
+                );
+
+                return $this->finishCancellation($requestId, $actorType, $actorId, $actorRole, $decided);
             });
         } catch (LockTimeoutException) {
             throw new InvalidArgumentException('Another payout operation for this request is in flight; retry the cancellation.');
@@ -120,6 +137,10 @@ final readonly class CancelRewardPayoutAction
     {
         return DB::transaction(function () use ($requestId): string {
             $locked = $this->lockedRequest($requestId);
+
+            if ($locked->status === RewardPayoutRequestStatus::Cancelling) {
+                return 'provider';
+            }
 
             if (! in_array($locked->status, [
                 RewardPayoutRequestStatus::Requested,
@@ -145,27 +166,14 @@ final readonly class CancelRewardPayoutAction
         }
     }
 
-    /**
-     * @param  'direct'|'provider'  $plan
-     */
-    private function apply(
+    private function cancelDirect(
         string $requestId,
-        string $plan,
-        bool $providerConfirmed,
         string $actorType,
         ?string $actorId,
         string $actorRole,
         CarbonImmutable $decided,
     ): RewardPayoutRequest {
-        return DB::transaction(function () use (
-            $requestId,
-            $plan,
-            $providerConfirmed,
-            $actorType,
-            $actorId,
-            $actorRole,
-            $decided,
-        ): RewardPayoutRequest {
+        return DB::transaction(function () use ($requestId, $actorType, $actorId, $actorRole, $decided): RewardPayoutRequest {
             $row = $this->lockedRequest($requestId);
 
             if (! in_array($row->status, [
@@ -176,56 +184,101 @@ final readonly class CancelRewardPayoutAction
                 throw new InvalidArgumentException('Only requested, approved, or unknown payouts can be cancelled.');
             }
 
-            if ($plan === 'provider' && ! $providerConfirmed) {
-                throw new InvalidArgumentException(
-                    'Refused: the provider did not confirm cancellation. The payout keeps its status and reservation; resubmit or reconcile instead.'
-                );
-            }
-
-            if ($plan !== 'direct') {
-                // Provider settlement through the bound executor; the
-                // executor records the outcome and never invents one.
-                app(RewardPayoutExecutor::class)->settle(
-                    RewardPayoutInstructionMapper::fromRequest($row),
-                    'cancelled',
-                    ['reference' => (string) ($row->provider_reference ?? $row->first_reference)]
-                );
-            }
-
-            $total = (int) $row->amount_minor + ((string) $row->fee_payer === 'program' ? (int) $row->fee_minor : 0);
-
-            RewardBudgetLedger::append(
-                RewardBudgetMovementKind::Release,
-                RewardBudgetLedger::releaseKeyForAttempt(
-                    (string) $row->award_id,
-                    RewardBudgetLedger::attemptOf($row->evidence),
-                    'cancel'
-                ),
-                (string) $row->program_id,
-                (string) $row->currency,
-                $total,
-                (string) $row->award_id,
-                $actorType,
-                $actorId,
-                $actorRole,
-                $decided,
-            );
-
-            RewardBudgetLedger::assertNonNegativeLegs(
-                RewardBudgetLedger::lockedBalances(
-                    (string) $row->program_id,
-                    (string) $row->currency,
-                    RewardBudgetLedger::lockFunding((string) $row->program_id, (string) $row->currency)
-                )
-            );
+            $this->releaseReservation($row, 'cancel', $actorType, $actorId, $actorRole, $decided);
 
             $row->forceFill([
                 'status' => RewardPayoutRequestStatus::Cancelled,
                 'cancelled_at' => $decided,
+                'binding_key' => null,
             ])->save();
 
             return $row->refresh();
         });
+    }
+
+    private function beginProviderCancellation(string $requestId): RewardPayoutRequest
+    {
+        return DB::transaction(function () use ($requestId): RewardPayoutRequest {
+            $row = $this->lockedRequest($requestId);
+
+            if ($row->status === RewardPayoutRequestStatus::Cancelling) {
+                return $row;
+            }
+
+            if (! in_array($row->status, [
+                RewardPayoutRequestStatus::Requested,
+                RewardPayoutRequestStatus::Approved,
+                RewardPayoutRequestStatus::Unknown,
+            ], true)) {
+                throw new InvalidArgumentException('Only requested, approved, or unknown payouts can be cancelled.');
+            }
+
+            $row->forceFill(['status' => RewardPayoutRequestStatus::Cancelling])->save();
+
+            return $row->refresh();
+        });
+    }
+
+    private function finishCancellation(
+        string $requestId,
+        string $actorType,
+        ?string $actorId,
+        string $actorRole,
+        CarbonImmutable $decided,
+    ): RewardPayoutRequest {
+        return DB::transaction(function () use ($requestId, $actorType, $actorId, $actorRole, $decided): RewardPayoutRequest {
+            $row = $this->lockedRequest($requestId);
+
+            if ($row->status === RewardPayoutRequestStatus::Cancelled) {
+                return $row;
+            }
+
+            if ($row->status !== RewardPayoutRequestStatus::Cancelling) {
+                throw new InvalidArgumentException('Payout cancellation is no longer in flight.');
+            }
+
+            $this->releaseReservation($row, 'cancel', $actorType, $actorId, $actorRole, $decided);
+
+            $row->forceFill([
+                'status' => RewardPayoutRequestStatus::Cancelled,
+                'cancelled_at' => $decided,
+                'binding_key' => null,
+            ])->save();
+
+            return $row->refresh();
+        });
+    }
+
+    private function releaseReservation(
+        RewardPayoutRequest $row,
+        string $terminalReason,
+        string $actorType,
+        ?string $actorId,
+        string $actorRole,
+        CarbonImmutable $decided,
+    ): void {
+        $total = (int) $row->amount_minor + ((string) $row->fee_payer === 'program' ? (int) $row->fee_minor : 0);
+
+        RewardBudgetLedger::append(
+            RewardBudgetMovementKind::Release,
+            RewardBudgetLedger::releaseKeyForAttempt(
+                (string) $row->award_id,
+                RewardBudgetLedger::attemptOf($row->evidence),
+                $terminalReason
+            ),
+            (string) $row->program_id,
+            (string) $row->currency,
+            $total,
+            (string) $row->award_id,
+            $actorType,
+            $actorId,
+            $actorRole,
+            $decided,
+        );
+
+        RewardBudgetLedger::assertNonNegativeLegs(
+            RewardBudgetLedger::lockedBalances((string) $row->program_id, (string) $row->currency)
+        );
     }
 
     /**

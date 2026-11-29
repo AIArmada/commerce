@@ -13,7 +13,7 @@ use InvalidArgumentException;
 final class RewardPointLotScope
 {
     /** @param iterable<RewardPointLot> $lots */
-    public static function assertAccessible(iterable $lots): void
+    public static function assertAccessible(iterable $lots, array &$memo = []): void
     {
         $awardIds = [];
         $programIds = [];
@@ -28,13 +28,30 @@ final class RewardPointLotScope
             }
         }
 
+        self::assertScopeIds(array_keys($awardIds), array_keys($programIds), $memo);
+    }
+
+    /**
+     * @param  list<string>  $awardIds
+     * @param  list<string>  $programIds
+     * @param  array<string, bool>  $memo
+     */
+    public static function assertScopeIds(array $awardIds, array $programIds, array &$memo = []): void
+    {
         $awards = app(RewardAwardLockApi::class);
         $programs = app(RewardProgramLockApi::class);
 
-        $awards->assertAwardsInScopeWhenExist(array_keys($awardIds));
+        $awards->assertAwardsInScopeWhenExist($awardIds);
 
-        foreach (array_keys($programIds) as $programId) {
+        foreach ($programIds as $programId) {
+            $key = 'program:' . $programId;
+
+            if (isset($memo[$key])) {
+                continue;
+            }
+
             $programs->assertProgramInScopeWhenExists($programId);
+            $memo[$key] = true;
         }
     }
 

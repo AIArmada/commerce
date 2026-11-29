@@ -37,7 +37,13 @@ class RewardBenefitGrantResource extends StaffRewardResource
     #[Override]
     public static function getEloquentQuery(): Builder
     {
-        return RewardProgramScopeQuery::applyViaItem(parent::getEloquentQuery());
+        $query = RewardProgramScopeQuery::applyViaItem(parent::getEloquentQuery()->with('item'));
+
+        return RewardProgramScopeQuery::withRecipientLabel(
+            $query,
+            $query->getModel()->qualifyColumn('recipient_type'),
+            $query->getModel()->qualifyColumn('recipient_id'),
+        );
     }
 
     public static function table(Table $table): Table

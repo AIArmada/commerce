@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\FilamentRewards\Resources\RewardFundingResource\Tables;
 
 use AIArmada\FilamentRewards\Queries\RewardProgramScopeQuery;
-use AIArmada\Rewards\Features\Finance\Api\RewardBudgetReadApi;
 use AIArmada\Rewards\Features\Finance\Models\RewardFundingEntry;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -27,11 +26,7 @@ class RewardFundingTable
                 TextColumn::make('source_ref')->label('Source ref')->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('balances')
                     ->label('Funded / Avail')
-                    ->state(function (RewardFundingEntry $record): string {
-                        $balances = app(RewardBudgetReadApi::class)->balances((string) $record->program_id, (string) $record->currency);
-
-                        return $balances['funded'] . ' / ' . $balances['available'];
-                    }),
+                    ->state(fn (RewardFundingEntry $record): string => ((int) $record->getAttribute('funded_minor')) . ' / ' . ((int) $record->getAttribute('available_minor'))),
                 TextColumn::make('funded_at')->dateTime()->sortable(),
             ]);
     }

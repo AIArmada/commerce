@@ -32,7 +32,8 @@ return new class extends Migration
             $table->timestampTz('last_state_change_at')->nullable()->index();
             $table->timestampsTz();
 
-            $table->index(['subject_type', 'subject_id']);
+            $table->index(['subject_type', 'subject_id', 'status']);
+            $table->index(['subject_type', 'subject_id', 'channel', 'recipient', 'role', 'status'], 'membership_invitations_pending_lookup_idx');
             $table->index('recipient');
             $table->index('invited_by');
         });

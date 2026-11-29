@@ -69,6 +69,18 @@ final readonly class ExpireRewardBenefitGrantAction
                 throw new InvalidArgumentException('Grant expiry requires a passed catalog expiry.');
             }
 
+            RewardBenefitStockLedger::append(
+                RewardBenefitStockKind::Release,
+                "stock-release:{$locked->grant_key}",
+                (string) $locked->item_id,
+                (int) $locked->quantity,
+                (string) $locked->getKey(),
+                $actorType,
+                $actorId,
+                $actorRole,
+                $decided,
+            );
+
             if ($locked->reservation_key !== null) {
                 app(RewardPointsApi::class)->release(
                     (string) $locked->reservation_key,
@@ -85,18 +97,6 @@ final readonly class ExpireRewardBenefitGrantAction
                     $decided,
                 );
             }
-
-            RewardBenefitStockLedger::append(
-                RewardBenefitStockKind::Release,
-                "stock-release:{$locked->grant_key}",
-                (string) $locked->item_id,
-                (int) $locked->quantity,
-                (string) $locked->getKey(),
-                $actorType,
-                $actorId,
-                $actorRole,
-                $decided,
-            );
 
             $locked->forceFill([
                 'status' => RewardBenefitGrantStatus::Expired,

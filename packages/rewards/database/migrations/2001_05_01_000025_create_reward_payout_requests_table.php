@@ -15,7 +15,8 @@ return new class extends Migration
         Schema::create(config('rewards.database.tables.payout_requests', 'reward_payout_requests'), function (Blueprint $table) use ($jsonType): void {
 
             $table->uuid('id')->primary();
-            $table->foreignUuid('award_id')->unique();
+            $table->foreignUuid('award_id')->index();
+            $table->string('binding_key', 191)->nullable()->unique();
             $table->foreignUuid('payee_id')->index();
             $table->foreignUuid('program_id')->index();
             $table->char('currency', 3);

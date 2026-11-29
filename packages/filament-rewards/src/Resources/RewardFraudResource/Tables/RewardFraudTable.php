@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentRewards\Resources\RewardFraudResource\Tables;
 
+use AIArmada\FilamentRewards\Support\RewardAdminLookupCache;
 use AIArmada\FilamentRewards\Support\RewardAdminPresenter;
 use AIArmada\Rewards\Contracts\RewardSourceFactReader;
 use AIArmada\Rewards\Data\RewardSourceFraudStatus;
@@ -27,9 +28,9 @@ class RewardFraudTable
             ->defaultSort('decided_at', 'desc')
             ->columns([
                 TextColumn::make('component')->badge(),
-                TextColumn::make('recipient')
+                TextColumn::make('recipient_label')
                     ->label('Recipient')
-                    ->state(fn (RewardAward $record): string => RewardAdminPresenter::recipientLabel((string) $record->recipient_type, (string) $record->recipient_id)),
+                    ->state(fn (RewardAward $record): string => RewardAdminPresenter::projectedRecipientLabel($record, $record->getKey())),
                 TextColumn::make('status')->badge(),
                 TextColumn::make('fraud_status')
                     ->label('Fraud')
@@ -63,7 +64,7 @@ class RewardFraudTable
                         // re-check the staff role and the steward ability here.
                         $staff = RewardAdminPresenter::staffActor();
                         abort_unless($staff !== null, 403);
-                        abort_unless(auth()->user()?->can('reward-fraud-steward') === true, 403);
+                        abort_unless(RewardAdminPresenter::canStewardFraud(), 403);
 
                         try {
                             $dismiss->handle($record, 'user', (string) $staff->getAuthIdentifier(), RewardAdminPresenter::staffRole(), (string) $data['reason']);
@@ -78,10 +79,9 @@ class RewardFraudTable
 
     private static function fraudStatusFor(RewardAward $record): string
     {
-        // Deliberately uncached: admin tables are paginated (bounded rows)
-        // and static caches leak across Octane requests.
-        $fact = app(RewardSourceFactReader::class)->read((string) $record->source_business_key);
-
-        return $fact?->fraudStatus->value ?? 'unknown';
+        return app(RewardAdminLookupCache::class)->fraudStatus(
+            (string) $record->source_business_key,
+            static fn (): ?string => app(RewardSourceFactReader::class)->read((string) $record->source_business_key)?->fraudStatus->value,
+        ) ?? 'unknown';
     }
 }

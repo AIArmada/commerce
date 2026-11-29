@@ -9,8 +9,10 @@ use AIArmada\Rewards\Enums\RewardPointMovementKind;
 use AIArmada\Rewards\Features\Entitlements\Api\RewardAwardLockApi;
 use AIArmada\Rewards\Features\Points\Models\RewardPointLot;
 use AIArmada\Rewards\Features\Points\Models\RewardPointMovement;
+use AIArmada\Rewards\Features\Points\Persistence\RewardPointBucketLock;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use AIArmada\Rewards\Persistence\RewardUniqueViolation;
+use AIArmada\Rewards\Support\RewardDeadlock;
 use AIArmada\Rewards\Support\RewardOperationKeys;
 use AIArmada\Rewards\Support\RewardPointInput;
 use AIArmada\Rewards\Support\RewardRuleValidator;
@@ -127,7 +129,7 @@ final readonly class CreditRewardPointsAction
                 // transaction (PostgreSQL-safe). A concurrent same-key
                 // credit that won the insert collapses the replay onto the
                 // winner only when its bound terms match.
-                if (self::isDeadlock($exception) && $attempt < 3) {
+                if (RewardDeadlock::matches($exception) && $attempt < 3) {
                     continue;
                 }
 
@@ -146,17 +148,6 @@ final readonly class CreditRewardPointsAction
                 throw $exception;
             }
         }
-    }
-
-    private static function isDeadlock(QueryException $exception): bool
-    {
-        $code = (string) $exception->getCode();
-
-        if (in_array($code, ['40001', '1213'], true)) {
-            return true;
-        }
-
-        return mb_stripos($exception->getMessage(), 'deadlock') !== false;
     }
 
     private function attempt(
@@ -183,34 +174,15 @@ final readonly class CreditRewardPointsAction
             return $existing;
         }
 
-        $lotExists = RewardPointLot::query()->where('source_operation_key', $key)->exists();
+        $bucket = RewardPointBucketLock::lock($recipientType, $recipientId, $familyKey, $unit);
 
-        if ($lotExists) {
-            throw new InvalidArgumentException('Credit operation key is already used by a lot; supply a fresh key.');
-        }
-
-        $credited = (int) RewardPointLot::query()
-            ->where('recipient_type', $recipientType)
-            ->where('recipient_id', $recipientId)
-            ->where('family_key', $familyKey)
-            ->where('unit', $unit)
-            ->sum('credited_points');
+        $credited = (int) $bucket->credited_points;
 
         if ($credited > PHP_INT_MAX - $points) {
             throw new InvalidArgumentException('Credit would overflow the recipient balance; refused.');
         }
 
-        $seqs = RewardPointLot::query()
-            ->where('recipient_type', $recipientType)
-            ->where('recipient_id', $recipientId)
-            ->where('family_key', $familyKey)
-            ->where('unit', $unit)
-            ->orderBy('id')
-            ->lockForUpdate()
-            ->pluck('seq')
-            ->all();
-
-        $seq = ($seqs === [] ? 0 : max(array_map(intval(...), $seqs))) + 1;
+        $seq = RewardPointBucketLock::allocateSequences($bucket, 1);
 
         $lot = RewardPointLot::query()->create([
             'recipient_type' => $recipientType,
@@ -229,6 +201,8 @@ final readonly class CreditRewardPointsAction
             'depleted_at' => null,
             'expired_at' => null,
         ]);
+
+        RewardPointBucketLock::addCredited($bucket, $points);
 
         return RewardPointMovement::query()->create([
             'lot_id' => $lot->getKey(),

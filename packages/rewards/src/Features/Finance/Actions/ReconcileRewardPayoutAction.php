@@ -66,12 +66,19 @@ final readonly class ReconcileRewardPayoutAction
         if (! in_array($pre->status, [
             RewardPayoutRequestStatus::Unknown,
             RewardPayoutRequestStatus::Submitted,
+            RewardPayoutRequestStatus::Submitting,
+            RewardPayoutRequestStatus::Confirming,
         ], true)) {
-            throw new InvalidArgumentException('Only unknown or submitted payouts can be reconciled.');
+            throw new InvalidArgumentException('Only unknown, submitted, or in-flight payouts can be reconciled.');
         }
 
-        if ($pre->external_payout_id === null) {
+        if ($pre->external_payout_id === null && $pre->status !== RewardPayoutRequestStatus::Submitting) {
             throw new InvalidArgumentException('Payout carries no provider operation; submit it first.');
+        }
+
+        if ($pre->status === RewardPayoutRequestStatus::Submitting
+            && ! is_string($pre->evidence['submission_started_at'] ?? null)) {
+            throw new InvalidArgumentException('Payout carries no durable submission attempt; refusing to reconcile an unsent request.');
         }
 
         try {
@@ -82,14 +89,20 @@ final readonly class ReconcileRewardPayoutAction
                 $actorRole,
                 $decided,
             ): RewardPayoutRequest {
-                $gated = DB::transaction(function () use ($requestId): RewardPayoutRequest {
-                    return $this->lockedRequest($requestId);
-                });
+                $gated = DB::transaction(fn (): RewardPayoutRequest => $this->lockedRequest($requestId));
 
-                // Provider query outside every transaction, under the
-                // send mutex.
+                // Provider query and provider-ledger settlement run outside
+                // every transaction, under the send mutex. A later DB failure
+                // leaves the durable status untouched and reconciliation
+                // replays the idempotent settlement.
                 $status = app(RewardPayoutExecutor::class)->status(RewardPayoutInstructionMapper::fromRequest($gated));
                 $status = mb_strtolower(mb_trim($status));
+
+                if (in_array($status, ['completed', 'complete', 'paid', 'succeeded', 'success'], true)) {
+                    $this->settlePackage($gated, 'completed');
+                } elseif (in_array($status, ['failed', 'failure', 'cancelled', 'canceled', 'rejected', 'declined'], true)) {
+                    $this->settlePackage($gated, 'failed');
+                }
 
                 return $this->apply($requestId, $status, $actorType, $actorId, $actorRole, $decided);
             });
@@ -119,6 +132,8 @@ final readonly class ReconcileRewardPayoutAction
             if (! in_array($row->status, [
                 RewardPayoutRequestStatus::Unknown,
                 RewardPayoutRequestStatus::Submitted,
+                RewardPayoutRequestStatus::Submitting,
+                RewardPayoutRequestStatus::Confirming,
             ], true)) {
                 return $row;
             }
@@ -128,8 +143,6 @@ final readonly class ReconcileRewardPayoutAction
             $currency = (string) $row->currency;
 
             if (in_array($status, ['completed', 'complete', 'paid', 'succeeded', 'success'], true)) {
-                $this->settlePackage($row, 'completed');
-
                 RewardBudgetLedger::append(
                     RewardBudgetMovementKind::Spend,
                     "spend:{$row->award_id}",
@@ -157,11 +170,7 @@ final readonly class ReconcileRewardPayoutAction
                 );
 
                 RewardBudgetLedger::assertNonNegativeLegs(
-                    RewardBudgetLedger::lockedBalances(
-                        $programId,
-                        $currency,
-                        RewardBudgetLedger::lockFunding($programId, $currency)
-                    )
+                    RewardBudgetLedger::lockedBalances($programId, $currency)
                 );
 
                 $row->forceFill([
@@ -175,8 +184,6 @@ final readonly class ReconcileRewardPayoutAction
             }
 
             if (in_array($status, ['failed', 'failure', 'cancelled', 'canceled', 'rejected', 'declined'], true)) {
-                $this->settlePackage($row, 'failed');
-
                 $attempt = RewardBudgetLedger::attemptOf($row->evidence);
 
                 RewardBudgetLedger::append(
@@ -197,11 +204,7 @@ final readonly class ReconcileRewardPayoutAction
                 );
 
                 RewardBudgetLedger::assertNonNegativeLegs(
-                    RewardBudgetLedger::lockedBalances(
-                        $programId,
-                        $currency,
-                        RewardBudgetLedger::lockFunding($programId, $currency)
-                    )
+                    RewardBudgetLedger::lockedBalances($programId, $currency)
                 );
 
                 $fill = [
@@ -231,7 +234,15 @@ final readonly class ReconcileRewardPayoutAction
             $evidence = $row->evidence ?? [];
             $evidence['last_reconciled_at'] = $decided->toIso8601String();
             $evidence['last_provider_status'] = $status;
-            $row->forceFill(['evidence' => $evidence])->save();
+
+            $fill = [
+                'status' => in_array($status, ['submitted', 'pending', 'processing', 'in_progress'], true)
+                    ? RewardPayoutRequestStatus::Submitted
+                    : RewardPayoutRequestStatus::Unknown,
+                'evidence' => $evidence,
+            ];
+
+            $row->forceFill($fill)->save();
 
             return $row->refresh();
         });

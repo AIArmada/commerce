@@ -5,6 +5,9 @@
     "table:reward_funding_entries": [
       "AIArmada\\Rewards\\Features\\Finance\\Actions\\RecordRewardFundingAction"
     ],
+    "table:reward_budget_buckets": [
+      "AIArmada\\Rewards\\Features\\Finance\\Persistence\\RewardBudgetBucketLedger"
+    ],
     "table:reward_funding_sources": [
       "AIArmada\\Rewards\\Features\\Finance\\Actions\\RecordRewardFundingSourceAction"
     ],

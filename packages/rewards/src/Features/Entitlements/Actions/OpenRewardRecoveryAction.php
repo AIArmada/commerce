@@ -56,8 +56,10 @@ final readonly class OpenRewardRecoveryAction
         RewardLedgerEntries::assertActor($actorType, $actorId, $actorRole);
         RewardLedgerEntries::assertReason($reason);
 
-        if ($actorType !== 'user' || ! in_array($actorRole, ['staff', 'admin'], true)) {
-            throw new InvalidArgumentException('Recovery cases require a staff/admin user identity.');
+        $systemActor = $actorType === 'system' && $actorRole === 'system';
+
+        if (! $systemActor && ($actorType !== 'user' || ! in_array($actorRole, ['staff', 'admin'], true))) {
+            throw new InvalidArgumentException('Recovery cases require a staff/admin user or system identity.');
         }
 
         $kindEnum = $kind instanceof RewardRecoveryKind ? $kind : RewardRecoveryKind::tryFrom($kind);

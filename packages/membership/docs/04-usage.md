@@ -95,6 +95,14 @@ AddMemberAction::run($team, $founder, MemberRole::Owner);
 
 `MemberRole` cases: `Owner`, `Admin`, `Editor`, `Viewer`.
 
+Adding an existing member with the same role is an idempotent no-op. A
+different role is an authorized role change: the subject's
+`MembershipMutationGuard::assertMemberRoleCanChange()` runs and the
+`onMemberRoleChanged` hook fires. Subjects without a mutation guard refuse the
+change; use `ChangeMemberRoleAction` (or an explicit removal and re-add) for
+those hosts. Invitation acceptance and application approval therefore never
+silently downgrade an existing higher-privileged member.
+
 When resolving an invitation from a request, use the bearer token as the
 capability: hash it with `MembershipInvitation::tokenForStorage()` and query
 the invitation under the current owner context. Acceptance verifies the
@@ -308,12 +316,15 @@ every new invitation emits a delivery event.
 ## Deleting a Subject
 
 Deleting a `HasMembers` subject cancels its pending applications and revokes
-its pending invitations across all owner scopes in one transaction. Terminal
-history is preserved. The cleanup uses mass updates, so application and
-invitation model events do not fire, and the timestamps are recorded without
-actor attribution (`cancelled_by`/`revoked_by` stay null). Member pivot rows,
-member user records, and authorization roles are intentionally untouched; the
-host model owns that cleanup when its domain requires it.
+its pending invitations across all owner scopes after the delete commits, in
+its own transaction. A vetoed or failed delete never strands cancelled
+requests, and membership actions that resolve the subject under lock cannot
+create new pending rows after the delete. Terminal history is preserved. The
+cleanup uses mass updates, so application and invitation model events do not
+fire, and the timestamps are recorded without actor attribution
+(`cancelled_by`/`revoked_by` stay null). Member pivot rows, member user
+records, and authorization roles are intentionally untouched; the host model
+owns that cleanup when its domain requires it.
 
 ## Apply for Membership
 

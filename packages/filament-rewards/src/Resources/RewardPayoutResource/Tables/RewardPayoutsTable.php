@@ -6,7 +6,6 @@ namespace AIArmada\FilamentRewards\Resources\RewardPayoutResource\Tables;
 
 use AIArmada\FilamentRewards\Support\RewardAdminPresenter;
 use AIArmada\Rewards\Enums\RewardPayoutRequestStatus;
-use AIArmada\Rewards\Features\Entitlements\Api\RewardAwardLockApi;
 use AIArmada\Rewards\Features\Finance\Actions\ApproveRewardPayoutAction;
 use AIArmada\Rewards\Features\Finance\Actions\CancelRewardPayoutAction;
 use AIArmada\Rewards\Features\Finance\Actions\ConfirmRewardPayoutAction;
@@ -32,14 +31,10 @@ class RewardPayoutsTable
             ->defaultSort('requested_at', 'desc')
             ->columns([
                 TextColumn::make('first_reference')->label('Reference')->searchable(),
-                TextColumn::make('recipient')
+                TextColumn::make('recipient_label')
                     ->label('Recipient')
                     ->state(function (RewardPayoutRequest $record): string {
-                        $award = app(RewardAwardLockApi::class)->findAwardDecision((string) $record->award_id);
-
-                        return $award !== null
-                            ? RewardAdminPresenter::recipientLabel($award->recipientType, $award->recipientId)
-                            : '—';
+                        return RewardAdminPresenter::projectedRecipientLabel($record, '—');
                     }),
                 TextColumn::make('amount_minor')->label('Amount (minor)')->numeric(),
                 TextColumn::make('currency')->badge(),
@@ -58,8 +53,11 @@ class RewardPayoutsTable
                 SelectFilter::make('status')->options([
                     'requested' => 'Requested',
                     'approved' => 'Approved',
+                    'submitting' => 'Submitting',
                     'submitted' => 'Submitted',
+                    'confirming' => 'Confirming',
                     'confirmed' => 'Confirmed',
+                    'cancelling' => 'Cancelling',
                     'failed' => 'Failed',
                     'unknown' => 'Unknown',
                     'cancelled' => 'Cancelled',

@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace AIArmada\FilamentRewards\Queries;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\FilamentRewards\Support\RewardAdminPresenter;
 use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
+use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Gate;
 
 final readonly class RewardProgramOwnerQuery
 {
@@ -16,7 +19,7 @@ final readonly class RewardProgramOwnerQuery
      */
     public function options(): array
     {
-        $options = ['platform' => 'Platform'];
+        $options = $this->platformProgramsAllowed() ? ['platform' => 'Platform'] : [];
 
         foreach (config('filament-rewards.owners.types', []) as $alias => $type) {
             if (is_string($alias) && $alias !== 'platform' && is_array($type) && $this->modelFor($alias) !== null) {
@@ -25,6 +28,24 @@ final readonly class RewardProgramOwnerQuery
         }
 
         return $options;
+    }
+
+    public function platformProgramsAllowed(): bool
+    {
+        $config = RewardProgram::ownerScopeConfig();
+
+        if (! $config->enabled || OwnerContext::isExplicitGlobal()) {
+            return true;
+        }
+
+        if (OwnerContext::resolveConfigured($config) !== null) {
+            return false;
+        }
+
+        $actor = RewardAdminPresenter::staffActor();
+
+        return $actor instanceof Authorizable
+            && Gate::forUser($actor)->allows((string) config('filament-rewards.platform_program_ability', 'reward-platform'));
     }
 
     /**

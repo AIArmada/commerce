@@ -7,6 +7,8 @@ namespace AIArmada\Rewards\Features\Entitlements\Actions;
 use AIArmada\Rewards\Contracts\RewardGratitudePlanner;
 use AIArmada\Rewards\Enums\RewardBadgeStatus;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardBadgeGrant;
+use AIArmada\Rewards\Features\Entitlements\Persistence\RewardAwardGuard;
+use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use AIArmada\Rewards\Support\RewardLedgerEntries;
 use AIArmada\Rewards\Support\RewardPointInput;
 use Carbon\CarbonImmutable;
@@ -74,6 +76,14 @@ final readonly class RevokeRewardBadgeAction
 
             if (! $active instanceof RewardBadgeGrant) {
                 return null;
+            }
+
+            if ($active->program_id !== null) {
+                app(RewardProgramLockApi::class)->assertProgramInScopeWhenExists((string) $active->program_id);
+            }
+
+            if ($active->award_id !== null) {
+                RewardAwardGuard::assertAwardInScopeWhenExists((string) $active->award_id);
             }
 
             $active->forceFill([

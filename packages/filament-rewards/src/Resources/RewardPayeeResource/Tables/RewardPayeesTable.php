@@ -28,9 +28,9 @@ class RewardPayeesTable
         return $table
             ->defaultSort('id', 'desc')
             ->columns([
-                TextColumn::make('recipient')
+                TextColumn::make('recipient_label')
                     ->label('Recipient')
-                    ->state(fn (RewardPayee $record): string => RewardAdminPresenter::recipientLabel((string) $record->recipient_type, (string) $record->recipient_id))
+                    ->state(fn (RewardPayee $record): string => RewardAdminPresenter::projectedRecipientLabel($record, $record->getKey()))
                     ->searchable(query: fn ($query, string $search) => $query->where('recipient_id', $search)),
                 TextColumn::make('method')->badge(),
                 TextColumn::make('account_display')->label('Account'),
@@ -73,7 +73,9 @@ class RewardPayeesTable
                                 ['verified_from_registration_id' => (string) $record->getKey()],
                             );
                         } catch (InvalidArgumentException $exception) {
-                            throw ValidationException::withMessages(['method' => $exception->getMessage()]);
+                            Notification::make()->title('Verification refused')->body($exception->getMessage())->danger()->send();
+
+                            return;
                         }
 
                         Notification::make()->title('Payee verified')->success()->send();

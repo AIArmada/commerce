@@ -22,6 +22,9 @@
     "table:reward_point_operations": [
       "AIArmada\\Rewards\\Features\\Points\\Persistence\\RewardPointOperationAuthority"
     ],
+    "table:reward_point_buckets": [
+      "AIArmada\\Rewards\\Features\\Points\\Persistence\\RewardPointBucketLock"
+    ],
     "table:reward_point_reservation_submissions": [
       "AIArmada\\Rewards\\Features\\Points\\Actions\\MarkRewardReservationSubmittedAction"
     ]

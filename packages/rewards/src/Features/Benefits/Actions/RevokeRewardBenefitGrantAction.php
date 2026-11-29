@@ -8,6 +8,7 @@ use AIArmada\Rewards\Contracts\RewardBenefitCouponFulfillment;
 use AIArmada\Rewards\Enums\RewardBenefitGrantStatus;
 use AIArmada\Rewards\Enums\RewardBenefitStockKind;
 use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitGrant;
+use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitItem;
 use AIArmada\Rewards\Features\Benefits\Persistence\RewardBenefitGuard;
 use AIArmada\Rewards\Features\Benefits\Persistence\RewardBenefitStockLedger;
 use AIArmada\Rewards\Features\Benefits\Queries\RewardCouponMapper;
@@ -24,11 +25,13 @@ use Lorisleiva\Actions\Concerns\AsAction;
  *
  * Coupon grants revoke only when no canonical usage row exists for the
  * issued code; the voucher is expired so the wallet entry dies with the
- * grant. Captured points return through a linked refund (frozen lot/
- * refund/expiry terms apply — post-expiry refunds follow the ledger's
- * after-expiry truthfulness, never silent perpetuation). Consumed stock
- * returns through a restock movement. Consumed grants never revoke here —
- * recovery of consumed value is a separate authorized recovery case.
+ * grant. The external revocation runs outside every database transaction:
+ * a durable Revoking transition commits first, the coupon contract runs
+ * second, and a short final transaction restocks, refunds the captured
+ * points, and closes as Revoked. A database failure after revocation leaves
+ * the grant Revoking so a retry finishes exactly once; competing lifecycle
+ * operations refuse the in-flight state. Manual grants require recorded
+ * recall evidence and never leave the database.
  */
 final readonly class RevokeRewardBenefitGrantAction
 {
@@ -56,63 +59,134 @@ final readonly class RevokeRewardBenefitGrantAction
             ? CarbonImmutable::now('UTC')
             : CarbonImmutable::parse($decidedAt)->setTimezone('UTC');
 
-        return DB::transaction(function () use ($grantId, $reason, $decided, $actorType, $actorId, $actorRole): RewardBenefitGrant {
-            $locked = RewardBenefitGrant::query()->whereKey($grantId)->lockForUpdate()->first();
+        $pre = RewardBenefitGrant::query()->whereKey($grantId)->first();
 
-            if (! $locked instanceof RewardBenefitGrant) {
-                throw new InvalidArgumentException('Unknown reward benefit grant.');
+        if (! $pre instanceof RewardBenefitGrant) {
+            throw new InvalidArgumentException('Unknown reward benefit grant.');
+        }
+
+        if ((string) $pre->fulfillment_adapter !== 'coupon') {
+            return DB::transaction(function () use ($grantId, $reason, $decided, $actorType, $actorId, $actorRole): RewardBenefitGrant {
+                $locked = $this->lockGrant($grantId);
+
+                if ($locked->status === RewardBenefitGrantStatus::Revoked) {
+                    return $locked;
+                }
+
+                if ($locked->status !== RewardBenefitGrantStatus::Issued) {
+                    throw new InvalidArgumentException('Only issued grants can be revoked.');
+                }
+
+                $item = $this->lockItem($locked);
+                $this->assertManualRecall($locked);
+
+                $this->restoreAndRevoke($locked, $item, $reason, $decided, $actorType, $actorId, $actorRole);
+
+                return $locked->refresh();
+            });
+        }
+
+        $prepared = DB::transaction(function () use ($grantId): RewardBenefitGrant {
+            $locked = $this->lockGrant($grantId);
+
+            if ($locked->status === RewardBenefitGrantStatus::Revoked || $locked->status === RewardBenefitGrantStatus::Revoking) {
+                return $locked;
             }
 
             if ($locked->status !== RewardBenefitGrantStatus::Issued) {
                 throw new InvalidArgumentException('Only issued grants can be revoked.');
             }
 
-            if ((string) $locked->fulfillment_adapter === 'coupon') {
-                $this->revokeCoupon($locked);
-            } else {
-                $evidence = $locked->evidence ?? [];
-                $recall = mb_trim((string) ($evidence['recall_reference'] ?? ''));
+            $this->lockItem($locked);
 
-                if ($recall === '') {
-                    throw new InvalidArgumentException('Manual revocation requires recall_reference evidence on the grant; record the recall first.');
-                }
+            $locked->forceFill(['status' => RewardBenefitGrantStatus::Revoking])->save();
+
+            return $locked->refresh();
+        });
+
+        if ($prepared->status === RewardBenefitGrantStatus::Revoked) {
+            return $prepared;
+        }
+
+        app(RewardBenefitCouponFulfillment::class)->revoke(RewardCouponMapper::grant($prepared));
+
+        return DB::transaction(function () use ($grantId, $reason, $decided, $actorType, $actorId, $actorRole): RewardBenefitGrant {
+            $locked = $this->lockGrant($grantId);
+
+            if ($locked->status === RewardBenefitGrantStatus::Revoked) {
+                return $locked;
             }
 
-            if ($locked->reservation_key !== null) {
-                $this->refundCapture($locked, $reason, $decided, $actorType, $actorId);
+            if ($locked->status !== RewardBenefitGrantStatus::Revoking) {
+                throw new InvalidArgumentException('Coupon revocation is no longer in flight.');
             }
 
-            RewardBenefitStockLedger::append(
-                RewardBenefitStockKind::Restock,
-                "stock-restock:{$locked->grant_key}",
-                (string) $locked->item_id,
-                (int) $locked->quantity,
-                (string) $locked->getKey(),
-                $actorType,
-                $actorId,
-                $actorRole,
-                $decided,
-            );
-
-            $evidence = $locked->evidence ?? [];
-            $evidence['revocation'] = ['reason' => $reason, 'revoked_at' => $decided->toIso8601String()];
-
-            $locked->forceFill([
-                'status' => RewardBenefitGrantStatus::Revoked,
-                'evidence' => $evidence,
-                'revoked_at' => $decided,
-            ])->save();
+            $item = $this->lockItem($locked);
+            $this->restoreAndRevoke($locked, $item, $reason, $decided, $actorType, $actorId, $actorRole);
 
             return $locked->refresh();
         });
     }
 
-    private function revokeCoupon(RewardBenefitGrant $grant): void
+    private function lockGrant(string $grantId): RewardBenefitGrant
     {
-        // The bound coupon contract serializes revocation against usage
-        // recording: either the use commits first and revocation refuses,
-        // or revocation commits first and later usage is refused.
-        app(RewardBenefitCouponFulfillment::class)->revoke(RewardCouponMapper::grant($grant));
+        $locked = RewardBenefitGrant::query()->whereKey($grantId)->lockForUpdate()->first();
+
+        if (! $locked instanceof RewardBenefitGrant) {
+            throw new InvalidArgumentException('Unknown reward benefit grant.');
+        }
+
+        return $locked;
+    }
+
+    private function lockItem(RewardBenefitGrant $grant): RewardBenefitItem
+    {
+        return RewardBenefitItem::query()->whereKey((string) $grant->item_id)->lockForUpdate()->firstOrFail();
+    }
+
+    private function assertManualRecall(RewardBenefitGrant $grant): void
+    {
+        $evidence = $grant->evidence ?? [];
+        $recall = mb_trim((string) ($evidence['recall_reference'] ?? ''));
+
+        if ($recall === '') {
+            throw new InvalidArgumentException('Manual revocation requires recall_reference evidence on the grant; record the recall first.');
+        }
+    }
+
+    private function restoreAndRevoke(
+        RewardBenefitGrant $grant,
+        RewardBenefitItem $item,
+        string $reason,
+        CarbonImmutable $decided,
+        string $actorType,
+        ?string $actorId,
+        string $actorRole,
+    ): void {
+        RewardBenefitStockLedger::append(
+            RewardBenefitStockKind::Restock,
+            "stock-restock:{$grant->grant_key}",
+            (string) $item->getKey(),
+            (int) $grant->quantity,
+            (string) $grant->getKey(),
+            $actorType,
+            $actorId,
+            $actorRole,
+            $decided,
+        );
+
+        if ($grant->reservation_key !== null) {
+            $this->refundCapture($grant, $reason, $decided, $actorType, $actorId);
+        }
+
+        $evidence = $grant->evidence ?? [];
+        $evidence['revocation'] = ['reason' => $reason, 'revoked_at' => $decided->toIso8601String()];
+
+        $grant->forceFill([
+            'status' => RewardBenefitGrantStatus::Revoked,
+            'evidence' => $evidence,
+            'revoked_at' => $decided,
+        ])->save();
     }
 
     private function refundCapture(

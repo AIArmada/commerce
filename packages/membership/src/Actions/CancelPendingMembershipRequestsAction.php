@@ -18,24 +18,38 @@ final readonly class CancelPendingMembershipRequestsAction
     public function handle(Model $subject): void
     {
         DB::transaction(function () use ($subject): void {
-            $now = CarbonImmutable::now();
+            $subject->newQuery()->whereKey($subject->getKey())->lockForUpdate()->firstOrFail();
 
-            MembershipApplication::query()->whereMorphedTo('subject', $subject)
-                ->withoutGlobalScope(OwnerScope::class)
-                ->where('status', ApplicationStatus::Pending->value)
-                ->update([
-                    'status' => ApplicationStatus::Cancelled->value,
-                    'cancelled_at' => $now,
-                ]);
-
-            MembershipInvitation::query()->whereMorphedTo('subject', $subject)
-                ->withoutGlobalScope(OwnerScope::class)
-                ->where('status', InvitationStatus::Pending->value)
-                ->update([
-                    'status' => InvitationStatus::Revoked->value,
-                    'revoked_at' => $now,
-                    'last_state_change_at' => $now,
-                ]);
+            $this->cancelChildren($subject);
         });
+    }
+
+    public function handleDeleted(Model $subject): void
+    {
+        DB::transaction(function () use ($subject): void {
+            $this->cancelChildren($subject);
+        });
+    }
+
+    private function cancelChildren(Model $subject): void
+    {
+        $now = CarbonImmutable::now();
+
+        MembershipApplication::query()->whereMorphedTo('subject', $subject)
+            ->withoutGlobalScope(OwnerScope::class)
+            ->where('status', ApplicationStatus::Pending->value)
+            ->update([
+                'status' => ApplicationStatus::Cancelled->value,
+                'cancelled_at' => $now,
+            ]);
+
+        MembershipInvitation::query()->whereMorphedTo('subject', $subject)
+            ->withoutGlobalScope(OwnerScope::class)
+            ->where('status', InvitationStatus::Pending->value)
+            ->update([
+                'status' => InvitationStatus::Revoked->value,
+                'revoked_at' => $now,
+                'last_state_change_at' => $now,
+            ]);
     }
 }

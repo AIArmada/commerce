@@ -12,10 +12,12 @@ use AIArmada\Rewards\Features\Points\Actions\RefundRewardPointsAction;
 use AIArmada\Rewards\Features\Points\Actions\ReleaseRewardPointsAction;
 use AIArmada\Rewards\Features\Points\Actions\ReserveRewardPointsAction;
 use AIArmada\Rewards\Features\Points\Api\RewardPointsApi;
+use AIArmada\Rewards\Features\Points\Models\RewardPointBucket;
 use AIArmada\Rewards\Features\Points\Models\RewardPointLot;
 use AIArmada\Rewards\Features\Points\Models\RewardPointMovement;
 use AIArmada\Rewards\Features\Points\Queries\RewardPointLedger;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 function pointsIdentity(string $suffix = ''): array
@@ -274,4 +276,112 @@ it('binds submission replays to the recorded reference and timestamps delivery',
 
     expect(fn () => MarkRewardReservationSubmittedAction::run('rsv:handoff-reference', RewardReservationSubmissionStatus::Failed->value, null, $at))
         ->toThrow(InvalidArgumentException::class, 'terminal');
+});
+
+it('leaves the expiry stamp to the sweep after an after-expiry release', function (): void {
+    [$type, $recipient, $family, $unit] = pointsIdentity('c1');
+
+    CreditRewardPointsAction::run(
+        $type,
+        $recipient,
+        $family,
+        $unit,
+        100,
+        CarbonImmutable::parse('2026-06-01T00:00:00Z'),
+        CarbonImmutable::parse('2026-07-01T00:00:00Z'),
+        null,
+        null,
+        'op:c1-lot',
+        'system',
+        null,
+        'c1-credit',
+        CarbonImmutable::parse('2026-06-01T00:00:00Z'),
+    );
+
+    ReserveRewardPointsAction::run($type, $recipient, $family, $unit, 40, 'rsv:c1', 'c1-hold', CarbonImmutable::parse('2026-06-10T00:00:00Z'));
+
+    $released = ReleaseRewardPointsAction::run('rsv:c1', 'late-release', CarbonImmutable::parse('2026-07-02T00:00:00Z'));
+
+    expect($released)->toHaveCount(1)
+        ->and($released[0]->kind->value)->toBe('expire')
+        ->and((int) $released[0]->delta)->toBe(40);
+
+    $lot = RewardPointLot::query()->firstOrFail();
+
+    expect($lot->expired_at)->toBeNull()
+        ->and($lot->status)->toBe(RewardPointLotStatus::Open);
+
+    $swept = ExpireRewardPointsAction::run(
+        $type,
+        $recipient,
+        $family,
+        $unit,
+        CarbonImmutable::parse('2026-07-03T00:00:00Z'),
+    );
+
+    expect($swept)->toHaveCount(1)
+        ->and((int) $swept[0]->delta)->toBe(60);
+
+    $lot->refresh();
+
+    expect($lot->expired_at)->not->toBeNull()
+        ->and($lot->status)->toBe(RewardPointLotStatus::Expired)
+        ->and(RewardPointLedger::balancesFor($type, $recipient, $family, $unit, CarbonImmutable::parse('2026-07-03T00:00:00Z'))->expired)->toBe(100);
+});
+
+it('keeps point bucket sequence and credit counters equal to the immutable lots', function (): void {
+    [$type, $recipient, $family, $unit] = pointsIdentity('bucket');
+
+    CreditRewardPointsAction::run($type, $recipient, $family, $unit, 30, CarbonImmutable::parse('2026-06-01T00:00:00Z'), null, null, null, 'op:bucket-1');
+    CreditRewardPointsAction::run($type, $recipient, $family, $unit, 20, CarbonImmutable::parse('2026-06-02T00:00:00Z'), null, null, null, 'op:bucket-2');
+
+    $bucket = RewardPointBucket::query()
+        ->where('recipient_type', $type)
+        ->where('recipient_id', $recipient)
+        ->where('family_key', $family)
+        ->where('unit', $unit)
+        ->firstOrFail();
+
+    $lots = RewardPointLot::query()
+        ->where('recipient_type', $type)
+        ->where('recipient_id', $recipient)
+        ->where('family_key', $family)
+        ->where('unit', $unit);
+
+    expect($bucket->credited_points)->toBe((int) (clone $lots)->sum('credited_points'))
+        ->and($bucket->seq)->toBe((int) (clone $lots)->max('seq'));
+});
+
+it('hydrates point balances from one aggregate query instead of movement history', function (): void {
+    [$type, $recipient, $family, $unit] = pointsIdentity('aggregate');
+
+    for ($index = 1; $index <= 12; $index++) {
+        CreditRewardPointsAction::run(
+            $type,
+            $recipient,
+            $family,
+            $unit,
+            10,
+            CarbonImmutable::parse('2026-06-01T00:00:00Z'),
+            null,
+            null,
+            null,
+            'op:aggregate-' . $index,
+            'system',
+            null,
+            'aggregate-credit',
+            CarbonImmutable::parse('2026-06-01T00:00:00Z'),
+        );
+    }
+
+    $queries = 0;
+
+    DB::listen(static function () use (&$queries): void {
+        $queries++;
+    });
+
+    $buckets = RewardPointLedger::balancesFor($type, $recipient, $family, $unit, CarbonImmutable::parse('2026-06-02T00:00:00Z'));
+
+    expect($buckets->available)->toBe(120)
+        ->and($queries)->toBeLessThanOrEqual(3);
 });

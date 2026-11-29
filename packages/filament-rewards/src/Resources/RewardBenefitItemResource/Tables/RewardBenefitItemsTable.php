@@ -8,7 +8,6 @@ use AIArmada\FilamentRewards\Queries\RewardProgramScopeQuery;
 use AIArmada\FilamentRewards\Support\RewardAdminPresenter;
 use AIArmada\Rewards\Enums\RewardBenefitItemStatus;
 use AIArmada\Rewards\Features\Benefits\Actions\RetireRewardBenefitItemAction;
-use AIArmada\Rewards\Features\Benefits\Api\RewardBenefitStockReadApi;
 use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitItem;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
@@ -38,11 +37,7 @@ class RewardBenefitItemsTable
                     ->state(fn (RewardBenefitItem $record): string => (string) ($record->getAttribute('program_title') ?? $record->program_id)),
                 TextColumn::make('cost')->state(fn (RewardBenefitItem $record): string => $record->direct_entitlement ? 'direct' : ((string) $record->cost_points . ' ' . (string) $record->cost_unit)),
                 TextColumn::make('stock')
-                    ->state(function (RewardBenefitItem $record): string {
-                        $balances = app(RewardBenefitStockReadApi::class)->balances((string) $record->getKey());
-
-                        return $balances['available'] . ' / ' . $balances['capacity'];
-                    }),
+                    ->state(fn (RewardBenefitItem $record): string => ((int) $record->getAttribute('stock_available')) . ' / ' . $record->capacity),
                 TextColumn::make('status')->badge(),
             ])
             ->filters([

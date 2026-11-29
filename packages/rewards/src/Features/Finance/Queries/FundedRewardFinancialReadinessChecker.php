@@ -131,6 +131,12 @@ final class FundedRewardFinancialReadinessChecker implements RewardFinancialRead
 
         $request = RewardPayoutRequest::query()
             ->where('award_id', $award->id)
+            ->where(function ($query) use ($award): void {
+                $query->where('binding_key', 'award:' . $award->id)
+                    ->orWhereNull('binding_key');
+            })
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->first();
 
         if (! $request instanceof RewardPayoutRequest) {

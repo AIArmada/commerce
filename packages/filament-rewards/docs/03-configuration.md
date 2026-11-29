@@ -32,9 +32,13 @@ Every resource reads its group and sort order from these keys. The `CommerceNavi
 
 ```php
 'staff_roles' => ['super_admin', 'admin'],
+
+'platform_program_ability' => 'reward-platform',
 ```
 
 Roles consulted when the authenticated user carries role methods (for example Spatie permissions). Panel users without role support must explicitly pass the `reward-staff` Gate ability; otherwise they are denied.
+
+`platform_program_ability` gates the platform/global owner option. The option is hidden for a tenant-scoped request even when the actor holds the ability; platform creation requires an explicit global context. Define the ability in the host's Gate (or leave it undefined to disable platform creation from the panel).
 
 ### Staff boundary and Gate abilities
 
@@ -67,6 +71,6 @@ Hosts must therefore define the abilities these decisions consult — or a `Gate
 ],
 ```
 
-Owner types offered by the program create form. Platform (global) programs need no entry and are always available. On submit the handler resolves the alias to the configured model, loads the record with `whereKey(...)`, and passes the **model instance** to `CreateRewardProgramAction`, so `owner_type` stores the model's morph class rather than the config alias. An alias that is not configured, or a record that cannot be found, fails validation on `owner_record_id` and writes nothing.
+Owner types offered by the program create form. Platform (global) programs need no extra entry: the option appears only when owner scoping is disabled or when there is no active tenant owner and the actor holds the configured `platform_program_ability` (default `reward-platform`). A tenant-scoped request that submits `platform` is rejected with a validation error on `owner_type` and writes nothing. On submit the handler resolves the alias to the configured model, loads the record with `whereKey(...)`, and passes the **model instance** to `CreateRewardProgramAction`, so `owner_type` stores the model's morph class rather than the config alias. An alias that is not configured, or a record that cannot be found, fails validation on `owner_record_id` and writes nothing.
 
 Next: [usage](04-usage.md). See also [troubleshooting](99-troubleshooting.md).

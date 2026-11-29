@@ -170,7 +170,10 @@ final readonly class RequestRewardPayoutAction
                 $reserveTotal = $minor;
             }
 
-            $existing = RewardPayoutRequest::query()->where('award_id', $locked->id)->lockForUpdate()->first();
+            $existing = RewardPayoutRequest::query()
+                ->where('binding_key', 'award:' . $locked->id)
+                ->lockForUpdate()
+                ->first();
 
             if ($existing instanceof RewardPayoutRequest) {
                 if ((string) $existing->payee_id !== $payeeId
@@ -190,9 +193,16 @@ final readonly class RequestRewardPayoutAction
                 return $this->requeue($existing, $fee, $feePayer, $reserveTotal, $decided, $actorType, $actorId, $actorRole);
             }
 
+            $attempt = (int) RewardPayoutRequest::query()->where('award_id', $locked->id)->count() + 1;
+            $operationKey = $attempt <= 1
+                ? "reward-payout:{$awardId}"
+                : "reward-payout:{$awardId}:R{$attempt}";
+            $firstReference = $attempt <= 1
+                ? self::firstReference($awardId)
+                : self::firstReference($awardId) . '-R' . $attempt;
+
             $programId = $locked->programId;
-            $funded = RewardBudgetLedger::lockFunding($programId, $currency);
-            $balances = RewardBudgetLedger::lockedBalances($programId, $currency, $funded);
+            $balances = RewardBudgetLedger::lockedBalances($programId, $currency);
 
             // Attempt 1 converts the held obligation into the payout
             // reserve: the obligation's reserve is released first and the
@@ -215,7 +225,7 @@ final readonly class RequestRewardPayoutAction
 
             RewardBudgetLedger::append(
                 RewardBudgetMovementKind::Reserve,
-                "reserve:{$awardId}:attempt:1",
+                "reserve:{$awardId}:attempt:{$attempt}",
                 $programId,
                 $currency,
                 $reserveTotal,
@@ -227,15 +237,15 @@ final readonly class RequestRewardPayoutAction
             );
 
             RewardBudgetLedger::assertNonNegativeLegs(
-                RewardBudgetLedger::lockedBalances(
-                    $programId,
-                    $currency,
-                    RewardBudgetLedger::lockFunding($programId, $currency)
-                )
+                RewardBudgetLedger::lockedBalances($programId, $currency)
             );
+
+            $evidence = $evidence ?? [];
+            $evidence['attempt'] = $attempt;
 
             return RewardPayoutRequest::query()->create([
                 'award_id' => $locked->id,
+                'binding_key' => 'award:' . $locked->id,
                 'payee_id' => $payeeRow->getKey(),
                 'program_id' => $locked->programId,
                 'currency' => $currency,
@@ -243,8 +253,8 @@ final readonly class RequestRewardPayoutAction
                 'fee_minor' => $fee,
                 'fee_payer' => $feePayer,
                 'processor' => $processor,
-                'operation_key' => "reward-payout:{$awardId}",
-                'first_reference' => self::firstReference($awardId),
+                'operation_key' => $operationKey,
+                'first_reference' => $firstReference,
                 'status' => RewardPayoutRequestStatus::Requested,
                 'payee_snapshot' => [
                     'payee_id' => (string) $payeeRow->getKey(),
@@ -346,7 +356,7 @@ final readonly class RequestRewardPayoutAction
         $currency = (string) $existing->currency;
 
         $funded = RewardBudgetLedger::lockFunding($programId, $currency);
-        $balances = RewardBudgetLedger::lockedBalances($programId, $currency, $funded);
+        $balances = RewardBudgetLedger::lockedBalances($programId, $currency);
 
         if ($balances['available'] < $reserveTotal) {
             throw new InvalidArgumentException('Confirmed funding does not cover the requeued payout.');
@@ -370,11 +380,7 @@ final readonly class RequestRewardPayoutAction
         );
 
         RewardBudgetLedger::assertNonNegativeLegs(
-            RewardBudgetLedger::lockedBalances(
-                $programId,
-                $currency,
-                RewardBudgetLedger::lockFunding($programId, $currency)
-            )
+            RewardBudgetLedger::lockedBalances($programId, $currency)
         );
 
         $evidence = $existing->evidence ?? [];

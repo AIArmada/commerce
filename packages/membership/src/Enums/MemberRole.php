@@ -84,7 +84,7 @@ enum MemberRole: string
         $seen = [];
 
         foreach (self::cases() as $role) {
-            $name = $configured[$role->value] ?? $role->value;
+            $name = array_key_exists($role->value, $configured) ? $configured[$role->value] : $role->value;
 
             if (! is_string($name) || mb_trim($name) === '' || mb_trim($name) !== $name) {
                 throw new LogicException('Membership role names must be non-empty strings without surrounding whitespace.');

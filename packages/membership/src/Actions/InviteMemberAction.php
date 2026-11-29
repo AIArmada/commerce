@@ -76,7 +76,7 @@ final class InviteMemberAction
                 }
 
                 if ($candidate->isExpired()) {
-                    ExpireMembershipInvitationAction::make()->handle($candidate);
+                    $candidate->transitionTo(InvitationStatus::Expired)->save();
 
                     continue;
                 }

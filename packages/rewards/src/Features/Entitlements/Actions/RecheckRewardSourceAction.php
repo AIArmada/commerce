@@ -12,6 +12,7 @@ use AIArmada\Rewards\Enums\RewardAwardStatus;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardMilestoneContribution;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
+use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 
 final readonly class RecheckRewardSourceAction
@@ -96,8 +97,19 @@ final readonly class RecheckRewardSourceAction
             ->lazyById();
 
         foreach ($contributions as $contribution) {
+            $programId = $contribution->cycle?->program_id;
+
+            if (! is_string($programId) || $programId === '') {
+                Log::warning('Reward source recheck skipped an orphaned milestone contribution.', [
+                    'contribution_id' => (string) $contribution->getKey(),
+                    'business_key' => $this->businessKey,
+                ]);
+
+                continue;
+            }
+
             app(RewardProgramLockApi::class)->withProgramOwner(
-                (string) ($contribution->cycle?->program_id ?? ''),
+                $programId,
                 static fn () => $invalidate->handle(
                     $contribution,
                     'system',

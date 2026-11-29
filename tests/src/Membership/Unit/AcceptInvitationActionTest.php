@@ -182,3 +182,16 @@ class MembershipUserWithoutRoles extends Model
 
     protected $table = 'users';
 }
+
+it('accepts invitations when membership owner scoping is disabled', function (): void {
+    config()->set('membership.owner.enabled', false);
+
+    AcceptInvitationAction::make()->handle(
+        invitation: $this->invitation,
+        user: $this->acceptor,
+    );
+
+    expect($this->invitation->fresh())
+        ->accepted_at->not->toBeNull()
+        ->accepted_by->toBe($this->acceptor->getKey());
+});

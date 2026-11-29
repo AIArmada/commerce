@@ -32,7 +32,7 @@ class RewardProgramForm
                 ->required(),
             Select::make('owner_type')
                 ->options(app(RewardProgramOwnerQuery::class)->options())
-                ->default('platform')
+                ->default(static fn (): ?string => array_key_first(app(RewardProgramOwnerQuery::class)->options()))
                 ->required()
                 ->live()
                 ->afterStateUpdated(static function (Set $set): void {

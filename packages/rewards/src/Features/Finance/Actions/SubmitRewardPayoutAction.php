@@ -78,51 +78,54 @@ final readonly class SubmitRewardPayoutAction
             throw new InvalidArgumentException('Recipient-owned payout submission is prohibited.');
         }
 
-        $locked = DB::transaction(function () use ($requestId, $awardId): RewardPayoutRequest {
-            $award = app(RewardAwardLockApi::class)->findAwardDecision($awardId, lock: true);
-
-            if ($award === null || $award->status !== RewardAwardStatus::Approved->value) {
-                throw new InvalidArgumentException('Payout submission requires an approved award.');
-            }
-
-            $row = RewardPayoutRequest::query()->whereKey($requestId)->lockForUpdate()->firstOrFail();
-
-            if (! in_array($row->status, [RewardPayoutRequestStatus::Approved, RewardPayoutRequestStatus::Unknown], true)) {
-                throw new InvalidArgumentException('Only approved or unknown payouts can be submitted.');
-            }
-
-            return $row;
-        });
-
-        // Gross backing from the FROZEN terms: program-pays-fees backs
-        // amount + fee so the bound provider deduction leaves the
-        // promised net exactly; recipient-pays backs the award itself.
-        $gross = (int) $locked->amount_minor
-            + ((string) $locked->fee_payer === 'program' ? (int) $locked->fee_minor : 0);
-
-        $this->assertLiveFeeMatchesFrozen($locked, $gross);
-
         // The provider call, and the result recording, are mutually
-        // exclusive across concurrent submits for this request, so a
-        // racing submit can never double-send the operation. Executors
-        // with rail-level binding serialize further internally.
+        // exclusive across concurrent submits for this request. The cache
+        // lock is only a contention guard: the durable Submitting transition
+        // below is the real fence, so an expired lock can never double-send.
         try {
             return Cache::lock('rewards:payout:' . $requestId, 30)->block(10, function () use (
                 $requestId,
+                $awardId,
                 $actorType,
                 $actorId,
                 $actorRole,
                 $decided,
             ): RewardPayoutRequest {
-                $fresh = RewardPayoutRequest::query()->whereKey($requestId)->firstOrFail();
+                $submission = DB::transaction(function () use ($requestId, $awardId, $decided): RewardPayoutRequest {
+                    $award = app(RewardAwardLockApi::class)->findAwardDecision($awardId, lock: true);
 
-                if (! in_array($fresh->status, [RewardPayoutRequestStatus::Approved, RewardPayoutRequestStatus::Unknown], true)) {
-                    throw new InvalidArgumentException('Only approved or unknown payouts can be submitted.');
-                }
+                    if ($award === null || $award->status !== RewardAwardStatus::Approved->value) {
+                        throw new InvalidArgumentException('Payout submission requires an approved award.');
+                    }
 
-                // Provider call outside every transaction. The mutex (not
-                // a transaction) spans it.
-                $outcome = app(RewardPayoutExecutor::class)->submit(RewardPayoutInstructionMapper::fromRequest($fresh));
+                    $row = RewardPayoutRequest::query()->whereKey($requestId)->lockForUpdate()->firstOrFail();
+
+                    if (! in_array($row->status, [RewardPayoutRequestStatus::Approved, RewardPayoutRequestStatus::Unknown], true)) {
+                        throw new InvalidArgumentException('Only approved or unknown payouts can be submitted.');
+                    }
+
+                    $gross = (int) $row->amount_minor
+                        + ((string) $row->fee_payer === 'program' ? (int) $row->fee_minor : 0);
+
+                    $this->assertLiveFeeMatchesFrozen($row, $gross);
+
+                    $evidence = $row->evidence ?? [];
+                    $evidence['submission_started_at'] = $decided->toIso8601String();
+                    $evidence['submission_reference'] = self::payoutReferenceFor($row);
+
+                    $row->forceFill([
+                        'status' => RewardPayoutRequestStatus::Submitting,
+                        'failure_code' => null,
+                        'evidence' => $evidence,
+                    ])->save();
+
+                    return $row->refresh();
+                });
+
+                // Provider call outside every transaction. The durable
+                // Submitting row blocks reversal/cancel/competing submits and
+                // preserves the replay-safe operation reference.
+                $outcome = app(RewardPayoutExecutor::class)->submit(RewardPayoutInstructionMapper::fromRequest($submission));
 
                 return $this->recordOutcome($requestId, $outcome, $actorType, $actorId, $actorRole, $decided);
             });
@@ -158,7 +161,7 @@ final readonly class SubmitRewardPayoutAction
             if ($status === 'completed') {
                 $this->appendSpend($row, $actorType, $actorId, $actorRole, $decided);
 
-                if ($row->status === RewardPayoutRequestStatus::Approved) {
+                if (in_array($row->status, [RewardPayoutRequestStatus::Approved, RewardPayoutRequestStatus::Submitting], true)) {
                     // An immediately-completed send still passes through
                     // submitted: the machine forbids skipping it, and the
                     // submitted instant is real provider evidence.
@@ -355,11 +358,7 @@ final readonly class SubmitRewardPayoutAction
         );
 
         RewardBudgetLedger::assertNonNegativeLegs(
-            RewardBudgetLedger::lockedBalances(
-                (string) $row->program_id,
-                (string) $row->currency,
-                RewardBudgetLedger::lockFunding((string) $row->program_id, (string) $row->currency)
-            )
+            RewardBudgetLedger::lockedBalances((string) $row->program_id, (string) $row->currency)
         );
     }
 
@@ -390,11 +389,7 @@ final readonly class SubmitRewardPayoutAction
         );
 
         RewardBudgetLedger::assertNonNegativeLegs(
-            RewardBudgetLedger::lockedBalances(
-                (string) $row->program_id,
-                (string) $row->currency,
-                RewardBudgetLedger::lockFunding((string) $row->program_id, (string) $row->currency)
-            )
+            RewardBudgetLedger::lockedBalances((string) $row->program_id, (string) $row->currency)
         );
     }
 }

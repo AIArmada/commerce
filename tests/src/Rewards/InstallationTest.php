@@ -49,10 +49,10 @@ test('config publishes and reads correctly', function (): void {
     expect(config('rewards.payouts.methods'))->toBe(['manual']);
 });
 
-test('all thirty tables exist after migration', function (): void {
+test('all thirty-three tables exist after migration', function (): void {
     $tables = config('rewards.database.tables');
 
-    expect($tables)->toHaveCount(30);
+    expect($tables)->toHaveCount(33);
 
     foreach ($tables as $key => $table) {
         expect(Schema::hasTable($table))->toBeTrue("Expected {$table} ({$key}) to exist");

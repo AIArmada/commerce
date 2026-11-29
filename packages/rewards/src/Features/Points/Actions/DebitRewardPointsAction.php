@@ -8,10 +8,12 @@ use AIArmada\Rewards\Enums\RewardPointLotStatus;
 use AIArmada\Rewards\Enums\RewardPointMovementKind;
 use AIArmada\Rewards\Features\Points\Models\RewardPointLot;
 use AIArmada\Rewards\Features\Points\Models\RewardPointMovement;
+use AIArmada\Rewards\Features\Points\Persistence\RewardPointBucketLock;
 use AIArmada\Rewards\Features\Points\Persistence\RewardPointLotScope;
 use AIArmada\Rewards\Features\Points\Persistence\RewardPointOperationAuthority;
 use AIArmada\Rewards\Features\Points\Queries\RewardPointLedger;
 use AIArmada\Rewards\Persistence\RewardUniqueViolation;
+use AIArmada\Rewards\Support\RewardDeadlock;
 use AIArmada\Rewards\Support\RewardOperationKeys;
 use AIArmada\Rewards\Support\RewardPointInput;
 use AIArmada\Rewards\Support\RewardRuleValidator;
@@ -97,7 +99,7 @@ final readonly class DebitRewardPointsAction
                 // Deadlock victims retry with the same key: the claim is
                 // idempotent, so the retry preserves a single immutable
                 // operation (every catch sits outside the transaction).
-                if (self::isDeadlock($exception) && $attempt < 3) {
+                if (RewardDeadlock::matches($exception) && $attempt < 3) {
                     continue;
                 }
 
@@ -121,6 +123,7 @@ final readonly class DebitRewardPointsAction
 
                 $winner = RewardPointMovement::query()
                     ->where('aggregate_operation_key', $operationKey)
+                    ->where('kind', RewardPointMovementKind::Debit)
                     ->orderBy('operation_key')
                     ->get()
                     ->all();
@@ -134,17 +137,6 @@ final readonly class DebitRewardPointsAction
                 return $winner;
             }
         }
-    }
-
-    private static function isDeadlock(QueryException $exception): bool
-    {
-        $code = (string) $exception->getCode();
-
-        if (in_array($code, ['40001', '1213'], true)) {
-            return true;
-        }
-
-        return mb_stripos($exception->getMessage(), 'deadlock') !== false;
     }
 
     /**
@@ -184,6 +176,8 @@ final readonly class DebitRewardPointsAction
         string $actorType,
         ?string $actorId,
     ): array {
+        RewardPointBucketLock::lock($recipientType, $recipientId, $familyKey, $unit);
+
         if ($reservationKey !== null) {
             return $this->captureReservation(
                 $recipientType,
@@ -213,6 +207,7 @@ final readonly class DebitRewardPointsAction
         if (! $operation->wasRecentlyCreated) {
             $existing = RewardPointMovement::query()
                 ->where('aggregate_operation_key', $operationKey)
+                ->where('kind', RewardPointMovementKind::Debit)
                 ->orderBy('operation_key')
                 ->get()
                 ->all();
@@ -226,7 +221,7 @@ final readonly class DebitRewardPointsAction
             return $existing;
         }
 
-        $lots = RewardPointLedger::lockCandidateLots($recipientType, $recipientId, $familyKey, $unit);
+        $lots = RewardPointLedger::lockCandidateLots($recipientType, $recipientId, $familyKey, $unit, $occurred);
         RewardPointLotScope::assertAccessible($lots);
 
         $movements = $lots->isEmpty()
@@ -313,6 +308,7 @@ final readonly class DebitRewardPointsAction
         if (! $operation->wasRecentlyCreated) {
             $replay = RewardPointMovement::query()
                 ->where('aggregate_operation_key', $operationKey)
+                ->where('kind', RewardPointMovementKind::Debit)
                 ->orderBy('operation_key')
                 ->get()
                 ->all();
@@ -383,6 +379,11 @@ final readonly class DebitRewardPointsAction
                 'occurred_at' => $occurred,
             ]);
         }
+
+        $this->markDepleted(array_map(
+            static fn (RewardPointMovement $movement): string => (string) $movement->lot_id,
+            $created,
+        ), $occurred);
 
         return $created;
     }

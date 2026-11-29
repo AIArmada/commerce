@@ -8,9 +8,11 @@ use AIArmada\Rewards\Enums\RewardPointLotStatus;
 use AIArmada\Rewards\Enums\RewardPointMovementKind;
 use AIArmada\Rewards\Features\Points\Models\RewardPointLot;
 use AIArmada\Rewards\Features\Points\Models\RewardPointMovement;
+use AIArmada\Rewards\Features\Points\Persistence\RewardPointBucketLock;
 use AIArmada\Rewards\Features\Points\Persistence\RewardPointLotScope;
 use AIArmada\Rewards\Features\Points\Queries\RewardPointLedger;
 use AIArmada\Rewards\Persistence\RewardUniqueViolation;
+use AIArmada\Rewards\Support\RewardDeadlock;
 use AIArmada\Rewards\Support\RewardOperationKeys;
 use AIArmada\Rewards\Support\RewardPointInput;
 use Carbon\CarbonImmutable;
@@ -76,22 +78,11 @@ final readonly class ExpireRewardPointsAction
                 // Deadlock victims and lost expiry-key racers retry; the
                 // retry observes the winner's expired lots and returns []
                 // (every catch sits outside the transaction, PostgreSQL-safe).
-                if ($attempt >= 3 || (! self::isDeadlock($exception) && ! RewardUniqueViolation::matches($exception))) {
+                if ($attempt >= 3 || (! RewardDeadlock::matches($exception) && ! RewardUniqueViolation::matches($exception))) {
                     throw $exception;
                 }
             }
         }
-    }
-
-    private static function isDeadlock(QueryException $exception): bool
-    {
-        $code = (string) $exception->getCode();
-
-        if (in_array($code, ['40001', '1213'], true)) {
-            return true;
-        }
-
-        return mb_stripos($exception->getMessage(), 'deadlock') !== false;
     }
 
     /**
@@ -108,6 +99,8 @@ final readonly class ExpireRewardPointsAction
         ?string $actorId,
         ?string $lotId,
     ): array {
+        RewardPointBucketLock::lock($recipientType, $recipientId, $familyKey, $unit);
+
         $lots = RewardPointLot::query()
             ->where('recipient_type', $recipientType)
             ->where('recipient_id', $recipientId)

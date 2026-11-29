@@ -11,7 +11,9 @@ use AIArmada\Rewards\Features\Points\Models\RewardPointLot;
 use AIArmada\Rewards\Features\Points\Models\RewardPointMovement;
 use AIArmada\Rewards\Features\Points\Persistence\RewardPointLotScope;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Shared point-lot reader and deterministic allocator.
@@ -30,13 +32,37 @@ final class RewardPointLedger
         string $recipientId,
         string $familyKey,
         string $unit,
+        ?CarbonImmutable $asOf = null,
     ): Collection {
+        $asOf ??= CarbonImmutable::now('UTC');
+        $lotTable = (new RewardPointLot)->getTable();
+        $movementTable = (new RewardPointMovement)->getTable();
+
+        $availableSql = 'COALESCE((SELECT SUM(CASE WHEN m.kind IN (?, ?, ?) THEN m.delta'
+            . ' WHEN m.kind IN (?, ?) THEN -m.delta ELSE 0 END)'
+            . ' FROM ' . $movementTable . ' m WHERE m.lot_id = ' . $lotTable . '.id), 0)'
+            . ' - COALESCE((SELECT SUM(r.delta) FROM ' . $movementTable . ' r'
+            . ' WHERE r.lot_id = ' . $lotTable . '.id AND r.kind = ?'
+            . ' AND NOT EXISTS (SELECT 1 FROM ' . $movementTable . ' x WHERE x.linked_movement_id = r.id)), 0) > 0';
+
         return RewardPointLot::query()
             ->where('recipient_type', $recipientType)
             ->where('recipient_id', $recipientId)
             ->where('family_key', $familyKey)
             ->where('unit', $unit)
             ->where('status', RewardPointLotStatus::Open)
+            ->where('available_at', '<=', $asOf)
+            ->where(static fn (Builder $query): Builder => $query
+                ->whereNull('expires_at')
+                ->orWhere('expires_at', '>', $asOf))
+            ->whereRaw($availableSql, [
+                RewardPointMovementKind::Credit->value,
+                RewardPointMovementKind::Refund->value,
+                RewardPointMovementKind::Adjust->value,
+                RewardPointMovementKind::Debit->value,
+                RewardPointMovementKind::Expire->value,
+                RewardPointMovementKind::Reserve->value,
+            ])
             ->orderBy('id')
             ->lockForUpdate()
             ->get();
@@ -201,40 +227,62 @@ final class RewardPointLedger
         string $unit,
         CarbonImmutable $asOf,
     ): RewardPointBuckets {
-        $lots = RewardPointLot::query()
-            ->where('recipient_type', $recipientType)
-            ->where('recipient_id', $recipientId)
-            ->where('family_key', $familyKey)
-            ->where('unit', $unit)
+        $lotTable = (new RewardPointLot)->getTable();
+        $movementTable = (new RewardPointMovement)->getTable();
+
+        $reservedSql = "(SELECT COALESCE(SUM(r.delta), 0) FROM {$movementTable} r"
+            . ' WHERE r.lot_id = l.id AND r.kind = ?'
+            . " AND NOT EXISTS (SELECT 1 FROM {$movementTable} x WHERE x.linked_movement_id = r.id))";
+
+        $rows = DB::table($lotTable . ' as l')
+            ->leftJoin($movementTable . ' as m', 'm.lot_id', '=', 'l.id')
+            ->where('l.recipient_type', $recipientType)
+            ->where('l.recipient_id', $recipientId)
+            ->where('l.family_key', $familyKey)
+            ->where('l.unit', $unit)
+            ->groupBy('l.id', 'l.available_at', 'l.expires_at', 'l.program_id', 'l.award_id')
+            ->selectRaw(
+                'l.id, l.program_id, l.award_id, l.available_at, l.expires_at,'
+                . ' COALESCE(SUM(CASE WHEN m.kind IN (?, ?, ?) THEN m.delta'
+                . ' WHEN m.kind IN (?, ?) THEN -m.delta ELSE 0 END), 0) AS residual_excluding_reserve,'
+                . ' COALESCE(SUM(CASE WHEN m.kind = ? THEN m.delta ELSE 0 END), 0) AS spent_sum,'
+                . ' COALESCE(SUM(CASE WHEN m.kind = ? THEN m.delta ELSE 0 END), 0) AS expired_sum,'
+                . ' ' . $reservedSql . ' AS reserved',
+                [
+                    RewardPointMovementKind::Credit->value,
+                    RewardPointMovementKind::Refund->value,
+                    RewardPointMovementKind::Adjust->value,
+                    RewardPointMovementKind::Debit->value,
+                    RewardPointMovementKind::Expire->value,
+                    RewardPointMovementKind::Debit->value,
+                    RewardPointMovementKind::Expire->value,
+                    RewardPointMovementKind::Reserve->value,
+                ],
+            )
             ->get();
 
-        if ($lots->isEmpty()) {
+        if ($rows->isEmpty()) {
             return new RewardPointBuckets;
         }
 
-        RewardPointLotScope::assertAccessible($lots);
-
-        $movementsByLot = RewardPointMovement::query()
-            ->whereIn('lot_id', $lots->map(fn (RewardPointLot $lot): string => (string) $lot->getKey())->all())
-            ->get()
-            ->groupBy('lot_id');
+        RewardPointLotScope::assertScopeIds(
+            $rows->pluck('award_id')->filter()->unique()->values()->all(),
+            $rows->pluck('program_id')->filter()->unique()->values()->all(),
+        );
 
         $buckets = ['pending' => 0, 'available' => 0, 'reserved' => 0, 'spent' => 0, 'expired' => 0];
 
-        foreach ($lots as $lot) {
-            $lotMovements = $movementsByLot->get((string) $lot->getKey(), new Collection);
-            $availableAt = CarbonImmutable::parse($lot->available_at)->setTimezone('UTC');
-
-            $credited = self::sumKind($lotMovements, [RewardPointMovementKind::Credit, RewardPointMovementKind::Refund])
-                + self::sumKind($lotMovements, [RewardPointMovementKind::Adjust]);
-            $spent = self::sumKind($lotMovements, [RewardPointMovementKind::Debit]);
-            $reserved = self::activeReserved($lot, $lotMovements);
-            $expired = self::sumKind($lotMovements, [RewardPointMovementKind::Expire]);
-            $residual = $credited - $spent - $reserved - $expired;
+        foreach ($rows as $row) {
+            $availableAt = CarbonImmutable::parse((string) $row->available_at)->setTimezone('UTC');
+            $reserved = (int) $row->reserved;
+            $residual = (int) $row->residual_excluding_reserve - $reserved;
+            $spent = (int) $row->spent_sum;
+            $expired = (int) $row->expired_sum;
 
             if ($availableAt->greaterThan($asOf)) {
                 $buckets['pending'] += $residual;
-            } elseif (self::isExpired($lot, $asOf)) {
+            } elseif ($row->expires_at !== null
+                && ! CarbonImmutable::parse((string) $row->expires_at)->setTimezone('UTC')->greaterThan($asOf)) {
                 $buckets['expired'] += $residual;
             } else {
                 $buckets['available'] += $residual;

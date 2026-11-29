@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\Rewards\Features\Enrollment\Actions;
 
+use AIArmada\Rewards\Enums\RewardEnrollmentStatus;
 use AIArmada\Rewards\Features\Enrollment\Models\RewardEnrollment;
 use AIArmada\Rewards\Features\Enrollment\Models\RewardEnrollmentAcceptance;
+use AIArmada\Rewards\Features\Enrollment\Models\RewardEnrollmentPeriod;
 use AIArmada\Rewards\Features\Enrollment\Persistence\RewardEnrollmentGuard;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use Carbon\CarbonImmutable;
@@ -48,6 +50,20 @@ final readonly class ReacceptRewardTermsAction
 
             if (! $locked instanceof RewardEnrollment) {
                 throw new InvalidArgumentException('Unknown reward enrollment.');
+            }
+
+            if ($locked->status !== RewardEnrollmentStatus::Active) {
+                throw new InvalidArgumentException('Only active enrollments can accept new reward terms.');
+            }
+
+            $openPeriod = RewardEnrollmentPeriod::query()
+                ->where('enrollment_id', $locked->getKey())
+                ->whereNull('left_at')
+                ->lockForUpdate()
+                ->exists();
+
+            if (! $openPeriod) {
+                throw new InvalidArgumentException('Reward terms acceptance requires an open enrollment period.');
             }
 
             $version = app(RewardProgramLockApi::class)->findPolicy((string) $locked->program_id, $versionId);

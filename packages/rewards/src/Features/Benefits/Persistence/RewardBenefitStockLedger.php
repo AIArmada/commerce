@@ -6,12 +6,14 @@ namespace AIArmada\Rewards\Features\Benefits\Persistence;
 
 use AIArmada\Rewards\Enums\RewardBenefitStockKind;
 use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitItem;
+use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitStockBucket;
 use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitStockMovement;
 use AIArmada\Rewards\Persistence\RewardUniqueViolation;
 use AIArmada\Rewards\Support\RewardLedgerEntries;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
@@ -59,34 +61,25 @@ final class RewardBenefitStockLedger
 
     /**
      * Locking availability read for reservation decisions. The caller must
-     * already hold the item row lock; this locks the item's movement rows
-     * in id order and aggregates in PHP (PostgreSQL forbids aggregates
-     * under lock), so concurrent redeemers serialize instead of
-     * over-reserving from a stale snapshot.
+     * already hold the item row; this locks the item's bucket and returns
+     * O(1) counters instead of locking or hydrating movement history.
      *
      * @return array{capacity: int, reserved: int, consumed: int, available: int}
      */
     public static function lockedBalances(RewardBenefitItem $item): array
     {
-        $rows = RewardBenefitStockMovement::query()
-            ->where('item_id', $item->getKey())
-            ->orderBy('id')
-            ->lockForUpdate()
-            ->get(['kind', 'quantity']);
+        return self::snapshot($item, self::lockBucket((string) $item->getKey()));
+    }
 
-        $byKind = [];
-
-        foreach ($rows as $row) {
-            $kind = $row->kind instanceof RewardBenefitStockKind ? $row->kind->value : (string) $row->kind;
-            $byKind[$kind] = ($byKind[$kind] ?? 0) + (int) $row->quantity;
-        }
-
-        $reserved = (int) ($byKind[RewardBenefitStockKind::Reserve->value] ?? 0)
-            - (int) ($byKind[RewardBenefitStockKind::Release->value] ?? 0)
-            - (int) ($byKind[RewardBenefitStockKind::Consume->value] ?? 0);
-        $consumed = (int) ($byKind[RewardBenefitStockKind::Consume->value] ?? 0);
-        $restocked = (int) ($byKind[RewardBenefitStockKind::Restock->value] ?? 0);
+    /**
+     * @return array{capacity: int, reserved: int, consumed: int, available: int}
+     */
+    private static function snapshot(RewardBenefitItem $item, RewardBenefitStockBucket $bucket): array
+    {
         $capacity = (int) $item->capacity;
+        $reserved = (int) $bucket->reserved_units;
+        $consumed = (int) $bucket->consumed_units;
+        $restocked = (int) $bucket->restocked_units;
 
         return [
             'capacity' => $capacity,
@@ -94,6 +87,66 @@ final class RewardBenefitStockLedger
             'consumed' => $consumed,
             'available' => $capacity + $restocked - $reserved - $consumed,
         ];
+    }
+
+    private static function lockBucket(string $itemId): RewardBenefitStockBucket
+    {
+        $existing = RewardBenefitStockBucket::query()->where('item_id', $itemId)->first();
+
+        if ($existing instanceof RewardBenefitStockBucket) {
+            return RewardBenefitStockBucket::query()->whereKey($existing->getKey())->lockForUpdate()->firstOrFail();
+        }
+
+        $byKind = RewardBenefitStockMovement::query()
+            ->where('item_id', $itemId)
+            ->selectRaw('kind, COALESCE(SUM(quantity), 0) as total')
+            ->groupBy('kind')
+            ->toBase()
+            ->pluck('total', 'kind');
+
+        $reserved = (int) ($byKind[RewardBenefitStockKind::Reserve->value] ?? 0)
+            - (int) ($byKind[RewardBenefitStockKind::Release->value] ?? 0)
+            - (int) ($byKind[RewardBenefitStockKind::Consume->value] ?? 0);
+        $consumed = (int) ($byKind[RewardBenefitStockKind::Consume->value] ?? 0);
+        $restocked = (int) ($byKind[RewardBenefitStockKind::Restock->value] ?? 0);
+
+        $now = CarbonImmutable::now('UTC');
+
+        RewardBenefitStockBucket::query()->insertOrIgnore([
+            'id' => (string) Str::uuid(),
+            'item_id' => $itemId,
+            'reserved_units' => $reserved,
+            'consumed_units' => $consumed,
+            'restocked_units' => $restocked,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        return RewardBenefitStockBucket::query()->where('item_id', $itemId)->lockForUpdate()->firstOrFail();
+    }
+
+    private static function applyMovement(RewardBenefitStockBucket $bucket, RewardBenefitStockKind $kind, int $quantity): void
+    {
+        $reserved = (int) $bucket->reserved_units;
+        $consumed = (int) $bucket->consumed_units;
+        $restocked = (int) $bucket->restocked_units;
+
+        if ($kind === RewardBenefitStockKind::Consume) {
+            $reserved -= $quantity;
+            $consumed += $quantity;
+        } elseif ($kind === RewardBenefitStockKind::Reserve) {
+            $reserved += $quantity;
+        } elseif ($kind === RewardBenefitStockKind::Release) {
+            $reserved -= $quantity;
+        } else {
+            $restocked += $quantity;
+        }
+
+        $bucket->forceFill([
+            'reserved_units' => $reserved,
+            'consumed_units' => $consumed,
+            'restocked_units' => $restocked,
+        ])->save();
     }
 
     public static function append(
@@ -117,8 +170,10 @@ final class RewardBenefitStockLedger
 
         RewardLedgerEntries::assertActor($actorType, $actorId, $actorRole);
 
+        $bucket = self::lockBucket($itemId);
+
         try {
-            return DB::transaction(static fn (): RewardBenefitStockMovement => RewardBenefitStockMovement::query()->create([
+            $movement = DB::transaction(static fn (): RewardBenefitStockMovement => RewardBenefitStockMovement::query()->create([
                 'movement_key' => $movementKey,
                 'item_id' => $itemId,
                 'kind' => $kind,
@@ -150,5 +205,9 @@ final class RewardBenefitStockLedger
 
             throw new InvalidArgumentException('Stock movement key is already bound to different terms; supply a fresh key.', 0, $exception);
         }
+
+        self::applyMovement($bucket, $kind, $quantity);
+
+        return $movement;
     }
 }

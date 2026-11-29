@@ -158,7 +158,7 @@ final class FundedRewardReadinessChecker implements RewardReadinessChecker
 
     private function benefitCatalogAvailable(string $programId, ?RewardVersionSnapshot $version): bool
     {
-        if (! interface_exists(RewardBenefitCatalog::class)) {
+        if (! interface_exists(RewardBenefitCatalog::class) || ! app()->bound(RewardBenefitCatalog::class)) {
             return false;
         }
 

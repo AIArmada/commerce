@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\Membership\Actions;
 
-use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Membership\Contracts\MembershipApplicationNotifier;
 use AIArmada\Membership\Enums\ApplicationStatus;
 use AIArmada\Membership\Events\MembershipApplicationRejected;
 use AIArmada\Membership\Models\MembershipApplication;
 use AIArmada\Membership\Queries\MembershipApplicationMapper;
+use AIArmada\Membership\Support\MembershipSubjectGuard;
 use AIArmada\Membership\Support\MembershipUserModel;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
@@ -22,6 +22,10 @@ final class RejectMembershipApplicationAction
 {
     use AsAction;
 
+    public function __construct(
+        private readonly MembershipSubjectGuard $guard,
+    ) {}
+
     public function handle(MembershipApplication $application, Model $reviewer, ?string $note = null): void
     {
         MembershipUserModel::assertPersisted($reviewer);
@@ -29,10 +33,7 @@ final class RejectMembershipApplicationAction
         $note = $this->normalizeNote($note);
 
         $rejectedApplication = DB::transaction(function () use ($application, $note, $reviewer): MembershipApplication {
-            $guardedApplication = OwnerWriteGuard::findOrFailForOwner(
-                MembershipApplication::class,
-                (string) $application->getKey(),
-            );
+            $guardedApplication = $this->guard->findApplicationOrFail((string) $application->getKey());
 
             $lockedApplication = MembershipApplication::query()
                 ->lockForUpdate()

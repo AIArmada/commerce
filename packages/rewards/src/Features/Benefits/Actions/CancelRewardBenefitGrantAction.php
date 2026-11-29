@@ -8,6 +8,7 @@ use AIArmada\Rewards\Data\RewardReservationSubmissionStatus;
 use AIArmada\Rewards\Enums\RewardBenefitGrantStatus;
 use AIArmada\Rewards\Enums\RewardBenefitStockKind;
 use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitGrant;
+use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitItem;
 use AIArmada\Rewards\Features\Benefits\Persistence\RewardBenefitGuard;
 use AIArmada\Rewards\Features\Benefits\Persistence\RewardBenefitStockLedger;
 use AIArmada\Rewards\Features\Points\Api\RewardPointsApi;
@@ -68,6 +69,20 @@ final readonly class CancelRewardBenefitGrantAction
                 throw new InvalidArgumentException('Members cancel only their own pending redemptions.');
             }
 
+            RewardBenefitItem::query()->whereKey((string) $locked->item_id)->lockForUpdate()->firstOrFail();
+
+            RewardBenefitStockLedger::append(
+                RewardBenefitStockKind::Release,
+                "stock-release:{$locked->grant_key}",
+                (string) $locked->item_id,
+                (int) $locked->quantity,
+                (string) $locked->getKey(),
+                $actorType,
+                $actorId,
+                $actorRole,
+                $decided,
+            );
+
             if ($locked->reservation_key !== null) {
                 app(RewardPointsApi::class)->release(
                     (string) $locked->reservation_key,
@@ -84,18 +99,6 @@ final readonly class CancelRewardBenefitGrantAction
                     $decided,
                 );
             }
-
-            RewardBenefitStockLedger::append(
-                RewardBenefitStockKind::Release,
-                "stock-release:{$locked->grant_key}",
-                (string) $locked->item_id,
-                (int) $locked->quantity,
-                (string) $locked->getKey(),
-                $actorType,
-                $actorId,
-                $actorRole,
-                $decided,
-            );
 
             $evidence = $locked->evidence ?? [];
             $evidence['cancellation'] = ['reason' => $reason, 'cancelled_at' => $decided->toIso8601String()];

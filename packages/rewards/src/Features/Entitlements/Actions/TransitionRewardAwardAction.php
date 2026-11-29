@@ -257,7 +257,8 @@ final readonly class TransitionRewardAwardAction
         $entryEvidence = $evidence ?? [];
         $fromStatus = $locked->status;
 
-        if ($locked->component->requiresMoneyOrBenefitFulfillment()) {
+        if ($locked->component->requiresMoneyOrBenefitFulfillment()
+            && in_array($toEnum, [RewardAwardStatus::Approved, RewardAwardStatus::Fulfilled], true)) {
             $assessment = $toEnum === RewardAwardStatus::Fulfilled
                 ? $checker->canFulfillFinancial(RewardAwardReadinessMapper::award($locked))
                 : $checker->canApproveFinancial(RewardAwardReadinessMapper::award($locked));

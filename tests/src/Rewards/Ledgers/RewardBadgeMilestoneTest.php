@@ -296,3 +296,20 @@ it('keeps achieved milestones when corrections stay above target', function (): 
         ->and($cycle->current_count)->toBe(2)
         ->and(RewardPointLot::query()->count())->toBe(0);
 });
+
+it('refuses badge grants scoped to an unknown program', function (): void {
+    $staff = (string) Str::uuid();
+
+    expect(fn () => GrantRewardBadgeAction::run(
+        'user',
+        (string) Str::uuid(),
+        'badge-scope',
+        'scope-test',
+        (string) Str::uuid(),
+        null,
+        'user',
+        $staff,
+        'staff',
+        'scope-check',
+    ))->toThrow(InvalidArgumentException::class, 'Unknown reward program.');
+});

@@ -136,7 +136,10 @@ final readonly class ReverseRewardFulfillmentAction
         if (in_array($request->status, [
             RewardPayoutRequestStatus::Requested->value,
             RewardPayoutRequestStatus::Approved->value,
+            RewardPayoutRequestStatus::Submitting->value,
             RewardPayoutRequestStatus::Submitted->value,
+            RewardPayoutRequestStatus::Confirming->value,
+            RewardPayoutRequestStatus::Cancelling->value,
             RewardPayoutRequestStatus::Unknown->value,
         ], true)) {
             throw new InvalidArgumentException(

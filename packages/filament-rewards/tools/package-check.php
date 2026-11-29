@@ -65,7 +65,7 @@ if (! class_exists(ParserFactory::class)) {
 $diffBase = is_string($options['diff-base'] ?? null) ? mb_trim($options['diff-base']) : null;
 $changedFiles = null;
 if ($diffBase !== null && $diffBase !== '') {
-    $cmd = sprintf('git -C %s diff --name-only --diff-filter=ACMRT %s 2>/dev/null', escapeshellarg($root), escapeshellarg($diffBase));
+    $cmd = sprintf('git -C %s diff --name-only --relative --diff-filter=ACMRT %s 2>/dev/null', escapeshellarg($root), escapeshellarg($diffBase));
     $out = [];
     $code = 0;
     exec($cmd, $out, $code);

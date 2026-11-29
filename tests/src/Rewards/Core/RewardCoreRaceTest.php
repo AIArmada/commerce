@@ -18,6 +18,8 @@ use Illuminate\Support\Str;
 use Symfony\Component\Process\Process;
 
 beforeEach(function (): void {
+    config()->set('rewards.owner.enabled', false);
+
     $config = RewardCoreWorkerDb::connectionConfig();
     $socket = @fsockopen((string) $config['host'], (int) $config['port'], $errno, $errstr, 2);
 

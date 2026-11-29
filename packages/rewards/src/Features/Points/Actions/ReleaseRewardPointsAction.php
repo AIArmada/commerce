@@ -7,6 +7,7 @@ namespace AIArmada\Rewards\Features\Points\Actions;
 use AIArmada\Rewards\Enums\RewardPointMovementKind;
 use AIArmada\Rewards\Features\Points\Models\RewardPointLot;
 use AIArmada\Rewards\Features\Points\Models\RewardPointMovement;
+use AIArmada\Rewards\Features\Points\Persistence\RewardPointBucketLock;
 use AIArmada\Rewards\Features\Points\Persistence\RewardPointLotScope;
 use AIArmada\Rewards\Persistence\RewardUniqueViolation;
 use AIArmada\Rewards\Support\RewardOperationKeys;
@@ -116,6 +117,23 @@ final readonly class ReleaseRewardPointsAction
 
         sort($previewLotIds);
 
+        $previewLots = RewardPointLot::query()
+            ->whereIn('id', $previewLotIds)
+            ->get(['id', 'recipient_type', 'recipient_id', 'family_key', 'unit']);
+
+        if ($previewLots->count() !== count($previewLotIds)) {
+            throw new InvalidArgumentException('Reservation lot is missing.');
+        }
+
+        RewardPointBucketLock::lockMany($previewLots->map(
+            static fn (RewardPointLot $lot): array => [
+                'recipient_type' => (string) $lot->recipient_type,
+                'recipient_id' => (string) $lot->recipient_id,
+                'family_key' => (string) $lot->family_key,
+                'unit' => (string) $lot->unit,
+            ]
+        )->values()->all());
+
         $lots = RewardPointLot::query()
             ->whereIn('id', $previewLotIds)
             ->orderBy('id')
@@ -180,10 +198,6 @@ final readonly class ReleaseRewardPointsAction
                 'reason' => ($expired ? 'release-after-expiry:' : 'release:') . $reason,
                 'occurred_at' => $occurred,
             ]);
-
-            if ($expired && $lot->expired_at === null) {
-                $lot->forceFill(['expired_at' => $occurred])->save();
-            }
         }
 
         return $created;

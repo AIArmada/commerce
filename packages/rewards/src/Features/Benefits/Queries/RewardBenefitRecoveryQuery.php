@@ -35,7 +35,12 @@ final readonly class RewardBenefitRecoveryQuery implements RewardBenefitRecovery
         foreach ($grants as $grant) {
             $this->assertItemInScope($grant);
 
-            if (in_array($grant->status, [RewardBenefitGrantStatus::Reserved, RewardBenefitGrantStatus::Issued], true)) {
+            if (in_array($grant->status, [
+                RewardBenefitGrantStatus::Reserved,
+                RewardBenefitGrantStatus::Issuing,
+                RewardBenefitGrantStatus::Issued,
+                RewardBenefitGrantStatus::Revoking,
+            ], true)) {
                 throw new InvalidArgumentException(
                     'Benefit reversal refuses while grant [' . $grant->grant_key . '] is ['
                     . $grant->status->value . ']; cancel, revoke-unused, or confirm use first.'

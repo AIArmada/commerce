@@ -15,7 +15,14 @@ final readonly class RewardPayoutQuery implements RewardPayoutQueryApi
 
     public function forAward(string $awardId, bool $lock = false): ?RewardPayoutSnapshot
     {
-        $query = RewardPayoutRequest::query()->where('award_id', $awardId);
+        $query = RewardPayoutRequest::query()
+            ->where('binding_key', 'award:' . $awardId)
+            ->orWhere(function ($query) use ($awardId): void {
+                $query->where('award_id', $awardId)->whereNull('binding_key');
+            })
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
+
         $request = $lock ? $query->lockForUpdate()->first() : $query->first();
 
         if (! $request instanceof RewardPayoutRequest) {

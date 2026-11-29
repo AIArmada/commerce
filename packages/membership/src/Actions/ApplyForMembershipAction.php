@@ -119,14 +119,14 @@ final class ApplyForMembershipAction
      */
     private function assertMetaWithinLimits(array $meta): void
     {
-        if (count($meta) > 50) {
+        if (count($meta, COUNT_RECURSIVE) > 50) {
             throw new InvalidArgumentException('Application metadata must not exceed 50 entries.');
         }
 
-        $encoded = json_encode($meta);
+        $encoded = json_encode($meta, 0, 8);
 
         if ($encoded === false || mb_strlen($encoded, '8bit') > 65535) {
-            throw new InvalidArgumentException('Application metadata must not exceed 65535 bytes.');
+            throw new InvalidArgumentException('Application metadata must not exceed 65535 bytes and 8 nested levels.');
         }
     }
 

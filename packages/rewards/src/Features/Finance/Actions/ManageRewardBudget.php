@@ -45,8 +45,8 @@ final readonly class ManageRewardBudget implements RewardBudgetApi
         $currency = RewardBudgetLedger::normalizeCurrency($currency);
 
         DB::transaction(static function () use ($programId, $currency, $awardId, $amount, $recoveryKey, $actorType, $actorId, $actorRole, $decided): void {
-            $funded = RewardBudgetLedger::lockFunding($programId, $currency);
-            RewardBudgetLedger::assertNonNegativeLegs(RewardBudgetLedger::lockedBalances($programId, $currency, $funded));
+            RewardBudgetLedger::lockFunding($programId, $currency);
+            RewardBudgetLedger::assertNonNegativeLegs(RewardBudgetLedger::lockedBalances($programId, $currency));
 
             $spent = (int) RewardBudgetMovement::query()
                 ->where('program_id', $programId)
@@ -72,7 +72,7 @@ final readonly class ManageRewardBudget implements RewardBudgetApi
             }
 
             RewardBudgetLedger::append(RewardBudgetMovementKind::Recover, "recover:{$recoveryKey}", $programId, $currency, $amount, $awardId, $actorType, $actorId, $actorRole, $decided);
-            RewardBudgetLedger::assertNonNegativeLegs(RewardBudgetLedger::lockedBalances($programId, $currency, $funded));
+            RewardBudgetLedger::assertNonNegativeLegs(RewardBudgetLedger::lockedBalances($programId, $currency));
         });
     }
 

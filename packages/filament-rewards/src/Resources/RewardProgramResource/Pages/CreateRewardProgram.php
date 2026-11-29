@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentRewards\Resources\RewardProgramResource\Pages;
 
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentRewards\Queries\RewardProgramOwnerQuery;
 use AIArmada\FilamentRewards\Resources\RewardProgramResource\RewardProgramResource;
 use AIArmada\Rewards\Features\Programs\Actions\CreateRewardProgramAction;
@@ -24,15 +25,17 @@ class CreateRewardProgram extends CreateRecord
     {
         abort_unless(RewardProgramResource::canCreate(), 403);
 
+        $owner = self::resolveOwner($data);
+
         try {
-            $program = CreateRewardProgramAction::run(
+            $program = OwnerContext::withOwner($owner, static fn (): RewardProgram => CreateRewardProgramAction::run(
                 (string) ($data['family_key'] ?? ''),
                 (string) ($data['title'] ?? ''),
                 (string) ($data['mode'] ?? ''),
-                self::resolveOwner($data),
+                $owner,
                 null,
                 (string) ($data['purpose'] ?? ''),
-            );
+            ));
         } catch (InvalidArgumentException $exception) {
             throw ValidationException::withMessages([
                 self::validationKey($exception) => $exception->getMessage(),
@@ -56,6 +59,12 @@ class CreateRewardProgram extends CreateRecord
         $ownerType = (string) ($data['owner_type'] ?? 'platform');
 
         if ($ownerType === 'platform') {
+            if (! app(RewardProgramOwnerQuery::class)->platformProgramsAllowed()) {
+                throw ValidationException::withMessages([
+                    'data.owner_type' => 'Platform programs require an explicit global context and the platform-program ability.',
+                ]);
+            }
+
             return null;
         }
 

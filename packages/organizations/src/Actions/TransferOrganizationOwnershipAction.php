@@ -24,7 +24,7 @@ final class TransferOrganizationOwnershipAction
     {
         if ($actor->is($newOwner)) {
             return DB::transaction(function () use ($actor, $organization): Organization {
-                $organization->newQuery()->whereKey($organization->getKey())->lockForUpdate()->firstOrFail();
+                $organization = $organization->newQuery()->whereKey($organization->getKey())->lockForUpdate()->firstOrFail();
                 app(OrganizationAuthorization::class)->authorize($actor, $organization, 'organization.transfer-ownership');
 
                 $owners = $organization->ownerMember()->lockForUpdate()->get();
@@ -44,7 +44,7 @@ final class TransferOrganizationOwnershipAction
         }
 
         return DB::transaction(function () use ($actor, $newOwner, $organization): Organization {
-            $organization->newQuery()->whereKey($organization->getKey())->lockForUpdate()->firstOrFail();
+            $organization = $organization->newQuery()->whereKey($organization->getKey())->lockForUpdate()->firstOrFail();
             app(OrganizationAuthorization::class)->authorize($actor, $organization, 'organization.transfer-ownership');
 
             $owners = $organization->ownerMember()->lockForUpdate()->get();

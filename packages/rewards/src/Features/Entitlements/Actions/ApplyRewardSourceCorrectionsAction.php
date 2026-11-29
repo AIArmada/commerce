@@ -80,15 +80,15 @@ final readonly class ApplyRewardSourceCorrectionsAction
             : CarbonImmutable::parse($decidedAt)->setTimezone('UTC');
 
         $report = ['reversed' => [], 'rejected' => [], 'recoveries' => [], 'contributions' => 0, 'skipped' => [], 'errors' => []];
+        $accessible = [];
 
         foreach ($this->taintedKeys($limit, $taintedKeys) as $businessKey => $cause) {
             $awards = RewardAward::query()
                 ->where('source_business_key', $businessKey)
-                ->orderBy('id')
-                ->get();
+                ->lazyById();
 
             foreach ($awards as $award) {
-                if (! $this->programIsAccessible((string) $award->program_id)) {
+                if (! $this->programIsAccessible((string) $award->program_id, $accessible)) {
                     continue;
                 }
 
@@ -155,7 +155,7 @@ final readonly class ApplyRewardSourceCorrectionsAction
                 }
             }
 
-            $contributions = $this->invalidateContributions($businessKey, $actorType, $actorId, $actorRole, $cause['reason'], $decided);
+            $contributions = $this->invalidateContributions($businessKey, $actorType, $actorId, $actorRole, $cause['reason'], $decided, $accessible);
             $report['contributions'] += $contributions['count'];
             $report['errors'] += $contributions['errors'];
         }
@@ -164,6 +164,7 @@ final readonly class ApplyRewardSourceCorrectionsAction
     }
 
     /**
+     * @param  array<string, bool>  $accessible
      * @return array{count: int, errors: array<string, string>}
      */
     private function invalidateContributions(
@@ -173,13 +174,13 @@ final readonly class ApplyRewardSourceCorrectionsAction
         string $actorRole,
         string $reason,
         CarbonImmutable $decided,
+        array &$accessible,
     ): array {
         $contributions = RewardMilestoneContribution::query()
             ->where('source_business_key', $businessKey)
             ->whereNull('revoked_at')
             ->with('cycle')
-            ->orderBy('id')
-            ->get();
+            ->lazyById();
 
         $count = 0;
         $errors = [];
@@ -194,7 +195,7 @@ final readonly class ApplyRewardSourceCorrectionsAction
                     throw new InvalidArgumentException('Unknown reward program.');
                 }
 
-                if (! $this->programIsAccessible((string) $programId)) {
+                if (! $this->programIsAccessible((string) $programId, $accessible)) {
                     continue;
                 }
 
@@ -223,18 +224,25 @@ final readonly class ApplyRewardSourceCorrectionsAction
         return ['count' => $count, 'errors' => $errors];
     }
 
-    private function programIsAccessible(string $programId): bool
+    /**
+     * @param  array<string, bool>  $accessible
+     */
+    private function programIsAccessible(string $programId, array &$accessible): bool
     {
+        if (array_key_exists($programId, $accessible)) {
+            return $accessible[$programId];
+        }
+
         if (! OwnerContext::hasOverride() && OwnerContext::resolve() === null) {
-            return true;
+            return $accessible[$programId] = true;
         }
 
         try {
             app(RewardProgramLockApi::class)->assertProgramInScope($programId);
 
-            return true;
+            return $accessible[$programId] = true;
         } catch (AuthorizationException | InvalidArgumentException) {
-            return false;
+            return $accessible[$programId] = false;
         }
     }
 

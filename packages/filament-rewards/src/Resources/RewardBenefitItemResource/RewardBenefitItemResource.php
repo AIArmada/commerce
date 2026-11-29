@@ -37,7 +37,9 @@ class RewardBenefitItemResource extends StaffRewardResource
     #[Override]
     public static function getEloquentQuery(): Builder
     {
-        return RewardProgramScopeQuery::applyProgramColumn(parent::getEloquentQuery());
+        return RewardProgramScopeQuery::withBenefitStock(
+            RewardProgramScopeQuery::applyProgramColumn(parent::getEloquentQuery())
+        );
     }
 
     public static function table(Table $table): Table

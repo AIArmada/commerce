@@ -35,7 +35,12 @@ use AIArmada\Rewards\Features\Entitlements\Models\RewardAdjustment;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardMilestoneContribution;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardRecovery;
+use AIArmada\Rewards\Features\Finance\Actions\RecordRewardFundingSourceAction;
+use AIArmada\Rewards\Features\Finance\Actions\RegisterRewardPayeeAction;
+use AIArmada\Rewards\Features\Finance\Actions\RejectRewardPayeeAction;
 use AIArmada\Rewards\Features\Finance\Api\RewardPayoutQueryApi;
+use AIArmada\Rewards\Features\Finance\Models\RewardFundingSource;
+use AIArmada\Rewards\Features\Finance\Models\RewardPayee;
 use AIArmada\Rewards\Features\Finance\Models\RewardPayoutRequest;
 use AIArmada\Rewards\Features\Points\Actions\ClawBackAwardPointsAction;
 use AIArmada\Rewards\Features\Points\Actions\CreditRewardPointsAction;
@@ -58,6 +63,7 @@ use AIArmada\Rewards\Tests\Ledgers\Support\RewardLedgerFixtures;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -906,4 +912,31 @@ it('bounds program directory searches and treats wildcard characters literally w
             ->and($directory->options('100%_'))->toBe([(string) $literal->getKey() => $literal->title])
             ->and($directory->title((string) $foreign->getKey()))->toBeNull();
     });
+});
+
+it('scopes funding sources and payees to the owning tenant', function (): void {
+    $owner = User::factory()->create();
+    $other = User::factory()->create();
+    $staff = (string) Str::uuid();
+    $member = (string) Str::uuid();
+    $ref = 'treasury-' . Str::lower(Str::random(6));
+
+    OwnerContext::withOwner($owner, static function () use ($ref, $staff, $member): void {
+        RecordRewardFundingSourceAction::run($ref, 'MYR', 1000, 'user', $staff, 'staff');
+        RegisterRewardPayeeAction::run('user', $member, 'manual', 'acct-owner', 'Owner account', 'user', $member, 'member');
+    });
+
+    $payee = OwnerContext::withOwner($owner, fn () => RewardPayee::query()->where('recipient_id', $member)->firstOrFail());
+
+    OwnerContext::withOwner($other, static function () use ($ref, $staff, $member, $payee): void {
+        RecordRewardFundingSourceAction::run($ref, 'MYR', 2000, 'user', $staff, 'staff');
+
+        expect(RewardFundingSource::query()->where('source_ref', $ref)->count())->toBe(1)
+            ->and(RewardFundingSource::query()->value('amount_minor'))->toBe(2000)
+            ->and(RewardPayee::query()->where('recipient_id', $member)->exists())->toBeFalse()
+            ->and(fn () => RejectRewardPayeeAction::run($payee, 'user', $staff, 'staff', 'foreign-owner'))
+            ->toThrow(ModelNotFoundException::class);
+    });
+
+    expect(OwnerContext::withOwner($owner, fn () => RewardFundingSource::query()->where('source_ref', $ref)->count()))->toBe(1);
 });

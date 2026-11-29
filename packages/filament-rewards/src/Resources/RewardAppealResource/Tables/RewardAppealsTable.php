@@ -6,8 +6,8 @@ namespace AIArmada\FilamentRewards\Resources\RewardAppealResource\Tables;
 
 use AIArmada\FilamentRewards\Support\RewardAdminPresenter;
 use AIArmada\Rewards\Features\Entitlements\Actions\AdvanceRewardAppealAction;
-use AIArmada\Rewards\Features\Entitlements\Api\RewardAwardLockApi;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAppeal;
+use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Select;
@@ -92,13 +92,19 @@ class RewardAppealsTable
 
     private static function recipientLabel(RewardAppeal $record): string
     {
-        $award = app(RewardAwardLockApi::class)->findAwardDecision((string) $record->award_id);
+        $projected = $record->getAttribute('recipient_label');
 
-        if ($award === null) {
+        if (is_string($projected) && $projected !== '') {
+            return $projected;
+        }
+
+        $award = $record->relationLoaded('award') ? $record->getRelation('award') : null;
+
+        if (! $award instanceof RewardAward) {
             return '-';
         }
 
-        return RewardAdminPresenter::recipientLabel($award->recipientType, $award->recipientId);
+        return RewardAdminPresenter::recipientLabelFor($award);
     }
 
     /**

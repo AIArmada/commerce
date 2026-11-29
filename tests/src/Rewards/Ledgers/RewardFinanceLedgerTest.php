@@ -17,6 +17,7 @@ use AIArmada\Rewards\Data\RewardPayoutInstruction;
 use AIArmada\Rewards\Data\RewardProgramStatus;
 use AIArmada\Rewards\Drivers\NullRewardPayoutExecutor;
 use AIArmada\Rewards\Enums\RewardAwardStatus;
+use AIArmada\Rewards\Enums\RewardBudgetMovementKind;
 use AIArmada\Rewards\Enums\RewardPayeeStatus;
 use AIArmada\Rewards\Enums\RewardProgramMode;
 use AIArmada\Rewards\Enums\RewardRecoveryStatus;
@@ -592,4 +593,57 @@ it('reads a currency budget in one statement with a consistent zero balance for 
 
     expect(RewardBudgetLedger::balances((string) Str::uuid(), 'MYR'))
         ->toBe(['funded' => 0, 'reserved' => 0, 'net_spent' => 0, 'available' => 0]);
+});
+
+it('keeps the budget bucket counters equal to the append-only ledger sums', function (): void {
+    app()->bind(RewardReadinessChecker::class, FundedRewardReadinessChecker::class);
+
+    [$program] = financeLedgerProgram('bucket-integrity', 5000);
+
+    $decided = CarbonImmutable::parse('2026-06-20T00:00:00Z');
+
+    DB::transaction(static function () use ($program, $decided): void {
+        $funded = RewardBudgetLedger::lockFunding((string) $program->getKey(), 'MYR');
+
+        RewardBudgetLedger::append(
+            RewardBudgetMovementKind::Reserve,
+            'bucket-integrity:reserve',
+            (string) $program->getKey(),
+            'MYR',
+            1200,
+            null,
+            'user',
+            RewardLedgerFixtures::staffId(),
+            'staff',
+            $decided,
+        );
+
+        RewardBudgetLedger::append(
+            RewardBudgetMovementKind::Release,
+            'bucket-integrity:release',
+            (string) $program->getKey(),
+            'MYR',
+            200,
+            null,
+            'user',
+            RewardLedgerFixtures::staffId(),
+            'staff',
+            $decided,
+        );
+
+        expect($funded)->toBe(5000)
+            ->and(RewardBudgetLedger::lockedBalances((string) $program->getKey(), 'MYR'))->toBe([
+                'funded' => 5000,
+                'reserved' => 1000,
+                'net_spent' => 0,
+                'available' => 4000,
+            ]);
+    });
+
+    expect(RewardBudgetLedger::balances((string) $program->getKey(), 'MYR'))->toBe([
+        'funded' => 5000,
+        'reserved' => 1000,
+        'net_spent' => 0,
+        'available' => 4000,
+    ]);
 });

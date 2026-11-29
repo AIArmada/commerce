@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentRewards\Resources\RewardProgramResource\Schemas;
 
+use AIArmada\FilamentRewards\Support\RewardAdminLookupCache;
 use AIArmada\FilamentRewards\Support\RewardAdminPresenter;
 use AIArmada\Rewards\Features\Enrollment\Api\RewardEnrollmentConsentApi;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramDirectoryApi;
@@ -82,6 +83,9 @@ class RewardProgramInfolist
 
     private static function currentVersion(RewardProgram $record): ?RewardVersionSummary
     {
-        return app(RewardProgramDirectoryApi::class)->currentVersion((string) $record->getKey());
+        return app(RewardAdminLookupCache::class)->remember(
+            'program-current-version:' . (string) $record->getKey(),
+            static fn (): ?RewardVersionSummary => app(RewardProgramDirectoryApi::class)->currentVersion((string) $record->getKey()),
+        );
     }
 }

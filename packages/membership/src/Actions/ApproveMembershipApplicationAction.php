@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\Membership\Actions;
 
-use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Membership\Contracts\MembershipApplicationNotifier;
 use AIArmada\Membership\Enums\ApplicationStatus;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Events\MembershipApplicationApproved;
 use AIArmada\Membership\Models\MembershipApplication;
 use AIArmada\Membership\Queries\MembershipApplicationMapper;
+use AIArmada\Membership\Support\MembershipSubjectGuard;
 use AIArmada\Membership\Support\MembershipUserModel;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
@@ -23,6 +23,10 @@ final class ApproveMembershipApplicationAction
 {
     use AsAction;
 
+    public function __construct(
+        private readonly MembershipSubjectGuard $guard,
+    ) {}
+
     public function handle(MembershipApplication $application, Model $reviewer, MemberRole $role, ?string $note = null): void
     {
         MembershipUserModel::assertPersisted($reviewer);
@@ -30,10 +34,7 @@ final class ApproveMembershipApplicationAction
         $note = $this->normalizeNote($note);
 
         $approvedApplication = DB::transaction(function () use ($application, $note, $reviewer, $role): MembershipApplication {
-            $guardedApplication = OwnerWriteGuard::findOrFailForOwner(
-                MembershipApplication::class,
-                (string) $application->getKey(),
-            );
+            $guardedApplication = $this->guard->findApplicationOrFail((string) $application->getKey());
 
             $subject = $guardedApplication->subject;
 
@@ -41,14 +42,14 @@ final class ApproveMembershipApplicationAction
                 throw new RuntimeException('Cannot approve a membership application whose subject no longer exists.');
             }
 
-            $subject->newQuery()->whereKey($subject->getKey())->lockForUpdate()->firstOrFail();
+            $lockedSubject = $subject->newQuery()->whereKey($subject->getKey())->lockForUpdate()->firstOrFail();
 
             $lockedApplication = MembershipApplication::query()
                 ->lockForUpdate()
                 ->whereKey($guardedApplication->getKey())
                 ->firstOrFail();
 
-            if ($lockedApplication->subject_type !== $subject->getMorphClass() || (string) $lockedApplication->subject_id !== (string) $subject->getKey()) {
+            if ($lockedApplication->subject_type !== $lockedSubject->getMorphClass() || (string) $lockedApplication->subject_id !== (string) $lockedSubject->getKey()) {
                 throw new RuntimeException('Membership request subject changed during processing.');
             }
 
@@ -71,9 +72,10 @@ final class ApproveMembershipApplicationAction
             ])->save();
 
             AddMemberAction::make()->handle(
-                $subject,
+                $lockedSubject,
                 $applicant,
                 $role,
+                lockSubject: false,
             );
 
             return $lockedApplication;

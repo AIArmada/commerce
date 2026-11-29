@@ -29,3 +29,31 @@ php artisan migrate
 - A bound `OwnerResolverInterface` when `rewards.owner.enabled` is true (see [configuration](03-configuration.md)).
 
 Next: [configuration](03-configuration.md).
+
+## Upgrading from the pre-Dune rewards package
+
+Two queued job classes moved into the Dune feature modules:
+
+| Old class | New class |
+| --- | --- |
+| `AIArmada\Rewards\Jobs\EvaluateRewardEntitlementJob` | `AIArmada\Rewards\Features\Entitlements\EntryPoints\Jobs\EvaluateRewardEntitlementJob` |
+| `AIArmada\Rewards\Jobs\RecheckRewardAwardsJob` | `AIArmada\Rewards\Features\Entitlements\EntryPoints\Jobs\RecheckRewardAwardsJob` |
+
+There are no class aliases. A payload serialized with an old class name
+cannot be unserialized after the switch. Drain the affected work under the
+old code before deploying:
+
+1. Stop dispatching reward entitlement and source-recheck jobs and pause the
+   queue workers that consume them.
+2. Let every delayed (scheduled) and reserved (in-flight) payload run to
+   completion under the old code. Do not delete delayed rows.
+3. Inspect retrying payloads in `failed_jobs`. Retry them under the old code
+   until each either succeeds or has a terminal failure you have recorded.
+4. For terminal failures, export the payload and its
+   `businessKey`/`uniqueId` before deploying. After the switch, re-dispatch
+   the equivalent new-class job for that business key. Both actions are
+   replay-safe, so a re-dispatch does not duplicate awards or rechecks.
+5. Only after steps 2–4 are complete, deploy and resume the workers.
+
+Do not purge `failed_jobs` indiscriminately and do not deploy while old-class
+payloads remain delayed, reserved, or retrying.

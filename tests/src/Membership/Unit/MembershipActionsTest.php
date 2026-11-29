@@ -223,3 +223,22 @@ it('does not resurrect a removed membership when changing its role', function ()
 
     expect($this->subject->members()->count())->toBe(0);
 });
+
+it('refuses to silently downgrade an existing member through add-member', function (): void {
+    AddMemberAction::make()->handle(
+        subject: $this->subject,
+        user: $this->user,
+        role: MemberRole::Admin,
+    );
+
+    expect(fn () => AddMemberAction::make()->handle(
+        subject: $this->subject,
+        user: $this->user,
+        role: MemberRole::Viewer,
+    ))->toThrow(InvalidArgumentException::class, 'Existing members keep their current role');
+
+    $pivot = $this->subject->members()->first()?->pivot;
+
+    expect($pivot)->not->toBeNull()
+        ->role->toBe(MemberRole::Admin->spatieRoleName());
+});

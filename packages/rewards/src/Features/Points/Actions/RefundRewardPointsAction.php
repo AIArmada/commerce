@@ -9,10 +9,12 @@ use AIArmada\Rewards\Enums\RewardPointMovementKind;
 use AIArmada\Rewards\Features\Entitlements\Api\RewardAwardLockApi;
 use AIArmada\Rewards\Features\Points\Models\RewardPointLot;
 use AIArmada\Rewards\Features\Points\Models\RewardPointMovement;
+use AIArmada\Rewards\Features\Points\Persistence\RewardPointBucketLock;
 use AIArmada\Rewards\Features\Points\Persistence\RewardPointLotScope;
 use AIArmada\Rewards\Features\Points\Persistence\RewardPointOperationAuthority;
 use AIArmada\Rewards\Features\Points\Queries\RewardPointLedger;
 use AIArmada\Rewards\Persistence\RewardUniqueViolation;
+use AIArmada\Rewards\Support\RewardDeadlock;
 use AIArmada\Rewards\Support\RewardOperationKeys;
 use AIArmada\Rewards\Support\RewardPointInput;
 use Carbon\CarbonImmutable;
@@ -100,7 +102,7 @@ final readonly class RefundRewardPointsAction
                 // Deadlock victims retry with the same key: the claim is
                 // idempotent, so the retry preserves a single immutable
                 // operation and every loser effect was rolled back already.
-                if (self::isDeadlock($exception) && $attempt < 3) {
+                if (RewardDeadlock::matches($exception) && $attempt < 3) {
                     continue;
                 }
 
@@ -128,6 +130,7 @@ final readonly class RefundRewardPointsAction
 
                 $winner = RewardPointMovement::query()
                     ->where('aggregate_operation_key', $refundOperationKey)
+                    ->where('kind', RewardPointMovementKind::Refund)
                     ->orderBy('operation_key')
                     ->get()
                     ->all();
@@ -176,6 +179,7 @@ final readonly class RefundRewardPointsAction
         if (! $operation->wasRecentlyCreated) {
             $existing = RewardPointMovement::query()
                 ->where('aggregate_operation_key', $refundOperationKey)
+                ->where('kind', RewardPointMovementKind::Refund)
                 ->orderBy('operation_key')
                 ->get()
                 ->all();
@@ -202,20 +206,27 @@ final readonly class RefundRewardPointsAction
 
         $reversedAwardIds = app(RewardAwardLockApi::class)->lockAndFindReversedAwards($previewAwardIds);
 
-        // Full recipient-scope lots up front, sorted by id: this single
-        // acquisition covers the original debit lots AND the sequence scope
-        // for the new refund lots, so no lot is ever locked after movements.
-        $scopedLots = RewardPointLot::query()
-            ->where('recipient_type', (string) $scope->recipient_type)
-            ->where('recipient_id', (string) $scope->recipient_id)
-            ->where('family_key', (string) $scope->family_key)
-            ->where('unit', (string) $scope->unit)
+        // The bucket is the serialization point for sequence allocation and
+        // credit totals; lock it before any lot row.
+        $bucket = RewardPointBucketLock::lock(
+            (string) $scope->recipient_type,
+            (string) $scope->recipient_id,
+            (string) $scope->family_key,
+            (string) $scope->unit,
+        );
+
+        if ((int) $bucket->credited_points > PHP_INT_MAX - $points) {
+            throw new InvalidArgumentException('Refund would overflow the recipient balance; refused.');
+        }
+
+        // Only the original debit lots are locked: the bucket now owns
+        // sequence allocation, so the full recipient history is never
+        // acquired or hydrated.
+        $originalLots = RewardPointLot::query()
+            ->whereIn('id', $previewLotIds)
             ->orderBy('id')
             ->lockForUpdate()
-            ->get();
-
-        $originalLots = $scopedLots
-            ->filter(static fn (RewardPointLot $lot): bool => in_array((string) $lot->getKey(), $previewLotIds, true))
+            ->get()
             ->keyBy(static fn (RewardPointLot $lot): string => (string) $lot->getKey());
 
         if ($originalLots->count() !== count($previewLotIds)) {
@@ -308,10 +319,9 @@ final readonly class RefundRewardPointsAction
 
         $created = [];
 
-        // Sequences come from the already-locked scope set plus the lots
-        // created below — no further lot query, so the acquisition order
-        // stays lots-before-movements against credit/reserve/debit/expiry.
-        $nextSeq = ((int) $scopedLots->max('seq')) + 1;
+        // The locked bucket assigns the refund lots' contiguous sequences;
+        // no lot-history scan is needed.
+        $nextSeq = RewardPointBucketLock::allocateSequences($bucket, count($plan));
 
         foreach ($plan as $originalLotId => $take) {
             $original = $originalLots->get((string) $originalLotId);
@@ -367,18 +377,9 @@ final readonly class RefundRewardPointsAction
             ]);
         }
 
+        RewardPointBucketLock::addCredited($bucket, $points);
+
         return $created;
-    }
-
-    private static function isDeadlock(QueryException $exception): bool
-    {
-        $code = (string) $exception->getCode();
-
-        if (in_array($code, ['40001', '1213'], true)) {
-            return true;
-        }
-
-        return mb_stripos($exception->getMessage(), 'deadlock') !== false;
     }
 
     /** @return array{list<string>, Collection<int, RewardPointLot>, RewardPointLot} */

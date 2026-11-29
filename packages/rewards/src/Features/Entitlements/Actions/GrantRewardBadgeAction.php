@@ -7,7 +7,10 @@ namespace AIArmada\Rewards\Features\Entitlements\Actions;
 use AIArmada\Rewards\Contracts\RewardGratitudePlanner;
 use AIArmada\Rewards\Enums\RewardBadgeStatus;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardBadgeGrant;
+use AIArmada\Rewards\Features\Entitlements\Persistence\RewardAwardGuard;
+use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use AIArmada\Rewards\Persistence\RewardUniqueViolation;
+use AIArmada\Rewards\Support\RewardDeadlock;
 use AIArmada\Rewards\Support\RewardLedgerEntries;
 use AIArmada\Rewards\Support\RewardPointInput;
 use Carbon\CarbonImmutable;
@@ -54,10 +57,22 @@ final readonly class GrantRewardBadgeAction
             throw new InvalidArgumentException('Badge key must be a 1..64 slug.');
         }
 
+        if (! in_array($actorRole, ['staff', 'admin', 'system'], true)) {
+            throw new InvalidArgumentException('Badge grants require a staff/admin/system identity.');
+        }
+
         foreach (['program' => $programId, 'award' => $awardId] as $label => $id) {
             if ($id !== null && ! Str::isUuid($id)) {
                 throw new InvalidArgumentException("{$label} id must be a UUID.");
             }
+        }
+
+        if ($programId !== null) {
+            app(RewardProgramLockApi::class)->assertProgramInScope($programId);
+        }
+
+        if ($awardId !== null) {
+            RewardAwardGuard::findAwardOrFail($awardId);
         }
 
         $at = $grantedAt === null
@@ -87,7 +102,7 @@ final readonly class GrantRewardBadgeAction
                 // A concurrent grant won this seq, or a deadlock victim lost
                 // the insert race; retry so the attempt collapses onto the
                 // active row (catch outside the transaction, PostgreSQL-safe).
-                if ($attempt >= 3 || (! RewardUniqueViolation::matches($exception) && ! self::isDeadlock($exception))) {
+                if ($attempt >= 3 || (! RewardUniqueViolation::matches($exception) && ! RewardDeadlock::matches($exception))) {
                     throw $exception;
                 }
             }
@@ -163,16 +178,5 @@ final readonly class GrantRewardBadgeAction
         }
 
         return $grant;
-    }
-
-    private static function isDeadlock(QueryException $exception): bool
-    {
-        $code = (string) $exception->getCode();
-
-        if (in_array($code, ['40001', '1213'], true)) {
-            return true;
-        }
-
-        return mb_stripos($exception->getMessage(), 'deadlock') !== false;
     }
 }

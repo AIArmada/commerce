@@ -60,6 +60,8 @@ final readonly class ManagePointsEntitlements implements RewardPointsEntitlement
         $beneficiaryRole = RewardBeneficiaryRole::from($role);
 
         (new RewardAward)->getConnection()->transaction(function () use ($businessKey, $recipientType, $recipientId, $beneficiaryRole, $reason, $evidence): void {
+            $this->assertNoOutOfScopeLivePoints($businessKey, $recipientType, $recipientId, $beneficiaryRole);
+
             $ids = $this->livePoints($businessKey, $recipientType, $recipientId, $beneficiaryRole)->pluck('id')->all();
 
             if ($ids === []) {
@@ -85,13 +87,7 @@ final readonly class ManagePointsEntitlements implements RewardPointsEntitlement
     /** @return Builder<RewardAward> */
     private function livePoints(string $businessKey, string $recipientType, string $recipientId, RewardBeneficiaryRole $role): Builder
     {
-        $query = RewardAward::query()
-            ->where('source_business_key', $businessKey)
-            ->where('recipient_type', $recipientType)
-            ->where('recipient_id', $recipientId)
-            ->where('component', RewardComponent::Points)
-            ->where('beneficiary_role', $role)
-            ->whereIn('status', [RewardAwardStatus::Held, RewardAwardStatus::PendingReview, RewardAwardStatus::Approved, RewardAwardStatus::Fulfilled]);
+        $query = $this->livePointsBase($businessKey, $recipientType, $recipientId, $role);
 
         if (OwnerContext::hasOverride() || OwnerContext::resolve() !== null) {
             $programs = [];
@@ -109,5 +105,40 @@ final readonly class ManagePointsEntitlements implements RewardPointsEntitlement
         }
 
         return $query;
+    }
+
+    private function assertNoOutOfScopeLivePoints(
+        string $businessKey,
+        string $recipientType,
+        string $recipientId,
+        RewardBeneficiaryRole $role,
+    ): void {
+        if (! OwnerContext::hasOverride() && OwnerContext::resolve() === null) {
+            return;
+        }
+
+        $programs = $this->livePointsBase($businessKey, $recipientType, $recipientId, $role)
+            ->distinct()
+            ->pluck('program_id');
+
+        foreach ($programs as $programId) {
+            try {
+                app(RewardProgramLockApi::class)->assertProgramInScope((string) $programId);
+            } catch (AuthorizationException | InvalidArgumentException) {
+                throw new RuntimeException('The rewards points award belongs to a program outside the current owner scope; refusing to mark the referral reversed while live points remain.');
+            }
+        }
+    }
+
+    /** @return Builder<RewardAward> */
+    private function livePointsBase(string $businessKey, string $recipientType, string $recipientId, RewardBeneficiaryRole $role): Builder
+    {
+        return RewardAward::query()
+            ->where('source_business_key', $businessKey)
+            ->where('recipient_type', $recipientType)
+            ->where('recipient_id', $recipientId)
+            ->where('component', RewardComponent::Points)
+            ->where('beneficiary_role', $role)
+            ->whereIn('status', [RewardAwardStatus::Held, RewardAwardStatus::PendingReview, RewardAwardStatus::Approved, RewardAwardStatus::Fulfilled]);
     }
 }

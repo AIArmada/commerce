@@ -73,8 +73,8 @@ final readonly class ConfirmRewardPayoutAction
             throw new InvalidArgumentException('Unknown reward payout request.');
         }
 
-        if ($pre->status !== RewardPayoutRequestStatus::Submitted) {
-            throw new InvalidArgumentException('Only submitted payouts can be confirmed.');
+        if (! in_array($pre->status, [RewardPayoutRequestStatus::Submitted, RewardPayoutRequestStatus::Confirming], true)) {
+            throw new InvalidArgumentException('Only submitted or in-flight payouts can be confirmed.');
         }
 
         try {
@@ -83,118 +83,158 @@ final readonly class ConfirmRewardPayoutAction
                 $transferEvidence,
                 $bankReference,
                 $actorId,
+                $actorRole,
                 $decided,
             ): RewardPayoutRequest {
-                return DB::transaction(function () use (
-                    $requestId,
-                    $transferEvidence,
-                    $bankReference,
-                    $actorId,
-                    $decided,
-                ): RewardPayoutRequest {
-                    $pre = RewardPayoutRequest::query()->whereKey($requestId)->firstOrFail();
+                $row = $this->beginConfirmation($requestId, $actorId, $decided);
 
-                    $award = app(RewardAwardLockApi::class)->findAwardDecision((string) $pre->award_id, lock: true);
+                // Provider completion outside every transaction; the durable
+                // Confirming state keeps settlement retry-safe.
+                app(RewardPayoutExecutor::class)->settle(
+                    RewardPayoutInstructionMapper::fromRequest($row),
+                    'completed',
+                    ['reference' => $bankReference, 'status' => 'manual-confirmed']
+                );
 
-                    if ($award === null) {
-                        throw new InvalidArgumentException('Unknown reward award.');
-                    }
-
-                    $locked = RewardPayoutRequest::query()->whereKey($requestId)->lockForUpdate()->firstOrFail();
-
-                    if ($locked->status !== RewardPayoutRequestStatus::Submitted) {
-                        throw new InvalidArgumentException('Only submitted payouts can be confirmed.');
-                    }
-
-                    if ((string) $locked->award_id !== $award->id) {
-                        throw new InvalidArgumentException('Payout award binding is incoherent.');
-                    }
-
-                    if ($actorId === $award->recipientId) {
-                        throw new InvalidArgumentException('Recipient-owned payout confirmation is prohibited.');
-                    }
-
-                    if ($actorId === (string) $locked->requested_by_id) {
-                        throw new InvalidArgumentException('Payout confirmation requires a confirmer independent of the requester.');
-                    }
-
-                    if ($locked->external_payout_id === null) {
-                        throw new InvalidArgumentException('Submitted payout carries no provider operation; refusing blind confirmation.');
-                    }
-
-                    $total = (int) $locked->amount_minor + ((string) $locked->fee_payer === 'program' ? (int) $locked->fee_minor : 0);
-                    $programId = (string) $locked->program_id;
-                    $currency = (string) $locked->currency;
-
-                    $balances = RewardBudgetLedger::lockedBalances(
-                        $programId,
-                        $currency,
-                        RewardBudgetLedger::lockFunding($programId, $currency)
-                    );
-
-                    if ($balances['reserved'] < $total) {
-                        throw new InvalidArgumentException('Payout reservation is missing; refusing to confirm.');
-                    }
-
-                    // Provider completion first through the bound executor,
-                    // then the budget spend. The executor records the
-                    // outcome; it never invents one.
-                    app(RewardPayoutExecutor::class)->settle(
-                        RewardPayoutInstructionMapper::fromRequest($locked),
-                        'completed',
-                        ['reference' => $bankReference, 'status' => 'manual-confirmed']
-                    );
-
-                    RewardBudgetLedger::append(
-                        RewardBudgetMovementKind::Spend,
-                        "spend:{$locked->award_id}",
-                        $programId,
-                        $currency,
-                        $total,
-                        (string) $locked->award_id,
-                        'user',
-                        $actorId,
-                        'staff',
-                        $decided,
-                    );
-
-                    RewardBudgetLedger::append(
-                        RewardBudgetMovementKind::Release,
-                        "release:{$locked->award_id}:spent",
-                        $programId,
-                        $currency,
-                        $total,
-                        (string) $locked->award_id,
-                        'user',
-                        $actorId,
-                        'staff',
-                        $decided,
-                    );
-
-                    RewardBudgetLedger::assertNonNegativeLegs(
-                        RewardBudgetLedger::lockedBalances(
-                            $programId,
-                            $currency,
-                            RewardBudgetLedger::lockFunding($programId, $currency)
-                        )
-                    );
-
-                    $evidence = $locked->evidence ?? [];
-                    $evidence['transfer'] = $transferEvidence;
-
-                    $locked->forceFill([
-                        'status' => RewardPayoutRequestStatus::Confirmed,
-                        'provider_reference' => $bankReference,
-                        'evidence' => $evidence,
-                        'confirmed_by' => $actorId,
-                        'confirmed_at' => $decided,
-                    ])->save();
-
-                    return $locked->refresh();
-                });
+                return $this->finishConfirmation($requestId, $transferEvidence, $bankReference, $actorId, $actorRole, $decided);
             });
         } catch (LockTimeoutException) {
             throw new InvalidArgumentException('Another payout operation for this request is in flight; retry the confirmation.');
         }
+    }
+
+    private function beginConfirmation(string $requestId, ?string $actorId, CarbonImmutable $decided): RewardPayoutRequest
+    {
+        return DB::transaction(function () use ($requestId, $actorId, $decided): RewardPayoutRequest {
+            $pre = RewardPayoutRequest::query()->whereKey($requestId)->firstOrFail();
+
+            $award = app(RewardAwardLockApi::class)->findAwardDecision((string) $pre->award_id, lock: true);
+
+            if ($award === null) {
+                throw new InvalidArgumentException('Unknown reward award.');
+            }
+
+            $locked = RewardPayoutRequest::query()->whereKey($requestId)->lockForUpdate()->firstOrFail();
+
+            if ($locked->status === RewardPayoutRequestStatus::Confirming) {
+                return $locked;
+            }
+
+            if ($locked->status !== RewardPayoutRequestStatus::Submitted) {
+                throw new InvalidArgumentException('Only submitted payouts can be confirmed.');
+            }
+
+            if ((string) $locked->award_id !== $award->id) {
+                throw new InvalidArgumentException('Payout award binding is incoherent.');
+            }
+
+            if ($actorId === $award->recipientId) {
+                throw new InvalidArgumentException('Recipient-owned payout confirmation is prohibited.');
+            }
+
+            if ($actorId === (string) $locked->requested_by_id) {
+                throw new InvalidArgumentException('Payout confirmation requires a confirmer independent of the requester.');
+            }
+
+            if ($locked->external_payout_id === null) {
+                throw new InvalidArgumentException('Submitted payout carries no provider operation; refusing blind confirmation.');
+            }
+
+            $total = (int) $locked->amount_minor + ((string) $locked->fee_payer === 'program' ? (int) $locked->fee_minor : 0);
+
+            $balances = RewardBudgetLedger::lockedBalances((string) $locked->program_id, (string) $locked->currency);
+
+            if ($balances['reserved'] < $total) {
+                throw new InvalidArgumentException('Payout reservation is missing; refusing to confirm.');
+            }
+
+            $evidence = $locked->evidence ?? [];
+            $evidence['confirmation_started_at'] = $decided->toIso8601String();
+
+            $locked->forceFill([
+                'status' => RewardPayoutRequestStatus::Confirming,
+                'evidence' => $evidence,
+            ])->save();
+
+            return $locked->refresh();
+        });
+    }
+
+    private function finishConfirmation(
+        string $requestId,
+        array $transferEvidence,
+        string $bankReference,
+        ?string $actorId,
+        string $actorRole,
+        CarbonImmutable $decided,
+    ): RewardPayoutRequest {
+        return DB::transaction(function () use ($requestId, $transferEvidence, $bankReference, $actorId, $actorRole, $decided): RewardPayoutRequest {
+            $pre = RewardPayoutRequest::query()->whereKey($requestId)->firstOrFail();
+
+            app(RewardAwardLockApi::class)->lockScopedAward((string) $pre->award_id);
+
+            $locked = RewardPayoutRequest::query()->whereKey($requestId)->lockForUpdate()->firstOrFail();
+
+            if ($locked->status === RewardPayoutRequestStatus::Confirmed) {
+                return $locked;
+            }
+
+            if ($locked->status !== RewardPayoutRequestStatus::Confirming) {
+                throw new InvalidArgumentException('Payout confirmation is no longer in flight.');
+            }
+
+            $total = (int) $locked->amount_minor + ((string) $locked->fee_payer === 'program' ? (int) $locked->fee_minor : 0);
+            $programId = (string) $locked->program_id;
+            $currency = (string) $locked->currency;
+
+            $balances = RewardBudgetLedger::lockedBalances($programId, $currency);
+
+            if ($balances['reserved'] < $total) {
+                throw new InvalidArgumentException('Payout reservation is missing; refusing to confirm.');
+            }
+
+            RewardBudgetLedger::append(
+                RewardBudgetMovementKind::Spend,
+                "spend:{$locked->award_id}",
+                $programId,
+                $currency,
+                $total,
+                (string) $locked->award_id,
+                'user',
+                $actorId,
+                $actorRole,
+                $decided,
+            );
+
+            RewardBudgetLedger::append(
+                RewardBudgetMovementKind::Release,
+                "release:{$locked->award_id}:spent",
+                $programId,
+                $currency,
+                $total,
+                (string) $locked->award_id,
+                'user',
+                $actorId,
+                $actorRole,
+                $decided,
+            );
+
+            RewardBudgetLedger::assertNonNegativeLegs(
+                RewardBudgetLedger::lockedBalances($programId, $currency)
+            );
+
+            $evidence = $locked->evidence ?? [];
+            $evidence['transfer'] = $transferEvidence;
+
+            $locked->forceFill([
+                'status' => RewardPayoutRequestStatus::Confirmed,
+                'provider_reference' => $bankReference,
+                'evidence' => $evidence,
+                'confirmed_by' => $actorId,
+                'confirmed_at' => $decided,
+            ])->save();
+
+            return $locked->refresh();
+        });
     }
 }

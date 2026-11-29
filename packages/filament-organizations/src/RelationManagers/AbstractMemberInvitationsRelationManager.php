@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\FilamentOrganizations\RelationManagers;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
-use AIArmada\Membership\Enums\InvitationStatus;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Models\MembershipInvitation;
 use AIArmada\Membership\Support\InvitationChannelManager;
@@ -80,13 +79,20 @@ abstract class AbstractMemberInvitationsRelationManager extends RelationManager
                     ->color('danger')
                     ->hidden(fn (MembershipInvitation $record): bool => $record->isAccepted()
                         || $record->isRevoked()
-                        || $record->status === InvitationStatus::Expired)
+                        || $record->isExpired())
                     ->requiresConfirmation()
                     ->action(function (MembershipInvitation $record): void {
                         $actor = Filament::auth()->user();
                         abort_unless($actor instanceof Model, 403);
 
                         $owner = $this->getOwnerRecord();
+
+                        abort_unless(
+                            $record->subject_type === $owner->getMorphClass()
+                            && (string) $record->subject_id === (string) $owner->getKey(),
+                            404,
+                        );
+
                         $this->authorizeInvitationMutation('revoke', $owner);
 
                         $this->revokeInvitation($owner, $record, $actor);
@@ -161,6 +167,7 @@ abstract class AbstractMemberInvitationsRelationManager extends RelationManager
     protected function roleOptions(): array
     {
         return collect(MemberRole::cases())
+            ->reject(static fn (MemberRole $role): bool => $role === MemberRole::Owner)
             ->mapWithKeys(static fn (MemberRole $role): array => [$role->value => $role->label()])
             ->all();
     }

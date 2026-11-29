@@ -14,6 +14,7 @@ use AIArmada\Rewards\Features\Benefits\Persistence\RewardBenefitGuard;
 use AIArmada\Rewards\Features\Benefits\Persistence\RewardBenefitStockLedger;
 use AIArmada\Rewards\Features\Points\Api\RewardPointsApi;
 use AIArmada\Rewards\Persistence\RewardUniqueViolation;
+use AIArmada\Rewards\Support\RewardDeadlock;
 use AIArmada\Rewards\Support\RewardLedgerEntries;
 use AIArmada\Rewards\Support\RewardOperationKeys;
 use Carbon\CarbonImmutable;
@@ -131,7 +132,7 @@ final readonly class RedeemRewardBenefitAction
                     $decided,
                 ));
             } catch (QueryException $exception) {
-                if (self::isDeadlock($exception) && $attempt < 3) {
+                if (RewardDeadlock::matches($exception) && $attempt < 3) {
                     continue;
                 }
 
@@ -219,6 +220,10 @@ final readonly class RedeemRewardBenefitAction
 
         if ($itemRow->status !== RewardBenefitItemStatus::Active) {
             throw new InvalidArgumentException('Benefit item is retired; new redemptions are closed.');
+        }
+
+        if ($adapter === 'coupon' && ! is_array($itemRow->fulfillment_config['voucher'] ?? null)) {
+            throw new InvalidArgumentException('Coupon redemption requires frozen voucher terms on the catalog item.');
         }
 
         if ($itemRow->expires_at !== null && ! $itemRow->expires_at->greaterThan($decided)) {
@@ -322,16 +327,5 @@ final readonly class RedeemRewardBenefitAction
         if ($mismatch) {
             throw new InvalidArgumentException('Redemption key is already bound to different terms; supply a fresh key.');
         }
-    }
-
-    private static function isDeadlock(QueryException $exception): bool
-    {
-        $code = (string) $exception->getCode();
-
-        if (in_array($code, ['40001', '1213'], true)) {
-            return true;
-        }
-
-        return mb_stripos($exception->getMessage(), 'deadlock') !== false;
     }
 }

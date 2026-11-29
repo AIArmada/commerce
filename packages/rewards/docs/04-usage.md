@@ -199,6 +199,21 @@ Registration and verification fail closed: a method missing from
 `rewards.payouts.methods` is refused with `Payout method [x] is not
 configured` instead of storing a destination the host cannot pay.
 
+Payout submission, confirmation, cancellation, coupon issuance, and coupon
+revocation commit a durable in-flight state (`submitting`, `confirming`,
+`cancelling`, `issuing`, `revoking`) before any external adapter call. The
+adapter then runs outside every database transaction and a short second
+transaction records the outcome. If the process dies after the adapter
+succeeds, reconcile payout requests; retry benefit grant issuance/revocation
+with the same action. The operation identity (request operation key / grant
+key) makes the adapter call idempotent, and the in-flight state blocks
+reversal and competing lifecycle actions until it is resolved.
+
+Cancelling a request that never held a provider operation clears its award
+binding. A later request for the same award creates a new immutable attempt
+with its own operation key and reference while retaining the cancelled row as
+history; confirmed and unknown provider operations are never replaced.
+
 ## Corrections sweep
 
 ```php

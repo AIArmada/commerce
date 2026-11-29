@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Rewards\Features\Finance\Models;
 
+use AIArmada\CommerceSupport\Traits\HasOwner;
+use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Rewards\Database\Factories\RewardPayeeFactory;
 use AIArmada\Rewards\Enums\RewardPayeeStatus;
 use Carbon\CarbonImmutable;
@@ -14,12 +16,12 @@ use Illuminate\Support\Carbon;
 use LogicException;
 
 /**
- * Per-recipient payout destination. The stored account_ref is an operator
- * handle (masked display in account_display); full credentials live with
- * the operator/provider, never here. Verification is an independent staff
- * act: verifier must differ from the recipient. A payee change supersedes
- * the old row; frozen per-operation snapshots keep reconciling against the
- * original terms.
+ * Per-owner, per-recipient payout destination. The stored account_ref is an
+ * operator handle (masked display in account_display); full credentials live
+ * with the operator/provider, never here. Verification is an independent
+ * staff act: verifier must differ from the recipient. A payee change
+ * supersedes the old row; frozen per-operation snapshots keep reconciling
+ * against the original terms.
  *
  * @property RewardPayeeStatus $status
  * @property array<string, mixed>|null $evidence
@@ -27,6 +29,8 @@ use LogicException;
  * @property CarbonImmutable|null $rejected_at
  * @property CarbonImmutable|null $superseded_at
  * @property string $id
+ * @property string|null $owner_type
+ * @property string|int|null $owner_id
  * @property string $recipient_type
  * @property string $recipient_id
  * @property string $method
@@ -42,7 +46,13 @@ class RewardPayee extends Model
     /** @use HasFactory<RewardPayeeFactory> */
     use HasFactory;
 
+    use HasOwner;
+    use HasOwnerScopeConfig;
     use HasUuids;
+
+    protected static string $ownerScopeConfigKey = 'rewards.owner';
+
+    protected static bool $ownerScopeEnabledByDefault = true;
 
     public function getTable(): string
     {
@@ -50,6 +60,8 @@ class RewardPayee extends Model
     }
 
     protected $fillable = [
+        'owner_type',
+        'owner_id',
         'recipient_type',
         'recipient_id',
         'method',

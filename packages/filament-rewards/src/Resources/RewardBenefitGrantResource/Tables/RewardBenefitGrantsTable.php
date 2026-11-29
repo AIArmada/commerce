@@ -12,7 +12,6 @@ use AIArmada\Rewards\Features\Benefits\Actions\ExpireRewardBenefitGrantAction;
 use AIArmada\Rewards\Features\Benefits\Actions\FulfillRewardBenefitAction;
 use AIArmada\Rewards\Features\Benefits\Actions\RecordRewardBenefitRecallAction;
 use AIArmada\Rewards\Features\Benefits\Actions\RevokeRewardBenefitGrantAction;
-use AIArmada\Rewards\Features\Benefits\Api\RewardBenefitDirectoryApi;
 use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitGrant;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
@@ -37,10 +36,10 @@ class RewardBenefitGrantsTable
                 TextColumn::make('grant_key')->label('Grant')->searchable(),
                 TextColumn::make('item_title')
                     ->label('Benefit')
-                    ->state(fn (RewardBenefitGrant $record): string => (string) (app(RewardBenefitDirectoryApi::class)->title((string) $record->item_id) ?? $record->item_id)),
-                TextColumn::make('recipient')
+                    ->state(fn (RewardBenefitGrant $record): string => (string) ($record->item?->title ?? $record->item_id)),
+                TextColumn::make('recipient_label')
                     ->label('Recipient')
-                    ->state(fn (RewardBenefitGrant $record): string => RewardAdminPresenter::recipientLabel((string) $record->recipient_type, (string) $record->recipient_id))
+                    ->state(fn (RewardBenefitGrant $record): string => RewardAdminPresenter::projectedRecipientLabel($record, $record->getKey()))
                     ->searchable(query: fn ($query, string $search) => $query->where('recipient_id', $search)),
                 TextColumn::make('quantity')->numeric(),
                 TextColumn::make('status')->badge(),
@@ -50,7 +49,9 @@ class RewardBenefitGrantsTable
             ->filters([
                 SelectFilter::make('status')->options([
                     'reserved' => 'Reserved',
+                    'issuing' => 'Issuing',
                     'issued' => 'Issued',
+                    'revoking' => 'Revoking',
                     'consumed' => 'Consumed',
                     'cancelled' => 'Cancelled',
                     'revoked' => 'Revoked',

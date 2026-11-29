@@ -18,6 +18,9 @@
     ],
     "table:reward_benefit_stock_movements": [
       "AIArmada\\Rewards\\Features\\Benefits\\Persistence\\RewardBenefitStockLedger"
+    ],
+    "table:reward_benefit_stock_buckets": [
+      "AIArmada\\Rewards\\Features\\Benefits\\Persistence\\RewardBenefitStockLedger"
     ]
   },
   "extensions": {}

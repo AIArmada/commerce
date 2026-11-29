@@ -34,6 +34,7 @@ use LogicException;
  * @property CarbonImmutable|null $cancelled_at
  * @property string $id
  * @property string $award_id
+ * @property string|null $binding_key
  * @property string $payee_id
  * @property string $program_id
  * @property string $currency
@@ -73,6 +74,7 @@ class RewardPayoutRequest extends Model
 
     protected $fillable = [
         'award_id',
+        'binding_key',
         'payee_id',
         'program_id',
         'currency',

@@ -369,3 +369,33 @@ it('selects only verified payees belonging to the scoped award recipient', funct
         ->and($selection->methodForAward($awardId, (string) $foreign->getKey()))->toBeNull()
         ->and($selection->optionsForAward((string) Str::uuid()))->toBe([]);
 });
+
+it('replaces a safely cancelled payout attempt with a new immutable attempt', function (): void {
+    [$program, $award, $memberId, $staff] = payoutHarness('pay-core-replace');
+
+    $payee = RewardPayee::query()->where('recipient_id', $memberId)->where('status', 'verified')->firstOrFail();
+
+    $first = RequestRewardPayoutAction::run((string) $award->getKey(), $payee, 'manual', 'program', 'user', $staff, 'staff');
+    $cancelled = CancelRewardPayoutAction::run($first, 'user', $staff, 'staff', 'switch-payee');
+
+    $replacementPayee = VerifyRewardPayeeAction::run(
+        'user',
+        $memberId,
+        'manual',
+        'acct-replacement',
+        'Replacement handoff',
+        'user',
+        $staff,
+        'staff',
+    );
+
+    $second = RequestRewardPayoutAction::run((string) $award->getKey(), $replacementPayee, 'manual', 'program', 'user', $staff, 'staff');
+
+    expect($second->getKey())->not->toBe($cancelled->getKey())
+        ->and($second->status)->toBe(RewardPayoutRequestStatus::Requested)
+        ->and($second->operation_key)->toBe('reward-payout:' . $award->getKey() . ':R2')
+        ->and($second->first_reference)->toBe(RequestRewardPayoutAction::firstReference((string) $award->getKey()) . '-R2')
+        ->and($cancelled->refresh()->status)->toBe(RewardPayoutRequestStatus::Cancelled)
+        ->and($cancelled->binding_key)->toBeNull()
+        ->and($second->binding_key)->toBe('award:' . $award->getKey());
+});
