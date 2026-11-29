@@ -7,9 +7,11 @@ use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\Checkout\Data\DiscountCommitment;
 use AIArmada\Checkout\Data\DiscountProposal;
 use AIArmada\Checkout\Drivers\VouchersAdapter;
+use AIArmada\Checkout\EntryPoints\Jobs\RedeemCheckoutVouchersJob;
 use AIArmada\Checkout\EntryPoints\Listeners\RedeemVouchersOnCheckoutCompleted;
 use AIArmada\Checkout\Events\CheckoutCompleted;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\States\Completed;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
@@ -21,6 +23,7 @@ use AIArmada\Vouchers\Data\VoucherValidationResult;
 use AIArmada\Vouchers\Events\VoucherApplied;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use AIArmada\Vouchers\Runtime\VoucherServiceInterface;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Mockery\Expectation;
@@ -269,8 +272,11 @@ it('does not dispatch voucher application events during discount evaluation', fu
 });
 
 it('reserves and redeems the committed voucher identity when a tenant shadows a global code', function (): void {
+    config()->set('checkout.owner.enabled', true);
+    config()->set('checkout.owner.include_global', true);
     config()->set('vouchers.owner.enabled', true);
     config()->set('vouchers.owner.include_global', true);
+    Bus::fake([RedeemCheckoutVouchersJob::class]);
 
     $owner = User::query()->create([
         'name' => 'Checkout Voucher Identity Owner',
@@ -290,15 +296,17 @@ it('reserves and redeems the committed voucher identity when a tenant shadows a 
     $global = OwnerContext::withOwner(null, static fn (): Voucher => Voucher::query()->create($attributes));
     $owned = OwnerContext::withOwner($owner, static fn (): Voucher => Voucher::query()->create($attributes));
 
-    OwnerContext::withOwner($owner, function () use ($global, $owned, $owner): void {
+    $session = OwnerContext::withOwner($owner, function () use ($global, $owned, $owner): CheckoutSession {
         $order = Order::factory()->create(['currency' => 'MYR']);
-        $session = new CheckoutSession;
-        $session->id = 'voucher-identity-session';
-        $session->owner_type = $owner->getMorphClass();
-        $session->owner_id = $owner->getKey();
-        $session->order_id = $order->getKey();
-        $session->currency = 'MYR';
-        $session->subtotal = 1000;
+        $session = CheckoutSession::forceCreate([
+            'cart_id' => 'voucher-identity-session',
+            'owner_type' => $owner->getMorphClass(),
+            'owner_id' => $owner->getKey(),
+            'order_id' => $order->getKey(),
+            'currency' => 'MYR',
+            'subtotal' => 1000,
+            'status' => Completed::class,
+        ]);
 
         $adapter = new VouchersAdapter;
         $commitments = $adapter->commit($session, [
@@ -307,15 +315,31 @@ it('reserves and redeems the committed voucher identity when a tenant shadows a 
 
         $ownerKey = OwnerScopeKey::forOwner($owner);
 
-        expect(Cache::get("voucher_reservation:{$ownerKey}:{$global->id}:voucher-identity-session"))->toBeArray()
-            ->and(Cache::get("voucher_reservation:{$ownerKey}:{$owned->id}:voucher-identity-session"))->toBeNull();
+        expect(Cache::get("voucher_reservation:{$ownerKey}:{$global->id}:{$session->id}"))->toBeArray()
+            ->and(Cache::get("voucher_reservation:{$ownerKey}:{$owned->id}:{$session->id}"))->toBeNull();
 
         $session->discount_data = ['commitments' => array_map(static fn ($commitment): array => $commitment->toArray(), $commitments)];
+        $session->save();
         app(RedeemVouchersOnCheckoutCompleted::class)->handle(new CheckoutCompleted($session));
 
+        return $session;
+    });
+
+    $job = Bus::dispatched(RedeemCheckoutVouchersJob::class)->sole();
+    expect($job->afterCommit)->toBeTrue()
+        ->and($job->sessionId)->toBe($session->id)
+        ->and($job->ownerId)->toBe($owner->getKey());
+
+    OwnerContext::clearOverride();
+    $restored = unserialize(serialize($job));
+    $restored->handle();
+    $restored->handle();
+
+    OwnerContext::withOwner($owner, function () use ($global, $owned, $owner, $session): void {
+        $ownerKey = OwnerScopeKey::forOwner($owner);
         expect($global->usages()->count())->toBe(1)
             ->and($owned->usages()->count())->toBe(0)
-            ->and(Cache::get("voucher_reservation:{$ownerKey}:{$global->id}:voucher-identity-session"))->toBeNull();
+            ->and(Cache::get("voucher_reservation:{$ownerKey}:{$global->id}:{$session->id}"))->toBeNull();
     });
 });
 

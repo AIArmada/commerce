@@ -4,43 +4,27 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\EntryPoints\Listeners;
 
-use AIArmada\Checkout\Actions\RedeemCheckoutVouchers;
+use AIArmada\Checkout\EntryPoints\Jobs\RedeemCheckoutVouchersJob;
 use AIArmada\Checkout\Events\CheckoutCompleted;
-use AIArmada\CommerceSupport\Support\OwnerContext;
-use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 
-final class RedeemVouchersOnCheckoutCompleted implements ShouldQueueAfterCommit
+final class RedeemVouchersOnCheckoutCompleted
 {
-    public int $tries = 5;
-
-    /** @return list<int> */
-    public function backoff(): array
+    public function handle(CheckoutCompleted $event): void
     {
-        return [5, 30, 120, 300];
-    }
-
-    public function shouldQueue(CheckoutCompleted $event): bool
-    {
-        $commitments = $event->session->discount_data['commitments'] ?? [];
+        $session = $event->session;
+        $commitments = $session->discount_data['commitments'] ?? [];
 
         foreach (is_array($commitments) ? $commitments : [] as $commitment) {
             if (is_array($commitment) && ($commitment['provider_key'] ?? null) === 'vouchers') {
-                return true;
+                RedeemCheckoutVouchersJob::dispatch(
+                    sessionId: (string) $session->getKey(),
+                    ownerType: $session->owner_type,
+                    ownerId: $session->owner_id,
+                    ownerIsGlobal: $session->owner_type === null && $session->owner_id === null,
+                )->afterCommit();
+
+                return;
             }
         }
-
-        return false;
-    }
-
-    public function handle(CheckoutCompleted $event): void
-    {
-        if (! $this->shouldQueue($event)) {
-            return;
-        }
-
-        $session = $event->session;
-        $owner = OwnerContext::fromTypeAndIdOrFail($session->owner_type, $session->owner_id);
-
-        OwnerContext::withOwner($owner, static fn () => app(RedeemCheckoutVouchers::class)->handle($session));
     }
 }

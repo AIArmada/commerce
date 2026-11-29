@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Checkout\Actions\ProcessCheckoutPaymentNotification;
+use AIArmada\Checkout\EntryPoints\Webhooks\ProcessCheckoutWebhook;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\Runtime\CheckoutServiceInterface;
@@ -16,6 +17,7 @@ use AIArmada\Checkout\States\Processing;
 use AIArmada\Checkout\Support\CheckoutPaymentReference;
 use AIArmada\Checkout\Support\CheckoutResultFactory;
 use Illuminate\Support\Str;
+use Spatie\WebhookClient\Models\WebhookCall;
 
 use function Pest\Laravel\mock;
 
@@ -258,4 +260,50 @@ describe('ProcessCheckoutPaymentNotification', function (): void {
             expectedGateways: ['cashier'],
         );
     });
+});
+
+it('stamps and deduplicates Stripe webhook deliveries by their actual event type', function (): void {
+    config()->set('checkout.routes.webhooks.stripe', [
+        'config' => 'checkout-stripe-type-test',
+        'gateways' => ['cashier'],
+    ]);
+
+    $session = CheckoutSession::forceCreate([
+        'cart_id' => 'stripe-webhook-event-type',
+        'status' => AwaitingPayment::class,
+        'selected_payment_gateway' => 'cashier',
+    ]);
+
+    $service = mock(CheckoutServiceInterface::class);
+    $service->shouldReceive('handlePaymentCallback')
+        ->once()
+        ->andReturn(CheckoutResultFactory::success($session));
+
+    $payload = [
+        'id' => 'evt_checkout_stripe_type',
+        'type' => 'payment_intent.succeeded',
+        'data' => ['object' => [
+            'id' => 'pi_checkout_stripe_type',
+            'status' => 'succeeded',
+            'metadata' => ['checkout_session_id' => $session->id],
+        ]],
+    ];
+
+    $attributes = [
+        'name' => 'checkout-stripe-type-test',
+        'url' => 'https://example.test/webhooks/stripe',
+        'headers' => [],
+        'payload' => $payload,
+    ];
+
+    $first = WebhookCall::query()->create($attributes);
+    $duplicate = WebhookCall::query()->create($attributes);
+
+    (new ProcessCheckoutWebhook($first))->handle();
+    (new ProcessCheckoutWebhook($duplicate))->handle();
+
+    expect($first->fresh()->getAttribute('event_type'))->toBe('payment_intent.succeeded')
+        ->and($first->fresh()->getAttribute('event_id'))->toBe($payload['id'])
+        ->and($duplicate->fresh()->getAttribute('processed_at'))->not->toBeNull()
+        ->and($duplicate->fresh()->getAttribute('event_id'))->toBeNull();
 });
