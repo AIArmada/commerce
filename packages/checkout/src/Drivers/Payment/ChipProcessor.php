@@ -8,16 +8,19 @@ use AIArmada\Checkout\Contracts\PaymentCompensationInterface;
 use AIArmada\Checkout\Data\PaymentRequest;
 use AIArmada\Checkout\Data\PaymentResult;
 use AIArmada\Checkout\Models\CheckoutSession;
-use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
+use AIArmada\Checkout\Runtime\ResolvesProviderCustomerInterface;
+use AIArmada\Checkout\Runtime\WebhookCapablePaymentProcessorInterface;
 use AIArmada\Checkout\Support\ChipPaymentStatusMapper;
 use AIArmada\Checkout\Support\ChipPurchasePayloadBuilder;
 use AIArmada\Checkout\Support\NormalizesCallbackAmounts;
 use AIArmada\Chip\Facades\Chip;
 use AIArmada\Chip\Features\Collect\Api\PurchaseMirror;
+use AIArmada\Chip\Gateways\ChipWebhookHandler;
+use AIArmada\CommerceSupport\Contracts\Payment\WebhookHandlerInterface;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-final class ChipProcessor implements PaymentCompensationInterface, PaymentProcessorInterface
+final class ChipProcessor implements PaymentCompensationInterface, ResolvesProviderCustomerInterface, WebhookCapablePaymentProcessorInterface
 {
     use NormalizesCallbackAmounts;
 
@@ -45,6 +48,31 @@ final class ChipProcessor implements PaymentCompensationInterface, PaymentProces
 
         return filled(config('chip.collect.brand_id'))
             && filled(config('chip.collect.api_key'));
+    }
+
+    public function getWebhookHandler(): WebhookHandlerInterface
+    {
+        return app(ChipWebhookHandler::class);
+    }
+
+    public function getWebhookPath(): string
+    {
+        return 'chip';
+    }
+
+    public function resolveProviderCustomerId(
+        object $billable,
+        CheckoutSession $session,
+        ?string $provider = null,
+    ): ?string {
+        if (! method_exists($billable, 'chipId')) {
+            return null;
+        }
+
+        /** @var mixed $value */
+        $value = $billable->chipId();
+
+        return is_scalar($value) && mb_trim((string) $value) !== '' ? mb_trim((string) $value) : null;
     }
 
     public function createPayment(CheckoutSession $session, PaymentRequest $request): PaymentResult

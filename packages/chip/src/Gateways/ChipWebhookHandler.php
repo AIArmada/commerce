@@ -63,18 +63,26 @@ final class ChipWebhookHandler implements WebhookHandlerInterface
             is_string($data['status'] ?? null) ? $data['status'] : null,
             $eventType,
         );
-        $paymentId = $this->resolvePurchaseIdFromWebhook($data) ?? ($data['id'] ?? '');
+        $paymentId = $this->resolvePurchaseIdFromWebhook($data) ?? (is_string($data['id'] ?? null) ? $data['id'] : '');
+        $amount = data_get($data, 'purchase.total');
+        $currency = data_get($data, 'purchase.currency');
+        $metadata = data_get($data, 'purchase.metadata');
+        $eventId = $data['event_id'] ?? $data['id'] ?? null;
 
         return new WebhookPayload(
             eventType: $eventType,
             paymentId: $paymentId,
             status: $status,
-            reference: $data['reference'] ?? null,
+            reference: is_string($data['reference'] ?? null) ? $data['reference'] : null,
             gatewayName: 'chip',
             occurredAt: isset($data['updated_on'])
                 ? CarbonImmutable::createFromTimestamp($data['updated_on'])
                 : CarbonImmutable::now(),
-            rawData: $data
+            rawData: $data,
+            amount: is_int($amount) ? $amount : (is_numeric($amount) ? (int) $amount : null),
+            currency: is_string($currency) && $currency !== '' ? mb_strtoupper(mb_trim($currency)) : null,
+            eventId: is_scalar($eventId) && (string) $eventId !== '' ? (string) $eventId : null,
+            metadata: is_array($metadata) ? $metadata : [],
         );
     }
 
@@ -87,6 +95,14 @@ final class ChipWebhookHandler implements WebhookHandlerInterface
         }
 
         return $this->eventTypeFromPayload($payload);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function getSignatureHeaders(): array
+    {
+        return ['x-signature'];
     }
 
     /** @param  array<string, mixed>  $payload */

@@ -12,10 +12,9 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 |
 | These routes handle payment callbacks and webhooks for the checkout flow.
-| Callback routes are gateway-specific so the URL selects the gateway contract.
-| Webhook routes are also gateway-specific for signature verification.
-|
-| All route paths are configurable via checkout.routes config.
+| Explicit gateway paths from checkout.routes config are registered first,
+| followed by dynamic fallback routes so third-party gateways work natively
+| without editing config/checkout.php.
 |
 */
 
@@ -32,10 +31,23 @@ Route::prefix(config('checkout.routes.prefix', 'checkout'))
                     continue;
                 }
 
-                Route::get($path, [PaymentCallbackController::class, $type])
+                Route::match(['GET', 'POST'], $path, [PaymentCallbackController::class, $type])
                     ->name("checkout.payment.{$gateway}.{$type}");
             }
         }
+
+        // Dynamic callback routes for any registered third-party gateway.
+        Route::match(['GET', 'POST'], 'payment/{gateway}/success', [PaymentCallbackController::class, 'success'])
+            ->where('gateway', '[A-Za-z0-9_-]+')
+            ->name('checkout.payment.gateway.success');
+
+        Route::match(['GET', 'POST'], 'payment/{gateway}/failure', [PaymentCallbackController::class, 'failure'])
+            ->where('gateway', '[A-Za-z0-9_-]+')
+            ->name('checkout.payment.gateway.failure');
+
+        Route::match(['GET', 'POST'], 'payment/{gateway}/cancel', [PaymentCallbackController::class, 'cancel'])
+            ->where('gateway', '[A-Za-z0-9_-]+')
+            ->name('checkout.payment.gateway.cancel');
     });
 
 Route::prefix(config('checkout.routes.webhook_prefix', 'webhooks'))

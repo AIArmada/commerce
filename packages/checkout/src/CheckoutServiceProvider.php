@@ -51,6 +51,8 @@ use AIArmada\Checkout\Steps\ValidateCartStep;
 use AIArmada\Checkout\Support\CheckoutDiscountCommitmentBuffer;
 use AIArmada\Checkout\Support\CheckoutProcessGuard;
 use AIArmada\Checkout\Support\CheckoutStepOrderPolicy;
+use AIArmada\Checkout\EntryPoints\Http\Controllers\CheckoutWebhookController;
+use AIArmada\Checkout\Support\CheckoutWebhookRegistry;
 use AIArmada\Checkout\Support\ChipIntegrationRegistrar;
 use AIArmada\Checkout\Support\RegisterTaggedPaymentProcessors;
 use AIArmada\Chip\Facades\Chip;
@@ -61,6 +63,7 @@ use AIArmada\Promotions\PromotionsServiceProvider;
 use AIArmada\Tax\TaxServiceProvider;
 use AIArmada\Vouchers\VoucherServiceProvider;
 use Illuminate\Contracts\Events\Dispatcher;
+use Illuminate\Support\Facades\Route;
 use Laravel\Octane\Events\RequestReceived;
 use Laravel\Octane\Events\RequestTerminated;
 use RuntimeException;
@@ -99,6 +102,7 @@ final class CheckoutServiceProvider extends PackageServiceProvider
         $this->app->bind(CheckoutTaxProvider::class, TaxAdapter::class);
         $this->registerStepRegistry();
         $this->registerPaymentGatewayResolver();
+        $this->app->singleton(CheckoutWebhookRegistry::class);
         $this->registerCheckoutService();
     }
 
@@ -115,16 +119,19 @@ final class CheckoutServiceProvider extends PackageServiceProvider
 
         $this->registerOctaneListeners();
         $this->validateCallbackTokenConfiguration();
-        $this->validatePaymentGatewayConfiguration();
         $this->registerDefaultSteps();
         $this->registerOptionalIntegrations();
 
-        // Defer optional payment discovery and the step freeze until after all
-        // providers have booted. This lets provider packages register tagged
-        // processors regardless of service-provider load order.
+        // Defer optional payment discovery, webhook wiring, gateway validation,
+        // and the step freeze until after all providers have booted. This lets
+        // third-party packages register tagged processors/gateways regardless of
+        // service-provider load order and without requiring first-party gateways.
         $this->app->booted(function (): void {
             $resolver = $this->app->make(PaymentGatewayResolver::class);
             app(RegisterTaggedPaymentProcessors::class)->register($resolver);
+            $this->configureSpatieWebhookClient();
+            $this->registerDynamicWebhookRoutes();
+            $this->validatePaymentGatewayConfiguration($resolver);
             $this->freezeStepRegistry();
         });
     }
@@ -286,28 +293,14 @@ final class CheckoutServiceProvider extends PackageServiceProvider
             $configs = [];
         }
 
-        $webhookRoutes = config('checkout.routes.webhooks', []);
+        $webhookDefinitions = $this->app->bound(CheckoutWebhookRegistry::class)
+            ? $this->app->make(CheckoutWebhookRegistry::class)->definitions()
+            : $this->configuredWebhookDefinitions();
 
-        if (! is_array($webhookRoutes) || $webhookRoutes === []) {
-            $webhookRoutes = [
-                'chip' => [
-                    'path' => 'chip',
-                    'config' => 'checkout.webhook.chip',
-                    'gateways' => ['chip', 'cashier-chip'],
-                ],
-                'stripe' => [
-                    'path' => 'stripe',
-                    'config' => 'checkout.webhook.stripe',
-                    'gateways' => ['cashier'],
-                ],
-            ];
-        }
         $checkoutConfigNames = ['checkout.webhook'];
 
-        foreach ($webhookRoutes as $webhookRoute) {
-            if (is_array($webhookRoute) && is_string($webhookRoute['config'] ?? null)) {
-                $checkoutConfigNames[] = $webhookRoute['config'];
-            }
+        foreach ($webhookDefinitions as $definition) {
+            $checkoutConfigNames[] = $definition['config'];
         }
 
         $configs = array_values(array_filter($configs, static function (mixed $existingConfig) use ($checkoutConfigNames): bool {
@@ -324,29 +317,20 @@ final class CheckoutServiceProvider extends PackageServiceProvider
             return is_string($processWebhookJob) && $processWebhookJob !== '';
         }));
 
-        foreach ($webhookRoutes as $gateway => $webhookRoute) {
-            if (! is_array($webhookRoute)) {
-                continue;
-            }
-
-            $configName = $webhookRoute['config'] ?? null;
-
-            if (! is_string($configName) || $configName === '') {
-                continue;
-            }
+        foreach ($webhookDefinitions as $definition) {
+            $headers = $definition['headers'] !== []
+                ? $definition['headers']
+                : ['x-signature', 'stripe-signature'];
 
             $configs[] = [
-                'name' => $configName,
+                'name' => $definition['config'],
                 'signing_secret' => '',
-                'signature_header_name' => $gateway === 'stripe' ? 'stripe-signature' : 'x-signature',
+                'signature_header_name' => $headers[0],
                 'signature_validator' => EntryPoints\Webhooks\CheckoutSpatieSignatureValidator::class,
                 'webhook_profile' => EntryPoints\Webhooks\CheckoutWebhookProfile::class,
                 'webhook_response' => EntryPoints\Webhooks\CheckoutWebhookResponse::class,
                 'webhook_model' => WebhookCall::class,
-                'store_headers' => [
-                    'x-signature',
-                    'stripe-signature',
-                ],
+                'store_headers' => $headers,
                 'process_webhook_job' => EntryPoints\Webhooks\ProcessCheckoutWebhook::class,
             ];
         }
@@ -354,6 +338,71 @@ final class CheckoutServiceProvider extends PackageServiceProvider
         config([
             'webhook-client.configs' => $configs,
         ]);
+    }
+
+    /**
+     * @return array<string, array{path: string, config: string, gateways: array<int, string>, headers: array<int, string>}>
+     */
+    private function configuredWebhookDefinitions(): array
+    {
+        $configured = config('checkout.routes.webhooks', []);
+
+        if (! is_array($configured)) {
+            return [];
+        }
+
+        $definitions = [];
+
+        foreach ($configured as $key => $webhook) {
+            if (! is_string($key) || $key === '' || ! is_array($webhook)) {
+                continue;
+            }
+
+            $path = $webhook['path'] ?? null;
+            $configName = $webhook['config'] ?? null;
+
+            if (! is_string($path) || $path === '' || ! is_string($configName) || $configName === '') {
+                continue;
+            }
+
+            $gateways = is_array($webhook['gateways'] ?? null)
+                ? array_values(array_filter($webhook['gateways'], static fn (mixed $v): bool => is_string($v) && $v !== ''))
+                : [$key];
+            $headers = is_array($webhook['headers'] ?? null)
+                ? array_values(array_filter($webhook['headers'], static fn (mixed $v): bool => is_string($v) && $v !== ''))
+                : ($key === 'stripe' ? ['stripe-signature'] : ['x-signature']);
+
+            $definitions[$key] = [
+                'path' => $path,
+                'config' => $configName,
+                'gateways' => $gateways,
+                'headers' => $headers,
+            ];
+        }
+
+        return $definitions;
+    }
+
+    protected function registerDynamicWebhookRoutes(): void
+    {
+        if (! config('checkout.routes.enabled', true)) {
+            return;
+        }
+
+        $definitions = $this->app->make(CheckoutWebhookRegistry::class)->definitions();
+
+        Route::prefix(config('checkout.routes.webhook_prefix', 'webhooks'))
+            ->middleware(config('checkout.routes.webhook_middleware', ['api']))
+            ->group(static function () use ($definitions): void {
+                foreach ($definitions as $definition) {
+                    if (Route::has($definition['config'])) {
+                        continue;
+                    }
+
+                    Route::post($definition['path'], CheckoutWebhookController::class)
+                        ->name($definition['config']);
+                }
+            });
     }
 
     protected function registerSpatieWebhookClient(): void
@@ -369,7 +418,7 @@ final class CheckoutServiceProvider extends PackageServiceProvider
         $this->app->register(WebhookClientServiceProvider::class);
     }
 
-    protected function validatePaymentGatewayConfiguration(): void
+    protected function validatePaymentGatewayConfiguration(?PaymentGatewayResolver $resolver = null): void
     {
         $stepEnabled = config('checkout.steps.enabled.process_payment', true);
 
@@ -377,15 +426,13 @@ final class CheckoutServiceProvider extends PackageServiceProvider
             return;
         }
 
-        $hasCashier = class_exists(GatewayManager::class);
-        $hasCashierChip = class_exists(Cashier::class);
-        $hasChip = class_exists(Chip::class);
+        $resolver ??= $this->app->make(PaymentGatewayResolver::class);
 
-        if (! $hasCashier && ! $hasCashierChip && ! $hasChip) {
+        if ($resolver->getAvailable() === []) {
             throw MissingPaymentGatewayException::noGatewayInstalled();
         }
 
-        if ($hasCashier && app()->environment('production') && ! filled(config('checkout.webhooks.stripe.secret'))) {
+        if ($resolver->hasGateway('cashier') && app()->environment('production') && ! filled(config('checkout.webhooks.stripe.secret'))) {
             throw new RuntimeException(
                 'Checkout Stripe webhook verification requires CHECKOUT_STRIPE_WEBHOOK_SECRET in production.',
             );

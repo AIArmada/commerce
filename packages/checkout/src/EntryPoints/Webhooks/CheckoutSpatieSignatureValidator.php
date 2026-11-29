@@ -5,27 +5,45 @@ declare(strict_types=1);
 namespace AIArmada\Checkout\EntryPoints\Webhooks;
 
 use AIArmada\Checkout\Support\CheckoutPaymentReference;
-use AIArmada\Chip\Services\WebhookService;
+use AIArmada\Checkout\Support\CheckoutWebhookRegistry;
+use AIArmada\CommerceSupport\Contracts\Payment\WebhookHandlerInterface;
+use AIArmada\CommerceSupport\Data\WebhookRequestData;
+use AIArmada\CommerceSupport\EntryPoints\Http\WebhookRequestMapper;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Log;
 use Spatie\WebhookClient\SignatureValidator\SignatureValidator;
 use Spatie\WebhookClient\WebhookConfig;
-use Stripe\Webhook;
 use Throwable;
 
 final class CheckoutSpatieSignatureValidator implements SignatureValidator
 {
+    public function __construct(
+        private readonly ?CheckoutWebhookRegistry $webhookRegistry = null,
+    ) {}
+
     public function isValid(Request $request, WebhookConfig $config): bool
     {
-        // The gateway signs the body, not URL query parameters. Spatie stores request input.
+        // Gateways sign the body, not URL query parameters. Spatie stores request input.
         if ($request->query->count() !== 0) {
             return false;
         }
 
-        $gateway = $this->resolveGateway($request, $config);
+        $webhookKey = $this->resolveWebhookKey($request, $config);
 
-        if ($gateway === null || ! $this->hasKnownPayloadShape($request, $gateway)) {
+        if ($webhookKey === null) {
+            return false;
+        }
+
+        $handler = $this->registry()->handlerForKey($webhookKey);
+
+        if (! $handler instanceof WebhookHandlerInterface) {
+            return false;
+        }
+
+        $payloadRequest = $this->toPayloadWebhookRequest($request);
+
+        if (! $this->hasKnownPayloadShape($handler, $payloadRequest)) {
             return false;
         }
 
@@ -40,103 +58,78 @@ final class CheckoutSpatieSignatureValidator implements SignatureValidator
             return true;
         }
 
-        return match ($gateway) {
-            'chip' => $this->verifyChipSignature($request),
-            'stripe' => $this->verifyStripeSignature($request),
-            default => false,
-        };
-    }
-
-    private function resolveGateway(Request $request, WebhookConfig $config): ?string
-    {
-        $route = $request->route();
-
-        if ($route instanceof Route) {
-            $routeName = $route->getName();
-
-            if (! is_string($routeName)) {
-                return null;
-            }
-
-            foreach (config('checkout.routes.webhooks', []) as $gateway => $webhook) {
-                if (is_array($webhook) && ($webhook['config'] ?? null) === $config->name && $routeName === $config->name) {
-                    return is_string($gateway) ? $gateway : null;
-                }
-            }
-
-            return null;
-        }
-
-        foreach (config('checkout.routes.webhooks', []) as $gateway => $webhook) {
-            if (is_array($webhook) && ($webhook['config'] ?? null) === $config->name) {
-                return is_string($gateway) ? $gateway : null;
-            }
-        }
-
-        return null;
-    }
-
-    private function hasKnownPayloadShape(Request $request, string $gateway): bool
-    {
-        $payload = $request->json()->all();
-
-        if (! is_array($payload) || $payload === []) {
-            $payload = $request->request->all();
-        }
-
-        if ($gateway === 'chip') {
-            $reference = $payload['reference'] ?? null;
-            $eventType = $payload['event_type'] ?? null;
-            $status = $payload['status'] ?? null;
-
-            return is_string($reference)
-                && CheckoutPaymentReference::sessionId($reference) !== null
-                && ((is_string($eventType) && $eventType !== '') || (is_string($status) && $status !== ''));
-        }
-
-        if ($gateway === 'stripe') {
-            return is_string($payload['type'] ?? null)
-                && is_array(data_get($payload, 'data.object'));
-        }
-
-        return false;
-    }
-
-    private function verifyChipSignature(Request $request): bool
-    {
-        if (! class_exists(WebhookService::class)) {
-            return false;
-        }
-
-        /** @var WebhookService $webhookService */
-        $webhookService = app(WebhookService::class);
-
         try {
-            return $webhookService->verifySignature($request);
+            return $handler->verifyWebhook(WebhookRequestMapper::fromRequest($request));
         } catch (Throwable) {
             return false;
         }
     }
 
-    private function verifyStripeSignature(Request $request): bool
+    private function resolveWebhookKey(Request $request, WebhookConfig $config): ?string
     {
-        if (! class_exists(Webhook::class)) {
-            return false;
+        $route = $request->route();
+        $key = $this->registry()->keyForConfigName($config->name);
+
+        if ($key === null) {
+            return null;
         }
 
-        $signature = $request->header('Stripe-Signature');
-        $secret = config('checkout.webhooks.stripe.secret');
+        if ($route instanceof Route) {
+            $routeName = $route->getName();
 
-        if (! is_string($signature) || $signature === '' || ! is_string($secret) || $secret === '') {
-            return false;
+            if (! is_string($routeName) || $routeName !== $config->name) {
+                return null;
+            }
         }
 
+        return $key;
+    }
+
+    private function hasKnownPayloadShape(WebhookHandlerInterface $handler, WebhookRequestData $request): bool
+    {
         try {
-            Webhook::constructEvent($request->getContent(), $signature, $secret);
+            if (! $handler->isPaymentEvent($request)) {
+                return false;
+            }
+
+            $parsed = $handler->parseWebhook($request);
+
+            // If a reference is present on a checkout webhook, verify it is either
+            // absent (e.g. generic Stripe event) or a valid checkout session reference.
+            if ($parsed->reference !== null && $parsed->reference !== '' && str_starts_with($parsed->reference, CheckoutPaymentReference::PREFIX)) {
+                return CheckoutPaymentReference::sessionId($parsed->reference) !== null;
+            }
 
             return true;
         } catch (Throwable) {
             return false;
         }
+    }
+
+    private function toPayloadWebhookRequest(Request $request): WebhookRequestData
+    {
+        $mapped = WebhookRequestMapper::fromRequest($request);
+
+        if ($mapped->body !== '') {
+            return $mapped;
+        }
+
+        $formPayload = $request->request->all();
+
+        if ($formPayload === []) {
+            return $mapped;
+        }
+
+        $encoded = json_encode($formPayload);
+
+        return new WebhookRequestData(
+            body: is_string($encoded) ? $encoded : '',
+            headers: $mapped->headers,
+        );
+    }
+
+    private function registry(): CheckoutWebhookRegistry
+    {
+        return $this->webhookRegistry ?? app(CheckoutWebhookRegistry::class);
     }
 }

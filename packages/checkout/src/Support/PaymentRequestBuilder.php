@@ -7,6 +7,8 @@ namespace AIArmada\Checkout\Support;
 use AIArmada\Checkout\Data\PaymentAttemptClaim;
 use AIArmada\Checkout\Data\PaymentRequest;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
+use AIArmada\Checkout\Runtime\ResolvesProviderCustomerInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Route;
@@ -114,7 +116,7 @@ final class PaymentRequestBuilder
             billableId: $billableId,
             client: $client,
             clientFrozen: true,
-            providerCustomerId: $billableFrozen ? $this->providerCustomerId($billable, $claim) : null,
+            providerCustomerId: $billableFrozen ? $this->providerCustomerId($billable, $session, $claim) : null,
             providerCustomerFrozen: $billableFrozen,
             billableFrozen: $billableFrozen,
         );
@@ -135,47 +137,29 @@ final class PaymentRequestBuilder
         return Relation::getMorphedModel($type) ?? $type;
     }
 
-    private function providerCustomerId(?object $billable, PaymentAttemptClaim $claim): ?string
+    private function providerCustomerId(?object $billable, CheckoutSession $session, PaymentAttemptClaim $claim): ?string
     {
         if ($billable === null) {
             return null;
         }
 
-        $provider = is_string($claim->provider) ? mb_strtolower(mb_trim($claim->provider)) : '';
+        if (is_string($claim->gateway) && $claim->gateway !== '' && app()->bound(PaymentGatewayResolverInterface::class)) {
+            $resolver = app(PaymentGatewayResolverInterface::class);
 
-        if ($provider === '') {
-            $provider = match ($claim->gateway) {
-                'cashier-chip', 'chip' => 'chip',
-                'cashier' => 'stripe',
-                default => '',
-            };
+            if ($resolver->hasGateway($claim->gateway)) {
+                $processor = $resolver->resolve($claim->gateway);
+
+                if ($processor instanceof ResolvesProviderCustomerInterface) {
+                    return $this->cleanString(
+                        $processor->resolveProviderCustomerId($billable, $session, $claim->provider),
+                    );
+                }
+            }
         }
 
-        $providerId = match ($provider) {
-            'stripe' => $this->callModelStringMethod($billable, 'stripeId'),
-            'chip' => $this->callModelStringMethod($billable, 'chipId'),
-            default => null,
-        };
-
-        if ($providerId !== null || $provider !== '') {
-            return $providerId;
-        }
-
-        return $this->callModelStringMethod($billable, 'stripeId')
-            ?? $this->callModelStringMethod($billable, 'chipId');
+        return null;
     }
 
-    private function callModelStringMethod(object $model, string $method): ?string
-    {
-        if (! method_exists($model, $method)) {
-            return null;
-        }
-
-        /** @var mixed $value */
-        $value = $model->{$method}();
-
-        return $this->cleanString($value);
-    }
 
     /**
      * @param  array<string, mixed>  $billingData
@@ -214,6 +198,21 @@ final class PaymentRequestBuilder
 
         if (Route::has($routeName)) {
             return route($routeName, [
+                $queryParam => $session->id,
+                'checkout_callback_token' => $callbackToken,
+            ]);
+        }
+
+        $dynamicRouteName = match ($type) {
+            'success' => 'checkout.payment.gateway.success',
+            'failure' => 'checkout.payment.gateway.failure',
+            'cancel' => 'checkout.payment.gateway.cancel',
+            default => 'checkout.payment.gateway.success',
+        };
+
+        if (Route::has($dynamicRouteName)) {
+            return route($dynamicRouteName, [
+                'gateway' => $gateway,
                 $queryParam => $session->id,
                 'checkout_callback_token' => $callbackToken,
             ]);

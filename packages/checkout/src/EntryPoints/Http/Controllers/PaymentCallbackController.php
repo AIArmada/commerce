@@ -7,6 +7,7 @@ namespace AIArmada\Checkout\EntryPoints\Http\Controllers;
 use AIArmada\Checkout\Actions\BuildCheckoutSessionViewData;
 use AIArmada\Checkout\Actions\HandleCheckoutPaymentCallback;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
 use AIArmada\Checkout\Services\PaymentAttemptManager;
 use AIArmada\Checkout\Support\CheckoutCallbackTokenPolicy;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -180,6 +181,17 @@ final class PaymentCallbackController extends Controller
             return ['matched' => false, 'gateway' => null];
         }
 
+        $routeGateway = $route->parameter('gateway');
+
+        if (is_string($routeGateway) && $routeGateway !== '') {
+            $resolver = app(PaymentGatewayResolverInterface::class);
+
+            return [
+                'matched' => true,
+                'gateway' => $resolver->hasGateway($routeGateway) ? $routeGateway : null,
+            ];
+        }
+
         $routeName = $route->getName();
 
         if (! is_string($routeName)) {
@@ -194,12 +206,15 @@ final class PaymentCallbackController extends Controller
             return ['matched' => true, 'gateway' => null];
         }
 
-        $configuredGateways = config("checkout.routes.callbacks.{$callbackType}", []);
+        if (! is_string($gateway) || $gateway === '') {
+            return ['matched' => true, 'gateway' => null];
+        }
 
-        if (! is_array($configuredGateways)
-            || ! is_string($gateway)
-            || ! array_key_exists($gateway, $configuredGateways)
-        ) {
+        $configuredGateways = config("checkout.routes.callbacks.{$callbackType}", []);
+        $isConfigured = is_array($configuredGateways) && array_key_exists($gateway, $configuredGateways);
+        $isRegistered = app(PaymentGatewayResolverInterface::class)->hasGateway($gateway);
+
+        if (! $isConfigured && ! $isRegistered) {
             return ['matched' => true, 'gateway' => null];
         }
 

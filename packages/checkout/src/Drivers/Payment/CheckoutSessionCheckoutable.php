@@ -1,0 +1,81 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AIArmada\Checkout\Drivers\Payment;
+
+use AIArmada\Checkout\Data\PaymentRequest;
+use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Support\CheckoutPaymentReference;
+use AIArmada\CommerceSupport\Contracts\Payment\CheckoutableInterface;
+use AIArmada\CommerceSupport\Contracts\Payment\LineItemInterface;
+use Akaunting\Money\Currency;
+use Akaunting\Money\Money;
+
+/**
+ * Adapts a CheckoutSession + frozen PaymentRequest into commerce-support's
+ * universal CheckoutableInterface so any PaymentGatewayInterface can charge it.
+ */
+final readonly class CheckoutSessionCheckoutable implements CheckoutableInterface
+{
+    public function __construct(
+        private CheckoutSession $session,
+        private PaymentRequest $request,
+    ) {}
+
+    /**
+     * @return iterable<LineItemInterface>
+     */
+    public function getCheckoutLineItems(): iterable
+    {
+        return [];
+    }
+
+    public function getCheckoutSubtotal(): Money
+    {
+        return $this->money((int) $this->session->subtotal);
+    }
+
+    public function getCheckoutDiscount(): Money
+    {
+        return $this->money((int) $this->session->discount_total);
+    }
+
+    public function getCheckoutTax(): Money
+    {
+        return $this->money((int) $this->session->tax_total);
+    }
+
+    public function getCheckoutTotal(): Money
+    {
+        return $this->money($this->request->amount);
+    }
+
+    public function getCheckoutCurrency(): string
+    {
+        return mb_strtoupper(mb_trim($this->request->currency));
+    }
+
+    public function getCheckoutReference(): string
+    {
+        return CheckoutPaymentReference::forSession($this->session);
+    }
+
+    public function getCheckoutNotes(): ?string
+    {
+        return $this->request->description;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function getCheckoutMetadata(): array
+    {
+        return $this->request->metadata;
+    }
+
+    private function money(int $minorAmount): Money
+    {
+        return new Money($minorAmount, new Currency($this->getCheckoutCurrency()));
+    }
+}
