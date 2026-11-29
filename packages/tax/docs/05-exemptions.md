@@ -488,3 +488,5 @@ $result->exemptionReason;  // 'Registered charity - Tax ID: 12345'
 app(\AIArmada\Tax\Actions\Exemption\RenewTaxExemptionAction::class)
     ->execute($exemption->id, now()->addYear()->toDateString());
 ```
+
+Exemptable IDs are stored as strings independently of the application's default morph-key strategy. This allows both numeric IDs and UUIDs in the same exemption table. Persist the canonical morph alias configured for the entity. On an existing deployment, plan an explicit schema and morph-map cutover before deploying; this package does not perform a compatibility read or automatic backfill.

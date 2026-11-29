@@ -42,3 +42,19 @@ it('locks a bulk rejection set once without per-record relocking', function (): 
     expect($selects)->toHaveCount(1)
         ->and(TaxExemption::query()->whereKey($exemptions->modelKeys())->where('status', 'rejected')->count())->toBe(3);
 });
+
+it('rolls back bulk approval when any requested exemption is not pending or under review', function (): void {
+    $pending = TaxExemption::factory()->pending()->create();
+    $rejected = TaxExemption::factory()->rejected()->create();
+
+    expect(fn () => app(ApproveExemptionsAction::class)->execute([$pending->getKey(), $rejected->getKey()]))
+        ->toThrow(\Illuminate\Auth\Access\AuthorizationException::class);
+
+    expect($pending->fresh()->isPending())->toBeTrue()
+        ->and($rejected->fresh()->isRejected())->toBeTrue();
+});
+
+it('does not expose an unlocked tax exemption state transition', function (): void {
+    expect((new ReflectionMethod(\AIArmada\Tax\Actions\Exemption\ApproveExemptionAction::class, 'executeLocked'))->isPrivate())->toBeTrue()
+        ->and((new ReflectionMethod(\AIArmada\Tax\Actions\Exemption\RejectExemptionAction::class, 'executeLocked'))->isPrivate())->toBeTrue();
+});

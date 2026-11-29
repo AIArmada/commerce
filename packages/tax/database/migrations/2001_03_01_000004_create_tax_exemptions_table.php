@@ -16,7 +16,7 @@ return new class extends Migration
 
             // Polymorphic: Customer, User, etc.
             $table->string('exemptable_type');
-            commerce_morph_key($table, 'exemptable');
+            $table->string('exemptable_id');
 
             // Optional: specific zone or null for all zones
             $table->foreignUuid('tax_zone_id')->nullable();

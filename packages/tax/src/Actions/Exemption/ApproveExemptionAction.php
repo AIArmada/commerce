@@ -23,7 +23,23 @@ final readonly class ApproveExemptionAction
         });
     }
 
-    public function executeLocked(TaxExemption $exemption): TaxExemption
+    /**
+     * @param list<int|string> $ids
+     */
+    public function executeMany(array $ids): void
+    {
+        if ($ids === []) {
+            return;
+        }
+
+        TaxExemption::query()->getConnection()->transaction(function () use ($ids): void {
+            foreach (TaxOwnerScope::lockWritable(TaxExemption::query(), $ids) as $exemption) {
+                $this->executeLocked($exemption);
+            }
+        });
+    }
+
+    private function executeLocked(TaxExemption $exemption): TaxExemption
     {
         if (! $exemption->status->canTransitionTo(ApprovedState::class)) {
             throw new AuthorizationException('Only pending or under-review exemptions can be approved.');
