@@ -126,7 +126,7 @@ abstract class MembershipRelationManager extends RelationManager
     {
         try {
             $mutation();
-        } catch (InvalidArgumentException | LogicException | RuntimeException $exception) {
+        } catch (LogicException | RuntimeException $exception) {
             if (! in_array($exception::class, [InvalidArgumentException::class, LogicException::class, RuntimeException::class], true)) {
                 throw $exception;
             }
