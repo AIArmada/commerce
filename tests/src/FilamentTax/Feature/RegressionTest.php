@@ -24,6 +24,7 @@ use AIArmada\FilamentTax\Resources\TaxRateResource;
 use AIArmada\FilamentTax\Resources\TaxRateResource\Tables\TaxRatesTable;
 use AIArmada\FilamentTax\Resources\TaxZoneResource;
 use AIArmada\FilamentTax\Resources\TaxZoneResource\Pages\ListTaxZones;
+use AIArmada\FilamentTax\Resources\TaxZoneResource\Pages\ViewTaxZone;
 use AIArmada\FilamentTax\Resources\TaxZoneResource\RelationManagers\RatesRelationManager\Tables\RatesTable;
 use AIArmada\FilamentTax\Resources\TaxZoneResource\Tables\TaxZonesTable;
 use AIArmada\FilamentTax\Widgets\ExpiringExemptionsWidget;
@@ -713,4 +714,32 @@ it('requires all three creation permissions before installing a country preset',
 
     expect($zone->is_default)->toBeTrue()
         ->and(TaxRate::query()->where('zone_id', $zone->id)->where('rate', 900)->exists())->toBeTrue();
+});
+
+it('requires both zone and rate view permissions for the country rate review', function (): void {
+    config()->set('tax.features.owner.enabled', false);
+    test()->actingAs(roundTwoUser('country-review-action@example.com'));
+
+    $zone = TaxZone::query()->create(['name' => 'Singapore', 'code' => 'SG', 'countries' => ['SG']]);
+
+    $action = function () use ($zone): Action {
+        $page = new class extends ViewTaxZone
+        {
+            public function getHeaderActions(): array
+            {
+                return parent::getHeaderActions();
+            }
+        };
+        $page->record = $zone;
+
+        return collect($page->getHeaderActions())->first(fn (Action $candidate): bool => $candidate->getName() === 'reviewCountryRates');
+    };
+
+    expect($action()->isAuthorized())->toBeFalse();
+
+    roundTwoGrant('tax.zones.view');
+    expect($action()->isAuthorized())->toBeFalse();
+
+    roundTwoGrant('tax.rates.view');
+    expect($action()->isAuthorized())->toBeTrue();
 });
