@@ -24,11 +24,12 @@ final class InstallCountryTaxCommand extends Command
 
             foreach ($registry->all() as $code => $system) {
                 if ($system->hasPreset()) {
-                    $rows[] = [$code, $system->name(), $system->type()->label(), $system->currency()];
+                    $review = $registry->bundledReview($code);
+                    $rows[] = [$code, $system->name(), $system->type()->label(), $system->currency(), $review['coverage'] ?? 'Unlisted', $review['reviewed_on'] ?? 'Unlisted'];
                 }
             }
 
-            $this->table(['Code', 'System', 'Type', 'Currency'], $rows);
+            $this->table(['Code', 'System', 'Type', 'Currency', 'Bundled coverage', 'Bundled review'], $rows);
 
             return self::SUCCESS;
         }

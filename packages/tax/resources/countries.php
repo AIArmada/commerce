@@ -218,7 +218,13 @@ return [
         'shipping_taxable' => true,
         'tax_id_pattern' => '/^ATU[0-9]{8}$/D',
         'eu' => true,
-        'rates' => ['standard' => 2000, 'reduced' => 1000, 'reduced-13' => 1300, 'zero' => 0, 'exempt' => 0],
+        'rates' => ['standard' => 2000, 'reduced' => 1000, 'reduced-13' => 1300, 'basic-food' => 490, 'zero' => 0, 'exempt' => 0],
+        'rate_changes' => [
+            'basic-food' => [
+                'previous_rate' => 1000,
+                'effective_from' => '2026-06-30T22:00:00Z',
+            ],
+        ],
     ],
     'DK' => [
         'name' => 'Denmark VAT',
@@ -317,7 +323,7 @@ return [
         'shipping_taxable' => true,
         'tax_id_pattern' => '/^EL[0-9]{9}$/D',
         'eu' => true,
-        'rates' => ['standard' => 2400, 'reduced' => 1300, 'reduced-6' => 600, 'zero' => 0, 'exempt' => 0],
+        'rates' => ['standard' => 2400, 'reduced' => 1300, 'reduced-6' => 600, 'super-reduced-4' => 400, 'zero' => 0, 'exempt' => 0],
     ],
     'HU' => [
         'name' => 'Hungary VAT',

@@ -172,3 +172,31 @@ it('checks documented international tax registration formats', function (string 
     ['NO', 'NO123456789MVA', '123456789'],
     ['ZA', '4123456789', '123456789'],
 ]);
+
+it('publishes a source and coverage review for each bundled country', function (): void {
+    $registry = app(TaxCountryRegistry::class);
+
+    foreach ($registry->availableCodes() as $code) {
+        $review = $registry->bundledReview($code);
+        expect($review)->not->toBeNull()
+            ->and($review['reviewed_on'] ?? null)->toMatch('/^\d{4}-\d{2}-\d{2}$/D')
+            ->and($review['sources'] ?? [])->not->toBeEmpty();
+
+        foreach ($review['sources'] ?? [] as $source) {
+            expect($source)->toStartWith('https://');
+        }
+    }
+
+    expect($registry->bundledReview(' us ')['coverage'] ?? null)->toBe('zones-only')
+        ->and($registry->bundledReview('ZZ'))->toBeNull();
+});
+
+it('models Austria permanent basic food rate change without overlapping rates', function (): void {
+    $preset = app(TaxCountryRegistry::class)->forCountry('AT')->preset();
+    $food = collect($preset?->rates)->where('tax_class', 'basic-food')->values();
+
+    expect($food->pluck('rate')->all())->toBe([1000, 490])
+        ->and($food[0]['effective_until'])->toBe('2026-06-30T22:00:00Z')
+        ->and($food[1]['effective_from'])->toBe($food[0]['effective_until'])
+        ->and($food[1])->not->toHaveKey('effective_until');
+});

@@ -17,7 +17,7 @@ final class TaxCountryRegistry
 
     public function __construct(private readonly GenericCountryTaxSystem $fallback)
     {
-        /** @var array<string, array{name: string, type: string, currency: string, tax_id_label: string, prices_include_tax: bool, shipping_taxable: bool, tax_id_pattern?: string, rates: array<string, int>, temporary_rates?: array<string, array{rate: int, effective_from: ?string, effective_until: string}>, eu?: bool}> $definitions */
+        /** @var array<string, array{name: string, type: string, currency: string, tax_id_label: string, prices_include_tax: bool, shipping_taxable: bool, tax_id_pattern?: string, rates: array<string, int>, rate_changes?: array<string, array{previous_rate: int, effective_from: string}>, temporary_rates?: array<string, array{rate: int, effective_from: ?string, effective_until: string}>, eu?: bool}> $definitions */
         $definitions = require __DIR__ . '/../../resources/countries.php';
 
         foreach ($definitions as $code => $definition) {
@@ -76,6 +76,19 @@ final class TaxCountryRegistry
     public function all(): array
     {
         return $this->systems;
+    }
+
+    /**
+     * Describes the shipped baseline, not an application's configured override.
+     *
+     * @return array{coverage: string, reviewed_on: string, sources: list<string>}|null
+     */
+    public function bundledReview(string $countryCode): ?array
+    {
+        /** @var array<string, array{coverage: string, reviewed_on: string, sources: list<string>}> $reviews */
+        $reviews = require __DIR__ . '/../../resources/country-reviews.php';
+
+        return $reviews[mb_strtoupper(mb_trim($countryCode))] ?? null;
     }
 
     /** @return list<string> */

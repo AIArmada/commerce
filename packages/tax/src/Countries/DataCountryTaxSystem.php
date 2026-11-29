@@ -10,7 +10,7 @@ use AIArmada\Tax\Data\TaxSystemType;
 class DataCountryTaxSystem extends BaseCountryTaxSystem
 {
     /**
-     * @param  array{name: string, type: string, currency: string, tax_id_label: string, prices_include_tax: bool, shipping_taxable: bool, tax_id_pattern?: string, rates: array<string, int>, temporary_rates?: array<string, array{rate: int, effective_from: ?string, effective_until: string}>, eu?: bool}  $definition
+     * @param  array{name: string, type: string, currency: string, tax_id_label: string, prices_include_tax: bool, shipping_taxable: bool, tax_id_pattern?: string, rates: array<string, int>, rate_changes?: array<string, array{previous_rate: int, effective_from: string}>, temporary_rates?: array<string, array{rate: int, effective_from: ?string, effective_until: string}>, eu?: bool}  $definition
      */
     public function __construct(
         private readonly string $code,
@@ -79,6 +79,18 @@ class DataCountryTaxSystem extends BaseCountryTaxSystem
                 'rate' => $rate,
                 'is_shipping' => $this->shippingTaxable() && $slug === 'standard',
             ];
+            $change = $this->definition['rate_changes'][$slug] ?? null;
+            if ($change !== null) {
+                $rates[] = array_replace($attributes, [
+                    'name' => $attributes['name'] . ' (previous)',
+                    'rate' => $change['previous_rate'],
+                    'effective_until' => $change['effective_from'],
+                ]);
+                $rates[] = $attributes + ['effective_from' => $change['effective_from']];
+
+                continue;
+            }
+
             $temporary = $this->definition['temporary_rates'][$slug] ?? null;
 
             if ($temporary === null) {
