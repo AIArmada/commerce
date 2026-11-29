@@ -4,7 +4,7 @@ set -euo pipefail
 # Discover package scripts and preserve their exact arguments.
 python3 - <<'PY' | xargs -0 -r -P "$(nproc)" -n 1 python3 .github/scripts/run-dune-package.py
 import glob, json, os, pathlib, sys
-changed = os.environ.get("CHANGED_PACKAGES", "all")
+changed = (os.environ.get("CHANGED_PACKAGES") or "all").strip() or "all"
 selected = None if changed == "all" else set(json.loads(changed))
 for path in sorted(glob.glob("packages/*/composer.json")):
     package = pathlib.Path(path).parent

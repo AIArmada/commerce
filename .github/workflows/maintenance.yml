@@ -106,9 +106,11 @@ jobs:
           key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon') }}-
       - name: Run phpstan
+        id: run-phpstan
         run: composer test:phpstan
       - name: Save phpstan cache
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.run-phpstan.outcome != 'skipped' }}
+        continue-on-error: true
         uses: actions/cache/save@v6
         with:
           path: var/cache/phpstan
@@ -138,9 +140,11 @@ jobs:
           key: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-
       - name: Run rector
+        id: run-rector
         run: vendor/bin/rector --dry-run --no-progress-bar
       - name: Save rector cache
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.run-rector.outcome != 'skipped' }}
+        continue-on-error: true
         uses: actions/cache/save@v6
         with:
           path: var/cache/rector

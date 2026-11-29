@@ -6,24 +6,38 @@ on:
     types: [labeled]
 permissions:
   contents: read
-concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
-  cancel-in-progress: true
 jobs:
   fix-code-style:
     if: github.event_name == 'workflow_dispatch' || (github.event.label.name == 'auto-fix' && github.event.pull_request.head.repo.full_name == github.repository)
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: write
+      pull-requests: write
     env:
       TARGET_REF: ${{ github.head_ref || github.ref_name }}
     steps:
+      - name: Validate target branch
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [[ "$TARGET_REF" == main || "$TARGET_REF" == develop ]]; then
+            echo "::error::Refusing to push directly to $TARGET_REF"
+            exit 1
+          fi
+          if [[ -z "$TARGET_REF" || ( "$EVENT_NAME" == workflow_dispatch && "$REF_TYPE" != branch ) ]]; then
+            echo "::error::Code style fixes require a branch"
+            exit 1
+          fi
       - uses: actions/checkout@v7
         with:
           fetch-depth: 1
           ref: ${{ env.TARGET_REF }}
-          token: ${{ github.token }}
+          token: ${{ secrets.GH_ACCESS_TOKEN }}
       - name: Setup PHP and Composer
         uses: ./.github/actions/setup-php-composer
         with:
@@ -36,9 +50,11 @@ jobs:
           key: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-
       - name: Run rector
+        id: run-rector
         run: vendor/bin/rector --no-progress-bar
       - name: Save rector cache
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.run-rector.outcome != 'skipped' }}
+        continue-on-error: true
         uses: actions/cache/save@v6
         with:
           path: var/cache/rector
@@ -46,16 +62,16 @@ jobs:
       - name: Run Pint
         run: vendor/bin/pint --parallel
       - name: Commit changes
-        env:
-          PUSH_TOKEN: ${{ secrets.GH_ACCESS_TOKEN }}
         run: |
           if git diff --quiet; then exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -u
           git commit -m "chore(style): apply Pint and Rector"
-          if [[ -z "$PUSH_TOKEN" ]]; then
-            echo "::error::GH_ACCESS_TOKEN is required so the bot push triggers CI"
-            exit 1
-          fi
-          git -c http.https://github.com/.extraheader= -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$PUSH_TOKEN" | base64 -w0)" push origin "HEAD:refs/heads/$TARGET_REF"
+          git push origin "HEAD:refs/heads/$TARGET_REF"
+      - name: Remove auto-fix label
+        if: ${{ always() && github.event_name == 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: gh pr edit "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --remove-label auto-fix

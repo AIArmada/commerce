@@ -14,7 +14,6 @@ concurrency:
   queue: max
 jobs:
   create-release:
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -22,13 +21,19 @@ jobs:
     env:
       VERSION: ${{ inputs.version }}
     steps:
+      - name: Validate version
+        run: |
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "::error::Releases must be dispatched from main"
+            exit 1
+          fi
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           token: ${{ secrets.GH_ACCESS_TOKEN }}
-      - name: Validate version
+      - name: Check release tag does not exist
         run: |
-          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           if git rev-parse --verify "refs/tags/v$VERSION" >/dev/null 2>&1; then
             echo "::error::Tag already exists"
             exit 1

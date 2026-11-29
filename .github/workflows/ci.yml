@@ -5,7 +5,7 @@ on:
     branches: [main, develop]
   pull_request:
     branches: [main, develop]
-    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 permissions:
@@ -24,20 +24,19 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      php: ${{ steps.scope.outputs.php }}
-      tests: ${{ steps.scope.outputs.tests }}
-      affiliates_pdf: ${{ steps.scope.outputs.affiliates_pdf }}
+      php: ${{ steps.filter.outputs.php }}
+      tests: ${{ steps.filter.outputs.tests }}
+      affiliates_pdf: ${{ steps.filter.outputs.affiliates_pdf }}
       changed_packages: ${{ steps.packages.outputs.changed_packages }}
       workflows: ${{ steps.filter.outputs.workflows }}
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
-          persist-credentials: false
+          persist-credentials: true
       - uses: dorny/paths-filter@v4
         id: filter
         with:
-          list-files: json
+          predicate-quantifier: some-with-excludes
           filters: |
             php:
               - '**/*.php'
@@ -54,6 +53,15 @@ jobs:
               - 'phpunit.xml*'
               - 'testbench.yaml'
               - 'stubs/**'
+              - '!**/*.md'
+              - '!docs/**'
+              - '!audits/**'
+              - '!.ai/**'
+              - '!.agents/**'
+              - '!.codex/**'
+              - '!.gemini/**'
+              - '!.opencode/**'
+              - '!.workbuddy-ai/**'
             tests:
               - '**/*.php'
               - 'composer.json'
@@ -66,6 +74,15 @@ jobs:
               - 'testbench.yaml'
               - 'tests/**'
               - 'stubs/**'
+              - '!**/*.md'
+              - '!docs/**'
+              - '!audits/**'
+              - '!.ai/**'
+              - '!.agents/**'
+              - '!.codex/**'
+              - '!.gemini/**'
+              - '!.opencode/**'
+              - '!.workbuddy-ai/**'
             affiliates_pdf:
               - 'packages/affiliates/**'
               - 'packages/filament-affiliates/**'
@@ -80,13 +97,19 @@ jobs:
               - 'tests/Pest.php'
               - '.github/workflows/ci.yml'
               - '.github/actions/**'
-              - '.github/affiliate-pdf/**'
+              - '!**/*.md'
+              - '!docs/**'
+              - '!audits/**'
+              - '!.ai/**'
+              - '!.agents/**'
+              - '!.codex/**'
+              - '!.gemini/**'
+              - '!.opencode/**'
+              - '!.workbuddy-ai/**'
             workflows:
               - '.github/workflows/**'
               - '.github/actions/**'
               - '.github/scripts/**'
-            packages:
-              - 'packages/**'
             core:
               - 'composer.json'
               - 'composer.lock'
@@ -95,25 +118,30 @@ jobs:
               - '.github/**'
               - 'phpstan.neon*'
               - 'rector.php'
-      - name: Exclude documentation-only changes
-        id: scope
-        env:
-          PHP_FILES: ${{ steps.filter.outputs.php_files }}
-          TEST_FILES: ${{ steps.filter.outputs.tests_files }}
-          PDF_FILES: ${{ steps.filter.outputs.affiliates_pdf_files }}
-        run: |
-          for entry in php:PHP_FILES tests:TEST_FILES affiliates_pdf:PDF_FILES; do
-            key="${entry%%:*}"
-            var="${entry#*:}"
-            value="${!var}"
-            active=$(jq -r 'any(.[]; (test("(^|/)[^/]+\\.md$|^(docs|audits|\\.ai|\\.agents|\\.codex|\\.gemini|\\.opencode|\\.workbuddy-ai)/") | not))' <<< "${value:-[]}")
-            echo "$key=$active" >> "$GITHUB_OUTPUT"
-          done
+      - name: List changed package files
+        if: github.event_name == 'pull_request' && steps.filter.outputs.core != 'true'
+        uses: dorny/paths-filter@v4
+        id: package-files
+        with:
+          list-files: json
+          predicate-quantifier: some-with-excludes
+          filters: |
+            packages:
+              - 'packages/**'
+              - '!**/*.md'
+              - '!docs/**'
+              - '!audits/**'
+              - '!.ai/**'
+              - '!.agents/**'
+              - '!.codex/**'
+              - '!.gemini/**'
+              - '!.opencode/**'
+              - '!.workbuddy-ai/**'
       - id: packages
         env:
           EVENT_NAME: ${{ github.event_name }}
           CORE: ${{ steps.filter.outputs.core }}
-          FILES: ${{ steps.filter.outputs.packages_files }}
+          FILES: ${{ steps.package-files.outputs.packages_files }}
         run: |
           if [[ "$EVENT_NAME" != pull_request || "$CORE" == true ]]; then
             echo 'changed_packages=all' >> "$GITHUB_OUTPUT"
@@ -185,9 +213,11 @@ jobs:
           key: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-
       - name: Run rector
+        id: run-rector
         run: vendor/bin/rector --dry-run --no-progress-bar
       - name: Save rector cache
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.run-rector.outcome != 'skipped' }}
+        continue-on-error: true
         uses: actions/cache/save@v6
         with:
           path: var/cache/rector
@@ -238,9 +268,11 @@ jobs:
           key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon') }}-
       - name: Run phpstan
+        id: run-phpstan
         run: composer test:phpstan
       - name: Save phpstan cache
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.run-phpstan.outcome != 'skipped' }}
+        continue-on-error: true
         uses: actions/cache/save@v6
         with:
           path: var/cache/phpstan
@@ -366,8 +398,7 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - uses: actions/cache/restore@v6
-        id: npm-cache
+      - uses: actions/cache@v6
         with:
           path: ~/.npm
           key: ${{ runner.os }}-npm-affiliate-pdf-24.31.0
@@ -377,11 +408,6 @@ jobs:
           echo "AFFILIATE_PDF_NODE_MODULES=$RUNNER_TEMP/affiliate-pdf/node_modules" >> "$GITHUB_ENV"
           echo "AFFILIATE_PDF_CHROME=$(command -v google-chrome)" >> "$GITHUB_ENV"
           command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
-      - uses: actions/cache/save@v6
-        if: steps.npm-cache.outputs.cache-hit != 'true'
-        with:
-          path: ~/.npm
-          key: ${{ runner.os }}-npm-affiliate-pdf-24.31.0
       - name: Verify real affiliate PDFs
         env:
           AFFILIATE_REAL_PDF_TEST: '1'
