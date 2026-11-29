@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Membership\Enums;
 
+use LogicException;
+
 /**
  * @property array{id: string, name: string, label: string, spatie_role_name: string} $toArray
  */
@@ -55,33 +57,49 @@ enum MemberRole: string
 
     public function spatieRoleName(): string
     {
-        $mapping = config('membership.role_mapping', [
-            'owner' => 'owner',
-            'admin' => 'admin',
-            'editor' => 'editor',
-            'viewer' => 'viewer',
-        ]);
-
-        return $mapping[$this->value] ?? $this->value;
+        return self::validatedMapping()[$this->value];
     }
 
     public static function fromSpatieRoleName(string $name): ?self
     {
-        $mapping = config('membership.role_mapping', [
-            'owner' => 'owner',
-            'admin' => 'admin',
-            'editor' => 'editor',
-            'viewer' => 'viewer',
-        ]);
-
-        $reverse = array_flip($mapping);
-
-        $alias = $reverse[$name] ?? null;
-
-        if ($alias === null) {
-            return null;
+        foreach (self::validatedMapping() as $role => $mappedName) {
+            if ($mappedName === $name) {
+                return self::from($role);
+            }
         }
 
-        return self::tryFrom($alias);
+        return null;
+    }
+
+    /** @return array<string, string> */
+    private static function validatedMapping(): array
+    {
+        $configured = config('membership.role_mapping', []);
+
+        if (! is_array($configured)) {
+            throw new LogicException('Membership role mapping must be an array.');
+        }
+
+        $mapping = [];
+        $seen = [];
+
+        foreach (self::cases() as $role) {
+            $name = array_key_exists($role->value, $configured) ? $configured[$role->value] : $role->value;
+
+            if (! is_string($name) || mb_trim($name) === '' || mb_trim($name) !== $name) {
+                throw new LogicException('Membership role names must be non-empty strings without surrounding whitespace.');
+            }
+
+            $normalized = mb_strtolower($name);
+
+            if (isset($seen[$normalized])) {
+                throw new LogicException('Membership role mapping must be unique.');
+            }
+
+            $seen[$normalized] = true;
+            $mapping[$role->value] = $name;
+        }
+
+        return $mapping;
     }
 }

@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentRewards\Resources\RewardProgramResource\Pages;
 
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\FilamentRewards\Queries\RewardProgramOwnerQuery;
 use AIArmada\FilamentRewards\Resources\RewardProgramResource\RewardProgramResource;
-use AIArmada\FilamentRewards\Support\RewardAdminPresenter;
-use AIArmada\Rewards\Actions\CreateRewardProgramAction;
-use AIArmada\Rewards\Enums\RewardProgramMode;
-use AIArmada\Rewards\Models\RewardProgram;
+use AIArmada\Rewards\Features\Programs\Actions\CreateRewardProgramAction;
+use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
@@ -23,17 +23,19 @@ class CreateRewardProgram extends CreateRecord
      */
     protected function handleRecordCreation(array $data): Model
     {
-        abort_unless(RewardAdminPresenter::staffActor() !== null, 403);
+        abort_unless(RewardProgramResource::canCreate(), 403);
+
+        $owner = self::resolveOwner($data);
 
         try {
-            $program = CreateRewardProgramAction::run(
+            $program = OwnerContext::withOwner($owner, static fn (): RewardProgram => CreateRewardProgramAction::run(
                 (string) ($data['family_key'] ?? ''),
                 (string) ($data['title'] ?? ''),
-                RewardProgramMode::from((string) ($data['mode'] ?? '')),
-                self::resolveOwner($data),
+                (string) ($data['mode'] ?? ''),
+                $owner,
                 null,
                 (string) ($data['purpose'] ?? ''),
-            );
+            ));
         } catch (InvalidArgumentException $exception) {
             throw ValidationException::withMessages([
                 self::validationKey($exception) => $exception->getMessage(),
@@ -57,24 +59,20 @@ class CreateRewardProgram extends CreateRecord
         $ownerType = (string) ($data['owner_type'] ?? 'platform');
 
         if ($ownerType === 'platform') {
+            if (! app(RewardProgramOwnerQuery::class)->platformProgramsAllowed()) {
+                throw ValidationException::withMessages([
+                    'data.owner_type' => 'Platform programs require an explicit global context and the platform-program ability.',
+                ]);
+            }
+
             return null;
         }
 
-        $types = config('filament-rewards.owners.types', []);
-        $model = is_array($types) && is_array($types[$ownerType] ?? null) ? ($types[$ownerType]['model'] ?? null) : null;
-
-        if (! is_string($model) || ! class_exists($model) || ! is_subclass_of($model, Model::class)) {
-            throw ValidationException::withMessages([
-                'owner_record_id' => 'The selected owner type is not configured for this panel.',
-            ]);
-        }
-
-        $ownerId = (string) ($data['owner_record_id'] ?? '');
-        $owner = $ownerId === '' ? null : $model::query()->whereKey($ownerId)->first();
+        $owner = app(RewardProgramOwnerQuery::class)->find($ownerType, (string) ($data['owner_record_id'] ?? ''));
 
         if (! $owner instanceof Model) {
             throw ValidationException::withMessages([
-                'owner_record_id' => 'The selected owner record could not be found.',
+                'data.owner_record_id' => 'The selected owner record could not be found.',
             ]);
         }
 
@@ -86,9 +84,10 @@ class CreateRewardProgram extends CreateRecord
         $message = $exception->getMessage();
 
         return match (true) {
+            $message === 'Unknown program mode.' => 'data.mode',
             str_starts_with($message, 'Family key '),
-            str_starts_with($message, 'Program family already exists.') => 'family_key',
-            str_starts_with($message, 'Owned programs require') => 'owner_record_id',
+            str_starts_with($message, 'Program family already exists.') => 'data.family_key',
+            str_starts_with($message, 'Owned programs require') => 'data.owner_record_id',
             default => 'data',
         };
     }

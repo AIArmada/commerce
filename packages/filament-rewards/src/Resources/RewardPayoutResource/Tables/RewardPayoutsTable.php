@@ -5,14 +5,13 @@ declare(strict_types=1);
 namespace AIArmada\FilamentRewards\Resources\RewardPayoutResource\Tables;
 
 use AIArmada\FilamentRewards\Support\RewardAdminPresenter;
-use AIArmada\Rewards\Actions\ApproveRewardPayoutAction;
-use AIArmada\Rewards\Actions\CancelRewardPayoutAction;
-use AIArmada\Rewards\Actions\ConfirmRewardPayoutAction;
-use AIArmada\Rewards\Actions\ReconcileRewardPayoutAction;
-use AIArmada\Rewards\Actions\SubmitRewardPayoutAction;
 use AIArmada\Rewards\Enums\RewardPayoutRequestStatus;
-use AIArmada\Rewards\Models\RewardAward;
-use AIArmada\Rewards\Models\RewardPayoutRequest;
+use AIArmada\Rewards\Features\Finance\Actions\ApproveRewardPayoutAction;
+use AIArmada\Rewards\Features\Finance\Actions\CancelRewardPayoutAction;
+use AIArmada\Rewards\Features\Finance\Actions\ConfirmRewardPayoutAction;
+use AIArmada\Rewards\Features\Finance\Actions\ReconcileRewardPayoutAction;
+use AIArmada\Rewards\Features\Finance\Actions\SubmitRewardPayoutAction;
+use AIArmada\Rewards\Features\Finance\Models\RewardPayoutRequest;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -32,15 +31,12 @@ class RewardPayoutsTable
             ->defaultSort('requested_at', 'desc')
             ->columns([
                 TextColumn::make('first_reference')->label('Reference')->searchable(),
-                TextColumn::make('recipient')
+                TextColumn::make('recipient_label')
                     ->label('Recipient')
-                    ->state(function (RewardPayoutRequest $record): string {
-                        $award = RewardAward::query()->whereKey((string) $record->award_id)->first();
-
-                        return $award instanceof RewardAward
-                            ? RewardAdminPresenter::recipientLabel((string) $award->recipient_type, (string) $award->recipient_id)
-                            : '—';
-                    }),
+                    ->state(fn (RewardPayoutRequest $record): string => RewardAdminPresenter::awardRecipientLabel(
+                        (string) $record->award_id,
+                        '—',
+                    )),
                 TextColumn::make('amount_minor')->label('Amount (minor)')->numeric(),
                 TextColumn::make('currency')->badge(),
                 TextColumn::make('processor')->badge(),
@@ -58,8 +54,13 @@ class RewardPayoutsTable
                 SelectFilter::make('status')->options([
                     'requested' => 'Requested',
                     'approved' => 'Approved',
+                    'submitting' => 'Submitting',
                     'submitted' => 'Submitted',
+                    'confirming' => 'Confirming',
                     'confirmed' => 'Confirmed',
+                    'cancelling' => 'Cancelling',
+                    'cancel_confirmed' => 'Cancel confirmed',
+                    'reconciling' => 'Reconciling',
                     'failed' => 'Failed',
                     'unknown' => 'Unknown',
                     'cancelled' => 'Cancelled',
@@ -78,9 +79,10 @@ class RewardPayoutsTable
                     ->action(function (RewardPayoutRequest $record, array $data, ApproveRewardPayoutAction $approve): void {
                         $staff = RewardAdminPresenter::staffActor();
                         abort_unless($staff !== null, 403);
+                        abort_unless(RewardAdminPresenter::canOperatePayout($record, 'approve'), 403);
 
                         try {
-                            $approve->handle($record, 'user', (string) $staff->getKey(), RewardAdminPresenter::staffRole(), (string) $data['reason']);
+                            $approve->handle($record, 'user', (string) $staff->getAuthIdentifier(), RewardAdminPresenter::staffRole(), (string) $data['reason']);
                         } catch (InvalidArgumentException $exception) {
                             throw ValidationException::withMessages(['reason' => $exception->getMessage()]);
                         }
@@ -101,7 +103,7 @@ class RewardPayoutsTable
                         abort_unless(RewardAdminPresenter::canOperatePayout($record, 'submit'), 403);
 
                         try {
-                            $submit->handle($record, 'user', (string) $staff->getKey(), RewardAdminPresenter::staffRole());
+                            $submit->handle($record, 'user', (string) $staff->getAuthIdentifier(), RewardAdminPresenter::staffRole());
                         } catch (InvalidArgumentException $exception) {
                             Notification::make()->title('Submission refused')->body($exception->getMessage())->danger()->send();
 
@@ -121,9 +123,10 @@ class RewardPayoutsTable
                     ->action(function (RewardPayoutRequest $record, array $data, ConfirmRewardPayoutAction $confirm): void {
                         $staff = RewardAdminPresenter::staffActor();
                         abort_unless($staff !== null, 403);
+                        abort_unless(RewardAdminPresenter::canOperatePayout($record, 'confirm'), 403);
 
                         try {
-                            $confirm->handle($record, ['bank_reference' => (string) $data['bank_reference']], 'user', (string) $staff->getKey(), RewardAdminPresenter::staffRole());
+                            $confirm->handle($record, ['bank_reference' => (string) $data['bank_reference']], 'user', (string) $staff->getAuthIdentifier(), RewardAdminPresenter::staffRole());
                         } catch (InvalidArgumentException $exception) {
                             throw ValidationException::withMessages(['bank_reference' => $exception->getMessage()]);
                         }
@@ -135,15 +138,22 @@ class RewardPayoutsTable
                     ->icon(Heroicon::OutlinedArrowPath)
                     ->color('warning')
                     ->requiresConfirmation()
-                    ->modalHeading('Reconcile unknown payout')
-                    ->modalDescription('Re-queries the provider. Late completion is accepted; confirmed failure releases the reservation; anything else stays unknown.')
-                    ->visible(fn (RewardPayoutRequest $record): bool => $record->status === RewardPayoutRequestStatus::Unknown)
+                    ->modalHeading('Reconcile payout')
+                    ->modalDescription('Re-queries the provider under a durable settle claim. Late completion is accepted; confirmed failure releases the reservation; a stuck send is demoted only after its operation lease expires.')
+                    ->visible(fn (RewardPayoutRequest $record): bool => in_array($record->status, [
+                        RewardPayoutRequestStatus::Unknown,
+                        RewardPayoutRequestStatus::Submitted,
+                        RewardPayoutRequestStatus::Submitting,
+                        RewardPayoutRequestStatus::Confirming,
+                        RewardPayoutRequestStatus::Reconciling,
+                    ], true))
                     ->action(function (RewardPayoutRequest $record, ReconcileRewardPayoutAction $reconcile): void {
                         $staff = RewardAdminPresenter::staffActor();
                         abort_unless($staff !== null, 403);
+                        abort_unless(RewardAdminPresenter::canOperatePayout($record, 'reconcile'), 403);
 
                         try {
-                            $reconcile->handle($record, 'user', (string) $staff->getKey(), RewardAdminPresenter::staffRole());
+                            $reconcile->handle($record, 'user', (string) $staff->getAuthIdentifier(), RewardAdminPresenter::staffRole());
                         } catch (InvalidArgumentException $exception) {
                             Notification::make()->title('Reconciliation refused')->body($exception->getMessage())->danger()->send();
 
@@ -158,16 +168,23 @@ class RewardPayoutsTable
                     ->color('danger')
                     ->requiresConfirmation()
                     ->modalHeading('Cancel payout')
-                    ->modalDescription('Unknown payouts cancel only when the provider confirms. An unconfirmed cancel keeps the reservation — reconcile instead.')
+                    ->modalDescription('Provider-backed payouts persist a durable cancellation claim before the provider is asked. An unconfirmed cancel keeps the reservation and restores the prior state — reconcile instead.')
                     ->schema([Textarea::make('reason')->label('Cancellation reason')->required()->maxLength(2000)->rows(3)])
-                    ->visible(fn (RewardPayoutRequest $record): bool => in_array($record->status, [RewardPayoutRequestStatus::Requested, RewardPayoutRequestStatus::Approved, RewardPayoutRequestStatus::Unknown], true))
+                    ->visible(fn (RewardPayoutRequest $record): bool => in_array($record->status, [
+                        RewardPayoutRequestStatus::Requested,
+                        RewardPayoutRequestStatus::Approved,
+                        RewardPayoutRequestStatus::Submitted,
+                        RewardPayoutRequestStatus::Unknown,
+                        RewardPayoutRequestStatus::Cancelling,
+                        RewardPayoutRequestStatus::CancelConfirmed,
+                    ], true))
                     ->action(function (RewardPayoutRequest $record, array $data, CancelRewardPayoutAction $cancel): void {
                         $staff = RewardAdminPresenter::staffActor();
                         abort_unless($staff !== null, 403);
                         abort_unless(RewardAdminPresenter::canOperatePayout($record, 'cancel'), 403);
 
                         try {
-                            $cancel->handle($record, 'user', (string) $staff->getKey(), RewardAdminPresenter::staffRole(), (string) $data['reason']);
+                            $cancel->handle($record, 'user', (string) $staff->getAuthIdentifier(), RewardAdminPresenter::staffRole(), (string) $data['reason']);
                         } catch (InvalidArgumentException $exception) {
                             throw ValidationException::withMessages(['reason' => $exception->getMessage()]);
                         }

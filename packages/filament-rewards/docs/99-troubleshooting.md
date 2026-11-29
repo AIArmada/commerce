@@ -30,4 +30,4 @@ The handler resolves the alias through `filament-rewards.owners.types` and loads
 
 ## Fraud statuses show `unknown`
 
-The queue reads live fraud status through the bound `RewardSourceFactReader`. Bind a reader (or seed facts in development) to populate the column.
+The queue reads live fraud status through the bound `RewardSourceFactReader` in bounded page batches (`readMany`), not one read per row. Bind a reader (or seed facts in development) to populate the column.

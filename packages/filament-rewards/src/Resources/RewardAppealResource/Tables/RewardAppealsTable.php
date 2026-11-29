@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace AIArmada\FilamentRewards\Resources\RewardAppealResource\Tables;
 
 use AIArmada\FilamentRewards\Support\RewardAdminPresenter;
-use AIArmada\Rewards\Actions\AdvanceRewardAppealAction;
-use AIArmada\Rewards\Models\RewardAppeal;
-use AIArmada\Rewards\Models\RewardAward;
+use AIArmada\Rewards\Features\Entitlements\Actions\AdvanceRewardAppealAction;
+use AIArmada\Rewards\Features\Entitlements\Models\RewardAppeal;
+use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Select;
@@ -77,7 +77,7 @@ class RewardAppealsTable
                                 $record,
                                 (string) $data['to'],
                                 'user',
-                                (string) $staff->getKey(),
+                                (string) $staff->getAuthIdentifier(),
                                 RewardAdminPresenter::staffRole(),
                                 (string) $data['reason'],
                             );
@@ -92,13 +92,19 @@ class RewardAppealsTable
 
     private static function recipientLabel(RewardAppeal $record): string
     {
-        $award = RewardAward::query()->whereKey((string) $record->award_id)->first();
+        $projected = $record->getAttribute('recipient_label');
+
+        if (is_string($projected) && $projected !== '') {
+            return $projected;
+        }
+
+        $award = $record->relationLoaded('award') ? $record->getRelation('award') : null;
 
         if (! $award instanceof RewardAward) {
             return '-';
         }
 
-        return RewardAdminPresenter::recipientLabel((string) $award->recipient_type, (string) $award->recipient_id);
+        return RewardAdminPresenter::recipientLabelFor($award);
     }
 
     /**
