@@ -14,11 +14,6 @@
             "AIArmada\\FilamentAddressing\\": "src/"
         }
     },
-    "autoload-dev": {
-        "psr-4": {
-            "AIArmada\\FilamentAddressing\\Tests\\": "tests/"
-        }
-    },
     "extra": {
         "laravel": {
             "providers": [

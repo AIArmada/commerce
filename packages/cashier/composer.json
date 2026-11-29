@@ -35,11 +35,6 @@
       "AIArmada\\Cashier\\": "src/"
     }
   },
-  "autoload-dev": {
-    "psr-4": {
-      "AIArmada\\Cashier\\Tests\\": "tests/"
-    }
-  },
   "extra": {
     "laravel": {
       "providers": [
