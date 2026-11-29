@@ -63,6 +63,7 @@ final class ViewReference extends ViewRecord
                 ->action(function (Action $action, Reference $record, array $data): void {
                     abort_if(ReferenceResource::isReadOnly(), 403);
                     Gate::forUser(Filament::auth()->user())->authorize('update', $record);
+
                     try {
                         app(TransitionReferenceStatus::class)->handle($record, ReferenceStatus::from($data['status']));
                     } catch (ValidationException $exception) {
