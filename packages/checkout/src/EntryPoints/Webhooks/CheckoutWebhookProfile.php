@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Checkout\Webhooks;
+namespace AIArmada\Checkout\EntryPoints\Webhooks;
 
 use AIArmada\CommerceSupport\Features\Webhooks\EntryPoints\CommerceWebhookProfile;
 

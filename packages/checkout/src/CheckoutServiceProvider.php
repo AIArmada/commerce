@@ -312,15 +312,15 @@ final class CheckoutServiceProvider extends PackageServiceProvider
                 'name' => $configName,
                 'signing_secret' => '',
                 'signature_header_name' => $gateway === 'stripe' ? 'stripe-signature' : 'x-signature',
-                'signature_validator' => Webhooks\CheckoutSpatieSignatureValidator::class,
-                'webhook_profile' => Webhooks\CheckoutWebhookProfile::class,
-                'webhook_response' => Webhooks\CheckoutWebhookResponse::class,
+                'signature_validator' => EntryPoints\Webhooks\CheckoutSpatieSignatureValidator::class,
+                'webhook_profile' => EntryPoints\Webhooks\CheckoutWebhookProfile::class,
+                'webhook_response' => EntryPoints\Webhooks\CheckoutWebhookResponse::class,
                 'webhook_model' => WebhookCall::class,
                 'store_headers' => [
                     'x-signature',
                     'stripe-signature',
                 ],
-                'process_webhook_job' => Webhooks\ProcessCheckoutWebhook::class,
+                'process_webhook_job' => EntryPoints\Webhooks\ProcessCheckoutWebhook::class,
             ];
         }
 

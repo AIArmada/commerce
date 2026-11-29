@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Checkout\Webhooks\CheckoutSpatieSignatureValidator;
+use AIArmada\Checkout\EntryPoints\Webhooks\CheckoutSpatieSignatureValidator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;

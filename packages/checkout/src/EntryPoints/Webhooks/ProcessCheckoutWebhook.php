@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Checkout\Webhooks;
+namespace AIArmada\Checkout\EntryPoints\Webhooks;
 
 use AIArmada\Checkout\Actions\ProcessCheckoutPaymentNotification;
 use AIArmada\CommerceSupport\Features\Webhooks\EntryPoints\CommerceWebhookProcessor;
@@ -50,14 +50,6 @@ final class ProcessCheckoutWebhook extends CommerceWebhookProcessor
             ],
             expectedGateways: $expectedGateways,
         );
-    }
-
-    /**
-     * @param  array<string, mixed>  $payload
-     */
-    protected function extractEventType(array $payload): string
-    {
-        return parent::extractEventType($payload);
     }
 
     private function gatewayForWebhookCall(): ?string

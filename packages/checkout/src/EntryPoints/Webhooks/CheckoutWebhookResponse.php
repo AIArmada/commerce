@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Checkout\Webhooks;
+namespace AIArmada\Checkout\EntryPoints\Webhooks;
 
 use Illuminate\Http\Request;
 use Spatie\WebhookClient\WebhookConfig;
