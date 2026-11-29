@@ -57,6 +57,7 @@ final readonly class VoidAffiliateConversion
                     sourceRef: is_string($locked->source_ref) ? $locked->source_ref : null,
                     externalReference: is_string($locked->external_reference) ? $locked->external_reference : null,
                     reason: $reason,
+                    eventType: $locked->event_type,
                 ));
             });
 
