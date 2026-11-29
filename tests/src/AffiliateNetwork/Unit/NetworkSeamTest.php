@@ -139,7 +139,7 @@ final class FakeNetworkLedger implements NetworkLedger
     public function findPosted(string $linkId, string $externalReference, string $eventType = 'purchase'): ?NetworkPostedConversion
     {
         foreach ($this->posted as $draft) {
-            if ($draft->linkId === $linkId && $draft->externalReference === $externalReference) {
+            if ($draft->linkId === $linkId && $draft->externalReference === $externalReference && $draft->eventType === $eventType) {
                 return new NetworkPostedConversion(
                     id: 'posted-' . $draft->externalReference,
                     affiliateCode: 'FAKE',
