@@ -2,17 +2,22 @@
 
 declare(strict_types=1);
 
-use AIArmada\Rewards\Actions\CreditRewardPointsAction;
-use AIArmada\Rewards\Actions\DebitRewardPointsAction;
-use AIArmada\Rewards\Actions\ExpireRewardPointsAction;
-use AIArmada\Rewards\Actions\RefundRewardPointsAction;
-use AIArmada\Rewards\Actions\ReleaseRewardPointsAction;
-use AIArmada\Rewards\Actions\ReserveRewardPointsAction;
+use AIArmada\Rewards\Data\RewardReservationSubmissionStatus;
 use AIArmada\Rewards\Enums\RewardPointLotStatus;
-use AIArmada\Rewards\Models\RewardPointLot;
-use AIArmada\Rewards\Models\RewardPointMovement;
-use AIArmada\Rewards\Support\RewardPointLedger;
+use AIArmada\Rewards\Features\Points\Actions\CreditRewardPointsAction;
+use AIArmada\Rewards\Features\Points\Actions\DebitRewardPointsAction;
+use AIArmada\Rewards\Features\Points\Actions\ExpireRewardPointsAction;
+use AIArmada\Rewards\Features\Points\Actions\MarkRewardReservationSubmittedAction;
+use AIArmada\Rewards\Features\Points\Actions\RefundRewardPointsAction;
+use AIArmada\Rewards\Features\Points\Actions\ReleaseRewardPointsAction;
+use AIArmada\Rewards\Features\Points\Actions\ReserveRewardPointsAction;
+use AIArmada\Rewards\Features\Points\Api\RewardPointsApi;
+use AIArmada\Rewards\Features\Points\Models\RewardPointBucket;
+use AIArmada\Rewards\Features\Points\Models\RewardPointLot;
+use AIArmada\Rewards\Features\Points\Models\RewardPointMovement;
+use AIArmada\Rewards\Features\Points\Queries\RewardPointLedger;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 function pointsIdentity(string $suffix = ''): array
@@ -203,4 +208,180 @@ it('refuses negative, zero, overflowing, and incoherent point operations', funct
 
     expect(fn () => ReleaseRewardPointsAction::run('rsv:unknown-1', 'x', CarbonImmutable::parse('2026-06-05T00:00:00Z')))
         ->toThrow(InvalidArgumentException::class, 'Unknown reservation');
+});
+
+it('rejects foreign reservation capture and replay without spending points', function (): void {
+    [$type, $recipient, $family, $unit] = pointsIdentity('capture-owner');
+    [, $otherRecipient, $otherFamily] = pointsIdentity('capture-foreign');
+    $at = CarbonImmutable::parse('2026-06-05T00:00:00Z');
+
+    CreditRewardPointsAction::run($type, $recipient, $family, $unit, 25, $at, null, null, null, 'op:cap-owner');
+    ReserveRewardPointsAction::run($type, $recipient, $family, $unit, 15, 'rsv:cap-owner', 'hold', $at);
+
+    foreach ([[$otherRecipient, $family, $unit], [$recipient, $otherFamily, $unit], [$recipient, $family, 'other']] as [$wrongRecipient, $wrongFamily, $wrongUnit]) {
+        expect(fn () => DebitRewardPointsAction::run($type, $wrongRecipient, $wrongFamily, $wrongUnit, 15, 'spend:cap-owner', 'capture', 'rsv:cap-owner', $at))
+            ->toThrow(InvalidArgumentException::class, 'different recipient, family, or unit');
+    }
+
+    expect(RewardPointMovement::query()->where('kind', 'debit')->count())->toBe(0);
+
+    DebitRewardPointsAction::run($type, $recipient, $family, $unit, 15, 'spend:cap-owner', 'capture', 'rsv:cap-owner', $at);
+
+    expect(fn () => DebitRewardPointsAction::run($type, $otherRecipient, $family, $unit, 15, 'spend:cap-owner', 'capture', 'rsv:cap-owner', $at))
+        ->toThrow(InvalidArgumentException::class, 'different recipient, family, or unit');
+
+    expect(RewardPointMovement::query()->where('kind', 'debit')->count())->toBe(1);
+});
+
+it('refunds a captured reservation only for its bound recipient and reservation', function (): void {
+    [$type, $recipient, $family, $unit] = pointsIdentity('refund-owner');
+    [, $otherRecipient] = pointsIdentity('refund-foreign');
+    $at = CarbonImmutable::parse('2026-06-05T00:00:00Z');
+    $api = app(RewardPointsApi::class);
+
+    CreditRewardPointsAction::run($type, $recipient, $family, $unit, 25, $at, null, null, null, 'op:refund-owner');
+    $api->reserve($type, $recipient, $family, $unit, 15, 'rsv:refund-owner', 'hold', $at);
+    $api->capture('rsv:refund-owner', $type, $recipient, 'spend:refund-owner', 'capture', $at, 'system', null);
+
+    expect(fn () => $api->refundCapture('rsv:refund-owner', $type, $otherRecipient, 'spend:refund-owner', 'refund:owner', 'refund', $at, 'system', null))
+        ->toThrow(InvalidArgumentException::class, 'different reservation or recipient');
+
+    expect(fn () => $api->refundCapture('rsv:other', $type, $recipient, 'spend:refund-owner', 'refund:owner', 'refund', $at, 'system', null))
+        ->toThrow(InvalidArgumentException::class, 'different reservation or recipient');
+
+    expect(RewardPointMovement::query()->where('kind', 'refund')->count())->toBe(0);
+
+    $api->refundCapture('rsv:refund-owner', $type, $recipient, 'spend:refund-owner', 'refund:owner', 'refund', $at, 'system', null);
+    $api->refundCapture('rsv:refund-owner', $type, $recipient, 'spend:refund-owner', 'refund:owner', 'refund', $at, 'system', null);
+
+    expect(RewardPointMovement::query()->where('kind', 'refund')->count())->toBe(1)
+        ->and(RewardPointLedger::balancesFor($type, $recipient, $family, $unit, $at)->available)->toBe(25);
+});
+
+it('binds submission replays to the recorded reference and timestamps delivery', function (): void {
+    $at = CarbonImmutable::parse('2026-06-05T00:00:00Z');
+    $sending = RewardReservationSubmissionStatus::Sending->value;
+    $delivered = RewardReservationSubmissionStatus::Delivered->value;
+
+    $first = MarkRewardReservationSubmittedAction::run('rsv:handoff-reference', $sending, 'ref-a', $at);
+
+    expect(fn () => MarkRewardReservationSubmittedAction::run('rsv:handoff-reference', $sending, 'ref-b', $at))
+        ->toThrow(InvalidArgumentException::class, 'different reference');
+
+    $replay = MarkRewardReservationSubmittedAction::run('rsv:handoff-reference', $sending, 'ref-a', $at);
+    expect($replay->getKey())->toBe($first->getKey());
+
+    $resolved = MarkRewardReservationSubmittedAction::run('rsv:handoff-reference', $delivered, 'receipt-a', $at->addMinute());
+    expect($resolved->resolved_at?->equalTo($at->addMinute()))->toBeTrue();
+
+    expect(fn () => MarkRewardReservationSubmittedAction::run('rsv:handoff-reference', RewardReservationSubmissionStatus::Failed->value, null, $at))
+        ->toThrow(InvalidArgumentException::class, 'terminal');
+});
+
+it('leaves the expiry stamp to the sweep after an after-expiry release', function (): void {
+    [$type, $recipient, $family, $unit] = pointsIdentity('c1');
+
+    CreditRewardPointsAction::run(
+        $type,
+        $recipient,
+        $family,
+        $unit,
+        100,
+        CarbonImmutable::parse('2026-06-01T00:00:00Z'),
+        CarbonImmutable::parse('2026-07-01T00:00:00Z'),
+        null,
+        null,
+        'op:c1-lot',
+        'system',
+        null,
+        'c1-credit',
+        CarbonImmutable::parse('2026-06-01T00:00:00Z'),
+    );
+
+    ReserveRewardPointsAction::run($type, $recipient, $family, $unit, 40, 'rsv:c1', 'c1-hold', CarbonImmutable::parse('2026-06-10T00:00:00Z'));
+
+    $released = ReleaseRewardPointsAction::run('rsv:c1', 'late-release', CarbonImmutable::parse('2026-07-02T00:00:00Z'));
+
+    expect($released)->toHaveCount(1)
+        ->and($released[0]->kind->value)->toBe('expire')
+        ->and((int) $released[0]->delta)->toBe(40);
+
+    $lot = RewardPointLot::query()->firstOrFail();
+
+    expect($lot->expired_at)->toBeNull()
+        ->and($lot->status)->toBe(RewardPointLotStatus::Open);
+
+    $swept = ExpireRewardPointsAction::run(
+        $type,
+        $recipient,
+        $family,
+        $unit,
+        CarbonImmutable::parse('2026-07-03T00:00:00Z'),
+    );
+
+    expect($swept)->toHaveCount(1)
+        ->and((int) $swept[0]->delta)->toBe(60);
+
+    $lot->refresh();
+
+    expect($lot->expired_at)->not->toBeNull()
+        ->and($lot->status)->toBe(RewardPointLotStatus::Expired)
+        ->and(RewardPointLedger::balancesFor($type, $recipient, $family, $unit, CarbonImmutable::parse('2026-07-03T00:00:00Z'))->expired)->toBe(100);
+});
+
+it('keeps point bucket sequence and credit counters equal to the immutable lots', function (): void {
+    [$type, $recipient, $family, $unit] = pointsIdentity('bucket');
+
+    CreditRewardPointsAction::run($type, $recipient, $family, $unit, 30, CarbonImmutable::parse('2026-06-01T00:00:00Z'), null, null, null, 'op:bucket-1');
+    CreditRewardPointsAction::run($type, $recipient, $family, $unit, 20, CarbonImmutable::parse('2026-06-02T00:00:00Z'), null, null, null, 'op:bucket-2');
+
+    $bucket = RewardPointBucket::query()
+        ->where('recipient_type', $type)
+        ->where('recipient_id', $recipient)
+        ->where('family_key', $family)
+        ->where('unit', $unit)
+        ->firstOrFail();
+
+    $lots = RewardPointLot::query()
+        ->where('recipient_type', $type)
+        ->where('recipient_id', $recipient)
+        ->where('family_key', $family)
+        ->where('unit', $unit);
+
+    expect($bucket->credited_points)->toBe((int) (clone $lots)->sum('credited_points'))
+        ->and($bucket->seq)->toBe((int) (clone $lots)->max('seq'));
+});
+
+it('hydrates point balances from one aggregate query instead of movement history', function (): void {
+    [$type, $recipient, $family, $unit] = pointsIdentity('aggregate');
+
+    for ($index = 1; $index <= 12; $index++) {
+        CreditRewardPointsAction::run(
+            $type,
+            $recipient,
+            $family,
+            $unit,
+            10,
+            CarbonImmutable::parse('2026-06-01T00:00:00Z'),
+            null,
+            null,
+            null,
+            'op:aggregate-' . $index,
+            'system',
+            null,
+            'aggregate-credit',
+            CarbonImmutable::parse('2026-06-01T00:00:00Z'),
+        );
+    }
+
+    $queries = 0;
+
+    DB::listen(static function () use (&$queries): void {
+        $queries++;
+    });
+
+    $buckets = RewardPointLedger::balancesFor($type, $recipient, $family, $unit, CarbonImmutable::parse('2026-06-02T00:00:00Z'));
+
+    expect($buckets->available)->toBe(120)
+        ->and($queries)->toBeLessThanOrEqual(3);
 });

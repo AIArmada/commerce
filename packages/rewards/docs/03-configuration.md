@@ -32,10 +32,19 @@ Models resolve their table from `tables.*`; migrations create the configured nam
 
 The program is the tenant boundary. Global (owner-less) programs are platform programs visible wherever global inclusion is enabled.
 
+Funding sources and payees are owner-scoped ledger inputs: a source ref or
+recipient destination created by one owner is invisible and unusable to
+another owner. Their uniqueness keys include the owner, so the same treasury
+reference or recipient may exist once per owner (and once globally).
+
+The bucket tables (`reward_budget_buckets`, `reward_point_buckets`,
+`reward_benefit_stock_buckets`) are internal serialization rows. Do not edit
+their counters directly; every write goes through the owning ledger.
+
 Ownership is enforced on host request paths. System paths (queued jobs,
 correction sweeps, artisan commands) run without an ambient owner by
 design and enter each program's owner themselves via
-`RewardProgramGuard::withProgramOwner()`; a `null` owner tuple is treated
+`app(RewardProgramLockApi::class)->withProgramOwner()`; a `null` owner tuple is treated
 as the explicit-global context.
 
 That fan-out applies only when **no** owner is resolved. When an owner is
@@ -67,9 +76,18 @@ rail) never reaches another tenant's programs.
 ],
 
 'payouts' => [
-    'methods' => ['manual'],   // methods the default catalog serves
+    'methods' => ['manual'],           // methods the default catalog serves
+    'operation_lease_seconds' => 300,  // stale send/confirm takeover window
 ],
 ```
+
+`operation_lease_seconds` is the durable lease a payout action records
+before calling a provider. Reconciliation may query a `submitting` or
+`confirming` request only after this real-time lease expires; a caller's
+decision timestamp never shortens it. Lease expiry only permits the provider
+query: it never proves the original send was absent. A non-definitive
+provider answer restores the durable operation state and keeps the
+reservation and operation identity intact.
 
 To disable payout execution explicitly, configure `methods` as an
 empty array and bind `RewardPayoutExecutor` to

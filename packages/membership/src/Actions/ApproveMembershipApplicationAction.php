@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace AIArmada\Membership\Actions;
 
-use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Membership\Contracts\MembershipApplicationNotifier;
 use AIArmada\Membership\Enums\ApplicationStatus;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Events\MembershipApplicationApproved;
 use AIArmada\Membership\Models\MembershipApplication;
+use AIArmada\Membership\Queries\MembershipApplicationMapper;
+use AIArmada\Membership\Support\MembershipSubjectGuard;
+use AIArmada\Membership\Support\MembershipUserModel;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -21,34 +23,44 @@ final class ApproveMembershipApplicationAction
 {
     use AsAction;
 
+    public function __construct(
+        private readonly MembershipSubjectGuard $guard,
+    ) {}
+
     public function handle(MembershipApplication $application, Model $reviewer, MemberRole $role, ?string $note = null): void
     {
+        MembershipUserModel::assertPersisted($reviewer);
+
         $note = $this->normalizeNote($note);
 
         $approvedApplication = DB::transaction(function () use ($application, $note, $reviewer, $role): MembershipApplication {
-            $guardedApplication = OwnerWriteGuard::findOrFailForOwner(
-                MembershipApplication::class,
-                (string) $application->getKey(),
-            );
+            $guardedApplication = $this->guard->findApplicationOrFail((string) $application->getKey());
+
+            $subject = $guardedApplication->subject;
+
+            if (! $subject instanceof Model) {
+                throw new RuntimeException('Cannot approve a membership application whose subject no longer exists.');
+            }
+
+            $lockedSubject = $subject->newQuery()->whereKey($subject->getKey())->lockForUpdate()->firstOrFail();
 
             $lockedApplication = MembershipApplication::query()
                 ->lockForUpdate()
                 ->whereKey($guardedApplication->getKey())
                 ->firstOrFail();
 
+            if ($lockedApplication->subject_type !== $lockedSubject->getMorphClass() || (string) $lockedApplication->subject_id !== (string) $lockedSubject->getKey()) {
+                throw new RuntimeException('Membership request subject changed during processing.');
+            }
+
             if ($lockedApplication->status !== ApplicationStatus::Pending) {
                 throw new RuntimeException('Only pending membership applications can be approved.');
             }
 
             $applicant = $lockedApplication->applicant;
-            $subject = $lockedApplication->subject;
 
             if (! $applicant instanceof Model) {
                 throw new RuntimeException('Cannot approve a membership application whose applicant no longer exists.');
-            }
-
-            if (! $subject instanceof Model) {
-                throw new RuntimeException('Cannot approve a membership application whose subject no longer exists.');
             }
 
             $lockedApplication->forceFill([
@@ -60,19 +72,22 @@ final class ApproveMembershipApplicationAction
             ])->save();
 
             AddMemberAction::make()->handle(
-                $subject,
+                $lockedSubject,
                 $applicant,
                 $role,
+                lockSubject: false,
             );
 
             return $lockedApplication;
         });
 
-        MembershipApplicationApproved::dispatch($approvedApplication);
+        DB::afterCommit(static function () use ($approvedApplication): void {
+            MembershipApplicationApproved::dispatch($approvedApplication);
 
-        if (app()->bound(MembershipApplicationNotifier::class)) {
-            app(MembershipApplicationNotifier::class)->notifyApproved($approvedApplication);
-        }
+            if (app()->bound(MembershipApplicationNotifier::class)) {
+                app(MembershipApplicationNotifier::class)->notifyApproved(MembershipApplicationMapper::snapshot($approvedApplication));
+            }
+        });
     }
 
     private function normalizeNote(?string $note): ?string

@@ -6,6 +6,8 @@ namespace AIArmada\Membership\Support;
 
 use AIArmada\CommerceSupport\Data\OwnerScopeConfig;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
+use AIArmada\Membership\Models\MembershipApplication;
+use AIArmada\Membership\Models\MembershipInvitation;
 use Illuminate\Database\Eloquent\Model;
 
 final class MembershipSubjectGuard
@@ -27,5 +29,41 @@ final class MembershipSubjectGuard
         }
 
         OwnerWriteGuard::findOrFailForOwner($subject::class, $subject->getKey());
+    }
+
+    public function findInvitationOrFail(string $id): MembershipInvitation
+    {
+        return $this->findModelOrFail(MembershipInvitation::class, $id);
+    }
+
+    public function findApplicationOrFail(string $id): MembershipApplication
+    {
+        return $this->findModelOrFail(MembershipApplication::class, $id);
+    }
+
+    /**
+     * @template TModel of Model
+     *
+     * @param  class-string<TModel>  $modelClass
+     * @return TModel
+     */
+    private function findModelOrFail(string $modelClass, string $id): Model
+    {
+        if (! method_exists($modelClass, 'ownerScopeConfig')) {
+            return $modelClass::query()->whereKey($id)->firstOrFail();
+        }
+
+        /** @var callable(): OwnerScopeConfig $resolveOwnerScopeConfig */
+        $resolveOwnerScopeConfig = [$modelClass, 'ownerScopeConfig'];
+        $config = $resolveOwnerScopeConfig();
+
+        if (! $config->enabled) {
+            return $modelClass::query()->whereKey($id)->firstOrFail();
+        }
+
+        /** @var TModel $model */
+        $model = OwnerWriteGuard::findOrFailForOwner($modelClass, $id);
+
+        return $model;
     }
 }

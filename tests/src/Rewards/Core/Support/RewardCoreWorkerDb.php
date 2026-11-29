@@ -121,7 +121,7 @@ final class RewardCoreWorkerDb
         $files = glob(__DIR__ . '/../../../../../packages/rewards/database/migrations/2001_05_01_*_create_reward_*.php');
         Assert::assertIsArray($files, 'Reward package migrations must exist.');
         sort($files);
-        Assert::assertCount(30, $files, 'Exactly the thirty reward package migrations must run.');
+        Assert::assertCount(33, $files, 'Exactly the thirty-three reward package migrations must run.');
 
         foreach ($files as $file) {
             $migration = require $file;

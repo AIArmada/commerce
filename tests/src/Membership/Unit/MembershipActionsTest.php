@@ -194,3 +194,51 @@ it('preserves existing members when adding new ones', function (): void {
     $this->subject->load('members');
     expect($this->subject->members)->toHaveCount(2);
 });
+
+it('rejects a different model with the same key as a member', function (): void {
+    AddMemberAction::make()->handle($this->subject, $this->user, MemberRole::Viewer);
+
+    $impostor = new TestSubject;
+    $impostor->setAttribute($impostor->getKeyName(), $this->user->getKey());
+    $impostor->exists = true;
+
+    expect(fn () => AddMemberAction::make()->handle($this->subject, $impostor, MemberRole::Admin))
+        ->toThrow(InvalidArgumentException::class, 'The member must be a persisted instance of the membership user model.')
+        ->and(fn () => ChangeMemberRoleAction::make()->handle($this->subject, $impostor, MemberRole::Admin))
+        ->toThrow(InvalidArgumentException::class, 'The member must be a persisted instance of the membership user model.')
+        ->and(fn () => RemoveMemberAction::make()->handle($this->subject, $impostor))
+        ->toThrow(InvalidArgumentException::class, 'The member must be a persisted instance of the membership user model.');
+
+    expect($this->subject->members()->first()?->pivot->role)->toBe(MemberRole::Viewer->spatieRoleName());
+});
+
+it('does not resurrect a removed membership when changing its role', function (): void {
+    AddMemberAction::make()->handle($this->subject, $this->user, MemberRole::Viewer);
+
+    $staleMember = $this->subject->members()->firstOrFail();
+    RemoveMemberAction::make()->handle($this->subject, $this->user);
+
+    expect(fn () => ChangeMemberRoleAction::make()->handle($this->subject, $staleMember, MemberRole::Admin))
+        ->toThrow(RuntimeException::class, 'Cannot change the role of a non-member.');
+
+    expect($this->subject->members()->count())->toBe(0);
+});
+
+it('refuses to silently downgrade an existing member through add-member', function (): void {
+    AddMemberAction::make()->handle(
+        subject: $this->subject,
+        user: $this->user,
+        role: MemberRole::Admin,
+    );
+
+    expect(fn () => AddMemberAction::make()->handle(
+        subject: $this->subject,
+        user: $this->user,
+        role: MemberRole::Viewer,
+    ))->toThrow(InvalidArgumentException::class, 'Existing members keep their current role');
+
+    $pivot = $this->subject->members()->first()?->pivot;
+
+    expect($pivot)->not->toBeNull()
+        ->role->toBe(MemberRole::Admin->spatieRoleName());
+});
