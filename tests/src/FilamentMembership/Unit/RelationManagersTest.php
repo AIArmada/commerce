@@ -6,11 +6,12 @@ use AIArmada\Commerce\Tests\FilamentOrganizations\FilamentOrganizationsTestCase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\FilamentMembership\EntryPoints\Filament\RelationManagers\ApplicationsRelationManager;
 use AIArmada\FilamentMembership\EntryPoints\Filament\RelationManagers\InvitationsRelationManager;
-use AIArmada\FilamentMembership\EntryPoints\Filament\RelationManagers\MembersRelationManager;
 use AIArmada\FilamentMembership\EntryPoints\Filament\RelationManagers\MembershipRelationManager;
+use AIArmada\FilamentMembership\EntryPoints\Filament\RelationManagers\MembersRelationManager;
 use AIArmada\FilamentOrganizations\Resources\OrganizationResource;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Models\MembershipApplication;
+use Illuminate\Database\Eloquent\Model;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 uses(FilamentOrganizationsTestCase::class);
@@ -62,4 +63,26 @@ it('formats custom mapped role names', function (): void {
 
     expect(MembershipRelationManager::roleLabels())->toHaveKey('team_owner', 'Owner')
         ->and(MembershipRelationManager::roleLabels())->toHaveKey('content_editor', 'Editor');
+});
+
+it('hides the tab for unauthenticated users and hosts denying with HTTP 403', function (): void {
+    $subject = User::factory()->create();
+    $allowed = new class extends InvitationsRelationManager
+    {
+        protected static function authorizeSubject(Model $subject): void {}
+    };
+    $denied = new class extends InvitationsRelationManager
+    {
+        protected static function authorizeSubject(Model $subject): void
+        {
+            abort(403);
+        }
+    };
+
+    expect($allowed::canViewForRecord($subject, ''))->toBeFalse();
+
+    $this->actingAs($subject);
+
+    expect($allowed::canViewForRecord($subject, ''))->toBeTrue()
+        ->and($denied::canViewForRecord($subject, ''))->toBeFalse();
 });
