@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use AIArmada\Affiliates\Contracts\NetworkPostbackGateway;
+use AIArmada\Affiliates\Features\Merchant\Api\MerchantReferralReader;
+use AIArmada\Affiliates\Features\Merchant\EntryPoints\Jobs\ReportNetworkConversionJob;
 use AIArmada\Affiliates\Features\Merchant\EntryPoints\Middleware\CaptureNetworkReferral;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -124,6 +126,45 @@ describe('NetworkPostbackGateway extended payloads', function (): void {
 
         expect($result->ok)->toBeFalse()
             ->and($result->error)->toBe('no network attribution');
+    });
+});
+
+describe('Merchant SDK integration helpers', function (): void {
+    test('registers the middleware alias and reads and clears typed referral context', function (): void {
+        expect(app('router')->getMiddleware()['affiliates.network_referral'])->toBe(CaptureNetworkReferral::class);
+
+        $request = merchantRequest(['anl' => 'link123', 'sub1' => 'alpha', 'sub3' => 'gamma']);
+        app(CaptureNetworkReferral::class)->handle($request, static fn ($req) => response('ok'));
+        $reader = app(MerchantReferralReader::class);
+        $context = $reader->read($request->session());
+
+        expect($context?->linkCode)->toBe('link123')
+            ->and($context?->clickedAt)->toBeInstanceOf(CarbonImmutable::class)
+            ->and($context?->subIds)->toBe(['sub1' => 'alpha', 'sub3' => 'gamma']);
+
+        $reader->clear($request->session());
+
+        expect($reader->read($request->session()))->toBeNull()
+            ->and($request->session()->has('affiliate_network.link_code_sub_ids'))->toBeFalse();
+    });
+
+    test('queued reports throw for transient server failures', function (): void {
+        configureMerchant();
+        Http::fake(['*' => Http::response(['message' => 'unavailable'], 503)]);
+
+        $job = new ReportNetworkConversionJob('link123', 'QUEUED-1', 1000, CarbonImmutable::now());
+        expect(fn () => $job->handle(app(NetworkPostbackGateway::class)))->toThrow(RuntimeException::class);
+    });
+
+    test('queued reports fail permanently for client validation failures', function (): void {
+        configureMerchant();
+        Http::fake(['*' => Http::response(['message' => 'invalid'], 422)]);
+
+        $job = (new ReportNetworkConversionJob('link123', 'QUEUED-2', 1000, CarbonImmutable::now()))->withFakeQueueInteractions();
+        $job->handle(app(NetworkPostbackGateway::class));
+
+        $job->assertFailed();
+        Http::assertSentCount(1);
     });
 });
 
