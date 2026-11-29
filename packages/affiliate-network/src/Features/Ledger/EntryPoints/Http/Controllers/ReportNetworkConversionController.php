@@ -109,6 +109,12 @@ final class ReportNetworkConversionController extends Controller
             return response()->json(['message' => 'Conversion target not resolvable.'], 404);
         }
 
+        $offer = $catalog->findOfferUnscoped($offerId);
+
+        if ($offer === null || $offer->siteId !== $site->id) {
+            return response()->json(['message' => 'Offer not found.'], 404);
+        }
+
         if (! $catalog->wasOfferActiveAt($offerId, $networkClickedAt)) {
             return response()->json(['message' => 'Offer was not active at the click time.'], 410);
         }
