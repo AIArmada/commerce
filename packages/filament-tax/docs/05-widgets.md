@@ -50,7 +50,7 @@ Overview statistics showing counts of tax entities.
 | Tax Zones | Count of active zones | `TaxZone::query()->where('is_active', 1)->count()` |
 | Tax Rates | Count of active rates | `TaxRate::query()->where('is_active', 1)->count()` |
 | Tax Classes | Count of active classes | `TaxClass::query()->where('is_active', 1)->count()` |
-| Active Exemptions | Count of approved exemptions inside their validity window | `TaxExemption::query()->where('status', 'approved')` plus `starts_at`/`expires_at` bounds |
+| Active Exemptions | Count of approved exemptions for registered entity types inside their validity window | `TaxExemption::query()->where('status', 'approved')` plus registered entity type and `starts_at`/`expires_at` bounds |
 
 ### Implementation
 

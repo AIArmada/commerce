@@ -183,6 +183,38 @@ When the `aiarmada/tax` package is installed, checkout calculates applicable tax
 
 3. **Calculation**: Tax amounts are computed and added to the session's pricing data.
 
+### Canonical Tax Snapshot
+
+`CalculateTaxStep` writes a canonical `tax_data` snapshot that `ProcessPaymentStep` validates before any charge and `CreateOrderStep` reconciles before creating order lines. A session is chargeable only when the snapshot covers every frozen cart line exactly once:
+
+```php
+'tax_data' => [
+    'lines' => [
+        'line-id' => [
+            'discount' => 500,
+            'additional_tax' => 300,
+            'included_tax' => 0,
+        ],
+    ],
+    'shipping_additional_tax' => 100,
+    'additional_total' => 400,
+    'total' => 400,
+    'included_total' => 0,
+],
+'tax_total' => 400,
+```
+
+- `lines` is keyed by the frozen cart line ID. Every cart line must appear exactly once, and no unknown line may appear.
+- `discount` is the bounded share of `discount_total` allocated to that line. It is capped by the sum of line bases; a discount larger than the cart is reconciled to the line bases instead of making order creation fail after payment.
+- `additional_tax` is tax added on top of the price and is the only line tax that contributes to `tax_total`. Tax included in the price belongs in `included_tax`.
+- `shipping_additional_tax` plus the sum of line `additional_tax` values must equal `tax_total`.
+- Totals must be non-negative integers in minor units.
+
+Custom tax steps must produce this shape from the same pricing line totals used by `TaxAdapter`, and must use `CheckoutTaxSnapshot::lines()`/`reconcile()` rather than computing discount allocations independently. Sessions with `tax_total > 0` but no canonical `lines` are rejected by `ProcessPaymentStep::validate()` and `CreateOrderStep`, before a charge or order write.
+
+> **danger**
+> There is no legacy proportional tax allocation fallback. Sessions created before this canonical snapshot existed, or by a custom tax step that only sets `tax_total`, must be drained or cancelled during deployment. Do not pay them; validation intentionally fails closed. Drain in-flight sessions before rolling out the new tax step, or let them expire and ask customers to restart checkout.
+
 ## Promotions Integration
 
 When the `aiarmada/promotions` package is installed, checkout can apply promotional discounts.

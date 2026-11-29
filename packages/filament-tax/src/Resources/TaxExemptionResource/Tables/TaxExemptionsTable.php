@@ -4,10 +4,16 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentTax\Resources\TaxExemptionResource\Tables;
 
-use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\FilamentTax\Actions\DownloadTaxExemptionCertificateAction;
+use AIArmada\FilamentTax\Support\FilamentTaxAuthz;
+use AIArmada\Tax\Actions\Exemption\ApproveExemptionAction;
+use AIArmada\Tax\Actions\Exemption\DeleteTaxExemptionsAction;
+use AIArmada\Tax\Actions\Exemption\RejectExemptionAction;
+use AIArmada\Tax\Actions\Exemption\RenewTaxExemptionAction;
 use AIArmada\Tax\Models\TaxExemption;
+use AIArmada\Tax\Queries\ExemptableEntityQuery;
 use AIArmada\Tax\States\TaxExemptionState\TaxExemptionState;
+use AIArmada\Tax\States\TaxExemptionState\UnderReviewState;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -31,12 +37,11 @@ final class TaxExemptionsTable
     {
         return $table
             ->columns([
-                TextColumn::make('exemptable.full_name')
-                    ->label('Customer')
-                    ->searchable()
-                    ->sortable()
+                TextColumn::make('exemptable_id')
+                    ->label('Entity')
+                    ->state(fn (TaxExemption $record): ?string => $record->exemptable === null ? null : ExemptableEntityQuery::label($record->exemptable))
                     ->placeholder('N/A')
-                    ->description(fn (TaxExemption $record): ?string => $record->exemptable_type === 'AIArmada\\Customers\\Features\\Segmentation\\Models\\CustomerGroup' ? 'Group' : null),
+                    ->description(fn (TaxExemption $record): ?string => ExemptableEntityQuery::types()[$record->exemptable_type] ?? null),
 
                 TextColumn::make('certificate_number')
                     ->label('Certificate #')
@@ -116,10 +121,10 @@ final class TaxExemptionsTable
                 Filter::make('expiring_soon')
                     ->label('Expiring in 30 days')
                     ->query(
-                        fn ($query) => $query
-                            ->whereNotNull('expires_at')
-                            ->where('expires_at', '>=', CarbonImmutable::now())
-                            ->where('expires_at', '<=', CarbonImmutable::now()->addDays(30))
+                        function (Builder $query): Builder {
+                            /** @var Builder<TaxExemption> $query */
+                            return $query->expiringWithin(30);
+                        }
                     )
                     ->toggle(),
 
@@ -135,11 +140,11 @@ final class TaxExemptionsTable
             ->recordActions([
                 ActionGroup::make([
                     ViewAction::make()
-                        ->authorize(fn (): bool => auth()->user()?->can('tax.exemptions.view') ?? false),
+                        ->authorize(fn (?TaxExemption $record = null): bool => FilamentTaxAuthz::recordOrPermission('view', $record, 'tax.exemptions.view')),
                     EditAction::make()
-                        ->authorize(fn (): bool => auth()->user()?->can('tax.exemptions.update') ?? false),
+                        ->authorize(fn (?TaxExemption $record = null): bool => FilamentTaxAuthz::recordOrPermission('update', $record, 'tax.exemptions.update')),
                     Action::make('download_certificate')
-                        ->authorize(fn (): bool => auth()->user()?->can('tax.exemptions.download') ?? false)
+                        ->authorize(fn (?TaxExemption $record = null): bool => FilamentTaxAuthz::recordOrPermission('download', $record, 'tax.exemptions.download'))
                         ->label('Download Certificate')
                         ->icon(Heroicon::OutlinedArrowDownTray)
                         ->visible(fn (TaxExemption $record): bool => filled($record->document_path))
@@ -156,26 +161,22 @@ final class TaxExemptionsTable
                             }
                         }),
                     Action::make('approve')
-                        ->authorize(fn (): bool => auth()->user()?->can('tax.exemptions.approve') ?? false)
+                        ->authorize(fn (?TaxExemption $record = null): bool => FilamentTaxAuthz::recordOrPermission('approve', $record, 'tax.exemptions.approve'))
                         ->label('Approve')
                         ->icon(Heroicon::OutlinedCheckBadge)
                         ->color('success')
-                        ->visible(fn (TaxExemption $record): bool => $record->isPending())
+                        ->visible(fn (TaxExemption $record): bool => $record->isPending() || $record->status instanceof UnderReviewState)
                         ->requiresConfirmation()
                         ->action(function (TaxExemption $record): void {
-                            OwnerWriteGuard::findOrFailForOwner(
-                                TaxExemption::class,
-                                $record->getKey(),
-                                includeGlobal: false,
-                                message: 'Tax exemption is not accessible in the current owner scope.',
-                            )->approve();
+                            app(ApproveExemptionAction::class)->executeMany([$record->getKey()]);
                         })
                         ->successNotificationTitle('Exemption approved'),
                     Action::make('renew')
-                        ->authorize(fn (): bool => auth()->user()?->can('tax.exemptions.renew') ?? false)
+                        ->authorize(fn (?TaxExemption $record = null): bool => FilamentTaxAuthz::recordOrPermission('renew', $record, 'tax.exemptions.renew'))
                         ->label('Renew')
                         ->icon(Heroicon::OutlinedArrowPath)
                         ->color('warning')
+                        ->visible(fn (TaxExemption $record): bool => $record->isApproved())
                         ->form([
                             DatePicker::make('new_expires_at')
                                 ->label('New Expiry Date')
@@ -184,82 +185,50 @@ final class TaxExemptionsTable
                                 ->after('today'),
                         ])
                         ->action(function (TaxExemption $record, array $data): void {
-                            OwnerWriteGuard::findOrFailForOwner(
-                                TaxExemption::class,
-                                $record->getKey(),
-                                includeGlobal: false,
-                                message: 'Tax exemption is not accessible in the current owner scope.',
-                            )->update(['expires_at' => $data['new_expires_at']]);
+                            app(RenewTaxExemptionAction::class)->execute($record->getKey(), $data['new_expires_at']);
                         })
                         ->successNotificationTitle('Exemption renewed'),
                     DeleteAction::make()
-                        ->authorize(fn (): bool => auth()->user()?->can('tax.exemptions.delete') ?? false)
-                        ->using(function (TaxExemption $record): void {
-                            OwnerWriteGuard::findOrFailForOwner(
-                                TaxExemption::class,
-                                $record->getKey(),
-                                includeGlobal: false,
-                                message: 'Tax exemption is not accessible in the current owner scope.',
-                            )->delete();
+                        ->authorize(fn (?TaxExemption $record = null): bool => FilamentTaxAuthz::recordOrPermission('delete', $record, 'tax.exemptions.delete'))
+                        ->using(function (TaxExemption $record): bool {
+                            app(DeleteTaxExemptionsAction::class)->execute([$record->getKey()]);
+
+                            return true;
                         }),
                 ]),
             ])
             ->toolbarActions([
                 BulkAction::make('approve')
-                    ->authorize(fn (): bool => auth()->user()?->can('tax.exemptions.approve') ?? false)
+                    ->authorize(fn (): bool => FilamentTaxAuthz::check('tax.exemptions.approve'))
+                    ->authorizeIndividualRecords('approve')
                     ->label('Approve Selected')
                     ->icon(Heroicon::OutlinedCheckBadge)
                     ->color('success')
                     ->requiresConfirmation()
                     ->action(function ($records): void {
-                        foreach ($records as $record) {
-                            $verified = OwnerWriteGuard::findOrFailForOwner(
-                                TaxExemption::class,
-                                $record->getKey(),
-                                includeGlobal: false,
-                                message: 'Tax exemption is not accessible in the current owner scope.',
-                            );
-
-                            $verified->approve();
-                        }
+                        app(ApproveExemptionAction::class)->executeMany($records->modelKeys());
                     })
                     ->deselectRecordsAfterCompletion(),
                 BulkAction::make('reject')
-                    ->authorize(fn (): bool => auth()->user()?->can('tax.exemptions.reject') ?? false)
+                    ->authorize(fn (): bool => FilamentTaxAuthz::check('tax.exemptions.reject'))
+                    ->authorizeIndividualRecords('reject')
                     ->label('Reject Selected')
                     ->icon(Heroicon::OutlinedXCircle)
                     ->color('danger')
                     ->requiresConfirmation()
                     ->action(function ($records): void {
-                        foreach ($records as $record) {
-                            $verified = OwnerWriteGuard::findOrFailForOwner(
-                                TaxExemption::class,
-                                $record->getKey(),
-                                includeGlobal: false,
-                                message: 'Tax exemption is not accessible in the current owner scope.',
-                            );
-
-                            $verified->reject('Bulk rejected');
-                        }
+                        app(RejectExemptionAction::class)->executeMany($records->modelKeys(), 'Bulk rejected');
                     })
                     ->deselectRecordsAfterCompletion(),
                 BulkAction::make('delete')
-                    ->authorize(fn (): bool => auth()->user()?->can('tax.exemptions.delete') ?? false)
+                    ->authorize(fn (): bool => FilamentTaxAuthz::check('tax.exemptions.delete'))
+                    ->authorizeIndividualRecords('delete')
                     ->label('Delete Selected')
                     ->icon(Heroicon::OutlinedTrash)
                     ->color('danger')
                     ->requiresConfirmation()
                     ->action(function ($records): void {
-                        foreach ($records as $record) {
-                            $verified = OwnerWriteGuard::findOrFailForOwner(
-                                TaxExemption::class,
-                                $record->getKey(),
-                                includeGlobal: false,
-                                message: 'Tax exemption is not accessible in the current owner scope.',
-                            );
-
-                            $verified->delete();
-                        }
+                        app(DeleteTaxExemptionsAction::class)->execute($records->modelKeys());
                     })
                     ->deselectRecordsAfterCompletion(),
             ]);

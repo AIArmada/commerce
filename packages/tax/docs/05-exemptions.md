@@ -52,8 +52,8 @@ $exemption = TaxExemption::create([
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `exemptable_id` | string | UUID of the exempt entity |
-| `exemptable_type` | string | Model class (polymorphic) |
+| `exemptable_id` | int\|string | Primary key of the exempt entity (UUID or integer keys) |
+| `exemptable_type` | string | Canonical morph class or alias (polymorphic) |
 | `tax_zone_id` | string\|null | Specific zone, or null for all |
 | `reason` | string | Exemption reason |
 | `certificate_number` | string\|null | Certificate/document number |
@@ -64,6 +64,9 @@ $exemption = TaxExemption::create([
 | `revoked_at` | datetime\|null | When revoked |
 | `starts_at` | datetime\|null | When exemption begins |
 | `expires_at` | datetime\|null | When exemption ends |
+
+> **info**
+> Exemption writes normalize `exemptable_type` to the model's canonical morph identifier. With a Laravel morph map, `App\Models\Customer` is stored as its alias (for example `customer`); without one, the fully qualified class name is stored. Integer and UUID keys are both accepted. The exemption morph key is a string column, independent of `commerce-support.database.morph_key_type`.
 
 ## Approval Workflow
 
@@ -181,11 +184,13 @@ $exemption = TaxExemption::create([
 ### Renewals
 
 ```php
-// Extend an existing exemption
-$exemption->update([
-    'expires_at' => now()->addYear(),
-]);
+use AIArmada\Tax\Actions\Exemption\RenewTaxExemptionAction;
+
+// Extend an approved exemption
+app(RenewTaxExemptionAction::class)->execute($exemption->id, now()->addYear()->toDateString());
 ```
+
+Renewal requires an approved state and a new expiry after today and any existing expiry. A terminal state cannot be renewed; submit a new request for a rejected, revoked, or explicitly expired exemption.
 
 ## Querying Exemptions
 
@@ -196,6 +201,9 @@ use AIArmada\Tax\Models\TaxExemption;
 
 // Active = approved + started + not expired
 $active = TaxExemption::active()->get();
+
+// Approved exemptions due to expire within the next 30 days
+$expiring = TaxExemption::expiringWithin(30)->get();
 ```
 
 ### By Status
@@ -477,7 +485,10 @@ $result->exemptionReason;  // 'Registered charity - Tax ID: 12345'
 // ExpiringExemptionsWidget shows exemptions expiring in 30 days
 
 // 5. Admin renews
-$exemption->update([
-    'expires_at' => now()->addYear(),
-]);
+app(\AIArmada\Tax\Actions\Exemption\RenewTaxExemptionAction::class)
+    ->execute($exemption->id, now()->addYear()->toDateString());
 ```
+
+Exemptable IDs are stored as strings independently of the application's default morph-key strategy. This allows both numeric IDs and UUIDs in the same exemption table. Persist the canonical morph alias configured for the entity. On an existing deployment, plan an explicit schema and morph-map cutover before deploying; this package does not perform a compatibility read or automatic backfill.
+
+The Filament exemption editor and list use `tax.features.exemptions.entities`, a map from model classes to definitions containing `label`. Register a non-owner-scoped entity explicitly with `global => true`; tenant-scoped models always retain their owner restriction. For example, the demo registers its User model. Custom non-owner models should expose `name` and `email` for the editor's search. Only canonical configured types are listed, and their related entity is loaded within the current owner scope.

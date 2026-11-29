@@ -6,15 +6,17 @@ namespace AIArmada\Checkout\Drivers;
 
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Runtime\CheckoutTaxProvider;
+use AIArmada\Checkout\Support\CheckoutTaxSnapshot;
 use AIArmada\Tax\Contracts\TaxCalculatorInterface;
 use AIArmada\Tax\Data\TaxResultData;
+use AIArmada\Tax\Services\TaxCalculationMemo;
 
 final class TaxAdapter implements CheckoutTaxProvider
 {
     /**
      * Calculate tax for the checkout session.
      *
-     * @return array{total: int, rate: float, breakdown: array<array<string, mixed>>, taxable_amount: int, exempt: bool}
+     * @return array{total: int, included_total: int, additional_total: int, lines: array<string, array{discount: int, additional_tax: int, included_tax: int}>, shipping_additional_tax: int, rate: float, breakdown: array<array<string, mixed>>, taxable_amount: int, exempt: bool}
      */
     public function calculateTax(CheckoutSession $session): array
     {
@@ -26,22 +28,34 @@ final class TaxAdapter implements CheckoutTaxProvider
         $taxCalculator = app(TaxCalculatorInterface::class);
 
         $context = $this->buildTaxContext($session);
+        $context['_tax_memo'] = new TaxCalculationMemo;
         $taxableItems = $this->buildTaxableItems($session);
 
         $totalTax = 0;
+        $includedTax = 0;
         $weightedRateAmount = 0;
         $weightedRateBase = 0;
         $taxableAmount = 0;
         $breakdown = [];
+        $lines = [];
+        $shippingAdditionalTax = 0;
         $isExempt = true;
+        $evaluatedAny = false;
 
         foreach ($taxableItems as $taxableItem) {
-            $lineTaxableAmount = (int) ($taxableItem['taxable_amount'] ?? 0);
+            $lineId = $taxableItem['line_id'];
+            $lines[$lineId] = [
+                'discount' => $taxableItem['discount'],
+                'additional_tax' => 0,
+                'included_tax' => 0,
+            ];
+            $lineTaxableAmount = $taxableItem['taxable_amount'];
 
             if ($lineTaxableAmount <= 0) {
                 continue;
             }
 
+            $evaluatedAny = true;
             $result = $taxCalculator->calculateTax(
                 amountInCents: $lineTaxableAmount,
                 taxClass: (string) ($taxableItem['tax_class'] ?? 'standard'),
@@ -49,20 +63,25 @@ final class TaxAdapter implements CheckoutTaxProvider
             );
 
             $taxableAmount += $lineTaxableAmount;
+            $lines[$lineId][$result->includedInPrice ? 'included_tax' : 'additional_tax'] = $result->taxAmount;
             $totalTax += $result->taxAmount;
+            $includedTax += $result->includedInPrice ? $result->taxAmount : 0;
             $weightedRateAmount += $result->ratePercentage * $lineTaxableAmount;
             $weightedRateBase += $lineTaxableAmount;
             $isExempt = $isExempt && $result->isExempt();
-            $breakdown = array_merge($breakdown, $this->normalizeBreakdown($result, 'items'));
+            array_push($breakdown, ...$this->normalizeBreakdown($result, 'items', (string) $lineId));
         }
 
         if ($session->shipping_total > 0) {
+            $evaluatedAny = true;
             $shippingResult = $taxCalculator->calculateShippingTax(
                 shippingAmountInCents: $session->shipping_total,
                 context: $context,
             );
 
+            $shippingAdditionalTax = $shippingResult->includedInPrice ? 0 : $shippingResult->taxAmount;
             $totalTax += $shippingResult->taxAmount;
+            $includedTax += $shippingResult->includedInPrice ? $shippingResult->taxAmount : 0;
             $weightedRateAmount += $shippingResult->ratePercentage * $session->shipping_total;
             $weightedRateBase += $session->shipping_total;
             $isExempt = $isExempt && $shippingResult->isExempt();
@@ -71,7 +90,7 @@ final class TaxAdapter implements CheckoutTaxProvider
                 $taxableAmount += $session->shipping_total;
             }
 
-            $breakdown = array_merge($breakdown, $this->normalizeBreakdown($shippingResult, 'shipping'));
+            array_push($breakdown, ...$this->normalizeBreakdown($shippingResult, 'shipping'));
         }
 
         $rate = $weightedRateBase > 0
@@ -80,25 +99,32 @@ final class TaxAdapter implements CheckoutTaxProvider
 
         return [
             'total' => $totalTax,
+            'included_total' => $includedTax,
+            'additional_total' => $totalTax - $includedTax,
+            'lines' => $lines,
+            'shipping_additional_tax' => $shippingAdditionalTax,
             'rate' => $rate,
             'breakdown' => $breakdown,
             'taxable_amount' => $taxableAmount,
-            'exempt' => $isExempt,
+            'exempt' => $evaluatedAny && $isExempt,
         ];
     }
 
     /**
-     * @return array{total: int, rate: float, breakdown: array<mixed>, taxable_amount: int, exempt: bool}
+     * @return array{total: int, included_total: int, additional_total: int, lines: array<string, array{discount: int, additional_tax: int, included_tax: int}>, shipping_additional_tax: int, rate: float, breakdown: array<mixed>, taxable_amount: int, exempt: bool}
      */
     private function getDefaultTaxResult(CheckoutSession $session): array
     {
-        // Default: no tax when tax package is not installed
         return [
             'total' => 0,
+            'included_total' => 0,
+            'additional_total' => 0,
+            'lines' => [],
+            'shipping_additional_tax' => 0,
             'rate' => 0.0,
             'breakdown' => [],
-            'taxable_amount' => $session->subtotal - $session->discount_total,
-            'exempt' => true,
+            'taxable_amount' => max(0, $session->subtotal - $session->discount_total),
+            'exempt' => false,
         ];
     }
 
@@ -112,6 +138,7 @@ final class TaxAdapter implements CheckoutTaxProvider
         $preferredAddress = $shippingAddress !== [] ? $shippingAddress : $billingAddress;
 
         return [
+            'currency' => $session->currency,
             'address' => $preferredAddress,
             'shipping_address' => $shippingAddress,
             'billing_address' => $billingAddress,
@@ -121,44 +148,24 @@ final class TaxAdapter implements CheckoutTaxProvider
     }
 
     /**
-     * @return array<int, array<string, mixed>>
+     * @return array<int, array{line_id: string, discount: int, tax_class: mixed, taxable_amount: int}>
      */
     private function buildTaxableItems(CheckoutSession $session): array
     {
-        $pricingItems = array_values($session->pricing_data['items'] ?? []);
-        $cartItems = array_values($session->cart_snapshot['items'] ?? []);
-
-        $baseAmounts = [];
-
-        foreach ($pricingItems as $index => $pricingItem) {
-            $cartItem = $cartItems[$index] ?? [];
-            $quantity = max(1, (int) ($pricingItem['quantity'] ?? $cartItem['quantity'] ?? 1));
-            $lineTotal = (int) ($pricingItem['line_total'] ?? (($pricingItem['unit_price'] ?? $cartItem['price'] ?? 0) * $quantity));
-
-            $baseAmounts[$index] = max(0, $lineTotal);
-        }
-
-        if ($baseAmounts === []) {
-            foreach ($cartItems as $index => $cartItem) {
-                $quantity = max(1, (int) ($cartItem['quantity'] ?? 1));
-                $baseAmounts[$index] = max(0, (int) (($cartItem['price'] ?? 0) * $quantity));
-            }
-        }
-
-        $allocatedDiscounts = $this->allocateAmount((int) $session->discount_total, $baseAmounts);
-
         $taxableItems = [];
 
-        foreach ($baseAmounts as $index => $baseAmount) {
-            $pricingItem = $pricingItems[$index] ?? [];
-            $cartItem = $cartItems[$index] ?? [];
+        foreach (CheckoutTaxSnapshot::lines($session, requireStableIds: true) as $line) {
+            $cartItem = $line['cart'];
+            $pricingItem = $line['pricing'];
             $attributes = is_array($cartItem['attributes'] ?? null) ? $cartItem['attributes'] : [];
-            $isTaxable = (bool) ($attributes['is_taxable'] ?? true);
+            $isTaxable = (bool) ($attributes['is_taxable'] ?? $cartItem['is_taxable'] ?? $pricingItem['is_taxable'] ?? true);
 
             $taxableItems[] = [
-                'tax_class' => $attributes['tax_class'] ?? $pricingItem['tax_class'] ?? 'standard',
+                'line_id' => $line['line_id'],
+                'discount' => $line['discount'],
+                'tax_class' => $attributes['tax_class'] ?? $cartItem['tax_class'] ?? $pricingItem['tax_class'] ?? 'standard',
                 'taxable_amount' => $isTaxable
-                    ? max(0, $baseAmount - ($allocatedDiscounts[$index] ?? 0))
+                    ? max(0, $line['base'] - $line['discount'])
                     : 0,
             ];
         }
@@ -167,46 +174,12 @@ final class TaxAdapter implements CheckoutTaxProvider
     }
 
     /**
-     * @param  array<int, int>  $bases
-     * @return array<int, int>
-     */
-    private function allocateAmount(int $amount, array $bases): array
-    {
-        $allocations = array_fill(0, count($bases), 0);
-        $remainingAmount = max(0, $amount);
-        $positiveIndexes = array_values(array_filter(array_keys($bases), fn (int $index): bool => ($bases[$index] ?? 0) > 0));
-
-        if ($positiveIndexes === [] || $remainingAmount === 0) {
-            return $allocations;
-        }
-
-        $remainingBase = array_sum(array_intersect_key($bases, array_flip($positiveIndexes)));
-
-        foreach ($positiveIndexes as $position => $index) {
-            if ($position === array_key_last($positiveIndexes)) {
-                $allocations[$index] = $remainingAmount;
-
-                break;
-            }
-
-            $base = $bases[$index];
-            $allocated = (int) floor(($base / $remainingBase) * $remainingAmount);
-
-            $allocations[$index] = $allocated;
-            $remainingAmount -= $allocated;
-            $remainingBase -= $base;
-        }
-
-        return $allocations;
-    }
-
-    /**
      * @return array<int, array<string, mixed>>
      */
-    private function normalizeBreakdown(TaxResultData $result, string $source): array
+    private function normalizeBreakdown(TaxResultData $result, string $source, ?string $lineId = null): array
     {
         return array_map(
-            fn (array $entry): array => array_merge($entry, ['source' => $source]),
+            fn (array $entry): array => array_merge($entry, ['source' => $source, 'line_id' => $lineId, 'included_in_price' => $result->includedInPrice]),
             $result->breakdown,
         );
     }

@@ -65,7 +65,7 @@ TaxZone::forOwner($owner, $includeGlobal);   // Owner scoped
 ```
 
 > **info**
-> `forAddress()` filters by country and state in SQL and orders by priority. Postcode patterns are evaluated in PHP, so the `$postcode` argument does not narrow the query — call `matchesAddress()` on each candidate before accepting a zone.
+> `forAddress()` filters by country and state in SQL and orders by priority. Missing state or postcode values exclude restricted zones in SQL. Postcode patterns are evaluated in PHP — call `matchesAddress()` on each candidate before accepting a zone.
 
 ### Methods
 
@@ -91,13 +91,22 @@ TaxZone::factory()->withPriority(10)->create();
 
 ### Postcode Matching
 
-Postcodes support three patterns:
+Postcodes support exact values, ranges and wildcards. Matching trims surrounding whitespace and is case-insensitive:
 
 | Pattern | Example | Matches |
 |---------|---------|---------|
-| Exact | `43000` | Only `43000` |
+| Exact | `43000` | Only `43000` (also ` 43000 ` and `43000` in any case) |
 | Range | `43000-43999` | `43000` through `43999` |
+| Prefixed range | `SW1A1-SW1A9` | `SW1A1` through `SW1A9`; prefixes must match exactly |
 | Wildcard | `43*` | `43000`, `43100`, etc. |
+
+Only `*` is a wildcard. A `?` and bracketed characters are literal, so `A[B]*` matches `A[B]1` but not `AB1`.
+
+Internal spaces and hyphens are significant. Spaced postcodes such as `SW1A 1AA` can use exact values or wildcards. ZIP+4 values such as `10001-1234` can use exact values or wildcards but not numeric ranges; `10000-19999` does not match `10001-1234`. Postcode and pattern inputs longer than 255 characters do not match.
+
+> **info**
+> Wildcard matching is a bounded literal-segment scan, not a regular expression. It preserves literal `?` and bracket semantics and avoids catastrophic backtracking on patterns with many wildcards.
+
 
 ---
 
@@ -138,6 +147,20 @@ Schema::create('tax_rates', function (Blueprint $table) {
 | `is_shipping` | bool | Applies to shipping |
 | `priority` | int | Application order |
 | `is_active` | bool | Rate is active |
+
+> **info**
+> `tax_class` accepts the reserved built-in slugs `standard`, `reduced`, `zero`, and `exempt` without a `tax_classes` row. Built-in slugs are canonicalised to lowercase on write; any other slug must reference at least one `TaxClass` row in the rate's owner scope.
+
+### Reference Write Protection
+
+`TaxRate` writes that create a rate or change `zone_id` or `tax_class` run in a transaction on the model connection. The referenced zone and class rows are locked (`FOR SHARE`) before the rate row is written, in a deterministic order, and the locks are held until the surrounding transaction commits or rolls back. A rate cannot be pointed at a missing or out-of-scope parent, and a concurrent class or zone deletion either waits for the write or the rate write fails.
+
+The same protection applies to direct model writes (`TaxRate::create()`, `$rate->save()`, `$rate->update()`) and to `SaveTaxRateAction`. Reparenting a rate locks only the destination zone and class; it never locks the class or zone being left, so a deletion of the old parent cannot invert the lock order.
+
+`TaxExemption` writes that create an exemption or change `tax_zone_id` use the same parent-first zone lock. Exemption lifecycle and bulk actions lock the exemption row before changing status.
+
+> **warning**
+> Query-builder writes such as `TaxRate::query()->update(...)` and `TaxRate::query()->insert(...)` bypass model events and reference locks. Use model writes or `SaveTaxRateAction` for changes to `zone_id` or `tax_class`.
 
 ### Rate Storage
 
@@ -259,6 +282,18 @@ TaxClass::factory()->create([
     'slug' => 'digital',
 ]);
 ```
+
+### Deleting Classes
+
+Both `$class->delete()` and `DeleteTaxClassesAction` are supported. Deletion runs in one transaction and locks every class in the affected owner scope (`FOR UPDATE`) once, ordered by `is_default` descending, then `position`, then `id`. Rates are reassigned before any class row is removed.
+
+- A bulk deletion never reassigns a rate to another class that is part of the same deletion.
+- Rates move to the first retained class in that order, or to the built-in `standard` slug when no class remains.
+- Deleting an owner class changes only that owner's rates.
+- Deleting a global class changes global rates to the retained global class. Owned rates that reference the global class move to the built-in `standard` slug, while owners that define their own class with the same slug keep their rates unchanged.
+- The built-in slugs always remain valid, so deleting a class row whose slug is reserved cannot leave a dangling reference.
+
+Deleting a global class requires explicit global owner context when owner mode is enabled. See [Multitenancy](07-multitenancy.md).
 
 ---
 
@@ -403,7 +438,7 @@ public function getActivitylogOptions(): LogOptions
 Responsible for applying one or more tax rates to an amount and computing the total tax with a breakdown.
 
 ```php
-use AIArmada\Tax\Contracts\TaxRateApplierInterface;
+use AIArmada\Tax\Services\RateApplier\TaxRateApplierInterface;
 use AIArmada\Tax\Models\TaxRate;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -467,7 +502,7 @@ It handles:
 Responsible for resolving a `TaxZone` from a zone ID and/or address context.
 
 ```php
-use AIArmada\Tax\Contracts\TaxZoneResolverInterface;
+use AIArmada\Tax\Services\ZoneResolver\TaxZoneResolverInterface;
 
 class CheckoutService
 {
@@ -515,17 +550,10 @@ $this->app->singleton(
 );
 ```
 
-### Cascade Deletes
+### Zone Deletion
 
-`TaxZone` implements application-level cascade deletes:
+Use `DeleteTaxZonesAction` to delete zones in a transaction. `CascadeTaxZoneDeletionAction` locks the zone row (`FOR UPDATE`) before checking exemptions and deleting dependent rates, and holds that lock until the transaction commits. It refuses to delete a zone referenced by any exemption, including historical records. Deactivate such zones instead to preserve their audit history and exemption boundaries.
 
-```php
-protected static function booted(): void
-{
-    static::deleting(function (TaxZone $zone): void {
-        $zone->rates()->delete();
-    });
-}
-```
+Exemption requests and updates reject nonexistent or inaccessible zones and expiry dates at or before the start date.
 
 No database-level foreign key constraints are used.

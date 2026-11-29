@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentTax\Resources\TaxExemptionResource\Pages;
 
-use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
-use AIArmada\CommerceSupport\Traits\HasOwner;
+use AIArmada\FilamentTax\Actions\ValidateExemptableEntityAction;
 use AIArmada\FilamentTax\Resources\TaxExemptionResource;
+use AIArmada\FilamentTax\Support\FilamentTaxAuthz;
+use AIArmada\Tax\Actions\Exemption\DeleteTaxExemptionsAction;
+use AIArmada\Tax\Actions\Exemption\UpdateTaxExemptionAction;
 use Filament\Actions;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
@@ -15,41 +17,27 @@ class EditTaxExemption extends EditRecord
 {
     protected static string $resource = TaxExemptionResource::class;
 
-    protected function beforeSave(): void
+    protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        $this->validateExemptableEntity();
+        $data = app(ValidateExemptableEntityAction::class)->execute($data);
+
+        return app(UpdateTaxExemptionAction::class)->execute($record->getKey(), $data);
     }
 
     protected function getHeaderActions(): array
     {
         return [
             Actions\ViewAction::make()
-                ->authorize(fn (): bool => auth()->user()?->can('tax.exemptions.view') ?? false),
+                ->record($this->getRecord())
+                ->authorize(fn (?Model $record = null): bool => FilamentTaxAuthz::recordOrPermission('view', $record, 'tax.exemptions.view')),
             Actions\DeleteAction::make()
-                ->authorize(fn (): bool => auth()->user()?->can('tax.exemptions.delete') ?? false),
+                ->record($this->getRecord())
+                ->authorize(fn (?Model $record = null): bool => FilamentTaxAuthz::recordOrPermission('delete', $record, 'tax.exemptions.delete'))
+                ->using(function (Model $record): bool {
+                    app(DeleteTaxExemptionsAction::class)->execute([$record->getKey()]);
+
+                    return true;
+                }),
         ];
-    }
-
-    /**
-     * Revalidate that the exemptable entity belongs to the current owner.
-     * UI-level scoping is not sufficient; server-side revalidation is mandatory.
-     */
-    private function validateExemptableEntity(): void
-    {
-        $exemptableType = $this->data['exemptable_type'] ?? null;
-        $exemptableId = $this->data['exemptable_id'] ?? null;
-
-        if (! $exemptableType || ! $exemptableId) {
-            return;
-        }
-
-        if (! class_exists($exemptableType) || ! is_a($exemptableType, Model::class, true)) {
-            return;
-        }
-
-        // If the exemptable model has owner scoping, validate it belongs to the current owner
-        if (in_array(HasOwner::class, class_uses_recursive($exemptableType), true)) {
-            OwnerWriteGuard::findOrFailForOwner($exemptableType, $exemptableId);
-        }
     }
 }

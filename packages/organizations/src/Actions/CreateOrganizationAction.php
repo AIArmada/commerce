@@ -6,28 +6,43 @@ namespace AIArmada\Organizations\Actions;
 
 use AIArmada\Membership\Actions\AddMemberAction;
 use AIArmada\Membership\Enums\MemberRole;
-use AIArmada\Organizations\Contracts\OrganizationLifecycleHook;
 use AIArmada\Organizations\Enums\OrganizationStatus;
 use AIArmada\Organizations\Enums\OrganizationVisibility;
+use AIArmada\Organizations\Extensions\OrganizationLifecycleHook;
 use AIArmada\Organizations\Models\Organization;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 final class CreateOrganizationAction
 {
     use AsAction;
+
+    public function __construct(
+        private readonly AddMemberAction $addMember,
+        private readonly OrganizationLifecycleHook $lifecycleHook,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $attributes
      */
     public function handle(Model $creator, array $attributes = []): Organization
     {
+        if (! $creator->exists || $creator->getKey() === null) {
+            throw new InvalidArgumentException('The creator must use the organization member model and be persisted.');
+        }
+
+        $member = (new Organization)->members()->getRelated()->newQuery()->whereKey($creator->getKey())->first();
+
+        if ($member === null || ! $member->is($creator) || ! is_a($creator, $member::class)) {
+            throw new InvalidArgumentException('The creator must use the organization member model and be persisted.');
+        }
+
         $name = $attributes['name'] ?? null;
 
         if (! is_string($name) || mb_trim($name) === '') {
@@ -58,7 +73,7 @@ final class CreateOrganizationAction
 
         for ($attempt = 0; $attempt < 3; $attempt++) {
             try {
-                return DB::transaction(function () use ($creator, $description, $name, $slug): Organization {
+                return (new Organization)->getConnection()->transaction(function () use ($creator, $description, $name, $slug): Organization {
                     $slug = $this->uniqueSlug($slug ?? Str::slug($name));
                     $now = CarbonImmutable::now();
 
@@ -73,10 +88,12 @@ final class CreateOrganizationAction
                         'created_by' => (string) $creator->getKey(),
                         'last_state_change_at' => $now,
                     ]);
-                    $organization->save();
+                    if (! $organization->save()) {
+                        throw new RuntimeException('Organization save was cancelled.');
+                    }
 
-                    app(AddMemberAction::class)->handle($organization, $creator, MemberRole::Owner);
-                    app(OrganizationLifecycleHook::class)->created($organization, $creator);
+                    $this->addMember->handle($organization, $creator, MemberRole::Owner);
+                    $organization->getConnection()->afterCommit(fn () => $this->lifecycleHook->created($organization, $creator));
 
                     return $organization;
                 });
@@ -92,21 +109,28 @@ final class CreateOrganizationAction
 
     private function uniqueSlug(string $slug): string
     {
-        $base = mb_trim($slug) !== '' ? Str::slug($slug) : Str::lower((string) Str::uuid());
-        $base = mb_substr($base, 0, 250);
-        $candidate = $base;
-        $suffix = 2;
+        $base = Str::slug($slug);
+        $base = $base !== '' ? $base : Str::lower((string) Str::uuid());
+        $candidate = $this->truncateSlug($base);
 
-        for ($attempt = 0; $attempt < 100; $attempt++) {
+        if (! Organization::query()->where('slug', $candidate)->exists()) {
+            return $candidate;
+        }
+
+        for ($suffix = 2; $suffix <= 101; $suffix++) {
+            $candidate = $this->truncateSlug($base, '-' . $suffix);
+
             if (! Organization::query()->where('slug', $candidate)->exists()) {
                 return $candidate;
             }
-
-            $candidate = $base . '-' . $suffix;
-            $suffix++;
         }
 
         throw new LogicException('Organization slug generation exhausted its collision budget.');
+    }
+
+    private function truncateSlug(string $base, string $suffix = ''): string
+    {
+        return mb_substr($base, 0, 255 - mb_strlen($suffix)) . $suffix;
     }
 
     private function isSlugUniquenessViolation(QueryException $exception): bool

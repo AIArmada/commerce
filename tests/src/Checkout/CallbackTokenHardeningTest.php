@@ -249,7 +249,7 @@ it('loads the completed callback order in the verified owner context', function 
 });
 
 it('rejects completed callbacks when the session owner no longer exists', function (): void {
-    config()->set('checkout.owner.enabled', true);
+    config()->set('checkout.owner.enabled', false);
 
     $session = CheckoutSession::forceCreate([
         'cart_id' => 'missing-owner-callback',
@@ -262,6 +262,8 @@ it('rejects completed callbacks when the session owner no longer exists', functi
             'callback_token_created_at' => CarbonImmutable::now()->toIso8601String(),
         ],
     ]);
+
+    config()->set('checkout.owner.enabled', true);
 
     $outcome = app(HandleCheckoutPaymentCallback::class)->handle(
         sessionId: (string) $session->getKey(),

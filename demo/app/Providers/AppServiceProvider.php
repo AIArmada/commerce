@@ -121,6 +121,7 @@ final class AppServiceProvider extends ServiceProvider
         config()->set('filament-cart.owner.enabled', true);
         config()->set('pricing.features.owner.enabled', true);
         config()->set('tax.features.owner.enabled', true);
+        config()->set('tax.features.exemptions.entities.' . User::class, ['label' => 'User', 'global' => true]);
         config()->set('vouchers.owner.enabled', true);
         config()->set('jnt.owner.enabled', true);
         config()->set('affiliates.owner.enabled', true);
@@ -216,6 +217,7 @@ final class AppServiceProvider extends ServiceProvider
             'category' => Category::class,
             'user' => User::class,
             'customer' => Customer::class,
+            'customer_group' => \AIArmada\Customers\Features\Segmentation\Models\CustomerGroup::class,
             'cart' => CartModel::class,
             'tax_zone' => TaxZone::class,
             'tax_rate' => TaxRate::class,

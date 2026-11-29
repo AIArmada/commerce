@@ -38,6 +38,8 @@ function bindOwnerResolverForFilamentTax(?Model $owner): void
 }
 
 it('scopes filament tax resources and badges to the current owner', function (): void {
+    config()->set('tax.features.exemptions.entities.' . TaxClass::class, ['label' => 'Tax class']);
+
     config()->set('tax.features.owner.enabled', true);
     config()->set('tax.features.owner.include_global', false);
 

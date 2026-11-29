@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentTax\Resources\TaxRateResource\Tables;
 
-use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
-use AIArmada\Tax\Models\TaxRate;
+use AIArmada\FilamentTax\Support\FilamentTaxAuthz;
+use AIArmada\Tax\Actions\DeleteTaxRatesAction;
+use AIArmada\Tax\Actions\SetTaxRatesActiveAction;
 use Filament\Actions\BulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
@@ -16,6 +17,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 final class TaxRatesTable
 {
@@ -106,64 +108,40 @@ final class TaxRatesTable
             ])
             ->recordActions([
                 ViewAction::make()
-                    ->authorize(fn (): bool => auth()->user()?->can('tax.rates.view') ?? false),
+                    ->authorize(fn (?Model $record = null): bool => FilamentTaxAuthz::recordOrPermission('view', $record, 'tax.rates.view')),
                 EditAction::make()
-                    ->authorize(fn (): bool => auth()->user()?->can('tax.rates.update') ?? false),
+                    ->authorize(fn (?Model $record = null): bool => FilamentTaxAuthz::recordOrPermission('update', $record, 'tax.rates.update')),
             ])
             ->toolbarActions([
                 BulkAction::make('activate')
-                    ->authorize(fn (): bool => auth()->user()?->can('tax.rates.update') ?? false)
+                    ->authorize(fn (): bool => FilamentTaxAuthz::check('tax.rates.update'))
+                    ->authorizeIndividualRecords('update')
                     ->label('Activate')
                     ->icon(Heroicon::OutlinedCheckCircle)
                     ->color('success')
                     ->action(function ($records): void {
-                        foreach ($records as $record) {
-                            $verified = OwnerWriteGuard::findOrFailForOwner(
-                                TaxRate::class,
-                                $record->getKey(),
-                                includeGlobal: false,
-                                message: 'Tax rate is not accessible in the current owner scope.',
-                            );
-
-                            $verified->update(['is_active' => true]);
-                        }
+                        app(SetTaxRatesActiveAction::class)->execute($records->modelKeys(), true);
                     })
                     ->deselectRecordsAfterCompletion(),
                 BulkAction::make('deactivate')
-                    ->authorize(fn (): bool => auth()->user()?->can('tax.rates.update') ?? false)
+                    ->authorize(fn (): bool => FilamentTaxAuthz::check('tax.rates.update'))
+                    ->authorizeIndividualRecords('update')
                     ->label('Deactivate')
                     ->icon(Heroicon::OutlinedXCircle)
                     ->color('danger')
                     ->action(function ($records): void {
-                        foreach ($records as $record) {
-                            $verified = OwnerWriteGuard::findOrFailForOwner(
-                                TaxRate::class,
-                                $record->getKey(),
-                                includeGlobal: false,
-                                message: 'Tax rate is not accessible in the current owner scope.',
-                            );
-
-                            $verified->update(['is_active' => false]);
-                        }
+                        app(SetTaxRatesActiveAction::class)->execute($records->modelKeys(), false);
                     })
                     ->deselectRecordsAfterCompletion(),
                 BulkAction::make('delete')
-                    ->authorize(fn (): bool => auth()->user()?->can('tax.rates.delete') ?? false)
+                    ->authorize(fn (): bool => FilamentTaxAuthz::check('tax.rates.delete'))
+                    ->authorizeIndividualRecords('delete')
                     ->label('Delete Selected')
                     ->icon(Heroicon::OutlinedTrash)
                     ->color('danger')
                     ->requiresConfirmation()
                     ->action(function ($records): void {
-                        foreach ($records as $record) {
-                            $verified = OwnerWriteGuard::findOrFailForOwner(
-                                TaxRate::class,
-                                $record->getKey(),
-                                includeGlobal: false,
-                                message: 'Tax rate is not accessible in the current owner scope.',
-                            );
-
-                            $verified->delete();
-                        }
+                        app(DeleteTaxRatesAction::class)->execute($records->modelKeys());
                     })
                     ->deselectRecordsAfterCompletion(),
             ]);

@@ -6,10 +6,13 @@ namespace AIArmada\Tax\Models;
 
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
+use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
+use AIArmada\Tax\Actions\ReassignDeletedTaxClassRatesAction;
 use AIArmada\Tax\Database\Factories\TaxClassFactory;
+use AIArmada\Tax\Persistence\TaxClassDeletion;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -34,6 +37,7 @@ use Spatie\Activitylog\Support\LogOptions;
  */
 class TaxClass extends Model implements Auditable
 {
+    use DeletesAtomically;
     use HasCommerceAudit;
 
     /** @use HasFactory<TaxClassFactory> */
@@ -42,6 +46,10 @@ class TaxClass extends Model implements Auditable
     use HasOwner;
     use HasOwnerScopeConfig;
     use HasUuids;
+
+    public const string DEFAULT_SLUG = 'standard';
+
+    public const array RESERVED_SLUGS = [self::DEFAULT_SLUG, 'reduced', 'zero', 'exempt'];
 
     protected static string $ownerScopeConfigKey = 'tax.features.owner';
 
@@ -101,54 +109,36 @@ class TaxClass extends Model implements Auditable
                 }
             }
 
-            self::assertSlugIsUnique($class);
-        });
-
-        static::deleting(function (self $class): void {
-            if (config('tax.features.owner.enabled', false)) {
-                $owner = OwnerContext::resolve();
-
-                if ($owner === null) {
-                    if ($class->owner_type !== null || $class->owner_id !== null) {
-                        throw new AuthorizationException('Cannot delete owned tax classes without an owner context.');
-                    }
-                } elseif (! $class->belongsToOwner($owner)) {
-                    throw new AuthorizationException('Cannot delete tax classes outside the current owner scope.');
-                }
+            if ($class->exists && $class->isDirty('slug')) {
+                throw ValidationException::withMessages([
+                    'slug' => 'A tax class slug cannot be changed after creation.',
+                ]);
             }
 
-            $query = TaxRate::query()
-                ->withoutOwnerScope()
-                ->where('tax_class', $class->slug);
+            if (! $class->exists) {
+                self::assertSlugIsUnique($class);
+            }
+        });
 
-            if ($class->owner_type === null && $class->owner_id === null) {
-                $query
-                    ->whereNull('owner_type')
-                    ->whereNull('owner_id');
-            } else {
-                $query
-                    ->where('owner_type', $class->owner_type)
-                    ->where('owner_id', $class->owner_id);
+        static::deleting(static function (TaxClass $class): void {
+            if (TaxClassDeletion::isPrepared($class)) {
+                return;
             }
 
-            $replacementClassSlug = static::query()
-                ->withoutOwnerScope()
-                ->whereKeyNot($class->getKey())
-                ->when(
-                    $class->owner_type === null && $class->owner_id === null,
-                    fn (Builder $builder): Builder => $builder
-                        ->whereNull('owner_type')
-                        ->whereNull('owner_id'),
-                    fn (Builder $builder): Builder => $builder
-                        ->where('owner_type', $class->owner_type)
-                        ->where('owner_id', $class->owner_id),
-                )
-                ->orderByDesc('is_default')
-                ->orderBy('position')
-                ->value('slug');
-
-            $query->update(['tax_class' => $replacementClassSlug ?? 'standard']);
+            app(ReassignDeletedTaxClassRatesAction::class)->execute($class);
         });
+    }
+
+    public static function isReservedSlug(string $slug): bool
+    {
+        return in_array(mb_strtolower(mb_trim($slug)), self::RESERVED_SLUGS, true);
+    }
+
+    public static function canonicalSlug(string $slug): string
+    {
+        $slug = mb_trim($slug);
+
+        return self::isReservedSlug($slug) ? mb_strtolower($slug) : $slug;
     }
 
     private static function assertSlugIsUnique(self $class): void

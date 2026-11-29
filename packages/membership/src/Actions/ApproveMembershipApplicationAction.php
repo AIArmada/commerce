@@ -10,11 +10,11 @@ use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Events\MembershipApplicationApproved;
 use AIArmada\Membership\Models\MembershipApplication;
 use AIArmada\Membership\Queries\MembershipApplicationMapper;
+use AIArmada\Membership\Support\LockedMembershipSubject;
 use AIArmada\Membership\Support\MembershipSubjectGuard;
 use AIArmada\Membership\Support\MembershipUserModel;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
@@ -33,18 +33,22 @@ final class ApproveMembershipApplicationAction
 
         $note = $this->normalizeNote($note);
 
-        $approvedApplication = DB::transaction(function () use ($application, $note, $reviewer, $role): MembershipApplication {
-            $guardedApplication = $this->guard->findApplicationOrFail((string) $application->getKey());
+        $guardedApplication = $this->guard->findApplicationOrFail((string) $application->getKey());
+        $subject = $guardedApplication->subject;
 
-            $subject = $guardedApplication->subject;
+        if (! $subject instanceof Model) {
+            throw new RuntimeException('Cannot approve a membership application whose subject no longer exists.');
+        }
 
-            if (! $subject instanceof Model) {
-                throw new RuntimeException('Cannot approve a membership application whose subject no longer exists.');
+        LockedMembershipSubject::run($subject, function (LockedMembershipSubject $locked) use ($guardedApplication, $note, $reviewer, $role): void {
+            $lockedSubject = $locked->subject();
+            $this->guard->validate($lockedSubject);
+
+            if ($guardedApplication->getConnection() !== $lockedSubject->getConnection()) {
+                throw new RuntimeException('Membership applications and their subject must share a database connection.');
             }
 
-            $lockedSubject = $subject->newQuery()->whereKey($subject->getKey())->lockForUpdate()->firstOrFail();
-
-            $lockedApplication = MembershipApplication::query()
+            $lockedApplication = $guardedApplication->newQuery()
                 ->lockForUpdate()
                 ->whereKey($guardedApplication->getKey())
                 ->firstOrFail();
@@ -63,31 +67,25 @@ final class ApproveMembershipApplicationAction
                 throw new RuntimeException('Cannot approve a membership application whose applicant no longer exists.');
             }
 
-            $lockedApplication->forceFill([
+            if (! $lockedApplication->forceFill([
                 'status' => ApplicationStatus::Approved,
                 'granted_role' => $role->spatieRoleName(),
                 'reviewer_id' => $reviewer->getKey(),
                 'reviewer_note' => $note,
                 'reviewed_at' => CarbonImmutable::now(),
-            ])->save();
-
-            AddMemberAction::make()->handle(
-                $lockedSubject,
-                $applicant,
-                $role,
-                lockSubject: false,
-                requireNew: true,
-            );
-
-            return $lockedApplication;
-        });
-
-        DB::afterCommit(static function () use ($approvedApplication): void {
-            MembershipApplicationApproved::dispatch($approvedApplication);
-
-            if (app()->bound(MembershipApplicationNotifier::class)) {
-                app(MembershipApplicationNotifier::class)->notifyApproved(MembershipApplicationMapper::snapshot($approvedApplication));
+            ])->save()) {
+                throw new RuntimeException('Membership application approval was cancelled.');
             }
+
+            AddMemberAction::make()->handle($locked, $applicant, $role, requireNew: true);
+
+            $lockedSubject->getConnection()->afterCommit(static function () use ($lockedApplication): void {
+                MembershipApplicationApproved::dispatch($lockedApplication);
+
+                if (app()->bound(MembershipApplicationNotifier::class)) {
+                    app(MembershipApplicationNotifier::class)->notifyApproved(MembershipApplicationMapper::snapshot($lockedApplication));
+                }
+            });
         });
     }
 

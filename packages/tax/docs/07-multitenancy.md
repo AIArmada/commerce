@@ -132,6 +132,18 @@ $zone = OwnerWriteGuard::findOrFailForOwner(
 
 This keeps tenant-context writes fail-closed and prevents cross-tenant/global-row mutation by submitted IDs.
 
+## Global Classes and Reference Writes
+
+When `include_global` is enabled, an owner can reference a global `TaxClass` from its own rates, but no owner can reference another owner's class. Rate writes lock every accessible class row for the submitted slug, so an owner class and a global class with the same slug are both protected from concurrent deletion.
+
+Deleting a global class reassigns:
+
+- global rates to the retained global class, or to the built-in `standard` slug when none remains,
+- owned rates that reference the global class to the built-in `standard` slug,
+- no rates for owners that define their own class with the same slug.
+
+Deleting an owner class only reassigns that owner's rates within the same owner scope. Deleting a global class requires `OwnerContext::withOwner(null, ...)`; a tenant owner cannot delete a global row.
+
 ## Testing
 
 ```php
@@ -154,3 +166,5 @@ it('scopes tax zones to owner', function () {
     expect(TaxZone::query()->count())->toBe(1);
 });
 ```
+
+Owner context is required for both item and shipping tax calculations when owner scoping is enabled, even when the applicable tax is disabled. Use an explicitly global context for intentional global calculations.
