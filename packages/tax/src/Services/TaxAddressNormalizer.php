@@ -15,7 +15,8 @@ final class TaxAddressNormalizer
         $priority ??= (string) config('tax.features.zone_resolution.address_priority', 'shipping');
 
         return self::normalize($context[$priority . '_address'] ?? null)
-            ?? self::normalize($context['address'] ?? null);
+            ?? self::normalize($context['address'] ?? null)
+            ?? self::normalize($context[$priority === 'billing' ? 'shipping_address' : 'billing_address'] ?? null);
     }
 
     /** @return array{country: string, state: ?string, postcode: ?string}|null */

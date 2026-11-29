@@ -6,7 +6,6 @@ namespace AIArmada\Tax\Countries\Systems;
 
 use AIArmada\Tax\Countries\DataCountryTaxSystem;
 use AIArmada\Tax\Data\CountryTaxPresetData;
-use AIArmada\Tax\Enums\ZoneType;
 
 final class CanadaTaxSystem extends DataCountryTaxSystem
 {
@@ -50,7 +49,7 @@ final class CanadaTaxSystem extends DataCountryTaxSystem
             $zones[] = [
                 'code' => $code,
                 'name' => 'Canada — ' . $province,
-                'type' => ZoneType::State,
+                'type' => 'state',
                 'countries' => ['CA'],
                 'states' => [$province],
                 'priority' => 20,

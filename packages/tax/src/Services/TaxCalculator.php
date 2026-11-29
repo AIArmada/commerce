@@ -168,12 +168,12 @@ class TaxCalculator implements TaxCalculatorInterface
             return $rates;
         };
 
-        if ($memo === null) {
+        if ($memo === null || $at === null) {
             return $resolve();
         }
 
         return $memo->rates(
-            $this->memoOwnerKey($context) . '|' . (TaxOwnerScope::includesGlobal() ? 'with-global' : 'owned') . '|' . $zone->id . '|' . $taxClass . '|' . ($isShipping ? 'shipping' : 'items') . '|' . ($at?->format('U.u') ?? 'current'),
+            $this->memoOwnerKey($context) . '|' . (TaxOwnerScope::includesGlobal() ? 'with-global' : 'owned') . '|' . $zone->id . '|' . $taxClass . '|' . ($isShipping ? 'shipping' : 'items') . '|' . $at->format('U.u'),
             $resolve,
         );
     }

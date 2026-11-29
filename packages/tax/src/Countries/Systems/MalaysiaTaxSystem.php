@@ -6,7 +6,6 @@ namespace AIArmada\Tax\Countries\Systems;
 
 use AIArmada\Tax\Countries\DataCountryTaxSystem;
 use AIArmada\Tax\Data\CountryTaxPresetData;
-use AIArmada\Tax\Enums\ZoneType;
 
 final class MalaysiaTaxSystem extends DataCountryTaxSystem
 {
@@ -31,7 +30,7 @@ final class MalaysiaTaxSystem extends DataCountryTaxSystem
         $zones[] = [
             'code' => 'MY-FREE-ZONE',
             'name' => 'Malaysia Designated Area',
-            'type' => ZoneType::Postcode,
+            'type' => 'postcode',
             'countries' => ['MY'],
             'postcodes' => ['07000', '87000-87999', '86800'],
             'priority' => 50,

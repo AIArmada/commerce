@@ -36,9 +36,9 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property string $code
  * @property string|null $description
  * @property ZoneType $type
- * @property array|null $countries
- * @property array|null $states
- * @property array|null $postcodes
+ * @property list<string>|null $countries
+ * @property list<string>|null $states
+ * @property list<string>|null $postcodes
  * @property int $priority
  * @property bool $is_default
  * @property bool $is_active

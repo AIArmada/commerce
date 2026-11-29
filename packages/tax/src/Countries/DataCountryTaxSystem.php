@@ -6,7 +6,6 @@ namespace AIArmada\Tax\Countries;
 
 use AIArmada\Tax\Data\CountryTaxPresetData;
 use AIArmada\Tax\Data\TaxSystemType;
-use AIArmada\Tax\Enums\ZoneType;
 
 class DataCountryTaxSystem extends BaseCountryTaxSystem
 {
@@ -80,7 +79,7 @@ class DataCountryTaxSystem extends BaseCountryTaxSystem
         return new CountryTaxPresetData($this->code, $classes, [[
             'code' => $this->code,
             'name' => $this->name(),
-            'type' => ZoneType::Country,
+            'type' => 'country',
             'countries' => [$this->code],
             'priority' => 10,
         ]], $rates);

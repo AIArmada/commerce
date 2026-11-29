@@ -6,7 +6,6 @@ namespace AIArmada\Tax\Countries\Systems;
 
 use AIArmada\Tax\Countries\DataCountryTaxSystem;
 use AIArmada\Tax\Data\CountryTaxPresetData;
-use AIArmada\Tax\Enums\ZoneType;
 
 final class UnitedStatesTaxSystem extends DataCountryTaxSystem
 {
@@ -32,7 +31,7 @@ final class UnitedStatesTaxSystem extends DataCountryTaxSystem
             $zones[] = [
                 'code' => 'US-' . $state,
                 'name' => 'United States — ' . $state,
-                'type' => ZoneType::State,
+                'type' => 'state',
                 'countries' => ['US'],
                 'states' => [$state],
                 'priority' => 20,
