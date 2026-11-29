@@ -1239,49 +1239,9 @@ abstract class TestCase extends Orchestra
         Schema::dropIfExists('tax_classes');
         Schema::dropIfExists('tax_zones');
 
-        Schema::create('tax_zones', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->nullableUuidMorphs('owner');
-            $table->string('name');
-            $table->string('code')->unique();
-            $table->text('description')->nullable();
-            $table->string('type')->default('country');
-            $table->json('countries')->nullable();
-            $table->json('states')->nullable();
-            $table->json('postcodes')->nullable();
-            $table->integer('priority')->default(0);
-            $table->boolean('is_default')->default(false);
-            $table->boolean('is_active')->default(true);
-            $table->timestamps();
-        });
-
-        Schema::create('tax_classes', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->nullableUuidMorphs('owner');
-            $table->string('name');
-            $table->string('slug')->unique();
-            $table->text('description')->nullable();
-            $table->integer('position')->default(0);
-            $table->boolean('is_default')->default(false);
-            $table->boolean('is_active')->default(true);
-            $table->timestamps();
-        });
-
-        Schema::create('tax_rates', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->uuid('zone_id');
-            $table->nullableUuidMorphs('owner');
-            $table->string('tax_class')->default('standard');
-            $table->string('name');
-            $table->integer('rate')->default(0);
-            $table->integer('priority')->default(0);
-            $table->boolean('is_compound')->default(false);
-            $table->boolean('is_shipping')->default(true);
-            $table->text('description')->nullable();
-            $table->boolean('is_active')->default(true);
-            $table->timestamps();
-        });
-
+        (require __DIR__ . '/../../packages/tax/database/migrations/2001_03_01_000001_create_tax_zones_table.php')->up();
+        (require __DIR__ . '/../../packages/tax/database/migrations/2001_03_01_000002_create_tax_classes_table.php')->up();
+        (require __DIR__ . '/../../packages/tax/database/migrations/2001_03_01_000003_create_tax_rates_table.php')->up();
         (require __DIR__ . '/../../packages/tax/database/migrations/2001_03_01_000004_create_tax_exemptions_table.php')->up();
 
         // Test tables for addressing package tests
