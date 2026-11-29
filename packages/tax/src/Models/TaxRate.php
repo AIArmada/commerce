@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
+use LogicException;
 use OwenIt\Auditing\Contracts\Auditable;
 use Spatie\Activitylog\Support\LogOptions;
 
@@ -34,7 +35,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property string|null $tax_class
  * @property string $name
  * @property string|null $description
- * @property int|float $rate
+ * @property int|float|null $rate
  * @property bool $is_compound
  * @property bool $is_shipping
  * @property int $priority
@@ -290,11 +291,20 @@ class TaxRate extends TaxModel implements Auditable
         return $instant->format($driver === 'pgsql' ? 'Y-m-d H:i:sP' : 'Y-m-d H:i:s');
     }
 
-    public function getRateAttribute(mixed $value): int | float
+    public function getRateAttribute(mixed $value): int | float | null
     {
+        if ($value === null) {
+            return null;
+        }
+
         $rate = (float) $value;
 
         return floor($rate) === $rate ? (int) $rate : $rate;
+    }
+
+    public function requiredRate(): int | float
+    {
+        return $this->rate ?? throw new LogicException('A tax rate value must be set before calculation.');
     }
 
     /**
@@ -302,7 +312,7 @@ class TaxRate extends TaxModel implements Auditable
      */
     public function getRatePercentage(): float
     {
-        return $this->rate / 100;
+        return $this->requiredRate() / 100;
     }
 
     /**
@@ -310,7 +320,7 @@ class TaxRate extends TaxModel implements Auditable
      */
     public function getRateDecimal(): float
     {
-        return $this->rate / 10000;
+        return $this->requiredRate() / 10000;
     }
 
     /**
@@ -337,7 +347,7 @@ class TaxRate extends TaxModel implements Auditable
      */
     public function getFormattedRate(): string
     {
-        return number_format($this->getRatePercentage(), is_int($this->rate) ? 2 : 3) . '%';
+        return number_format($this->getRatePercentage(), is_int($this->requiredRate()) ? 2 : 3) . '%';
     }
 
     // =========================================================================

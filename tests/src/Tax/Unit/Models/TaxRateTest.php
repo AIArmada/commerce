@@ -233,3 +233,15 @@ describe('TaxRate', function (): void {
         $this->assertEquals(800, $rate->refresh()->rate);
     });
 });
+
+it('does not silently convert an unset rate into zero', function (): void {
+    $rate = new TaxRate;
+
+    expect($rate->rate)->toBeNull()
+        ->and(fn () => $rate->getRateDecimal())->toThrow(LogicException::class);
+
+    $rate->rate = 0;
+
+    expect($rate->rate)->toBe(0)
+        ->and($rate->requiredRate())->toBe(0);
+});

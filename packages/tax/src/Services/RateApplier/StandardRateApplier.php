@@ -58,7 +58,7 @@ final class StandardRateApplier implements TaxRateApplierInterface
             $totalTax += $taxAmount;
             $breakdown[] = [
                 'name' => $rate->name,
-                'rate' => $rate->rate,
+                'rate' => $rate->requiredRate(),
                 'amount' => $taxAmount,
                 'is_compound' => $rate->is_compound,
             ];
