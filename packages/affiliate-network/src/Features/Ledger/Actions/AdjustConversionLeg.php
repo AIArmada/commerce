@@ -58,8 +58,9 @@ final class AdjustConversionLeg
     private function adjust(
         string $legId,
         string $adjustmentReference,
-        int $deltaRevenueMinor,
+        ?int $deltaRevenueMinor,
         string $reason,
+        ?int $newRevenueMinor,
     ): NetworkConversionLeg {
         [$adjustment, $original] = DB::transaction(function () use ($legId, $adjustmentReference, $deltaRevenueMinor, $reason, $newRevenueMinor): array {
             $original = NetworkConversionLeg::query()
