@@ -9,6 +9,7 @@ use AIArmada\Membership\Actions\ChangeMemberRoleAction;
 use AIArmada\Membership\Actions\RemoveMemberAction;
 use AIArmada\Membership\Enums\MemberRole;
 use Filament\Actions\Action;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Tables\Columns\TextColumn;
@@ -23,6 +24,7 @@ abstract class MembersRelationManager extends MembershipRelationManager
     {
         $ownerRole = MemberRole::Owner->spatieRoleName();
         $labels = static::roleLabels();
+        $actor = Filament::auth()->user();
 
         return $table
             ->defaultSort('name')
@@ -68,7 +70,7 @@ abstract class MembersRelationManager extends MembershipRelationManager
                         abort_if($record->is($livewire->actor()), 403);
                         $livewire->runMutation(fn () => app(ChangeMemberRoleAction::class)->handle($subject, $record, $role, protectOwner: true));
                     })
-                    ->visible(fn (Model $record): bool => (string) data_get($record->getRelationValue('pivot'), 'role') !== $ownerRole && ! $record->is($this->actor())),
+                    ->visible(fn (Model $record): bool => (string) data_get($record->getRelationValue('pivot'), 'role') !== $ownerRole && $actor instanceof Model && ! $record->is($actor)),
                 Action::make('remove')
                     ->authorize(fn (): bool => $this->canMutate())
                     ->requiresConfirmation()
@@ -77,7 +79,7 @@ abstract class MembersRelationManager extends MembershipRelationManager
                         abort_if($record->is($livewire->actor()), 403);
                         $livewire->runMutation(fn () => app(RemoveMemberAction::class)->handle($subject, $record, protectOwner: true));
                     })
-                    ->visible(fn (Model $record): bool => (string) data_get($record->getRelationValue('pivot'), 'role') !== $ownerRole && ! $record->is($this->actor())),
+                    ->visible(fn (Model $record): bool => (string) data_get($record->getRelationValue('pivot'), 'role') !== $ownerRole && $actor instanceof Model && ! $record->is($actor)),
             ]);
     }
 
