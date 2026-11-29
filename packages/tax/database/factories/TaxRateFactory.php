@@ -29,6 +29,8 @@ class TaxRateFactory extends Factory
             'is_shipping' => true,
             'priority' => 0,
             'is_active' => true,
+            'effective_from' => null,
+            'effective_until' => null,
         ];
     }
 

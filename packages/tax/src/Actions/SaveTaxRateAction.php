@@ -32,6 +32,8 @@ final readonly class SaveTaxRateAction
             'is_shipping',
             'priority',
             'is_active',
+            'effective_from',
+            'effective_until',
         ]);
 
         if ($id === null) {

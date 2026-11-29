@@ -12,6 +12,7 @@ use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Tax\Database\Factories\TaxRateFactory;
 use AIArmada\Tax\Persistence\TaxModel;
 use AIArmada\Tax\Queries\TaxReferenceLock;
+use DateTimeInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -37,6 +38,8 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property bool $is_shipping
  * @property int $priority
  * @property bool $is_active
+ * @property \Illuminate\Support\Carbon|null $effective_from
+ * @property \Illuminate\Support\Carbon|null $effective_until
  */
 class TaxRate extends TaxModel implements Auditable
 {
@@ -63,6 +66,8 @@ class TaxRate extends TaxModel implements Auditable
         'is_shipping',
         'priority',
         'is_active',
+        'effective_from',
+        'effective_until',
     ];
 
     /**
@@ -84,12 +89,18 @@ class TaxRate extends TaxModel implements Auditable
             'is_shipping' => 'boolean',
             'priority' => 'integer',
             'is_active' => 'boolean',
+            'effective_from' => 'datetime',
+            'effective_until' => 'datetime',
         ];
     }
 
     protected static function booted(): void
     {
         static::saving(function (self $rate): void {
+            if ($rate->effective_from !== null && $rate->effective_until !== null && $rate->effective_until <= $rate->effective_from) {
+                throw ValidationException::withMessages(['effective_until' => 'The end of a tax rate window must be after its start.']);
+            }
+
             if (! $rate->exists || $rate->isDirty('rate')) {
                 $basisPoints = filter_var($rate->getAttributes()['rate'] ?? null, FILTER_VALIDATE_INT);
 
@@ -201,6 +212,19 @@ class TaxRate extends TaxModel implements Auditable
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('is_active', true);
+    }
+
+    /**
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
+    public function scopeEffectiveAt(Builder $query, ?DateTimeInterface $at = null): Builder
+    {
+        $at ??= now();
+
+        return $query
+            ->where(fn (Builder $inner): Builder => $inner->whereNull('effective_from')->orWhere('effective_from', '<=', $at))
+            ->where(fn (Builder $inner): Builder => $inner->whereNull('effective_until')->orWhere('effective_until', '>', $at));
     }
 
     /**

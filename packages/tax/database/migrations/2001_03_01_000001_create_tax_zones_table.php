@@ -34,6 +34,9 @@ return new class extends Migration
             $table->boolean('is_default')->default(false);
             $table->boolean('is_active')->default(true);
 
+            $table->boolean('prices_include_tax')->nullable();
+            $table->boolean('shipping_taxable')->nullable();
+
             $table->timestampsTz();
 
             // Indexes

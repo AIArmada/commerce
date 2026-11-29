@@ -42,6 +42,8 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property int $priority
  * @property bool $is_default
  * @property bool $is_active
+ * @property bool|null $prices_include_tax
+ * @property bool|null $shipping_taxable
  */
 class TaxZone extends Model implements Auditable
 {
@@ -70,6 +72,8 @@ class TaxZone extends Model implements Auditable
         'priority',
         'is_default',
         'is_active',
+        'prices_include_tax',
+        'shipping_taxable',
     ];
 
     /**
@@ -92,6 +96,8 @@ class TaxZone extends Model implements Auditable
             'priority' => 'integer',
             'is_default' => 'boolean',
             'is_active' => 'boolean',
+            'prices_include_tax' => 'boolean',
+            'shipping_taxable' => 'boolean',
         ];
     }
 
@@ -162,13 +168,13 @@ class TaxZone extends Model implements Auditable
                 $builder
                     ->whereNull('countries')
                     ->orWhereJsonLength('countries', 0)
-                    ->orWhereJsonContains('countries', $country);
+                    ->orWhere(fn (Builder $inner): Builder => self::whereNormalizedJsonContains($inner, 'countries', $country));
             })
             ->where(function (Builder $builder) use ($state): void {
                 $builder->whereNull('states')->orWhereJsonLength('states', 0);
 
                 if ($state !== null && mb_trim($state) !== '') {
-                    $builder->orWhereJsonContains('states', $state);
+                    $builder->orWhere(fn (Builder $inner): Builder => self::whereNormalizedJsonContains($inner, 'states', $state));
                 }
             })
             ->when($postcode === null || mb_trim($postcode) === '', function (Builder $builder): void {
@@ -177,6 +183,170 @@ class TaxZone extends Model implements Auditable
                 });
             })
             ->orderBy('priority', 'desc');
+    }
+
+    /**
+     * @param  Builder<static>  $query
+     * @param  'countries'|'states'  $column
+     * @return Builder<static>
+     */
+    private static function whereNormalizedJsonContains(Builder $query, string $column, string $value): Builder
+    {
+        $value = mb_strtoupper(mb_trim($value));
+        $driver = $query->getModel()->getConnection()->getDriverName();
+
+        return match ($driver) {
+            'pgsql' => $query->whereRaw("exists (select 1 from jsonb_array_elements_text(cast({$column} as jsonb)) as entry(value) where upper(trim(entry.value)) = ?)", [$value]),
+            'sqlite' => $query->whereRaw("exists (select 1 from json_each({$column}) where upper(trim(value)) = ?)", [$value]),
+            'mysql', 'mariadb' => $query->whereRaw("exists (select 1 from json_table({$column}, '$[*]' columns (entry varchar(255) path '
+    // =========================================================================
+
+    /**
+     * Check if an address matches this zone.
+     */
+    public function matchesAddress(string $country, ?string $state = null, ?string $postcode = null): bool
+    {
+        // Check country match
+        if (! empty($this->countries) && ! in_array(mb_strtoupper(mb_trim($country)), array_map(static fn (string $value): string => mb_strtoupper(mb_trim($value)), $this->countries), true)) {
+            return false;
+        }
+
+        // A restricted zone requires a matching state.
+        if (! empty($this->states) && ($state === null || mb_trim($state) === '' || ! in_array(mb_strtoupper(mb_trim($state)), array_map(static fn (string $value): string => mb_strtoupper(mb_trim($value)), $this->states), true))) {
+            return false;
+        }
+
+        // Check postcode match (if postcodes are specified)
+        if (! empty($this->postcodes)) {
+            if ($postcode === null || mb_trim($postcode) === '') {
+                return false;
+            }
+
+            $matches = false;
+            foreach ($this->postcodes as $pattern) {
+                if (PostcodeMatcher::matches($postcode, $pattern)) {
+                    $matches = true;
+
+                    break;
+                }
+            }
+            if (! $matches) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // =========================================================================
+    // ACTIVITY LOG
+    // =========================================================================
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->logOnly(['name', 'countries', 'states', 'is_active'])
+            ->logOnlyDirty()
+            ->useLogName('tax');
+    }
+
+    // =========================================================================
+    // BOOT
+    // =========================================================================
+
+    protected static function booted(): void
+    {
+        static::saving(function (self $zone): void {
+            if (config('tax.features.owner.enabled', false)) {
+                $owner = OwnerContext::resolve();
+
+                if ($owner === null) {
+                    if ($zone->owner_type !== null || $zone->owner_id !== null) {
+                        throw new AuthorizationException('Cannot write owned tax zones without an owner context.');
+                    }
+                } else {
+                    if ($zone->owner_type === null && $zone->owner_id === null) {
+                        if ($zone->exists) {
+                            throw new AuthorizationException('Cannot mutate global tax zones without explicit global context.');
+                        }
+
+                        if ((bool) config('tax.features.owner.auto_assign_on_create', true)) {
+                            $zone->assignOwner($owner);
+                        }
+                    }
+
+                    if (! $zone->belongsToOwner($owner)) {
+                        throw new AuthorizationException('Cannot write tax zones outside the current owner scope.');
+                    }
+                }
+            }
+
+            foreach (['countries', 'states'] as $field) {
+                $values = $zone->getAttribute($field);
+
+                if (is_array($values)) {
+                    $zone->setAttribute($field, array_values(array_unique(array_map(static fn (string $value): string => mb_strtoupper(mb_trim($value)), $values))));
+                }
+            }
+
+            self::assertCodeIsUnique($zone);
+        });
+
+        static::deleting(static function (TaxZone $zone): void {
+            app(CascadeTaxZoneDeletionAction::class)->execute($zone);
+        });
+
+        static::saved(static function (): void {
+            self::clearResolverCache();
+        });
+
+        static::deleted(static function (): void {
+            self::clearResolverCache();
+        });
+    }
+
+    private static function clearResolverCache(): void
+    {
+        if (! app()->bound(TaxZoneResolverInterface::class)) {
+            return;
+        }
+
+        $resolver = app(TaxZoneResolverInterface::class);
+
+        if ($resolver instanceof TaxZoneResolverCacheInterface) {
+            $resolver->clearCache();
+        }
+    }
+
+    private static function assertCodeIsUnique(self $zone): void
+    {
+        $code = (string) $zone->getAttribute('code');
+
+        if ($code === '') {
+            return;
+        }
+
+        $query = static::query()
+            ->withoutOwnerScope()
+            ->where('code', $code)
+            ->when($zone->exists, fn (Builder $builder): Builder => $builder->whereKeyNot($zone->getKey()));
+
+        if ($zone->owner_type === null && $zone->owner_id === null) {
+            $query->whereNull('owner_type')->whereNull('owner_id');
+        } else {
+            $query->where('owner_type', $zone->owner_type)->where('owner_id', $zone->owner_id);
+        }
+
+        if ($query->exists()) {
+            throw ValidationException::withMessages([
+                'code' => 'The tax zone code has already been taken for this owner.',
+            ]);
+        }
+    }
+}
+)) as entries where upper(trim(entries.entry)) = ?)", [$value]),
+            default => $query->whereJsonContains($column, $value),
+        };
     }
 
     // =========================================================================

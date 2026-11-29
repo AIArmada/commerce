@@ -34,6 +34,8 @@ final readonly class SaveTaxZoneAction
                 'priority',
                 'is_default',
                 'is_active',
+                'prices_include_tax',
+                'shipping_taxable',
             ]));
 
             if (! $record->save()) {
