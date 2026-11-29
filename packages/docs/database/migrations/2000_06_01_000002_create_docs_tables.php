@@ -42,6 +42,7 @@ return new class extends Migration
             $jsonType = (string) commerce_json_column_type('docs', 'jsonb');
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
+            $table->string('owner_scope', 64)->default('global');
             $table->string('doc_number');
             $table->string('doc_type')->default('invoice');
             $table->foreignUuid('doc_template_id')->nullable();
@@ -54,10 +55,10 @@ return new class extends Migration
             $table->timestampTz('cancelled_at')->nullable();
             $table->timestampTz('refunded_at')->nullable();
             $table->timestampTz('overdue_at')->nullable();
-            $table->integer('subtotal_minor')->default(0);
-            $table->integer('tax_amount_minor')->default(0);
-            $table->integer('discount_amount_minor')->default(0);
-            $table->integer('total_minor')->default(0);
+            $table->unsignedBigInteger('subtotal_minor')->default(0);
+            $table->unsignedBigInteger('tax_amount_minor')->default(0);
+            $table->unsignedBigInteger('discount_amount_minor')->default(0);
+            $table->unsignedBigInteger('total_minor')->default(0);
             $table->string('currency', 3)->default('MYR');
             $table->{$jsonType}('body')->nullable();
             $table->text('notes')->nullable();
@@ -67,14 +68,17 @@ return new class extends Migration
             $table->{$jsonType}('items')->nullable();
             $table->{$jsonType}('metadata')->nullable();
             $table->string('pdf_path')->nullable();
+            $table->char('pdf_fingerprint', 64)->nullable();
             $table->timestampsTz();
 
-            $table->unique(['owner_type', 'owner_id', 'doc_number'], $docsTable . '_owner_doc_number_unique');
+            $table->unique(['owner_scope', 'doc_number'], $docsTable . '_owner_scope_doc_number_unique');
             $table->index('doc_type', $docsTable . '_doc_type_index');
             $table->index('status', $docsTable . '_status_index');
             $table->index('issue_date', $docsTable . '_issue_date_index');
             $table->index('due_date', $docsTable . '_due_date_index');
             $table->index(['status', 'due_date'], $docsTable . '_status_due_date_index');
+            $table->index(['owner_type', 'owner_id', 'status', 'due_date'], $docsTable . '_owner_status_due_date_index');
+            $table->index(['owner_type', 'owner_id', 'status', 'currency', 'paid_at'], $docsTable . '_owner_status_currency_paid_index');
         });
 
         Schema::create($shareLinksTable, function (Blueprint $table) use ($shareLinksTable): void {

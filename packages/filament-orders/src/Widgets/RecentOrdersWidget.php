@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentOrders\Widgets;
 
+use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\FilamentOrders\Resources\OrderResource;
 use AIArmada\Orders\Models\Order;
 use Filament\Actions\Action;
@@ -36,7 +37,6 @@ final class RecentOrdersWidget extends BaseWidget
             ->query(
                 Order::query()
                     ->forOwner(includeGlobal: $includeGlobal)
-                    ->with(['items'])
                     ->latest()
                     ->limit(10)
             )
@@ -65,7 +65,7 @@ final class RecentOrdersWidget extends BaseWidget
 
                 Tables\Columns\TextColumn::make('grand_total')
                     ->label('Total')
-                    ->money(fn (Order $record): string => $record->currency, divideBy: 100)
+                    ->formatStateUsing(fn (int $state, Order $record): string => MoneyFormatter::formatMinor($state, $record->currency))
                     ->alignEnd(),
 
                 Tables\Columns\TextColumn::make('created_at')

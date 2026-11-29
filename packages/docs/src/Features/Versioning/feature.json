@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "name": "Versioning",
+  "owns": {
+    "table:docs_versions": [
+      "AIArmada\\Docs\\Features\\Versioning\\Actions\\CreateDocVersion",
+      "AIArmada\\Docs\\Features\\Versioning\\Actions\\DeleteDocVersions"
+    ]
+  },
+  "extensions": {}
+}

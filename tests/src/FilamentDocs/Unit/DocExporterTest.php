@@ -3,8 +3,9 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\Docs\Enums\DocPaymentStatus;
+use AIArmada\Docs\Features\Payments\Models\DocPayment;
 use AIArmada\Docs\Models\Doc;
-use AIArmada\Docs\Models\DocPayment;
 use AIArmada\Docs\States\DocStatus;
 use AIArmada\Docs\States\Paid;
 use AIArmada\FilamentDocs\Exports\DocExporter;
@@ -26,6 +27,7 @@ it('exports formatted column values for a doc record', function (): void {
 
     DocPayment::create([
         'doc_id' => $doc->id,
+        'status' => DocPaymentStatus::Paid,
         'amount_minor' => 2_345,
         'currency' => $doc->currency,
         'payment_method' => 'cash',
@@ -48,7 +50,7 @@ it('exports formatted column values for a doc record', function (): void {
 
     $exporter = new DocExporter($export, $columnMap, []);
 
-    $doc->loadSum('payments as paid_minor', 'amount_minor');
+    $doc = DocExporter::modifyQuery(Doc::query())->findOrFail($doc->getKey());
     $values = $exporter($doc);
 
     expect($values)->toHaveCount(count($columnMap));
@@ -67,6 +69,7 @@ it('preloads paid_amount via modifyQuery to avoid N+1', function (): void {
 
     DocPayment::create([
         'doc_id' => $doc->id,
+        'status' => DocPaymentStatus::Paid,
         'amount_minor' => 2_345,
         'currency' => $doc->currency,
         'payment_method' => 'cash',
@@ -115,4 +118,28 @@ it('builds completed notification body for successful and failed rows', function
     $export->total_rows = 5;
 
     expect(DocExporter::getCompletedNotificationBody($export))->toContain('3 rows failed');
+});
+
+it('counts only settled payments in the document currency', function (): void {
+    $doc = Doc::factory()->create(['currency' => 'MYR']);
+
+    foreach ([
+        [DocPaymentStatus::Paid, 'MYR', 2500],
+        [DocPaymentStatus::Refunded, 'MYR', 1000],
+        [DocPaymentStatus::Failed, 'MYR', 500],
+        [DocPaymentStatus::Voided, 'MYR', 700],
+        [DocPaymentStatus::Paid, 'JPY', 3000],
+    ] as [$status, $currency, $amount]) {
+        $doc->payments()->create([
+            'status' => $status,
+            'amount_minor' => $amount,
+            'currency' => $currency,
+            'payment_method' => 'cash',
+            'paid_at' => now(),
+        ]);
+    }
+
+    $result = DocExporter::modifyQuery(Doc::query())->findOrFail($doc->getKey());
+
+    expect((int) $result->getAttribute('paid_minor'))->toBe(2500);
 });

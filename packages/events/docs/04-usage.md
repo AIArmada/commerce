@@ -1311,7 +1311,21 @@ registration is checked in,
 `FulfillEventOrderItemAction`. Payment and cancellation transitions
 (`SyncEventOrderRegistrationsOnFulfillment`, `…OnOrderCanceled`,
 `…OnOrderRefunded`, `…OnOrderRefundFailed`) drive the same fulfilment for
-order-backed registrations.
+order-backed registrations. Fulfillment re-reads and locks the order before
+writing registrations, so a cancel, full refund, or fraud transition that
+commits first wins and leaves the registrations unchanged.
+
+Orders and registrations may use different connections. The supported
+deployment keeps Orders on `ORDERS_DB_CONNECTION` and Events and Ticketing
+together on the default connection. The listener locks the order on the Orders
+connection, runs registration writes in a transaction on the registration
+connection, and commits that child transaction while the order row lock is
+held. Registration after-commit events and notifications are deferred
+until the order lock releases. This is not distributed atomicity: a crash after
+the child commit leaves the registrations committed, and the Orders outbox
+replays the fulfillment event, which re-locks and re-validates the order and is
+idempotent. A split listener that starts inside an outer transaction on either
+connection fails closed. See the [Orders fulfillment ordering contract](../orders/docs/05-state-machine.md#fulfillment-ordering).
 
 Per-scope finalization is available to applications through the action,
 which must run inside a resolved owner context:

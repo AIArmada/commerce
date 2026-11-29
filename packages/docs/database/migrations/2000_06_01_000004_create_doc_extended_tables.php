@@ -14,7 +14,6 @@ return new class extends Migration
         $tablePrefix = $database['table_prefix'] ?? 'docs_';
         $tables = $database['tables'] ?? [];
         $jsonType = (string) commerce_json_column_type('docs', 'jsonb');
-
         // Phase 2: Payments
         $paymentsTable = $tables['doc_payments'] ?? $tablePrefix . 'payments';
         Schema::create($paymentsTable, function (Blueprint $table) use ($paymentsTable, $jsonType): void {
@@ -33,8 +32,10 @@ return new class extends Migration
             $table->{$jsonType}('metadata')->nullable();
             $table->timestampsTz();
 
+            $table->unique(['doc_id', 'transaction_id'], $paymentsTable . '_doc_transaction_unique');
             $table->index('doc_id', $paymentsTable . '_doc_id_index');
             $table->index('paid_at', $paymentsTable . '_paid_at_index');
+            $table->index(['doc_id', 'status', 'currency'], $paymentsTable . '_doc_status_currency_index');
         });
 
         // Phase 3: Email Templates
@@ -122,6 +123,7 @@ return new class extends Migration
             $table->index('doc_id', $approvalsTable . '_doc_id_index');
             $table->index('status', $approvalsTable . '_status_index');
             $table->index('assigned_to', $approvalsTable . '_assigned_to_index');
+            $table->index(['owner_type', 'owner_id', 'assigned_to', 'status'], $approvalsTable . '_owner_assignee_status_index');
         });
 
         // Phase 5: E-Invoice Submissions
@@ -145,7 +147,7 @@ return new class extends Migration
             $table->timestampTz('failed_at')->nullable();
             $table->timestampsTz();
 
-            $table->index('doc_id', $einvoiceTable . '_doc_id_index');
+            $table->unique(['doc_id', 'submission_uid'], $einvoiceTable . '_doc_submission_unique');
             $table->index('submission_uid', $einvoiceTable . '_submission_uid_index');
             $table->index('status', $einvoiceTable . '_status_index');
         });

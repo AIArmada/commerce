@@ -9,11 +9,12 @@ Use this page when you need rendering, storage, or download behavior rather than
 ## Generating PDFs
 
 ```php
-$docService = app(DocService::class);
+$docService = app(DocumentRecords::class);
 
 // Generate and save to disk
 $pdfPath = $docService->generatePdf($document, save: true);
-// Returns the disk-relative path, e.g. "docs/INV-2501-000001.pdf"
+// Returns the disk-relative content-addressed path, e.g.
+// "docs/<document-uuid>/<render-fingerprint>.pdf"
 // (path prefix comes from docs.storage.path or docs.types.{type}.storage.path)
 
 // Generate without saving (returns PDF content)
@@ -33,9 +34,13 @@ return response($pdfContent)
 ## Download PDF
 
 ```php
-// Generates the PDF if it does not exist, then returns the relative path
+// Reuses the PDF only when its rendered input fingerprint matches.
 $pdfPath = $docService->downloadPdf($document);
 ```
+
+PDF publication renders and uploads outside the database transaction, then takes a short row lock to compare the current render fingerprint and publish the stored path. A document edit produces a new content-addressed path instead of overwriting an artifact another request may still be serving. Generate PDFs after any surrounding transaction commits; the publisher always rejects in-transaction calls, including in tests.
+
+Authenticated share-link creation with the `pdf` action publishes the current artifact after its database transaction commits. The public PDF route never renders or uploads: it resolves the stored path, verifies the render fingerprint still matches the document, and returns `404` when the artifact is missing, stale, or was never published (for example, a link created before publication was required). The PDF route has its own tighter throttle.
 
 ## PDF Configuration
 
@@ -79,6 +84,8 @@ $document = $docService->create(DocData::from([
 
 ## Storage Configuration
 
+Stored PDF keys use the immutable document UUID plus the render fingerprint, not the invoice number, so equal numbers across owners cannot overwrite one another and a render change never replaces an artifact still being served. Customer download filenames still use the document number.
+
 Configure global defaults in `config/docs.php`:
 
 ```php
@@ -104,10 +111,10 @@ You can override storage per document type under `docs.types.{type}.storage`:
 Access stored PDFs:
 
 ```php
-use AIArmada\Docs\Services\DocService;
+use AIArmada\Docs\Runtime\DocumentRecords;
 use Illuminate\Support\Facades\Storage;
 
-$disk = app(DocService::class)->resolveStorageDiskForDocType($document->doc_type);
+$disk = app(DocumentRecords::class)->resolveStorageDiskForDocType($document->doc_type);
 $path = $document->pdf_path;
 
 // Get URL (if disk supports it)

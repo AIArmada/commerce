@@ -347,4 +347,3 @@ $application = OwnerContext::withOwner(
 Only one pending application is kept for a subject and applicant. Repeated or
 concurrent submissions return that application without dispatching a duplicate
 `MembershipApplicationSubmitted` event.
-
