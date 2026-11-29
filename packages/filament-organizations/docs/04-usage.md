@@ -5,7 +5,7 @@ title: Filament Organizations Usage
 ## Resource surfaces
 
 The adapter provides organization list, create, view, and edit pages, plus
-members and invitations relation managers. Ownership transfer and lifecycle
+members, invitations and applications relation managers. Ownership transfer and lifecycle
 actions call the core package actions.
 
 ## Security boundary

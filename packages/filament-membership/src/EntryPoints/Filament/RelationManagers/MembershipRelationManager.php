@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerConte
 use AIArmada\Membership\Enums\MemberRole;
 use Filament\Facades\Filament;
 use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Support\Components\Attributes\Unexposed;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 
@@ -17,6 +18,7 @@ abstract class MembershipRelationManager extends RelationManager
 
     abstract protected static function authorizeSubject(Model $subject): void;
 
+    #[Unexposed]
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
         try {

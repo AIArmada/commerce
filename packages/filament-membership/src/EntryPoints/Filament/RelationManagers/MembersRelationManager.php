@@ -39,13 +39,15 @@ abstract class MembersRelationManager extends MembershipRelationManager
                     ->action(function (MembersRelationManager $livewire, array $data): void {
                         $subject = $livewire->authorizedSubject();
 
-                        // Normalized lookup with a generic failure so the
-                        // response never reveals whether an email exists.
                         $email = mb_strtolower(mb_trim((string) ($data['email'] ?? '')));
+                        abort_if($email === '', 422, 'Unable to add this member.');
                         $member = $livewire->eligibleUsers($subject)
                             ->whereRaw('LOWER(email) = ?', [$email])
-                            ->first();
+                            ->limit(2)
+                            ->get();
 
+                        abort_unless($member->count() === 1, 422, 'Unable to add this member.');
+                        $member = $member->first();
                         abort_unless($member instanceof Model, 422, 'Unable to add this member.');
                         app(AddMemberAction::class)->handle($subject, $member, static::assignableRole($data['role'] ?? null));
                     }),
