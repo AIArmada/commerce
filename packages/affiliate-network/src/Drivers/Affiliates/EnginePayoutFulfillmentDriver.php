@@ -44,7 +44,7 @@ final class EnginePayoutFulfillmentDriver implements Fulfillment
         }
 
         $posted = $this->ledger->post(new NetworkConversionDraft(
-            linkId: LedgerSourceRef::forLeg($leg->linkId, $leg->couponCode, $leg->offerId),
+            linkId: LedgerSourceRef::forLeg($leg->linkId, $leg->couponCode, $leg->offerId, $leg->siteId),
             offerId: $leg->offerId,
             siteId: $leg->siteId,
             affiliateId: $leg->affiliateId,
