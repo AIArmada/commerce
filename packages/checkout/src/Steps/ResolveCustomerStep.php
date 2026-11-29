@@ -6,6 +6,7 @@ namespace AIArmada\Checkout\Steps;
 
 use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\CommerceSupport\Contracts\Payment\PaymentSubjectContext;
 use AIArmada\CommerceSupport\Contracts\Payment\PaymentSubjectResolverInterface;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
@@ -92,7 +93,7 @@ final class ResolveCustomerStep extends AbstractCheckoutStep
                     $updates['customer_id'] = $subject->id;
                 }
 
-                $session->persistState($updates);
+                CheckoutSessionStore::persist($session, $updates);
                 $session->unsetRelation('customer');
                 $session->unsetRelation('billable');
 
@@ -108,7 +109,7 @@ final class ResolveCustomerStep extends AbstractCheckoutStep
             }
 
             if ($customer !== null) {
-                $session->persistState([
+                CheckoutSessionStore::persist($session, [
                     'customer_id' => $customer->id,
                     'billable_type' => $customer->getMorphClass(),
                     'billable_id' => (string) $customer->getKey(),
@@ -156,7 +157,7 @@ final class ResolveCustomerStep extends AbstractCheckoutStep
 
         $paymentData['checkout_actor'] = $actorReference;
 
-        $session->persistState(['payment_data' => $paymentData]);
+        CheckoutSessionStore::persist($session, ['payment_data' => $paymentData]);
     }
 
     private function loadCustomerDefaults(CheckoutSession $session): void
@@ -190,7 +191,7 @@ final class ResolveCustomerStep extends AbstractCheckoutStep
             }
         }
 
-        $session->persistState([
+        CheckoutSessionStore::persist($session, [
             'billing_data' => $billingData,
             'shipping_data' => $shippingData,
         ]);

@@ -7,6 +7,7 @@ namespace AIArmada\Checkout\Steps;
 use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\Support\CompositeCartRevalidator;
 use Carbon\CarbonImmutable;
 
@@ -87,7 +88,7 @@ final class ValidateCartStep extends AbstractCheckoutStep
         $snapshot['totals'] = $totals;
         $snapshot['captured_at'] = CarbonImmutable::now()->toIso8601String();
 
-        $session->persistState([
+        CheckoutSessionStore::persist($session, [
             'cart_snapshot' => $snapshot,
             'subtotal' => $totals['subtotal'],
         ]);

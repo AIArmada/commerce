@@ -9,6 +9,7 @@ use AIArmada\Cart\Storage\CartRevision;
 use AIArmada\Checkout\Data\CheckoutResult;
 use AIArmada\Checkout\Events\CheckoutCompleted;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\States\Completed;
 use AIArmada\Checkout\States\Processing;
 use AIArmada\Checkout\Support\CheckoutResultFactory;
@@ -31,10 +32,10 @@ final class CheckoutFinalizer
         }
 
         if (! $session->status->is(Processing::class)) {
-            $session->transitionStatus(Processing::class);
+            CheckoutSessionStore::transitionStatus($session, Processing::class);
         }
 
-        $session->transitionStatus(Completed::class);
+        CheckoutSessionStore::transitionStatus($session, Completed::class);
 
         $this->events->dispatch(new CheckoutCompleted($session));
 

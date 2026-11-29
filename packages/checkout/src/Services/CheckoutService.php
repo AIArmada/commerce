@@ -28,6 +28,7 @@ use AIArmada\Checkout\Exceptions\InvalidCheckoutStateException;
 use AIArmada\Checkout\Exceptions\PaymentAttemptExecutionException;
 use AIArmada\Checkout\Exceptions\PaymentException;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\States\AwaitingPayment;
 use AIArmada\Checkout\States\Cancelled;
 use AIArmada\Checkout\States\Completed;
@@ -73,7 +74,7 @@ final class CheckoutService implements CheckoutServiceInterface
 
         $this->assertCustomerInScope($customerId);
 
-        $session = CheckoutSession::forceCreate([
+        $session = CheckoutSessionStore::create([
             'cart_id' => $cartId,
             'customer_id' => $customerId,
             'status' => Pending::class,
@@ -253,13 +254,13 @@ final class CheckoutService implements CheckoutServiceInterface
                 $paymentData = $session->payment_data ?? [];
                 $paymentData['retry_requested_for_attempt'] = $attempts;
 
-                $session->setStepState('process_payment', StepStatus::Pending);
-                $session->persistState([
+                CheckoutSessionStore::setStepState($session, 'process_payment', StepStatus::Pending);
+                CheckoutSessionStore::persist($session, [
                     'payment_redirect_url' => null,
                     'error_message' => null,
                     'payment_data' => $paymentData,
                 ]);
-                $session->transitionStatus(Processing::class);
+                CheckoutSessionStore::transitionStatus($session, Processing::class);
 
                 return $this->attemptManager()->captureFailureOrigin($session);
             });
@@ -327,7 +328,7 @@ final class CheckoutService implements CheckoutServiceInterface
                     throw InvalidCheckoutStateException::cannotCancel($session->id, $session->status->name());
                 }
 
-                $session->transitionStatus(Cancelled::class);
+                CheckoutSessionStore::transitionStatus($session, Cancelled::class);
             });
 
             $this->stepExecutor->compensate($session);
@@ -372,7 +373,7 @@ final class CheckoutService implements CheckoutServiceInterface
 
                     if ($session->status->canCancel()) {
                         $this->stepExecutor->compensate($session);
-                        $session->transitionStatus(Cancelled::class);
+                        CheckoutSessionStore::transitionStatus($session, Cancelled::class);
                         $this->events->dispatch(new CheckoutCancelled($session));
                     }
 
@@ -567,7 +568,7 @@ final class CheckoutService implements CheckoutServiceInterface
             return;
         }
 
-        $session->transitionStatus(Processing::class);
+        CheckoutSessionStore::transitionStatus($session, Processing::class);
     }
 
     /**
@@ -1038,7 +1039,7 @@ final class CheckoutService implements CheckoutServiceInterface
                 $paymentData['currency'] = $paymentResult->currency;
             }
 
-            $session->persistState([
+            CheckoutSessionStore::persist($session, [
                 'payment_id' => $paymentResult->paymentId ?? $session->payment_id,
                 'payment_data' => $paymentData,
             ]);
@@ -1057,9 +1058,9 @@ final class CheckoutService implements CheckoutServiceInterface
         // would only add a savepoint without changing rollback semantics.
         $this->dispatchPaymentCompleted($session);
 
-        $session->setStepState('process_payment', StepStatus::Completed);
-        $session->transitionStatus(Processing::class);
-        $session->persistState(['payment_redirect_url' => null]);
+        CheckoutSessionStore::setStepState($session, 'process_payment', StepStatus::Completed);
+        CheckoutSessionStore::transitionStatus($session, Processing::class);
+        CheckoutSessionStore::persist($session, ['payment_redirect_url' => null]);
 
         return $this->continueFromStep($session, 'process_payment');
     }
@@ -1075,7 +1076,7 @@ final class CheckoutService implements CheckoutServiceInterface
         $paymentData['verification_status'] = PaymentStatus::Failed->value;
         $paymentData['verified_at'] = CarbonImmutable::now()->toIso8601String();
 
-        $session->persistState([
+        CheckoutSessionStore::persist($session, [
             'payment_data' => $paymentData,
             'error_message' => 'Payment could not be verified',
         ]);
@@ -1228,7 +1229,7 @@ final class CheckoutService implements CheckoutServiceInterface
         }
 
         if ($updates !== []) {
-            $session->persistState($updates);
+            CheckoutSessionStore::persist($session, $updates);
         }
     }
 

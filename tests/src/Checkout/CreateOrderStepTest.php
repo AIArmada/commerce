@@ -14,6 +14,7 @@ use AIArmada\Checkout\Contracts\CheckoutServiceInterface;
 use AIArmada\Checkout\Drivers\VouchersAdapter;
 use AIArmada\Checkout\Enums\PaymentStatus;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\States\Processing;
 use AIArmada\Checkout\Steps\ApplyDiscountsStep;
 use AIArmada\Checkout\Steps\CreateOrderStep;
@@ -55,7 +56,7 @@ function createCheckoutAmountReconciliationSession(array $paymentData, int $gran
         'currency' => 'MYR',
     ]);
 
-    return $session->transitionStatus(Processing::class);
+    return CheckoutSessionStore::transitionStatus($session, Processing::class);
 }
 
 it('prefers the typed live cart bridge and never calls the snapshot builder path', function (): void {
@@ -93,7 +94,7 @@ it('prefers the typed live cart bridge and never calls the snapshot builder path
         'currency' => 'MYR',
     ]);
     $session->setRelation('customer', $customer);
-    $session->transitionStatus(Processing::class);
+    CheckoutSessionStore::transitionStatus($session, Processing::class);
 
     $cartManager = mock(CartManagerInterface::class);
     $cartManager->shouldReceive('getById')
@@ -174,7 +175,7 @@ it('falls back to the snapshot builder only when the live cart is gone', functio
         'currency' => 'MYR',
     ]);
     $session->setRelation('customer', $customer);
-    $session->transitionStatus(Processing::class);
+    CheckoutSessionStore::transitionStatus($session, Processing::class);
 
     $cartManager = mock(CartManagerInterface::class);
     $cartManager->shouldReceive('getById')
@@ -265,7 +266,7 @@ it('refreshes voucher-driven affiliate overrides before creating order metadata'
 
     expect(data_get($session->cart_snapshot, 'metadata.affiliate'))->toBeNull();
 
-    $session->persistState([
+    CheckoutSessionStore::persist($session, [
         'subtotal' => 9700,
         'grand_total' => 9700,
         'currency' => 'MYR',
@@ -709,7 +710,7 @@ it('confirms free orders for processing without payment', function (): void {
         'grand_total' => 0,
         'currency' => 'MYR',
     ]);
-    $session->transitionStatus(Processing::class);
+    CheckoutSessionStore::transitionStatus($session, Processing::class);
 
     $result = app(CreateOrderStep::class)->handle($session);
 
@@ -751,7 +752,7 @@ it('fails the step when free order confirmation throws', function (): void {
         'grand_total' => 0,
         'currency' => 'MYR',
     ]);
-    $session->transitionStatus(Processing::class);
+    CheckoutSessionStore::transitionStatus($session, Processing::class);
 
     $result = app(CreateOrderStep::class)->handle($session);
 
@@ -797,7 +798,7 @@ it('records a reconciliation mismatch when a session-marked free order owes a ba
         'grand_total' => 0,
         'currency' => 'MYR',
     ]);
-    $session->transitionStatus(Processing::class);
+    CheckoutSessionStore::transitionStatus($session, Processing::class);
 
     $result = app(CreateOrderStep::class)->handle($session);
 
@@ -851,7 +852,7 @@ it('classifies state rejections from the exception rather than its copy of the r
         'grand_total' => 0,
         'currency' => 'MYR',
     ]);
-    $session->transitionStatus(Processing::class);
+    CheckoutSessionStore::transitionStatus($session, Processing::class);
 
     $result = app(CreateOrderStep::class)->handle($session);
 

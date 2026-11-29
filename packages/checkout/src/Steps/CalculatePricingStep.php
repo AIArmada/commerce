@@ -6,6 +6,7 @@ namespace AIArmada\Checkout\Steps;
 
 use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\CommerceSupport\Contracts\Priceable;
 use AIArmada\Pricing\Contracts\PriceCalculatorInterface;
 use Carbon\CarbonImmutable;
@@ -69,12 +70,10 @@ final class CalculatePricingStep extends AbstractCheckoutStep
         $pricingData['subtotal'] = $subtotal;
         $pricingData['calculated_at'] = CarbonImmutable::now()->toIso8601String();
 
-        $session->forceFill([
+        CheckoutSessionStore::persistTotals($session, [
             'pricing_data' => $pricingData,
             'subtotal' => $subtotal,
         ]);
-        $session->calculateTotals();
-        $session->save();
 
         return $this->success('Pricing calculated', [
             'subtotal' => $subtotal,

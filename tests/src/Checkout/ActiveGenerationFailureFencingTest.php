@@ -18,6 +18,7 @@ use AIArmada\Checkout\Enums\StepStatus;
 use AIArmada\Checkout\Events\CheckoutFailed;
 use AIArmada\Checkout\Events\CheckoutStepFailed;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\Services\CheckoutService;
 use AIArmada\Checkout\Services\CheckoutStepRegistry;
 use AIArmada\Checkout\Services\PaymentAttemptManager;
@@ -245,15 +246,15 @@ function chk04aClaimNextGeneration(string $sessionId): PaymentAttemptClaim
         $paymentData = $session->payment_data ?? [];
         $paymentData['retry_requested_for_attempt'] = (int) $session->payment_attempts;
 
-        $session->setStepState('process_payment', StepStatus::Pending);
-        $session->persistState([
+        CheckoutSessionStore::setStepState($session, 'process_payment', StepStatus::Pending);
+        CheckoutSessionStore::persist($session, [
             'payment_redirect_url' => null,
             'error_message' => null,
             'payment_data' => $paymentData,
         ]);
 
         if (! $session->status->is(Processing::class)) {
-            $session->transitionStatus(Processing::class);
+            CheckoutSessionStore::transitionStatus($session, Processing::class);
         }
 
         return $manager->claim($session, 'chip');
@@ -273,7 +274,7 @@ function chk04aRecordActiveResponse(string $sessionId, PaymentAttemptClaim $clai
     $manager->record($session, $claim, $result);
 
     $fresh = CheckoutSession::whereKey($sessionId)->firstOrFail();
-    $fresh->setStepState('process_payment', $result->requiresRedirect() ? StepStatus::Completed : StepStatus::Processing);
+    CheckoutSessionStore::setStepState($fresh, 'process_payment', $result->requiresRedirect() ? StepStatus::Completed : StepStatus::Processing);
 }
 
 function chk04aCompensationCount(string $sessionId): int
@@ -846,7 +847,7 @@ describe('execution-bound failure authority', function (): void {
             $session = CheckoutSession::whereKey($tracker->sessionId)->firstOrFail();
             $paymentData = $session->payment_data ?? [];
             $paymentData['retry_requested_for_attempt'] = (int) $session->payment_attempts;
-            $session->persistState(['payment_data' => $paymentData]);
+            CheckoutSessionStore::persist($session, ['payment_data' => $paymentData]);
 
             $claim = $manager->claim($session, 'chip');
             $manager->record($session, $claim, new PaymentResult(
@@ -887,7 +888,7 @@ describe('execution-bound failure authority', function (): void {
         $manager = app(PaymentAttemptManager::class);
 
         $session = chk04aSession('chk04a-operation-revoked');
-        $session->transitionStatus(Processing::class);
+        CheckoutSessionStore::transitionStatus($session, Processing::class);
         $claim = $manager->claim($session, 'chip');
         $origin = PaymentFailureOrigin::fromClaim($claim);
         $operation = $manager->beginFailureOperation($session, $origin);
@@ -897,7 +898,7 @@ describe('execution-bound failure authority', function (): void {
         $recovery = CheckoutSession::whereKey($session->getKey())->firstOrFail();
         $paymentData = $recovery->payment_data ?? [];
         $paymentData['retry_requested_for_attempt'] = (int) $recovery->payment_attempts;
-        $recovery->persistState(['payment_data' => $paymentData]);
+        CheckoutSessionStore::persist($recovery, ['payment_data' => $paymentData]);
 
         $adopted = $manager->claim($recovery, 'chip');
         $manager->record($recovery, $adopted, new PaymentResult(
@@ -961,7 +962,7 @@ describe('execution-bound failure authority', function (): void {
 
         $executor = new StepExecutor($registry, app(Dispatcher::class), $manager);
 
-        $session->setStepState('inventory', StepStatus::Completed);
+        CheckoutSessionStore::setStepState($session, 'inventory', StepStatus::Completed);
         $results = $executor->compensate($session, $operation);
 
         expect($results)->toBe([])
@@ -981,14 +982,14 @@ describe('execution-bound failure authority', function (): void {
         $manager = app(PaymentAttemptManager::class);
 
         $session = chk04aSession('chk04a-operation-after-recovery');
-        $session->transitionStatus(Processing::class);
+        CheckoutSessionStore::transitionStatus($session, Processing::class);
         $claim = $manager->claim($session, 'chip');
         $origin = PaymentFailureOrigin::fromClaim($claim);
 
         $recovery = CheckoutSession::whereKey($session->getKey())->firstOrFail();
         $paymentData = $recovery->payment_data ?? [];
         $paymentData['retry_requested_for_attempt'] = (int) $recovery->payment_attempts;
-        $recovery->persistState(['payment_data' => $paymentData]);
+        CheckoutSessionStore::persist($recovery, ['payment_data' => $paymentData]);
 
         $adopted = $manager->claim($recovery, 'chip');
         $manager->record($recovery, $adopted, new PaymentResult(

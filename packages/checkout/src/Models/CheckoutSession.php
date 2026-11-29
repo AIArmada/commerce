@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Models;
 
-use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Enums\StepStatus;
 use AIArmada\Checkout\States\Cancelled;
 use AIArmada\Checkout\States\CheckoutState;
@@ -82,7 +81,7 @@ class CheckoutSession extends Model
      * status, totals, snapshots, payment data, timestamps) is guarded so a
      * host-side `update($request->all())` cannot hop tenants, tamper status,
      * or zero the grand total. Package internals persist computed state via
-     * `persistState()`.
+     * the checkout session persistence owner.
      *
      * @var list<string>
      */
@@ -161,45 +160,6 @@ class CheckoutSession extends Model
     }
 
     /**
-     * Persist server-computed attributes, bypassing mass-assignment guards.
-     * This is the only write path the package itself uses for computed
-     * state; hosts must only mass-assign `$fillable` input fields.
-     *
-     * @param  array<string, mixed>  $attributes
-     */
-    public function persistState(array $attributes): bool
-    {
-        return $this->forceFill($attributes)->save();
-    }
-
-    public function setStepState(string $identifier, StepStatus $status): void
-    {
-        $states = $this->step_states ?? [];
-
-        if (($states[$identifier] ?? null) === $status->value) {
-            return;
-        }
-
-        $states[$identifier] = $status->value;
-
-        $this->persistState(['step_states' => $states]);
-    }
-
-    /**
-     * Mark a step started and advance the pipeline pointer in one write.
-     */
-    public function beginStep(string $identifier): void
-    {
-        $states = $this->step_states ?? [];
-        $states[$identifier] = StepStatus::Processing->value;
-
-        $this->persistState([
-            'step_states' => $states,
-            'current_step' => $identifier,
-        ]);
-    }
-
-    /**
      * @return array<string, mixed>
      */
     public function getStepData(string $identifier): array
@@ -207,24 +167,6 @@ class CheckoutSession extends Model
         $stepData = data_get($this->payment_data ?? [], "checkout_step_data.{$identifier}", []);
 
         return is_array($stepData) ? $stepData : [];
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     */
-    public function setStepData(string $identifier, array $data): void
-    {
-        $paymentData = $this->payment_data ?? [];
-        $stepData = $paymentData['checkout_step_data'] ?? [];
-
-        if (! is_array($stepData)) {
-            $stepData = [];
-        }
-
-        $stepData[$identifier] = $data;
-        $paymentData['checkout_step_data'] = $stepData;
-
-        $this->persistState(['payment_data' => $paymentData]);
     }
 
     /**
@@ -244,58 +186,11 @@ class CheckoutSession extends Model
         ));
     }
 
-    public function recordCompensation(string $stepIdentifier, StepResult $result): void
-    {
-        $paymentData = $this->payment_data ?? [];
-        $log = $this->getCompensationLog();
-
-        $log[] = [
-            'step_identifier' => $stepIdentifier,
-            'status' => $result->status->value,
-            'message' => $result->message,
-            'data' => $result->data,
-            'errors' => $result->errors,
-            'recorded_at' => CarbonImmutable::now()->toIso8601String(),
-        ];
-
-        $paymentData['checkout_compensation_log'] = $log;
-
-        $this->persistState(['payment_data' => $paymentData]);
-    }
-
     public function isStepCompleted(string $identifier): bool
     {
         $state = $this->getStepState($identifier);
 
         return $state === StepStatus::Completed || $state === StepStatus::Skipped;
-    }
-
-    public function calculateTotals(): void
-    {
-        $this->grand_total = max(
-            0,
-            $this->subtotal
-                - $this->discount_total
-                + $this->shipping_total
-                + $this->tax_total,
-        );
-    }
-
-    /**
-     * Persist a checkout status transition reliably for cross-request flows.
-     *
-     * This is the package's single transition path. Spatie's `transitionTo()`
-     * already persists via `DefaultTransition::handle()` (one `save()`), and
-     * the `updating` hook stamps the terminal lifecycle timestamp in that
-     * same write, so no follow-up query is needed.
-     *
-     * @param  class-string<CheckoutState>  $stateClass
-     */
-    public function transitionStatus(string $stateClass): self
-    {
-        $this->status->transitionTo($stateClass);
-
-        return $this;
     }
 
     /**

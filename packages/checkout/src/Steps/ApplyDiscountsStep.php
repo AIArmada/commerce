@@ -10,6 +10,7 @@ use AIArmada\Checkout\Data\DiscountCommitment;
 use AIArmada\Checkout\Data\DiscountProposal;
 use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\Services\DiscountCompositionService;
 use AIArmada\Checkout\Support\CheckoutDiscountCommitmentBuffer;
 use AIArmada\Checkout\Support\CompositeCartRevalidator;
@@ -91,12 +92,10 @@ final class ApplyDiscountsStep extends AbstractCheckoutStep
         $discountData['total_discount'] = $totalDiscount;
         $discountData['applied_at'] = CarbonImmutable::now()->toIso8601String();
 
-        $session->forceFill([
+        CheckoutSessionStore::persistTotals($session, [
             'discount_data' => $discountData,
             'discount_total' => $totalDiscount,
         ]);
-        $session->calculateTotals();
-        $session->save();
         if (! CompositeCartRevalidator::supports($session)) {
             $this->refreshCartSnapshot($session);
         }
@@ -125,12 +124,10 @@ final class ApplyDiscountsStep extends AbstractCheckoutStep
             $buffer->forget($sessionId);
         }
 
-        $session->forceFill([
+        CheckoutSessionStore::persistTotals($session, [
             'discount_data' => [],
             'discount_total' => 0,
         ]);
-        $session->calculateTotals();
-        $session->save();
 
         return $this->compensated('Discount commitments released', [
             'operation' => 'release_discount_commitments',
@@ -181,7 +178,7 @@ final class ApplyDiscountsStep extends AbstractCheckoutStep
         $subtotal = $cart->subtotal()->getAmount();
         $total = $cart->total()->getAmount();
 
-        $session->persistState([
+        CheckoutSessionStore::persist($session, [
             'cart_snapshot' => [
                 'items' => $cart->getItems()->toArray(),
                 'metadata' => $metadata,

@@ -13,6 +13,7 @@ use AIArmada\Checkout\Events\CheckoutPaymentCompleted;
 use AIArmada\Checkout\Events\CheckoutStepCompleted;
 use AIArmada\Checkout\Events\CheckoutStepFailed;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\Services\CheckoutStepRegistry;
 use AIArmada\Checkout\Services\PaymentAttemptManager;
 use AIArmada\Checkout\Services\PaymentGatewayResolver;
@@ -45,7 +46,7 @@ it('rejects stale same-generation creation results after recovery has committed'
     $recovery = $session->fresh();
     $paymentData = $recovery->payment_data ?? [];
     $paymentData['retry_requested_for_attempt'] = (int) $recovery->payment_attempts;
-    $recovery->persistState(['payment_data' => $paymentData]);
+    CheckoutSessionStore::persist($recovery, ['payment_data' => $paymentData]);
 
     $recoveredClaim = $manager->claim($recovery, 'chip');
     $recoveredOrigin = $manager->record($recovery, $recoveredClaim, new PaymentResult(
@@ -57,7 +58,7 @@ it('rejects stale same-generation creation results after recovery has committed'
         gatewayResponse: ['receipt' => 'recovered'],
         provider: 'chip',
     ));
-    $recovery->setStepState('process_payment', StepStatus::Completed);
+    CheckoutSessionStore::setStepState($recovery, 'process_payment', StepStatus::Completed);
 
     expect($recoveredOrigin)->not->toBeNull()
         ->and($oldClaim->revision)->toBeLessThan($recoveredClaim->revision);
@@ -123,7 +124,7 @@ it('does not begin a step when the captured origin has been superseded by cancel
     ]);
     $origin = $manager->captureFailureOrigin($session);
 
-    $session->transitionStatus(Cancelled::class);
+    CheckoutSessionStore::transitionStatus($session, Cancelled::class);
 
     expect($manager->beginStepIfOwned($session, 'calculate_shipping', $origin))->toBeFalse()
         ->and($session->fresh()->step_states)->toBe(['calculate_shipping' => StepStatus::Pending->value])
@@ -165,10 +166,10 @@ it('preserves the new claim origin when its frozen gateway is unavailable', func
     $session = revisionFenceProcessingSession('revision-fence-new-gateway-unavailable');
     $oldClaim = $manager->claim($session, 'old-gateway', 'old-provider');
     $session = $session->fresh();
-    $session->persistState(['selected_payment_gateway' => 'new-gateway']);
+    CheckoutSessionStore::persist($session, ['selected_payment_gateway' => 'new-gateway']);
     $paymentData = $session->payment_data ?? [];
     $paymentData['retry_requested_for_attempt'] = (int) $session->payment_attempts;
-    $session->persistState(['payment_data' => $paymentData]);
+    CheckoutSessionStore::persist($session, ['payment_data' => $paymentData]);
     $adoptedClaim = $manager->claim($session, 'old-gateway', 'old-provider');
 
     $resolver = new PaymentGatewayResolver(defaultGateway: 'new-gateway');

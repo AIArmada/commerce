@@ -17,6 +17,7 @@ use AIArmada\Checkout\Events\CheckoutStepFailed;
 use AIArmada\Checkout\Exceptions\CheckoutStepException;
 use AIArmada\Checkout\Exceptions\PaymentAttemptExecutionException;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\Support\CheckoutResultFactory;
 use Illuminate\Contracts\Events\Dispatcher;
 use Throwable;
@@ -328,11 +329,11 @@ final readonly class StepExecutor
                 continue;
             }
 
-            $session->recordCompensation($identifier, $result);
+            CheckoutSessionStore::recordCompensation($session, $identifier, $result);
             $results[] = $result;
 
             if ($result->isCompensated()) {
-                $session->setStepState($identifier, StepStatus::RolledBack);
+                CheckoutSessionStore::setStepState($session, $identifier, StepStatus::RolledBack);
             }
         }
 

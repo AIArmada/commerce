@@ -6,6 +6,7 @@ namespace AIArmada\Checkout\Steps;
 
 use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Customers\Features\Identity\Services\CustomerResolver;
 use AIArmada\Customers\Models\Customer;
@@ -62,7 +63,7 @@ final class PersistCustomerStep extends AbstractCheckoutStep
                 return $this->success('Proceeding without persisted customer');
             }
 
-            $session->persistState([
+            CheckoutSessionStore::persist($session, [
                 'customer_id' => $customer->id,
                 'billable_type' => $customer->getMorphClass(),
                 'billable_id' => (string) $customer->getKey(),

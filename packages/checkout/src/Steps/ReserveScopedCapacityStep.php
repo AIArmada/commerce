@@ -7,6 +7,7 @@ namespace AIArmada\Checkout\Steps;
 use AIArmada\Checkout\Contracts\ScopedCapacityCheckoutProviderInterface;
 use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Inventory\Contracts\ScopedCapacityReservationServiceInterface;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -64,7 +65,7 @@ final class ReserveScopedCapacityStep extends AbstractCheckoutStep
             ];
 
             try {
-                if (! $session->persistState(['pricing_data' => $pricingData])) {
+                if (! CheckoutSessionStore::persist($session, ['pricing_data' => $pricingData])) {
                     throw new RuntimeException('Checkout session could not persist the capacity reservation intent.');
                 }
             } catch (Throwable $exception) {
@@ -91,7 +92,7 @@ final class ReserveScopedCapacityStep extends AbstractCheckoutStep
                 'expires_at' => $outcome->expiresAt,
             ];
 
-            if (! $session->persistState(['pricing_data' => $pricingData])) {
+            if (! CheckoutSessionStore::persist($session, ['pricing_data' => $pricingData])) {
                 throw new RuntimeException('Checkout session could not persist the confirmed capacity hold.');
             }
         } catch (Throwable $exception) {
@@ -147,7 +148,7 @@ final class ReserveScopedCapacityStep extends AbstractCheckoutStep
         unset($pricingData['scoped_capacity_reservation']);
 
         try {
-            if (! $session->persistState(['pricing_data' => $pricingData])) {
+            if (! CheckoutSessionStore::persist($session, ['pricing_data' => $pricingData])) {
                 throw new RuntimeException('Checkout session could not clear the released capacity reference.');
             }
         } catch (Throwable $exception) {

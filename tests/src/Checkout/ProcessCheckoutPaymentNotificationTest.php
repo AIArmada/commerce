@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Checkout\Actions\ProcessCheckoutPaymentNotification;
 use AIArmada\Checkout\Contracts\CheckoutServiceInterface;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\States\AwaitingPayment;
 use AIArmada\Checkout\States\Cancelled;
 use AIArmada\Checkout\States\Completed;
@@ -174,9 +175,9 @@ describe('ProcessCheckoutPaymentNotification', function (): void {
             'cart_id' => 'test-notification-payment-processing',
             'selected_payment_gateway' => 'chip',
         ]);
-        $session->transitionStatus(Processing::class);
+        CheckoutSessionStore::transitionStatus($session, Processing::class);
         $session = $session->fresh();
-        $session->transitionStatus(PaymentProcessing::class);
+        CheckoutSessionStore::transitionStatus($session, PaymentProcessing::class);
 
         $checkoutService = mock(CheckoutServiceInterface::class);
         $checkoutService->shouldReceive('handlePaymentCallback')
@@ -199,7 +200,7 @@ describe('ProcessCheckoutPaymentNotification', function (): void {
             'status' => Pending::class,
             'selected_payment_gateway' => 'chip',
         ]);
-        $session->transitionStatus(Cancelled::class);
+        CheckoutSessionStore::transitionStatus($session, Cancelled::class);
 
         $checkoutService = mock(CheckoutServiceInterface::class);
         $checkoutService->shouldReceive('handlePaymentCallback')->never();
@@ -219,7 +220,7 @@ describe('ProcessCheckoutPaymentNotification', function (): void {
             'status' => Pending::class,
             'selected_payment_gateway' => 'chip',
         ]);
-        $session->transitionStatus(PaymentFailed::class);
+        CheckoutSessionStore::transitionStatus($session, PaymentFailed::class);
 
         $checkoutService = mock(CheckoutServiceInterface::class);
         $checkoutService->shouldReceive('handlePaymentCallback')

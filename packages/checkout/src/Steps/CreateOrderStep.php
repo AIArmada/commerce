@@ -7,6 +7,7 @@ namespace AIArmada\Checkout\Steps;
 use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Enums\PaymentStatus;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\Support\CheckoutCartResolver;
 use AIArmada\Checkout\Support\CompositeCartRevalidator;
 use AIArmada\Orders\Contracts\OrderFulfillment;
@@ -554,7 +555,7 @@ final class CreateOrderStep extends AbstractCheckoutStep
             'recorded_at' => CarbonImmutable::now()->toIso8601String(),
         ];
 
-        $session->persistState([
+        CheckoutSessionStore::persist($session, [
             'payment_data' => $paymentData,
             'error_message' => 'Payment reference is incomplete and cannot be confirmed.',
         ]);
@@ -598,7 +599,7 @@ final class CreateOrderStep extends AbstractCheckoutStep
             'recorded_at' => CarbonImmutable::now()->toIso8601String(),
         ];
 
-        $session->persistState([
+        CheckoutSessionStore::persist($session, [
             'payment_data' => $paymentData,
             'error_message' => $amountMismatch
                 ? 'Payment amount does not match the checkout total.'
@@ -647,7 +648,7 @@ final class CreateOrderStep extends AbstractCheckoutStep
             'recorded_at' => CarbonImmutable::now()->toIso8601String(),
         ];
 
-        $session->persistState([
+        CheckoutSessionStore::persist($session, [
             'payment_data' => $paymentData,
             'error_message' => $amountMismatch
                 ? 'The order total does not match the checkout total.'
@@ -686,7 +687,7 @@ final class CreateOrderStep extends AbstractCheckoutStep
             'recorded_at' => CarbonImmutable::now()->toIso8601String(),
         ];
 
-        $session->persistState([
+        CheckoutSessionStore::persist($session, [
             'payment_data' => $paymentData,
             'error_message' => $stateRejection
                 ? 'The order cannot be confirmed for processing in its current state.'

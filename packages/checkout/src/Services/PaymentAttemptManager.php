@@ -16,6 +16,7 @@ use AIArmada\Checkout\Enums\StepStatus;
 use AIArmada\Checkout\Exceptions\InvalidCheckoutStateException;
 use AIArmada\Checkout\Exceptions\PaymentException;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\States\AwaitingPayment;
 use AIArmada\Checkout\States\Cancelled;
 use AIArmada\Checkout\States\Completed;
@@ -355,7 +356,7 @@ final class PaymentAttemptManager
                 is_string($claim['provider'] ?? null) ? $claim['provider'] : null,
             );
 
-            $session->persistState(['payment_data' => $paymentData]);
+            CheckoutSessionStore::persist($session, ['payment_data' => $paymentData]);
         });
     }
 
@@ -397,7 +398,7 @@ final class PaymentAttemptManager
 
             $paymentData['obsolete_attempt_receipts'] = array_slice($receipts, -10);
 
-            $session->persistState(['payment_data' => $paymentData]);
+            CheckoutSessionStore::persist($session, ['payment_data' => $paymentData]);
         });
     }
 
@@ -492,7 +493,7 @@ final class PaymentAttemptManager
                 'recorded_at' => CarbonImmutable::now()->toIso8601String(),
             ];
 
-            $session->persistState(['payment_data' => $paymentData]);
+            CheckoutSessionStore::persist($session, ['payment_data' => $paymentData]);
 
             return new PaymentFailureOrigin($attempts, $revision, claimed: true);
         });
@@ -600,7 +601,7 @@ final class PaymentAttemptManager
             );
 
             $paymentData['payment_failure_operation'] = $operation->toRecord();
-            $locked->persistState(['payment_data' => $paymentData]);
+            CheckoutSessionStore::persist($locked, ['payment_data' => $paymentData]);
 
             // A claimed-attempt failure has no rolled-back step writes to
             // preserve, so hand the caller the locked row for reporting. A
@@ -691,10 +692,10 @@ final class PaymentAttemptManager
                 return false;
             }
 
-            $locked->recordCompensation($stepIdentifier, $result);
+            CheckoutSessionStore::recordCompensation($locked, $stepIdentifier, $result);
 
             if ($result->isCompensated()) {
-                $locked->setStepState($stepIdentifier, StepStatus::RolledBack);
+                CheckoutSessionStore::setStepState($locked, $stepIdentifier, StepStatus::RolledBack);
             }
 
             return true;
@@ -722,7 +723,7 @@ final class PaymentAttemptManager
             }
 
             if (! $locked->status->isTerminal() && ! $locked->status->is(PaymentFailed::class)) {
-                $locked->transitionStatus(PaymentFailed::class);
+                CheckoutSessionStore::transitionStatus($locked, PaymentFailed::class);
             }
 
             $paymentData = $locked->payment_data ?? [];
@@ -732,7 +733,7 @@ final class PaymentAttemptManager
             $record['finished_at'] = CarbonImmutable::now()->toIso8601String();
             $paymentData['payment_failure_operation'] = $record;
 
-            $locked->persistState([
+            CheckoutSessionStore::persist($locked, [
                 'payment_data' => $paymentData,
                 'error_message' => $message,
             ]);
@@ -817,7 +818,7 @@ final class PaymentAttemptManager
 
         $paymentData['superseded_failure_compensations'] = array_slice($evidence, -20);
 
-        $session->persistState(['payment_data' => $paymentData]);
+        CheckoutSessionStore::persist($session, ['payment_data' => $paymentData]);
     }
 
     /**
@@ -864,28 +865,28 @@ final class PaymentAttemptManager
             $revision = $this->bumpAttemptRevision($paymentData);
             $origin = new PaymentFailureOrigin($claim->number, $revision, claimed: true);
 
-            $session->persistState([
+            CheckoutSessionStore::persist($session, [
                 'payment_id' => $result->paymentId,
                 'payment_data' => $paymentData,
             ]);
 
             if ($result->requiresRedirect()) {
-                $session->persistState(['payment_redirect_url' => $result->redirectUrl]);
-                $session->transitionStatus(AwaitingPayment::class);
+                CheckoutSessionStore::persist($session, ['payment_redirect_url' => $result->redirectUrl]);
+                CheckoutSessionStore::transitionStatus($session, AwaitingPayment::class);
 
                 return $origin;
             }
 
             if ($result->isSuccessful()) {
                 if (! $session->status->is(Processing::class)) {
-                    $session->transitionStatus(Processing::class);
+                    CheckoutSessionStore::transitionStatus($session, Processing::class);
                 }
 
                 return $origin;
             }
 
             if ($result->status->isFinal()) {
-                $session->transitionStatus(PaymentFailed::class);
+                CheckoutSessionStore::transitionStatus($session, PaymentFailed::class);
             }
 
             // Unknown or known non-terminal outcomes (an uncertain creation
@@ -922,7 +923,7 @@ final class PaymentAttemptManager
                 return false;
             }
 
-            $locked->beginStep($stepIdentifier);
+            CheckoutSessionStore::beginStep($locked, $stepIdentifier);
             $this->syncSessionWithLocked($session, $locked);
 
             return true;
@@ -953,7 +954,7 @@ final class PaymentAttemptManager
                 return false;
             }
 
-            $locked->setStepState($stepIdentifier, $status);
+            CheckoutSessionStore::setStepState($locked, $stepIdentifier, $status);
             $this->syncSessionWithLocked($session, $locked);
 
             return true;
@@ -1046,13 +1047,7 @@ final class PaymentAttemptManager
     {
         $retryLimit = max(0, (int) config('checkout.payment.retry_limit', 3));
 
-        $updated = $session->newQuery()
-            ->whereKey($session->getKey())
-            ->where('payment_attempts', '<', $retryLimit)
-            ->update([
-                'payment_attempts' => DB::raw('payment_attempts + 1'),
-                'selected_payment_gateway' => $gateway,
-            ]);
+        $updated = CheckoutSessionStore::incrementAttempt($session, $gateway, $retryLimit);
 
         if ($updated !== 1) {
             $attempts = (int) ($session->newQuery()
@@ -1107,7 +1102,7 @@ final class PaymentAttemptManager
         // The previous generation's payment identity is evidence for that
         // attempt, not authorization for this one. Clear it so the pre-response
         // window cannot accept an obsolete receipt by id alone.
-        $session->persistState([
+        CheckoutSessionStore::persist($session, [
             'payment_data' => $paymentData,
             'payment_id' => null,
             'payment_redirect_url' => null,
@@ -1180,7 +1175,7 @@ final class PaymentAttemptManager
             throw PaymentException::incompleteAttemptIdentity((string) $session->getKey(), $number);
         }
 
-        $session->persistState(['payment_data' => $paymentData]);
+        CheckoutSessionStore::persist($session, ['payment_data' => $paymentData]);
 
         $this->transitionToPaymentProcessing($session);
 
@@ -1195,10 +1190,10 @@ final class PaymentAttemptManager
     private function transitionToPaymentProcessing(CheckoutSession $session): void
     {
         if (! $session->status->is(Processing::class)) {
-            $session->transitionStatus(Processing::class);
+            CheckoutSessionStore::transitionStatus($session, Processing::class);
         }
 
-        $session->transitionStatus(PaymentProcessing::class);
+        CheckoutSessionStore::transitionStatus($session, PaymentProcessing::class);
     }
 
     private function explicitProvider(CheckoutSession $session): ?string

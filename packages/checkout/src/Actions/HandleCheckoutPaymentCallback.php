@@ -6,6 +6,7 @@ namespace AIArmada\Checkout\Actions;
 
 use AIArmada\Checkout\Contracts\CheckoutServiceInterface;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\Services\PaymentAttemptManager;
 use AIArmada\Checkout\Support\CheckoutCallbackResult;
 use AIArmada\Checkout\Support\CheckoutCallbackStatePolicy;
@@ -71,7 +72,7 @@ final readonly class HandleCheckoutPaymentCallback
             if ($callbackType === 'success' && $result->success) {
                 $paymentData = $processedSession->payment_data ?? [];
                 $paymentData['callback_token_consumed_at'] = CarbonImmutable::now()->toIso8601String();
-                $processedSession->persistState(['payment_data' => $paymentData]);
+                CheckoutSessionStore::persist($processedSession, ['payment_data' => $paymentData]);
                 $processedSession->refresh();
             }
 

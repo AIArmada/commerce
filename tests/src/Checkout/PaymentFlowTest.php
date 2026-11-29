@@ -17,6 +17,7 @@ use AIArmada\Checkout\EntryPoints\Http\Controllers\PaymentCallbackController;
 use AIArmada\Checkout\Enums\PaymentStatus;
 use AIArmada\Checkout\Events\CheckoutCompleted;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\Services\CheckoutService;
 use AIArmada\Checkout\Services\CheckoutStepRegistry;
 use AIArmada\Checkout\Services\PaymentAttemptManager;
@@ -328,8 +329,8 @@ describe('PaymentCallbackController', function (): void {
                 return true;
             })
             ->andReturnUsing(function (CheckoutSession $session) use ($orderId): CheckoutResult {
-                $session->transitionStatus(Completed::class);
-                $session->persistState([
+                CheckoutSessionStore::transitionStatus($session, Completed::class);
+                CheckoutSessionStore::persist($session, [
                     'order_id' => $orderId,
                     'payment_redirect_url' => null,
                 ]);
@@ -430,7 +431,7 @@ describe('ProcessPaymentStep', function (): void {
             'currency' => 'USD',
         ]);
 
-        $session->transitionStatus(Processing::class);
+        CheckoutSessionStore::transitionStatus($session, Processing::class);
 
         $step = app(ProcessPaymentStep::class);
         $result = $step->handle($session);
@@ -452,7 +453,7 @@ describe('ProcessPaymentStep', function (): void {
             ],
         ]);
 
-        $session->transitionStatus(Processing::class);
+        CheckoutSessionStore::transitionStatus($session, Processing::class);
 
         $step = app(ProcessPaymentStep::class);
         $result = $step->handle($session);
@@ -485,7 +486,7 @@ describe('ProcessPaymentStep', function (): void {
             'grand_total' => 1000,
             'currency' => 'MYR',
         ]);
-        $session->transitionStatus(Processing::class);
+        CheckoutSessionStore::transitionStatus($session, Processing::class);
 
         $step = app(ProcessPaymentStep::class);
         $result = $step->handle($session);
@@ -544,7 +545,7 @@ describe('CreateOrderStep', function (): void {
             'grand_total' => 0,
             'currency' => 'USD',
         ]);
-        $session = $session->transitionStatus(Processing::class);
+        $session = CheckoutSessionStore::transitionStatus($session, Processing::class);
 
         $step = app(CreateOrderStep::class);
         $result = $step->handle($session);
@@ -597,7 +598,7 @@ describe('CreateOrderStep', function (): void {
             'grand_total' => 1000,
             'currency' => 'USD',
         ]);
-        $session = $session->transitionStatus(Processing::class);
+        $session = CheckoutSessionStore::transitionStatus($session, Processing::class);
 
         $result = app(CreateOrderStep::class)->handle($session);
 
@@ -659,7 +660,7 @@ describe('CreateOrderStep', function (): void {
             'grand_total' => 1000,
             'currency' => 'USD',
         ]);
-        $session = $session->transitionStatus(Processing::class);
+        $session = CheckoutSessionStore::transitionStatus($session, Processing::class);
 
         // First attempt — payment fails
         $firstResult = app(CreateOrderStep::class)->handle($session);
@@ -739,7 +740,7 @@ describe('CreateOrderStep', function (): void {
             'grand_total' => 1000,
             'currency' => 'USD',
         ]);
-        $session = $session->transitionStatus(Processing::class);
+        $session = CheckoutSessionStore::transitionStatus($session, Processing::class);
 
         $step = app(CreateOrderStep::class);
 
@@ -800,7 +801,7 @@ describe('CreateOrderStep', function (): void {
             'grand_total' => 1000,
             'currency' => 'USD',
         ]);
-        $session = $session->transitionStatus(Processing::class);
+        $session = CheckoutSessionStore::transitionStatus($session, Processing::class);
 
         $step = app(CreateOrderStep::class);
 
@@ -853,7 +854,7 @@ describe('CreateOrderStep', function (): void {
             'grand_total' => 0,
             'currency' => 'USD',
         ]);
-        $session = $session->transitionStatus(Processing::class);
+        $session = CheckoutSessionStore::transitionStatus($session, Processing::class);
 
         $step = app(CreateOrderStep::class);
 
@@ -950,7 +951,7 @@ describe('CreateOrderStep', function (): void {
             'grand_total' => 800,
             'currency' => 'USD',
         ]);
-        $session = $session->transitionStatus(Processing::class);
+        $session = CheckoutSessionStore::transitionStatus($session, Processing::class);
 
         $step = app(CreateOrderStep::class);
 
@@ -1008,7 +1009,7 @@ describe('CreateOrderStep', function (): void {
             'grand_total' => 1000,
             'currency' => 'USD',
         ]);
-        $session = $session->transitionStatus(Processing::class);
+        $session = CheckoutSessionStore::transitionStatus($session, Processing::class);
         $session->refresh();
 
         $step = new CreateOrderStep(new VouchersAdapter);
@@ -1069,7 +1070,7 @@ describe('CreateOrderStep', function (): void {
             'grand_total' => 1000,
             'currency' => 'USD',
         ]);
-        $session = $session->transitionStatus(Processing::class);
+        $session = CheckoutSessionStore::transitionStatus($session, Processing::class);
 
         $step = app(CreateOrderStep::class);
 
@@ -1129,7 +1130,7 @@ describe('CreateOrderStep', function (): void {
             'grand_total' => 1000,
             'currency' => 'USD',
         ]);
-        $session = $session->transitionStatus(Processing::class);
+        $session = CheckoutSessionStore::transitionStatus($session, Processing::class);
 
         $step = app(CreateOrderStep::class);
 
@@ -1259,7 +1260,7 @@ describe('CreateOrderStep', function (): void {
             'grand_total' => 0,
             'currency' => 'USD',
         ]);
-        $session->transitionStatus(Processing::class);
+        CheckoutSessionStore::transitionStatus($session, Processing::class);
 
         $step = app(CreateOrderStep::class);
 
@@ -1409,7 +1410,7 @@ describe('CheckoutService', function (): void {
 
             public function handle(CheckoutSession $session): StepResult
             {
-                $session->transitionStatus(Completed::class);
+                CheckoutSessionStore::transitionStatus($session, Completed::class);
 
                 return StepResult::success($this->getIdentifier());
             }

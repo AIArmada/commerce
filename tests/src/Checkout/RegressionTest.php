@@ -24,6 +24,7 @@ use AIArmada\Checkout\Events\CheckoutCompleted;
 use AIArmada\Checkout\Events\CheckoutFailed;
 use AIArmada\Checkout\Exceptions\InvalidCheckoutStateException;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\Services\CheckoutService;
 use AIArmada\Checkout\Services\CheckoutStepRegistry;
 use AIArmada\Checkout\Services\PaymentAttemptManager;
@@ -612,7 +613,7 @@ describe('repeated failure callbacks', function (): void {
 
         $step = new ProcessPaymentStep($resolver);
         $first = $step->compensate($session);
-        $session->recordCompensation('process_payment', $first);
+        CheckoutSessionStore::recordCompensation($session, 'process_payment', $first);
         $second = $step->compensate($session->fresh() ?? $session);
 
         expect($first->isCompensated())->toBeTrue()
@@ -1028,11 +1029,11 @@ describe('single-write transitions', function (): void {
             }
         });
 
-        $session->transitionStatus(Processing::class);
+        CheckoutSessionStore::transitionStatus($session, Processing::class);
 
         expect($updates)->toHaveCount(1);
 
-        $session->transitionStatus(Completed::class);
+        CheckoutSessionStore::transitionStatus($session, Completed::class);
         $fresh = $session->fresh();
 
         expect($updates)->toHaveCount(2)
@@ -1231,7 +1232,7 @@ describe('incomplete payment reference', function (): void {
             'grand_total' => 1000,
             'currency' => 'MYR',
         ]);
-        $session->transitionStatus(Processing::class);
+        CheckoutSessionStore::transitionStatus($session, Processing::class);
 
         $result = app(CreateOrderStep::class)->handle($session);
         $fresh = $session->fresh();
@@ -1353,7 +1354,7 @@ describe('gateway I/O outside transactions', function (): void {
             static function (CheckoutSession $session, string $identifier): StepResult {
                 // Simulate a cancel callback winning the race while the
                 // gateway call was in flight.
-                $session->transitionStatus(Cancelled::class);
+                CheckoutSessionStore::transitionStatus($session, Cancelled::class);
 
                 return StepResult::success($identifier);
             },
@@ -1407,8 +1408,8 @@ describe('gateway I/O outside transactions', function (): void {
                     amount: 1000,
                     provider: 'repair-stub',
                 ));
-                $session->persistState(['payment_id' => 'pay_other_1']);
-                $session->transitionStatus(Completed::class);
+                CheckoutSessionStore::persist($session, ['payment_id' => 'pay_other_1']);
+                CheckoutSessionStore::transitionStatus($session, Completed::class);
 
                 return PaymentResult::success('pay_orphan_2', amount: 1000, provider: 'repair-stub');
             },

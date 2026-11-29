@@ -20,6 +20,7 @@ use AIArmada\Checkout\Events\CheckoutCompleted;
 use AIArmada\Checkout\Events\CheckoutFailed;
 use AIArmada\Checkout\Events\CheckoutPaymentCompleted;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\Services\CheckoutService;
 use AIArmada\Checkout\Services\CheckoutStepRegistry;
 use AIArmada\Checkout\Services\PaymentAttemptManager;
@@ -220,7 +221,7 @@ function chk07Service(PaymentProcessorInterface $processor, string $orderId, ?ob
                 $orderTracker->orders++;
             }
 
-            $session->persistState(['order_id' => $orderId]);
+            CheckoutSessionStore::persist($session, ['order_id' => $orderId]);
 
             return StepResult::success('create_order');
         },
@@ -258,7 +259,7 @@ function chk07TwoGenerations(CheckoutSession $session, string $currentProvider =
 
     $paymentData = $session->payment_data ?? [];
     $paymentData['provider'] = $currentProvider;
-    $session->persistState(['payment_data' => $paymentData]);
+    CheckoutSessionStore::persist($session, ['payment_data' => $paymentData]);
 
     $claimTwo = $manager->claim($session, 'chip');
 
@@ -654,7 +655,7 @@ describe('callback identity fencing', function (): void {
 
         $paymentData = $session->payment_data ?? [];
         $paymentData['provider'] = 'provider-two';
-        $session->persistState(['payment_data' => $paymentData]);
+        CheckoutSessionStore::persist($session, ['payment_data' => $paymentData]);
 
         $claimTwo = $manager->claim($session, 'chip');
 
@@ -762,12 +763,12 @@ function chk07bSecondAttemptBeforeResponse(CheckoutSession $session, ?string $re
 
     $paymentData = $session->payment_data ?? [];
     $paymentData['provider'] = 'provider-two';
-    $session->persistState(['payment_data' => $paymentData]);
+    CheckoutSessionStore::persist($session, ['payment_data' => $paymentData]);
 
     $manager->claim($session, $gateway);
 
     if ($retainedPaymentId !== null) {
-        $session->persistState(['payment_id' => $retainedPaymentId]);
+        CheckoutSessionStore::persist($session, ['payment_id' => $retainedPaymentId]);
     }
 }
 

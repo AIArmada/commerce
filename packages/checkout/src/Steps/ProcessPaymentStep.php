@@ -19,6 +19,7 @@ use AIArmada\Checkout\Events\CheckoutPaymentCompleted;
 use AIArmada\Checkout\Exceptions\PaymentAttemptExecutionException;
 use AIArmada\Checkout\Exceptions\PaymentException;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\Services\PaymentAttemptManager;
 use AIArmada\Checkout\States\AwaitingPayment;
 use AIArmada\Checkout\States\Completed;
@@ -97,11 +98,11 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
                 'processed_at' => CarbonImmutable::now()->toIso8601String(),
             ]);
 
-            $session->persistState([
+            CheckoutSessionStore::persist($session, [
                 'payment_data' => $paymentData,
             ]);
             if (! $session->status->is(Processing::class)) {
-                $session->transitionStatus(Processing::class);
+                CheckoutSessionStore::transitionStatus($session, Processing::class);
             }
 
             return $this->success('No payment required - free order');

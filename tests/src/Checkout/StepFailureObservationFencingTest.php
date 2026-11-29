@@ -17,6 +17,7 @@ use AIArmada\Checkout\Events\CheckoutFailed;
 use AIArmada\Checkout\Events\CheckoutStepFailed;
 use AIArmada\Checkout\Exceptions\PaymentAttemptExecutionException;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\Services\CheckoutService;
 use AIArmada\Checkout\Services\CheckoutStepRegistry;
 use AIArmada\Checkout\Services\PaymentAttemptManager;
@@ -269,7 +270,7 @@ describe('thrown-error observation fencing', function (): void {
             onValidate: function (CheckoutSession $session) use ($holder): array {
                 // A success callback can only arrive for an attempt already in
                 // flight; mirror the claim's payment state before delivering it.
-                $session->transitionStatus(PaymentProcessing::class);
+                CheckoutSessionStore::transitionStatus($session, PaymentProcessing::class);
 
                 (new HandleCheckoutPaymentCallback($holder->service, new CheckoutCallbackStatePolicy))
                     ->handle((string) $session->getKey(), 'success', [
@@ -404,7 +405,7 @@ describe('thrown-error observation fencing', function (): void {
             onValidate: function (CheckoutSession $session) use ($holder): array {
                 // A success callback can only arrive for an attempt already in
                 // flight; mirror the claim's payment state before delivering it.
-                $session->transitionStatus(PaymentProcessing::class);
+                CheckoutSessionStore::transitionStatus($session, PaymentProcessing::class);
 
                 (new HandleCheckoutPaymentCallback($holder->service, new CheckoutCallbackStatePolicy))
                     ->handle((string) $session->getKey(), 'success', [
@@ -508,8 +509,8 @@ describe('execution origin through thrown hooks', function (): void {
         );
         $service = chk04Service($processor, $tracker, paymentStep: $paymentStep);
         $session = chk04Session('chk13-validation-throw');
-        $session->transitionStatus(Processing::class);
-        $session->setStepState('calculate_shipping', StepStatus::Completed);
+        CheckoutSessionStore::transitionStatus($session, Processing::class);
+        CheckoutSessionStore::setStepState($session, 'calculate_shipping', StepStatus::Completed);
         $initialClaim = $manager->claim($session, 'chip');
 
         $result = $service->recoverPayment($session);
@@ -532,7 +533,7 @@ describe('execution origin through thrown hooks', function (): void {
     it('keeps the origin captured before run-level canSkip throws after a claim', function (): void {
         $manager = app(PaymentAttemptManager::class);
         $session = chk04Session('chk13-run-can-skip-throw');
-        $session->transitionStatus(Processing::class);
+        CheckoutSessionStore::transitionStatus($session, Processing::class);
         $step = chk04Step(
             'calculate_shipping',
             [],
@@ -565,7 +566,7 @@ describe('execution origin through thrown hooks', function (): void {
         };
         $manager = app(PaymentAttemptManager::class);
         $session = chk04Session('chk13-nonpayment-handler-throw');
-        $session->transitionStatus(Processing::class);
+        CheckoutSessionStore::transitionStatus($session, Processing::class);
         $step = chk04Step(
             'calculate_shipping',
             [],

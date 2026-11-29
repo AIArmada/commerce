@@ -23,7 +23,7 @@ final class TestCapacityCheckoutProvider implements ScopedCapacityCheckoutProvid
 
 final class UnwritableCapacityCheckoutSession extends CheckoutSession
 {
-    public function persistState(array $attributes): bool
+    public function save(array $options = []): bool
     {
         throw new RuntimeException('Session storage unavailable');
     }

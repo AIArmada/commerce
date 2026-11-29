@@ -7,6 +7,7 @@ namespace AIArmada\Checkout\Steps;
 use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Drivers\TaxAdapter;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use Carbon\CarbonImmutable;
 
 final class CalculateTaxStep extends AbstractCheckoutStep
@@ -60,12 +61,10 @@ final class CalculateTaxStep extends AbstractCheckoutStep
 
         $taxTotal = $taxResult['total'] ?? 0;
 
-        $session->forceFill([
+        CheckoutSessionStore::persistTotals($session, [
             'tax_data' => $taxData,
             'tax_total' => $taxTotal,
         ]);
-        $session->calculateTotals();
-        $session->save();
 
         return $this->success('Tax calculated', [
             'tax_total' => $taxTotal,

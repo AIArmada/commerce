@@ -7,6 +7,7 @@ use AIArmada\Checkout\Contracts\CheckoutServiceInterface;
 use AIArmada\Checkout\Drivers\ShippingAdapter;
 use AIArmada\Checkout\Drivers\VouchersAdapter;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\Steps\ApplyDiscountsStep;
 use AIArmada\Checkout\Steps\CalculateShippingStep;
 use AIArmada\Vouchers\Features\CartIntegration\EntryPoints\CartWithVouchers;
@@ -22,7 +23,7 @@ it('uses shipping condition from cart snapshot when present', function (): void 
     $service = app(CheckoutServiceInterface::class);
     $session = $service->startCheckout($cartId);
 
-    $session->persistState([
+    CheckoutSessionStore::persist($session, [
         'shipping_data' => [
             'name' => 'Test Customer',
             'line1' => '123 Test Street',
@@ -51,7 +52,7 @@ it('falls back to shipping adapter when no cart condition exists', function (): 
     $service = app(CheckoutServiceInterface::class);
     $session = $service->startCheckout($cartId);
 
-    $session->persistState([
+    CheckoutSessionStore::persist($session, [
         'shipping_data' => [
             'name' => 'Test Customer',
             'line1' => '123 Test Street',
@@ -103,7 +104,7 @@ it('calculates grand total correctly with shipping condition', function (): void
     $service = app(CheckoutServiceInterface::class);
     $session = $service->startCheckout($cartId);
 
-    $session->persistState([
+    CheckoutSessionStore::persist($session, [
         'subtotal' => 10000,
         'shipping_data' => [
             'name' => 'Test Customer',
@@ -130,7 +131,7 @@ it('waives shipping when a free shipping voucher allocation is committed', funct
     $service = app(CheckoutServiceInterface::class);
     $session = $service->startCheckout(Cart::getId());
 
-    $session->persistState([
+    CheckoutSessionStore::persist($session, [
         'subtotal' => 5000,
         'discount_data' => [
             'allocations' => [[
@@ -198,7 +199,7 @@ function checkoutSessionWithVouchers(array $voucherCodes, int $subtotal = 5000, 
     Cart::setMetadata('voucher_codes', $voucherCodes);
 
     $session = app(CheckoutServiceInterface::class)->startCheckout((string) Cart::getId());
-    $session->persistState([
+    CheckoutSessionStore::persist($session, [
         'subtotal' => $subtotal,
         'shipping_data' => ['country' => 'MY'],
     ]);
@@ -222,7 +223,7 @@ it('does not waive shipping from a snapshot condition without a committed vouche
         'value' => '-100%',
         'attributes' => ['voucher_code' => 'FREESHIP', 'voucher_type' => 'free_shipping'],
     ];
-    $session->persistState(['cart_snapshot' => $snapshot]);
+    CheckoutSessionStore::persist($session, ['cart_snapshot' => $snapshot]);
 
     app(CalculateShippingStep::class)->handle($session);
 
@@ -381,7 +382,7 @@ it('feeds a direct cart free shipping voucher through the committed allocation p
     (new CartWithVouchers($liveCart))->applyVoucher('DIRECT-FREESHIP');
 
     $session = app(CheckoutServiceInterface::class)->startCheckout((string) Cart::getId());
-    $session->persistState(['subtotal' => 5000, 'shipping_data' => ['country' => 'MY']]);
+    CheckoutSessionStore::persist($session, ['subtotal' => 5000, 'shipping_data' => ['country' => 'MY']]);
 
     applyCheckoutDiscounts($session);
     app(CalculateShippingStep::class)->handle($session);

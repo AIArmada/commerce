@@ -7,6 +7,7 @@ namespace AIArmada\Checkout\Steps;
 use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Drivers\ShippingAdapter;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Orders\Support\CartLineSnapshot;
 use Carbon\CarbonImmutable;
 
@@ -68,7 +69,7 @@ final class CalculateShippingStep extends AbstractCheckoutStep
         $shippingData = $session->shipping_data ?? [];
 
         if ($this->isShippingNotRequired($session)) {
-            $session->forceFill([
+            CheckoutSessionStore::persistTotals($session, [
                 'shipping_total' => 0,
                 'selected_shipping_method' => null,
                 'shipping_data' => [
@@ -76,8 +77,6 @@ final class CalculateShippingStep extends AbstractCheckoutStep
                     'reason' => 'No shippable items',
                 ],
             ]);
-            $session->calculateTotals();
-            $session->save();
 
             return $this->success('Shipping not required for this order');
         }
@@ -107,13 +106,11 @@ final class CalculateShippingStep extends AbstractCheckoutStep
                 ? ($cartShipping['carrier'] . '_' . ($cartShipping['service'] ?? 'standard'))
                 : 'cart_condition';
 
-            $session->forceFill([
+            CheckoutSessionStore::persistTotals($session, [
                 'shipping_data' => $shippingData,
                 'shipping_total' => $shippingTotal,
                 'selected_shipping_method' => $selectedMethod,
             ]);
-            $session->calculateTotals();
-            $session->save();
 
             return $this->success('Shipping from cart condition', [
                 'shipping_total' => $shippingTotal,
@@ -160,13 +157,11 @@ final class CalculateShippingStep extends AbstractCheckoutStep
             $shippingData['jnt'] = $jntData;
         }
 
-        $session->forceFill([
+        CheckoutSessionStore::persistTotals($session, [
             'shipping_data' => $shippingData,
             'shipping_total' => $shippingTotal,
             'selected_shipping_method' => $selectedMethod,
         ]);
-        $session->calculateTotals();
-        $session->save();
 
         return $this->success('Shipping calculated', [
             'shipping_total' => $shippingTotal,

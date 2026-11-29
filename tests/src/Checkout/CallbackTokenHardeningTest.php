@@ -7,6 +7,7 @@ use AIArmada\Checkout\Contracts\CheckoutServiceInterface;
 use AIArmada\Checkout\Data\CheckoutResult;
 use AIArmada\Checkout\EntryPoints\Http\Controllers\PaymentCallbackController;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\States\AwaitingPayment;
 use AIArmada\Checkout\States\Completed;
 use AIArmada\Checkout\Support\CheckoutResultFactory;
@@ -52,8 +53,8 @@ it('consumes a successful callback token without reprocessing a replay', functio
     $checkoutService->shouldReceive('handlePaymentCallback')
         ->once()
         ->andReturnUsing(function (CheckoutSession $session) use ($orderId): CheckoutResult {
-            $session->transitionStatus(Completed::class);
-            $session->persistState([
+            CheckoutSessionStore::transitionStatus($session, Completed::class);
+            CheckoutSessionStore::persist($session, [
                 'order_id' => $orderId,
                 'payment_redirect_url' => null,
             ]);

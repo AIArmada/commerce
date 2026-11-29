@@ -26,6 +26,7 @@ use AIArmada\Checkout\Events\CheckoutFailed;
 use AIArmada\Checkout\Events\CheckoutStepFailed;
 use AIArmada\Checkout\Exceptions\PaymentException;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\Services\CheckoutService;
 use AIArmada\Checkout\Services\CheckoutStepRegistry;
 use AIArmada\Checkout\Services\PaymentGatewayResolver;
@@ -327,7 +328,7 @@ function chk08Reload(Chk08Session $session): Chk08Session
  */
 function chk08KeepPrepStepsValid(CheckoutSession $session): CheckoutSession
 {
-    $session->setStepState('calculate_shipping', StepStatus::Completed);
+    CheckoutSessionStore::setStepState($session, 'calculate_shipping', StepStatus::Completed);
 
     return $session;
 }

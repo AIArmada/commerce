@@ -27,6 +27,7 @@ use AIArmada\Checkout\Events\CheckoutFailed;
 use AIArmada\Checkout\Events\CheckoutPaymentCompleted;
 use AIArmada\Checkout\Events\CheckoutStepFailed;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\Services\CheckoutService;
 use AIArmada\Checkout\Services\CheckoutStepRegistry;
 use AIArmada\Checkout\Services\PaymentGatewayResolver;
@@ -378,7 +379,7 @@ function chk03Service(PaymentGatewayResolver $resolver): CheckoutService
  */
 function chk03KeepPrepStepsValid(CheckoutSession $session): CheckoutSession
 {
-    $session->setStepState('calculate_shipping', StepStatus::Completed);
+    CheckoutSessionStore::setStepState($session, 'calculate_shipping', StepStatus::Completed);
 
     return $session;
 }
@@ -392,7 +393,7 @@ function chk03MutateSelection(CheckoutSession $session, string $gateway, ?string
         $paymentData['payment_method'] = $paymentMethod;
     }
 
-    $session->persistState([
+    CheckoutSessionStore::persist($session, [
         'selected_payment_gateway' => $gateway,
         'payment_data' => $paymentData,
     ]);
@@ -1010,9 +1011,9 @@ function chk09FrozenAttemptSession(string $cartId, string $frozenGateway, string
         ],
     ]);
 
-    $session->transitionStatus(Processing::class);
+    CheckoutSessionStore::transitionStatus($session, Processing::class);
     $session = $session->fresh();
-    $session->transitionStatus(PaymentProcessing::class);
+    CheckoutSessionStore::transitionStatus($session, PaymentProcessing::class);
 
     return $session->fresh();
 }
