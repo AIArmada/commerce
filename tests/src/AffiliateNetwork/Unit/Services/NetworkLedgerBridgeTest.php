@@ -8,6 +8,9 @@ use AIArmada\AffiliateNetwork\Features\Attribution\Actions\AssignOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\RecordLinkCounters;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\AdjustConversionLeg;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\GenerateMerchantStatement;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\MarkMerchantStatementPaid;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordNetworkConversion;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ReverseConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
@@ -17,10 +20,13 @@ use AIArmada\Affiliates\Contracts\MerchantLedger;
 use AIArmada\Affiliates\Data\ExternalConversion;
 use AIArmada\Affiliates\Features\Conversions\Actions\ReverseAffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\Actions\VoidAffiliateConversion;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionAdministration;
+use AIArmada\Affiliates\Features\Conversions\Api\PayoutConversionSelection;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\States\Active;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Event;
 
 beforeEach(function (): void {
@@ -187,6 +193,91 @@ describe('network ledger bridge', function (): void {
 
         expect($leg->fresh()->fulfilled_at)->not->toBeNull()
             ->and(AffiliateConversion::query()->where('external_reference', 'BRIDGE-EXACT')->firstOrFail()->commission_minor)->toBe(1000);
+    });
+
+    test('signed adjustments reconcile and reverse correctly throughout the merchant lifecycle', function (string $initialStatus): void {
+        $leg = recordBridgeConversion($this->link, 10000, 'USD', 'BRIDGE-ADJUST');
+        $root = AffiliateConversion::query()->where('external_reference', 'BRIDGE-ADJUST')->firstOrFail();
+        $admin = app(ConversionAdministration::class);
+        $balance = AffiliateBalance::query()->where('affiliate_id', $this->affiliate->getKey())->where('currency', 'USD')->firstOrFail();
+
+        if ($initialStatus !== 'pending') {
+            $admin->transition((string) $root->getKey(), 'approved');
+        }
+
+        if ($initialStatus === 'paid') {
+            $admin->transition((string) $root->getKey(), 'paid');
+        }
+
+        $action = app(AdjustConversionLeg::class);
+        $down = $action->execute((string) $leg->getKey(), 'REFUND', -4000, 'partial refund');
+        $up = $action->execute((string) $leg->getKey(), 'CORRECTION', null, 'price correction', 7000);
+        $retry = $action->execute((string) $leg->getKey(), 'CORRECTION', null, 'retry', 7000);
+
+        expect($down->fulfilled_at)->not->toBeNull()
+            ->and($up->fulfilled_at)->not->toBeNull()
+            ->and($retry->getKey())->toBe($up->getKey())
+            ->and($up->revenue_minor)->toBe(1000)
+            ->and(AffiliateConversion::query()->where('parent_conversion_id', $root->getKey())->where('conversion_type', 'adjustment')->count())->toBe(2)
+            ->and(AffiliateConversion::query()->where('parent_conversion_id', $root->getKey())->where('conversion_type', 'adjustment')->sum('commission_minor'))->toEqual(-300)
+            ->and($balance->fresh()->lifetime_earnings_minor)->toBe(700)
+            ->and(app(LedgerReconciliationQuery::class)->reconcileLink((string) $this->link->getKey())['match'])->toBeTrue();
+
+        expect(fn () => $action->execute((string) $leg->getKey(), 'CORRECTION', null, 'changed replay', 7100))->toThrow(InvalidArgumentException::class)
+            ->and(fn () => $action->execute((string) $leg->getKey(), 'OVER-REFUND', -7001, 'over refund'))->toThrow(InvalidArgumentException::class);
+
+        if ($initialStatus === 'pending') {
+            expect($balance->fresh()->holding_minor)->toBe(700);
+            $admin->transition((string) $root->getKey(), 'approved');
+        }
+
+        if ($initialStatus !== 'paid') {
+            expect($balance->fresh()->holding_minor)->toBe(0)
+                ->and($balance->fresh()->available_minor)->toBe(700);
+
+            $allocation = app(PayoutConversionSelection::class)->scheduled((string) $this->affiliate->getKey(), 700, 'USD', false, spl_object_id($root->getConnection()));
+            expect($allocation->amountMinor)->toBe(700)
+                ->and($allocation->conversionIds)->toHaveCount(3);
+        } else {
+            expect($balance->fresh()->available_minor)->toBe(-300);
+        }
+
+        app(ReverseConversionLeg::class)->execute((string) $leg->getKey(), 'full reversal');
+
+        expect($balance->fresh()->holding_minor)->toBe(0)
+            ->and($balance->fresh()->available_minor)->toBe($initialStatus === 'paid' ? -1000 : 0)
+            ->and($balance->fresh()->lifetime_earnings_minor)->toBe(0)
+            ->and($down->fresh()->status)->toBe(LegStatus::Reversed)
+            ->and($up->fresh()->status)->toBe(LegStatus::Reversed)
+            ->and(app(LedgerReconciliationQuery::class)->reconcileLink((string) $this->link->getKey())['match'])->toBeTrue();
+    })->with(['pending', 'approved', 'paid']);
+
+    test('adjustments before merchant settlement are fulfilled with the root at its net payout', function (): void {
+        $this->site->update(['require_settled_for_payout' => true]);
+        $leg = recordBridgeConversion($this->link, 10000, 'USD', 'BRIDGE-DEFERRED');
+        $adjustment = app(AdjustConversionLeg::class)->execute((string) $leg->getKey(), 'DEFERRED-REFUND', -4000, 'partial refund');
+
+        expect($leg->fresh()->fulfilled_at)->toBeNull()
+            ->and($adjustment->fulfilled_at)->toBeNull()
+            ->and(AffiliateConversion::query()->where('external_reference', 'BRIDGE-DEFERRED')->count())->toBe(0);
+
+        $statement = app(GenerateMerchantStatement::class)->execute(
+            (string) $this->site->getKey(),
+            'USD',
+            CarbonImmutable::now()->subDay(),
+            CarbonImmutable::now()->addDay(),
+        );
+
+        expect($statement->leg_count)->toBe(1)
+            ->and($statement->payout_minor)->toBe(600);
+
+        app(MarkMerchantStatementPaid::class)->execute((string) $statement->getKey(), 'SETTLEMENT');
+
+        expect($leg->fresh()->fulfilled_at)->not->toBeNull()
+            ->and($adjustment->fresh()->fulfilled_at)->not->toBeNull()
+            ->and(AffiliateConversion::query()->where('external_reference', 'BRIDGE-DEFERRED')->count())->toBe(2)
+            ->and(AffiliateBalance::query()->where('affiliate_id', $this->affiliate->getKey())->where('currency', 'USD')->firstOrFail()->holding_minor)->toBe(600)
+            ->and(app(LedgerReconciliationQuery::class)->reconcileLink((string) $this->link->getKey())['match'])->toBeTrue();
     });
 
     test('currency mismatch against offer pricing currency keeps commission at zero', function (): void {
