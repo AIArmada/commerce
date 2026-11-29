@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Checkout\Integrations\PromotionsAdapter;
+use AIArmada\Checkout\Drivers\PromotionsAdapter;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\CommerceSupport\Targeting\TargetingContext;
 use AIArmada\Promotions\Enums\PromotionType;

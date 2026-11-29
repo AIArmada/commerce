@@ -15,7 +15,7 @@ use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Enums\PaymentStatus;
 use AIArmada\Checkout\Events\CheckoutCompleted;
 use AIArmada\Checkout\EntryPoints\Http\Controllers\PaymentCallbackController;
-use AIArmada\Checkout\Integrations\VouchersAdapter;
+use AIArmada\Checkout\Drivers\VouchersAdapter;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Services\CheckoutService;
 use AIArmada\Checkout\Services\CheckoutStepRegistry;
