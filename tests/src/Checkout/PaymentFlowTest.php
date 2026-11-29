@@ -1754,6 +1754,7 @@ describe('CheckoutService', function (): void {
 
         $session = CheckoutSession::forceCreate([
             'cart_id' => 'test-cart-clear',
+            'cart_snapshot' => ['version' => 1],
         ]);
 
         $result = $finalizer->finalize($session);

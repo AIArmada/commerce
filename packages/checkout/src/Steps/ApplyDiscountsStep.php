@@ -182,6 +182,10 @@ final class ApplyDiscountsStep extends AbstractCheckoutStep
 
         CheckoutSessionStore::persist($session, [
             'cart_snapshot' => [
+                'id' => $cart->getId(),
+                'identifier' => $cart->getIdentifier(),
+                'instance' => $cart->instance(),
+                'version' => $cart->getVersion(),
                 'items' => $cart->getItems()->toArray(),
                 'metadata' => $metadata,
                 'conditions' => $conditions,

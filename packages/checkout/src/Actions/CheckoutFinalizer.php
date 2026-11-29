@@ -13,9 +13,9 @@ use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\States\Completed;
 use AIArmada\Checkout\States\Processing;
 use AIArmada\Checkout\Support\CheckoutResultFactory;
-use AIArmada\Checkout\Support\CompositeCartRevalidator;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Contracts\Events\Dispatcher;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 final class CheckoutFinalizer
@@ -39,23 +39,31 @@ final class CheckoutFinalizer
 
         $this->events->dispatch(new CheckoutCompleted($session));
 
-        // Clear the cart only once checkout completion is durable.
         $cartId = $session->getAttribute('cart_id');
+        $version = $session->cart_snapshot['version'] ?? null;
 
-        if (is_string($cartId) && $cartId !== '') {
-            $version = $session->cart_snapshot['version'] ?? null;
-            if (! CompositeCartRevalidator::supports($session)) {
-                DB::afterCommit(fn () => $this->clearCart($cartId, null));
-            } elseif (is_int($version)) {
-                $revision = CartRevision::of($cartId, $version);
-                DB::afterCommit(fn () => $this->clearCart($cartId, $revision));
-            }
+        // Never clear a cart that changed after the purchased revision was captured.
+        if (is_string($cartId) && $cartId !== '' && is_int($version) && $version > 0) {
+            $revision = CartRevision::of($cartId, $version);
+            $ownerType = $session->owner_type;
+            $ownerId = $session->owner_id;
+            $session->getConnection()->afterCommit(function () use ($cartId, $revision, $ownerType, $ownerId): void {
+                try {
+                    $owner = OwnerContext::fromTypeAndIdOrFail($ownerType, $ownerId);
+                    OwnerContext::withOwner($owner, fn () => $this->clearCart($cartId, $revision));
+                } catch (Throwable $exception) {
+                    Log::warning('Completed checkout cart cleanup failed', [
+                        'cart_id' => $cartId,
+                        'exception' => $exception::class,
+                    ]);
+                }
+            });
         }
 
         return CheckoutResultFactory::success($session);
     }
 
-    private function clearCart(string $cartId, ?CartRevision $revision): void
+    private function clearCart(string $cartId, CartRevision $revision): void
     {
         $cartManager = $this->cartManager;
 
@@ -73,16 +81,6 @@ final class CheckoutFinalizer
             $cartManager = $resolved;
         }
 
-        try {
-            $cart = $cartManager->getById($cartId);
-
-            if ($revision !== null) {
-                $cart?->clearIfUnchanged($revision);
-            } else {
-                $cart?->clear();
-            }
-        } catch (Throwable) {
-            // ponytail: cart clearing failures don't roll back completed checkout
-        }
+        $cartManager->getById($cartId)?->clearIfUnchanged($revision);
     }
 }
