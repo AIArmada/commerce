@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Drivers;
 
-use AIArmada\Checkout\Data\ResolvedDiscountCode;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Support\CheckoutCartResolver;
 use AIArmada\CommerceSupport\Targeting\TargetingContext;
+use AIArmada\Promotions\Models\Promotion;
 use AIArmada\Promotions\Runtime\PromotionServiceInterface;
 use AIArmada\Vouchers\Runtime\VoucherServiceInterface;
 
@@ -38,7 +38,7 @@ final class DiscountCodeResolver
         $promotionService = app(PromotionServiceInterface::class);
         $promotion = $promotionService->findApplicableCodePromotion($promoCode, $promotionContext);
 
-        if (! is_object($promotion)) {
+        if (! $promotion instanceof Promotion) {
             return ResolvedDiscountCode::none();
         }
 

@@ -434,14 +434,7 @@ final class CheckoutService implements CheckoutServiceInterface
                     return $this->verifyAndCompletePayment($session, $payload);
                 }
 
-                return $this->handleCheckoutFailureResult(
-                    $session,
-                    CheckoutResultFactory::failed(
-                        $session,
-                        'Unknown callback type',
-                        failureOrigin: $this->attemptManager()->captureFailureOrigin($session),
-                    ),
-                );
+                return CheckoutResultFactory::failed($session, 'Unknown callback type');
             };
 
             // Join the action's transaction/lock when present. Direct callers

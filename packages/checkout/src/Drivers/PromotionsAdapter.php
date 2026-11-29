@@ -191,6 +191,6 @@ final class PromotionsAdapter implements DiscountProvider
 
     public function release(CheckoutSession $session, array $commitments): void
     {
-        // ponytail: promotions have no reservation lifecycle in Wave 1 — noop
+        // Promotions have no reservation to release.
     }
 }

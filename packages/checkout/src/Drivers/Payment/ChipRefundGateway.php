@@ -2,16 +2,19 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Checkout\Support;
+namespace AIArmada\Checkout\Drivers\Payment;
+
+use AIArmada\Checkout\Contracts\PaymentCompensationInterface;
 
 use AIArmada\Checkout\Data\PaymentResult;
 use AIArmada\Checkout\Data\PaymentStatus;
+use AIArmada\Checkout\Support\ChipPaymentStatusMapper;
 use AIArmada\Chip\Data\PaymentData;
 use AIArmada\Chip\Data\PurchaseData;
 use AIArmada\Chip\Facades\Chip;
 use Throwable;
 
-final readonly class ChipRefundGateway
+final readonly class ChipRefundGateway implements PaymentCompensationInterface
 {
     public function __construct(
         private ChipPaymentStatusMapper $statusMapper,

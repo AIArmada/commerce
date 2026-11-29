@@ -41,7 +41,7 @@ final readonly class HandleCheckoutPaymentCallback
                 ->lockForUpdate()
                 ->first();
 
-            if ($session === null) {
+            if ($session === null || ! in_array($callbackType, ['success', 'failure', 'cancel'], true)) {
                 return CheckoutCallbackResult::notFound();
             }
 

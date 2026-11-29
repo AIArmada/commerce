@@ -11,7 +11,6 @@ use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
 use AIArmada\Checkout\Support\ChipPaymentStatusMapper;
 use AIArmada\Checkout\Support\ChipPurchasePayloadBuilder;
-use AIArmada\Checkout\Support\ChipRefundGateway;
 use AIArmada\Checkout\Support\NormalizesCallbackAmounts;
 use AIArmada\Chip\Facades\Chip;
 use AIArmada\Chip\Features\Collect\Api\PurchaseMirror;

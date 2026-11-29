@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Checkout\Data;
+namespace AIArmada\Checkout\Drivers;
+
+use AIArmada\Promotions\Models\Promotion;
 
 final readonly class ResolvedDiscountCode
 {
@@ -13,7 +15,7 @@ final readonly class ResolvedDiscountCode
         public string $kind,
         public ?string $code = null,
         public ?array $voucher = null,
-        public ?object $promotion = null,
+        public ?Promotion $promotion = null,
     ) {}
 
     public static function none(): self
@@ -29,7 +31,7 @@ final readonly class ResolvedDiscountCode
         return new self(kind: 'voucher', code: $code, voucher: $voucher);
     }
 
-    public static function promotion(string $code, object $promotion): self
+    public static function promotion(string $code, Promotion $promotion): self
     {
         return new self(kind: 'promotion', code: $code, promotion: $promotion);
     }
