@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentTax\Actions;
 
-use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
-use AIArmada\CommerceSupport\Traits\HasOwner;
-use AIArmada\FilamentTax\Resources\TaxExemptionResource\Schemas\TaxExemptionForm;
+use AIArmada\Tax\Queries\ExemptableEntityQuery;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -26,20 +24,14 @@ final readonly class ValidateExemptableEntityAction
             throw new AuthorizationException('Invalid tax exemption entity.');
         }
 
-        $class = TaxExemptionForm::resolveExemptableClass($type);
+        $class = ExemptableEntityQuery::resolve($type);
 
         if ($class === null || ! is_a($class, Model::class, true) || (! is_string($id) && ! is_int($id)) || (string) $id === '') {
             throw new AuthorizationException('Invalid tax exemption entity.');
         }
 
         $id = (string) $id;
-        $query = $class::query();
-        $ownerScoped = in_array(HasOwner::class, class_uses_recursive($class), true)
-            && (! method_exists($class, 'ownerScopeConfig') || $class::ownerScopeConfig()->enabled);
-
-        if ($ownerScoped) {
-            $query = OwnerUiScope::apply($query, includeGlobal: false);
-        }
+        $query = ExemptableEntityQuery::scope($class::query());
 
         if (! $query->whereKey($id)->exists()) {
             throw new AuthorizationException('Exemptable entity is not accessible in the current owner scope.');

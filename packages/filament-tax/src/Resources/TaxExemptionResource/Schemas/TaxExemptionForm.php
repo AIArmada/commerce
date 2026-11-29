@@ -7,6 +7,7 @@ namespace AIArmada\FilamentTax\Resources\TaxExemptionResource\Schemas;
 use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Tax\Models\TaxExemption;
+use AIArmada\Tax\Queries\ExemptableEntityQuery;
 use AIArmada\Tax\States\TaxExemptionState\ApprovedState;
 use AIArmada\Tax\States\TaxExemptionState\RejectedState;
 use Carbon\CarbonImmutable;
@@ -23,7 +24,6 @@ use Filament\Schemas\Components\Utilities\Set as SetFormState;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Validation\Rules\Unique;
 
 final class TaxExemptionForm
@@ -38,10 +38,10 @@ final class TaxExemptionForm
                             ->schema([
                                 Select::make('exemptable_type')
                                     ->label('Entity Type')
-                                    ->options(self::getExemptableTypes())
+                                    ->options(ExemptableEntityQuery::types())
                                     ->required()
                                     ->live()
-                                    ->default(fn (): ?string => array_key_first(self::getExemptableTypes()))
+                                    ->default(fn (): ?string => array_key_first(ExemptableEntityQuery::types()))
                                     ->afterStateUpdated(function (SetFormState $set): void {
                                         $set('exemptable_id', null);
                                     }),
@@ -52,7 +52,7 @@ final class TaxExemptionForm
                                     ->required()
                                     ->getSearchResultsUsing(function (string $search, GetFormState $get): array {
                                         $type = $get('exemptable_type');
-                                        $class = is_string($type) ? self::resolveExemptableClass($type) : null;
+                                        $class = is_string($type) ? ExemptableEntityQuery::resolve($type) : null;
 
                                         if ($class === null) {
                                             return [];
@@ -60,7 +60,7 @@ final class TaxExemptionForm
 
                                         /** @var Builder<Model> $query */
                                         $query = $class::query();
-                                        $query = OwnerUiScope::apply($query, includeGlobal: false);
+                                        $query = ExemptableEntityQuery::scope($query);
                                         $operator = match (ConnectionDriver::name($query->getConnection())) {
                                             'pgsql' => 'ilike',
                                             default => 'like',
@@ -77,7 +77,7 @@ final class TaxExemptionForm
                                                 ->limit(50)
                                                 ->get()
                                                 ->mapWithKeys(fn (Model $model): array => [
-                                                    (string) $model->getKey() => (string) $model->getAttribute('full_name') . ' (' . (string) $model->getAttribute('email') . ')',
+                                                    (string) $model->getKey() => ExemptableEntityQuery::label($model),
                                                 ])
                                                 ->toArray();
                                         }
@@ -99,13 +99,13 @@ final class TaxExemptionForm
                                             ->limit(50)
                                             ->get()
                                             ->mapWithKeys(fn (Model $model): array => [
-                                                (string) $model->getKey() => (string) ($model->getAttribute('name') ?? $model->getAttribute('email') ?? $model->getKey()),
+                                                (string) $model->getKey() => ExemptableEntityQuery::label($model),
                                             ])
                                             ->toArray();
                                     })
                                     ->getOptionLabelUsing(function ($value, GetFormState $get): ?string {
                                         $type = $get('exemptable_type');
-                                        $class = is_string($type) ? self::resolveExemptableClass($type) : null;
+                                        $class = is_string($type) ? ExemptableEntityQuery::resolve($type) : null;
 
                                         if ($value === null || $class === null) {
                                             return null;
@@ -113,7 +113,7 @@ final class TaxExemptionForm
 
                                         /** @var Builder<Model> $query */
                                         $query = $class::query();
-                                        $query = OwnerUiScope::apply($query, includeGlobal: false);
+                                        $query = ExemptableEntityQuery::scope($query);
 
                                         $record = $query->whereKey($value)->first();
 
@@ -121,11 +121,7 @@ final class TaxExemptionForm
                                             return null;
                                         }
 
-                                        if ($class === 'AIArmada\\Customers\\Models\\Customer') {
-                                            return (string) $record->getAttribute('full_name') . ' (' . (string) $record->getAttribute('email') . ')';
-                                        }
-
-                                        return (string) ($record->getAttribute('name') ?? $record->getAttribute('email') ?? $record->getKey());
+                                        return ExemptableEntityQuery::label($record);
                                     }),
 
                                 Select::make('tax_zone_id')
@@ -241,46 +237,4 @@ final class TaxExemptionForm
             ->columns(3);
     }
 
-    /**
-     * @return array<string, string>
-     */
-    public static function getExemptableTypes(): array
-    {
-        $types = [];
-
-        foreach (self::exemptableClasses() as $class => $label) {
-            $types[Relation::getMorphAlias($class) ?? $class] = $label;
-        }
-
-        return $types;
-    }
-
-    public static function resolveExemptableClass(string $type): ?string
-    {
-        $class = Relation::getMorphedModel($type) ?? $type;
-
-        if (! array_key_exists($class, self::exemptableClasses())) {
-            return null;
-        }
-
-        return $class;
-    }
-
-    /**
-     * @return array<class-string<Model>, string>
-     */
-    private static function exemptableClasses(): array
-    {
-        $types = [];
-
-        if (class_exists('AIArmada\\Customers\\Models\\Customer')) {
-            $types['AIArmada\\Customers\\Models\\Customer'] = 'Customer';
-        }
-
-        if (class_exists('AIArmada\\Customers\\Features\\Segmentation\\Models\\CustomerGroup')) {
-            $types['AIArmada\\Customers\\Features\\Segmentation\\Models\\CustomerGroup'] = 'Customer Group';
-        }
-
-        return $types;
-    }
 }

@@ -66,7 +66,7 @@ $exemption = TaxExemption::create([
 | `expires_at` | datetime\|null | When exemption ends |
 
 > **info**
-> Exemption writes normalize `exemptable_type` to the model's canonical morph identifier. With a Laravel morph map, `App\Models\Customer` is stored as its alias (for example `customer`); without one, the fully qualified class name is stored. Integer and UUID keys are both accepted. The database morph column follows `commerce-support.database.morph_key_type` (`uuid` by default).
+> Exemption writes normalize `exemptable_type` to the model's canonical morph identifier. With a Laravel morph map, `App\Models\Customer` is stored as its alias (for example `customer`); without one, the fully qualified class name is stored. Integer and UUID keys are both accepted. The exemption morph key is a string column, independent of `commerce-support.database.morph_key_type`.
 
 ## Approval Workflow
 
@@ -490,3 +490,5 @@ app(\AIArmada\Tax\Actions\Exemption\RenewTaxExemptionAction::class)
 ```
 
 Exemptable IDs are stored as strings independently of the application's default morph-key strategy. This allows both numeric IDs and UUIDs in the same exemption table. Persist the canonical morph alias configured for the entity. On an existing deployment, plan an explicit schema and morph-map cutover before deploying; this package does not perform a compatibility read or automatic backfill.
+
+The Filament exemption editor and list use `tax.features.exemptions.entities`, a map from model classes to definitions containing `label`. Register a non-owner-scoped entity explicitly with `global => true`; tenant-scoped models always retain their owner restriction. For example, the demo registers its User model. Custom non-owner models should expose `name` and `email` for the editor's search. Only canonical configured types are listed, and their related entity is loaded within the current owner scope.

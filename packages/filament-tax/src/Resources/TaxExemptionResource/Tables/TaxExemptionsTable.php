@@ -11,6 +11,7 @@ use AIArmada\Tax\Actions\Exemption\DeleteTaxExemptionsAction;
 use AIArmada\Tax\Actions\Exemption\RejectExemptionsAction;
 use AIArmada\Tax\Actions\Exemption\RenewTaxExemptionAction;
 use AIArmada\Tax\Models\TaxExemption;
+use AIArmada\Tax\Queries\ExemptableEntityQuery;
 use AIArmada\Tax\States\TaxExemptionState\TaxExemptionState;
 use AIArmada\Tax\States\TaxExemptionState\UnderReviewState;
 use Carbon\CarbonImmutable;
@@ -36,12 +37,11 @@ final class TaxExemptionsTable
     {
         return $table
             ->columns([
-                TextColumn::make('exemptable.full_name')
-                    ->label('Customer')
-                    ->searchable()
-                    ->sortable()
+                TextColumn::make('exemptable_id')
+                    ->label('Entity')
+                    ->state(fn (TaxExemption $record): ?string => $record->exemptable === null ? null : ExemptableEntityQuery::label($record->exemptable))
                     ->placeholder('N/A')
-                    ->description(fn (TaxExemption $record): ?string => $record->exemptable_type === 'AIArmada\\Customers\\Features\\Segmentation\\Models\\CustomerGroup' ? 'Group' : null),
+                    ->description(fn (TaxExemption $record): ?string => ExemptableEntityQuery::types()[$record->exemptable_type] ?? null),
 
                 TextColumn::make('certificate_number')
                     ->label('Certificate #')

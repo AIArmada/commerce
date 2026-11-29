@@ -10,12 +10,14 @@ use AIArmada\FilamentTax\Resources\TaxExemptionResource\Pages;
 use AIArmada\FilamentTax\Resources\TaxExemptionResource\Schemas\TaxExemptionForm;
 use AIArmada\FilamentTax\Resources\TaxExemptionResource\Tables\TaxExemptionsTable;
 use AIArmada\Tax\Models\TaxExemption;
+use AIArmada\Tax\Queries\ExemptableEntityQuery;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use UnitEnum;
 
 final class TaxExemptionResource extends Resource
@@ -45,7 +47,8 @@ final class TaxExemptionResource extends Resource
     {
         $query = OwnerUiScope::apply(TaxExemption::query(), includeGlobal: false);
 
-        return $query->with(['exemptable', 'taxZone']);
+        return $query->whereIn('exemptable_type', array_keys(ExemptableEntityQuery::types()))
+            ->with(['exemptable' => static fn (MorphTo $relation) => ExemptableEntityQuery::constrainMorph($relation), 'taxZone']);
     }
 
     public static function form(Schema $schema): Schema

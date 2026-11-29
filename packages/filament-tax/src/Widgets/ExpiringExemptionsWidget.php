@@ -6,11 +6,13 @@ namespace AIArmada\FilamentTax\Widgets;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Tax\Models\TaxExemption;
+use AIArmada\Tax\Queries\ExemptableEntityQuery;
 use Filament\Facades\Filament;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget as BaseWidget;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 final class ExpiringExemptionsWidget extends BaseWidget
 {
@@ -33,9 +35,9 @@ final class ExpiringExemptionsWidget extends BaseWidget
         return $table
             ->query($this->getTableQuery())
             ->columns([
-                TextColumn::make('exemptable.full_name')
-                    ->label('Customer')
-                    ->searchable(),
+                TextColumn::make('exemptable_id')
+                    ->label('Entity')
+                    ->state(fn (TaxExemption $record): ?string => $record->exemptable === null ? null : ExemptableEntityQuery::label($record->exemptable)),
 
                 TextColumn::make('certificate_number')
                     ->label('Certificate #')
@@ -64,7 +66,8 @@ final class ExpiringExemptionsWidget extends BaseWidget
     protected function getTableQuery(): Builder
     {
         return OwnerUiScope::apply(TaxExemption::query(), includeGlobal: false)
-            ->with('exemptable')
+            ->whereIn('exemptable_type', array_keys(ExemptableEntityQuery::types()))
+            ->with(['exemptable' => static fn (MorphTo $relation) => ExemptableEntityQuery::constrainMorph($relation)])
             ->expiringWithin(30)
             ->orderBy('expires_at');
     }

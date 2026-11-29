@@ -117,3 +117,17 @@ it('rejects exemptable entities outside the current owner scope', function (): v
         'exemptable_id' => $customer->getKey(),
     ]))->toThrow(AuthorizationException::class, 'not accessible');
 });
+
+it('accepts a host-approved global model without requiring owner columns', function (): void {
+    config()->set('tax.features.exemptions.entities.' . User::class, ['label' => 'User', 'global' => true]);
+    Relation::morphMap(['user' => User::class], false);
+    $user = User::factory()->create();
+
+    $data = app(ValidateExemptableEntityAction::class)->execute([
+        'exemptable_type' => 'user',
+        'exemptable_id' => $user->getKey(),
+    ]);
+
+    expect($data['exemptable_type'])->toBe('user')
+        ->and($data['exemptable_id'])->toBe((string) $user->getKey());
+});
