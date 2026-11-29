@@ -82,10 +82,11 @@ it('ships as the default event form extension', function (): void {
         ->and(app(DefaultEventMediaExtension::class))->toBeInstanceOf(EventFormExtension::class);
 });
 
-it('renders nothing when the resolved event model does not support media', function (): void {
+it('fails closed when the configured event model is not a supported event model', function (): void {
     config()->set('events.models.event', stdClass::class);
 
-    expect((new DefaultEventMediaExtension)->components())->toBe([]);
+    expect(fn () => (new DefaultEventMediaExtension)->components())
+        ->toThrow(RuntimeException::class);
 });
 
 it('adds cover, poster, and gallery uploads to the event form', function (): void {

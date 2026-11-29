@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Events\Features\Taxonomy\Models;
 
 use AIArmada\Events\Database\Factories\EventTermFactory;
-use AIArmada\Events\Features\Taxonomy\Actions\DeleteTermDependents;
+use AIArmada\Events\Features\Taxonomy\Actions\DeleteEventTermAction;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -46,13 +46,6 @@ final class EventTerm extends Model
         return $this->table ?? config('events.database.tables.event_terms', 'event_terms');
     }
 
-    protected static function booted(): void
-    {
-        static::deleting(function (EventTerm $term): void {
-            app(DeleteTermDependents::class)->handle($term);
-        });
-    }
-
     protected function casts(): array
     {
         return [
@@ -60,6 +53,15 @@ final class EventTerm extends Model
             'is_active' => 'boolean',
             'metadata' => 'array',
         ];
+    }
+
+    public function delete(): ?bool
+    {
+        if (! $this->exists) {
+            return false;
+        }
+
+        return app(DeleteEventTermAction::class)->handle($this);
     }
 
     /** @return BelongsTo<EventTaxonomy, $this> */
@@ -71,17 +73,15 @@ final class EventTerm extends Model
     /** @return BelongsTo<self, $this> */
     public function parent(): BelongsTo
     {
-        return $this->belongsTo(self::class, 'parent_id')
-            ->where($this->getTable() . '.event_taxonomy_id', $this->event_taxonomy_id);
+        return $this->belongsTo(self::class, 'parent_id');
     }
 
     /** @return HasMany<self, $this> */
     public function children(): HasMany
     {
         return $this->hasMany(self::class, 'parent_id')
-            ->where($this->getTable() . '.event_taxonomy_id', $this->event_taxonomy_id)
-            ->orderBy('sort_order')
-            ->orderBy('name');
+            ->orderBy($this->qualifyColumn('sort_order'))
+            ->orderBy($this->qualifyColumn('name'));
     }
 
     /** @return HasMany<EventTermPolicy, $this> */

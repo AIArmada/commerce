@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Events\Features\Taxonomy\Models;
 
 use AIArmada\Events\Database\Factories\EventTaxonomyFactory;
-use AIArmada\Events\Features\Taxonomy\Actions\DeleteTaxonomyDependents;
+use AIArmada\Events\Features\Taxonomy\Actions\DeleteEventTaxonomyAction;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -39,13 +39,6 @@ final class EventTaxonomy extends Model
         return $this->table ?? config('events.database.tables.event_taxonomies', 'event_taxonomies');
     }
 
-    protected static function booted(): void
-    {
-        static::deleting(function (EventTaxonomy $taxonomy): void {
-            app(DeleteTaxonomyDependents::class)->handle($taxonomy);
-        });
-    }
-
     protected function casts(): array
     {
         return [
@@ -53,6 +46,15 @@ final class EventTaxonomy extends Model
             'is_active' => 'boolean',
             'metadata' => 'array',
         ];
+    }
+
+    public function delete(): ?bool
+    {
+        if (! $this->exists) {
+            return false;
+        }
+
+        return app(DeleteEventTaxonomyAction::class)->handle($this);
     }
 
     /** @return HasMany<EventTerm, $this> */
