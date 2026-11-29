@@ -33,7 +33,7 @@ final class FulfillConversionLeg
             ->firstOrFail();
 
         return OwnerContext::withOwner($this->owners->forLeg($preview), function () use ($preview, $legId, $reference): NetworkConversionLeg {
-            if ($preview->parent_leg_id !== null && $this->propagation->available()) {
+            if ($preview->adjustment_sequence !== null && $preview->parent_leg_id !== null && $this->propagation->available()) {
                 $this->fulfill($preview->parent_leg_id, $reference);
 
                 return $preview->refresh();
@@ -86,7 +86,8 @@ final class FulfillConversionLeg
             ->where('parent_leg_id', $root->getKey())
             ->where('status', LegStatus::Posted)
             ->whereNull('fulfilled_at')
-            ->orderBy('created_at')->orderBy('id')
+            ->whereNotNull('adjustment_sequence')
+            ->orderBy('adjustment_sequence')
             ->lockForUpdate()->get();
 
         foreach ($adjustments as $adjustment) {
