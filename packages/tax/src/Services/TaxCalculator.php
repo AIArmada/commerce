@@ -7,6 +7,8 @@ namespace AIArmada\Tax\Services;
 use AIArmada\CommerceSupport\Support\MoneyNormalizer;
 use AIArmada\Tax\Contracts\CountryTaxSystemInterface;
 use AIArmada\Tax\Contracts\TaxCalculatorInterface;
+use AIArmada\Tax\Data\CountryTaxRateData;
+use AIArmada\Tax\Data\CountryTaxZoneData;
 use AIArmada\Tax\Data\TaxResultData;
 use AIArmada\Tax\Events\TaxCalculated;
 use AIArmada\Tax\Events\TaxExemptionApplied;
@@ -76,7 +78,28 @@ class TaxCalculator implements TaxCalculatorInterface
         }
 
         $rates = $this->getRates($taxClass, $zone, (bool) ($context['is_shipping'] ?? false), $context, $memo instanceof TaxCalculationMemo ? $memo : null);
-        $rates = $countrySystem->filterRates($rates, $zone, $context);
+        $filtered = $countrySystem->filterRates(
+            $rates->map(static fn (TaxRate $rate): CountryTaxRateData => new CountryTaxRateData(
+                $rate->id,
+                $rate->name,
+                $rate->tax_class ?? 'standard',
+                $rate->rate,
+                $rate->is_compound,
+                $rate->is_shipping,
+                $rate->priority,
+            ))->values()->all(),
+            new CountryTaxZoneData(
+                $zone->id,
+                $zone->code,
+                array_values($zone->countries ?? []),
+                array_values($zone->states ?? []),
+                array_values($zone->postcodes ?? []),
+            ),
+            $context,
+        );
+
+        $allowedIds = array_fill_keys(array_map(static fn (CountryTaxRateData $rate): string => $rate->id, $filtered), true);
+        $rates = $rates->filter(static fn (TaxRate $rate): bool => isset($allowedIds[$rate->id]))->values();
 
         if ($rates->isEmpty()) {
             return $this->createZeroResult($zone->id, $context, $zone);

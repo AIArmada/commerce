@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace AIArmada\Tax\Contracts;
 
 use AIArmada\Tax\Data\CountryTaxPresetData;
-use AIArmada\Tax\Enums\TaxSystemType;
-use AIArmada\Tax\Models\TaxRate;
-use AIArmada\Tax\Models\TaxZone;
-use Illuminate\Database\Eloquent\Collection;
+use AIArmada\Tax\Data\CountryTaxRateData;
+use AIArmada\Tax\Data\CountryTaxZoneData;
+use AIArmada\Tax\Data\TaxSystemType;
 
 interface CountryTaxSystemInterface
 {
@@ -29,11 +28,11 @@ interface CountryTaxSystemInterface
     public function validateTaxId(string $taxId): bool;
 
     /**
-     * @param  Collection<int, TaxRate>  $rates
+     * @param  list<CountryTaxRateData>  $rates
      * @param  array<string, mixed>  $context
-     * @return Collection<int, TaxRate>
+     * @return list<CountryTaxRateData>
      */
-    public function filterRates(Collection $rates, TaxZone $zone, array $context): Collection;
+    public function filterRates(array $rates, CountryTaxZoneData $zone, array $context): array;
 
     public function preset(): ?CountryTaxPresetData;
 }

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Tax\Countries\Systems;
 
 use AIArmada\Tax\Countries\BaseCountryTaxSystem;
-use AIArmada\Tax\Enums\TaxSystemType;
+use AIArmada\Tax\Data\TaxSystemType;
 use AIArmada\Tax\Settings\TaxSettings;
 use Throwable;
 

@@ -5,20 +5,19 @@ declare(strict_types=1);
 namespace AIArmada\Tax\Countries\Systems;
 
 use AIArmada\Tax\Countries\DataCountryTaxSystem;
-use AIArmada\Tax\Models\TaxRate;
-use AIArmada\Tax\Models\TaxZone;
-use Illuminate\Database\Eloquent\Collection;
+use AIArmada\Tax\Data\CountryTaxRateData;
+use AIArmada\Tax\Data\CountryTaxZoneData;
 
 final class EuCountryTaxSystem extends DataCountryTaxSystem
 {
     private const array MEMBERS = ['AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE'];
 
     /**
-     * @param  Collection<int, TaxRate>  $rates
+     * @param  list<CountryTaxRateData>  $rates
      * @param  array<string, mixed>  $context
-     * @return Collection<int, TaxRate>
+     * @return list<CountryTaxRateData>
      */
-    public function filterRates(Collection $rates, TaxZone $zone, array $context): Collection
+    public function filterRates(array $rates, CountryTaxZoneData $zone, array $context): array
     {
         $seller = $context['seller_country'] ?? config('tax.countries.seller_country');
         $taxId = $context['customer_tax_id'] ?? null;
@@ -32,10 +31,10 @@ final class EuCountryTaxSystem extends DataCountryTaxSystem
         $seller = mb_strtoupper(mb_trim($seller));
 
         if ($seller === $buyer || ! in_array($seller, self::MEMBERS, true) || ! $this->validateTaxId($taxId)
-            || ($zone->countries !== null && $zone->countries !== [] && ! in_array($buyer, array_map('mb_strtoupper', $zone->countries), true))) {
+            || ($zone->countries !== [] && ! in_array($buyer, array_map('mb_strtoupper', $zone->countries), true))) {
             return $rates;
         }
 
-        return new Collection;
+        return [];
     }
 }

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Tax\Countries;
 
 use AIArmada\Tax\Data\CountryTaxPresetData;
-use AIArmada\Tax\Enums\TaxSystemType;
+use AIArmada\Tax\Data\TaxSystemType;
 use AIArmada\Tax\Enums\ZoneType;
 
 class DataCountryTaxSystem extends BaseCountryTaxSystem
