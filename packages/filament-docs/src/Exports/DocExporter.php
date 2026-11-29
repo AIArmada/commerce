@@ -7,6 +7,7 @@ namespace AIArmada\FilamentDocs\Exports;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\States\DocStatus;
+use AIArmada\FilamentDocs\Queries\DocumentPaymentTotals;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
 use Filament\Actions\Exports\Models\Export;
@@ -22,7 +23,7 @@ final class DocExporter extends Exporter
      */
     public static function modifyQuery(Builder $query): Builder
     {
-        return $query->withSum('payments as paid_minor', 'amount_minor');
+        return DocumentPaymentTotals::withPaidMinor($query);
     }
 
     /**
@@ -77,7 +78,7 @@ final class DocExporter extends Exporter
 
             ExportColumn::make('paid_minor')
                 ->label('Paid Amount')
-                ->state(fn (Doc $record): string => MoneyFormatter::formatMinorWithCode((int) ($record->paid_minor ?? 0), $record->currency)),
+                ->state(fn (Doc $record): string => MoneyFormatter::formatMinorWithCode((int) $record->getAttribute('paid_minor'), $record->currency)),
 
             ExportColumn::make('notes')
                 ->label('Notes'),

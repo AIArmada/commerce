@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentDocs;
 
 use AIArmada\Docs\Contracts\RichContentRendererInterface;
-use AIArmada\FilamentDocs\Rendering\FilamentRichContentRenderer;
+use AIArmada\FilamentDocs\Drivers\FilamentRichContentRenderer;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
 

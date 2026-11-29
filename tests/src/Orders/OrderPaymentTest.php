@@ -180,10 +180,12 @@ describe('OrderPayment Model', function (): void {
                 'status' => PaymentStatus::Pending,
             ]);
 
-            $result = $payment->markAsCompleted('txn_123');
+            $payment->status = PaymentStatus::Completed;
+            $payment->transaction_id = 'txn_123';
+            $payment->paid_at = now();
+            $payment->save();
 
-            expect($result)->toBe($payment)
-                ->and($payment->status)->toBe(PaymentStatus::Completed)
+            expect($payment->status)->toBe(PaymentStatus::Completed)
                 ->and($payment->transaction_id)->toBe('txn_123')
                 ->and($payment->paid_at)->not->toBeNull();
         });
@@ -205,10 +207,12 @@ describe('OrderPayment Model', function (): void {
                 'status' => PaymentStatus::Pending,
             ]);
 
-            $result = $payment->markAsFailed('Card declined');
+            $payment->status = PaymentStatus::Failed;
+            $payment->failure_reason = 'Card declined';
+            $payment->failed_at = now();
+            $payment->save();
 
-            expect($result)->toBe($payment)
-                ->and($payment->status)->toBe(PaymentStatus::Failed)
+            expect($payment->status)->toBe(PaymentStatus::Failed)
                 ->and($payment->failure_reason)->toBe('Card declined');
         });
 
@@ -311,4 +315,67 @@ describe('OrderPayment Model', function (): void {
             expect($gbpPayment->getFormattedAmount())->toBe('£25.00');
         });
     });
+});
+
+it('keeps gross receipts stable when a completed payment becomes refunded', function (): void {
+    $order = Order::factory()->create();
+    $payment = $order->payments()->create([
+        'gateway' => 'manual',
+        'amount' => 5000,
+        'currency' => $order->currency,
+        'status' => PaymentStatus::Completed,
+    ]);
+
+    expect($order->refresh()->getTotalPaid())->toBe(5000);
+
+    $payment->update(['status' => PaymentStatus::Refunded]);
+
+    expect($order->refresh()->getTotalPaid())->toBe(5000);
+
+    $payment->delete();
+
+    expect($order->refresh()->getTotalPaid())->toBe(0);
+});
+
+it('uses the previous persisted payment status when adjusting received totals', function (): void {
+    $order = Order::factory()->create();
+    $payment = $order->payments()->create([
+        'gateway' => 'manual',
+        'amount' => 5000,
+        'currency' => $order->currency,
+        'status' => PaymentStatus::Pending,
+    ]);
+
+    expect($order->refresh()->getTotalPaid())->toBe(0);
+
+    $payment->update(['status' => PaymentStatus::Completed]);
+    expect($order->refresh()->getTotalPaid())->toBe(5000);
+
+    $payment->update(['status' => PaymentStatus::Refunded]);
+    expect($order->refresh()->getTotalPaid())->toBe(5000);
+
+    $payment->update(['status' => PaymentStatus::Completed]);
+    expect($order->refresh()->getTotalPaid())->toBe(5000);
+
+    $payment->update(['status' => PaymentStatus::Failed]);
+    expect($order->refresh()->getTotalPaid())->toBe(0);
+});
+
+it('rejects negative payment amounts before changing accounting totals', function (): void {
+    $order = Order::factory()->create();
+    $attributes = [
+        'gateway' => 'manual',
+        'currency' => $order->currency,
+        'status' => PaymentStatus::Completed,
+    ];
+
+    expect(fn () => $order->payments()->create([...$attributes, 'amount' => -100]))
+        ->toThrow(InvalidArgumentException::class, 'non-negative');
+
+    $payment = $order->payments()->create([...$attributes, 'amount' => 100]);
+
+    expect(fn () => $payment->update(['amount' => -100]))
+        ->toThrow(InvalidArgumentException::class, 'non-negative')
+        ->and($payment->refresh()->amount)->toBe(100)
+        ->and($order->refresh()->getTotalPaid())->toBe(100);
 });

@@ -7,14 +7,30 @@ use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerJobContextMapper;
 use AIArmada\Docs\Models\Doc;
-use AIArmada\FilamentDocs\Jobs\GenerateDocPdfsJob;
+use AIArmada\FilamentDocs\Actions\GenerateDocPdfs;
+use AIArmada\FilamentDocs\EntryPoints\Jobs\GenerateDocPdfsJob;
 use AIArmada\FilamentDocs\Support\DocBulkActions;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Spatie\LaravelPdf\Facades\Pdf;
 use Spatie\LaravelPdf\PdfBuilder;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 uses(TestCase::class);
+
+beforeEach(function (): void {
+    $connection = DB::connection();
+
+    while ($connection->transactionLevel() > 0) {
+        $connection->commit();
+    }
+});
+
+afterEach(function (): void {
+    $this->artisan('migrate:fresh');
+});
 
 afterEach(function (): void {
     Mockery::close();
@@ -85,12 +101,12 @@ it('generates pdfs only for docs inside the job owner scope (M4)', function (): 
 
     $docA = OwnerContext::withOwner($ownerA, fn (): Doc => Doc::factory()->create([
         'doc_type' => 'invoice',
-        'doc_number' => 'INV-PDFA-1',
+        'doc_number' => 'INV-SAME-1',
         'pdf_path' => null,
     ]));
     $docB = OwnerContext::withOwner($ownerB, fn (): Doc => Doc::factory()->create([
         'doc_type' => 'invoice',
-        'doc_number' => 'INV-PDFB-1',
+        'doc_number' => 'INV-SAME-1',
         'pdf_path' => null,
     ]));
 
@@ -99,8 +115,48 @@ it('generates pdfs only for docs inside the job owner scope (M4)', function (): 
         OwnerJobContextMapper::fromModel($ownerA),
     );
 
-    $job->handle();
+    $job->handle(app(GenerateDocPdfs::class));
 
     expect($docA->fresh()->pdf_path)->not()->toBeNull();
     expect($docB->fresh()->pdf_path)->toBeNull();
+
+    $secondJob = new GenerateDocPdfsJob(
+        [(string) $docB->getKey()],
+        OwnerJobContextMapper::fromModel($ownerB),
+    );
+    $secondJob->handle(app(GenerateDocPdfs::class));
+
+    $pathA = $docA->fresh()->pdf_path;
+    $pathB = $docB->fresh()->pdf_path;
+    expect($pathA)->toStartWith('docs/' . $docA->id . '/')
+        ->and($pathB)->toStartWith('docs/' . $docB->id . '/')
+        ->and($pathB)->not->toBe($pathA);
+    Storage::disk('local')->assertExists([$pathA, $pathB]);
+});
+
+it('rejects global documents in tenant bulk pdf requests before queueing any jobs', function (): void {
+    config()->set('docs.owner.enabled', true);
+    config()->set('docs.owner.include_global', true);
+    Queue::fake();
+
+    $owner = User::factory()->create();
+    $globalDoc = OwnerContext::withOwner(null, fn (): Doc => Doc::factory()->create());
+    $tenantDoc = OwnerContext::withOwner($owner, fn (): Doc => Doc::factory()->create());
+
+    OwnerContext::withOwner($owner, function () use ($globalDoc, $tenantDoc): void {
+        expect(fn () => DocBulkActions::dispatchPdfJobs(new Collection([$tenantDoc, $globalDoc])))
+            ->toThrow(NotFoundHttpException::class);
+    });
+
+    Queue::assertNotPushed(GenerateDocPdfsJob::class);
+});
+
+it('skips malformed document identifiers before querying the database', function (): void {
+    $owner = User::factory()->create();
+    $result = app(GenerateDocPdfs::class)->execute(
+        ['not-a-uuid', 'not-a-uuid'],
+        OwnerJobContextMapper::fromModel($owner),
+    );
+
+    expect($result)->toBe(['generated' => 0, 'skipped' => 1, 'failed' => 0]);
 });

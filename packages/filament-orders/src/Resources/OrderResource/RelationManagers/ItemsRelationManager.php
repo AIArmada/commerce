@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentOrders\Resources\OrderResource\RelationManagers;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
+use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -46,24 +47,24 @@ final class ItemsRelationManager extends RelationManager
 
                 Tables\Columns\TextColumn::make('unit_price')
                     ->label('Unit Price')
-                    ->money(fn (): string => $this->resolveCurrency(), divideBy: 100)
+                    ->formatStateUsing(fn (int $state): string => MoneyFormatter::formatMinor($state, $this->resolveCurrency()))
                     ->alignEnd(),
 
                 Tables\Columns\TextColumn::make('discount_amount')
                     ->label('Discount')
-                    ->money(fn (): string => $this->resolveCurrency(), divideBy: 100)
+                    ->formatStateUsing(fn (int $state): string => MoneyFormatter::formatMinor($state, $this->resolveCurrency()))
                     ->alignEnd()
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 Tables\Columns\TextColumn::make('tax_amount')
                     ->label('Tax')
-                    ->money(fn (): string => $this->resolveCurrency(), divideBy: 100)
+                    ->formatStateUsing(fn (int $state): string => MoneyFormatter::formatMinor($state, $this->resolveCurrency()))
                     ->alignEnd()
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 Tables\Columns\TextColumn::make('total')
                     ->label('Total')
-                    ->money(fn (): string => $this->resolveCurrency(), divideBy: 100)
+                    ->formatStateUsing(fn (int $state): string => MoneyFormatter::formatMinor($state, $this->resolveCurrency()))
                     ->alignEnd()
                     ->weight('bold'),
             ])

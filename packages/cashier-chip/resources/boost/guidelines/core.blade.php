@@ -6,6 +6,7 @@
 - Use concrete Actions rather than writing subscription or renewal state from entry points.
 - Customer sync runs in Cashier CHIP, not the Filament adapter. An unresolved owner must not become an implicit global job.
 - Do not retry an ambiguous remote charge using a new idempotency key.
+- The default Docs invoice renderer renders a transient document through `Runtime\DocumentRendering`; it must remain repeatable and must not persist duplicate docs for the same CHIP invoice.
 
 ```php
 use AIArmada\CashierChip\Features\Subscriptions\Actions\RenewSubscriptions;
