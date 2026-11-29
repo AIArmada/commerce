@@ -46,7 +46,9 @@ abstract class MembersRelationManager extends MembershipRelationManager
                         $subject = $livewire->authorizedSubject();
                         abort_unless($livewire->allowsDirectAddition(), 403);
                         $role = static::assignableRole($data['role'] ?? null);
-                        $email = mb_strtolower(mb_trim((string) ($data['email'] ?? '')));
+                        $email = $data['email'] ?? null;
+                        abort_unless(is_string($email), 422, 'Unable to add this member.');
+                        $email = mb_strtolower(mb_trim($email));
                         abort_if($email === '', 422, 'Unable to add this member.');
                         $member = $livewire->findEligibleUserByEmail($subject, $email);
                         abort_unless($member instanceof Model, 422, 'Unable to add this member.');
