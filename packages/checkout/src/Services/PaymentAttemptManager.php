@@ -654,8 +654,7 @@ final class PaymentAttemptManager
             // non-attempt failure keeps its in-memory step map for
             // compensation and only receives the durable operation token.
             if ($origin->claimed) {
-                $session->setRawAttributes($locked->getAttributes(), true);
-                $session->syncOriginal();
+                CheckoutSessionStore::syncFromLocked($session, $locked);
             } else {
                 $session->setAttribute('payment_data', $paymentData);
                 $session->syncOriginalAttribute('payment_data');
@@ -786,8 +785,7 @@ final class PaymentAttemptManager
 
             // Hand the caller the committed failure snapshot for its event
             // without refreshing away the attempt identity it observed.
-            $session->setRawAttributes($locked->getAttributes(), true);
-            $session->syncOriginal();
+            CheckoutSessionStore::syncFromLocked($session, $locked);
 
             return true;
         });
@@ -970,7 +968,7 @@ final class PaymentAttemptManager
             }
 
             CheckoutSessionStore::beginStep($locked, $stepIdentifier);
-            $this->syncSessionWithLocked($session, $locked);
+            CheckoutSessionStore::syncFromLocked($session, $locked);
 
             return true;
         });
@@ -1001,7 +999,7 @@ final class PaymentAttemptManager
             }
 
             CheckoutSessionStore::setStepState($locked, $stepIdentifier, $status);
-            $this->syncSessionWithLocked($session, $locked);
+            CheckoutSessionStore::syncFromLocked($session, $locked);
 
             return true;
         });
@@ -1294,12 +1292,6 @@ final class PaymentAttemptManager
         return $revision;
     }
 
-    private function syncSessionWithLocked(CheckoutSession $session, CheckoutSession $locked): void
-    {
-        $session->setRawAttributes($locked->getAttributes(), true);
-        $session->syncOriginal();
-    }
-
     /**
      * Run the callback in a transaction, or directly when the caller already
      * owns one. This keeps callback handling free of redundant savepoints
@@ -1328,7 +1320,7 @@ final class PaymentAttemptManager
             throw InvalidCheckoutStateException::sessionNotFound((string) $session->getKey());
         }
 
-        $this->syncSessionWithLocked($session, $locked);
+        CheckoutSessionStore::syncFromLocked($session, $locked);
         $session->setRelations([]);
     }
 }

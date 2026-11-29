@@ -116,7 +116,7 @@ final readonly class HandleCheckoutPaymentCallback
 
                     if ($locked !== null && $this->statePolicy->isCallbackIdempotent($locked)) {
                         $consume($locked);
-                        $session->setRawAttributes($locked->getAttributes(), true);
+                        CheckoutSessionStore::syncFromLocked($session, $locked);
                     }
                 });
             } else {

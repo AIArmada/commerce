@@ -25,6 +25,17 @@ final readonly class CheckoutSessionStore
         return $session->forceFill($attributes)->save();
     }
 
+    /**
+     * Synchronize the caller with an authoritative row without another SELECT.
+     * Clear cached casts before syncing originals; otherwise Eloquent can merge
+     * the caller's stale state object back over the newly loaded attributes.
+     */
+    public static function syncFromLocked(CheckoutSession $session, CheckoutSession $locked): void
+    {
+        $session->setRawAttributes($locked->getAttributes());
+        $session->syncOriginal();
+    }
+
     public static function setStepState(CheckoutSession $session, string $identifier, StepStatus $status): void
     {
         $states = $session->step_states ?? [];
@@ -112,13 +123,14 @@ final readonly class CheckoutSessionStore
      */
     public static function persistAndTransition(CheckoutSession $session, array $attributes, string $stateClass): void
     {
-        // Persist the attempt revision and settlement before state-transition
-        // observers run. Both writes remain inside the caller's row lock.
-        self::persist($session, $attributes);
+        if ($session->status->is($stateClass)) {
+            self::persist($session, $attributes);
 
-        if (! $session->status->is($stateClass)) {
-            self::transitionStatus($session, $stateClass);
+            return;
         }
+
+        $session->forceFill($attributes);
+        self::transitionStatus($session, $stateClass);
     }
 
     /** @param array<string, mixed> $attributes */

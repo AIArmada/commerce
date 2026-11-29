@@ -805,7 +805,7 @@ final class CheckoutService implements CheckoutServiceInterface
             throw InvalidCheckoutStateException::sessionNotFound((string) $session->getKey());
         }
 
-        $session->setRawAttributes($locked->getAttributes(), true);
+        CheckoutSessionStore::syncFromLocked($session, $locked);
         $session->setRelations([]);
     }
 
