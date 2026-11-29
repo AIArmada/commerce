@@ -17,7 +17,7 @@ use AIArmada\Affiliates\Data\PostedConversion;
 interface MerchantLedger
 {
     /**
-     * Post one external conversion. Idempotent on (source, source ref, external reference):
+     * Post one external conversion. Idempotent on (source, source ref, external reference, event type):
      * redeliveries return the existing posting without new rows.
      */
     public function postExternalConversion(ExternalConversion $draft): ?PostedConversion;
@@ -29,9 +29,9 @@ interface MerchantLedger
      * conversion as not payable with balanced money. Idempotent:
      * re-voiding returns the settled view. Null when never posted.
      */
-    public function voidPosted(string $source, string $sourceRef, string $externalReference, string $reason): ?PostedConversion;
+    public function voidPosted(string $source, string $sourceRef, string $externalReference, string $reason, string $eventType = 'purchase'): ?PostedConversion;
 
-    public function findPosting(string $source, string $sourceRef, string $externalReference): ?PostedConversion;
+    public function findPosting(string $source, string $sourceRef, string $externalReference, string $eventType = 'purchase'): ?PostedConversion;
 
     /**
      * @return array<int, array<string, mixed>> Active postings for reconciliation.
