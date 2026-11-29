@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\Cart\Models\Traits;
 
+use AIArmada\Cart\Conditions\Enums\ConditionApplication;
+use AIArmada\Cart\Conditions\Enums\ConditionScope;
+use AIArmada\Cart\Conditions\ItemConditionApplication;
+use AIArmada\Cart\Runtime\Conditions\Pipeline\Resolvers\ConditionSelectorMatcher;
 use AIArmada\Cart\Support\CartMoney;
 use Akaunting\Money\Currency;
 use Akaunting\Money\Money;
@@ -153,13 +157,7 @@ trait MoneyTrait
      */
     public function getRawPrice(): int
     {
-        $price = $this->price;
-
-        foreach ($this->conditions as $condition) {
-            $price = $condition->apply($price);
-        }
-
-        return max(0, $price);
+        return intdiv($this->getRawSubtotal(), $this->quantity);
     }
 
     /**
@@ -175,7 +173,22 @@ trait MoneyTrait
      */
     public function getRawSubtotal(): int
     {
-        return $this->getRawPrice() * $this->quantity;
+        $subtotal = $this->getRawSubtotalWithoutConditions();
+        $matcher = new ConditionSelectorMatcher;
+
+        foreach ($this->conditions->sortByOrder() as $condition) {
+            $target = $condition->getTargetDefinition();
+
+            if (! $matcher->matches($this, $target->selector, $subtotal)) {
+                continue;
+            }
+
+            $subtotal = $target->application === ConditionApplication::PER_UNIT || $target->scope === ConditionScope::CART
+                ? ItemConditionApplication::perUnit($condition, $subtotal, $this->quantity)
+                : $condition->apply($subtotal);
+        }
+
+        return $subtotal;
     }
 
     /**

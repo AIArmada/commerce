@@ -126,7 +126,7 @@ final readonly class CreateOrderFromCart
             }
         }
 
-        $preTax = $preTaxItem->getRawPrice() * $quantity;
+        $preTax = $preTaxItem->getRawSubtotal();
         $tax = $item->getConditions()->byType('tax')->getTotalCharges($preTax);
 
         return [
