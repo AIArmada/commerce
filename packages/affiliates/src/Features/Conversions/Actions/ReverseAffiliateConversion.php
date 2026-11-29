@@ -8,6 +8,7 @@ use AIArmada\Affiliates\Events\AffiliateConversionReversed;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ReversedConversion;
 use Carbon\CarbonImmutable;
+use InvalidArgumentException;
 
 /**
  * Reverse a conversion: refunds, chargebacks, clawbacks.
@@ -34,6 +35,10 @@ final readonly class ReverseAffiliateConversion
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            if ($locked->conversion_type === 'adjustment') {
+                throw new InvalidArgumentException('Reverse the original conversion, not its adjustment.');
+            }
+
             $locked->assertNotReservedByOpenPayout();
 
             if ($locked->status->equals(ReversedConversion::class)) {
@@ -42,7 +47,9 @@ final readonly class ReverseAffiliateConversion
 
             $previousStatus = $locked->status;
 
-            if ((int) $locked->commission_minor === 0) {
+            $netCommission = (int) $locked->commission_minor + (int) AffiliateConversion::query()->where('parent_conversion_id', $locked->getKey())->where('conversion_type', 'adjustment')->sum('commission_minor');
+
+            if ($netCommission === 0) {
                 // No companion leg is needed, but the transition
                 // accounting still runs: a hold recorded before the
                 // commission was zeroed must be released, not stranded.
@@ -53,7 +60,7 @@ final readonly class ReverseAffiliateConversion
                 return $locked->refresh();
             }
 
-            $reversal = $this->findOrCreateLeg($locked, $reason);
+            $reversal = $this->findOrCreateLeg($locked, $reason, $netCommission);
 
             $locked->update(['status' => ReversedConversion::class]);
 
@@ -64,7 +71,7 @@ final readonly class ReverseAffiliateConversion
         }, attempts: 3);
     }
 
-    private function findOrCreateLeg(AffiliateConversion $conversion, string $reason): AffiliateConversion
+    private function findOrCreateLeg(AffiliateConversion $conversion, string $reason, int $netCommission): AffiliateConversion
     {
         $idempotencyKey = hash('sha256', implode('|', [
             'reversal',
@@ -90,7 +97,7 @@ final readonly class ReverseAffiliateConversion
             'event_type' => $conversion->event_type,
             'subtotal_minor' => 0,
             'value_minor' => 0,
-            'commission_minor' => -1 * (int) $conversion->commission_minor,
+            'commission_minor' => -$netCommission,
             'commission_currency' => $conversion->commission_currency,
             'status' => ReversedConversion::class,
             'reversed_at' => CarbonImmutable::now(),
