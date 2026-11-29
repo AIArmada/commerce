@@ -297,9 +297,9 @@ $client->voidConversion(
 );
 ```
 
-`report()` returns `['ok','status','body','decision','error']`;
-`adjustConversion()` and `voidConversion()` return
-`['ok','status','body','leg_status','error']`. The client short-circuits with
+All three methods return a `NetworkPostbackResult` DTO with `ok`, `status`,
+`decision`, `legStatus`, `duplicate`, `body`, and `error` properties. The
+SDK accepts canonical `sub1`, `sub2`, and `sub3` keys in `subIds`. The client short-circuits with
 `error: 'no network attribution'` when neither a link code nor coupon is
 present, and `error: 'network merchant not configured'` when the merchant config
 is missing.
