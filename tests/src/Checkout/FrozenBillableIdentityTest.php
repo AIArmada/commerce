@@ -13,7 +13,7 @@ use AIArmada\Checkout\Data\PaymentAttemptClaim;
 use AIArmada\Checkout\Data\PaymentRequest;
 use AIArmada\Checkout\Enums\PaymentClaimStatus;
 use AIArmada\Checkout\Enums\PaymentStatus;
-use AIArmada\Checkout\Integrations\Payment\CashierChipProcessor;
+use AIArmada\Checkout\Drivers\Payment\CashierChipProcessor;
 use AIArmada\Checkout\Integrations\Payment\CashierProcessor;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Support\PaymentRequestBuilder;

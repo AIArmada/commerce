@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Checkout\Integrations\Payment;
+namespace AIArmada\Checkout\Drivers\Payment;
 
 use AIArmada\CashierChip\Billing\BillableModel as ChipBillableContract;
 use AIArmada\CashierChip\Billing\Cashier;

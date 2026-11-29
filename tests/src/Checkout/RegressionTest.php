@@ -20,7 +20,7 @@ use AIArmada\Checkout\Events\CheckoutCompleted;
 use AIArmada\Checkout\Events\CheckoutFailed;
 use AIArmada\Checkout\Exceptions\InvalidCheckoutStateException;
 use AIArmada\Checkout\EntryPoints\Http\Controllers\PaymentCallbackController;
-use AIArmada\Checkout\Integrations\Payment\CashierChipProcessor;
+use AIArmada\Checkout\Drivers\Payment\CashierChipProcessor;
 use AIArmada\Checkout\Integrations\Payment\CashierProcessor;
 use AIArmada\Checkout\Integrations\Payment\ChipProcessor;
 use AIArmada\Checkout\Models\CheckoutSession;
