@@ -10,7 +10,7 @@ use AIArmada\Tax\Data\TaxSystemType;
 class DataCountryTaxSystem extends BaseCountryTaxSystem
 {
     /**
-     * @param  array{name: string, type: string, currency: string, tax_id_label: string, prices_include_tax: bool, shipping_taxable: bool, tax_id_pattern?: string, rates: array<string, int>, eu?: bool}  $definition
+     * @param  array{name: string, type: string, currency: string, tax_id_label: string, prices_include_tax: bool, shipping_taxable: bool, tax_id_pattern?: string, rates: array<string, int>, temporary_rates?: array<string, array{rate: int, effective_from: string, effective_until: string}>, eu?: bool}  $definition
      */
     public function __construct(
         private readonly string $code,
@@ -67,13 +67,29 @@ class DataCountryTaxSystem extends BaseCountryTaxSystem
 
         foreach ($this->definition['rates'] as $slug => $rate) {
             $classes[] = ['slug' => $slug, 'name' => ucfirst($slug), 'position' => count($classes), 'is_default' => $slug === 'standard'];
-            $rates[] = [
+            $attributes = [
                 'zone_code' => $this->code,
                 'tax_class' => $slug,
                 'name' => $this->name() . ' ' . ucfirst($slug),
                 'rate' => $rate,
                 'is_shipping' => $this->shippingTaxable() && $slug === 'standard',
             ];
+            $temporary = $this->definition['temporary_rates'][$slug] ?? null;
+
+            if ($temporary === null) {
+                $rates[] = $attributes;
+
+                continue;
+            }
+
+            $rates[] = $attributes + ['effective_until' => $temporary['effective_from']];
+            $rates[] = array_replace($attributes, [
+                'name' => $attributes['name'] . ' (temporary)',
+                'rate' => $temporary['rate'],
+                'effective_from' => $temporary['effective_from'],
+                'effective_until' => $temporary['effective_until'],
+            ]);
+            $rates[] = $attributes + ['effective_from' => $temporary['effective_until']];
         }
 
         return new CountryTaxPresetData($this->code, $classes, [[

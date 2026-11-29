@@ -30,10 +30,12 @@ it('resolves Malaysia designated areas and normalized address aliases', function
     $calculator = app(TaxCalculator::class);
 
     foreach (['07000', '87000', '86800'] as $postcode) {
-        $result = $calculator->calculateTax(10000, context: ['address' => ['country_code' => 'my', 'postal_code' => $postcode]]);
+        $context = ['address' => ['country_code' => 'my', 'postal_code' => $postcode]];
+        $result = $calculator->calculateTax(10000, context: $context);
 
-        expect($result->taxAmount)->toBe(0)
-            ->and($result->zoneName)->toBe('Malaysia Designated Area');
+        expect($result->taxAmount)->toBe(800)
+            ->and($result->zoneName)->toBe('Malaysia Designated Area')
+            ->and($calculator->calculateTax(10000, context: $context + ['designated_area_exempt' => true])->taxAmount)->toBe(0);
     }
 
     expect($calculator->calculateTax(10000, context: ['address' => ['country' => 'MY', 'zip' => '50000']])->taxAmount)->toBe(800);
@@ -97,4 +99,17 @@ it('calculates Quebec GST and QST without rounding the statutory rate', function
             'amount' => 9975,
             'is_compound' => false,
         ]);
+});
+
+it('expires temporary Vietnam VAT relief at the local legal boundary', function (): void {
+    app(InstallCountryTaxAction::class)->execute('VN');
+    $calculator = app(TaxCalculator::class);
+    $context = ['address' => ['country' => 'VN'], 'prices_include_tax' => false];
+
+    expect($calculator->calculateTax(10000, 'reduced', context: $context + [
+        'calculated_at' => new DateTimeImmutable('2026-12-31 16:59:59 UTC'),
+    ])->taxAmount)->toBe(800)
+        ->and($calculator->calculateTax(10000, 'reduced', context: $context + [
+            'calculated_at' => new DateTimeImmutable('2026-12-31 17:00:00 UTC'),
+        ])->taxAmount)->toBe(1000);
 });

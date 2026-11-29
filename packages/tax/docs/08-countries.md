@@ -32,6 +32,13 @@ For simple VAT/GST countries, add a definition to `resources/countries.php` with
 
 ## Preset limitations
 
-US presets create state zones but no tax rates: configure nexus and the relevant jurisdictional rates before use. Canadian provincial rules and shipping tax treatment must be reviewed; Quebec QST is stored as 997.5 basis points (9.975%) without rounding the statutory rate. Malaysia designated-area and other zero/exempt starter rules require merchant review of actual legal eligibility. Tax rates and classifications are not automatically updated.
+US presets create state zones but no tax rates: configure nexus and the relevant jurisdictional rates before use. Canadian provincial rules and shipping tax treatment must be reviewed; Quebec QST is stored as 997.5 basis points (9.975%) without rounding the statutory rate. Malaysia designated-area postcodes do not establish exemption eligibility. The preset retains standard rates in those zones and applies zero tax only when the trusted application supplies `designated_area_exempt: true` for an eligible supply. Do not accept that flag from untrusted checkout input. Tax rates and classifications are not automatically updated.
 
 The rate-filter contract receives immutable `CountryTaxRateData` and `CountryTaxZoneData` instead of Eloquent objects. Filters may select existing rate IDs only; they cannot mutate persisted rates or inject synthetic rates.
+
+### Rate review sources
+
+- [Royal Malaysian Customs service tax FAQ](https://mysst.customs.gov.my/faq-expansion-of-service-tax-scope-2025/): designated-area construction services can remain taxable.
+- [Canada Revenue Agency rate table](https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html): Quebec QST and provincial rates.
+- [Vietnam Resolution 204/2025/QH15](https://english.luatvietnam.vn/tai-chinh/resolution-204-2025-qh15-vat-reduction-403956-d1.html): eligible 8% VAT relief from July 1, 2025 through December 31, 2026. The `reduced` class represents only eligible supplies; scheduled fallback is 10%.
+- [Indonesia VAT summary](https://taxsummaries.pwc.com/Indonesia/Corporate/Other-taxes): the effective 11% rate is distinct from 12% on applicable luxury goods.

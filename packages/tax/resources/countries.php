@@ -60,7 +60,7 @@ return [
         'tax_id_label' => 'NPWP',
         'prices_include_tax' => true,
         'shipping_taxable' => true,
-        'rates' => ['standard' => 1100, 'zero' => 0, 'exempt' => 0],
+        'rates' => ['standard' => 1100, 'luxury' => 1200, 'zero' => 0, 'exempt' => 0],
     ],
     'TH' => [
         'name' => 'Thailand VAT',
@@ -87,7 +87,14 @@ return [
         'tax_id_label' => 'Tax Code',
         'prices_include_tax' => true,
         'shipping_taxable' => true,
-        'rates' => ['standard' => 1000, 'reduced' => 800, 'zero' => 0, 'exempt' => 0],
+        'rates' => ['standard' => 1000, 'reduced' => 1000, 'zero' => 0, 'exempt' => 0],
+        'temporary_rates' => [
+            'reduced' => [
+                'rate' => 800,
+                'effective_from' => '2025-06-30 17:00:00',
+                'effective_until' => '2026-12-31 17:00:00',
+            ],
+        ],
     ],
     'DE' => [
         'name' => 'Germany VAT',

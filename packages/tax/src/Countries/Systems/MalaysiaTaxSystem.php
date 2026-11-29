@@ -6,6 +6,8 @@ namespace AIArmada\Tax\Countries\Systems;
 
 use AIArmada\Tax\Countries\DataCountryTaxSystem;
 use AIArmada\Tax\Data\CountryTaxPresetData;
+use AIArmada\Tax\Data\CountryTaxRateData;
+use AIArmada\Tax\Data\CountryTaxZoneData;
 
 final class MalaysiaTaxSystem extends DataCountryTaxSystem
 {
@@ -22,6 +24,20 @@ final class MalaysiaTaxSystem extends DataCountryTaxSystem
         ]);
     }
 
+    /**
+     * @param  list<CountryTaxRateData>  $rates
+     * @param  array<string, mixed>  $context
+     * @return list<CountryTaxRateData>
+     */
+    public function filterRates(array $rates, CountryTaxZoneData $zone, array $context): array
+    {
+        if ($zone->code === 'MY-FREE-ZONE' && ($context['designated_area_exempt'] ?? false) === true) {
+            return [];
+        }
+
+        return $rates;
+    }
+
     public function preset(): CountryTaxPresetData
     {
         $preset = parent::preset();
@@ -36,14 +52,8 @@ final class MalaysiaTaxSystem extends DataCountryTaxSystem
             'priority' => 50,
         ];
 
-        foreach ($preset->classes as $class) {
-            $rates[] = [
-                'zone_code' => 'MY-FREE-ZONE',
-                'tax_class' => $class['slug'],
-                'name' => 'Designated Area',
-                'rate' => 0,
-                'is_shipping' => false,
-            ];
+        foreach ($preset->rates as $rate) {
+            $rates[] = array_replace($rate, ['zone_code' => 'MY-FREE-ZONE']);
         }
 
         return new CountryTaxPresetData('MY', $preset->classes, $zones, $rates);
