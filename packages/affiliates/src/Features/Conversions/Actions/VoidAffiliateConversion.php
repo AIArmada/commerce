@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\PaidConversion;
 use AIArmada\Affiliates\Features\Conversions\States\RejectedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ReversedConversion;
+use InvalidArgumentException;
 
 /**
  * Settle a conversion as not payable, with correct money movement.
@@ -35,6 +36,10 @@ final readonly class VoidAffiliateConversion
                 ->whereKey($conversion->getKey())
                 ->lockForUpdate()
                 ->firstOrFail();
+
+            if ($locked->conversion_type === 'adjustment') {
+                throw new InvalidArgumentException('Reverse the original conversion, not its adjustment.');
+            }
 
             $locked->assertNotReservedByOpenPayout();
 
