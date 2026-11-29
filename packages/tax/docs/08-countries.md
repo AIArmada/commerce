@@ -111,3 +111,13 @@ php artisan tax:install-country SE --review --owner-type=merchant --owner-id=<pe
 The read-only review compares the selected country system's preset with installed rates in the strict owner scope. It compares rate amounts, effective windows (including inactive and historical records), shipping/compound flags and priority for each zone and tax class. It reports missing zones or classes, differing schedules, additional merchant classes and differences in zone geography, priority or active state. Zones with no bundled rates (for example, US sales tax zones) are explicitly marked as having no baseline, not zero tax.
 
 In Filament, view an installed country tax zone and choose **Review preset rates**. The action requires zone-view and tax-rate-view permissions. Review the reported differences and use the existing authorized rate and class edit/create actions to schedule changes. This report does not establish jurisdiction or product eligibility, and matching rates do not establish liability or compliance. No rates are overwritten by a review. Custom zone codes do not match the preset.
+
+## Approve a future preset transition
+
+After reviewing the installed rate, explicitly schedule a final, non-compound future transition with its existing rate ID and expected rate (basis points):
+
+```bash
+php artisan tax:schedule-country-rate TH TH standard <rate-id> 700 2027-09-30T17:00:00Z --confirm
+```
+
+Use the same explicit owner/global options as the installer. The action locks the zone, class and rate records, verifies the installed geography and predecessor, rejects conflicting active/future rates and requires the successor to be the final open-ended bundled rate. It closes the existing rate at the exact legal boundary and creates the successor atomically; it never changes the existing rate's historical amount. Repeating a completed transition is rejected. Overdue changes, missing classes, customized or compound schedules, and complex jurisdictional changes require manual review using the existing authorized tax administration actions. This is not a blanket update command.

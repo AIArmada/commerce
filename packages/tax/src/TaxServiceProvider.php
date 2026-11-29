@@ -6,6 +6,7 @@ namespace AIArmada\Tax;
 
 use AIArmada\CommerceSupport\Support\SettingsMigrationPath;
 use AIArmada\Tax\Commands\InstallCountryTaxCommand;
+use AIArmada\Tax\Commands\ScheduleCountryTaxRateCommand;
 use AIArmada\Tax\Contracts\TaxCalculatorInterface;
 use AIArmada\Tax\Contracts\TaxZoneResolverCacheInterface;
 use AIArmada\Tax\Services\RateApplier\StandardRateApplier;
@@ -29,7 +30,8 @@ final class TaxServiceProvider extends PackageServiceProvider
             ->hasConfigFile()
             ->runsMigrations()
             ->discoversMigrations()
-            ->hasCommand(InstallCountryTaxCommand::class);
+            ->hasCommand(InstallCountryTaxCommand::class)
+            ->hasCommand(ScheduleCountryTaxRateCommand::class);
     }
 
     public function packageRegistered(): void
