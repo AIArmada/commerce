@@ -210,7 +210,7 @@ describe('Isolated shipping bucket', function (): void {
         ));
 
         if ($shipping !== 0) {
-            Cart::addShipping('Shipping', $shipping);
+            Cart::addCondition(new CartCondition('Shipping', 'shipping', 'cart@shipping/aggregate', $shipping, order: 80));
         }
 
         if ($waive) {

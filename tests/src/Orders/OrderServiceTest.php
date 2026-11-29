@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Cart\Cart;
+use AIArmada\Cart\Conditions\ConditionPresets;
 use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Data\RecordReference;
@@ -313,6 +314,40 @@ describe('Order actions', function (): void {
                 expect($order->primaryAddress('billing'))->not->toBeNull();
             });
         });
+
+        it('records net shipping without attributing waived shipping to tax', function (bool $lazy, bool $waive): void {
+            config()->set('cart.performance.lazy_pipeline', $lazy);
+            $cart = new Cart(new InMemoryStorage, 'cart-net-shipping');
+            $cart->setMetadata('currency', 'MYR');
+            $cart->add('prod_1', 'Product', 10000, 1);
+            $cart->addTax('tax', '600');
+            $cart->addShipping('shipping', 1500);
+            $cart->addCondition(ConditionPresets::shippingDiscount(50));
+
+            if ($waive) {
+                $cart->addCondition(ConditionPresets::freeShipping());
+            }
+
+            $customer = new class extends Model
+            {
+                public function getKey()
+                {
+                    return 1;
+                }
+
+                public function getMorphClass()
+                {
+                    return 'User';
+                }
+            };
+
+            $order = OwnerContext::withOwner(null, fn (): Order => app(CreateOrderFromCart::class)->execute($cart, $customer));
+            $shipping = $waive ? 0 : 750;
+
+            expect($order->shipping_total)->toBe($shipping)
+                ->and($order->tax_total)->toBe(600)
+                ->and($order->grand_total)->toBe(10600 + $shipping);
+        })->with([true, false])->with([true, false]);
 
         it('rejects the former duck-typed cart payload', function (): void {
             $customer = new class extends Model {};

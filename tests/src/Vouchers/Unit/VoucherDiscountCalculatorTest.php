@@ -3,10 +3,14 @@
 declare(strict_types=1);
 
 use AIArmada\Cart\Cart;
+use AIArmada\Cart\Conditions\ConditionPresets;
+use AIArmada\Cart\Conditions\Enums\ConditionPhase;
+use AIArmada\Cart\Conditions\Target;
 use AIArmada\Cart\Testing\InMemoryStorage;
 use AIArmada\Vouchers\Data\VoucherData;
 use AIArmada\Vouchers\Data\VoucherType;
 use AIArmada\Vouchers\Services\VoucherDiscountCalculator;
+use AIArmada\Vouchers\Support\VoucherDiscountBase;
 
 it('calculates percentage discounts using basis points', function (): void {
     $calculator = app(VoucherDiscountCalculator::class);
@@ -68,4 +72,23 @@ it('calculates buy x get y discounts against the cart', function (): void {
     ]);
 
     expect($calculator->calculate($voucher, 6000, $cart))->toBe(2000);
+});
+
+
+it('uses net shipping rather than merchandise when calculating shipping voucher bases', function (): void {
+    $cart = new Cart(new InMemoryStorage, 'shipping-voucher-base');
+    $cart->add('a', 'A', 10000, 1);
+    $cart->addCondition(ConditionPresets::flatRateShipping(1500));
+    $target = Target::cart()->phase(ConditionPhase::SHIPPING)->build();
+
+    expect(VoucherDiscountBase::forCart($cart, $target, 0))->toBe(1500);
+
+    $cart->addCondition(ConditionPresets::shippingDiscount(50));
+
+    expect(VoucherDiscountBase::forCart($cart, $target))->toBe(750)
+        ->and(VoucherDiscountBase::forAmounts($target, 10000, 750))->toBe(750);
+
+    $cart->addCondition(ConditionPresets::freeShipping());
+
+    expect(VoucherDiscountBase::forCart($cart, $target))->toBe(0);
 });

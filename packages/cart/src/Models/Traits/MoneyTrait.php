@@ -153,7 +153,8 @@ trait MoneyTrait
     // =========================================================================
 
     /**
-     * Get raw price value in cents with conditions applied.
+     * Get the rounded-down effective unit price in minor units.
+     * Use getRawSubtotal() for exact line totals.
      */
     public function getRawPrice(): int
     {
