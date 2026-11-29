@@ -1,116 +1,61 @@
 name: Monorepo Split + Instant Packagist
-
 on:
   push:
-    tags:
-      - 'v*.*.*'         # allows v1.0.0 and v1.0.0-rc1
-
+    tags: ['v*.*.*']
+permissions:
+  contents: read
+concurrency:
+  group: monorepo-split-release
+  cancel-in-progress: false
+  queue: max
 jobs:
-  split-and-publish:
+  discover-packages:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      packages: ${{ steps.discover.outputs.packages }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: discover
+        run: |
+          packages=$(find packages -mindepth 2 -maxdepth 2 -name composer.json -type f -printf '%h\n' | cut -d/ -f2 | sort -u | jq -Rsc 'split("\n") | map(select(length > 0))')
+          echo "packages=$packages" >> "$GITHUB_OUTPUT"
+  split-and-publish:
+    needs: discover-packages
+    if: needs.discover-packages.outputs.packages != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
+      max-parallel: 8
       matrix:
-        package:
-          - addressing
-          - affiliate-network
-          - affiliates
-          - authz
-          - cart
-          - cashier
-          - cashier-chip
-          - checkout
-          - chip
-          - commerce-support
-          - communications
-          - contacting
-          - csuite
-          - customers
-          - docs
-          - engagement
-          - events
-          - feedback
-          - filament-addressing
-          - filament-affiliate-network
-          - filament-affiliates
-          - filament-authz
-          - filament-cart
-          - filament-cashier
-          - filament-cashier-chip
-          - filament-chip
-          - filament-commerce-support
-          - filament-communications
-          - filament-contacting
-          - filament-customers
-          - filament-docs
-          - filament-engagement
-          - filament-events
-          - filament-feedback
-          - filament-growth
-          - filament-inventory
-          - filament-jnt
-          - filament-links
-          - filament-orders
-          - filament-organizations
-          - filament-persons
-          - filament-pricing
-          - filament-products
-          - filament-promotions
-          - filament-rewards
-          - filament-referrals
-          - filament-seating
-          - filament-shipping
-          - filament-signals
-          - filament-tax
-          - filament-ticketing
-          - filament-vouchers
-          - growth
-          - inventory
-          - jnt
-          - links
-          - membership
-          - moderation
-          - orders
-          - organizations
-          - persons
-          - pricing
-          - products
-          - promotions
-          - references
-          - referrals
-          - rewards
-          - seating
-          - shipping
-          - signals
-          - tax
-          - ticketing
-          - vouchers
-
+        package: ${{ fromJSON(needs.discover-packages.outputs.packages) }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-
-      - name: Get current tag
-        id: tag
-        run: echo "value=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
-
-      - name: Monorepo Split → ${{ matrix.package }}
-        uses: danharrin/monorepo-split-github-action@v2.4.4
+          persist-credentials: false
+      - name: Monorepo Split
+        uses: danharrin/monorepo-split-github-action@v2.4.5
         with:
           package_directory: packages/${{ matrix.package }}
           repository_organization: AIArmada
           repository_name: ${{ matrix.package }}
           branch: main
-          tag: ${{ steps.tag.outputs.value }}
+          tag: ${{ github.ref_name }}
           user_name: AIArmada Bot
           user_email: bot@aiarmada.com
         env:
           PAT: ${{ secrets.GH_ACCESS_TOKEN }}
-
       - name: Instant Packagist Update
         env:
+          PACKAGE: ${{ matrix.package }}
           PACKAGIST_TOKEN: ${{ secrets.PACKAGIST_TOKEN }}
           PACKAGIST_USERNAME: ${{ vars.PACKAGIST_USERNAME }}
         run: |
@@ -126,9 +71,9 @@ jobs:
             exit 1
           fi
 
-          echo "Triggering Packagist update for aiarmada/${{ matrix.package }}"
+          echo "Triggering Packagist update for aiarmada/$PACKAGE"
 
           curl --fail-with-body --silent --show-error -X POST \
             "https://packagist.org/api/update-package?username=${PACKAGIST_USERNAME}&apiToken=${PACKAGIST_TOKEN}" \
             -H "Content-Type: application/json" \
-            -d "{\"repository\":{\"url\":\"https://github.com/AIArmada/${{ matrix.package }}\"}}"
+            -d "{\"repository\":{\"url\":\"https://github.com/AIArmada/$PACKAGE\"}}"
