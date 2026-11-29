@@ -54,7 +54,7 @@ final class ChipWebhookHandler implements WebhookHandlerInterface
     {
         $payload = $this->webhookService->parsePayload($request->body);
         $data = (array) $payload;
-        $eventType = $this->getEventType($request);
+        $eventType = $this->eventTypeFromPayload($data);
 
         if (WebhookEventType::tryFrom($eventType) === null) {
             throw new InvalidArgumentException('CHIP webhook payload contains an unsupported event_type.');
@@ -87,6 +87,12 @@ final class ChipWebhookHandler implements WebhookHandlerInterface
             return 'unknown';
         }
 
+        return $this->eventTypeFromPayload($payload);
+    }
+
+    /** @param array<string, mixed> $payload */
+    private function eventTypeFromPayload(array $payload): string
+    {
         $eventType = $payload['event_type'] ?? null;
 
         if (is_string($eventType) && $eventType !== '') {
@@ -111,7 +117,7 @@ final class ChipWebhookHandler implements WebhookHandlerInterface
             return null;
         }
 
-        $eventType = WebhookEventType::tryFrom($this->getEventType($request));
+        $eventType = WebhookEventType::tryFrom($this->eventTypeFromPayload($payload));
         $type = $payload['type'] ?? null;
 
         if ($eventType === null || ! in_array($type, ['purchase', 'payment'], true)) {

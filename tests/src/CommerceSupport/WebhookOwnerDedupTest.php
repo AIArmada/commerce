@@ -282,7 +282,10 @@ it('avoids schema probes and redundant by-key selects while handling a webhook',
             && str_contains($sql, '"id" = ');
     });
 
+    $duplicateQueries = array_filter($log, static fn (array $entry): bool => str_contains(mb_strtolower((string) $entry['query']), 'select exists'));
+
     expect($schemaProbes)->toBe([])
+        ->and($duplicateQueries)->toBe([])
         ->and($byKeySelects)->toHaveCount(1)
         ->and(OwnerDedupWebhookProcessor::$processed)->toHaveCount(1);
 });

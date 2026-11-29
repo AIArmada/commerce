@@ -8,7 +8,6 @@ use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsAction;
 use Spatie\WebhookClient\Models\WebhookCall;
@@ -46,28 +45,6 @@ final class ProcessWebhookCallAction
         return hash('sha256', 'owner:' . $type . '|' . $id);
     }
 
-    public static function supportsOwnerDedup(): bool
-    {
-        return Schema::hasColumns((new WebhookCall)->getTable(), ['owner_type', 'owner_id', 'owner_hash']);
-    }
-
-    /**
-     * Prefer the loaded row's own columns over a live schema probe so a
-     * per-test migration swap cannot poison a statically cached answer.
-     */
-    public static function modelSupportsOwnerDedup(WebhookCall $webhookCall): bool
-    {
-        if ($webhookCall->exists) {
-            $attributes = $webhookCall->getAttributes();
-
-            return array_key_exists('owner_type', $attributes)
-                && array_key_exists('owner_id', $attributes)
-                && array_key_exists('owner_hash', $attributes);
-        }
-
-        return self::supportsOwnerDedup();
-    }
-
     /**
      * Stable identity for deliveries without a provider event id.
      *
@@ -83,7 +60,6 @@ final class ProcessWebhookCallAction
     /**
      * @param  callable(array<string, mixed>): string  $extractEventType
      * @param  callable(array<string, mixed>): (string|null)  $extractEventId
-     * @param  callable(WebhookCall, array<string, mixed>, string): bool  $isDuplicateProcessedEvent
      * @param  callable(string, array<string, mixed>): void  $processEvent
      * @param  (callable(array<string, mixed>): array{0: string|null, 1: string|null})|null  $extractOwner
      */
@@ -91,7 +67,6 @@ final class ProcessWebhookCallAction
         WebhookCall $webhookCall,
         callable $extractEventType,
         callable $extractEventId,
-        callable $isDuplicateProcessedEvent,
         callable $processEvent,
         ?callable $extractOwner = null,
     ): void {
@@ -101,16 +76,10 @@ final class ProcessWebhookCallAction
             return;
         }
 
-        [$fresh, $eventType, $payload, $supportsOwnerDedup] = $claim;
+        [$fresh, $eventType, $payload] = $claim;
         $id = $fresh->getKey();
 
         try {
-            if ($isDuplicateProcessedEvent($fresh, $payload, $eventType)) {
-                $this->markProcessedAsDuplicate($id, $supportsOwnerDedup);
-
-                return;
-            }
-
             $processEvent($eventType, $payload);
 
             $this->markProcessed($id);
@@ -143,14 +112,13 @@ final class ProcessWebhookCallAction
      * running side effects. Every stamped member is non-null — deliveries
      * without a provider event id fall back to a payload hash, and
      * deliveries without an owner identity hash to the ownerless sentinel
-     * — because null never collides in a unique index. Sequential
-     * redeliveries that arrive after the first delivery processed are
-     * caught by the processed-row check instead.
+     * — because null never collides in a unique index. The same index
+     * also arbitrates sequential redeliveries.
      *
      * @param  callable(array<string, mixed>): string  $extractEventType
      * @param  callable(array<string, mixed>): (string|null)  $extractEventId
      * @param  (callable(array<string, mixed>): array{0: string|null, 1: string|null})|null  $extractOwner
-     * @return array{WebhookCall, string, array<string, mixed>, bool}|null
+     * @return array{WebhookCall, string, array<string, mixed>}|null
      */
     private function claim(
         WebhookCall $webhookCall,
@@ -170,7 +138,7 @@ final class ProcessWebhookCallAction
                     return null;
                 }
 
-                if ($locked->getAttribute('processed_at') !== null) {
+                if ($locked->getAttribute('processed_at') !== null || $locked->getAttribute('status') === 'superseded') {
                     return null;
                 }
 
@@ -183,27 +151,23 @@ final class ProcessWebhookCallAction
                 $eventType = $extractEventType($payload);
                 $eventId = $extractEventId($payload) ?? self::payloadHash($payload);
 
-                $supportsOwnerDedup = self::modelSupportsOwnerDedup($locked);
-
                 $attributes = [
                     'status' => 'processing',
                     'event_type' => $eventType,
                     'event_id' => $eventId,
                 ];
 
-                if ($supportsOwnerDedup) {
-                    [$ownerType, $ownerId] = $extractOwner !== null
-                        ? $extractOwner($payload)
-                        : [null, null];
+                [$ownerType, $ownerId] = $extractOwner !== null
+                    ? $extractOwner($payload)
+                    : [null, null];
 
-                    $attributes['owner_type'] = $ownerType;
-                    $attributes['owner_id'] = $ownerId;
-                    $attributes['owner_hash'] = self::ownerHashFor([$ownerType, $ownerId]);
-                }
+                $attributes['owner_type'] = $ownerType;
+                $attributes['owner_id'] = $ownerId;
+                $attributes['owner_hash'] = self::ownerHashFor([$ownerType, $ownerId]);
 
                 $locked->update($attributes);
 
-                return [$locked, $eventType, $payload, $supportsOwnerDedup];
+                return [$locked, $eventType, $payload];
             });
         } catch (QueryException $e) {
             if (! $this->isUniqueViolation($e)) {
@@ -214,7 +178,7 @@ final class ProcessWebhookCallAction
                 return $this->claim($webhookCall, $extractEventType, $extractEventId, $extractOwner);
             }
 
-            $this->markProcessedAsDuplicate($webhookCall->getKey(), self::modelSupportsOwnerDedup($webhookCall));
+            $this->markProcessedAsDuplicate($webhookCall->getKey());
 
             return null;
         }
@@ -239,27 +203,19 @@ final class ProcessWebhookCallAction
 
         $eventType = $extractEventType($payload);
         $eventId = $extractEventId($payload) ?? self::payloadHash($payload);
-        $supportsOwnerDedup = self::modelSupportsOwnerDedup($webhookCall);
-        $ownerHash = null;
+        [$ownerType, $ownerId] = $extractOwner !== null
+            ? $extractOwner($payload)
+            : [null, null];
+        $ownerHash = self::ownerHashFor([$ownerType, $ownerId]);
 
-        if ($supportsOwnerDedup) {
-            [$ownerType, $ownerId] = $extractOwner !== null
-                ? $extractOwner($payload)
-                : [null, null];
-            $ownerHash = self::ownerHashFor([$ownerType, $ownerId]);
-        }
-
-        return DB::transaction(function () use ($webhookCall, $eventType, $eventId, $ownerHash, $supportsOwnerDedup): bool {
+        return DB::transaction(function () use ($webhookCall, $eventType, $eventId, $ownerHash): bool {
             $query = WebhookCall::query()
                 ->where('name', $webhookCall->name)
                 ->whereKeyNot($webhookCall->getKey())
                 ->where('event_id', $eventId)
                 ->where('event_type', $eventType)
+                ->where('owner_hash', $ownerHash)
                 ->lockForUpdate();
-
-            if ($supportsOwnerDedup) {
-                $query->where('owner_hash', $ownerHash);
-            }
 
             $holder = $query->first();
 
@@ -293,7 +249,10 @@ final class ProcessWebhookCallAction
 
     private function isUniqueViolation(QueryException $e): bool
     {
-        return in_array((string) ($e->errorInfo[0] ?? $e->getCode()), ['23000', '23505'], true);
+        $state = (string) ($e->errorInfo[0] ?? $e->getCode());
+
+        return $state === '23505' || ($state === '23000'
+            && preg_match('/unique|duplicate/i', (string) ($e->errorInfo[2] ?? '')) === 1);
     }
 
     private function markProcessed(int | string $id): void
@@ -310,26 +269,23 @@ final class ProcessWebhookCallAction
      * Mark a duplicate delivery processed without keeping the claim stamps.
      *
      * The claim stamps the dedup identity (event_id/event_type/owner_*)
-     * before the duplicate check runs. A duplicate carries no independent
+     * before dispatch. A duplicate carries no independent
      * delivery, so the stamps are cleared: consumers sharing this table key
      * their scopes off these columns (chip's Webhook model counts name +
      * non-null event_type rows), and a stamped duplicate would masquerade
      * as a real delivery.
      */
-    private function markProcessedAsDuplicate(int | string $id, ?bool $supportsOwnerDedup = null): void
+    private function markProcessedAsDuplicate(int | string $id): void
     {
         $attributes = [
             'status' => 'processed',
             'processed_at' => CarbonImmutable::now(),
             'event_id' => null,
             'event_type' => null,
+            'owner_type' => null,
+            'owner_id' => null,
+            'owner_hash' => null,
         ];
-
-        if ($supportsOwnerDedup ?? self::supportsOwnerDedup()) {
-            $attributes['owner_type'] = null;
-            $attributes['owner_id'] = null;
-            $attributes['owner_hash'] = null;
-        }
 
         WebhookCall::query()->whereKey($id)->update($attributes);
     }

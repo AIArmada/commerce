@@ -47,7 +47,6 @@ abstract class CommerceWebhookProcessor extends ProcessWebhookJob
             webhookCall: $this->webhookCall,
             extractEventType: fn (array $payload): string => $this->extractEventType($payload),
             extractEventId: fn (array $payload): ?string => $this->extractEventId($payload),
-            isDuplicateProcessedEvent: fn (WebhookCall $current, array $payload, string $eventType): bool => $this->isDuplicateProcessedEvent($current, $payload, $eventType),
             processEvent: function (string $eventType, array $payload): void {
                 $this->processEvent($eventType, $payload);
             },
@@ -64,9 +63,15 @@ abstract class CommerceWebhookProcessor extends ProcessWebhookJob
      */
     protected function extractEventType(array $payload): string
     {
-        $eventType = $payload['event_type'] ?? null;
+        foreach (['event_type', 'event', 'type'] as $key) {
+            $eventType = $payload[$key] ?? null;
 
-        return is_string($eventType) && $eventType !== '' ? $eventType : 'unknown';
+            if (is_string($eventType) && $eventType !== '') {
+                return $eventType;
+            }
+        }
+
+        return 'unknown';
     }
 
     /**
@@ -109,46 +114,6 @@ abstract class CommerceWebhookProcessor extends ProcessWebhookJob
             is_string($type) && $type !== '' ? $type : null,
             is_scalar($id) && (string) $id !== '' ? (string) $id : null,
         ];
-    }
-
-    /**
-     * Determine if this webhook event was already processed in a different webhook row.
-     *
-     * Deduplication compares the stamped claim identity (event id, event
-     * type, owner hash), so it overlaps the unique constraint exactly: the
-     * claim falls back to a payload hash when the provider id is missing
-     * and to the ownerless sentinel when no owner identity is present.
-     * Two owners' identical provider events never collapse into one
-     * delivery because their owner hashes differ.
-     *
-     * @param  array<string, mixed>  $payload
-     */
-    protected function isDuplicateProcessedEvent(WebhookCall $current, array $payload, string $eventType): bool
-    {
-        $eventId = $current->getAttribute('event_id') ?? $this->extractEventId($payload);
-
-        if (! is_string($eventId) || $eventId === '') {
-            return false;
-        }
-
-        $query = WebhookCall::query()
-            ->where('name', $current->name)
-            ->whereKeyNot($current->getKey())
-            ->whereNotNull('processed_at')
-            ->where('event_id', $eventId)
-            ->where('event_type', $eventType);
-
-        if (ProcessWebhookCallAction::modelSupportsOwnerDedup($current)) {
-            $ownerHash = $current->getAttribute('owner_hash');
-
-            if (is_string($ownerHash) && $ownerHash !== '') {
-                $query->where('owner_hash', $ownerHash);
-            } else {
-                $query->whereNull('owner_hash');
-            }
-        }
-
-        return $query->exists();
     }
 
     /**

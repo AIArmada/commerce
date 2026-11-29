@@ -8,7 +8,6 @@ use AIArmada\CommerceSupport\Features\Webhooks\EntryPoints\CommerceWebhookProces
 use AIArmada\CommerceSupport\Features\Webhooks\EntryPoints\CommerceWebhookProfile;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\QueryException;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Spatie\WebhookClient\Models\WebhookCall;
@@ -18,20 +17,7 @@ beforeEach(function (): void {
     SupportWebhookProcessor::reset();
 
     Schema::dropIfExists('webhook_calls');
-    Schema::create('webhook_calls', function (Blueprint $table): void {
-        $table->id();
-        $table->string('name');
-        $table->string('url', 512);
-        $table->json('headers')->nullable();
-        $table->json('payload')->nullable();
-        $table->text('exception')->nullable();
-        $table->string('status', 50)->default('pending');
-        $table->timestamp('processed_at')->nullable();
-        $table->timestampTz('failed_at')->nullable();
-        $table->string('event_id', 191)->nullable();
-        $table->string('event_type', 191)->nullable();
-        $table->timestamps();
-    });
+    commerceSupportMigration('1970_01_01_000003_create_webhook_calls_table.php.stub')->up();
 });
 
 it('validates commerce webhook signatures with constant time comparison', function (): void {
