@@ -13,7 +13,7 @@ use InvalidArgumentException;
 
 final class ScheduleCountryTaxRateCommand extends Command
 {
-    protected $signature = 'tax:schedule-country-rate {country} {zone} {class} {rate-id} {expected-rate : Existing rate in basis points} {effective-from : Exact preset UTC timestamp} {--confirm : Explicitly approve the transition} {--global : Explicit global scope} {--owner-type=} {--owner-id=}';
+    protected $signature = 'tax:schedule-country-rate {country} {zone} {class} {rate-id} {expected-rate : Existing rate in basis points} {expected-new-rate : Reviewed successor in basis points} {effective-from : Exact preset UTC timestamp} {--confirm : Explicitly approve the transition} {--global : Explicit global scope} {--owner-type=} {--owner-id=}';
 
     protected $description = 'Schedule a reviewed future country preset transition without changing historical rates';
 
@@ -30,6 +30,7 @@ final class ScheduleCountryTaxRateCommand extends Command
         $class = $this->argument('class');
         $rateId = $this->argument('rate-id');
         $rate = $this->argument('expected-rate');
+        $newRate = $this->argument('expected-new-rate');
         $from = $this->argument('effective-from');
         $global = (bool) $this->option('global');
         $ownerType = $this->option('owner-type');
@@ -37,8 +38,9 @@ final class ScheduleCountryTaxRateCommand extends Command
 
         if (! is_string($country) || ! is_string($zone) || ! is_string($class) || ! is_string($rateId)
             || ! is_string($rate) || preg_match('/^\d+(?:\.\d)?$/D', $rate) !== 1
+            || ! is_string($newRate) || preg_match('/^\d+(?:\.\d)?$/D', $newRate) !== 1
             || ! is_string($from) || preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/D', $from) !== 1) {
-            $this->error('Provide a rate in basis points and an exact UTC timestamp.');
+            $this->error('Provide both rates in basis points and an exact UTC timestamp.');
 
             return self::FAILURE;
         }
@@ -53,11 +55,12 @@ final class ScheduleCountryTaxRateCommand extends Command
             }
 
             $boundary = CarbonImmutable::parse($from, 'UTC');
+
             if ($boundary->format('Y-m-d\TH:i:s\Z') !== $from) {
                 throw new InvalidArgumentException('Invalid UTC timestamp.');
             }
 
-            $schedule = fn (): string => $action->execute($country, $zone, $class, $rateId, (float) $rate, $boundary);
+            $schedule = fn (): string => $action->execute($country, $zone, $class, $rateId, (float) $rate, (float) $newRate, $boundary);
 
             if ($global) {
                 $id = OwnerContext::withOwner(null, $schedule);

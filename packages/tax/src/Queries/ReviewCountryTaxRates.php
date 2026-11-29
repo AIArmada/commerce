@@ -19,7 +19,7 @@ final readonly class ReviewCountryTaxRates
     public function __construct(private TaxCountryRegistry $registry) {}
 
     /**
-     * @return list<array{zone: string, tax_class: string, installed: string, baseline: string, status: string}>
+     * @return list<array{zone: string, tax_class: string, installed: string, baseline: string, status: string, rate_ids: string}>
      */
     public function execute(string $countryCode, ?string $zoneCode = null): array
     {
@@ -97,7 +97,10 @@ final readonly class ReviewCountryTaxRates
             }
 
             $actual = [];
+            $ids = [];
+
             foreach ($rates->get($zone->id, []) as $rate) {
+                $ids[$rate->tax_class ?? 'standard'][] = $rate->id;
                 $actual[$rate->tax_class ?? 'standard'][] = $this->describe(
                     $rate->requiredRate(),
                     $rate->is_shipping,
@@ -117,6 +120,8 @@ final readonly class ReviewCountryTaxRates
                 $installed = $actual[$class] ?? [];
                 sort($baseline);
                 sort($installed);
+                $rateIds = $ids[$class] ?? [];
+                sort($rateIds);
 
                 $status = match (true) {
                     $baseline === $installed => 'matches',
@@ -131,6 +136,7 @@ final readonly class ReviewCountryTaxRates
                     implode('; ', $installed),
                     implode('; ', $baseline),
                     $status,
+                    implode(', ', $rateIds),
                 );
             }
         }
@@ -174,10 +180,10 @@ final readonly class ReviewCountryTaxRates
         );
     }
 
-    /** @return array{zone: string, tax_class: string, installed: string, baseline: string, status: string} */
-    private function row(string $zone, string $class, string $installed, string $baseline, string $status): array
+    /** @return array{zone: string, tax_class: string, installed: string, baseline: string, status: string, rate_ids: string} */
+    private function row(string $zone, string $class, string $installed, string $baseline, string $status, string $rateIds = ''): array
     {
-        return ['zone' => $zone, 'tax_class' => $class, 'installed' => $installed, 'baseline' => $baseline, 'status' => $status];
+        return ['zone' => $zone, 'tax_class' => $class, 'installed' => $installed, 'baseline' => $baseline, 'status' => $status, 'rate_ids' => $rateIds];
     }
 
     /**

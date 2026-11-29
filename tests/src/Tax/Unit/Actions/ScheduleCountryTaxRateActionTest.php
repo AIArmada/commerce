@@ -35,7 +35,7 @@ it('schedules the final preset transition without altering historical amounts', 
     $old = unscheduleThaiRate();
     $action = app(ScheduleCountryTaxRateAction::class);
     $boundary = new DateTimeImmutable('2027-09-30T17:00:00Z');
-    $id = $action->execute('TH', 'TH', 'standard', $old->id, 700, $boundary);
+    $id = $action->execute('TH', 'TH', 'standard', $old->id, 700, 1000, $boundary);
     $new = TaxRate::query()->findOrFail($id);
 
     expect($old->refresh()->requiredRate())->toBe(700)
@@ -54,7 +54,7 @@ it('schedules the final preset transition without altering historical amounts', 
             'prices_include_tax' => false,
             'calculated_at' => $boundary,
         ])->taxAmount)->toBe(1000)
-        ->and(fn () => $action->execute('TH', 'TH', 'standard', $old->id, 700, $boundary))->toThrow(InvalidArgumentException::class);
+        ->and(fn () => $action->execute('TH', 'TH', 'standard', $old->id, 700, 1000, $boundary))->toThrow(InvalidArgumentException::class);
 });
 
 it('rejects customized rates and conflicting schedules without mutation', function (): void {
@@ -63,7 +63,7 @@ it('rejects customized rates and conflicting schedules without mutation', functi
     $boundary = new DateTimeImmutable('2027-09-30T17:00:00Z');
     $old->update(['rate' => 650]);
 
-    expect(fn () => $action->execute('TH', 'TH', 'standard', $old->id, 700, $boundary))->toThrow(InvalidArgumentException::class)
+    expect(fn () => $action->execute('TH', 'TH', 'standard', $old->id, 700, 1000, $boundary))->toThrow(InvalidArgumentException::class)
         ->and($old->refresh()->effective_until)->toBeNull();
 
     $old->update(['rate' => 700]);
@@ -74,7 +74,7 @@ it('rejects customized rates and conflicting schedules without mutation', functi
         'effective_from' => $boundary,
     ]);
 
-    expect(fn () => $action->execute('TH', 'TH', 'standard', $old->id, 700, $boundary))->toThrow(InvalidArgumentException::class)
+    expect(fn () => $action->execute('TH', 'TH', 'standard', $old->id, 700, 1000, $boundary))->toThrow(InvalidArgumentException::class)
         ->and($old->refresh()->effective_until)->toBeNull();
 });
 
@@ -87,6 +87,7 @@ it('rejects historical transitions and requires explicit CLI confirmation', func
         'class' => 'standard',
         'rate-id' => $old->id,
         'expected-rate' => '700',
+        'expected-new-rate' => '1000',
         'effective-from' => '2027-09-30T17:00:00Z',
     ])->assertFailed();
 
@@ -94,7 +95,7 @@ it('rejects historical transitions and requires explicit CLI confirmation', func
 
     CarbonImmutable::setTestNow(new CarbonImmutable('2027-10-01T00:00:00Z'));
 
-    expect(fn () => app(ScheduleCountryTaxRateAction::class)->execute('TH', 'TH', 'standard', $old->id, 700, new DateTimeImmutable('2027-09-30T17:00:00Z')))->toThrow(InvalidArgumentException::class)
+    expect(fn () => app(ScheduleCountryTaxRateAction::class)->execute('TH', 'TH', 'standard', $old->id, 700, 1000, new DateTimeImmutable('2027-09-30T17:00:00Z')))->toThrow(InvalidArgumentException::class)
         ->and($old->refresh()->effective_until)->toBeNull();
 });
 
@@ -104,8 +105,41 @@ it('does not schedule global or sibling owner rates in an owned scope', function
     $globalRate = OwnerContext::withOwner(null, fn () => unscheduleThaiRate());
 
     OwnerContext::withOwner($owner, function () use ($globalRate): void {
-        expect(fn () => app(ScheduleCountryTaxRateAction::class)->execute('TH', 'TH', 'standard', $globalRate->id, 700, new DateTimeImmutable('2027-09-30T17:00:00Z')))->toThrow(InvalidArgumentException::class);
+        expect(fn () => app(ScheduleCountryTaxRateAction::class)->execute('TH', 'TH', 'standard', $globalRate->id, 700, 1000, new DateTimeImmutable('2027-09-30T17:00:00Z')))->toThrow(InvalidArgumentException::class);
     });
 
     OwnerContext::withOwner(null, fn () => expect($globalRate->refresh()->effective_until)->toBeNull());
+});
+
+it('requires the reviewed successor amount and rolls back a cancelled creation', function (): void {
+    $old = unscheduleThaiRate();
+    $action = app(ScheduleCountryTaxRateAction::class);
+    $boundary = new DateTimeImmutable('2027-09-30T17:00:00Z');
+
+    expect(fn () => $action->execute('TH', 'TH', 'standard', $old->id, 700, 900, $boundary))->toThrow(InvalidArgumentException::class)
+        ->and($old->refresh()->effective_until)->toBeNull();
+
+    TaxRate::creating(fn (): bool => false);
+
+    expect(fn () => $action->execute('TH', 'TH', 'standard', $old->id, 700, 1000, $boundary))->toThrow(RuntimeException::class, 'Creating the scheduled rate was cancelled.')
+        ->and($old->refresh()->effective_until)->toBeNull()
+        ->and(TaxRate::query()->where('zone_id', $old->zone_id)->where('tax_class', 'standard')->count())->toBe(1);
+});
+
+it('schedules a confirmed rate transition through Artisan', function (): void {
+    $old = unscheduleThaiRate();
+
+    $this->artisan('tax:schedule-country-rate', [
+        'country' => 'TH',
+        'zone' => 'TH',
+        'class' => 'standard',
+        'rate-id' => $old->id,
+        'expected-rate' => '700',
+        'expected-new-rate' => '1000',
+        'effective-from' => '2027-09-30T17:00:00Z',
+        '--confirm' => true,
+    ])->assertSuccessful();
+
+    expect($old->refresh()->effective_until?->toIso8601String())->toBe('2027-09-30T17:00:00+00:00')
+        ->and(TaxRate::query()->where('zone_id', $old->zone_id)->where('tax_class', 'standard')->where('rate', 1000)->exists())->toBeTrue();
 });

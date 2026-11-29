@@ -22,6 +22,7 @@
                         <th class="p-2">Installed</th>
                         <th class="p-2">Preset</th>
                         <th class="p-2">Status</th>
+                        <th class="p-2">Rate IDs</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -31,6 +32,7 @@
                             <td class="p-2 align-top">{{ $row['installed'] }}</td>
                             <td class="p-2 align-top">{{ $row['baseline'] }}</td>
                             <td class="p-2 align-top">{{ $row['status'] }}</td>
+                            <td class="p-2 align-top break-all">{{ $row['rate_ids'] }}</td>
                         </tr>
                     @endforeach
                 </tbody>

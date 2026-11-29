@@ -84,7 +84,7 @@ final class InstallCountryTaxCommand extends Command
         }
 
         if (is_array($result)) {
-            $this->table(['Zone', 'Class', 'Installed', 'Preset', 'Status'], $result);
+            $this->table(['Zone', 'Class', 'Installed', 'Preset', 'Status', 'Installed rate IDs'], $result);
             $this->info('Read-only comparison. Differences require merchant review; no rates were changed.');
 
             return self::SUCCESS;

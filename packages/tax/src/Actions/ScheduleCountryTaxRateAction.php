@@ -28,6 +28,7 @@ final readonly class ScheduleCountryTaxRateAction
         string $taxClass,
         string $rateId,
         int | float $expectedRate,
+        int | float $expectedNewRate,
         DateTimeInterface $effectiveFrom,
     ): string {
         $boundary = CarbonImmutable::instance($effectiveFrom)->utc();
@@ -76,8 +77,9 @@ final readonly class ScheduleCountryTaxRateAction
 
         if ($previous === null || $next === null || isset($next['effective_until'])
             || ($previous['is_compound'] ?? false) || ($next['is_compound'] ?? false)
-            || (float) $previous['rate'] !== (float) $expectedRate) {
-            throw new InvalidArgumentException('Only a final, non-compound preset transition with a matching predecessor can be scheduled.');
+            || (float) $previous['rate'] !== (float) $expectedRate
+            || (float) $next['rate'] !== (float) $expectedNewRate) {
+            throw new InvalidArgumentException('Only a final, non-compound preset transition with matching reviewed rates can be scheduled.');
         }
 
         foreach ($preset->rates as $rate) {
@@ -124,6 +126,7 @@ final readonly class ScheduleCountryTaxRateAction
                 ->get();
 
             $now = CarbonImmutable::now('UTC');
+
             if ($boundary->lessThanOrEqualTo($now)) {
                 throw new InvalidArgumentException('Historical or immediate rate changes require manual review.');
             }

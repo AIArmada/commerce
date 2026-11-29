@@ -114,10 +114,10 @@ In Filament, view an installed country tax zone and choose **Review preset rates
 
 ## Approve a future preset transition
 
-After reviewing the installed rate, explicitly schedule a final, non-compound future transition with its existing rate ID and expected rate (basis points):
+After reviewing the installed rate, explicitly schedule a final, non-compound future transition with its existing rate ID (reported by --review) and both the expected existing and reviewed successor rates (basis points):
 
 ```bash
-php artisan tax:schedule-country-rate TH TH standard <rate-id> 700 2027-09-30T17:00:00Z --confirm
+php artisan tax:schedule-country-rate TH TH standard <rate-id> 700 1000 2027-09-30T17:00:00Z --confirm
 ```
 
 Use the same explicit owner/global options as the installer. The action locks the zone, class and rate records, verifies the installed geography and predecessor, rejects conflicting active/future rates and requires the successor to be the final open-ended bundled rate. It closes the existing rate at the exact legal boundary and creates the successor atomically; it never changes the existing rate's historical amount. Repeating a completed transition is rejected. Overdue changes, missing classes, customized or compound schedules, and complex jurisdictional changes require manual review using the existing authorized tax administration actions. This is not a blanket update command.
