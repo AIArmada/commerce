@@ -69,15 +69,11 @@ final class HttpNetworkPostbackGateway implements NetworkPostbackGateway
             }
         }
 
-        foreach (['sub_id' => ['sub1', 'sub_id'], 'sub_id_2' => ['sub2', 'sub_id_2'], 'sub_id_3' => ['sub3', 'sub_id_3']] as $target => $keys) {
-            foreach ($keys as $key) {
-                $value = $subIds[$key] ?? null;
+        foreach (['sub1' => 'sub_id', 'sub2' => 'sub_id_2', 'sub3' => 'sub_id_3'] as $key => $target) {
+            $value = $subIds[$key] ?? null;
 
-                if (is_string($value) && $value !== '') {
-                    $payload[$target] = $value;
-
-                    break;
-                }
+            if (is_string($value) && $value !== '') {
+                $payload[$target] = $value;
             }
         }
 
