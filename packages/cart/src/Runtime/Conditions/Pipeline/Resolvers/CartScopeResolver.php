@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Cart\Runtime\Conditions\Pipeline\Resolvers;
 
 use AIArmada\Cart\Collections\CartConditionCollection;
+use AIArmada\Cart\Conditions\Enums\ConditionPhase;
 use AIArmada\Cart\Conditions\Enums\ConditionScope;
 use AIArmada\Cart\Runtime\Conditions\Pipeline\ConditionPipelinePhaseContext;
 
@@ -21,30 +22,38 @@ final class CartScopeResolver implements ConditionScopeResolverInterface
         CartConditionCollection $conditions,
         int $currentAmount
     ): int {
-        $amount = $currentAmount;
-        $shippingAmount = 0;
-        $waivesShipping = false;
+        if ($phaseContext->phase === ConditionPhase::SHIPPING) {
+            return $currentAmount + $this->shippingTotal($conditions, $currentAmount);
+        }
 
         foreach ($conditions->sortByOrder() as $condition) {
+            $currentAmount = $condition->apply($currentAmount);
+        }
+
+        return $currentAmount;
+    }
+
+    private function shippingTotal(CartConditionCollection $conditions, int $merchandise): int
+    {
+        $shipping = 0;
+        $ordered = $conditions->sortByOrder();
+
+        foreach ($ordered as $condition) {
             if ($condition->waivesShipping()) {
-                $waivesShipping = true;
-
-                continue;
+                return 0;
             }
 
-            $nextAmount = $condition->apply($amount);
-
-            if ($condition->getType() === 'shipping') {
-                $shippingAmount = max(0, min($nextAmount, $shippingAmount + $nextAmount - $amount));
+            if ($condition->isCharge()) {
+                $shipping += $condition->apply($merchandise) - $merchandise;
             }
-
-            $amount = $nextAmount;
         }
 
-        if ($waivesShipping) {
-            $amount -= min($shippingAmount, $amount);
+        foreach ($ordered as $condition) {
+            if (! $condition->isCharge()) {
+                $shipping = $condition->apply($shipping);
+            }
         }
 
-        return $amount;
+        return $shipping;
     }
 }

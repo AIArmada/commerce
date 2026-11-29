@@ -82,7 +82,7 @@ final readonly class CreateOrderFromCart
 
         $cartSubtotal = $cart->getRawSubtotal();
         $cartDiscount = $cart->getConditionsByType('discount')->getTotalDiscount($cartSubtotal);
-        $shippingTotal = $cart->getConditionsByType('shipping')->getTotalCharges($cartSubtotal);
+        $shippingTotal = $cart->getRawShippingTotal();
         $cartTotal = $cart->getRawTotal();
         $knownTotal = $lineSubtotal - $lineDiscount - $cartDiscount + $lineTax + $shippingTotal;
         $cartTax = $cart->getConditionsByType('tax')->isNotEmpty() ? max(0, $cartTotal - $knownTotal) : 0;

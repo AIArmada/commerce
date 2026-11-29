@@ -50,7 +50,8 @@ final class VoucherDiscountBase
                 $phase = $condition->getTargetDefinition()->phase;
 
                 return $phase->order() < $target->phase->order()
-                    || ($phase === $target->phase && $condition->getOrder() <= $order);
+                    || ($phase === $target->phase && ($condition->getOrder() <= $order
+                        || ($phase === ConditionPhase::SHIPPING && $condition->isCharge())));
             },
         );
 
@@ -58,10 +59,14 @@ final class VoucherDiscountBase
             static fn (CartItem $item): int => $item->getRawSubtotal(),
         );
 
-        return max(0, $cart->evaluateConditionPipeline(
+        $result = $cart->evaluateConditionPipeline(
             conditions: $filtered,
             initialAmount: $initialAmount,
-        )->finalAmount);
+        );
+
+        return $target->phase === ConditionPhase::SHIPPING
+            ? $result->shippingTotal()
+            : max(0, $result->finalAmount);
     }
 
     public static function forAmounts(

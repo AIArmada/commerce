@@ -89,6 +89,11 @@ trait CalculatesTotals
         return $this->getSubtotalWithLazyPipeline();
     }
 
+    public function getRawShippingTotal(): int
+    {
+        return $this->evaluatePipelineWithCaching()->shippingTotal();
+    }
+
     /**
      * Get raw cart subtotal in cents without any conditions (for internal use like events)
      */

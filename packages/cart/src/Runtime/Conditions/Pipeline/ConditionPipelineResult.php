@@ -38,6 +38,11 @@ final readonly class ConditionPipelineResult
             ?? $this->initialAmount;
     }
 
+    public function shippingTotal(): int
+    {
+        return max(0, $this->getPhaseResult(ConditionPhase::SHIPPING)?->adjustment ?? 0);
+    }
+
     public function total(): int
     {
         return $this->getPhaseResult(ConditionPhase::GRAND_TOTAL)?->finalAmount

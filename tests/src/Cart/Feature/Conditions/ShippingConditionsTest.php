@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Cart\Conditions\CartCondition;
 use AIArmada\Cart\Conditions\ConditionPresets;
 use AIArmada\Cart\Exceptions\InvalidCartConditionException;
 use AIArmada\Cart\Facades\Cart;
@@ -189,4 +190,41 @@ describe('Shipping Methods', function (): void {
         expect($shipping->getName())->toBe('Express Shipping');
         expect($shipping->getCalculatedValue(5000))->toBe(2500);
     });
+});
+
+describe('Isolated shipping bucket', function (): void {
+    beforeEach(function (): void {
+        Cart::clear();
+    });
+
+    it('never discounts merchandise and applies shipping discounts after charges', function (bool $lazy, int | string $shipping, int | string $discount, bool $waive, int $expected): void {
+        config()->set('cart.performance.lazy_pipeline', $lazy);
+
+        Cart::add('item', 'Item', 10000, 1);
+        Cart::addCondition(new CartCondition(
+            name: 'Shipping voucher',
+            type: 'voucher',
+            target: 'cart@shipping/aggregate',
+            value: $discount,
+            order: 0,
+        ));
+
+        if ($shipping !== 0) {
+            Cart::addShipping('Shipping', $shipping);
+        }
+
+        if ($waive) {
+            Cart::addCondition(ConditionPresets::freeShipping());
+        }
+
+        expect(Cart::total()->getAmount())->toBe(10000 + $expected)
+            ->and(Cart::getRawShippingTotal())->toBe($expected);
+    })->with([true, false])->with([
+        'percentage' => [1500, '-50%', false, 750],
+        'fixed' => [1500, -500, false, 1000],
+        'waived' => [1500, -500, true, 0],
+        'exceeds shipping' => [1500, -2000, false, 0],
+        'no shipping' => [0, -500, false, 0],
+        'percentage shipping' => ['10%', '-50%', false, 500],
+    ]);
 });
