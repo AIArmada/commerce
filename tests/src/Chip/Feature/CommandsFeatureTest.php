@@ -9,7 +9,9 @@ use AIArmada\Chip\Features\WebhookDelivery\EntryPoints\Commands\RetryWebhooksCom
 use AIArmada\Chip\Features\WebhookDelivery\Models\Webhook;
 use AIArmada\Chip\Features\WebhookDelivery\Support\WebhookOwnerBatchRunner;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Spatie\WebhookClient\Models\WebhookCall;
@@ -333,6 +335,7 @@ it('prunes old duplicate deliveries only for the requested owner', function (): 
 
 it('discovers owners with only duplicate webhook rows for retention', function (): void {
     config()->set('chip.owner.enabled', true);
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver(null));
     $owner = User::query()->create(['name' => 'Duplicate Only Owner', 'email' => 'duplicate-only-owner@example.com', 'password' => 'secret']);
     $row = WebhookCall::query()->forceCreate([
         'name' => Webhook::WEBHOOK_NAME,
@@ -347,7 +350,10 @@ it('discovers owners with only duplicate webhook rows for retention', function (
 
     $cleaner = app(CleanWebhooks::class);
     $cutoff = CarbonImmutable::now()->subDays(30);
-    $deleted = app(WebhookOwnerBatchRunner::class)->run(function ($tenant) use ($cleaner, $cutoff): array {
+    expect(OwnerContext::resolve())->toBeNull();
+
+    $deleted = app(WebhookOwnerBatchRunner::class)->run(function ($tenant) use ($cleaner, $cutoff, $owner): array {
+        expect($tenant?->getKey())->toBe($owner->getKey());
         $count = $cleaner->handle($cutoff, 'processed', $tenant);
 
         return ['processed' => $count, 'succeeded' => $count, 'failed' => 0];

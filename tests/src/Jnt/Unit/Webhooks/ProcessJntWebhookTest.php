@@ -312,7 +312,7 @@ it('persists sparse webhook details and marks the webhook processed', function (
             'details' => [
                 [
                     'scanTime' => '2024-01-16 12:34:56',
-                    'scanTypeCode' => '602',
+                    'scanTypeCode' => '100',
                     'problemType' => '',
                 ],
             ],

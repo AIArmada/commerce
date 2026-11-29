@@ -71,7 +71,7 @@ final class ProcessTrackingWebhook
             return $this->failureMetadata($exception->getMessage());
         }
 
-        if (! $shipment) {
+        if ($shipment === null) {
             Log::channel(config('jnt.logging.channel', 'stack'))
                 ->info('J&T webhook for unknown shipment', [
                     'billcode' => $billcode,
@@ -85,6 +85,7 @@ final class ProcessTrackingWebhook
             }
 
             $this->dispatchTrackingEvent($trackingData);
+
             return $this->successMetadata(null, $billcode, $biz);
         }
 
@@ -119,6 +120,7 @@ final class ProcessTrackingWebhook
             }
 
             $this->dispatchTrackingEvent($trackingData);
+
             return $this->successMetadata($shipment, $billcode, $biz);
         });
     }

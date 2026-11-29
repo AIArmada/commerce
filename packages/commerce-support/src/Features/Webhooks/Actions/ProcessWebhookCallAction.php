@@ -168,7 +168,7 @@ final class ProcessWebhookCallAction
 
     private static function boundedIdentity(string $value): string
     {
-        return strlen($value) > 191 || str_starts_with($value, 'sha256:') || str_starts_with($value, 'superseded:')
+        return mb_strlen($value, '8bit') > 191 || str_starts_with($value, 'sha256:') || str_starts_with($value, 'superseded:')
             ? 'sha256:' . hash('sha256', $value)
             : $value;
     }
@@ -213,11 +213,11 @@ final class ProcessWebhookCallAction
                     return null;
                 }
 
-                if ($locked->getAttribute('status') === 'processing' && ! $this->isStaleClaim($locked)) {
+                if ($locked->getAttribute('status') === 'processing' && $this->isStaleClaim($locked) === false) {
                     return null;
                 }
 
-                if ($collisionRetries > 0 && ! $this->releaseFailedHolder($locked, $identity)) {
+                if ($collisionRetries > 0 && $this->releaseFailedHolder($locked, $identity) === false) {
                     $this->markProcessedAsDuplicate($locked, $identity);
 
                     return null;
@@ -254,17 +254,17 @@ final class ProcessWebhookCallAction
         return DB::transaction(function () use ($call, $identity): bool {
             $locked = WebhookCall::query()->whereKey($call->getKey())->lockForUpdate()->first();
 
-            if (! $locked instanceof WebhookCall || $locked->getAttribute('processed_at') !== null || $locked->getAttribute('status') === 'superseded') {
+            if (($locked instanceof WebhookCall) === false || $locked->getAttribute('processed_at') !== null || $locked->getAttribute('status') === 'superseded') {
                 return true;
             }
 
-            if ($locked->getAttribute('status') === 'processing' && ! $this->isStaleClaim($locked)) {
+            if ($locked->getAttribute('status') === 'processing' && $this->isStaleClaim($locked) === false) {
                 return true;
             }
 
             $holder = $this->findHolder($locked, $identity);
 
-            if (! $holder instanceof WebhookCall || $this->isReclaimable($holder)) {
+            if (($holder instanceof WebhookCall) === false || $this->isReclaimable($holder)) {
                 return false;
             }
 
