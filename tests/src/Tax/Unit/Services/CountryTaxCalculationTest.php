@@ -113,3 +113,15 @@ it('expires temporary Vietnam VAT relief at the local legal boundary', function 
             'calculated_at' => new DateTimeImmutable('2026-12-31 17:00:00 UTC'),
         ])->taxAmount)->toBe(1000);
 });
+
+it('uses the resolved single-country zone rather than an incompatible address for system defaults', function (): void {
+    app(InstallCountryTaxAction::class)->execute('MY');
+    $zone = TaxZone::query()->where('code', 'MY')->firstOrFail();
+
+    $result = app(TaxCalculator::class)->calculateTax(10000, 'standard', $zone->id, [
+        'address' => ['country' => 'SG'],
+    ]);
+
+    expect($result->taxAmount)->toBe(800)
+        ->and($result->includedInPrice)->toBeFalse();
+});

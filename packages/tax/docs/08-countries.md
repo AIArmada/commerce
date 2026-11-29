@@ -42,3 +42,5 @@ The rate-filter contract receives immutable `CountryTaxRateData` and `CountryTax
 - [Canada Revenue Agency rate table](https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html): Quebec QST and provincial rates.
 - [Vietnam Resolution 204/2025/QH15](https://english.luatvietnam.vn/tai-chinh/resolution-204-2025-qh15-vat-reduction-403956-d1.html): eligible 8% VAT relief from July 1, 2025 through December 31, 2026. The `reduced` class represents only eligible supplies; scheduled fallback is 10%.
 - [Indonesia VAT summary](https://taxsummaries.pwc.com/Indonesia/Corporate/Other-taxes): the effective 11% rate is distinct from 12% on applicable luxury goods.
+
+When zone resolution selects a single-country zone, its jurisdiction determines the country system, even if an incompatible address was supplied. Equal-priority owned zones take precedence over global zones when both are visible; explicit zone priority still controls other comparisons. Transaction currency remains independent of tax jurisdiction: pass the actual checkout currency explicitly.

@@ -58,12 +58,16 @@ final class DefaultZoneResolver implements TaxZoneResolverCacheInterface, TaxZon
             $this->resolvedZones = [];
         }
 
-        $defaultZone = TaxOwnerScope::apply(TaxZone::query(), $context)
+        $query = TaxOwnerScope::apply(TaxZone::query(), $context)
             ->default()
             ->active()
-            ->orderByDesc('priority')
-            ->orderBy('id')
-            ->first();
+            ->orderByDesc('priority');
+
+        if (TaxOwnerScope::resolve($context) !== null && TaxOwnerScope::includesGlobal()) {
+            $query->orderByRaw('case when owner_id is null then 1 else 0 end');
+        }
+
+        $defaultZone = $query->orderBy('id')->first();
 
         if ($defaultZone !== null) {
             return $this->resolvedZones[$cacheKey] = $defaultZone;

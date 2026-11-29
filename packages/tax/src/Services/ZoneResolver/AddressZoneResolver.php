@@ -109,6 +109,10 @@ final class AddressZoneResolver implements TaxZoneResolverCacheInterface, TaxZon
         /** @var Builder<TaxZone> $query */
         $query = TaxOwnerScope::apply(TaxZone::forAddress($country, $state, $postcode), $context);
 
+        if (TaxOwnerScope::resolve($context) !== null && TaxOwnerScope::includesGlobal()) {
+            $query->orderByRaw('case when owner_id is null then 1 else 0 end');
+        }
+
         return $query
             ->orderBy('id')
             ->cursor()

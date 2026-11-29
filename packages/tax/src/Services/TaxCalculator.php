@@ -335,10 +335,16 @@ class TaxCalculator implements TaxCalculatorInterface
     private function resolveCountrySystem(TaxZone $zone, array $context): CountryTaxSystemInterface
     {
         $registry = $this->countryRegistry ?? app(TaxCountryRegistry::class);
+        $countries = array_map(static fn (string $country): string => mb_strtoupper(mb_trim($country)), $zone->countries ?? []);
+
+        if (count($countries) === 1) {
+            return $registry->forCountry($countries[0]);
+        }
+
         $country = TaxAddressNormalizer::fromContext($context)['country'] ?? null;
 
-        if ($country === null && count($zone->countries ?? []) === 1) {
-            $country = $zone->countries[0];
+        if ($countries !== [] && ! in_array($country, $countries, true)) {
+            return $registry->forCountry(null);
         }
 
         return $registry->forCountry($country);
