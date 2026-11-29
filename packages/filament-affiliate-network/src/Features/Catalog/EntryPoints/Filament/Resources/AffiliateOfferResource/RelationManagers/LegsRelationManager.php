@@ -11,12 +11,15 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ReverseConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use AIArmada\FilamentAffiliateNetwork\Platform\NetworkAdminAccess;
 use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 
 /**
  * Read-only money legs with reversal and adjustment.
@@ -110,6 +113,7 @@ final class LegsRelationManager extends RelationManager
             ->headerActions([
                 Action::make('lock_matured')
                     ->label('Lock matured')
+                    ->authorize(fn (): bool => NetworkAdminAccess::allows())
                     ->icon('heroicon-o-lock-closed')
                     ->color('info')
                     ->requiresConfirmation()
@@ -120,9 +124,10 @@ final class LegsRelationManager extends RelationManager
             ->actions([
                 Action::make('reverse')
                     ->label('Reverse')
+                    ->authorize(fn (): bool => NetworkAdminAccess::allows())
                     ->color('danger')
                     ->icon('heroicon-o-arrow-uturn-left')
-                    ->visible(fn (NetworkConversionLeg $record): bool => $record->status === LegStatus::Posted)
+                    ->visible(fn (NetworkConversionLeg $record): bool => $record->status === LegStatus::Posted && $record->parent_leg_id === null)
                     ->form([
                         TextInput::make('reason')
                             ->label('Reason')
@@ -131,11 +136,16 @@ final class LegsRelationManager extends RelationManager
                             ->placeholder('refund, chargeback, clawback…'),
                     ])
                     ->action(function (NetworkConversionLeg $record, array $data): void {
-                        app(ReverseConversionLeg::class)->execute((string) $record->getKey(), (string) $data['reason']);
+                        try {
+                            app(ReverseConversionLeg::class)->execute((string) $record->getKey(), (string) $data['reason']);
+                        } catch (InvalidArgumentException $exception) {
+                            throw ValidationException::withMessages(['reason' => $exception->getMessage()]);
+                        }
                     }),
 
                 Action::make('adjust')
                     ->label('Adjust')
+                    ->authorize(fn (): bool => NetworkAdminAccess::allows())
                     ->color('warning')
                     ->icon('heroicon-o-adjustments-horizontal')
                     ->visible(fn (NetworkConversionLeg $record): bool => in_array($record->status, [LegStatus::Pending, LegStatus::Posted], true) && $record->parent_leg_id === null)
@@ -154,12 +164,16 @@ final class LegsRelationManager extends RelationManager
                             ->maxLength(120),
                     ])
                     ->action(function (NetworkConversionLeg $record, array $data): void {
-                        app(AdjustConversionLeg::class)->execute(
-                            (string) $record->getKey(),
-                            (string) $data['adjustment_reference'],
-                            (int) $data['delta_revenue_minor'],
-                            (string) $data['reason'],
-                        );
+                        try {
+                            app(AdjustConversionLeg::class)->execute(
+                                (string) $record->getKey(),
+                                (string) $data['adjustment_reference'],
+                                (int) $data['delta_revenue_minor'],
+                                (string) $data['reason'],
+                            );
+                        } catch (InvalidArgumentException $exception) {
+                            throw ValidationException::withMessages(['delta_revenue_minor' => $exception->getMessage()]);
+                        }
                     }),
             ])
             ->bulkActions([]);

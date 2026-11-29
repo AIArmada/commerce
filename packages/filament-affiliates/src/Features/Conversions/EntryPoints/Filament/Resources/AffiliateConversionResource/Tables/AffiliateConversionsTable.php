@@ -54,7 +54,7 @@ final class AffiliateConversionsTable
                     ->label('Commission')
                     ->formatStateUsing(fn (AffiliateConversion $record): string => MoneyFormatter::formatMinor($record->commission_minor, $record->commission_currency))
                     ->badge()
-                    ->color('success')
+                    ->color(fn (AffiliateConversion $record): string => $record->commission_minor < 0 ? 'danger' : 'success')
                     ->sortable(),
 
                 TextColumn::make('status')

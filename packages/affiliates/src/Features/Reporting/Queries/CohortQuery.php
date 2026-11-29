@@ -323,8 +323,8 @@ final class CohortQuery implements CohortApi
             })
             ->selectRaw("{$sourceExpression} as source")
             ->selectRaw('COUNT(DISTINCT a.id) as total_affiliates')
-            ->selectRaw('COUNT(c.id) as total_conversions')
-            ->selectRaw('COUNT(DISTINCT c.affiliate_id) as with_conversions')
+            ->selectRaw('COUNT(CASE WHEN c.parent_conversion_id IS NULL THEN c.id END) as total_conversions')
+            ->selectRaw('COUNT(DISTINCT CASE WHEN c.parent_conversion_id IS NULL THEN c.affiliate_id END) as with_conversions')
             ->selectRaw("COALESCE(SUM({$revenueExpression}), 0) as total_revenue")
             ->whereBetween('a.created_at', [$from, $to])
             ->groupBy('source');
@@ -440,7 +440,7 @@ final class CohortQuery implements CohortApi
         $query = $this->connection()->table($conversionsTable)
             ->whereIn('affiliate_id', $affiliateIds)
             ->select('affiliate_id')
-            ->selectRaw('COUNT(*) as count, COALESCE(SUM(COALESCE(value_minor, 0)), 0) as revenue, COALESCE(SUM(commission_minor), 0) as commissions')
+            ->selectRaw('COUNT(CASE WHEN parent_conversion_id IS NULL THEN 1 END) as count, COALESCE(SUM(COALESCE(value_minor, 0)), 0) as revenue, COALESCE(SUM(commission_minor), 0) as commissions')
             ->groupBy('affiliate_id');
 
         $this->applyConversionsOwnerScope($query, $conversionsTable);
@@ -489,7 +489,7 @@ final class CohortQuery implements CohortApi
             ->whereIn('affiliate_id', $affiliateIds)
             ->whereBetween('occurred_at', [$rangeStart, $rangeEnd])
             ->selectRaw("{$monthExpression} as month_key")
-            ->selectRaw('COUNT(*) as count, COALESCE(SUM(COALESCE(value_minor, 0)), 0) as revenue, COALESCE(SUM(commission_minor), 0) as commissions')
+            ->selectRaw('COUNT(CASE WHEN parent_conversion_id IS NULL THEN 1 END) as count, COALESCE(SUM(COALESCE(value_minor, 0)), 0) as revenue, COALESCE(SUM(commission_minor), 0) as commissions')
             ->groupBy('month_key');
 
         $this->applyConversionsOwnerScope($query, $conversionsTable);

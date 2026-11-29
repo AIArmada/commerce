@@ -65,7 +65,7 @@ final class MarkMerchantStatementPaid
             ->withoutGlobalScopes()
             ->where('statement_id', $statement->getKey())
             ->where('status', LegStatus::Posted)
-            ->whereNull('parent_leg_id')
+            ->where(static fn ($query) => $query->whereNull('parent_leg_id')->orWhereNotNull('adjustment_sequence'))
             ->whereNull('fulfilled_at')
             ->pluck('id')
             ->map(static fn (mixed $id): string => (string) $id)

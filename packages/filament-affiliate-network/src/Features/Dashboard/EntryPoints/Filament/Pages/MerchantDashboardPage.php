@@ -160,6 +160,7 @@ final class MerchantDashboardPage extends Page
     {
         return $this->memoizedCounts['pending_legs'] ??= NetworkConversionLeg::query()
             ->where('status', LegStatus::Pending)
+            ->whereNull('parent_leg_id')
             ->count();
     }
 

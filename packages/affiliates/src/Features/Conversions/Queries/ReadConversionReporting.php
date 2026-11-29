@@ -70,6 +70,7 @@ final readonly class ReadConversionReporting implements ConversionReportingReade
         $purposeColumn = $grammar->wrap("{$affiliatesTable}.purpose");
         $valueColumn = $grammar->wrap("{$conversionsTable}.value_minor");
         $idColumn = $grammar->wrap("{$conversionsTable}.id");
+        $parentColumn = $grammar->wrap("{$conversionsTable}.parent_conversion_id");
         $revenueExpression = "COALESCE({$valueColumn}, 0)";
 
         $query = $connection->table($conversionsTable)
@@ -88,7 +89,7 @@ final readonly class ReadConversionReporting implements ConversionReportingReade
                 "{$affiliatesTable}.name as affiliate_name",
                 "{$conversionsTable}.commission_currency as currency",
                 $connection->raw("SUM({$revenueExpression}) as revenue_minor"),
-                $connection->raw("COUNT({$idColumn}) as conversions"),
+                $connection->raw("COUNT(CASE WHEN {$parentColumn} IS NULL THEN {$idColumn} END) as conversions"),
                 $connection->raw('0 AS commission_minor'),
             ])
             ->whereBetween("{$conversionsTable}.occurred_at", [$start, $end])
@@ -166,7 +167,7 @@ final readonly class ReadConversionReporting implements ConversionReportingReade
                 }
             })
             ->toBase()
-            ->selectRaw("{$attributions}.source AS source, {$attributions}.campaign AS campaign, COUNT(*) AS conversions")
+            ->selectRaw("{$attributions}.source AS source, {$attributions}.campaign AS campaign, COUNT(CASE WHEN {$conversions}.parent_conversion_id IS NULL THEN 1 END) AS conversions")
             ->groupBy("{$attributions}.source", "{$attributions}.campaign")->get();
 
         $sources = [];

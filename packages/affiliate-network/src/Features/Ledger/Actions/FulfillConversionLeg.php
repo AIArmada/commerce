@@ -34,6 +34,12 @@ final class FulfillConversionLeg
 
         return OwnerContext::withOwner($this->owners->forLeg($preview), function () use ($preview, $legId, $reference): NetworkConversionLeg {
             if ($preview->adjustment_sequence !== null && $preview->parent_leg_id !== null && $this->propagation->available()) {
+                $root = NetworkConversionLeg::query()->withoutGlobalScopes()->whereKey($preview->parent_leg_id)->firstOrFail();
+
+                if ($root->status !== LegStatus::Posted || ($root->fulfilled_at === null && ! $this->settlementAllows($root))) {
+                    return $preview->refresh();
+                }
+
                 $this->fulfill($preview->parent_leg_id, $reference);
 
                 return $preview->refresh();
@@ -97,19 +103,24 @@ final class FulfillConversionLeg
 
     private function assertPayWhenPaidGate(NetworkConversionLeg $leg): void
     {
+        if (! $this->settlementAllows($leg)) {
+            throw new RuntimeException('Pay-when-paid: conversion leg cannot be fulfilled until its merchant statement is paid.');
+        }
+    }
+
+    private function settlementAllows(NetworkConversionLeg $leg): bool
+    {
         $site = $leg->site_id === null ? null : $this->sites->findByIdUnscoped((string) $leg->site_id);
 
         if ($site === null || ! $site->requireSettledForPayout) {
-            return;
+            return true;
         }
 
         $statement = $leg->statement_id === null
             ? null
             : MerchantStatement::query()->withoutGlobalScopes()->whereKey($leg->statement_id)->first();
 
-        if (! $statement instanceof MerchantStatement || $statement->status !== SettlementStatus::Paid) {
-            throw new RuntimeException('Pay-when-paid: conversion leg cannot be fulfilled until its merchant statement is paid.');
-        }
+        return $statement instanceof MerchantStatement && $statement->site_id === $leg->site_id && $statement->status === SettlementStatus::Paid;
     }
 
     private function persistOutcome(NetworkConversionLeg $leg, FulfillmentResult $result): void

@@ -110,7 +110,7 @@ final class EloquentLedgerApi implements LedgerApi
 
     public function countPendingLegsUnscoped(): int
     {
-        return NetworkConversionLeg::withoutOwnerScope()->where('status', LegStatus::Pending)->count();
+        return NetworkConversionLeg::withoutOwnerScope()->where('status', LegStatus::Pending)->whereNull('parent_leg_id')->count();
     }
 
     public function countIssuedStatementsUnscoped(): int

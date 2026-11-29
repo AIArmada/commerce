@@ -143,6 +143,12 @@ final class CreateAffiliatePayout extends CreateRecord
             ]);
         }
 
+        if ((int) $conversions->sum('commission_minor') <= 0) {
+            throw ValidationException::withMessages([
+                'data.conversion_ids' => 'Selected conversions must total a positive net commission.',
+            ]);
+        }
+
         foreach ($conversions as $conversion) {
             if ((string) $conversion->affiliate_id !== (string) $affiliate->getKey()) {
                 throw ValidationException::withMessages([
