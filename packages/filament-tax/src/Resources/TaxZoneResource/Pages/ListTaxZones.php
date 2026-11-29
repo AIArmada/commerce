@@ -7,6 +7,8 @@ namespace AIArmada\FilamentTax\Resources\TaxZoneResource\Pages;
 use AIArmada\FilamentTax\Resources\TaxZoneResource;
 use AIArmada\FilamentTax\Support\FilamentTaxAuthz;
 use AIArmada\Tax\Actions\InstallCountryTaxAction;
+use AIArmada\Tax\Models\TaxClass;
+use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
 use AIArmada\Tax\Services\TaxCountryRegistry;
 use Filament\Actions\Action;
@@ -27,7 +29,9 @@ class ListTaxZones extends ListRecords
         return [
             Action::make('installCountry')
                 ->label('Install country')
-                ->authorize(fn (): bool => FilamentTaxAuthz::can('create', TaxZone::class))
+                ->authorize(fn (): bool => FilamentTaxAuthz::can('create', TaxZone::class)
+                    && FilamentTaxAuthz::can('create', TaxClass::class)
+                    && FilamentTaxAuthz::can('create', TaxRate::class))
                 ->schema([
                     Select::make('country')
                         ->options(function (): array {
@@ -46,7 +50,10 @@ class ListTaxZones extends ListRecords
                     Toggle::make('set_as_default')->label('Mark new primary zone as default'),
                 ])
                 ->action(function (array $data): void {
-                    Gate::forUser(Filament::auth()->user())->authorize('create', TaxZone::class);
+                    $gate = Gate::forUser(Filament::auth()->user());
+                    $gate->authorize('create', TaxZone::class);
+                    $gate->authorize('create', TaxClass::class);
+                    $gate->authorize('create', TaxRate::class);
 
                     $result = app(InstallCountryTaxAction::class)->execute($data['country'], (bool) ($data['set_as_default'] ?? false));
 

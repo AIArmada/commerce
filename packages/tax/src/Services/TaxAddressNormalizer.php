@@ -29,6 +29,12 @@ final class TaxAddressNormalizer
             return null;
         }
 
+        foreach (['country_code', 'countryCode', 'country', 'state_code', 'state', 'region', 'postcode', 'postal_code', 'zip'] as $key) {
+            if (isset($address[$key]) && ! is_string($address[$key])) {
+                return null;
+            }
+        }
+
         $country = self::firstString($address, ['country_code', 'countryCode', 'country']);
         $state = self::firstString($address, ['state_code', 'state', 'region']);
         $postcode = self::firstString($address, ['postcode', 'postal_code', 'zip']);

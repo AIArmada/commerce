@@ -67,7 +67,7 @@ class DataCountryTaxSystem extends BaseCountryTaxSystem
         $rates = [];
 
         foreach ($this->definition['rates'] as $slug => $rate) {
-            $classes[] = ['slug' => $slug, 'name' => ucfirst($slug), 'position' => count($classes)];
+            $classes[] = ['slug' => $slug, 'name' => ucfirst($slug), 'position' => count($classes), 'is_default' => $slug === 'standard'];
             $rates[] = [
                 'zone_code' => $this->code,
                 'tax_class' => $slug,

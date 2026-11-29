@@ -17,7 +17,10 @@ final class TaxCountryRegistry
 
     public function __construct(private readonly GenericCountryTaxSystem $fallback)
     {
-        foreach (require __DIR__ . '/../../resources/countries.php' as $code => $definition) {
+        /** @var array<string, array{name: string, type: string, currency: string, tax_id_label: string, prices_include_tax: bool, shipping_taxable: bool, tax_id_pattern?: string, rates: array<string, int>, eu?: bool}> $definitions */
+        $definitions = require __DIR__ . '/../../resources/countries.php';
+
+        foreach ($definitions as $code => $definition) {
             $this->systems[$code] = ($definition['eu'] ?? false)
                 ? new EuCountryTaxSystem($code, $definition)
                 : new DataCountryTaxSystem($code, $definition);

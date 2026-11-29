@@ -12,6 +12,7 @@ use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Tax\Database\Factories\TaxRateFactory;
 use AIArmada\Tax\Persistence\TaxModel;
 use AIArmada\Tax\Queries\TaxReferenceLock;
+use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -220,7 +221,7 @@ class TaxRate extends TaxModel implements Auditable
      */
     public function scopeEffectiveAt(Builder $query, ?DateTimeInterface $at = null): Builder
     {
-        $at ??= now();
+        $at = $at === null ? CarbonImmutable::now('UTC') : CarbonImmutable::instance($at)->utc();
 
         return $query
             ->where(fn (Builder $inner): Builder => $inner->whereNull('effective_from')->orWhere('effective_from', '<=', $at))

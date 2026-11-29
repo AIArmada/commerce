@@ -281,12 +281,8 @@ class TaxZone extends Model implements Auditable
                 }
             }
 
-            foreach (['countries', 'states'] as $field) {
-                $values = $zone->getAttribute($field);
-
-                if (is_array($values)) {
-                    $zone->setAttribute($field, array_values(array_unique(array_map(static fn (string $value): string => mb_strtoupper(mb_trim($value)), $values))));
-                }
+            if ($zone->isDirty('countries') && is_array($zone->countries)) {
+                $zone->countries = array_values(array_unique(array_map(static fn (string $value): string => mb_strtoupper(mb_trim($value)), $zone->countries)));
             }
 
             self::assertCodeIsUnique($zone);
