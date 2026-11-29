@@ -188,6 +188,11 @@ final class OwnerDedupWebhookProcessor extends CommerceWebhookProcessor
     /**
      * @param  array<string, mixed>  $payload
      */
+    protected function extractOwner(array $payload): array
+    {
+        return [$payload['__owner_type'] ?? null, $payload['__owner_id'] ?? null];
+    }
+
     protected function processEvent(string $eventType, array $payload): void
     {
         self::$processed[] = [$eventType, $payload];
@@ -295,6 +300,11 @@ final class FailingOnceWebhookProcessor extends CommerceWebhookProcessor
     /**
      * @param  array<string, mixed>  $payload
      */
+    protected function extractOwner(array $payload): array
+    {
+        return [$payload['__owner_type'] ?? null, $payload['__owner_id'] ?? null];
+    }
+
     protected function processEvent(string $eventType, array $payload): void
     {
         throw new RuntimeException('delivery processing failed');

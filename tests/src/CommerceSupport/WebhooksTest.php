@@ -338,3 +338,50 @@ it('extracts standard provider event and type envelopes without stamping unknown
         expect($call->fresh()?->getAttribute('event_type'))->toBe('payment.completed');
     }
 });
+
+it('ignores untrusted owner metadata in the default processor', function (): void {
+    foreach (['attacker-one', 'attacker-two'] as $owner) {
+        $call = WebhookCall::query()->create([
+            'name' => 'support-test',
+            'url' => 'https://example.test/webhooks/support-test',
+            'payload' => ['event_type' => 'payment.completed', 'id' => 'evt_injection', '__owner_type' => 'team', '__owner_id' => $owner],
+        ]);
+        (new SupportWebhookProcessor($call))->handle();
+    }
+
+    expect(SupportWebhookProcessor::$processed)->toHaveCount(1);
+});
+
+it('persists owner extraction failure diagnostics without claiming an untrusted owner', function (): void {
+    $call = WebhookCall::query()->create([
+        'name' => 'support-test',
+        'url' => 'https://example.test/webhooks/support-test',
+        'payload' => ['event_type' => 'payment.completed', 'id' => 'evt_bad_owner'],
+    ]);
+
+    expect(fn () => ProcessWebhookCallAction::run(
+        webhookCall: $call,
+        extractEventType: fn (array $payload): string => $payload['event_type'],
+        extractEventId: fn (array $payload): string => $payload['id'],
+        processEvent: fn () => throw new LogicException('must not dispatch'),
+        extractOwner: fn () => throw new RuntimeException('owner mismatch'),
+    ))->toThrow(RuntimeException::class, 'owner mismatch');
+
+    expect($call->fresh()?->status)->toBe('failed')
+        ->and($call->fresh()?->exception['message'])->toBe('owner mismatch')
+        ->and($call->fresh()?->getAttribute('owner_hash'))->toBeNull();
+});
+
+it('bounds provider identifiers without collapsing different long values', function (): void {
+    foreach (['a', 'b', 'a'] as $suffix) {
+        $call = WebhookCall::query()->create([
+            'name' => 'support-test',
+            'url' => 'https://example.test/webhooks/support-test',
+            'payload' => ['event_type' => 'payment.completed', 'id' => str_repeat('x', 200) . $suffix],
+        ]);
+        (new SupportWebhookProcessor($call))->handle();
+    }
+
+    expect(SupportWebhookProcessor::$processed)->toHaveCount(2)
+        ->and(WebhookCall::query()->whereNotNull('event_id')->count())->toBe(2);
+});

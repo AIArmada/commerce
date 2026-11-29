@@ -23,7 +23,7 @@ final class ProcessWebhookCallAction
      */
     private const STALE_PROCESSING_MINUTES = 30;
 
-    private const MAX_COLLISION_RETRIES = 3;
+    private const MAX_COLLISION_RETRIES = 5;
 
     /**
      * Canonical owner key for the dedup unique.
@@ -54,7 +54,7 @@ final class ProcessWebhookCallAction
      */
     private static function payloadHash(array $payload): string
     {
-        $encoded = json_encode($payload, JSON_INVALID_UTF8_SUBSTITUTE);
+        $encoded = json_encode($payload);
 
         return hash('sha256', $encoded === false ? serialize($payload) : $encoded);
     }
@@ -76,36 +76,57 @@ final class ProcessWebhookCallAction
         ?callable $claimAttributes = null,
         ?callable $outcomeAttributes = null,
     ): void {
-        $claim = $this->claim($webhookCall, $extractEventType, $extractEventId, $extractOwner, $claimAttributes);
+        $startedAt = hrtime(true);
+        $payload = $webhookCall->payload ?? [];
+
+        try {
+            $eventType = $extractEventType($payload);
+            [$ownerType, $ownerId] = $extractOwner !== null ? $extractOwner($payload) : [null, null];
+            $identity = [
+                'event_type' => self::boundedIdentity($eventType),
+                'event_id' => self::boundedIdentity($extractEventId($payload) ?? self::payloadHash($payload)),
+                'owner_type' => $ownerType,
+                'owner_id' => $ownerId,
+                'owner_hash' => self::ownerHashFor([$ownerType, $ownerId]),
+            ];
+        } catch (Throwable $e) {
+            report($e);
+            $attributes = array_merge(
+                $outcomeAttributes !== null ? $outcomeAttributes($e, (hrtime(true) - $startedAt) / 1_000_000) : [],
+                self::failureAttributes($e),
+            );
+            $webhookCall->forceFill($attributes);
+            WebhookCall::query()->whereKey($webhookCall->getKey())
+                ->whereNull('processed_at')
+                ->whereNull('claim_token')
+                ->whereIn('status', ['pending', 'failed'])
+                ->update($webhookCall->getDirty());
+
+            throw $e;
+        }
+
+        $claim = $this->claim($webhookCall, $eventType, $payload, $identity, $claimAttributes);
 
         if ($claim === null) {
             return;
         }
 
-        [$fresh, $eventType, $payload] = $claim;
-        $startedAt = hrtime(true);
+        $fresh = $claim;
 
         try {
             $processEvent($eventType, $payload);
         } catch (Throwable $e) {
             report($e);
 
-            $fresh->forceFill(array_merge(
+            self::finishClaim($fresh, array_merge(
                 $outcomeAttributes !== null ? $outcomeAttributes($e, (hrtime(true) - $startedAt) / 1_000_000) : [],
-                [
-                    'status' => 'failed',
-                    'failed_at' => CarbonImmutable::now(),
-                    'exception' => [
-                        'class' => $e::class,
-                        'message' => Str::limit($e->getMessage(), 2000),
-                    ],
-                ],
-            ))->save();
+                self::failureAttributes($e),
+            ));
 
             throw $e;
         }
 
-        $fresh->forceFill(array_merge(
+        self::finishClaim($fresh, array_merge(
             $outcomeAttributes !== null ? $outcomeAttributes(null, (hrtime(true) - $startedAt) / 1_000_000) : [],
             [
                 'status' => 'processed',
@@ -113,7 +134,37 @@ final class ProcessWebhookCallAction
                 'failed_at' => null,
                 'exception' => null,
             ],
-        ))->save();
+        ));
+    }
+
+    /** @param array<string, mixed> $attributes */
+    public static function finishClaim(WebhookCall $call, array $attributes): bool
+    {
+        $token = $call->getAttribute('claim_token');
+        $call->forceFill(array_merge($attributes, ['claim_token' => null]));
+
+        return WebhookCall::query()
+            ->whereKey($call->getKey())
+            ->where('status', 'processing')
+            ->where('claim_token', $token)
+            ->update($call->getDirty()) === 1;
+    }
+
+    /** @return array<string, mixed> */
+    private static function failureAttributes(Throwable $e): array
+    {
+        return [
+            'status' => 'failed',
+            'failed_at' => CarbonImmutable::now(),
+            'exception' => ['class' => $e::class, 'message' => Str::limit($e->getMessage(), 2000)],
+        ];
+    }
+
+    private static function boundedIdentity(string $value): string
+    {
+        return strlen($value) > 191 || str_starts_with($value, 'sha256:') || str_starts_with($value, 'superseded:')
+            ? 'sha256:' . hash('sha256', $value)
+            : $value;
     }
 
     /**
@@ -128,24 +179,20 @@ final class ProcessWebhookCallAction
      * — because null never collides in a unique index. The same index
      * also arbitrates sequential redeliveries.
      *
-     * @param  callable(array<string, mixed>): string  $extractEventType
-     * @param  callable(array<string, mixed>): (string|null)  $extractEventId
-     * @param  (callable(array<string, mixed>): array{0: string|null, 1: string|null})|null  $extractOwner
+     * @param  array<string, mixed>  $payload
+     * @param  array{event_type: string, event_id: string, owner_type: string|null, owner_id: string|null, owner_hash: string}  $identity
      * @param  (callable(WebhookCall, string, array<string, mixed>): array<string, mixed>)|null  $claimAttributes
-     * @param  array{event_type: string, event_id: string, owner_type: string|null, owner_id: string|null, owner_hash: string}|null  $identity
-     * @return array{WebhookCall, string, array<string, mixed>}|null
      */
     private function claim(
         WebhookCall $webhookCall,
-        callable $extractEventType,
-        callable $extractEventId,
-        ?callable $extractOwner,
+        string $eventType,
+        array $payload,
+        array $identity,
         ?callable $claimAttributes,
-        ?array $identity = null,
         int $collisionRetries = 0,
-    ): ?array {
+    ): ?WebhookCall {
         try {
-            return DB::transaction(function () use ($webhookCall, $extractEventType, $extractEventId, $extractOwner, $claimAttributes, &$identity, $collisionRetries): ?array {
+            return DB::transaction(function () use ($webhookCall, $eventType, $payload, $identity, $claimAttributes, $collisionRetries): ?WebhookCall {
                 /** @var WebhookCall|null $locked */
                 $locked = WebhookCall::query()
                     ->whereKey($webhookCall->getKey())
@@ -164,40 +211,22 @@ final class ProcessWebhookCallAction
                     return null;
                 }
 
-                /** @var array<string, mixed> $payload */
-                $payload = $locked->payload ?? [];
-
-                if ($identity === null) {
-                    [$ownerType, $ownerId] = $extractOwner !== null
-                        ? $extractOwner($payload)
-                        : [null, null];
-
-                    $identity = [
-                        'event_type' => $extractEventType($payload),
-                        'event_id' => $extractEventId($payload) ?? self::payloadHash($payload),
-                        'owner_type' => $ownerType,
-                        'owner_id' => $ownerId,
-                        'owner_hash' => self::ownerHashFor([$ownerType, $ownerId]),
-                    ];
-                }
-
                 if ($collisionRetries > 0 && ! $this->releaseFailedHolder($locked, $identity)) {
-                    $this->markProcessedAsDuplicate($locked);
+                    $this->markProcessedAsDuplicate($locked, $identity);
 
                     return null;
                 }
 
-                $eventType = $identity['event_type'];
                 $locked->forceFill(array_merge(
                     $claimAttributes !== null ? $claimAttributes($locked, $eventType, $payload) : [],
                     $identity,
-                    ['status' => 'processing'],
+                    ['status' => 'processing', 'claim_token' => (string) Str::uuid()],
                 ))->save();
 
-                return [$locked, $eventType, $payload];
+                return $locked;
             });
         } catch (QueryException $e) {
-            if ($identity === null || ! $this->isUniqueViolation($e)) {
+            if (! $this->isUniqueViolation($e)) {
                 throw $e;
             }
 
@@ -205,7 +234,7 @@ final class ProcessWebhookCallAction
                 throw $e;
             }
 
-            return $this->claim($webhookCall, $extractEventType, $extractEventId, $extractOwner, $claimAttributes, $identity, $collisionRetries + 1);
+            return $this->claim($webhookCall, $eventType, $payload, $identity, $claimAttributes, $collisionRetries + 1);
         }
     }
 
@@ -232,13 +261,16 @@ final class ProcessWebhookCallAction
             return true;
         }
 
-        if ($holder->getAttribute('processed_at') !== null
-            || $holder->getAttribute('status') !== 'failed') {
+        $status = $holder->getAttribute('status');
+        $reclaimable = $status === 'failed' || ($status === 'processing' && $this->isStaleClaim($holder));
+
+        if ($holder->getAttribute('processed_at') !== null || ! $reclaimable) {
             return false;
         }
 
         $holder->forceFill([
             'status' => 'superseded',
+            'claim_token' => null,
             'event_id' => 'superseded:' . hash('sha256', (string) $holder->getKey() . ':' . microtime(true)),
         ])->save();
 
@@ -276,16 +308,20 @@ final class ProcessWebhookCallAction
      * non-null event_type rows), and a stamped duplicate would masquerade
      * as a real delivery.
      */
-    private function markProcessedAsDuplicate(WebhookCall $call): void
+    /** @param array{event_type: string, event_id: string, owner_type: string|null, owner_id: string|null, owner_hash: string} $identity */
+    private function markProcessedAsDuplicate(WebhookCall $call, array $identity): void
     {
         $call->forceFill([
             'status' => 'processed',
             'processed_at' => CarbonImmutable::now(),
             'event_id' => null,
             'event_type' => null,
-            'owner_type' => null,
-            'owner_id' => null,
+            'owner_type' => $identity['owner_type'],
+            'owner_id' => $identity['owner_id'],
             'owner_hash' => null,
+            'claim_token' => null,
+            'failed_at' => null,
+            'exception' => null,
         ])->save();
     }
 }

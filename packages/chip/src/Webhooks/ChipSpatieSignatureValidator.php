@@ -32,7 +32,8 @@ final class ChipSpatieSignatureValidator implements SignatureValidator
         $webhookService = app(WebhookService::class);
 
         try {
-            $valid = $webhookService->verifySignature($request);
+            $signature = $request->headers->get($config->signatureHeaderName);
+            $valid = $signature !== null && $webhookService->verifySignature($request, $signature);
         } catch (Throwable $exception) {
             Log::channel(config('chip.logging.channel', 'stack'))
                 ->warning('CHIP webhook signature validation failed', [

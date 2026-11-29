@@ -82,7 +82,7 @@ class ProcessChipWebhook extends CommerceWebhookProcessor
     protected function claimAttributes(WebhookCall $call, string $eventType, array $payload): array
     {
         if (! config('chip.webhooks.store_webhooks', true)) {
-            return [];
+            return ['verified' => true, 'processed' => false];
         }
 
         return [
@@ -102,10 +102,11 @@ class ProcessChipWebhook extends CommerceWebhookProcessor
     protected function outcomeAttributes(?Throwable $error, float $processingTimeMs): array
     {
         if (! config('chip.webhooks.store_webhooks', true)) {
-            return [];
+            return ['verified' => true, 'processed' => $error === null, 'last_error' => $error !== null ? Str::limit($error->getMessage(), 2000) : null];
         }
 
         return [
+            'verified' => true,
             'processed' => $error === null,
             'processing_time_ms' => $processingTimeMs,
             'last_error' => $error !== null ? Str::limit($error->getMessage(), 2000) : null,
@@ -125,10 +126,12 @@ class ProcessChipWebhook extends CommerceWebhookProcessor
         if (is_scalar($explicitId) && (string) $explicitId !== '') {
             $eventId = (string) $explicitId;
         } elseif (is_scalar($resourceId) && (string) $resourceId !== '') {
+            $status = $payload['status'] ?? null;
+            $timestamp = $payload['updated_on'] ?? $payload['created_on'] ?? null;
             $eventId = hash('sha256', serialize([
                 (string) $resourceId,
-                (string) ($payload['status'] ?? ''),
-                (string) ($payload['updated_on'] ?? $payload['created_on'] ?? ''),
+                is_scalar($status) ? (string) $status : '',
+                is_scalar($timestamp) ? (string) $timestamp : '',
             ]));
         } else {
             return null;

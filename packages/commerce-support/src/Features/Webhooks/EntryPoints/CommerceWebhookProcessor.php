@@ -99,24 +99,15 @@ abstract class CommerceWebhookProcessor extends ProcessWebhookJob
     }
 
     /**
-     * Extract the owner identity carried by the delivery, if any.
-     *
-     * Controllers that resolve an owner before storing the delivery stamp
-     * `__owner_type` / `__owner_id` on the payload; the claim persists that
-     * identity so deduplication stays scoped to the owning tenant.
+     * Owner identity is opt-in. A processor must independently establish a
+     * trusted owner; arbitrary provider payload keys are not credentials.
      *
      * @param  array<string, mixed>  $payload
      * @return array{0: string|null, 1: string|null}
      */
     protected function extractOwner(array $payload): array
     {
-        $type = $payload['__owner_type'] ?? null;
-        $id = $payload['__owner_id'] ?? null;
-
-        return [
-            is_string($type) && $type !== '' ? $type : null,
-            is_scalar($id) && (string) $id !== '' ? (string) $id : null,
-        ];
+        return [null, null];
     }
 
     /**

@@ -14,6 +14,12 @@ final class CheckoutWebhookController extends Controller
 {
     public function __invoke(Request $request, WebhookConfig $config): JsonResponse
     {
+        $request->query->replace([]);
+        $request->request->remove('__owner_type');
+        $request->request->remove('__owner_id');
+        $request->json()->remove('__owner_type');
+        $request->json()->remove('__owner_id');
+
         $response = (new WebhookProcessor($request, $config))->process();
 
         /** @var JsonResponse $response */
