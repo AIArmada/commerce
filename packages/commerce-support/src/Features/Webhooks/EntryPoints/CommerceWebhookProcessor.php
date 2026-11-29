@@ -7,6 +7,7 @@ namespace AIArmada\CommerceSupport\Features\Webhooks\EntryPoints;
 use AIArmada\CommerceSupport\Features\Webhooks\Actions\ProcessWebhookCallAction;
 use Spatie\WebhookClient\Jobs\ProcessWebhookJob;
 use Spatie\WebhookClient\Models\WebhookCall;
+use Throwable;
 
 /**
  * Base webhook processor for commerce packages.
@@ -51,6 +52,8 @@ abstract class CommerceWebhookProcessor extends ProcessWebhookJob
                 $this->processEvent($eventType, $payload);
             },
             extractOwner: fn (array $payload): array => $this->extractOwner($payload),
+            claimAttributes: fn (WebhookCall $call, string $eventType, array $payload): array => $this->claimAttributes($call, $eventType, $payload),
+            outcomeAttributes: fn (?Throwable $error, float $processingTimeMs): array => $this->outcomeAttributes($error, $processingTimeMs),
         );
     }
 
@@ -114,6 +117,21 @@ abstract class CommerceWebhookProcessor extends ProcessWebhookJob
             is_string($type) && $type !== '' ? $type : null,
             is_scalar($id) && (string) $id !== '' ? (string) $id : null,
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    protected function claimAttributes(WebhookCall $call, string $eventType, array $payload): array
+    {
+        return [];
+    }
+
+    /** @return array<string, mixed> */
+    protected function outcomeAttributes(?Throwable $error, float $processingTimeMs): array
+    {
+        return [];
     }
 
     /**

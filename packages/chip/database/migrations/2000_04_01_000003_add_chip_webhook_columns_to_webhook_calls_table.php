@@ -65,10 +65,6 @@ return new class extends Migration
                 $table->string('status')->default('pending')->index();
             }
 
-            if (! Schema::hasColumn('webhook_calls', 'idempotency_key')) {
-                $table->string('idempotency_key')->nullable()->unique();
-            }
-
             if (! Schema::hasColumn('webhook_calls', 'retry_count')) {
                 $table->unsignedInteger('retry_count')->default(0)->index();
             }

@@ -62,9 +62,6 @@ describe('WebhookController', function (): void {
             if (! Schema::hasColumn('webhook_calls', 'processed')) {
                 $table->boolean('processed')->default(false);
             }
-            if (! Schema::hasColumn('webhook_calls', 'idempotency_key')) {
-                $table->string('idempotency_key')->nullable();
-            }
             if (! Schema::hasColumn('webhook_calls', 'title')) {
                 $table->string('title')->nullable();
             }
@@ -222,7 +219,6 @@ describe('WebhookController', function (): void {
 
         config([
             'chip.webhooks.store_webhooks' => true,
-            'chip.webhooks.deduplication' => true,
         ]);
 
         $controller = new WebhookController;

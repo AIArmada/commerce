@@ -53,9 +53,6 @@ beforeEach(function (): void {
         if (! Schema::hasColumn('webhook_calls', 'processed')) {
             $table->boolean('processed')->default(false);
         }
-        if (! Schema::hasColumn('webhook_calls', 'idempotency_key')) {
-            $table->string('idempotency_key')->nullable();
-        }
         if (! Schema::hasColumn('webhook_calls', 'title')) {
             $table->string('title')->nullable();
         }
