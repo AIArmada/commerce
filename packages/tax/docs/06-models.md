@@ -142,7 +142,7 @@ Schema::create('tax_rates', function (Blueprint $table) {
 | `tax_class` | string | Class slug (`standard`, etc.) |
 | `name` | string | Display name (e.g., "SST") |
 | `description` | string\|null | Optional description |
-| `rate` | int | Rate in basis points |
+| `rate` | int or float | Rate in basis points, with up to one fractional digit |
 | `is_compound` | bool | Applied on (base + previous taxes) |
 | `is_shipping` | bool | Applies to shipping |
 | `priority` | int | Application order |
@@ -164,7 +164,7 @@ The same protection applies to direct model writes (`TaxRate::create()`, `$rate-
 
 ### Rate Storage
 
-Rates are stored as **basis points** (1/100th of a percent):
+Rates are stored as **basis points** (1/100th of a percentage point), with one fractional digit available for rates such as 997.5 bp (9.975%):
 
 | Percentage | Basis Points |
 |------------|--------------|

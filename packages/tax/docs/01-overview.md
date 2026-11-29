@@ -70,7 +70,7 @@ Zones have a **priority** system—higher priority zones are checked first, allo
 
 ### Tax Rates
 
-Percentage-based rates linked to a zone and tax class. Rates are stored as **basis points** (integer cents of a percent) for precision:
+Percentage-based rates linked to a zone and tax class. Rates are stored as **basis points** (one hundredth of a percentage point, with one fractional digit supported) for precision:
 
 | Rate | Basis Points | Display |
 |------|-------------|---------|
@@ -125,7 +125,7 @@ use AIArmada\Tax\Data\TaxResultData;
 $result = Tax::calculateTax(10000, 'standard');
 
 $result->taxAmount;        // int (cents)
-$result->ratePercentage;   // int (basis points)
+$result->ratePercentage;   // int|float (basis points)
 $result->rateName;         // string
 $result->zoneName;         // string
 $result->breakdown;        // array of applied rates

@@ -173,3 +173,27 @@ it('falls back to application settings when country defaults are disabled', func
     expect($result->taxAmount)->toBe(900)
         ->and($result->includedInPrice)->toBeFalse();
 });
+
+it('uses the scheduled Thailand VAT rate until the statutory reduction expires', function (): void {
+    app(InstallCountryTaxAction::class)->execute('TH');
+    $calculator = app(TaxCalculator::class);
+    $context = ['address' => ['country' => 'TH'], 'prices_include_tax' => false];
+
+    expect($calculator->calculateTax(10000, context: $context + [
+        'calculated_at' => new DateTimeImmutable('2027-09-30 16:59:59 UTC'),
+    ])->taxAmount)->toBe(700)
+        ->and($calculator->calculateTax(10000, context: $context + [
+            'calculated_at' => new DateTimeImmutable('2027-09-30 17:00:00 UTC'),
+        ])->taxAmount)->toBe(1000);
+});
+
+it('distinguishes Malaysian service tax and sales tax classes', function (): void {
+    app(InstallCountryTaxAction::class)->execute('MY');
+    $calculator = app(TaxCalculator::class);
+    $context = ['address' => ['country' => 'MY', 'postcode' => '50000']];
+
+    expect($calculator->calculateTax(10000, 'standard', context: $context)->taxAmount)->toBe(800)
+        ->and($calculator->calculateTax(10000, 'reduced', context: $context)->taxAmount)->toBe(600)
+        ->and($calculator->calculateTax(10000, 'sales-5', context: $context)->taxAmount)->toBe(500)
+        ->and($calculator->calculateTax(10000, 'sales-10', context: $context)->taxAmount)->toBe(1000);
+});

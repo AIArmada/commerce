@@ -21,7 +21,9 @@ use RuntimeException;
 
 final readonly class InstallCountryTaxAction
 {
-    public function __construct(private TaxCountryRegistry $registry) {}
+    public function __construct(
+        private TaxCountryRegistry $registry,
+    ) {}
 
     public function execute(string $countryCode, bool $setAsDefault = false): InstallCountryTaxResultData
     {
@@ -45,18 +47,18 @@ final readonly class InstallCountryTaxAction
 
             foreach ($preset->classes as $attributes) {
                 if ($this->owned(TaxClass::query(), $owner)->where('slug', $attributes['slug'])->exists()) {
-                    $classesSkipped++;
+                    $classesSkipped += 1;
 
                     continue;
                 }
 
                 $this->persist(new TaxClass, $attributes, $owner);
-                $classesCreated++;
+                $classesCreated += 1;
             }
 
             foreach ($preset->zones as $attributes) {
                 if ($this->owned(TaxZone::query(), $owner)->where('code', $attributes['code'])->exists()) {
-                    $zonesSkipped++;
+                    $zonesSkipped += 1;
 
                     continue;
                 }
@@ -68,14 +70,14 @@ final readonly class InstallCountryTaxAction
                 $zone = new TaxZone;
                 $this->persist($zone, $attributes, $owner);
                 $newZones[$attributes['code']] = $zone->id;
-                $zonesCreated++;
+                $zonesCreated += 1;
             }
 
             foreach ($preset->rates as $attributes) {
                 $code = $attributes['zone_code'];
 
                 if (isset($newZones[$code]) === false) {
-                    $ratesSkipped++;
+                    $ratesSkipped += 1;
 
                     continue;
                 }
@@ -83,10 +85,14 @@ final readonly class InstallCountryTaxAction
                 unset($attributes['zone_code']);
                 $attributes['zone_id'] = $newZones[$code];
                 $this->persist(new TaxRate, $attributes, $owner);
-                $ratesCreated++;
+                $ratesCreated += 1;
             }
 
             $connection->afterCommit(static function (): void {
+                if (! app()->bound(TaxZoneResolverInterface::class)) {
+                    return;
+                }
+
                 $resolver = app(TaxZoneResolverInterface::class);
 
                 if ($resolver instanceof TaxZoneResolverCacheInterface) {
@@ -108,6 +114,7 @@ final readonly class InstallCountryTaxAction
 
     /**
      * @template TModel of Model
+     *
      * @param  Builder<TModel>  $query
      * @return Builder<TModel>
      */

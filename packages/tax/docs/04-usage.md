@@ -77,7 +77,7 @@ $result = Tax::calculateTax(10000, 'standard', $zoneId);
 $result->taxAmount;        // int: Tax in cents (e.g., 600)
 $result->rateId;           // ?string: Primary rate UUID (`null` on zero-tax results)
 $result->rateName;         // string: Rate display name (e.g., "SST")
-$result->ratePercentage;   // int: Rate in basis points (e.g., 600 = 6.00%)
+$result->ratePercentage;   // int|float: Primary rate in basis points (e.g., 997.5 = 9.975%)
 $result->zoneId;           // ?string: Zone UUID (`null` when no zone resolved)
 $result->zoneName;         // string: Zone display name (e.g., "Malaysia")
 $result->includedInPrice;  // bool: Whether tax was extracted (tax-inclusive)

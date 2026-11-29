@@ -10,7 +10,7 @@ return [
         'tax_id_label' => 'GST Reg No.',
         'prices_include_tax' => true,
         'shipping_taxable' => true,
-        'tax_id_pattern' => '/^(?:[0-9]{9}[A-Z]|[A-Z][0-9]{8}[A-Z]|[0-9]{8}[A-Z]{2})$/D',
+        'tax_id_pattern' => '/^(?:[0-9]{8,9}[A-Z]|[ST][0-9]{2}[A-Z]{2}[0-9]{4}[A-Z]|M(?:[0-9]{8}|[A-Z][0-9]{7})[A-Z])$/D',
         'rates' => ['standard' => 900, 'zero' => 0, 'exempt' => 0],
     ],
     'GB' => [
@@ -69,7 +69,14 @@ return [
         'tax_id_label' => 'Tax ID',
         'prices_include_tax' => true,
         'shipping_taxable' => true,
-        'rates' => ['standard' => 700, 'zero' => 0, 'exempt' => 0],
+        'rates' => ['standard' => 1000, 'zero' => 0, 'exempt' => 0],
+        'temporary_rates' => [
+            'standard' => [
+                'rate' => 700,
+                'effective_from' => null,
+                'effective_until' => '2027-09-30 17:00:00',
+            ],
+        ],
     ],
     'PH' => [
         'name' => 'Philippines VAT',

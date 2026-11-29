@@ -44,3 +44,7 @@ The rate-filter contract receives immutable `CountryTaxRateData` and `CountryTax
 - [Indonesia VAT summary](https://taxsummaries.pwc.com/Indonesia/Corporate/Other-taxes): the effective 11% rate is distinct from 12% on applicable luxury goods.
 
 When zone resolution selects a single-country zone, its jurisdiction determines the country system, even if an incompatible address was supplied. Equal-priority owned zones take precedence over global zones when both are visible; explicit zone priority still controls other comparisons. Transaction currency remains independent of tax jurisdiction: pass the actual checkout currency explicitly.
+
+- [Royal Malaysian Customs sales tax FAQ](https://mysst.customs.gov.my/faq-sales-tax/): the `sales-5` and `sales-10` classes apply only to eligible taxable goods; `standard` and `reduced` represent 8% and 6% service tax.
+- [IRAS GST business search](https://mytax.iras.gov.sg/ESVWeb/default.aspx?lang=en&target=GSTListingSearch): supported Singapore registration number and UEN formats. Format validation is not registration verification.
+- [Thailand VAT extension](https://www.bdo.th/en-gb/insights/thailand-tax-and-legal-alert-extension-for-7-vat-up-to-30-september-2027): 7% scheduled through September 30, 2027 local time, then 10% unless extended again. Review future legislative changes before the expiry.

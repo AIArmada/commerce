@@ -20,7 +20,7 @@ final class MalaysiaTaxSystem extends DataCountryTaxSystem
             'tax_id_label' => 'SST / TIN',
             'prices_include_tax' => false,
             'shipping_taxable' => false,
-            'rates' => ['standard' => 800, 'reduced' => 600, 'zero' => 0, 'exempt' => 0],
+            'rates' => ['standard' => 800, 'reduced' => 600, 'sales-5' => 500, 'sales-10' => 1000, 'zero' => 0, 'exempt' => 0],
         ]);
     }
 

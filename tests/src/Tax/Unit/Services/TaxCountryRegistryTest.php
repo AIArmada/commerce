@@ -58,3 +58,14 @@ it('lets a configured country class override a data definition', function (): vo
         ->and($registry->forCountry('SG')->pricesIncludeTax())->toBeFalse()
         ->and($registry->forCountry('GB'))->toBeInstanceOf(DataCountryTaxSystem::class);
 });
+
+it('accepts the published Singapore GST registration and UEN formats', function (): void {
+    $system = app(TaxCountryRegistry::class)->forCountry('SG');
+
+    foreach (['200312345A', '52912345A', 'T08FC1234A', 'T08LL1234A', 'M91234567X', 'MR2345678A', 'MB2345678A', 'MX2345678A'] as $taxId) {
+        expect($system->validateTaxId($taxId))->toBeTrue();
+    }
+
+    expect($system->validateTaxId('INVALID'))->toBeFalse()
+        ->and($system->validateTaxId('123'))->toBeFalse();
+});
