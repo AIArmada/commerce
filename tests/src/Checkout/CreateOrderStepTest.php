@@ -873,3 +873,24 @@ function intakeSnapshotForCreateOrderStep(Order $order): OrderIntakeData
         paidTotal: $order->getTotalPaid(),
     );
 }
+
+it('does not propagate callback credentials or frozen provider requests to order metadata', function (): void {
+    $session = new CheckoutSession;
+    $session->selected_payment_gateway = 'mutable';
+    $metadata = (new ReflectionMethod(CreateOrderStep::class, 'buildOrderMetadata'))->invoke(
+        new CreateOrderStep,
+        $session,
+        [
+            'gateway' => 'frozen',
+            'callback_token' => 'secret',
+            'callback_token_created_at' => 'timestamp',
+            'payment_attempt' => ['request' => ['success_url' => 'secret-url']],
+            'gateway_response' => ['secret' => 'provider-data'],
+            'affiliate_commission' => ['strategy' => 'registration_lines'],
+        ],
+    );
+
+    expect($metadata['payment_gateway'])->toBe('frozen')
+        ->and($metadata['payment_data'])->not->toHaveKeys(['callback_token', 'callback_token_created_at', 'payment_attempt', 'gateway_response'])
+        ->and($metadata['payment_data']['affiliate_commission']['strategy'])->toBe('registration_lines');
+});

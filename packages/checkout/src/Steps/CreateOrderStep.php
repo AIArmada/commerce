@@ -307,9 +307,15 @@ final class CreateOrderStep extends AbstractCheckoutStep
             'cart_snapshot_id' => $cartSnapshotId,
             'cart_identifier' => $cartIdentifier,
             'cart_instance' => $cartInstance,
-            'payment_gateway' => $session->selected_payment_gateway,
+            'payment_gateway' => $paymentData['gateway'] ?? $session->selected_payment_gateway,
             'payment_id' => $session->payment_id,
-            'payment_data' => $paymentData,
+            'payment_data' => array_diff_key($paymentData, array_flip([
+                'callback_token',
+                'callback_token_created_at',
+                'callback_token_consumed_at',
+                'payment_attempt',
+                'gateway_response',
+            ])),
             'discount_data' => $session->discount_data,
             'tax_data' => $session->tax_data,
         ];

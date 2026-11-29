@@ -303,16 +303,40 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
                 ]);
             }
 
-            $reason = 'Checkout compensation';
-            $result = $operation === 'refund'
-                ? $this->refund($processor, $provider, $paymentId, $session->grand_total, $reason)
-                : $this->void($processor, $provider, $paymentId, $reason);
+            if ($this->paymentCompensationPending($session, $paymentId)) {
+                $result = is_string($provider)
+                    && $provider !== ''
+                    && $processor instanceof ProviderAwarePaymentProcessorInterface
+                    && $provider !== $processor->getIdentifier()
+                        ? $processor->checkStatusForProvider($provider, $paymentId)
+                        : $processor->checkStatus($paymentId);
+            } else {
+                $reason = 'Checkout compensation';
+                $amount = $paymentData['amount'] ?? $frozenClaim['amount'] ?? $session->grand_total;
+                $amount = is_int($amount) && $amount >= 0 ? $amount : $session->grand_total;
+                $result = $operation === 'refund'
+                    ? $this->refund($processor, $provider, $paymentId, $amount, $reason)
+                    : $this->void($processor, $provider, $paymentId, $reason);
+            }
 
             if ($result->status === PaymentStatus::Failed) {
                 return $this->failed(
                     $result->message ?? 'Payment compensation failed',
                     $result->errors,
                 );
+            }
+
+            $confirmed = $operation === 'refund'
+                ? $result->status === PaymentStatus::Refunded
+                : $result->status === PaymentStatus::Cancelled;
+
+            if (! $confirmed) {
+                return $this->observed('Payment compensation requires reconciliation', [
+                    'operation' => $operation,
+                    'payment_id' => $paymentId,
+                    'payment_status' => $result->status->value,
+                    'provider' => $result->provider ?? $provider,
+                ]);
             }
 
             return $this->compensated(
@@ -354,6 +378,21 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
             }
 
             if (in_array($entry['data']['operation'] ?? null, ['refund', 'void'], true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function paymentCompensationPending(CheckoutSession $session, string $paymentId): bool
+    {
+        foreach ($session->getCompensationLog() as $entry) {
+            if (($entry['step_identifier'] ?? null) === $this->getIdentifier()
+                && ($entry['status'] ?? null) === StepStatus::Processing->value
+                && ($entry['data']['payment_id'] ?? null) === $paymentId
+                && in_array($entry['data']['operation'] ?? null, ['refund', 'void'], true)
+            ) {
                 return true;
             }
         }

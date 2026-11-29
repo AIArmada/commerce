@@ -10,6 +10,7 @@ use AIArmada\Checkout\Data\PaymentStatus;
 use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Data\StepStatus;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\Runtime\CheckoutStepInterface;
 use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
 use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
@@ -223,6 +224,12 @@ describe('checkout compensation', function (): void {
 
             public int $voidCount = 0;
 
+            public int $refundAmount = 0;
+
+            public bool $refundPending = false;
+
+            public bool $refundConfirmed = false;
+
             public function getIdentifier(): string
             {
                 return 'test';
@@ -256,8 +263,13 @@ describe('checkout compensation', function (): void {
             public function refund(string $paymentId, int $amount, ?string $reason = null): PaymentResult
             {
                 $this->refundCount++;
+                $this->refundAmount = $amount;
 
-                return new PaymentResult(PaymentStatus::Refunded, paymentId: $paymentId, amount: $amount);
+                return new PaymentResult(
+                    $this->refundPending ? PaymentStatus::Processing : PaymentStatus::Refunded,
+                    paymentId: $paymentId,
+                    amount: $amount,
+                );
             }
 
             public function voidPayment(string $paymentId, ?string $reason = null): PaymentResult
@@ -269,11 +281,13 @@ describe('checkout compensation', function (): void {
 
             public function checkStatus(string $paymentId): PaymentResult
             {
-                return PaymentResult::processing($paymentId);
+                return $this->refundConfirmed
+                    ? new PaymentResult(PaymentStatus::Refunded, paymentId: $paymentId)
+                    : PaymentResult::processing($paymentId);
             }
         };
         $resolver = mock(PaymentGatewayResolverInterface::class);
-        $resolver->shouldReceive('resolve')->twice()->with('test')->andReturn($processor);
+        $resolver->shouldReceive('resolve')->times(4)->with('test')->andReturn($processor);
         $step = new ProcessPaymentStep($resolver);
 
         $completed = CheckoutSession::forceCreate([
@@ -301,6 +315,30 @@ describe('checkout compensation', function (): void {
             ->and($step->compensate($pending)->isCompensated())->toBeTrue()
             ->and($processor->refundCount)->toBe(1)
             ->and($processor->voidCount)->toBe(1);
+
+        $processor->refundPending = true;
+        $async = CheckoutSession::forceCreate([
+            'cart_id' => 'checkout-async-refund',
+            'selected_payment_gateway' => 'test',
+            'payment_id' => 'payment-async',
+            'grand_total' => 1800,
+            'payment_data' => [
+                'payment_id' => 'payment-async',
+                'status' => PaymentStatus::Completed->value,
+                'amount' => 1500,
+            ],
+        ]);
+
+        $initial = $step->compensate($async);
+        expect($initial->isCompensated())->toBeFalse()
+            ->and($initial->isObserved())->toBeTrue()
+            ->and($processor->refundAmount)->toBe(1500);
+
+        CheckoutSessionStore::recordCompensation($async, 'process_payment', $initial);
+        $processor->refundConfirmed = true;
+
+        expect($step->compensate($async)->isCompensated())->toBeTrue()
+            ->and($processor->refundCount)->toBe(2);
     });
 });
 
