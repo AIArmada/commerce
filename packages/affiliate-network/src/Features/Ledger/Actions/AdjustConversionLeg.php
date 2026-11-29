@@ -125,6 +125,7 @@ final class AdjustConversionLeg
                 'link_code' => $original->link_code,
                 'idempotency_key' => $idempotencyKey,
                 'parent_leg_id' => $original->getKey(),
+                'adjustment_sequence' => (int) $companions->max('adjustment_sequence') + 1,
                 'revenue_minor' => $delta,
                 'revenue_currency' => $original->revenue_currency,
                 'commission_minor' => $deltaCommission,
@@ -167,7 +168,7 @@ final class AdjustConversionLeg
             }
 
             return [$adjustment, $original];
-        });
+        }, attempts: 3);
 
         if (! $adjustment->wasRecentlyCreated) {
             return $adjustment;
