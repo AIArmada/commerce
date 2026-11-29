@@ -251,7 +251,7 @@ describe('bug fix regressions', function (): void {
         ]);
 
         Http::fake(function ($request) {
-            $path = parse_url($request->url(), PHP_URL_PATH);
+            $path = (string) parse_url($request->url(), PHP_URL_PATH);
             $controller = match ($path) {
                 '/api/affiliate-network/conversions' => ReportNetworkConversionController::class,
                 '/api/affiliate-network/conversions/adjust' => AdjustNetworkConversionController::class,
