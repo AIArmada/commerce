@@ -6,19 +6,28 @@ namespace AIArmada\Checkout\Drivers\Payment;
 
 use AIArmada\CommerceSupport\Contracts\Payment\PaymentIntentInterface;
 use AIArmada\CommerceSupport\Contracts\Payment\PaymentStatus;
+use AIArmada\CommerceSupport\Contracts\Payment\ValidatesWebhookConfiguration;
 use AIArmada\CommerceSupport\Contracts\Payment\WebhookHandlerInterface;
 use AIArmada\CommerceSupport\Contracts\Payment\WebhookPayload;
 use AIArmada\CommerceSupport\Data\WebhookRequestData;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
+use RuntimeException;
 use Stripe\Webhook;
 use Throwable;
 
 /**
  * Stripe webhook handler implementing commerce-support's universal WebhookHandlerInterface.
  */
-final class StripeWebhookHandler implements WebhookHandlerInterface
+final class StripeWebhookHandler implements ValidatesWebhookConfiguration, WebhookHandlerInterface
 {
+    public function validateWebhookConfiguration(): void
+    {
+        if (! class_exists(Webhook::class) || ! filled(config('checkout.webhooks.stripe.secret'))) {
+            throw new RuntimeException('Checkout Stripe webhook verification requires CHECKOUT_STRIPE_WEBHOOK_SECRET in production.');
+        }
+    }
+
     public function verifyWebhook(WebhookRequestData $request): bool
     {
         if (! class_exists(Webhook::class)) {

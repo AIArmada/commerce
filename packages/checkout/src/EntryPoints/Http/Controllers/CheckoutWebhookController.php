@@ -25,7 +25,17 @@ final class CheckoutWebhookController extends Controller
 
         abort_unless(is_string($name), 404);
 
-        $definition = collect(config('webhook-client.configs', []))->firstWhere('name', $name);
+        $definition = null;
+        $configs = config('webhook-client.configs', []);
+
+        foreach (is_array($configs) ? $configs : [] as $candidate) {
+            if (is_array($candidate) && ($candidate['name'] ?? null) === $name) {
+                $definition = $candidate;
+
+                break;
+            }
+        }
+
         abort_unless(is_array($definition), 404);
 
         $config = new WebhookConfig($definition);

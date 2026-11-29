@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Steps;
 
+use AIArmada\Checkout\Contracts\CurrencyAwarePaymentRefund;
 use AIArmada\Checkout\Contracts\PaymentCompensationInterface;
 use AIArmada\Checkout\Data\PaymentAttemptClaim;
 use AIArmada\Checkout\Data\PaymentClaimStatus;
@@ -14,8 +15,8 @@ use AIArmada\Checkout\Data\PaymentStatus;
 use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Data\StepStatus;
 use AIArmada\Checkout\Events\CheckoutPaymentCompleted;
-use AIArmada\Checkout\Exceptions\PaymentAttemptExecutionException;
 use AIArmada\Checkout\Exceptions\MissingPaymentGatewayException;
+use AIArmada\Checkout\Exceptions\PaymentAttemptExecutionException;
 use AIArmada\Checkout\Exceptions\PaymentException;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Persistence\CheckoutSessionStore;
@@ -359,8 +360,9 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
                 $reason = 'Checkout compensation';
                 $amount = $paymentData['amount'] ?? $frozenClaim['amount'] ?? $session->grand_total;
                 $amount = is_int($amount) && $amount >= 0 ? $amount : $session->grand_total;
+                $currency = $frozenClaim['currency'] ?? $paymentData['currency'] ?? $session->currency;
                 $result = $operation === 'refund'
-                    ? $this->refund($processor, $provider, $paymentId, $amount, $reason)
+                    ? $this->refund($processor, $provider, $paymentId, $amount, $reason, (string) $currency)
                     : $this->void($processor, $provider, $paymentId, $reason);
             }
 
@@ -447,7 +449,12 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
         string $paymentId,
         int $amount,
         string $reason,
+        string $currency,
     ): PaymentResult {
+        if ($processor instanceof CurrencyAwarePaymentRefund) {
+            return $processor->refundInCurrency($paymentId, $amount, $currency, $reason);
+        }
+
         if (
             is_string($provider)
             && $provider !== ''

@@ -24,21 +24,11 @@ final class ProcessCheckoutWebhook extends CommerceWebhookProcessor
      */
     protected function extractEventType(array $payload): string
     {
-        $handler = $this->resolveHandler();
+        $eventType = $this->parseWebhookPayload($payload)?->eventType;
 
-        if ($handler !== null) {
-            try {
-                $eventType = $handler->getEventType($this->toWebhookRequestData($payload));
-
-                if ($eventType !== '' && $eventType !== 'unknown') {
-                    return $eventType;
-                }
-            } catch (Throwable) {
-                // Fall back to base extractor below.
-            }
-        }
-
-        return parent::extractEventType($payload);
+        return is_string($eventType) && $eventType !== '' && $eventType !== 'unknown'
+            ? $eventType
+            : parent::extractEventType($payload);
     }
 
     /**

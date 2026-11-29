@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Checkout\Support;
 
 use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
+use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
 use AIArmada\Checkout\Runtime\WebhookCapablePaymentProcessorInterface;
 use AIArmada\CommerceSupport\Contracts\Payment\WebhookHandlerInterface;
 
@@ -14,6 +15,14 @@ use AIArmada\CommerceSupport\Contracts\Payment\WebhookHandlerInterface;
  */
 final class CheckoutWebhookRegistry
 {
+    /** @var array<string, array{path: string, config: string, gateways: array<int, string>, headers: array<int, string>}>|null */
+    private ?array $cachedDefinitions = null;
+
+    /** @var array<string, PaymentProcessorInterface> */
+    private array $cachedProcessors = [];
+
+    private mixed $cachedConfiguration = null;
+
     public function __construct(
         private readonly PaymentGatewayResolverInterface $resolver,
     ) {}
@@ -26,9 +35,16 @@ final class CheckoutWebhookRegistry
      */
     public function definitions(): array
     {
+        $processors = $this->resolver->getAvailable();
+        $configured = config('checkout.routes.webhooks', []);
+
+        if ($this->cachedDefinitions !== null && $this->cachedProcessors === $processors && $this->cachedConfiguration === $configured) {
+            return $this->cachedDefinitions;
+        }
+
         $definitions = [];
 
-        foreach ($this->resolver->getAvailable() as $identifier => $processor) {
+        foreach ($processors as $identifier => $processor) {
             if (! $processor instanceof WebhookCapablePaymentProcessorInterface) {
                 continue;
             }
@@ -61,8 +77,6 @@ final class CheckoutWebhookRegistry
             }
         }
 
-        $configured = config('checkout.routes.webhooks', []);
-
         if (is_array($configured)) {
             foreach ($configured as $key => $webhook) {
                 if (! is_string($key) || $key === '' || ! is_array($webhook)) {
@@ -91,7 +105,10 @@ final class CheckoutWebhookRegistry
             }
         }
 
-        return $definitions;
+        $this->cachedProcessors = $processors;
+        $this->cachedConfiguration = $configured;
+
+        return $this->cachedDefinitions = $definitions;
     }
 
     /**

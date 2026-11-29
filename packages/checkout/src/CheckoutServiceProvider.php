@@ -23,15 +23,16 @@ use AIArmada\Checkout\EntryPoints\Listeners\RedeemVouchersOnCheckoutCompleted;
 use AIArmada\Checkout\Events\CheckoutCompleted;
 use AIArmada\Checkout\Exceptions\MissingPaymentGatewayException;
 use AIArmada\Checkout\Queries\CheckoutSessionReader;
-use AIArmada\Checkout\Runtime\PaymentGatewayAdapterFactory;
 use AIArmada\Checkout\Runtime\CheckoutServiceInterface;
 use AIArmada\Checkout\Runtime\CheckoutShippingProvider;
 use AIArmada\Checkout\Runtime\CheckoutStepRegistryInterface;
 use AIArmada\Checkout\Runtime\CheckoutTaxProvider;
 use AIArmada\Checkout\Runtime\MutableStepRegistryInterface;
+use AIArmada\Checkout\Runtime\PaymentGatewayAdapterFactory;
 use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
 use AIArmada\Checkout\Runtime\ScopedCapacityCheckoutProviderInterface;
 use AIArmada\Checkout\Runtime\StepContributor;
+use AIArmada\Checkout\Runtime\WebhookCapablePaymentProcessorInterface;
 use AIArmada\Checkout\Services\CheckoutService;
 use AIArmada\Checkout\Services\CheckoutStepRegistry;
 use AIArmada\Checkout\Services\PaymentAttemptManager;
@@ -58,6 +59,7 @@ use AIArmada\Checkout\Support\ChipIntegrationRegistrar;
 use AIArmada\Checkout\Support\RegisterTaggedPaymentProcessors;
 use AIArmada\Chip\Facades\Chip;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
+use AIArmada\CommerceSupport\Contracts\Payment\ValidatesWebhookConfiguration;
 use AIArmada\CommerceSupport\Traits\ValidatesConfiguration;
 use AIArmada\Inventory\InventoryServiceProvider;
 use AIArmada\Promotions\PromotionsServiceProvider;
@@ -70,8 +72,8 @@ use RuntimeException;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
 use Spatie\WebhookClient\Models\WebhookCall;
-use Spatie\WebhookClient\WebhookConfigRepository;
 use Spatie\WebhookClient\WebhookClientServiceProvider;
+use Spatie\WebhookClient\WebhookConfigRepository;
 
 final class CheckoutServiceProvider extends PackageServiceProvider
 {
@@ -415,10 +417,22 @@ final class CheckoutServiceProvider extends PackageServiceProvider
             throw MissingPaymentGatewayException::noGatewayInstalled();
         }
 
-        if ($resolver->hasGateway('cashier') && app()->environment('production') && ! filled(config('checkout.webhooks.stripe.secret'))) {
-            throw new RuntimeException(
-                'Checkout Stripe webhook verification requires CHECKOUT_STRIPE_WEBHOOK_SECRET in production.',
-            );
+        if (app()->environment('production')) {
+            if (! (bool) config('checkout.webhooks.verify_signature', true)) {
+                throw new RuntimeException('Checkout webhook signature verification must be enabled in production.');
+            }
+
+            foreach ($resolver->getAvailable() as $processor) {
+                if (! $processor instanceof WebhookCapablePaymentProcessorInterface) {
+                    continue;
+                }
+
+                $handler = $processor->getWebhookHandler();
+
+                if ($handler instanceof ValidatesWebhookConfiguration) {
+                    $handler->validateWebhookConfiguration();
+                }
+            }
         }
     }
 

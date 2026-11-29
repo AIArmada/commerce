@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Drivers\Payment;
 
+use AIArmada\Checkout\Contracts\CurrencyAwarePaymentRefund;
 use AIArmada\Checkout\Contracts\PaymentCompensationInterface;
 use AIArmada\Checkout\Data\PaymentRequest;
 use AIArmada\Checkout\Data\PaymentResult;
@@ -26,7 +27,7 @@ use Throwable;
  * Universal adapter that bridges any commerce-support PaymentGatewayInterface
  * into checkout's native PaymentProcessorInterface + webhook + compensation pipeline.
  */
-final readonly class PaymentGatewayAdapter implements PaymentCompensationInterface, WebhookCapablePaymentProcessorInterface
+final readonly class PaymentGatewayAdapter implements CurrencyAwarePaymentRefund, PaymentCompensationInterface, WebhookCapablePaymentProcessorInterface
 {
     public function __construct(
         private PaymentGatewayInterface $gateway,
@@ -116,10 +117,20 @@ final readonly class PaymentGatewayAdapter implements PaymentCompensationInterfa
 
         try {
             $existing = $this->gateway->getPayment($paymentId);
-            $currency = $existing->getAmount()->getCurrency();
-            $intent = $this->gateway->refundPayment($paymentId, new Money($amount, new Currency($currency->getCurrency())));
+            return $this->refundInCurrency($paymentId, $amount, $existing->getAmount()->getCurrency()->getCurrency(), $reason);
+        } catch (Throwable $e) {
+            return PaymentResult::failed($e->getMessage(), [], $paymentId);
+        }
+    }
 
-            return $this->toPaymentResult($intent);
+    public function refundInCurrency(string $paymentId, int $amount, string $currency, ?string $reason = null): PaymentResult
+    {
+        if (! $this->gateway->supports('refunds')) {
+            return PaymentResult::processing($paymentId, $this->gateway->getName());
+        }
+
+        try {
+            return $this->toPaymentResult($this->gateway->refundPayment($paymentId, new Money($amount, new Currency($currency))));
         } catch (Throwable $e) {
             return PaymentResult::failed($e->getMessage(), [], $paymentId);
         }

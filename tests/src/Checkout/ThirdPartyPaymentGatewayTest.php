@@ -349,13 +349,14 @@ describe('Third-party payment gateway native support', function (): void {
 
         $created = $adapter->createPayment($session, $request);
         $status = $adapter->checkStatus('tb_bill_001');
-        $refunded = $adapter->refund('tb_bill_001', 10000, 'Customer request');
+        $refunded = $adapter->refundInCurrency('tb_bill_001', 10000, 'MYR', 'Customer request');
         $voided = $adapter->voidPayment('tb_bill_001', 'Cancelled');
 
         expect($created->requiresRedirect())->toBeTrue()
             ->and($created->paymentId)->toBe('tb_bill_001')
             ->and($created->redirectUrl)->toBe('https://toyyibpay.test/tb_bill_001')
             ->and($status->status)->toBe(CheckoutPaymentStatus::Completed)
+            ->and($status->transactionId)->toBe('tb_bill_001')
             ->and($refunded->status)->toBe(CheckoutPaymentStatus::Refunded)
             ->and($voided->status)->toBe(CheckoutPaymentStatus::Cancelled);
     });
@@ -382,6 +383,7 @@ describe('Third-party payment gateway native support', function (): void {
         ]);
 
         $body = json_encode([
+            'id' => 'webhook-delivery-999',
             'event' => 'bill.paid',
             'billcode' => 'tb_bill_999',
             'transaction_id' => 'txn_999',
@@ -419,7 +421,7 @@ describe('Third-party payment gateway native support', function (): void {
         $checkoutService = mock(CheckoutServiceInterface::class);
         $checkoutService->shouldReceive('handlePaymentCallback')
             ->once()
-            ->withArgs(fn (CheckoutSession $s, string $type): bool => $s->id === $session->id && $type === 'success')
+            ->withArgs(fn (CheckoutSession $s, string $type, array $payload): bool => $s->id === $session->id && $type === 'success' && ($payload['payment_id'] ?? null) === 'tb_bill_999')
             ->andReturn(CheckoutResultFactory::success($session));
         app()->instance(CheckoutServiceInterface::class, $checkoutService);
 
