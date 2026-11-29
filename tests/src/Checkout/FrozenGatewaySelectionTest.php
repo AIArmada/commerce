@@ -40,6 +40,7 @@ use AIArmada\Checkout\States\Processing;
 use AIArmada\Checkout\Steps\ProcessPaymentStep;
 use AIArmada\Checkout\Support\CheckoutPaymentReference;
 use AIArmada\Checkout\Support\CheckoutResultFactory;
+use AIArmada\Commerce\Tests\FilamentCashier\Fixtures\ChipBillableUser;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -401,34 +402,17 @@ function chk03MutateSelection(CheckoutSession $session, string $gateway, ?string
     return $session;
 }
 
-final class Chk03Session extends CheckoutSession
+function chk03BillableSession(string $cartId, string $gateway = 'cashier'): CheckoutSession
 {
-    /** @var array<string, mixed> */
-    private array $pinnedRelations = [];
+    $billable = ChipBillableUser::query()->create([
+        'name' => 'Checkout Billable',
+        'email' => $cartId . '@example.test',
+        'password' => 'test-password',
+    ]);
 
-    public function pinRelation(string $name, mixed $value): self
-    {
-        $this->pinnedRelations[$name] = $value;
-        $this->setRelation($name, $value);
-
-        return $this;
-    }
-
-    public function refresh()
-    {
-        parent::refresh();
-
-        foreach ($this->pinnedRelations as $name => $value) {
-            $this->setRelation($name, $value);
-        }
-
-        return $this;
-    }
-}
-
-function chk03BillableSession(string $cartId, string $gateway = 'cashier'): Chk03Session
-{
-    $session = Chk03Session::forceCreate([
+    return CheckoutSession::forceCreate([
+        'billable_type' => $billable->getMorphClass(),
+        'billable_id' => $billable->getKey(),
         'cart_id' => $cartId,
         'status' => Pending::class,
         'selected_payment_gateway' => $gateway,
@@ -440,15 +424,6 @@ function chk03BillableSession(string $cartId, string $gateway = 'cashier'): Chk0
             'create_order' => 'pending',
         ],
     ]);
-
-    return $session->pinRelation('billable', mock(BillableContract::class));
-}
-
-function chk03Reload(Chk03Session $session): Chk03Session
-{
-    $billable = $session->billable;
-
-    return $session->fresh()->pinRelation('billable', $billable);
 }
 
 final class Chk03FakePayment implements PaymentContract
@@ -837,7 +812,7 @@ describe('frozen gateway and provider selection', function (): void {
         // frozen attempt must replay through the original concrete provider.
         config()->set('cashier.default', 'stripe');
 
-        $recovered = $service->retryPayment(chk03KeepPrepStepsValid(chk03Reload($session)));
+        $recovered = $service->retryPayment(chk03KeepPrepStepsValid($session->fresh()));
 
         expect($recovered->requiresRedirect())->toBeTrue()
             ->and($recovered->redirectUrl)->toBe('https://gateway.example.test/cashier')
