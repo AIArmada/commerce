@@ -22,6 +22,7 @@ final class FulfillConversionLeg
         private readonly Fulfillment $fulfillment,
         private readonly SitesApi $sites,
         private readonly ResolveLegOwnerQuery $owners,
+        private readonly PropagateLedgerAdjustment $propagation,
     ) {}
 
     public function execute(string $legId, ?string $reference = null): NetworkConversionLeg
@@ -31,7 +32,15 @@ final class FulfillConversionLeg
             ->whereKey($legId)
             ->firstOrFail();
 
-        return OwnerContext::withOwner($this->owners->forLeg($preview), fn (): NetworkConversionLeg => $this->fulfill($legId, $reference));
+        return OwnerContext::withOwner($this->owners->forLeg($preview), function () use ($preview, $legId, $reference): NetworkConversionLeg {
+            if ($preview->parent_leg_id !== null && $this->propagation->available()) {
+                $this->fulfill($preview->parent_leg_id, $reference);
+
+                return $preview->refresh();
+            }
+
+            return $this->fulfill($legId, $reference);
+        });
     }
 
     private function fulfill(string $legId, ?string $reference): NetworkConversionLeg
@@ -44,6 +53,8 @@ final class FulfillConversionLeg
                 ->firstOrFail();
 
             if ($leg->fulfilled_at !== null) {
+                $this->fulfillAdjustments($leg);
+
                 return $leg;
             }
 
@@ -57,8 +68,30 @@ final class FulfillConversionLeg
 
             $this->persistOutcome($leg, $result);
 
+            if ($leg->fulfilled_at !== null) {
+                $this->fulfillAdjustments($leg);
+            }
+
             return $leg->refresh();
         });
+    }
+
+    private function fulfillAdjustments(NetworkConversionLeg $root): void
+    {
+        if (! $this->propagation->available() || $root->parent_leg_id !== null || $root->status !== LegStatus::Posted) {
+            return;
+        }
+
+        $adjustments = NetworkConversionLeg::query()->withoutGlobalScopes()
+            ->where('parent_leg_id', $root->getKey())
+            ->where('status', LegStatus::Posted)
+            ->whereNull('fulfilled_at')
+            ->orderBy('created_at')->orderBy('id')
+            ->lockForUpdate()->get();
+
+        foreach ($adjustments as $adjustment) {
+            $this->propagation->execute($root, $adjustment);
+        }
     }
 
     private function assertPayWhenPaidGate(NetworkConversionLeg $leg): void
