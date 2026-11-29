@@ -371,7 +371,10 @@ The network talks to merchants only through merchant-vocabulary seams in
 source key:
 
 - `MerchantLedger` — post externally-attributed conversions into merchant
-  books. Idempotent on (source, source ref); `postingsForExternalReference`
+  books. Idempotent on (source, source ref, external reference, event type).
+  `adjustPosted()` records an idempotent signed revenue and commission delta
+  under the root posting, with exact owner-scoped accounting. Approval and
+  reversal process the group atomically. `postingsForExternalReference`
   feeds the dual-reporting collision report (the same sale posted by two
   origins means two systems paid it).
 - `MerchantIdentity` — resolve merchant affiliates by id or verified general
