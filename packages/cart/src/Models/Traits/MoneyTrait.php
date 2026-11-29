@@ -204,7 +204,7 @@ trait MoneyTrait
     }
 
     /**
-     * Get raw subtotal in cents without conditions applied.
+     * Get exact allocated raw subtotal in cents (with conditions applied) for a quantity slice.
      */
     public function getRawSubtotalForQuantity(int $quantity, int $offset = 0): int
     {
