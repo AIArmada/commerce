@@ -13,14 +13,14 @@ namespace AIArmada\Checkout\Data;
  * them as attempt-specific reconciliation evidence without granting them
  * authority over the active generation.
  */
-final class PaymentCallbackOwnership
+final readonly class PaymentCallbackOwnership
 {
     public function __construct(
-        public readonly bool $owned,
-        public readonly string $reason,
-        public readonly bool $superseded = false,
-        public readonly ?int $attempt = null,
-        public readonly ?string $paymentId = null,
+        public bool $owned,
+        public string $reason,
+        public bool $superseded = false,
+        public ?int $attempt = null,
+        public ?string $paymentId = null,
     ) {}
 
     public static function owned(?int $attempt = null, ?string $paymentId = null): self

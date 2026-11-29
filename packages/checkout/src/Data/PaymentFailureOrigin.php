@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Data;
 
-use Spatie\LaravelData\Data;
-
 /**
  * The execution state a failing run observed when it lost the payment flow.
  *
@@ -16,7 +14,7 @@ use Spatie\LaravelData\Data;
  * outcome, definitive failure), so a failure operation is bound to the exact
  * observation that authorized it.
  */
-final class PaymentFailureOrigin extends Data
+final readonly class PaymentFailureOrigin
 {
     public function __construct(
         public int $attempts = 0,

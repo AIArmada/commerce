@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\Checkout\Data;
 
 use AIArmada\Checkout\Enums\PaymentClaimStatus;
-use Spatie\LaravelData\Data;
 
 /**
  * Immutable identity of the attempt a payment step may drive.
@@ -15,7 +14,7 @@ use Spatie\LaravelData\Data;
  * first claimed, so a crashed or retried attempt always reconciles the same
  * external charge.
  */
-final class PaymentAttemptClaim extends Data
+final readonly class PaymentAttemptClaim
 {
     public function __construct(
         public PaymentClaimStatus $status,

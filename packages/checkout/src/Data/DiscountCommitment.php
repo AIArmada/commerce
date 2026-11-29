@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Data;
 
-final class DiscountCommitment
+final readonly class DiscountCommitment
 {
     public function __construct(
-        public readonly string $providerKey,
-        public readonly string $candidateKey,
-        public readonly int $appliedAmount,
-        public readonly string $reservationToken,
+        public string $providerKey,
+        public string $candidateKey,
+        public int $appliedAmount,
+        public string $reservationToken,
         /** @var array<string, mixed> */
-        public readonly array $meta = [],
+        public array $meta = [],
     ) {}
 
     /**
