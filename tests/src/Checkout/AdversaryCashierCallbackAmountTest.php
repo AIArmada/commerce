@@ -80,7 +80,7 @@ function adversaryCallbackTrackedStep(string $identifier, array $dependencies = 
     };
 }
 
-it('records the gateway-declared amount instead of self-confirming the session total', function (): void {
+it('records mismatched settlement without completing checkout', function (int $amount, string $currency): void {
     $registry = new CheckoutStepRegistry;
     $registry->register('process_payment', adversaryCallbackTrackedStep('process_payment'));
     $registry->register('create_order', adversaryCallbackTrackedStep('create_order', ['process_payment']));
@@ -117,12 +117,11 @@ it('records the gateway-declared amount instead of self-confirming the session t
         ],
     ]);
 
-    // The gateway settled 500 of the 1000 session total.
     $payload = [
         'id' => 'pay_adv_cashier_short',
         'status' => 'completed',
-        'amount' => 500,
-        'currency' => 'MYR',
+        'amount' => $amount,
+        'currency' => $currency,
         'provider' => 'chip',
     ];
 
@@ -133,5 +132,9 @@ it('records the gateway-declared amount instead of self-confirming the session t
 
     $recordedAmount = data_get($session->fresh()->payment_data, 'amount');
 
-    expect($recordedAmount)->toBe(500, 'Short gateway total (500) was recorded as the full session total (1000): under-charge confirms.');
-});
+    expect($recordedAmount)->toBe($amount)
+        ->and($outcome->result?->success)->toBeFalse()
+        ->and($outcome->result?->metadata['reconciliation'] ?? false)->toBeTrue()
+        ->and($session->fresh()->status)->toBeInstanceOf(AwaitingPayment::class)
+        ->and(data_get($session->fresh()->payment_data, 'amount_reconciliation.status'))->toBe('mismatch');
+})->with([[500, 'MYR'], [1000, 'USD'], [1500, 'MYR']]);

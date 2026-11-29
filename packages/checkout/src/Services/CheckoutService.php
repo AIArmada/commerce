@@ -900,6 +900,7 @@ final class CheckoutService implements CheckoutServiceInterface
     {
         $paymentVerified = false;
         $hasPaymentEvidence = false;
+        $matchesCheckout = false;
         $paymentResult = null;
 
         if (! empty($payload) && $this->paymentResolver !== null) {
@@ -988,9 +989,10 @@ final class CheckoutService implements CheckoutServiceInterface
 
             $paymentVerified = $paymentResult->status === PaymentStatus::Completed;
             $hasPaymentEvidence = $this->hasPaymentEvidence($paymentResult);
+            $matchesCheckout = $hasPaymentEvidence && $this->matchesCheckoutSettlement($session, $paymentResult);
 
             if ($session->status->is(Completed::class)) {
-                return $paymentVerified && $hasPaymentEvidence
+                return $paymentVerified && $matchesCheckout
                     ? CheckoutResultFactory::success($session)
                     : CheckoutResultFactory::failed($session, 'Payment could not be verified');
             }
@@ -999,7 +1001,7 @@ final class CheckoutService implements CheckoutServiceInterface
                 $this->attemptManager()->recordVerifiedOutcome($session, $paymentResult);
             }
 
-            $verificationStatus = $paymentVerified && ! $hasPaymentEvidence
+            $verificationStatus = $paymentVerified && ! $matchesCheckout
                 ? PaymentStatus::Failed
                 : $paymentResult->status;
 
@@ -1013,7 +1015,7 @@ final class CheckoutService implements CheckoutServiceInterface
             }
 
             $paymentData = array_merge($session->payment_data ?? [], [
-                'status' => $verificationStatus->value,
+                'status' => $paymentVerified && $hasPaymentEvidence ? $paymentResult->status->value : $verificationStatus->value,
                 'verification_status' => $verificationStatus->value,
                 'verified_at' => CarbonImmutable::now()->toIso8601String(),
                 'payment_id' => $paymentResult->paymentId ?? $session->payment_id,
@@ -1032,13 +1034,33 @@ final class CheckoutService implements CheckoutServiceInterface
                 $paymentData['currency'] = $paymentResult->currency;
             }
 
+            if ($paymentVerified && $hasPaymentEvidence && ! $matchesCheckout) {
+                $paymentData['amount_reconciliation'] = [
+                    'status' => 'mismatch',
+                    'expected_amount' => (int) $session->grand_total,
+                    'received_amount' => $paymentResult->amount,
+                    'expected_currency' => $session->currency,
+                    'received_currency' => $paymentResult->currency,
+                    'recorded_at' => CarbonImmutable::now()->toIso8601String(),
+                ];
+            }
+
             CheckoutSessionStore::persist($session, [
                 'payment_id' => $paymentResult->paymentId ?? $session->payment_id,
                 'payment_data' => $paymentData,
             ]);
+
+            if ($paymentVerified && $hasPaymentEvidence && ! $matchesCheckout) {
+                Log::warning('Checkout payment settlement differs from the frozen checkout', [
+                    'session_id' => $session->getKey(),
+                    'payment_id' => $paymentResult->paymentId,
+                ]);
+
+                return CheckoutResultFactory::reconciliation($session, 'Payment amount or currency requires reconciliation');
+            }
         }
 
-        if (! $paymentVerified || ! $hasPaymentEvidence) {
+        if (! $paymentVerified || ! $matchesCheckout) {
             if (! $session->status->is(Completed::class)) {
                 $this->recordVerificationFailure($session);
             }
@@ -1163,6 +1185,19 @@ final class CheckoutService implements CheckoutServiceInterface
         $provider = $metadata['checkout_provider'] ?? data_get($payload, 'provider');
 
         return is_string($provider) && mb_trim($provider) !== '' ? mb_trim($provider) : null;
+    }
+
+    private function matchesCheckoutSettlement(CheckoutSession $session, PaymentResult $paymentResult): bool
+    {
+        $currency = mb_strtoupper(mb_trim((string) $paymentResult->currency));
+        $frozen = $this->attemptManager()->frozenIdentity($session);
+
+        return $paymentResult->amount === (int) $session->grand_total
+            && $currency === mb_strtoupper(mb_trim($session->currency))
+            && ($frozen === null || (
+                $paymentResult->amount === ($frozen['amount'] ?? null)
+                && $currency === mb_strtoupper(mb_trim((string) ($frozen['currency'] ?? '')))
+            ));
     }
 
     private function hasPaymentEvidence(PaymentResult $paymentResult): bool

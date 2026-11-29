@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use AIArmada\Cart\Cart;
 use AIArmada\Cart\Runtime\CartManagerInterface;
+use AIArmada\Cart\Testing\InMemoryStorage;
 use AIArmada\Checkout\Actions\CheckoutFinalizer;
 use AIArmada\Checkout\Data\CheckoutResult;
 use AIArmada\Checkout\Data\PaymentResult;
@@ -1890,3 +1892,36 @@ function intakeSnapshotForPaymentFlow(Order $order): OrderIntakeData
         paidTotal: $order->getTotalPaid(),
     );
 }
+
+it('clears only the purchased cart revision when checkout completes', function (bool $changed): void {
+    $cart = new Cart(new InMemoryStorage, 'checkout-revision-fence', events: null, eventsEnabled: false);
+    $cart->add('purchased', 'Purchased item', 1000, 1);
+
+    $cartId = $cart->getId();
+    $version = $cart->getVersion();
+    expect($cartId)->toBeString()->and($version)->toBeInt();
+
+    $session = CheckoutSession::forceCreate([
+        'cart_id' => $cartId,
+        'cart_snapshot' => ['version' => $version],
+    ]);
+
+    if ($changed) {
+        $cart->add('new-item', 'New item', 2000, 1);
+    }
+
+    $manager = mock(CartManagerInterface::class);
+    $manager->shouldReceive('getById')->once()->with($cartId)->andReturn($cart);
+    $finalizer = new CheckoutFinalizer(app(Dispatcher::class), $manager);
+
+    expect($finalizer->finalize($session)->success)->toBeTrue()
+        ->and($cart->isEmpty())->toBe(! $changed);
+})->with([false, true]);
+
+it('does not clear a cart when its purchased revision is unknown', function (): void {
+    $session = CheckoutSession::forceCreate(['cart_id' => 'unknown-cart-revision']);
+    $manager = mock(CartManagerInterface::class);
+    $manager->shouldNotReceive('getById');
+
+    expect((new CheckoutFinalizer(app(Dispatcher::class), $manager))->finalize($session)->success)->toBeTrue();
+});
