@@ -114,8 +114,10 @@ it('verifies an incoming collect webhook exactly once before owner resolution', 
     $service = new CountingChipWebhookService;
     app()->instance(WebhookService::class, $service);
 
-    $body = json_encode(['id' => 'signature-once', 'brand_id' => 'brand-a', 'event_type' => 'unknown.event'], JSON_THROW_ON_ERROR);
+    $body = json_encode(['id' => 'signature-once', 'brand_id' => 'brand-a', 'event_type' => 'purchase.paid'], JSON_THROW_ON_ERROR);
     $request = chipWebhookRequest($body, $brandA['private']);
+
+    Illuminate\Support\Facades\Queue::fake();
 
     $response = (new WebhookController)->handle($request);
 

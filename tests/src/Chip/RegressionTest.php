@@ -357,7 +357,8 @@ describe('failed deliveries can be reclaimed', function (): void {
 
         $stored = Webhook::query()->withoutOwnerScope()->whereKey($first->getKey())->first();
         expect($stored)->not->toBeNull()
-            ->and($stored->getAttribute('event_id'))->not->toBeNull();
+            ->and($stored->getAttribute('event_id'))->not->toBeNull()
+            ->and($stored->processing_time_ms)->not->toBeNull();
 
         // A failed holder retains its claim until a redelivery supersedes it.
         $stored->forceFill([

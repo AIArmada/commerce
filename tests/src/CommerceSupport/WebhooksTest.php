@@ -324,3 +324,17 @@ function commerceSupportMigration(string $migrationFile): Migration
 
     return $migration;
 }
+
+it('extracts standard provider event and type envelopes without stamping unknown', function (): void {
+    foreach (['event', 'type'] as $key) {
+        $call = WebhookCall::query()->create([
+            'name' => 'support-test',
+            'url' => 'https://example.test/webhooks/support-test',
+            'payload' => [$key => 'payment.completed', 'id' => 'evt_' . $key],
+        ]);
+
+        (new SupportWebhookProcessor($call))->handle();
+
+        expect($call->fresh()?->getAttribute('event_type'))->toBe('payment.completed');
+    }
+});

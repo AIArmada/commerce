@@ -12,7 +12,6 @@ use AIArmada\Chip\Testing\WebhookFactory;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
@@ -24,63 +23,10 @@ beforeEach(function (): void {
     Event::listen(WebhookReceived::class, StoreWebhookData::class);
 
     if (! Schema::hasTable('webhook_calls')) {
-        Schema::create('webhook_calls', function (Blueprint $table): void {
-            $table->bigIncrements('id');
-            $table->string('name');
-            $table->string('url', 512);
-            $table->json('headers')->nullable();
-            $table->json('payload')->nullable();
-            $table->timestamp('processed_at')->nullable();
-            $table->json('attachments')->nullable();
-            $table->text('exception')->nullable();
-            $table->timestamps();
-        });
+        (require dirname(__DIR__, 4) . '/packages/commerce-support/database/migrations/1970_01_01_000003_create_webhook_calls_table.php.stub')->up();
+        (require dirname(__DIR__, 4) . '/packages/chip/database/migrations/2000_04_01_000003_add_chip_webhook_columns_to_webhook_calls_table.php')->up();
     }
 
-    Schema::table('webhook_calls', function (Blueprint $table): void {
-        if (! Schema::hasColumn('webhook_calls', 'event_type')) {
-            $table->string('event_type')->nullable();
-        }
-        if (! Schema::hasColumn('webhook_calls', 'event')) {
-            $table->string('event')->nullable();
-        }
-        if (! Schema::hasColumn('webhook_calls', 'status')) {
-            $table->string('status')->nullable();
-        }
-        if (! Schema::hasColumn('webhook_calls', 'verified')) {
-            $table->boolean('verified')->default(false);
-        }
-        if (! Schema::hasColumn('webhook_calls', 'processed')) {
-            $table->boolean('processed')->default(false);
-        }
-        if (! Schema::hasColumn('webhook_calls', 'title')) {
-            $table->string('title')->nullable();
-        }
-        if (! Schema::hasColumn('webhook_calls', 'events')) {
-            $table->json('events')->nullable();
-        }
-        if (! Schema::hasColumn('webhook_calls', 'callback')) {
-            $table->string('callback', 512)->nullable();
-        }
-        if (! Schema::hasColumn('webhook_calls', 'created_on')) {
-            $table->bigInteger('created_on')->nullable();
-        }
-        if (! Schema::hasColumn('webhook_calls', 'updated_on')) {
-            $table->bigInteger('updated_on')->nullable();
-        }
-        if (! Schema::hasColumn('webhook_calls', 'last_error')) {
-            $table->text('last_error')->nullable();
-        }
-        if (! Schema::hasColumn('webhook_calls', 'processing_time_ms')) {
-            $table->decimal('processing_time_ms', 10, 3)->nullable();
-        }
-        if (! Schema::hasColumn('webhook_calls', 'owner_type')) {
-            $table->string('owner_type')->nullable();
-        }
-        if (! Schema::hasColumn('webhook_calls', 'owner_id')) {
-            $table->string('owner_id')->nullable();
-        }
-    });
 });
 
 it('assigns purchase owner from brand_id mapping when owner context is missing', function (): void {

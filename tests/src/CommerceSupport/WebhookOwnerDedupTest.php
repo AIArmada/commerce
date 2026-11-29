@@ -333,12 +333,15 @@ it('recovers a failed delivery when the provider redelivers the same event', fun
     (new OwnerDedupWebhookProcessor($retry))->handle();
 
     $failed->refresh();
+    (new OwnerDedupWebhookProcessor($failed))->handle();
 
     expect(OwnerDedupWebhookProcessor::$processed)->toHaveCount(1)
         ->and($retry->fresh()?->processed_at)->not->toBeNull()
         ->and($failed->status)->toBe('superseded')
         ->and($failed->getAttribute('event_id'))->toStartWith('superseded:')
-        ->and($failed->getAttribute('exception'))->not->toBeNull();
+        ->and($failed->getAttribute('exception'))->not->toBeNull()
+        ->and($retry->fresh()?->getAttribute('failed_at'))->toBeNull()
+        ->and($retry->fresh()?->getAttribute('exception'))->toBeNull();
 });
 
 it('does not release a processed holder for a stale redelivery', function (): void {
@@ -375,4 +378,31 @@ it('does not release a processed holder for a stale redelivery', function (): vo
         ->and($processed->fresh()?->status)->toBe('processed')
         ->and($redelivery->fresh()?->processed_at)->not->toBeNull()
         ->and($redelivery->fresh()?->getAttribute('event_id'))->toBeNull();
+});
+
+it('deduplicates an overlapping same-owner delivery while a different owner can proceed', function (): void {
+    $payload = ['type' => 'payment.completed', 'id' => 'evt_active', '__owner_type' => 'team', '__owner_id' => 'owner-one'];
+    $first = WebhookCall::query()->create(['name' => 'owner-dedup', 'url' => 'https://example.test/webhooks', 'payload' => $payload]);
+    $duplicate = WebhookCall::query()->create(['name' => 'owner-dedup', 'url' => 'https://example.test/webhooks', 'payload' => $payload]);
+    $other = WebhookCall::query()->create(['name' => 'owner-dedup', 'url' => 'https://example.test/webhooks', 'payload' => array_replace($payload, ['__owner_id' => 'owner-two'])]);
+
+    ProcessWebhookCallAction::run(
+        webhookCall: $first,
+        extractEventType: fn (array $data): string => $data['type'],
+        extractEventId: fn (array $data): string => $data['id'],
+        processEvent: function (string $eventType, array $data) use ($first, $duplicate, $other): void {
+            expect($first->fresh()?->status)->toBe('processing');
+
+            (new OwnerDedupWebhookProcessor($duplicate))->handle();
+            (new OwnerDedupWebhookProcessor($other))->handle();
+
+            expect(OwnerDedupWebhookProcessor::$processed)->toHaveCount(1)
+                ->and($duplicate->fresh()?->getAttribute('event_id'))->toBeNull()
+                ->and($other->fresh()?->getAttribute('event_type'))->toBe($eventType);
+        },
+        extractOwner: fn (array $data): array => [$data['__owner_type'], $data['__owner_id']],
+    );
+
+    expect($first->fresh()?->status)->toBe('processed')
+        ->and($other->fresh()?->status)->toBe('processed');
 });

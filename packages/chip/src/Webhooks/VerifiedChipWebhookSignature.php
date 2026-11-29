@@ -14,16 +14,21 @@ final readonly class VerifiedChipWebhookSignature implements SignatureValidator
 
     private ?string $signature;
 
-    public function __construct(private Request $verifiedRequest)
+    private function __construct(private Request $verifiedRequest)
     {
         $this->body = $verifiedRequest->getContent();
-        $this->signature = $verifiedRequest->header('X-Signature');
+        $this->signature = $verifiedRequest->headers->get('X-Signature');
+    }
+
+    public static function verify(Request $request, WebhookConfig $config): ?self
+    {
+        return $config->signatureValidator->isValid($request, $config) ? new self($request) : null;
     }
 
     public function isValid(Request $request, WebhookConfig $config): bool
     {
         return $request === $this->verifiedRequest
             && $request->getContent() === $this->body
-            && $request->header('X-Signature') === $this->signature;
+            && $request->headers->get('X-Signature') === $this->signature;
     }
 }

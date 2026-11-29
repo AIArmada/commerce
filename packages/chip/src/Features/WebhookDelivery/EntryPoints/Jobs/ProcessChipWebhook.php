@@ -20,21 +20,11 @@ class ProcessChipWebhook extends CommerceWebhookProcessor
 
     protected function processEvent(string $eventType, array $payload): void
     {
-        $executor = function () use ($eventType, $payload): void {
-            $result = app(DispatchChipWebhookAction::class)->execute($eventType, $payload);
+        $result = app(DispatchChipWebhookAction::class)->execute($eventType, $payload, $this->resolvedOwner);
 
-            if ($result->isFailed()) {
-                throw new RuntimeException($result->message ?? 'CHIP webhook dispatch failed.');
-            }
-        };
-
-        if ($this->resolvedOwner instanceof Model) {
-            OwnerContext::withOwner($this->resolvedOwner, $executor);
-
-            return;
+        if ($result->isFailed()) {
+            throw new RuntimeException($result->message ?? 'CHIP webhook dispatch failed.');
         }
-
-        $executor();
     }
 
     /**
@@ -54,7 +44,7 @@ class ProcessChipWebhook extends CommerceWebhookProcessor
             : [null, null];
     }
 
-    /** @param array<string, mixed> $payload */
+    /** @param  array<string, mixed>  $payload */
     private function resolveOwner(array $payload): ?Model
     {
         if (! (bool) config('chip.owner.enabled', false)) {
@@ -124,6 +114,7 @@ class ProcessChipWebhook extends CommerceWebhookProcessor
 
     /**
      * Derive the provider identity; owner scope is enforced by the shared claim.
+     *
      * @param  array<string, mixed>  $payload
      */
     protected function extractEventId(array $payload): ?string

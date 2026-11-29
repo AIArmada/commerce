@@ -191,7 +191,13 @@ final class ProcessWebhookCallAction
                 throw $e;
             }
 
-            if ($this->releaseFailedHolder($webhookCall, $identity)) {
+            $released = $this->releaseFailedHolder($webhookCall, $identity);
+
+            if ($released === null) {
+                throw $e;
+            }
+
+            if ($released) {
                 return $this->claim($webhookCall, $extractEventType, $extractEventId, $extractOwner, $claimAttributes, $identity);
             }
 
@@ -201,10 +207,10 @@ final class ProcessWebhookCallAction
         }
     }
 
-    /** @param array{event_type: string, event_id: string, owner_type: string|null, owner_id: string|null, owner_hash: string} $identity */
-    private function releaseFailedHolder(WebhookCall $webhookCall, array $identity): bool
+    /** @param  array{event_type: string, event_id: string, owner_type: string|null, owner_id: string|null, owner_hash: string}  $identity */
+    private function releaseFailedHolder(WebhookCall $webhookCall, array $identity): ?bool
     {
-        return DB::transaction(function () use ($webhookCall, $identity): bool {
+        return DB::transaction(function () use ($webhookCall, $identity): ?bool {
             $query = WebhookCall::query()
                 ->where('name', $webhookCall->name)
                 ->whereKeyNot($webhookCall->getKey())
@@ -215,8 +221,11 @@ final class ProcessWebhookCallAction
 
             $holder = $query->first();
 
-            if (! $holder instanceof WebhookCall
-                || $holder->getAttribute('processed_at') !== null
+            if (! $holder instanceof WebhookCall) {
+                return null;
+            }
+
+            if ($holder->getAttribute('processed_at') !== null
                 || $holder->getAttribute('status') !== 'failed') {
                 return false;
             }

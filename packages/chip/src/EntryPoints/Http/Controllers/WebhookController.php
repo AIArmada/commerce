@@ -39,7 +39,9 @@ class WebhookController extends Controller
 
         // Verify the signature before touching owner resolution so unknown
         // brand ids cannot be probed: unauthenticated callers always see 401.
-        if (! $config->signatureValidator->isValid($request, $config)) {
+        $verifiedSignature = VerifiedChipWebhookSignature::verify($request, $config);
+
+        if ($verifiedSignature === null) {
             Log::channel(config('chip.logging.channel', 'stack'))
                 ->warning('CHIP webhook signature verification failed', [
                     'event_type' => $eventType,
@@ -80,7 +82,7 @@ class WebhookController extends Controller
         $request->replace($payload);
 
         $verifiedConfig = clone $config;
-        $verifiedConfig->signatureValidator = new VerifiedChipWebhookSignature($request);
+        $verifiedConfig->signatureValidator = $verifiedSignature;
 
         $processor = function () use ($request, $verifiedConfig): JsonResponse {
             $response = (new WebhookProcessor($request, $verifiedConfig))->process();
