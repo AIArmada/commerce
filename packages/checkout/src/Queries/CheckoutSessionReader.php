@@ -14,7 +14,7 @@ final readonly class CheckoutSessionReader implements CheckoutSessionLookup
 {
     public function latestForCart(string $cartId, ?string $ownerType, int | string | null $ownerId): ?CheckoutRecoveryData
     {
-        if (! Str::isUuid($cartId) || ! $this->validOwner($ownerType, $ownerId)) {
+        if ($cartId === '' || ! $this->validOwner($ownerType, $ownerId)) {
             return null;
         }
 

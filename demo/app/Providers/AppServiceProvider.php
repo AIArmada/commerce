@@ -99,6 +99,9 @@ final class AppServiceProvider extends ServiceProvider
         config()->set('checkout.owner.enabled', true);
         config()->set('checkout.payment.default_gateway', $this->defaultCheckoutGateway());
         config()->set('checkout.payment.gateway_priority', ['chip', 'demo', 'cashier-chip', 'cashier']);
+        foreach (['success', 'failure', 'cancel'] as $callback) {
+            config()->set("checkout.routes.callbacks.{$callback}.demo", "payment/demo/{$callback}");
+        }
         config()->set('checkout.redirects.success', '/order/{order_id}/success');
         config()->set('checkout.redirects.failure', '/checkout?checkout_result=failed&checkout_session_id={session_id}');
         config()->set('checkout.redirects.cancel', '/checkout?checkout_result=cancelled&checkout_session_id={session_id}');

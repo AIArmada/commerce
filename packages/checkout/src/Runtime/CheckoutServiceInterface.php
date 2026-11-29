@@ -25,7 +25,7 @@ interface CheckoutServiceInterface
     public function resumeCheckout(string $sessionId): CheckoutSession;
 
     /**
-     * Process the checkout through all configured steps.
+     * Process the checkout through all configured steps in the authorized owner context.
      */
     public function processCheckout(CheckoutSession $session): CheckoutResult;
 
@@ -44,7 +44,7 @@ interface CheckoutServiceInterface
      *
      * Route callbacks through HandleCheckoutPaymentCallback: it locks the
      * session row and wraps handling in a transaction. Direct callers must
-     * provide their own transaction when atomicity matters.
+     * provide their own authenticated owner context and trusted payment evidence.
      *
      * @param  array<string, mixed>  $payload  Optional webhook payload
      */

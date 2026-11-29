@@ -82,7 +82,7 @@ final class DemoPaymentProcessor implements PaymentProcessorInterface
 
     public function checkStatus(string $paymentId): PaymentResult
     {
-        $session = CheckoutSession::withoutOwnerScope()
+        $session = CheckoutSession::query()
             ->where('payment_id', $paymentId)
             ->first();
 
@@ -91,7 +91,9 @@ final class DemoPaymentProcessor implements PaymentProcessorInterface
         }
 
         $demoPayment = $session->payment_data['demo_gateway'] ?? [];
-        $status = $this->mapStatus((string) ($demoPayment['status'] ?? 'pending'));
+        $status = ($demoPayment['payment_id'] ?? null) === $paymentId
+            ? $this->mapStatus((string) ($demoPayment['status'] ?? 'pending'))
+            : PaymentStatus::Pending;
 
         return new PaymentResult(
             status: $status,
