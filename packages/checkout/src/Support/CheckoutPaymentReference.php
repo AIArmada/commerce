@@ -25,9 +25,14 @@ final readonly class CheckoutPaymentReference
         return Str::isUuid($reference) ? self::PREFIX . $reference : null;
     }
 
+    public static function hasCheckoutPrefix(string $reference): bool
+    {
+        return str_starts_with($reference, self::PREFIX);
+    }
+
     public static function sessionId(string $reference): ?string
     {
-        if (! str_starts_with($reference, self::PREFIX)) {
+        if (! self::hasCheckoutPrefix($reference)) {
             return null;
         }
 

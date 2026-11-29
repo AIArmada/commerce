@@ -38,7 +38,7 @@ use function Pest\Laravel\mock;
 
 function makeFakeThirdPartyGateway(string $name = 'toyyibpay', string $secret = 'toyyib-secret'): PaymentGatewayInterface
 {
-    $webhookHandler = new class($name, $secret) implements WebhookHandlerInterface
+    $webhookHandler = new class ($name, $secret) implements WebhookHandlerInterface
     {
         public function __construct(
             private readonly string $gatewayName,
@@ -100,7 +100,7 @@ function makeFakeThirdPartyGateway(string $name = 'toyyibpay', string $secret = 
         }
     };
 
-    return new class($name, $webhookHandler) implements PaymentGatewayInterface
+    return new class ($name, $webhookHandler) implements PaymentGatewayInterface
     {
         public function __construct(
             private readonly string $name,
@@ -199,7 +199,7 @@ function makeFakeThirdPartyGateway(string $name = 'toyyibpay', string $secret = 
             ?string $checkoutUrl,
             array $metadata = [],
         ): PaymentIntentInterface {
-            return new class($paymentId, $reference, $amount, $status, $checkoutUrl, $this->name, $metadata) implements PaymentIntentInterface
+            return new class ($paymentId, $reference, $amount, $status, $checkoutUrl, $this->name, $metadata) implements PaymentIntentInterface
             {
                 /** @param  array<string, mixed>  $metadata */
                 public function __construct(
@@ -212,26 +212,109 @@ function makeFakeThirdPartyGateway(string $name = 'toyyibpay', string $secret = 
                     private readonly array $metadata,
                 ) {}
 
-                public function getPaymentId(): string { return $this->paymentId; }
-                public function getReference(): ?string { return $this->reference; }
-                public function getAmount(): Money { return $this->amount; }
-                public function getStatus(): PaymentStatus { return $this->status; }
-                public function getCheckoutUrl(): ?string { return $this->checkoutUrl; }
-                public function getSuccessUrl(): ?string { return null; }
-                public function getFailureUrl(): ?string { return null; }
-                public function isPaid(): bool { return $this->status === PaymentStatus::PAID; }
-                public function isPending(): bool { return $this->status->isPending(); }
-                public function isFailed(): bool { return $this->status === PaymentStatus::FAILED; }
-                public function isCancelled(): bool { return $this->status === PaymentStatus::CANCELLED; }
-                public function isRefunded(): bool { return $this->status === PaymentStatus::REFUNDED; }
-                public function getRefundableAmount(): Money { return $this->amount; }
-                public function isTest(): bool { return true; }
-                public function getGatewayName(): string { return $this->gatewayName; }
-                public function getCreatedAt(): DateTimeInterface { return CarbonImmutable::now(); }
-                public function getUpdatedAt(): DateTimeInterface { return CarbonImmutable::now(); }
-                public function getPaidAt(): ?DateTimeInterface { return $this->isPaid() ? CarbonImmutable::now() : null; }
-                public function getMetadata(): array { return $this->metadata; }
-                public function getRawResponse(): array { return ['id' => $this->paymentId]; }
+                public function getPaymentId(): string
+
+                {
+
+                    return $this->paymentId;
+
+                }
+
+                public function getReference(): ?string
+                {
+                    return $this->reference;
+                }
+
+                public function getAmount(): Money
+                {
+                    return $this->amount;
+                }
+
+                public function getStatus(): PaymentStatus
+                {
+                    return $this->status;
+                }
+
+                public function getCheckoutUrl(): ?string
+                {
+                    return $this->checkoutUrl;
+                }
+
+                public function getSuccessUrl(): ?string
+                {
+                    return null;
+                }
+
+                public function getFailureUrl(): ?string
+                {
+                    return null;
+                }
+
+                public function isPaid(): bool
+                {
+                    return $this->status === PaymentStatus::PAID;
+                }
+
+                public function isPending(): bool
+                {
+                    return $this->status->isPending();
+                }
+
+                public function isFailed(): bool
+                {
+                    return $this->status === PaymentStatus::FAILED;
+                }
+
+                public function isCancelled(): bool
+                {
+                    return $this->status === PaymentStatus::CANCELLED;
+                }
+
+                public function isRefunded(): bool
+                {
+                    return $this->status === PaymentStatus::REFUNDED;
+                }
+
+                public function getRefundableAmount(): Money
+                {
+                    return $this->amount;
+                }
+
+                public function isTest(): bool
+                {
+                    return true;
+                }
+
+                public function getGatewayName(): string
+                {
+                    return $this->gatewayName;
+                }
+
+                public function getCreatedAt(): DateTimeInterface
+                {
+                    return CarbonImmutable::now();
+                }
+
+                public function getUpdatedAt(): DateTimeInterface
+                {
+                    return CarbonImmutable::now();
+                }
+
+                public function getPaidAt(): ?DateTimeInterface
+                {
+                    return $this->isPaid() ? CarbonImmutable::now() : null;
+                }
+
+                public function getMetadata(): array
+                {
+                    return $this->metadata;
+                }
+
+                public function getRawResponse(): array
+                {
+                    return ['id' => $this->paymentId];
+                }
+
             };
         }
     };

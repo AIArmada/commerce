@@ -48,6 +48,7 @@ final class PaymentRequestBuilder
             || ($billableType !== null && $billableId !== null);
 
         $customerName = $this->cleanString($billingData['name'] ?? null);
+
         if ($customerName === null && $customer !== null) {
             $customerName = $this->cleanString($customer->full_name ?? $customer->first_name ?? null);
         }
@@ -60,6 +61,7 @@ final class PaymentRequestBuilder
 
         $customerEmail = $this->cleanString($billingData['email'] ?? null)
             ?? $this->resolveModelEmail($customer);
+
         if ($customerEmail === null && $billable !== null) {
             $customerEmail = method_exists($billable, 'chipEmail')
                 ? $this->cleanString($billable->chipEmail())
@@ -68,6 +70,7 @@ final class PaymentRequestBuilder
 
         $customerPhone = $this->cleanString($billingData['phone'] ?? null)
             ?? $this->resolveModelPhone($customer);
+
         if ($customerPhone === null && $billable !== null) {
             $customerPhone = method_exists($billable, 'chipPhone')
                 ? $this->cleanString($billable->chipPhone())
@@ -159,7 +162,6 @@ final class PaymentRequestBuilder
 
         return null;
     }
-
 
     /**
      * @param  array<string, mixed>  $billingData

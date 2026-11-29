@@ -10,14 +10,17 @@ use AIArmada\Checkout\Actions\CheckoutFinalizer;
 use AIArmada\Checkout\Contracts\CheckoutInventory;
 use AIArmada\Checkout\Contracts\CheckoutSessionLookup;
 use AIArmada\Checkout\Contracts\InventoryCompensationInterface;
+use AIArmada\Checkout\Contracts\PaymentGatewayAdapterFactory;
 use AIArmada\Checkout\Drivers\InventoryAdapter;
 use AIArmada\Checkout\Drivers\Payment\CashierChipProcessor;
 use AIArmada\Checkout\Drivers\Payment\CashierProcessor;
 use AIArmada\Checkout\Drivers\Payment\ChipProcessor;
+use AIArmada\Checkout\Drivers\Payment\UniversalPaymentGatewayAdapterFactory;
 use AIArmada\Checkout\Drivers\PromotionsAdapter;
 use AIArmada\Checkout\Drivers\ShippingAdapter;
 use AIArmada\Checkout\Drivers\TaxAdapter;
 use AIArmada\Checkout\Drivers\VouchersAdapter;
+use AIArmada\Checkout\EntryPoints\Http\Controllers\CheckoutWebhookController;
 use AIArmada\Checkout\EntryPoints\Listeners\RedeemVouchersOnCheckoutCompleted;
 use AIArmada\Checkout\Events\CheckoutCompleted;
 use AIArmada\Checkout\Exceptions\MissingPaymentGatewayException;
@@ -51,7 +54,6 @@ use AIArmada\Checkout\Steps\ValidateCartStep;
 use AIArmada\Checkout\Support\CheckoutDiscountCommitmentBuffer;
 use AIArmada\Checkout\Support\CheckoutProcessGuard;
 use AIArmada\Checkout\Support\CheckoutStepOrderPolicy;
-use AIArmada\Checkout\EntryPoints\Http\Controllers\CheckoutWebhookController;
 use AIArmada\Checkout\Support\CheckoutWebhookRegistry;
 use AIArmada\Checkout\Support\ChipIntegrationRegistrar;
 use AIArmada\Checkout\Support\RegisterTaggedPaymentProcessors;
@@ -101,6 +103,7 @@ final class CheckoutServiceProvider extends PackageServiceProvider
         $this->app->bind(CheckoutShippingProvider::class, ShippingAdapter::class);
         $this->app->bind(CheckoutTaxProvider::class, TaxAdapter::class);
         $this->registerStepRegistry();
+        $this->app->bind(PaymentGatewayAdapterFactory::class, UniversalPaymentGatewayAdapterFactory::class);
         $this->registerPaymentGatewayResolver();
         $this->app->singleton(CheckoutWebhookRegistry::class);
         $this->registerCheckoutService();
@@ -177,6 +180,7 @@ final class CheckoutServiceProvider extends PackageServiceProvider
             }
 
             $order = config('checkout.steps.order', []);
+
             if (! empty($order)) {
                 $registry->setOrder($order);
             }
@@ -261,6 +265,7 @@ final class CheckoutServiceProvider extends PackageServiceProvider
         $this->registerVoucherIntegration();
 
         $order = $registry->getOrder();
+
         if (! empty($order)) {
             $normalizedOrder = app(CheckoutStepOrderPolicy::class)->normalizeInventoryStepOrder($registry, $order);
             $registry->setOrder($normalizedOrder);

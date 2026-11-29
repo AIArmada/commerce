@@ -96,7 +96,7 @@ final class CheckoutSpatieSignatureValidator implements SignatureValidator
 
             // If a reference is present on a checkout webhook, verify it is either
             // absent (e.g. generic Stripe event) or a valid checkout session reference.
-            if ($parsed->reference !== null && $parsed->reference !== '' && str_starts_with($parsed->reference, CheckoutPaymentReference::PREFIX)) {
+            if ($parsed->reference !== null && $parsed->reference !== '' && CheckoutPaymentReference::hasCheckoutPrefix($parsed->reference)) {
                 return CheckoutPaymentReference::sessionId($parsed->reference) !== null;
             }
 
