@@ -51,7 +51,7 @@ final class TaxServiceProvider extends PackageServiceProvider
 
     public function bootingPackage(): void
     {
-        $this->app->make(TaxCountryRegistry::class);
+        TaxCountryRegistry::configuredClasses();
 
         if ($this->app->runningInConsole()) {
             $this->publishes([

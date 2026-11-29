@@ -26,6 +26,11 @@ abstract class BaseCountryTaxSystem implements CountryTaxSystemInterface
         return $rates;
     }
 
+    public function hasPreset(): bool
+    {
+        return false;
+    }
+
     public function preset(): ?CountryTaxPresetData
     {
         return null;

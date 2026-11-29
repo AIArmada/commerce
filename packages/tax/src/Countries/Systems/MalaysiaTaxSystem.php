@@ -48,7 +48,7 @@ final class MalaysiaTaxSystem extends DataCountryTaxSystem
             'name' => 'Malaysia Designated Area',
             'type' => 'postcode',
             'countries' => ['MY'],
-            'postcodes' => ['07000', '87000-87999', '86800'],
+            'postcodes' => ['07000-07100', '87000-87999', '26800', '86800'],
             'priority' => 50,
         ];
 

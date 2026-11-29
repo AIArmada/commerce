@@ -26,11 +26,7 @@ final class TaxCountryRegistry
                 : new DataCountryTaxSystem($code, $definition);
         }
 
-        foreach (config('tax.countries.systems', []) as $class) {
-            if (! is_string($class) || ! is_a($class, CountryTaxSystemInterface::class, true)) {
-                throw new InvalidArgumentException('Configured tax country systems must implement CountryTaxSystemInterface.');
-            }
-
+        foreach (self::configuredClasses() as $class) {
             $system = app($class);
             $code = $system->countryCode();
 
@@ -42,6 +38,22 @@ final class TaxCountryRegistry
         }
 
         ksort($this->systems);
+    }
+
+    /** @return list<class-string<CountryTaxSystemInterface>> */
+    public static function configuredClasses(): array
+    {
+        $classes = [];
+
+        foreach (config('tax.countries.systems', []) as $class) {
+            if (! is_string($class) || ! is_a($class, CountryTaxSystemInterface::class, true)) {
+                throw new InvalidArgumentException('Configured tax country systems must implement CountryTaxSystemInterface.');
+            }
+
+            $classes[] = $class;
+        }
+
+        return $classes;
     }
 
     public function forCountry(?string $countryCode): CountryTaxSystemInterface

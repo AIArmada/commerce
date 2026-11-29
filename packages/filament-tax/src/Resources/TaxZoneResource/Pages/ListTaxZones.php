@@ -38,7 +38,7 @@ class ListTaxZones extends ListRecords
                             $options = [];
 
                             foreach (app(TaxCountryRegistry::class)->all() as $code => $system) {
-                                if ($system->preset() !== null) {
+                                if ($system->hasPreset()) {
                                     $options[$code] = $system->name();
                                 }
                             }

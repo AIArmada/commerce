@@ -60,6 +60,11 @@ class DataCountryTaxSystem extends BaseCountryTaxSystem
         return $normalized !== null && $normalized !== '' && ($pattern === null || preg_match($pattern, $normalized) === 1);
     }
 
+    public function hasPreset(): bool
+    {
+        return true;
+    }
+
     public function preset(): CountryTaxPresetData
     {
         $classes = [];

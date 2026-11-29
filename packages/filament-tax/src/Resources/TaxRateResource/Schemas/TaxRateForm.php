@@ -88,9 +88,9 @@ final class TaxRateForm
 
                         Section::make('Application Rules')
                             ->schema([
-                                DateTimePicker::make('effective_from')->label('Effective from'),
+                                DateTimePicker::make('effective_from')->timezone('UTC')->label('Effective from'),
 
-                                DateTimePicker::make('effective_until')->label('Effective until'),
+                                DateTimePicker::make('effective_until')->timezone('UTC')->label('Effective until'),
 
                                 Toggle::make('is_compound')
                                     ->label('Compound Tax')
@@ -130,12 +130,14 @@ final class TaxRateForm
                                         $rateFromFormState = $get('rate');
 
                                         if ($rateFromFormState !== null) {
-                                            return number_format((float) $rateFromFormState, 3) . '%';
+                                            $percentage = (float) $rateFromFormState;
+
+                                            return number_format($percentage, abs($percentage * 100 - round($percentage * 100)) < 0.00000001 ? 2 : 3) . '%';
                                         }
 
                                         $storedRate = (float) ($record?->rate ?? 0);
 
-                                        return number_format($storedRate / 100, 3) . '%';
+                                        return number_format($storedRate / 100, floor($storedRate) === $storedRate ? 2 : 3) . '%';
                                     }),
 
                                 Placeholder::make('created_info')

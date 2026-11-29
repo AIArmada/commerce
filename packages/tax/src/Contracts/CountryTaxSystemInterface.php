@@ -28,11 +28,17 @@ interface CountryTaxSystemInterface
     public function validateTaxId(string $taxId): bool;
 
     /**
+     * Context eligibility flags (seller_country, is_b2b, customer_tax_id_verified,
+     * designated_area_exempt) must be supplied by trusted server-side workflows.
+     * Never merge untrusted request input into this context.
+     *
      * @param  list<CountryTaxRateData>  $rates
      * @param  array<string, mixed>  $context
      * @return list<CountryTaxRateData>
      */
     public function filterRates(array $rates, CountryTaxZoneData $zone, array $context): array;
+
+    public function hasPreset(): bool;
 
     public function preset(): ?CountryTaxPresetData;
 }

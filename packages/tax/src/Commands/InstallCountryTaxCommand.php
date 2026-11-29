@@ -23,7 +23,7 @@ final class InstallCountryTaxCommand extends Command
             $rows = [];
 
             foreach ($registry->all() as $code => $system) {
-                if ($system->preset() !== null) {
+                if ($system->hasPreset()) {
                     $rows[] = [$code, $system->name(), $system->type()->label(), $system->currency()];
                 }
             }

@@ -43,9 +43,9 @@ final class RatesForm
                     ->helperText('Enter 600 for 6%, 1000 for 10%')
                     ->suffix('bp'),
 
-                DateTimePicker::make('effective_from')->label('Effective from'),
+                DateTimePicker::make('effective_from')->timezone('UTC')->label('Effective from'),
 
-                DateTimePicker::make('effective_until')->label('Effective until'),
+                DateTimePicker::make('effective_until')->timezone('UTC')->label('Effective until'),
 
                 Toggle::make('is_compound')
                     ->label('Compound Tax')
