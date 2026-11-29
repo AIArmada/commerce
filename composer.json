@@ -248,6 +248,7 @@
             "AIArmada\\Rewards\\": "packages/rewards/src",
             "AIArmada\\Rewards\\Database\\Factories\\": "packages/rewards/database/factories",
             "AIArmada\\Rewards\\Tests\\": "tests/src/Rewards/",
+            "AIArmada\\FilamentReferences\\": "packages/filament-references/src",
             "AIArmada\\FilamentRewards\\": "packages/filament-rewards/src",
             "AIArmada\\FilamentRewards\\Tests\\": "tests/src/FilamentRewards/",
             "AIArmada\\Tax\\": "packages/tax/src",
