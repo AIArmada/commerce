@@ -334,7 +334,7 @@ Transform billing/shipping data before checkout steps use it:
 ],
 ```
 
-Each transformer must implement `AIArmada\Checkout\Contracts\SessionDataTransformerInterface`.
+Each transformer must implement `AIArmada\Checkout\Runtime\SessionDataTransformerInterface`.
 
 ### Checkout Steps
 

@@ -3,11 +3,11 @@
 declare(strict_types=1);
 
 use AIArmada\Cart\Facades\Cart;
-use AIArmada\Checkout\Contracts\CheckoutServiceInterface;
 use AIArmada\Checkout\Drivers\ShippingAdapter;
 use AIArmada\Checkout\Drivers\VouchersAdapter;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Persistence\CheckoutSessionStore;
+use AIArmada\Checkout\Runtime\CheckoutServiceInterface;
 use AIArmada\Checkout\Steps\ApplyDiscountsStep;
 use AIArmada\Checkout\Steps\CalculateShippingStep;
 use AIArmada\Vouchers\Features\CartIntegration\EntryPoints\CartWithVouchers;

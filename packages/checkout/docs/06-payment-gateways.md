@@ -231,10 +231,10 @@ Implement `PaymentProcessorInterface`:
 
 namespace App\Checkout\Payment;
 
-use AIArmada\Checkout\Contracts\PaymentProcessorInterface;
 use AIArmada\Checkout\Data\PaymentRequest;
 use AIArmada\Checkout\Data\PaymentResult;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
 
 class StripeProcessor implements PaymentProcessorInterface
 {
@@ -302,7 +302,7 @@ class StripeProcessor implements PaymentProcessorInterface
 Register the processor:
 
 ```php
-use AIArmada\Checkout\Contracts\PaymentGatewayResolverInterface;
+use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
 
 public function boot(): void
 {
@@ -353,7 +353,7 @@ Event::listen(PaymentCompleted::class, function (PaymentCompleted $event): void 
     $session = $event->session;
 
     if ($session->status instanceof AwaitingPayment) {
-        app(\AIArmada\Checkout\Contracts\CheckoutServiceInterface::class)->processCheckout($session);
+        app(\AIArmada\Checkout\Runtime\CheckoutServiceInterface::class)->processCheckout($session);
     }
 });
 ```

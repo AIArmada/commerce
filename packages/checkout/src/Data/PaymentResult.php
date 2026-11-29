@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Data;
 
-use AIArmada\Checkout\Enums\PaymentStatus;
-
 final readonly class PaymentResult
 {
     public function __construct(

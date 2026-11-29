@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use AIArmada\Cart\Facades\Cart;
-use AIArmada\Checkout\Contracts\CheckoutServiceInterface;
 use AIArmada\Checkout\Exceptions\InvalidCheckoutStateException;
+use AIArmada\Checkout\Runtime\CheckoutServiceInterface;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 

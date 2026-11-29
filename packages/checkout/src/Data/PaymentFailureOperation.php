@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Data;
 
-use AIArmada\Checkout\Enums\PaymentStatus;
-
 /**
  * Durable permission for one failing execution to compensate and fail the
  * exact attempt generation it observed under the session row lock.

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Checkout\Enums;
+namespace AIArmada\Checkout\Data;
 
 /**
  * Outcome of claiming a gateway attempt for a checkout session.

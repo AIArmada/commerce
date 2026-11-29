@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-use AIArmada\Checkout\Contracts\CheckoutStepInterface;
 use AIArmada\Checkout\Data\StepResult;
-use AIArmada\Checkout\Enums\StepStatus;
+use AIArmada\Checkout\Data\StepStatus;
 use AIArmada\Checkout\Exceptions\CheckoutStepException;
 use AIArmada\Checkout\Exceptions\PaymentAttemptExecutionException;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Persistence\CheckoutSessionStore;
+use AIArmada\Checkout\Runtime\CheckoutStepInterface;
 use AIArmada\Checkout\Services\CheckoutStepRegistry;
 use AIArmada\Checkout\Services\StepExecutor;
 use Illuminate\Contracts\Events\Dispatcher;

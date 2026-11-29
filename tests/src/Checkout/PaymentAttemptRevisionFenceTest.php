@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-use AIArmada\Checkout\Contracts\PaymentGatewayResolverInterface;
-use AIArmada\Checkout\Contracts\PaymentProcessorInterface;
 use AIArmada\Checkout\Data\PaymentFailureOrigin;
 use AIArmada\Checkout\Data\PaymentRequest;
 use AIArmada\Checkout\Data\PaymentResult;
-use AIArmada\Checkout\Enums\PaymentStatus;
-use AIArmada\Checkout\Enums\StepStatus;
+use AIArmada\Checkout\Data\PaymentStatus;
+use AIArmada\Checkout\Data\StepStatus;
 use AIArmada\Checkout\Events\CheckoutPaymentCompleted;
 use AIArmada\Checkout\Events\CheckoutStepCompleted;
 use AIArmada\Checkout\Events\CheckoutStepFailed;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Persistence\CheckoutSessionStore;
+use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
+use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
 use AIArmada\Checkout\Services\CheckoutStepRegistry;
 use AIArmada\Checkout\Services\PaymentAttemptManager;
 use AIArmada\Checkout\Services\PaymentGatewayResolver;

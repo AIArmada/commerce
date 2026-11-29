@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\Checkout\Drivers\Payment;
 
 use AIArmada\Checkout\Contracts\PaymentCompensationInterface;
-use AIArmada\Checkout\Contracts\PaymentProcessorInterface;
 use AIArmada\Checkout\Data\PaymentRequest;
 use AIArmada\Checkout\Data\PaymentResult;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
 use AIArmada\Checkout\Support\ChipPaymentStatusMapper;
 use AIArmada\Checkout\Support\ChipPurchasePayloadBuilder;
 use AIArmada\Checkout\Support\ChipRefundGateway;

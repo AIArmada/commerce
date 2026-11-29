@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Support;
 
-use AIArmada\Checkout\Enums\PaymentStatus;
+use AIArmada\Checkout\Data\PaymentStatus;
 use Illuminate\Support\Arr;
 
 final readonly class CheckoutNotificationCallbackResolver

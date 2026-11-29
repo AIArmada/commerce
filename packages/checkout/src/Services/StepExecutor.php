@@ -4,20 +4,20 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Services;
 
-use AIArmada\Checkout\Contracts\CheckoutStepInterface;
-use AIArmada\Checkout\Contracts\CheckoutStepRegistryInterface;
 use AIArmada\Checkout\Data\CheckoutResult;
 use AIArmada\Checkout\Data\CheckoutStatus;
 use AIArmada\Checkout\Data\PaymentFailureOperation;
 use AIArmada\Checkout\Data\PaymentFailureOrigin;
 use AIArmada\Checkout\Data\StepResult;
-use AIArmada\Checkout\Enums\StepStatus;
+use AIArmada\Checkout\Data\StepStatus;
 use AIArmada\Checkout\Events\CheckoutStepCompleted;
 use AIArmada\Checkout\Events\CheckoutStepFailed;
 use AIArmada\Checkout\Exceptions\CheckoutStepException;
 use AIArmada\Checkout\Exceptions\PaymentAttemptExecutionException;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Persistence\CheckoutSessionStore;
+use AIArmada\Checkout\Runtime\CheckoutStepInterface;
+use AIArmada\Checkout\Runtime\CheckoutStepRegistryInterface;
 use AIArmada\Checkout\Support\CheckoutResultFactory;
 use Illuminate\Contracts\Events\Dispatcher;
 use Throwable;

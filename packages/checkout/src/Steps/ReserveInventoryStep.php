@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Steps;
 
-use AIArmada\Checkout\Contracts\CheckoutStepRegistryInterface;
 use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Drivers\InventoryAdapter;
 use AIArmada\Checkout\Exceptions\InventoryException;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Persistence\CheckoutSessionStore;
+use AIArmada\Checkout\Runtime\CheckoutStepRegistryInterface;
 use AIArmada\Checkout\Support\CompositeCartRevalidator;
 use AIArmada\Inventory\Data\ReservationLine;
 use AIArmada\Inventory\Exceptions\InsufficientInventoryException;

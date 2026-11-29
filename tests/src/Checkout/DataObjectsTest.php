@@ -6,9 +6,9 @@ use AIArmada\Checkout\Data\CheckoutResult;
 use AIArmada\Checkout\Data\CheckoutStatus;
 use AIArmada\Checkout\Data\PaymentRequest;
 use AIArmada\Checkout\Data\PaymentResult;
+use AIArmada\Checkout\Data\PaymentStatus;
 use AIArmada\Checkout\Data\StepResult;
-use AIArmada\Checkout\Enums\PaymentStatus;
-use AIArmada\Checkout\Enums\StepStatus;
+use AIArmada\Checkout\Data\StepStatus;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Support\ChipPurchasePayloadBuilder;
 

@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 use AIArmada\Checkout\CheckoutServiceProvider;
-use AIArmada\Checkout\Contracts\CheckoutStepInterface;
-use AIArmada\Checkout\Contracts\CheckoutStepRegistryInterface;
 use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Runtime\CheckoutStepInterface;
+use AIArmada\Checkout\Runtime\CheckoutStepRegistryInterface;
 use AIArmada\Checkout\Services\CheckoutStepRegistry;
 use AIArmada\Checkout\Support\CheckoutStepOrderPolicy;
 use AIArmada\Checkout\Support\ChipIntegrationRegistrar;

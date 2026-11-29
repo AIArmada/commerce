@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Data;
 
-use AIArmada\Checkout\Enums\StepStatus;
-
 final readonly class StepResult
 {
     /**

@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Support;
 
-use AIArmada\Checkout\Contracts\MutableStepRegistryInterface;
-use AIArmada\Checkout\Contracts\ScopedCapacityCheckoutProviderInterface;
 use AIArmada\Checkout\Drivers\InventoryAdapter;
 use AIArmada\Checkout\Drivers\PromotionsAdapter;
 use AIArmada\Checkout\Drivers\TaxAdapter;
 use AIArmada\Checkout\Drivers\VouchersAdapter;
+use AIArmada\Checkout\Runtime\MutableStepRegistryInterface;
+use AIArmada\Checkout\Runtime\ScopedCapacityCheckoutProviderInterface;
 use AIArmada\Checkout\Steps\ApplyDiscountsStep;
 use AIArmada\Checkout\Steps\CalculateTaxStep;
 use AIArmada\Checkout\Steps\CommitScopedCapacityStep;

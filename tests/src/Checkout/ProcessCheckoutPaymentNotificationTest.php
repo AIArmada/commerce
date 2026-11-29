@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 use AIArmada\Checkout\Actions\ProcessCheckoutPaymentNotification;
-use AIArmada\Checkout\Contracts\CheckoutServiceInterface;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Persistence\CheckoutSessionStore;
+use AIArmada\Checkout\Runtime\CheckoutServiceInterface;
 use AIArmada\Checkout\States\AwaitingPayment;
 use AIArmada\Checkout\States\Cancelled;
 use AIArmada\Checkout\States\Completed;

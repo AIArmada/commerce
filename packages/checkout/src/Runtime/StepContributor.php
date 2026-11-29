@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Checkout\Contracts;
+namespace AIArmada\Checkout\Runtime;
 
 use Closure;
 

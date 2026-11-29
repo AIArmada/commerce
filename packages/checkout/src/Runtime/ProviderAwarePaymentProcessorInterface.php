@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Checkout\Contracts;
+namespace AIArmada\Checkout\Runtime;
 
+use AIArmada\Checkout\Contracts\PaymentCompensationInterface;
 use AIArmada\Checkout\Data\PaymentResult;
 
 /**

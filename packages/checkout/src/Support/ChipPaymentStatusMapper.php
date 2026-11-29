@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Support;
 
-use AIArmada\Checkout\Enums\PaymentStatus;
+use AIArmada\Checkout\Data\PaymentStatus;
 use AIArmada\Chip\Enums\WebhookEventType;
 use AIArmada\Chip\Support\ChipPaymentStatusMapper as CanonicalChipPaymentStatusMapper;
 use AIArmada\CommerceSupport\Contracts\Payment\PaymentStatus as UniversalPaymentStatus;

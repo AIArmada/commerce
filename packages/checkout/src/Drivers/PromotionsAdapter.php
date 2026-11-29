@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Drivers;
 
-use AIArmada\Checkout\Contracts\DiscountProvider;
 use AIArmada\Checkout\Data\DiscountCommitment;
 use AIArmada\Checkout\Data\DiscountProposal;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Runtime\DiscountProvider;
 use AIArmada\Checkout\Support\PromotionTargetingCart;
 use AIArmada\CommerceSupport\Targeting\TargetingContext;
 use AIArmada\Promotions\Models\Promotion;

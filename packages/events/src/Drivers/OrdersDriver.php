@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Drivers;
 
-use AIArmada\Checkout\Contracts\PaymentGatewayResolverInterface;
-use AIArmada\Checkout\Contracts\PaymentProcessorInterface;
-use AIArmada\Checkout\Contracts\ProviderAwarePaymentProcessorInterface;
+use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
+use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
+use AIArmada\Checkout\Runtime\ProviderAwarePaymentProcessorInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Checkout\Persistence;
 
 use AIArmada\Checkout\Data\StepResult;
-use AIArmada\Checkout\Enums\StepStatus;
+use AIArmada\Checkout\Data\StepStatus;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\States\CheckoutState;
 use Carbon\CarbonImmutable;

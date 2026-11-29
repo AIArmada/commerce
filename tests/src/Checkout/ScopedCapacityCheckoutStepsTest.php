@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use AIArmada\Checkout\Contracts\ScopedCapacityCheckoutProviderInterface;
-use AIArmada\Checkout\Enums\StepStatus;
+use AIArmada\Checkout\Data\StepStatus;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Runtime\ScopedCapacityCheckoutProviderInterface;
 use AIArmada\Checkout\Steps\CommitScopedCapacityStep;
 use AIArmada\Checkout\Steps\ReserveScopedCapacityStep;
 use AIArmada\Inventory\Contracts\ScopedCapacityReservationServiceInterface;

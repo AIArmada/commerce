@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-use AIArmada\Checkout\Contracts\PaymentProcessorInterface;
 use AIArmada\Checkout\Data\PaymentRequest;
 use AIArmada\Checkout\Data\PaymentResult;
-use AIArmada\Checkout\Enums\PaymentStatus;
+use AIArmada\Checkout\Data\PaymentStatus;
 use AIArmada\Checkout\Exceptions\MissingPaymentGatewayException;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
 use AIArmada\Checkout\Services\PaymentGatewayResolver;
 
 describe('PaymentGatewayResolver', function (): void {

@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Data;
 
-use AIArmada\Checkout\Enums\PaymentClaimStatus;
-
 /**
  * Immutable identity of the attempt a payment step may drive.
  *

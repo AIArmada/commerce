@@ -353,7 +353,7 @@ Optional integrations and payment processors are now registered through dedicate
 ### Adding a new integration via StepContributor
 
 ```php
-use AIArmada\Checkout\Contracts\StepContributor;
+use AIArmada\Checkout\Runtime\StepContributor;
 
 final class MyIntegrationContributor implements StepContributor
 {

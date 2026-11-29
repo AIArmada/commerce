@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Checkout;
 
-use AIArmada\Checkout\Contracts\PaymentProcessorInterface;
 use AIArmada\Checkout\Data\PaymentRequest;
 use AIArmada\Checkout\Data\PaymentResult;
-use AIArmada\Checkout\Enums\PaymentStatus;
+use AIArmada\Checkout\Data\PaymentStatus;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
 use Illuminate\Support\Str;
 
 final class DemoPaymentProcessor implements PaymentProcessorInterface

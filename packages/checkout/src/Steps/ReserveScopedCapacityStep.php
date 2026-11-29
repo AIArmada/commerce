@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Steps;
 
-use AIArmada\Checkout\Contracts\ScopedCapacityCheckoutProviderInterface;
 use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Persistence\CheckoutSessionStore;
+use AIArmada\Checkout\Runtime\ScopedCapacityCheckoutProviderInterface;
 use AIArmada\Inventory\Contracts\ScopedCapacityReservationServiceInterface;
 use Illuminate\Support\Str;
 use RuntimeException;

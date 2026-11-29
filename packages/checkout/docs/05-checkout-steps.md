@@ -85,8 +85,8 @@ optional steps: `reserve_scoped_capacity` before payment and
 `commit_scoped_capacity` after `create_order`.
 
 ```php
-use AIArmada\Checkout\Contracts\ScopedCapacityCheckoutProviderInterface;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Runtime\ScopedCapacityCheckoutProviderInterface;
 use AIArmada\Inventory\Data\ScopedCapacityLine;
 
 final class CheckoutCapacityProvider implements ScopedCapacityCheckoutProviderInterface
@@ -184,7 +184,7 @@ Implement `CheckoutStepInterface`:
 
 namespace App\Checkout\Steps;
 
-use AIArmada\Checkout\Contracts\CheckoutStepInterface;
+use AIArmada\Checkout\Runtime\CheckoutStepInterface;
 use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Models\CheckoutSession;
 
@@ -253,7 +253,7 @@ class CustomValidationStep implements CheckoutStepInterface
 Register step factories by implementing `StepContributor` and tagging your service provider:
 
 ```php
-use AIArmada\Checkout\Contracts\StepContributor;
+use AIArmada\Checkout\Runtime\StepContributor;
 
 final class CustomStepContributor implements StepContributor
 {

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Models;
 
-use AIArmada\Checkout\Enums\StepStatus;
+use AIArmada\Checkout\Data\StepStatus;
 use AIArmada\Checkout\States\Cancelled;
 use AIArmada\Checkout\States\CheckoutState;
 use AIArmada\Checkout\States\Completed;
