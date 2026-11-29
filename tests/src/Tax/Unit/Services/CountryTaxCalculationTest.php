@@ -303,3 +303,21 @@ it('calculates the correct tax at each food relief transition', function (string
     ['SE', 'food', '2026-03-31T22:00:00Z', '2027-12-31T23:00:00Z', 1200, 600],
     ['LV', 'essential-food', '2026-06-30T21:00:00Z', '2027-06-30T21:00:00Z', 2100, 1200],
 ]);
+
+it('applies Portuguese regional rate bands to the selected place of supply', function (string $state, int $standard, int $intermediate, int $reduced): void {
+    app(InstallCountryTaxAction::class)->execute('PT');
+    $calculator = app(TaxCalculator::class);
+    $context = ['address' => ['country' => 'PT', 'state' => $state], 'prices_include_tax' => false, 'currency' => 'EUR'];
+
+    expect($calculator->calculateTax(10000, 'standard', context: $context)->taxAmount)->toBe($standard)
+        ->and($calculator->calculateTax(10000, 'reduced-13', context: $context)->taxAmount)->toBe($intermediate)
+        ->and($calculator->calculateTax(10000, 'reduced', context: $context)->taxAmount)->toBe($reduced);
+})->with([
+    ['11', 2300, 1300, 600],
+    ['PT-20', 1600, 900, 400],
+    ['20', 1600, 900, 400],
+    ['Açores', 1600, 900, 400],
+    ['PT-30', 2200, 1200, 400],
+    ['30', 2200, 1200, 400],
+    ['Madeira', 2200, 1200, 400],
+]);

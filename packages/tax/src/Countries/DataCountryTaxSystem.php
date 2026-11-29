@@ -10,7 +10,7 @@ use AIArmada\Tax\Data\TaxSystemType;
 class DataCountryTaxSystem extends BaseCountryTaxSystem
 {
     /**
-     * @param  array{name: string, type: string, currency: string, tax_id_label: string, prices_include_tax: bool, shipping_taxable: bool, tax_id_pattern?: string, rates: array<string, int>, rate_changes?: array<string, array{previous_rate: int, effective_from: string}>, temporary_rates?: array<string, array{rate: int, effective_from: ?string, effective_until: string}>, eu?: bool}  $definition
+     * @param  array{name: string, type: string, currency: string, tax_id_label: string, prices_include_tax: bool, shipping_taxable: bool, tax_id_pattern?: string, rates: array<string, int>, regions?: array<string, array{name: string, states: list<string>, rates: array<string, int>}>, rate_changes?: array<string, array{previous_rate: int, effective_from: string}>, temporary_rates?: array<string, array{rate: int, effective_from: ?string, effective_until: string}>, eu?: bool}  $definition
      */
     public function __construct(
         private readonly string $code,
@@ -111,12 +111,35 @@ class DataCountryTaxSystem extends BaseCountryTaxSystem
             $rates[] = $attributes + ['effective_from' => $temporary['effective_until']];
         }
 
-        return new CountryTaxPresetData($this->code, $classes, [[
+        $zones = [[
             'code' => $this->code,
             'name' => $this->name(),
             'type' => 'country',
             'countries' => [$this->code],
             'priority' => 10,
-        ]], $rates);
+        ]];
+
+        foreach ($this->definition['regions'] ?? [] as $code => $region) {
+            $zones[] = [
+                'code' => $code,
+                'name' => $region['name'],
+                'type' => 'state',
+                'countries' => [$this->code],
+                'states' => $region['states'],
+                'priority' => 20,
+            ];
+
+            foreach ($region['rates'] as $slug => $rate) {
+                $rates[] = [
+                    'zone_code' => $code,
+                    'tax_class' => $slug,
+                    'name' => $region['name'] . ' ' . ucfirst($slug),
+                    'rate' => $rate,
+                    'is_shipping' => $this->shippingTaxable() && $slug === 'standard',
+                ];
+            }
+        }
+
+        return new CountryTaxPresetData($this->code, $classes, $zones, $rates);
     }
 }

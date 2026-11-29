@@ -200,3 +200,24 @@ it('models Austria permanent basic food rate change without overlapping rates', 
         ->and($food[1]['effective_from'])->toBe($food[0]['effective_until'])
         ->and($food[1])->not->toHaveKey('effective_until');
 });
+
+it('accepts Canadian GST HST business number and account formats only', function (): void {
+    $system = app(TaxCountryRegistry::class)->forCountry('CA');
+
+    expect($system->validateTaxId('123456789'))->toBeTrue()
+        ->and($system->validateTaxId('123456789 RT 0001'))->toBeTrue()
+        ->and($system->validateTaxId('123456789RP0001'))->toBeFalse()
+        ->and($system->validateTaxId('invalid'))->toBeFalse();
+});
+
+it('includes regional Portuguese rate bands without losing EU country filtering', function (): void {
+    $registry = app(TaxCountryRegistry::class);
+    $system = $registry->forCountry('PT');
+
+    expect($system)->toBeInstanceOf(EuCountryTaxSystem::class)
+        ->and($registry->bundledReview('PT')['coverage'] ?? null)->toBe('regional-preset-with-eu-filter');
+
+    $rates = collect($system->preset()->rates);
+    expect($rates->where('zone_code', 'PT-20')->firstWhere('tax_class', 'standard')['rate'])->toBe(1600)
+        ->and($rates->where('zone_code', 'PT-30')->firstWhere('tax_class', 'reduced')['rate'])->toBe(400);
+});

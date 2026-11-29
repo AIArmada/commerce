@@ -51,6 +51,7 @@ return [
         'coverage' => 'regional-preset',
         'reviewed_on' => '2026-11-30',
         'sources' => [
+            'https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/rc4022/general-information-gst-hst-registrants.html',
             'https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html',
             'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
         ],
@@ -281,9 +282,11 @@ return [
         ],
     ],
     'PT' => [
-        'coverage' => 'national-preset-with-eu-filter',
+        'coverage' => 'regional-preset-with-eu-filter',
         'reviewed_on' => '2026-11-30',
         'sources' => [
+            'https://www.oe.gov.pt/oe2026/financas-a-lupa/artigos/sabia-que-o-iva-e-um-imposto-a-nivel-europeu/',
+            'https://info.portaldasfinancas.gov.pt/pt/informacao_fiscal/legislacao/instrucoes_administrativas/Documents/Oficio_Circulado_25045_2024.pdf',
             'https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm',
         ],
     ],
