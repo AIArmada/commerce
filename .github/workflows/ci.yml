@@ -5,329 +5,314 @@ on:
     branches: [main, develop]
   pull_request:
     branches: [main, develop]
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   changes:
     name: Detect changes
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       php: ${{ steps.filter.outputs.php }}
       tests: ${{ steps.filter.outputs.tests }}
+      affiliates_pdf: ${{ steps.filter.outputs.affiliates_pdf }}
+      changed_packages: ${{ steps.packages.outputs.changed_packages }}
+      workflows: ${{ steps.filter.outputs.workflows }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Check for changes
-        uses: dorny/paths-filter@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dorny/paths-filter@v4
         id: filter
         with:
+          predicate-quantifier: some-with-excludes
           filters: |
             php:
               - '**/*.php'
               - 'composer.json'
               - 'composer.lock'
+              - 'packages/**'
+              - '.github/workflows/ci.yml'
+              - '.github/actions/**'
+              - '.github/scripts/**'
               - 'pint.json'
               - 'rector.php'
-              - 'phpstan.neon'
-              - 'packages/authz/**'
-              - 'packages/commerce-support/**'
-              - 'packages/addressing/**'
-              - 'packages/filament-addressing/**'
-              - 'packages/chip/**'
-              - 'packages/cashier-chip/**'
-              - 'packages/filament-chip/**'
-              - 'packages/filament-cashier-chip/**'
-              - 'packages/cart/**'
-              - 'packages/filament-cart/**'
-              - 'packages/membership/**'
-              - 'packages/organizations/**'
-              - 'packages/rewards/**'
-              - 'packages/filament-rewards/**'
-              - 'packages/moderation/**'
-              - 'packages/contacting/**'
-              - 'packages/engagement/**'
-              - 'packages/feedback/**'
-              - 'packages/filament-engagement/**'
-              - 'packages/filament-contacting/**'
-              - 'packages/filament-feedback/**'
-              - 'packages/links/**'
-              - 'packages/referrals/**'
-              - 'packages/filament-links/**'
-              - 'packages/filament-referrals/**'
-              - 'packages/vouchers/**'
-              - 'packages/promotions/**'
-              - 'packages/filament-vouchers/**'
-              - 'packages/filament-promotions/**'
-              - 'packages/cashier/**'
-              - 'packages/filament-cashier/**'
-              - 'packages/references/**'
-              - 'packages/filament-references/**'
-              - 'packages/ticketing/**'
-              - 'packages/seating/**'
-              - 'packages/filament-ticketing/**'
-              - 'packages/filament-seating/**'
-              - '.github/workflows/ci.yml'
+              - 'phpstan.neon*'
+              - 'tests/**'
+              - 'phpunit.xml*'
+              - 'testbench.yaml'
+              - 'stubs/**'
+              - '!**/*.md'
+              - '!docs/**'
+              - '!audits/**'
+              - '!.ai/**'
+              - '!.agents/**'
+              - '!.codex/**'
+              - '!.gemini/**'
+              - '!.opencode/**'
+              - '!.workbuddy-ai/**'
             tests:
               - '**/*.php'
               - 'composer.json'
               - 'composer.lock'
-              - 'phpunit.xml'
+              - 'packages/**'
+              - '.github/workflows/ci.yml'
+              - '.github/actions/**'
+              - '.github/scripts/**'
+              - 'phpunit.xml*'
+              - 'testbench.yaml'
               - 'tests/**'
-              - 'packages/*/tests/**'
+              - 'stubs/**'
+              - '!**/*.md'
+              - '!docs/**'
+              - '!audits/**'
+              - '!.ai/**'
+              - '!.agents/**'
+              - '!.codex/**'
+              - '!.gemini/**'
+              - '!.opencode/**'
+              - '!.workbuddy-ai/**'
+            affiliates_pdf:
+              - 'packages/affiliates/**'
+              - 'packages/filament-affiliates/**'
+              - 'packages/commerce-support/**'
+              - 'tests/src/Affiliates/**'
+              - 'tests/src/FilamentAffiliates/**'
+              - 'composer.lock'
+              - 'composer.json'
+              - 'phpunit.xml*'
+              - 'testbench.yaml'
+              - 'tests/TestCase.php'
+              - 'tests/Pest.php'
+              - '.github/workflows/ci.yml'
+              - '.github/actions/**'
+              - '!**/*.md'
+              - '!docs/**'
+              - '!audits/**'
+              - '!.ai/**'
+              - '!.agents/**'
+              - '!.codex/**'
+              - '!.gemini/**'
+              - '!.opencode/**'
+              - '!.workbuddy-ai/**'
+            workflows:
+              - '.github/workflows/**'
+              - '.github/actions/**'
+              - '.github/scripts/**'
+            core:
+              - 'composer.json'
+              - 'composer.lock'
+              - 'packages/commerce-support/**'
+              - 'packages/authz/**'
+              - '.github/**'
+              - 'phpstan.neon*'
+              - 'rector.php'
+      - name: List changed package files
+        if: github.event_name == 'pull_request' && steps.filter.outputs.core != 'true'
+        uses: dorny/paths-filter@v4
+        id: package-files
+        with:
+          list-files: json
+          predicate-quantifier: some-with-excludes
+          filters: |
+            packages:
+              - 'packages/**'
+              - '!**/*.md'
+              - '!docs/**'
+              - '!audits/**'
+              - '!.ai/**'
+              - '!.agents/**'
+              - '!.codex/**'
+              - '!.gemini/**'
+              - '!.opencode/**'
+              - '!.workbuddy-ai/**'
+      - id: packages
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          CORE: ${{ steps.filter.outputs.core }}
+          FILES: ${{ steps.package-files.outputs.packages_files }}
+        run: |
+          if [[ "$EVENT_NAME" != pull_request || "$CORE" == true ]]; then
+            echo 'changed_packages=all' >> "$GITHUB_OUTPUT"
+          else
+            echo "changed_packages=$(jq -c 'map(split("/")[1]) | unique' <<< "${FILES:-[]}")" >> "$GITHUB_OUTPUT"
+          fi
+
+  workflow-lint:
+    name: Validate workflow configuration
+    needs: changes
+    if: needs.changes.outputs.workflows == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Validate workflows
+        run: |
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -ignore 'unexpected key "queue"'
+      - name: Validate Dune runner syntax
+        run: |
+          bash -n .github/scripts/check-dune.sh
+          python3 -m py_compile .github/scripts/run-dune-package.py
 
   dependencies:
     name: Warm Composer dependency cache
     needs: changes
-    if: needs.changes.outputs.php == 'true' || needs.changes.outputs.tests == 'true'
+    if: needs.changes.outputs.php == 'true' || needs.changes.outputs.tests == 'true' || needs.changes.outputs.affiliates_pdf == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+      - uses: actions/checkout@v7
         with:
-          php-version: '8.5'
-          extensions: intl, curl, json, mbstring, dom, pdo, pgsql, zip
-          coverage: none
-          tools: composer:v2
-      - name: Get Composer cache directory
-        id: composer-cache
-        run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
-      - name: Restore Composer dependencies
-        id: dependencies-cache
-        uses: actions/cache@v5
+          persist-credentials: false
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
         with:
-          path: ${{ steps.composer-cache.outputs.dir }}
-          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
-          restore-keys: ${{ runner.os }}-composer-
-      - name: Download dependencies
-        if: steps.dependencies-cache.outputs.cache-hit != 'true'
-        env:
-          COMPOSER_AUTH: '{"http-basic":{"packages.filamentphp.com":{"username":"${{ secrets.COMPOSER_AUTH_USERNAME }}","password":"${{ secrets.COMPOSER_AUTH_PASSWORD }}"}}}'
-          COMPOSER_MAX_PARALLEL_HTTP: 4
-        run: |
-          for attempt in 1 2 3; do
-            if composer install --download-only --prefer-dist --no-interaction --no-progress --no-scripts; then
-              exit 0
-            fi
-            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 15)); fi
-          done
-          exit 1
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+          cache-mode: read-write
+          download-only: 'true'
 
   rector:
     name: Rector (check)
     needs: [changes, dependencies]
-    if: needs.changes.outputs.php == 'true'
+    if: needs.changes.outputs.php == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
     steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+      - uses: actions/checkout@v7
         with:
-          php-version: '8.5'
-          extensions: intl, curl, json, mbstring, dom, pdo, pgsql, zip
-          coverage: none
-          tools: composer:v2
-
-      - name: Get Composer cache directory
-        id: composer-cache
-        run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
-
-      - name: Cache Composer dependencies
-        uses: actions/cache@v5
+          persist-credentials: false
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
         with:
-          path: ${{ steps.composer-cache.outputs.dir }}
-          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
-          restore-keys: ${{ runner.os }}-composer-
-
-      - name: Install dependencies
-        env:
-          COMPOSER_AUTH: '{"http-basic":{"packages.filamentphp.com":{"username":"${{ secrets.COMPOSER_AUTH_USERNAME }}","password":"${{ secrets.COMPOSER_AUTH_PASSWORD }}"}}}'
-        run: |
-          for attempt in 1 2 3; do
-            if composer install --prefer-dist --no-interaction --no-progress; then
-              exit 0
-            fi
-            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 15)); fi
-          done
-          exit 1
-
-      - name: Check Rector (dry-run)
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+          run-scripts: 'false'
+      - name: Restore rector cache
+        uses: actions/cache/restore@v6
+        with:
+          path: var/cache/rector
+          key: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-
+      - name: Run rector
+        id: run-rector
         run: vendor/bin/rector --dry-run --no-progress-bar
+      - name: Save rector cache
+        if: ${{ !cancelled() && steps.run-rector.outcome != 'skipped' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: var/cache/rector
+          key: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-${{ github.run_id }}-${{ github.run_attempt }}
+
 
   pint:
     name: Pint (check)
     needs: [changes, dependencies]
-    if: needs.changes.outputs.php == 'true'
+    if: needs.changes.outputs.php == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
     steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+      - uses: actions/checkout@v7
         with:
-          php-version: '8.5'
-          extensions: intl, curl, json, mbstring, dom, pdo, pgsql, zip
-          coverage: none
-          tools: composer:v2
-
-      - name: Get Composer cache directory
-        id: composer-cache
-        run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
-
-      - name: Cache Composer dependencies
-        uses: actions/cache@v5
+          persist-credentials: false
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
         with:
-          path: ${{ steps.composer-cache.outputs.dir }}
-          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
-          restore-keys: ${{ runner.os }}-composer-
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+          run-scripts: 'false'
+      - run: vendor/bin/pint --test --parallel
 
-      - name: Install dependencies
-        env:
-          COMPOSER_AUTH: '{"http-basic":{"packages.filamentphp.com":{"username":"${{ secrets.COMPOSER_AUTH_USERNAME }}","password":"${{ secrets.COMPOSER_AUTH_PASSWORD }}"}}}'
-        run: |
-          for attempt in 1 2 3; do
-            if composer install --prefer-dist --no-interaction --no-progress; then
-              exit 0
-            fi
-            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 15)); fi
-          done
-          exit 1
-
-      - name: Check Pint (test)
-        run: vendor/bin/pint --test
-
-  dune-architecture:
-    name: Dune package architecture
-    needs: [changes, dependencies]
-    if: needs.changes.outputs.php == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.5'
-          extensions: intl, curl, json, mbstring, dom, pdo, pgsql, zip
-          coverage: none
-          tools: composer:v2
-
-      - name: Get Composer cache directory
-        id: composer-cache
-        run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
-
-      - name: Cache Composer dependencies
-        uses: actions/cache@v5
-        with:
-          path: ${{ steps.composer-cache.outputs.dir }}
-          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
-          restore-keys: ${{ runner.os }}-composer-
-
-      - name: Install dependencies
-        env:
-          COMPOSER_AUTH: '{"http-basic":{"packages.filamentphp.com":{"username":"${{ secrets.COMPOSER_AUTH_USERNAME }}","password":"${{ secrets.COMPOSER_AUTH_PASSWORD }}"}}}'
-        run: |
-          for attempt in 1 2 3; do
-            if composer install --prefer-dist --no-interaction --no-progress; then
-              exit 0
-            fi
-            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 15)); fi
-          done
-          exit 1
-
-      - name: Verify package boundaries and write ownership
-        run: |
-          failed=0
-          for package in orders docs filament-orders filament-docs authz commerce-support filament-authz filament-commerce-support addressing filament-addressing affiliates affiliate-network filament-affiliates filament-affiliate-network signals filament-signals cart filament-cart chip cashier-chip filament-chip filament-cashier-chip cashier filament-cashier links referrals filament-links filament-referrals growth filament-growth moderation contacting engagement feedback communications customers persons filament-engagement filament-contacting filament-feedback filament-communications filament-customers filament-persons vouchers promotions filament-vouchers filament-promotions shipping jnt filament-shipping filament-jnt references filament-references ticketing seating filament-ticketing filament-seating events filament-events membership rewards filament-rewards; do
-            echo "::group::${package} boundaries"
-            composer --working-dir="packages/${package}" arch:boundaries || failed=1
-            echo "::endgroup::"
-            echo "::group::${package} write ownership"
-            # Larastan/Testbench resolves the autoloader relative to the package cwd.
-            # Reuse the installed monorepo dependencies rather than installing each package.
-            if [ ! -e "packages/${package}/vendor" ] && [ ! -L "packages/${package}/vendor" ]; then
-              ln -s ../../vendor "packages/${package}/vendor" || failed=1
-            fi
-            composer --working-dir="packages/${package}" arch:writes || failed=1
-            echo "::endgroup::"
-          done
-          exit "$failed"
 
   phpstan:
     name: PHPStan
     needs: [changes, dependencies]
-    if: needs.changes.outputs.php == 'true'
+    if: needs.changes.outputs.php == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
     steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+      - uses: actions/checkout@v7
         with:
-          php-version: '8.5'
-          extensions: intl, curl, json, mbstring, dom, pdo, pgsql, zip
-          coverage: none
-          tools: composer:v2
-
-      - name: Get Composer cache directory
-        id: composer-cache
-        run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
-
-      - name: Cache Composer dependencies
-        uses: actions/cache@v5
+          persist-credentials: false
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
         with:
-          path: ${{ steps.composer-cache.outputs.dir }}
-          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
-          restore-keys: ${{ runner.os }}-composer-
-
-      - name: Install dependencies
-        env:
-          COMPOSER_AUTH: '{"http-basic":{"packages.filamentphp.com":{"username":"${{ secrets.COMPOSER_AUTH_USERNAME }}","password":"${{ secrets.COMPOSER_AUTH_PASSWORD }}"}}}'
-        run: |
-          for attempt in 1 2 3; do
-            if composer install --prefer-dist --no-interaction --no-progress; then
-              exit 0
-            fi
-            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 15)); fi
-          done
-          exit 1
-
-      - name: Restore PHPStan result cache
-        uses: actions/cache/restore@v5
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+      - name: Restore phpstan cache
+        uses: actions/cache/restore@v6
         with:
           path: var/cache/phpstan
-          key: ${{ runner.os }}-phpstan-result-${{ hashFiles('composer.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: |
-            ${{ runner.os }}-phpstan-result-${{ hashFiles('composer.lock') }}-
-
-      - name: Run PHPStan
+          key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon') }}-
+      - name: Run phpstan
+        id: run-phpstan
         run: composer test:phpstan
-
-      - name: Save PHPStan result cache
-        uses: actions/cache/save@v5
-        if: ${{ !cancelled() }}
+      - name: Save phpstan cache
+        if: ${{ !cancelled() && steps.run-phpstan.outcome != 'skipped' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
         with:
           path: var/cache/phpstan
-          key: ${{ runner.os }}-phpstan-result-${{ hashFiles('composer.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon') }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+
+  dune-architecture:
+    name: Dune package architecture
+    needs: [changes, dependencies]
+    if: needs.changes.outputs.php == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+          run-scripts: 'false'
+      - name: Verify Dune architecture
+        env:
+          CHANGED_PACKAGES: ${{ needs.changes.outputs.changed_packages }}
+        run: bash .github/scripts/check-dune.sh
+
 
   tests:
-    needs: [changes, dependencies]
-    if: needs.changes.outputs.tests == 'true'
+    name: Pest - Shard ${{ matrix.shard }}/18
+    needs: [changes, dependencies, phpstan]
+    if: (needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch') && (github.event_name != 'pull_request' || !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'run-tests'))
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
     services:
       postgres:
         image: postgres:18
@@ -338,6 +323,8 @@ jobs:
         ports:
           - 5432:5432
         options: >-
+          --tmpfs /var/lib/postgresql:rw,size=1g
+          --shm-size=256m
           --health-cmd pg_isready
           --health-interval 10s
           --health-timeout 5s
@@ -352,99 +339,99 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: ['8.5']
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
-    name: Pest (PHP ${{ matrix.php }}) - Shard ${{ matrix.shard }}/20
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
     steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+      - uses: actions/checkout@v7
         with:
-          php-version: ${{ matrix.php }}
-          extensions: intl, curl, json, mbstring, dom, pdo, pgsql, zip
-          coverage: none
-          tools: composer:v2
-
-      - name: Get Composer cache directory
-        id: composer-cache
-        run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
-
-      - name: Cache Composer dependencies
-        uses: actions/cache@v5
+          persist-credentials: false
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
         with:
-          path: ${{ steps.composer-cache.outputs.dir }}
-          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
-          restore-keys: ${{ runner.os }}-composer-
-
-      - name: Install dependencies
-        env:
-          COMPOSER_AUTH: '{"http-basic":{"packages.filamentphp.com":{"username":"${{ secrets.COMPOSER_AUTH_USERNAME }}","password":"${{ secrets.COMPOSER_AUTH_PASSWORD }}"}}}'
-        run: |
-          for attempt in 1 2 3; do
-            if composer install --prefer-dist --no-interaction --no-progress; then
-              exit 0
-            fi
-            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 15)); fi
-          done
-          exit 1
-
-      - name: Run tests (Pest)
-        # Disable TIA explicitly because Pest's parallel test-discovery child
-        # process does not inherit the `--ci` flag.
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+      - name: Run Pest
         env:
           ENGAGEMENT_POSTGRES_CONCURRENCY: 'true'
           EVENTS_POSTGRES_CONCURRENCY: 'true'
           ORDERS_POSTGRES_FULFILLMENT_CONCURRENCY: 'true'
-        run: vendor/bin/pest --no-tia --colors=always --parallel --shard=${{ matrix.shard }}/20
+          SHARD: ${{ matrix.shard }}
+        run: vendor/bin/pest --no-tia --colors=always --parallel --shard="$SHARD/18"
 
-      - name: Setup Node for real affiliate PDF verification
-        if: matrix.shard == 1
-        uses: actions/setup-node@v6
+  affiliate-pdf:
+    needs: [changes, dependencies, phpstan]
+    if: (needs.changes.outputs.affiliates_pdf == 'true' || github.event_name == 'workflow_dispatch') && (github.event_name != 'pull_request' || !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'run-tests'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: commerce_test
+        ports:
+          - 5432:5432
+        options: >-
+          --tmpfs /var/lib/postgresql:rw,size=1g
+          --shm-size=256m
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DB_CONNECTION: pgsql
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_DATABASE: commerce_test
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v7
         with:
-          node-version: '22'
-
-      - name: Install local PDF rendering prerequisites
-        if: matrix.shard == 1
+          persist-credentials: false
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/cache@v6
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-npm-affiliate-pdf-24.31.0
+      - name: Install PDF prerequisites
         run: |
           npm install --prefix "$RUNNER_TEMP/affiliate-pdf" --ignore-scripts --no-save --package-lock=false puppeteer@24.31.0
           echo "AFFILIATE_PDF_NODE_MODULES=$RUNNER_TEMP/affiliate-pdf/node_modules" >> "$GITHUB_ENV"
           echo "AFFILIATE_PDF_CHROME=$(command -v google-chrome)" >> "$GITHUB_ENV"
           command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
-
-      - name: Verify real private affiliate tax PDF rendering
-        if: matrix.shard == 1
+      - name: Verify real affiliate PDFs
         env:
           AFFILIATE_REAL_PDF_TEST: '1'
-        run: vendor/bin/pest --no-tia tests/src/Affiliates/Unit/SpatieTaxWorksheetWriterTest.php --filter='renders a real private tax worksheet'
-
-      - name: Verify real affiliate payout PDF rendering
-        if: matrix.shard == 1
-        env:
-          AFFILIATE_REAL_PDF_TEST: '1'
-        run: vendor/bin/pest --no-tia tests/src/FilamentAffiliates/Unit/PayoutExportServiceTest.php --filter='renders a real private affiliate payout PDF'
-
+          ENGAGEMENT_POSTGRES_CONCURRENCY: 'true'
+          EVENTS_POSTGRES_CONCURRENCY: 'true'
+          ORDERS_POSTGRES_FULFILLMENT_CONCURRENCY: 'true'
+        run: |
+          vendor/bin/pest --no-tia tests/src/Affiliates/Unit/SpatieTaxWorksheetWriterTest.php --filter='renders a real private tax worksheet'
+          vendor/bin/pest --no-tia tests/src/FilamentAffiliates/Unit/PayoutExportServiceTest.php --filter='renders a real private affiliate payout PDF'
 
   ci:
     name: CI
-    needs: [changes, dependencies, rector, pint, phpstan, tests, dune-architecture]
+    needs: [changes, workflow-lint, dependencies, rector, pint, phpstan, tests, dune-architecture, affiliate-pdf]
     if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
     steps:
-      - name: Summarize job results
-        run: |
-          echo "rector:  ${{ needs.rector.result }}"
-          echo "pint:    ${{ needs.pint.result }}"
-          echo "phpstan: ${{ needs.phpstan.result }}"
-          echo "tests:   ${{ needs.tests.result }}"
-          echo "dune:    ${{ needs.dune-architecture.result }}"
-
       - name: Enforce required checks
+        env:
+          RESULTS: ${{ toJSON(needs) }}
         run: |
-          results=("${{ needs.dependencies.result }}" "${{ needs.rector.result }}" "${{ needs.pint.result }}" "${{ needs.phpstan.result }}" "${{ needs.tests.result }}" "${{ needs.dune-architecture.result }}")
-          for r in "${results[@]}"; do
-            if [[ "$r" == "failure" || "$r" == "cancelled" ]]; then
-              exit 1
-            fi
-          done
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS"
+          jq -e 'all(.[]; .result == "success" or .result == "skipped")' <<< "$RESULTS"
