@@ -8,6 +8,7 @@
     },
     "require-dev": {
         "aiarmada/commerce-support": "*",
+        "aiarmada/filament-membership": "*",
         "aiarmada/filament-organizations": "*",
         "aiarmada/filament-referrals": "*",
         "aiarmada/membership": "*",
@@ -100,6 +101,10 @@
         {
             "type": "path",
             "url": "packages/organizations"
+        },
+        {
+            "type": "path",
+            "url": "packages/filament-membership"
         },
         {
             "type": "path",

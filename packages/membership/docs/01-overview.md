@@ -26,7 +26,7 @@ title: Membership Overview
 
 - The organization/tenant aggregate itself — see `aiarmada/organizations`
 - Permission definitions and wildcard resolution — see `aiarmada/authz`
-- Filament admin UI (there is no `filament-membership`; org UI lives in `filament-organizations`)
+- Filament admin UI — see `aiarmada/filament-membership` and its organization integration
 
 ## Role synchronization policy
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Cart\Runtime\Conditions\Pipeline\Resolvers;
 
 use AIArmada\Cart\Collections\CartConditionCollection;
+use AIArmada\Cart\Conditions\Enums\ConditionPhase;
 use AIArmada\Cart\Conditions\Enums\ConditionScope;
 use AIArmada\Cart\Runtime\Conditions\Pipeline\ConditionPipelinePhaseContext;
 
@@ -21,30 +22,53 @@ final class CartScopeResolver implements ConditionScopeResolverInterface
         CartConditionCollection $conditions,
         int $currentAmount
     ): int {
-        $amount = $currentAmount;
-        $shippingAmount = 0;
-        $waivesShipping = false;
+        if ($phaseContext->phase === ConditionPhase::SHIPPING) {
+            $shipping = $this->shippingTotal($phaseContext, $conditions, $currentAmount);
+            $phaseContext->pipelineContext->state()->setShippingTotal($shipping);
+
+            return $currentAmount + $shipping;
+        }
 
         foreach ($conditions->sortByOrder() as $condition) {
+            $nextAmount = $condition->apply($currentAmount);
+            $phaseContext->pipelineContext->state()->record($condition, $nextAmount - $currentAmount);
+            $currentAmount = $nextAmount;
+        }
+
+        return $currentAmount;
+    }
+
+    private function shippingTotal(ConditionPipelinePhaseContext $context, CartConditionCollection $conditions, int $merchandise): int
+    {
+        $shipping = 0;
+        $ordered = $conditions->sortByOrder();
+
+        $state = $context->pipelineContext->state();
+
+        foreach ($ordered as $condition) {
+            if (! $condition->waivesShipping() && $condition->isCharge()) {
+                $delta = $condition->apply($merchandise) - $merchandise;
+                $shipping += $delta;
+                $state->record($condition, $delta, shippingBucket: true);
+            }
+        }
+
+        foreach ($ordered as $condition) {
             if ($condition->waivesShipping()) {
-                $waivesShipping = true;
+                $state->record($condition, -$shipping, shippingBucket: true);
 
-                continue;
+                return 0;
             }
-
-            $nextAmount = $condition->apply($amount);
-
-            if ($condition->getType() === 'shipping') {
-                $shippingAmount = max(0, min($nextAmount, $shippingAmount + $nextAmount - $amount));
-            }
-
-            $amount = $nextAmount;
         }
 
-        if ($waivesShipping) {
-            $amount -= min($shippingAmount, $amount);
+        foreach ($ordered as $condition) {
+            if (! $condition->isCharge()) {
+                $nextShipping = $condition->apply($shipping);
+                $state->record($condition, $nextShipping - $shipping, shippingBucket: true);
+                $shipping = $nextShipping;
+            }
         }
 
-        return $amount;
+        return $shipping;
     }
 }

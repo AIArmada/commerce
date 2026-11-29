@@ -4,9 +4,15 @@ declare(strict_types=1);
 
 namespace AIArmada\Cart\Models\Traits;
 
+use AIArmada\Cart\Conditions\CartCondition;
+use AIArmada\Cart\Conditions\Enums\ConditionApplication;
+use AIArmada\Cart\Conditions\Enums\ConditionScope;
+use AIArmada\Cart\Conditions\ItemConditionApplication;
+use AIArmada\Cart\Runtime\Conditions\Pipeline\Resolvers\ConditionSelectorMatcher;
 use AIArmada\Cart\Support\CartMoney;
 use Akaunting\Money\Currency;
 use Akaunting\Money\Money;
+use Closure;
 
 /**
  * Provides Money handling for CartItem.
@@ -149,17 +155,12 @@ trait MoneyTrait
     // =========================================================================
 
     /**
-     * Get raw price value in cents with conditions applied.
+     * Get the rounded-down effective unit price in minor units.
+     * Use getRawSubtotal() for exact line totals.
      */
     public function getRawPrice(): int
     {
-        $price = $this->price;
-
-        foreach ($this->conditions as $condition) {
-            $price = $condition->apply($price);
-        }
-
-        return max(0, $price);
+        return intdiv($this->getRawSubtotal(), $this->quantity);
     }
 
     /**
@@ -175,7 +176,39 @@ trait MoneyTrait
      */
     public function getRawSubtotal(): int
     {
-        return $this->getRawPrice() * $this->quantity;
+        return $this->calculateRawSubtotal();
+    }
+
+    /** @param (Closure(CartCondition, int): void)|null $onAdjustment */
+    public function calculateRawSubtotal(?Closure $onAdjustment = null): int
+    {
+        $subtotal = $this->getRawSubtotalWithoutConditions();
+        $matcher = new ConditionSelectorMatcher;
+
+        foreach ($this->conditions->sortByOrder() as $condition) {
+            $target = $condition->getTargetDefinition();
+
+            if (! $matcher->matches($this, $target->selector, $subtotal)) {
+                continue;
+            }
+
+            $nextSubtotal = $target->application === ConditionApplication::PER_UNIT || $target->scope === ConditionScope::CART
+                ? ItemConditionApplication::perUnit($condition, $subtotal, $this->quantity)
+                : $condition->apply($subtotal);
+
+            $onAdjustment?->__invoke($condition, $nextSubtotal - $subtotal);
+            $subtotal = $nextSubtotal;
+        }
+
+        return $subtotal;
+    }
+
+    /**
+     * Get exact allocated raw subtotal in cents (with conditions applied) for a quantity slice.
+     */
+    public function getRawSubtotalForQuantity(int $quantity, int $offset = 0): int
+    {
+        return ItemConditionApplication::subtotalForQuantity($this->getRawSubtotal(), $this->quantity, $quantity, $offset);
     }
 
     /**

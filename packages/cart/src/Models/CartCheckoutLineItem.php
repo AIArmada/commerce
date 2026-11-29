@@ -61,11 +61,7 @@ final readonly class CartCheckoutLineItem implements LineItemInterface
 
     public function getLineItemSubtotal(): Money
     {
-        return new Money(
-            (int) $this->item->getLineItemPrice()->getAmount() * $this->item->getLineItemQuantity(),
-            $this->item->getLineItemPrice()->getCurrency(),
-            false
-        );
+        return $this->item->getSubtotal();
     }
 
     public function getLineItemCategory(): ?string
