@@ -59,14 +59,16 @@ AFFILIATE_NETWORK_TOKEN=<site catalog token>
 (`affiliate_network.link_code` by default) and the server-observed instant at
 `{session_key}_clicked_at`. `report()` requires that click instant and accepts
 the optional engine touch as a `CarbonImmutable`; pass `null` when the engine
-has no attribution. It returns `['ok', 'status', 'body', 'decision', 'error']`,
-where `decision` is `{winner, reason}` on a successful decision, and fails
-closed when unconfigured. The referral query parameter (`anl`) and session
+has no attribution. It returns a `NetworkPostbackResult` with `ok`, `status`, `decision`, `legStatus`,
+`duplicate`, `body`, and `error` properties. `decision` is `{winner, reason}`
+on a successful decision. Optional named `country`, `channel`, and `device`
+arguments send restriction context to the network. The client fails closed
+when unconfigured. The referral query parameter (`anl`) and session
 key are configurable under the `merchant` key, as is the endpoint prefix
 (`prefix`, default `api/affiliate-network`) when the network customized
 `affiliate-network.postbacks.prefix`.
 Configure `connect_timeout_seconds` and `timeout_seconds` to bound network
-requests. Reporting is idempotent on (network link, order reference) —
+requests. Reporting is idempotent on (network link or coupon, order reference, event type) —
 redeliveries are safe. Persist failed reports in the host application and
 retry them with the same order reference; this client does not provide an
 outbox.
@@ -81,8 +83,9 @@ recording for the host.
 When a reported order is later refunded, retract it on both sides: void the
 local conversion as above and call
 `voidConversion($linkCode, $orderReference, $reason)`, which posts to the
-network's void endpoint and returns `['ok', 'status', 'body', 'leg_status',
-'error']`. It is idempotent — retries after a timeout are safe, and a `404`
+network's void endpoint and returns the same DTO, with `legStatus` and
+`duplicate` populated from the response. A null reason is sent explicitly.
+`adjustConversion()` also returns the DTO, with the adjustment's `legStatus`. It is idempotent — retries after a timeout are safe, and a `404`
 means the network never recorded that reference.
 
 Pair this with a public program and a catalog provider (see
