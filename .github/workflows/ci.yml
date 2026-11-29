@@ -24,13 +24,15 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      php: ${{ steps.filter.outputs.php }}
-      tests: ${{ steps.filter.outputs.tests }}
-      affiliates_pdf: ${{ steps.filter.outputs.affiliates_pdf }}
+      php: ${{ steps.scope.outputs.php }}
+      tests: ${{ steps.scope.outputs.tests }}
+      affiliates_pdf: ${{ steps.scope.outputs.affiliates_pdf }}
       changed_packages: ${{ steps.packages.outputs.changed_packages }}
+      workflows: ${{ steps.filter.outputs.workflows }}
     steps:
       - uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: dorny/paths-filter@v4
         id: filter
@@ -49,6 +51,9 @@ jobs:
               - 'rector.php'
               - 'phpstan.neon*'
               - 'tests/**'
+              - 'phpunit.xml*'
+              - 'testbench.yaml'
+              - 'stubs/**'
             tests:
               - '**/*.php'
               - 'composer.json'
@@ -60,6 +65,7 @@ jobs:
               - 'phpunit.xml*'
               - 'testbench.yaml'
               - 'tests/**'
+              - 'stubs/**'
             affiliates_pdf:
               - 'packages/affiliates/**'
               - 'packages/filament-affiliates/**'
@@ -67,9 +73,18 @@ jobs:
               - 'tests/src/Affiliates/**'
               - 'tests/src/FilamentAffiliates/**'
               - 'composer.lock'
+              - 'composer.json'
+              - 'phpunit.xml*'
+              - 'testbench.yaml'
+              - 'tests/TestCase.php'
+              - 'tests/Pest.php'
               - '.github/workflows/ci.yml'
               - '.github/actions/**'
               - '.github/affiliate-pdf/**'
+            workflows:
+              - '.github/workflows/**'
+              - '.github/actions/**'
+              - '.github/scripts/**'
             packages:
               - 'packages/**'
             core:
@@ -80,6 +95,20 @@ jobs:
               - '.github/**'
               - 'phpstan.neon*'
               - 'rector.php'
+      - name: Exclude documentation-only changes
+        id: scope
+        env:
+          PHP_FILES: ${{ steps.filter.outputs.php_files }}
+          TEST_FILES: ${{ steps.filter.outputs.tests_files }}
+          PDF_FILES: ${{ steps.filter.outputs.affiliates_pdf_files }}
+        run: |
+          for entry in php:PHP_FILES tests:TEST_FILES affiliates_pdf:PDF_FILES; do
+            key="${entry%%:*}"
+            var="${entry#*:}"
+            value="${!var}"
+            active=$(jq -r 'any(.[]; (test("(^|/)[^/]+\\.md$|^(docs|audits|\\.ai|\\.agents|\\.codex|\\.gemini|\\.opencode|\\.workbuddy-ai)/") | not))' <<< "${value:-[]}")
+            echo "$key=$active" >> "$GITHUB_OUTPUT"
+          done
       - id: packages
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -91,6 +120,26 @@ jobs:
           else
             echo "changed_packages=$(jq -c 'map(split("/")[1]) | unique' <<< "${FILES:-[]}")" >> "$GITHUB_OUTPUT"
           fi
+
+  workflow-lint:
+    name: Validate workflow configuration
+    needs: changes
+    if: needs.changes.outputs.workflows == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Validate workflows
+        run: |
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -ignore 'unexpected key "queue"'
+      - name: Validate Dune runner syntax
+        run: |
+          bash -n .github/scripts/check-dune.sh
+          python3 -m py_compile .github/scripts/run-dune-package.py
 
   dependencies:
     name: Warm Composer dependency cache
@@ -275,7 +324,7 @@ jobs:
         run: vendor/bin/pest --no-tia --colors=always --parallel --shard="$SHARD/8"
 
   affiliate-pdf:
-    needs: [changes, dependencies]
+    needs: [changes, dependencies, pint, phpstan]
     if: (needs.changes.outputs.affiliates_pdf == 'true' || github.event_name == 'workflow_dispatch') && (github.event_name != 'pull_request' || !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'run-tests'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -318,6 +367,7 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - uses: actions/cache/restore@v6
+        id: npm-cache
         with:
           path: ~/.npm
           key: ${{ runner.os }}-npm-affiliate-pdf-24.31.0
@@ -328,6 +378,7 @@ jobs:
           echo "AFFILIATE_PDF_CHROME=$(command -v google-chrome)" >> "$GITHUB_ENV"
           command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
       - uses: actions/cache/save@v6
+        if: steps.npm-cache.outputs.cache-hit != 'true'
         with:
           path: ~/.npm
           key: ${{ runner.os }}-npm-affiliate-pdf-24.31.0
@@ -343,7 +394,7 @@ jobs:
 
   ci:
     name: CI
-    needs: [changes, dependencies, rector, pint, phpstan, tests, dune-architecture, affiliate-pdf]
+    needs: [changes, workflow-lint, dependencies, rector, pint, phpstan, tests, dune-architecture, affiliate-pdf]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
