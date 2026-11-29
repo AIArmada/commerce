@@ -33,6 +33,7 @@ return new class extends Migration
             $table->timestampsTz();
 
             $table->index(['subject_type', 'subject_id', 'status']);
+            $table->index(['subject_type', 'subject_id', 'created_at']);
             $table->index('applicant_id');
             $table->index('status');
             $table->index('reviewer_id');
