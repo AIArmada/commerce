@@ -568,12 +568,14 @@ return [
         'type' => 'vat',
         'currency' => 'PEN',
         'tax_id_label' => 'RUC',
+        'tax_id_pattern' => '/^[0-9]{11}$/D',
         'prices_include_tax' => true,
         'shipping_taxable' => true,
         'rates' => ['standard' => 1800, 'eligible-hospitality' => 1800, 'zero' => 0, 'exempt' => 0],
         'rate_windows' => [
             'eligible-hospitality' => [
-                ['rate' => 1000, 'effective_from' => '2025-01-01T05:00:00Z', 'effective_until' => '2026-01-01T05:00:00Z'],
+                ['rate' => 1800, 'effective_until' => '2022-09-01T05:00:00Z'],
+                ['rate' => 1000, 'effective_from' => '2022-09-01T05:00:00Z', 'effective_until' => '2026-01-01T05:00:00Z'],
                 ['rate' => 1050, 'effective_from' => '2026-01-01T05:00:00Z', 'effective_until' => '2027-01-01T05:00:00Z'],
                 ['rate' => 1500, 'effective_from' => '2027-01-01T05:00:00Z', 'effective_until' => '2028-01-01T05:00:00Z'],
                 ['rate' => 1800, 'effective_from' => '2028-01-01T05:00:00Z'],

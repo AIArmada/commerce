@@ -237,3 +237,65 @@ it('registers the reviewed Latin American baseline rates', function (string $cod
     ['UY', 'UYU', 2200],
     ['AR', 'ARS', 2100],
 ]);
+
+it('validates the documented eleven digit Peruvian RUC format', function (): void {
+    $system = app(TaxCountryRegistry::class)->forCountry('PE');
+
+    expect($system->validateTaxId('20123456789'))->toBeTrue()
+        ->and($system->validateTaxId('1234567890'))->toBeFalse()
+        ->and($system->validateTaxId('A0123456789'))->toBeFalse();
+});
+
+it('keeps every bundled preset structurally consistent with its source catalog and rate windows', function (): void {
+    $registry = app(TaxCountryRegistry::class);
+    $codes = $registry->availableCodes();
+    $catalog = require dirname(__DIR__, 5) . '/packages/tax/resources/country-reviews.php';
+
+    expect($codes)->toHaveCount(56)
+        ->and(array_diff($codes, array_keys($catalog)))->toBeEmpty()
+        ->and(array_diff(array_keys($catalog), $codes))->toBeEmpty();
+
+    foreach ($registry->all() as $code => $system) {
+        $preset = $system->preset();
+        expect($preset)->not->toBeNull();
+
+        $classes = array_column($preset->classes, 'slug');
+        $zones = array_column($preset->zones, 'code');
+        expect(array_unique($classes))->toBe($classes, $code . ' has duplicate classes')
+            ->and(array_unique($zones))->toBe($zones, $code . ' has duplicate zones')
+            ->and($zones)->toContain($code);
+
+        foreach ($preset->zones as $zone) {
+            expect($zone['countries'])->toContain($code);
+        }
+
+        $groups = [];
+
+        foreach ($preset->rates as $rate) {
+            expect($zones)->toContain($rate['zone_code'])
+                ->and($classes)->toContain($rate['tax_class'])
+                ->and($rate['rate'])->toBeGreaterThanOrEqual(0)->toBeLessThanOrEqual(10000);
+
+            // Canada's provincial GST and PST/QST intentionally run in parallel.
+            $key = $rate['zone_code'] . '|' . $rate['tax_class'] . ($code === 'CA' ? '|' . $rate['name'] : '');
+            $from = isset($rate['effective_from']) ? (new DateTimeImmutable($rate['effective_from']))->getTimestamp() : PHP_INT_MIN;
+            $until = isset($rate['effective_until']) ? (new DateTimeImmutable($rate['effective_until']))->getTimestamp() : PHP_INT_MAX;
+
+            expect($from)->toBeLessThan($until);
+            $groups[$key][] = [$from, $until];
+        }
+
+        foreach ($groups as $key => $windows) {
+            sort($windows);
+            expect($windows[0][0])->toBe(PHP_INT_MIN, $key . ' has an uncovered initial window');
+            $end = $windows[0][1];
+
+            foreach (array_slice($windows, 1) as [$from, $until]) {
+                expect($from)->toBe($end, $key . ' has a gap or overlap');
+                $end = $until;
+            }
+
+            expect($end)->toBe(PHP_INT_MAX, $key . ' has an uncovered final window');
+        }
+    }
+});

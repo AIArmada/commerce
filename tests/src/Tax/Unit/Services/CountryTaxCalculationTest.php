@@ -330,6 +330,10 @@ it('calculates the scheduled combined Peru hospitality rate at each legal bounda
     $calculator = app(TaxCalculator::class);
 
     foreach ([
+        ['2022-09-01T04:59:59Z', 1800],
+        ['2022-09-01T05:00:00Z', 1000],
+        ['2025-01-01T04:59:59Z', 1000],
+        ['2025-01-01T05:00:00Z', 1000],
         ['2026-01-01T04:59:59Z', 1000],
         ['2026-01-01T05:00:00Z', 1050],
         ['2027-01-01T04:59:59Z', 1050],

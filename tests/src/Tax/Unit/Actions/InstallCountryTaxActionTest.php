@@ -121,4 +121,4 @@ it('installs each new international preset idempotently', function (string $coun
         ->and($first->ratesCreated)->toBeGreaterThan(0)
         ->and($second->zonesCreated)->toBe(0)
         ->and($second->ratesCreated)->toBe(0);
-})->with(['KR', 'TW', 'KH', 'LA', 'AE', 'SA', 'BH', 'OM', 'CH', 'NO', 'ZA']);
+})->with(['KR', 'TW', 'KH', 'LA', 'AE', 'SA', 'BH', 'OM', 'CH', 'NO', 'ZA', 'MX', 'CL', 'CO', 'PE', 'UY', 'AR']);

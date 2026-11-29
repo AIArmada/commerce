@@ -399,6 +399,9 @@ return [
             'https://emprender.sunat.gob.pe/principales-impuestos/impuesto-general-las-ventas-igv/impuesto-general-las-ventas',
             'https://orientacion.sunat.gob.pe/reduccion-del-igv-para-restaurantes-hoteles-y-alojamiento-turisticos-1',
             'https://busquedas.elperuano.pe/dispositivo/NL/2357993-3',
+            'https://busquedas.elperuano.pe/dispositivo/EX/2095516-2',
+            'https://www.gob.pe/24217-impuesto-de-promocion-municipal-ipm',
+            'https://centrovirtual.sunat.gob.pe/tramites/inscribete-ruc',
         ],
     ],
     'UY' => [
