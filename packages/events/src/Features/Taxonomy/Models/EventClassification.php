@@ -69,7 +69,7 @@ final class EventClassification extends Model
     /** @return BelongsTo<Model, $this> */
     public function event(): BelongsTo
     {
-        return $this->belongsTo(ModelResolver::eventClass());
+        return $this->belongsTo(ModelResolver::eventClass(), 'event_id');
     }
 
     /** @return BelongsTo<EventTaxonomy, $this> */

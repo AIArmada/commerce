@@ -102,11 +102,12 @@ trait HasContactMethods
         return $this->resolveContacts('phone', $publicOnly);
     }
 
-    private function resolveContact(string $type, bool $publicOnly = false): ?string
+    /** @return MorphMany<ContactMethod, $this> */
+    public function resolvableContactMethods(): MorphMany
     {
         $now = CarbonImmutable::now();
-        $query = $this->contactMethods()
-            ->where('type', $type)
+
+        return $this->contactMethods()
             ->whereNotNull('normalized_value')
             ->orderByDesc('is_primary')
             ->orderBy('sort_order')
@@ -116,6 +117,11 @@ trait HasContactMethods
             ->where(function (Builder $query) use ($now): void {
                 $query->whereNull('valid_until')->orWhere('valid_until', '>=', $now);
             });
+    }
+
+    private function resolveContact(string $type, bool $publicOnly = false): ?string
+    {
+        $query = $this->resolvableContactMethods()->where('type', $type);
 
         if ($publicOnly) {
             $query->where('is_public', true);
@@ -131,18 +137,7 @@ trait HasContactMethods
      */
     private function resolveContacts(string $type, bool $publicOnly = false): array
     {
-        $now = CarbonImmutable::now();
-        $query = $this->contactMethods()
-            ->where('type', $type)
-            ->whereNotNull('normalized_value')
-            ->orderByDesc('is_primary')
-            ->orderBy('sort_order')
-            ->where(function (Builder $query) use ($now): void {
-                $query->whereNull('valid_from')->orWhere('valid_from', '<=', $now);
-            })
-            ->where(function (Builder $query) use ($now): void {
-                $query->whereNull('valid_until')->orWhere('valid_until', '>=', $now);
-            });
+        $query = $this->resolvableContactMethods()->where('type', $type);
 
         if ($publicOnly) {
             $query->where('is_public', true);

@@ -122,6 +122,14 @@ entirely — re-add `DefaultEventMediaExtension::class` if you still want media.
 The default renders nothing when the resolved event model does not implement
 spatie's `HasMedia`, so custom event models without media stay safe.
 
+Extension fields are written through `ManageEventAction`, not mass-assigned by
+the page. Declare each custom component on a configured Event subclass's
+`$fillable` list; the action accepts those attributes while still rejecting
+owner columns, system IDs, lifecycle states, and lifecycle timestamps. A
+`default_venue_id` supplied by an extension is validated against the configured
+venue table. The action also enforces the same required and owner-scoped unique
+identity rules as the Filament form (`title`, `slug`).
+
 ### Occurrence form extensions
 
 The occurrence resource supports the same seam through
@@ -136,6 +144,13 @@ with no defaults:
     ],
 ],
 ```
+
+Occurrence extension fields follow the same rule: declare them on a configured
+`EventOccurrence` subclass's `$fillable` list. Creation and edit accept those
+attributes while protecting the event relationship, lifecycle states,
+lifecycle timestamps, rescheduling IDs, and status reason. `is_featured` and
+other supported occurrence fillables are available to extensions on create as
+well as edit.
 
 ### Term form extensions
 
@@ -155,10 +170,28 @@ Each extension must implement
 `AIArmada\FilamentEvents\Contracts\TermFormExtension` and return Filament
 schema components from `components()`. Invalid entries are skipped.
 
+`EventTerm` is final, so term extensions cannot add model columns. Bind custom
+fields to dotted `metadata.*` component names (for example
+`TextInput::make('metadata.accreditation')`). `ManageEventTermAction` persists
+the submitted metadata and merges it into the stored metadata map on edit, so
+extension keys survive alongside unrelated metadata.
+
 ## Model resolution
 
 Form and table option queries resolve models through
 `AIArmada\Events\Platform\ModelResolver`, so overriding `events.models.*` in
-the core package config changes which classes the admin surfaces use. Keep
-custom models compatible with the relationships and state casts the
-resources expect (see `../events/docs/03-configuration.md`).
+the core package config changes which classes the admin surfaces use.
+Configured event, occurrence, session, venue, venue-space, registration,
+attendance, and other non-final bindings must extend the corresponding Events
+base class. Event templates, taxonomies, terms, classifications, approval
+requests, registration participants, change logs, updates, escalations, search
+documents, walk-ins, and headcount logs are final in the current release and
+are not substitution points. Keep custom models compatible with the
+relationships and state casts the resources expect.
+
+Laravel resolves policies by the concrete model class. If you configure a
+subclass binding, register the policy against that configured class (or a
+shared abstract base) rather than only the package base class; otherwise
+`viewAny`, `view`, `create`, `update`, and `delete` checks will not see the
+policy. See `../events/docs/03-configuration.md#model-overrides` for the shared
+binding rules and module contracts.
