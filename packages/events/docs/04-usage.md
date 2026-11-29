@@ -1311,7 +1311,11 @@ registration is checked in,
 `FulfillEventOrderItemAction`. Payment and cancellation transitions
 (`SyncEventOrderRegistrationsOnFulfillment`, `…OnOrderCanceled`,
 `…OnOrderRefunded`, `…OnOrderRefundFailed`) drive the same fulfilment for
-order-backed registrations.
+order-backed registrations. Fulfillment re-reads and locks the order before
+writing registrations, so a cancel, full refund, or fraud transition that
+commits first wins and leaves the registrations unchanged. Orders and
+registrations must share the default database connection; the listener fails
+closed for split-connection configurations.
 
 Per-scope finalization is available to applications through the action,
 which must run inside a resolved owner context:

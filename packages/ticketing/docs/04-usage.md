@@ -302,7 +302,7 @@ Lifecycle Actions persist the transition and timestamps atomically. Repeated req
 
 ## Pass Delivery
 
-The package dispatches `PassIssued` and `PassTransferred` events. When `aiarmada/orders` is installed, passes are automatically issued when an order transitions to `paid`.
+The package dispatches `PassIssued` and `PassTransferred` events. When `aiarmada/orders` is installed, passes are automatically issued when an order transitions to `paid`. Issuance re-reads and locks the order before writing passes, so a cancel, full refund, or fraud transition that commits first wins and issues nothing. Orders, passes, and pass holders must use one database connection; the listener fails closed for split-connection configurations.
 
 To send passes via email, implement `PassDeliveryServiceInterface`. Holder contact data
 lives on the pass's current `PassHolder` row, not on the pass itself:

@@ -460,6 +460,16 @@ Violations throw `InvalidArgumentException` before any state change. State rejec
 > - Like `PaymentConfirmed`, the dispatch is commit-then-event backed by the transactional outbox. If the process dies between commit and the after-commit callbacks, the `orders:outbox-relay` command re-dispatches the staged rows; `orders:outbox-sweep` reconciles stuck rows and purges relayed history.
 > - A free order in Processing reports `isPaid() === false` and is excluded from the "Unpaid Orders" Filament filter (zero-total orders are neither paid nor unpaid). Revenue sums keyed on `paid_at IS NOT NULL` correctly exclude it.
 
+### Fulfillment Ordering
+
+Consumers of `OrderFulfillmentRequired` that write child records re-read and lock
+the order row in the same transaction as their child writes, then re-check the
+owner tuple and terminal states before writing. A cancel, full refund, or fraud
+transition that commits first therefore suppresses event registration activation
+and pass issuance instead of racing them. The order and the consumer's child
+models must use one database connection; split-connection configurations fail
+closed instead of writing unprotected records.
+
 ### Release (Order Canceled)
 
 ```
