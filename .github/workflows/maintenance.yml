@@ -1,30 +1,42 @@
 name: maintenance
-
 on:
   workflow_dispatch:
     inputs:
       task:
-        description: "Which maintenance task to run"
+        description: Maintenance task
         required: true
         default: all
         type: choice
-        options:
-          - all
-          - tests
-          - phpstan
-          - rector
-
+        options: [all, tests, phpstan, rector, pint, dune-architecture]
+permissions:
+  contents: read
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
-
-permissions:
-  contents: read
-
 jobs:
-  tests:
-    if: ${{ github.event.inputs.task == 'all' || github.event.inputs.task == 'tests' }}
+  dependencies:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+          cache-mode: read-write
+          download-only: 'true'
+  tests:
+    if: inputs.task == 'all' || inputs.task == 'tests'
+    needs: dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
     services:
       postgres:
         image: postgres:18
@@ -35,6 +47,8 @@ jobs:
         ports:
           - 5432:5432
         options: >-
+          --tmpfs /var/lib/postgresql:rw,size=1g
+          --shm-size=256m
           --health-cmd pg_isready
           --health-interval 10s
           --health-timeout 5s
@@ -48,107 +62,125 @@ jobs:
       DB_PASSWORD: postgres
     strategy:
       fail-fast: false
+      max-parallel: 8
       matrix:
-        php: ["8.5"]
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
-    name: Pest (manual, PHP ${{ matrix.php }}) - Shard ${{ matrix.shard }}/20
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+      - uses: actions/checkout@v7
         with:
-          php-version: ${{ matrix.php }}
-          extensions: intl, curl, json, mbstring, dom, pdo, pgsql, zip
-          coverage: none
-          tools: composer:v2
-
-      - name: Get Composer cache directory
-        id: composer-cache
-        run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
-
-      - name: Cache Composer dependencies
-        uses: actions/cache@v5
+          persist-credentials: false
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
         with:
-          path: ${{ steps.composer-cache.outputs.dir }}
-          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
-          restore-keys: ${{ runner.os }}-composer-
-
-      - name: Install dependencies
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+      - name: Run Pest
         env:
-          COMPOSER_AUTH: '{"http-basic":{"packages.filamentphp.com":{"username":"${{ secrets.COMPOSER_AUTH_USERNAME }}","password":"${{ secrets.COMPOSER_AUTH_PASSWORD }}"}}}'
-        run: composer install --prefer-dist --no-interaction --no-progress
-
-      - name: Run tests (Pest)
-        run: vendor/bin/pest --colors=always --parallel --shard=${{ matrix.shard }}/20
+          ENGAGEMENT_POSTGRES_CONCURRENCY: 'true'
+          EVENTS_POSTGRES_CONCURRENCY: 'true'
+          ORDERS_POSTGRES_FULFILLMENT_CONCURRENCY: 'true'
+          SHARD: ${{ matrix.shard }}
+        run: vendor/bin/pest --no-tia --colors=always --parallel --shard="$SHARD/8"
 
   phpstan:
-    if: ${{ github.event.inputs.task == 'all' || github.event.inputs.task == 'phpstan' }}
-    runs-on: ubuntu-latest
     name: PHPStan (manual)
+    needs: dependencies
+    if: inputs.task == 'all' || inputs.task == 'phpstan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
     steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+      - uses: actions/checkout@v7
         with:
-          php-version: "8.5"
-          extensions: intl, curl, json, mbstring, dom, pdo, pgsql, zip
-          coverage: none
-          tools: composer:v2
-
-      - name: Get Composer cache directory
-        id: composer-cache
-        run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
-
-      - name: Cache Composer dependencies
-        uses: actions/cache@v5
+          persist-credentials: false
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
         with:
-          path: ${{ steps.composer-cache.outputs.dir }}
-          key: ${{ runner.os }}-phpstan-${{ hashFiles('**/composer.lock') }}
-          restore-keys: ${{ runner.os }}-phpstan-
-
-      - name: Install dependencies
-        env:
-          COMPOSER_AUTH: '{"http-basic":{"packages.filamentphp.com":{"username":"${{ secrets.COMPOSER_AUTH_USERNAME }}","password":"${{ secrets.COMPOSER_AUTH_PASSWORD }}"}}}'
-        run: composer install --prefer-dist --no-interaction --no-progress
-
-      - name: Run PHPStan
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+      - name: Restore phpstan cache
+        uses: actions/cache/restore@v6
+        with:
+          path: var/cache/phpstan
+          key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon') }}-
+      - name: Run phpstan
         run: composer test:phpstan
+      - name: Save phpstan cache
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@v6
+        with:
+          path: var/cache/phpstan
+          key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   rector:
-    if: ${{ github.event.inputs.task == 'all' || github.event.inputs.task == 'rector' }}
+    name: Rector (manual)
+    needs: dependencies
+    if: inputs.task == 'all' || inputs.task == 'rector'
     runs-on: ubuntu-latest
-    name: Rector (manual) - dry-run
+    timeout-minutes: 20
+    permissions:
+      contents: read
     steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+      - uses: actions/checkout@v7
         with:
-          php-version: "8.5"
-          extensions: intl, curl, json, mbstring, dom, pdo, pgsql, zip
-          coverage: none
-          tools: composer:v2
-
-      - name: Get Composer cache directory
-        id: composer-cache
-        run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
-
-      - name: Cache Composer dependencies
-        uses: actions/cache@v5
+          persist-credentials: false
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
         with:
-          path: ${{ steps.composer-cache.outputs.dir }}
-          key: ${{ runner.os }}-rector-${{ hashFiles('**/composer.lock') }}
-          restore-keys: ${{ runner.os }}-rector-
-
-      - name: Install dependencies
-        env:
-          COMPOSER_AUTH: '{"http-basic":{"packages.filamentphp.com":{"username":"${{ secrets.COMPOSER_AUTH_USERNAME }}","password":"${{ secrets.COMPOSER_AUTH_PASSWORD }}"}}}'
-        run: composer install --prefer-dist --no-interaction --no-progress
-
-      - name: Run Rector (dry-run)
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+      - name: Restore rector cache
+        uses: actions/cache/restore@v6
+        with:
+          path: var/cache/rector
+          key: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-
+      - name: Run rector
         run: vendor/bin/rector --dry-run --no-progress-bar
+      - name: Save rector cache
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@v6
+        with:
+          path: var/cache/rector
+          key: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+  pint:
+    name: Pint (manual)
+    needs: dependencies
+    if: inputs.task == 'all' || inputs.task == 'pint'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+      - run: vendor/bin/pint --test --parallel
+
+  dune-architecture:
+    name: Dune architecture (manual)
+    needs: dependencies
+    if: inputs.task == 'all' || inputs.task == 'dune-architecture'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+      - run: bash .github/scripts/check-dune.sh
+

@@ -7,32 +7,39 @@ on:
     tags-ignore:
       - '**'
 
+permissions:
+  contents: read
+concurrency:
+  group: monorepo-split-main
+  cancel-in-progress: false
+
 jobs:
   changed-packages:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
     outputs:
       packages: ${{ steps.changed.outputs.packages }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Detect changed packages
         id: changed
+        env:
+          BEFORE: ${{ github.event.before }}
         run: |
-          BEFORE="${{ github.event.before }}"
-          EMPTY_TREE="4b825dc642cb6eb9a060e54bf8996b6b8c3d1e8"
-
-          if [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
-            BEFORE="$EMPTY_TREE"
+          BEFORE: ${{ github.event.before }}
+          if ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            PACKAGES=$(find packages -mindepth 2 -maxdepth 2 -name composer.json -type f -printf '%h\n' | cut -d/ -f2 | sort -u | jq -Rsc 'split("\n") | map(select(length > 0))')
+          else
+            PACKAGES=$(git diff --name-only "$BEFORE" HEAD | awk -F/ '$1 == "packages" && NF > 2 {print $2}' | sort -u | while IFS= read -r pkg; do
+              if [[ -f "packages/$pkg/composer.json" ]]; then printf '%s\n' "$pkg"; fi
+            done | jq -Rsc 'split("\n") | map(select(length > 0))')
           fi
-
-          PACKAGES=$(git diff --name-only "$BEFORE" HEAD \
-            | grep '^packages/[^/]\+/' \
-            | cut -d'/' -f2 \
-            | sort -u \
-            | jq -R -s -c 'split("\n")[:-1]')
 
           echo "packages=$PACKAGES" >> "$GITHUB_OUTPUT"
           echo "Changed packages: $PACKAGES"
@@ -41,18 +48,22 @@ jobs:
     needs: changed-packages
     if: ${{ needs.changed-packages.outputs.packages != '[]' && needs.changed-packages.outputs.packages != '' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
+      max-parallel: 6
       matrix:
         package: ${{ fromJson(needs.changed-packages.outputs.packages) }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - name: Monorepo Split → ${{ matrix.package }}
-        uses: danharrin/monorepo-split-github-action@v2.4.4
+      - name: Monorepo Split
+        uses: danharrin/monorepo-split-github-action@v2.4.5
         with:
           package_directory: packages/${{ matrix.package }}
           repository_organization: AIArmada
@@ -62,9 +73,9 @@ jobs:
           user_email: bot@aiarmada.com
         env:
           PAT: ${{ secrets.GH_ACCESS_TOKEN }}
-
       - name: Instant Packagist Update
         env:
+          PACKAGE: ${{ matrix.package }}
           PACKAGIST_TOKEN: ${{ secrets.PACKAGIST_TOKEN }}
           PACKAGIST_USERNAME: ${{ vars.PACKAGIST_USERNAME }}
         run: |
@@ -80,9 +91,9 @@ jobs:
             exit 1
           fi
 
-          echo "Triggering Packagist update for aiarmada/${{ matrix.package }}"
+          echo "Triggering Packagist update for aiarmada/$PACKAGE"
 
           curl --fail-with-body --silent --show-error -X POST \
             "https://packagist.org/api/update-package?username=${PACKAGIST_USERNAME}&apiToken=${PACKAGIST_TOKEN}" \
             -H "Content-Type: application/json" \
-            -d "{\"repository\":{\"url\":\"https://github.com/AIArmada/${{ matrix.package }}\"}}"
+            -d "{\"repository\":{\"url\":\"https://github.com/AIArmada/$PACKAGE\"}}"
