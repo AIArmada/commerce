@@ -10,6 +10,7 @@ use AIArmada\Tax\Contracts\TaxZoneResolverCacheInterface;
 use AIArmada\Tax\Services\RateApplier\StandardRateApplier;
 use AIArmada\Tax\Services\RateApplier\TaxRateApplierInterface;
 use AIArmada\Tax\Services\TaxCalculator;
+use AIArmada\Tax\Services\TaxCountryRegistry;
 use AIArmada\Tax\Services\ZoneResolver\CompositeZoneResolver;
 use AIArmada\Tax\Services\ZoneResolver\TaxZoneResolverInterface;
 use Illuminate\Queue\Events\JobExceptionOccurred;
@@ -31,6 +32,7 @@ final class TaxServiceProvider extends PackageServiceProvider
 
     public function packageRegistered(): void
     {
+        $this->app->singleton(TaxCountryRegistry::class);
         $this->app->scoped(TaxZoneResolverInterface::class, CompositeZoneResolver::class);
         $this->app->singleton(TaxRateApplierInterface::class, StandardRateApplier::class);
 
@@ -47,6 +49,8 @@ final class TaxServiceProvider extends PackageServiceProvider
 
     public function bootingPackage(): void
     {
+        $this->app->make(TaxCountryRegistry::class);
+
         if ($this->app->runningInConsole()) {
             $this->publishes([
                 __DIR__ . '/../database/settings' => database_path('settings'),

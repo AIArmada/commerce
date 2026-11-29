@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AIArmada\Tax\Services;
+
+use AIArmada\Tax\Contracts\CountryTaxSystemInterface;
+use AIArmada\Tax\Countries\DataCountryTaxSystem;
+use AIArmada\Tax\Countries\Systems\EuCountryTaxSystem;
+use AIArmada\Tax\Countries\Systems\GenericCountryTaxSystem;
+use InvalidArgumentException;
+
+final class TaxCountryRegistry
+{
+    /** @var array<string, CountryTaxSystemInterface> */
+    private array $systems = [];
+
+    public function __construct(private readonly GenericCountryTaxSystem $fallback)
+    {
+        foreach (require __DIR__ . '/../../resources/countries.php' as $code => $definition) {
+            $this->systems[$code] = ($definition['eu'] ?? false)
+                ? new EuCountryTaxSystem($code, $definition)
+                : new DataCountryTaxSystem($code, $definition);
+        }
+
+        foreach (config('tax.countries.systems', []) as $class) {
+            if (! is_string($class) || ! is_a($class, CountryTaxSystemInterface::class, true)) {
+                throw new InvalidArgumentException('Configured tax country systems must implement CountryTaxSystemInterface.');
+            }
+
+            $system = app($class);
+            $code = $system->countryCode();
+
+            if (preg_match('/^[A-Z]{2}$/D', $code) !== 1) {
+                throw new InvalidArgumentException('Configured tax country system must return an uppercase ISO2 country code.');
+            }
+
+            $this->systems[$code] = $system;
+        }
+
+        ksort($this->systems);
+    }
+
+    public function forCountry(?string $countryCode): CountryTaxSystemInterface
+    {
+        return $this->systems[mb_strtoupper(mb_trim($countryCode ?? ''))] ?? $this->fallback;
+    }
+
+    public function has(string $countryCode): bool
+    {
+        return isset($this->systems[mb_strtoupper(mb_trim($countryCode))]);
+    }
+
+    /** @return array<string, CountryTaxSystemInterface> */
+    public function all(): array
+    {
+        return $this->systems;
+    }
+
+    /** @return list<string> */
+    public function availableCodes(): array
+    {
+        return array_keys($this->systems);
+    }
+}

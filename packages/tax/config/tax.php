@@ -38,6 +38,16 @@ return [
     | Features
     |--------------------------------------------------------------------------
     */
+    'countries' => [
+        'use_system_defaults' => env('TAX_USE_COUNTRY_DEFAULTS', true),
+        'seller_country' => env('TAX_SELLER_COUNTRY', 'MY'),
+        'systems' => [
+            \AIArmada\Tax\Countries\Systems\MalaysiaTaxSystem::class,
+            \AIArmada\Tax\Countries\Systems\CanadaTaxSystem::class,
+            \AIArmada\Tax\Countries\Systems\UnitedStatesTaxSystem::class,
+        ],
+    ],
+
     'features' => [
         'enabled' => env('TAX_ENABLED', true),
 
