@@ -74,7 +74,7 @@ final readonly class InstallCountryTaxAction
             foreach ($preset->rates as $attributes) {
                 $code = $attributes['zone_code'];
 
-                if (! isset($newZones[$code])) {
+                if (isset($newZones[$code]) === false) {
                     $ratesSkipped++;
 
                     continue;
@@ -127,7 +127,7 @@ final readonly class InstallCountryTaxAction
             $record->assignOwner($owner);
         }
 
-        if (! $record->save()) {
+        if ($record->save() === false) {
             throw new RuntimeException('Country tax preset save was cancelled.');
         }
     }

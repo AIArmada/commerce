@@ -33,7 +33,7 @@ final class GenericCountryTaxSystem extends BaseCountryTaxSystem
 
     public function taxIdLabel(): string
     {
-        return (string) config('tax.defaults.tax_id_label', 'Tax ID');
+        return $this->settings()?->taxIdLabel ?? (string) config('tax.defaults.tax_id_label', 'Tax ID');
     }
 
     public function pricesIncludeTax(): bool

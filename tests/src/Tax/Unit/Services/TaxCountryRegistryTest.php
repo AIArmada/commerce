@@ -32,3 +32,29 @@ it('exposes presets through a single country system contract', function (): void
             ->and($system->preset()?->countryCode)->toBe($code);
     }
 });
+
+final class SingaporeTaxOverrideForRegistryTest extends DataCountryTaxSystem
+{
+    public function __construct()
+    {
+        parent::__construct('SG', [
+            'name' => 'Custom Singapore GST',
+            'type' => 'gst',
+            'currency' => 'SGD',
+            'tax_id_label' => 'GST',
+            'prices_include_tax' => false,
+            'shipping_taxable' => true,
+            'rates' => ['standard' => 900],
+        ]);
+    }
+}
+
+it('lets a configured country class override a data definition', function (): void {
+    config(['tax.countries.systems' => [SingaporeTaxOverrideForRegistryTest::class]]);
+
+    $registry = new TaxCountryRegistry(new GenericCountryTaxSystem);
+
+    expect($registry->forCountry('SG'))->toBeInstanceOf(SingaporeTaxOverrideForRegistryTest::class)
+        ->and($registry->forCountry('SG')->pricesIncludeTax())->toBeFalse()
+        ->and($registry->forCountry('GB'))->toBeInstanceOf(DataCountryTaxSystem::class);
+});

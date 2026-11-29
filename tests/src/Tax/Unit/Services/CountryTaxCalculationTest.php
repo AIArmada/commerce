@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
+use AIArmada\Addressing\Data\AddressData;
 use AIArmada\Tax\Actions\InstallCountryTaxAction;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
 use AIArmada\Tax\Services\TaxCalculationMemo;
 use AIArmada\Tax\Services\TaxCalculator;
+use AIArmada\Tax\Settings\TaxSettings;
 
 it('uses explicit flags before zone and country defaults', function (): void {
     config(['tax.countries.use_system_defaults' => true]);
@@ -82,7 +84,8 @@ it('requires verified cross border EU business tax registration before reverse c
 
     expect($calculator->calculateTax(10000, 'standard', $zone->id, $context)->taxAmount)->toBe(1900)
         ->and($calculator->calculateTax(10000, 'standard', $zone->id, $context + ['customer_tax_id_verified' => true])->taxAmount)->toBe(0)
-        ->and($calculator->calculateTax(10000, 'standard', $zone->id, array_replace($context, ['seller_country' => 'DE', 'customer_tax_id_verified' => true]))->taxAmount)->toBe(1900);
+        ->and($calculator->calculateTax(10000, 'standard', $zone->id, array_replace($context, ['seller_country' => 'DE', 'customer_tax_id_verified' => true]))->taxAmount)->toBe(1900)
+        ->and($calculator->calculateTax(10000, 'standard', $zone->id, array_replace($context, ['customer_tax_id' => 'invalid', 'customer_tax_id_verified' => true]))->taxAmount)->toBe(1900);
 });
 
 it('calculates Quebec GST and QST without rounding the statutory rate', function (): void {
@@ -123,5 +126,50 @@ it('uses the resolved single-country zone rather than an incompatible address fo
     ]);
 
     expect($result->taxAmount)->toBe(800)
+        ->and($result->includedInPrice)->toBeFalse();
+});
+
+it('calculates inclusive Singapore and exclusive US sales in the same application', function (): void {
+    $installer = app(InstallCountryTaxAction::class);
+    $installer->execute('SG');
+    $installer->execute('US');
+
+    $zone = TaxZone::query()->where('code', 'US-CA')->firstOrFail();
+    TaxRate::query()->create([
+        'zone_id' => $zone->id,
+        'name' => 'Merchant sales tax',
+        'rate' => 725,
+        'is_shipping' => false,
+    ]);
+
+    $calculator = app(TaxCalculator::class);
+    $singapore = $calculator->calculateTax(10900, context: [
+        'address' => new AddressData(country: 'Singapore', countryCode: 'sg'),
+        'currency' => 'SGD',
+    ]);
+    $us = $calculator->calculateTax(10000, context: [
+        'address' => ['countryCode' => 'us', 'region' => 'ca', 'zip' => '90210'],
+        'currency' => 'USD',
+    ]);
+
+    expect($singapore->taxAmount)->toBe(900)
+        ->and($singapore->includedInPrice)->toBeTrue()
+        ->and($singapore->currency)->toBe('SGD')
+        ->and($us->taxAmount)->toBe(725)
+        ->and($us->includedInPrice)->toBeFalse()
+        ->and($us->currency)->toBe('USD');
+});
+
+it('falls back to application settings when country defaults are disabled', function (): void {
+    app(InstallCountryTaxAction::class)->execute('SG');
+    config(['tax.countries.use_system_defaults' => false]);
+    app()->bind(TaxSettings::class, fn () => throw new RuntimeException('Use configured defaults.'));
+    config(['tax.defaults.prices_include_tax' => false]);
+
+    $result = app(TaxCalculator::class)->calculateTax(10000, context: [
+        'address' => ['country' => 'SG'],
+    ]);
+
+    expect($result->taxAmount)->toBe(900)
         ->and($result->includedInPrice)->toBeFalse();
 });
