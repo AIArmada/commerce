@@ -82,3 +82,16 @@ describe('CartCheckoutLineItem', function (): void {
             ->and($line->getLineItemPrice()->getAmount())->toBe($item->getLineItemPrice()->getAmount());
     });
 });
+
+it('preserves exact line totals and disjoint minor-unit allocations', function (): void {
+    $item = new CartItem('a', 'A', 1000, 3, conditions: [
+        new CartCondition('discount', 'discount', 'items@item_discount/per-item', -100),
+    ]);
+    $line = new CartCheckoutLineItem($item);
+
+    expect($line->getLineItemSubtotal()->getAmount())->toBe(2900)
+        ->and($item->getRawSubtotalForQuantity(3))->toBe(2900)
+        ->and($item->getRawSubtotalForQuantity(1))->toBe(967)
+        ->and($item->getRawSubtotalForQuantity(2, 1))->toBe(1933)
+        ->and($item->getRawSubtotalForQuantity(0))->toBe(0);
+});

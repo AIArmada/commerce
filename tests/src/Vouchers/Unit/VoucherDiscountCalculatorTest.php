@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Cart\Cart;
+use AIArmada\Cart\Conditions\CartCondition;
 use AIArmada\Cart\Conditions\ConditionPresets;
 use AIArmada\Cart\Conditions\Enums\ConditionPhase;
 use AIArmada\Cart\Conditions\Target;
@@ -90,4 +91,37 @@ it('uses net shipping rather than merchandise when calculating shipping voucher 
     $cart->addCondition(ConditionPresets::freeShipping());
 
     expect(VoucherDiscountBase::forCart($cart, $target))->toBe(0);
+});
+
+it('calculates selected item vouchers from their actual pipeline adjustment', function (): void {
+    $cart = new Cart(new InMemoryStorage, 'selected-voucher');
+    $cart->add('a', 'A', 5000, 1, ['category' => 'electronics']);
+    $cart->add('b', 'B', 15000, 1, ['category' => 'other']);
+    $voucher = VoucherData::fromArray([
+        'id' => 'voucher-selected',
+        'code' => 'SELECTED',
+        'name' => 'Selected items',
+        'type' => VoucherType::Percentage->value,
+        'value' => 1000,
+        'currency' => 'USD',
+        'status' => 'active',
+        'target_definition' => Target::items()->where('category', '=', 'electronics')->applyPerItem()->build()->toArray(),
+    ]);
+
+    expect(app(VoucherDiscountCalculator::class)->calculate($voucher, 20000, $cart))->toBe(500);
+});
+
+it('does not count attached dynamic item vouchers twice in voucher bases', function (): void {
+    $cart = new Cart(new InMemoryStorage, 'attached-voucher');
+    $cart->add('a', 'A', 10000, 1);
+    $cart->registerDynamicCondition(new CartCondition(
+        name: 'attached',
+        type: 'voucher',
+        target: 'items@item_discount/per-item',
+        value: '-1000',
+        rules: [static fn ($cart, $item): bool => $item !== null],
+    ));
+
+    expect($cart->getRawSubtotal())->toBe(9000)
+        ->and(VoucherDiscountBase::forCart($cart, Target::cart()->build()))->toBe(9000);
 });

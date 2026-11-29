@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 use AIArmada\Cart\Conditions\CartCondition;
 use AIArmada\Cart\Conditions\ConditionPresets;
+use AIArmada\Cart\Conditions\Enums\ConditionPhase;
 use AIArmada\Cart\Conditions\Target;
 use AIArmada\Cart\Facades\Cart;
+use AIArmada\Cart\Runtime\Conditions\Pipeline\ConditionPipelineContext;
+use AIArmada\Cart\Runtime\Conditions\Pipeline\LazyConditionPipeline;
 
 describe('Item scope execution', function (): void {
     beforeEach(function (): void {
@@ -83,3 +86,61 @@ describe('Item scope execution', function (): void {
             ->and(Cart::getRawTotal())->toBe(3900);
     })->with([true, false]);
 });
+
+it('carries item balances across phases and lazy partial reads', function (bool $lazy): void {
+    config()->set('cart.performance.lazy_pipeline', $lazy);
+    Cart::clear();
+    Cart::add('a', 'A', 10000, 1);
+    Cart::addCondition(new CartCondition('first', 'discount', 'items@pre_item/per-item', '-10%'));
+    Cart::addCondition(new CartCondition('second', 'discount', 'items@item_discount/per-item', '-10%'));
+
+    expect(Cart::getRawSubtotal())->toBe(8100)
+        ->and(Cart::getRawTotal())->toBe(8100);
+    $cart = Cart::getCurrentCart();
+    $result = $cart->evaluateConditionPipeline();
+    expect($result->itemTotals())->toBe(['a' => 8100])
+        ->and($result->conditionDelta('first'))->toBe(-1000)
+        ->and($result->conditionDelta('second'))->toBe(-900)
+        ->and($result->discountTotal())->toBe(1900);
+
+    $pipeline = new LazyConditionPipeline(
+        ConditionPipelineContext::fromCart($cart),
+    );
+    expect($pipeline->getAmountAfterPhase(ConditionPhase::PRE_ITEM))->toBe(9000)
+        ->and($pipeline->getAmountAfterPhase(ConditionPhase::ITEM_DISCOUNT))->toBe(8100)
+        ->and($pipeline->getFullResult()->conditionDelta('second'))->toBe(-900);
+    $pipeline->invalidate();
+    expect($pipeline->getFullResult()->itemTotals())->toBe(['a' => 8100]);
+})->with([true, false]);
+
+it('applies dynamic aggregate and group discounts only to rule-eligible lines and removes them', function (bool $lazy): void {
+    config()->set('cart.performance.lazy_pipeline', $lazy);
+    Cart::clear();
+    Cart::add('a', 'A', 2000, 1, ['category' => 'books']);
+    Cart::add('b', 'B', 2000, 1, ['category' => 'books']);
+    Cart::add('c', 'C', 2000, 1, ['category' => 'electronics']);
+    Cart::add('d', 'D', 2000, 1, ['category' => 'excluded']);
+    $rules = [static fn ($cart, $item): bool => $item !== null && $item->id !== 'd'];
+    Cart::registerDynamicCondition(new CartCondition('aggregate', 'discount', 'items@item_discount/aggregate', -1000, rules: $rules));
+
+    expect(Cart::getRawTotal())->toBe(7000);
+    Cart::removeDynamicCondition('aggregate');
+    expect(Cart::getRawTotal())->toBe(8000);
+
+    Cart::registerDynamicCondition(new CartCondition('group', 'discount', Target::items()->applyPerGroup()->groupBy('category')->build(), -1000, rules: $rules));
+    expect(Cart::getRawTotal())->toBe(6000);
+    Cart::removeDynamicCondition('group');
+    expect(Cart::getRawTotal())->toBe(8000);
+})->with([true, false]);
+
+it('keeps non-cart shipping phase adjustments outside the shipping bucket', function (bool $lazy): void {
+    config()->set('cart.performance.lazy_pipeline', $lazy);
+    Cart::clear();
+    Cart::add('a', 'A', 10000, 1);
+    Cart::addCondition(new CartCondition('freight', 'shipping', 'cart@shipping/aggregate', '+1000'));
+    Cart::addCondition(new CartCondition('item adjustment', 'discount', 'items@shipping/per-item', '-100'));
+    Cart::addCondition(new CartCondition('custom adjustment', 'discount', 'custom@shipping/aggregate', '-50'));
+
+    expect(Cart::getRawTotal())->toBe(10850)
+        ->and(Cart::getRawShippingTotal())->toBe(1000);
+})->with([true, false]);

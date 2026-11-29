@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Cart\Cart;
+use AIArmada\Cart\Conditions\CartCondition;
 use AIArmada\Cart\Testing\InMemoryStorage;
 use AIArmada\Vouchers\Compound\Conditions\BundleVoucherCondition;
 use AIArmada\Vouchers\Data\VoucherData;
@@ -389,4 +390,14 @@ describe('BundleVoucherCondition', function (): void {
             expect($config['required_products'])->toHaveCount(3);
         });
     });
+});
+
+it('preserves the full minor-unit value of multiple discounted bundles', function (): void {
+    $cart = createBundleTestCart([['sku' => 'A', 'price' => 1000, 'quantity' => 3]]);
+    $cart->addItemCondition('A', new CartCondition('discount', 'discount', 'items@item_discount/per-item', -100));
+    $voucher = createBundleVoucherDataFor([['sku' => 'A', 'quantity' => 1]], '-100%', allowMultiples: true);
+    $condition = new BundleVoucherCondition($voucher, $voucher->valueConfig);
+
+    expect($condition->getBundleValue($cart, 3))->toBe(2900)
+        ->and($condition->calculateDiscount($cart))->toBe(2900);
 });

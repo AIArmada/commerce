@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Cart\Cart;
+use AIArmada\Cart\Conditions\CartCondition;
 use AIArmada\Cart\Conditions\ConditionPresets;
 use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
@@ -348,6 +349,43 @@ describe('Order actions', function (): void {
                 ->and($order->tax_total)->toBe(600)
                 ->and($order->grand_total)->toBe(10600 + $shipping);
         })->with([true, false])->with([true, false]);
+
+        it('records exact cart and voucher discounts and per-unit line tax', function (string $type, bool $lazy): void {
+            config()->set('cart.performance.lazy_pipeline', $lazy);
+            $cart = new Cart(new InMemoryStorage, 'canonical-order-' . $type);
+            $cart->setMetadata('currency', 'MYR');
+            $cart->add('prod_1', 'Product', 10000, 1);
+            $cart->addCondition(new CartCondition('discount', $type, 'cart@cart_subtotal/aggregate', '-20%'));
+            $cart->addCondition(new CartCondition('tax', 'tax', 'cart@tax/aggregate', '+10%'));
+            $customer = new class extends Model
+            {
+                public function getKey()
+                {
+                    return 1;
+                }
+
+                public function getMorphClass()
+                {
+                    return 'User';
+                }
+            };
+            $order = OwnerContext::withOwner(null, fn (): Order => app(CreateOrderFromCart::class)->execute($cart, $customer));
+
+            expect($order->subtotal)->toBe(10000)
+                ->and($order->discount_total)->toBe(2000)
+                ->and($order->tax_total)->toBe(800)
+                ->and($order->grand_total)->toBe(8800);
+
+            $cart = new Cart(new InMemoryStorage, 'canonical-line-tax-' . $type);
+            $cart->setMetadata('currency', 'MYR');
+            $cart->add('prod_2', 'Product', 1000, 3);
+            $cart->addItemCondition('prod_2', new CartCondition('tax', 'tax', 'items@tax/per-unit', '+100'));
+            $order = OwnerContext::withOwner(null, fn (): Order => app(CreateOrderFromCart::class)->execute($cart, $customer));
+
+            expect($order->tax_total)->toBe(300)
+                ->and($order->items->first()->tax_amount)->toBe(300)
+                ->and($order->grand_total)->toBe(3300);
+        })->with(['discount', 'voucher'])->with([true, false]);
 
         it('rejects the former duck-typed cart payload', function (): void {
             $customer = new class extends Model {};

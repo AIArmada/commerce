@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Cart\Cart;
+use AIArmada\Cart\Conditions\CartCondition;
 use AIArmada\Cart\Testing\InMemoryStorage;
 use AIArmada\Vouchers\Compound\Conditions\BOGOVoucherCondition;
 use AIArmada\Vouchers\Compound\Enums\ItemSelectionStrategy;
@@ -281,4 +282,13 @@ describe('BOGOVoucherCondition', function (): void {
             expect($condition->calculateApplications($cart))->toBe([]);
         });
     });
+});
+
+it('uses exact partial line value for the free unit', function (): void {
+    $cart = createBogoTestCart([['sku' => 'SHIRT-001', 'price' => 1000, 'quantity' => 3]]);
+    $cart->addItemCondition('SHIRT-001', new CartCondition('discount', 'discount', 'items@item_discount/per-item', -100));
+    $voucher = createBogoVoucherDataFor();
+    $condition = new BOGOVoucherCondition($voucher, $voucher->valueConfig);
+
+    expect($condition->calculateDiscount($cart))->toBe(967);
 });
