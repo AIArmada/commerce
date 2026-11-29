@@ -17,6 +17,10 @@ final class ReverseNetworkConversion
 
     public function handle(mixed $event): void
     {
+        if (! is_object($event) || ! property_exists($event, 'eventType') || ! is_string($event->eventType)) {
+            return;
+        }
+
         $origin = property_exists($event, 'origin') ? $event->origin : null;
         $sourceRef = property_exists($event, 'sourceRef') ? $event->sourceRef : null;
         $externalReference = property_exists($event, 'externalReference') ? $event->externalReference : null;
@@ -30,7 +34,14 @@ final class ReverseNetworkConversion
 
         $eventType = $event->eventType;
         $parsed = LedgerSourceRef::parse($sourceRef);
-        $leg = $this->ledger->findLegByLinkOrCouponUnscoped($parsed['link_id'], $parsed['coupon_code'], $externalReference, $eventType);
+        $leg = $this->ledger->findLegByLinkOrCouponUnscoped(
+            $parsed['link_id'],
+            $parsed['coupon_code'],
+            $externalReference,
+            $eventType,
+            $parsed['site_id'],
+            $parsed['offer_id'],
+        );
 
         if ($leg === null) {
             return;
