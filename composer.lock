@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "4e895f7432c9cc135ffa3b5307103118",
+    "content-hash": "af6f63621c75b83262acf5847af0dd65",
     "packages": [
         {
             "name": "anourvalar/eloquent-serialize",
@@ -8687,6 +8687,46 @@
             }
         },
         {
+            "name": "aiarmada/filament-membership",
+            "version": "dev-main",
+            "dist": {
+                "type": "path",
+                "url": "packages/filament-membership",
+                "reference": "fd8ea247c61d6f2d136adf862851312e96b05a52"
+            },
+            "require": {
+                "aiarmada/commerce-support": "self.version",
+                "aiarmada/membership": "self.version",
+                "filament/filament": "^5.11.1",
+                "php": "^8.5"
+            },
+            "require-dev": {
+                "nikic/php-parser": "^5"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "AIArmada\\FilamentMembership\\": "src/"
+                }
+            },
+            "scripts": {
+                "arch:boundaries": "@php tools/package-check.php",
+                "arch:boundaries:diff": "@php tools/package-check.php --diff-base=main",
+                "arch:writes": "@php tools/arch-writes.php",
+                "arch:check": [
+                    "@arch:boundaries",
+                    "@arch:writes"
+                ]
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Reusable Filament v5 membership administration for polymorphic subjects.",
+            "transport-options": {
+                "relative": true
+            }
+        },
+        {
             "name": "aiarmada/filament-organizations",
             "version": "dev-main",
             "dist": {
@@ -8696,6 +8736,7 @@
             },
             "require": {
                 "aiarmada/commerce-support": "self.version",
+                "aiarmada/filament-membership": "self.version",
                 "aiarmada/membership": "self.version",
                 "aiarmada/organizations": "self.version",
                 "filament/filament": "^5.11.1",

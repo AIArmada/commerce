@@ -14,7 +14,7 @@ translations, or product-specific permissions.
 ## What this package owns
 
 - `OrganizationResource` (generic org CRUD; app-specific profile fields stay in the host app)
-- Member and invitation relation managers (backed by `aiarmada/membership` actions)
+- Organization adapters for members, invitations and applications from `aiarmada/filament-membership`
 - Lifecycle/ownership actions (archive, restore, suspend, visibility, ownership transfer — all delegated to `aiarmada/organizations` actions)
 - Config `filament-organizations.php`: `navigation`, `resources`, `rate_limits`
 
