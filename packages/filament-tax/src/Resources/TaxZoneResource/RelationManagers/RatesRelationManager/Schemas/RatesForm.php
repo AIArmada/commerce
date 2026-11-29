@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentTax\Resources\TaxZoneResource\RelationManagers\RatesRelationManager\Schemas;
 
+use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -40,6 +41,10 @@ final class RatesForm
                     ->required()
                     ->helperText('Enter 600 for 6%, 1000 for 10%')
                     ->suffix('bp'),
+
+                DateTimePicker::make('effective_from')->label('Effective from'),
+
+                DateTimePicker::make('effective_until')->label('Effective until'),
 
                 Toggle::make('is_compound')
                     ->label('Compound Tax')

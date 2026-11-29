@@ -9,6 +9,7 @@ use AIArmada\Tax\Actions\SaveTaxZoneAction;
 use AIArmada\Tax\Models\TaxClass;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -87,6 +88,10 @@ final class TaxRateForm
 
                         Section::make('Application Rules')
                             ->schema([
+                                DateTimePicker::make('effective_from')->label('Effective from'),
+
+                                DateTimePicker::make('effective_until')->label('Effective until'),
+
                                 Toggle::make('is_compound')
                                     ->label('Compound Tax')
                                     ->helperText('Calculate this tax on top of other taxes')
