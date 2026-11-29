@@ -58,14 +58,17 @@ final class ItemsScopeResolver implements ConditionScopeResolverInterface
                             ? ItemConditionApplication::perUnit($condition, $totals[$id], $item->quantity)
                             : $condition->apply($totals[$id]);
                     }
+
                     break;
                 case ConditionApplication::PER_GROUP:
                     foreach ($this->groups($matching, $target->selector?->grouping) as $group) {
                         $this->applyGroup($condition, $group, $totals);
                     }
+
                     break;
                 case ConditionApplication::AGGREGATE:
                     $this->applyGroup($condition, array_keys($matching), $totals);
+
                     break;
                 case ConditionApplication::FREE_SHIPPING:
                     break;

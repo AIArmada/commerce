@@ -74,7 +74,6 @@ it('calculates buy x get y discounts against the cart', function (): void {
     expect($calculator->calculate($voucher, 6000, $cart))->toBe(2000);
 });
 
-
 it('uses net shipping rather than merchandise when calculating shipping voucher bases', function (): void {
     $cart = new Cart(new InMemoryStorage, 'shipping-voucher-base');
     $cart->add('a', 'A', 10000, 1);
