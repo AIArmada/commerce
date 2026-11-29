@@ -23,6 +23,8 @@ final class ProcessWebhookCallAction
      */
     private const STALE_PROCESSING_MINUTES = 30;
 
+    private const MAX_COLLISION_RETRIES = 3;
+
     /**
      * Canonical owner key for the dedup unique.
      *
@@ -140,9 +142,10 @@ final class ProcessWebhookCallAction
         ?callable $extractOwner,
         ?callable $claimAttributes,
         ?array $identity = null,
+        int $collisionRetries = 0,
     ): ?array {
         try {
-            return DB::transaction(function () use ($webhookCall, $extractEventType, $extractEventId, $extractOwner, $claimAttributes, &$identity): ?array {
+            return DB::transaction(function () use ($webhookCall, $extractEventType, $extractEventId, $extractOwner, $claimAttributes, &$identity, $collisionRetries): ?array {
                 /** @var WebhookCall|null $locked */
                 $locked = WebhookCall::query()
                     ->whereKey($webhookCall->getKey())
@@ -178,6 +181,12 @@ final class ProcessWebhookCallAction
                     ];
                 }
 
+                if ($collisionRetries > 0 && ! $this->releaseFailedHolder($locked, $identity)) {
+                    $this->markProcessedAsDuplicate($locked);
+
+                    return null;
+                }
+
                 $eventType = $identity['event_type'];
                 $locked->forceFill(array_merge(
                     $claimAttributes !== null ? $claimAttributes($locked, $eventType, $payload) : [],
@@ -192,52 +201,48 @@ final class ProcessWebhookCallAction
                 throw $e;
             }
 
-            $released = $this->releaseFailedHolder($webhookCall, $identity);
-
-            if ($released === null) {
+            if ($collisionRetries >= self::MAX_COLLISION_RETRIES) {
                 throw $e;
             }
 
-            if ($released) {
-                return $this->claim($webhookCall, $extractEventType, $extractEventId, $extractOwner, $claimAttributes, $identity);
-            }
-
-            $this->markProcessedAsDuplicate($webhookCall->getKey());
-
-            return null;
+            return $this->claim($webhookCall, $extractEventType, $extractEventId, $extractOwner, $claimAttributes, $identity, $collisionRetries + 1);
         }
     }
 
-    /** @param  array{event_type: string, event_id: string, owner_type: string|null, owner_id: string|null, owner_hash: string}  $identity */
-    private function releaseFailedHolder(WebhookCall $webhookCall, array $identity): ?bool
+    /**
+     * Resolve a unique-key collision inside the claimant's transaction.
+     *
+     * Superseding the failed holder and claiming its key commit together.
+     * If another transaction has already moved the key, try the write again.
+     *
+     * @param  array{event_type: string, event_id: string, owner_type: string|null, owner_id: string|null, owner_hash: string}  $identity
+     */
+    private function releaseFailedHolder(WebhookCall $webhookCall, array $identity): bool
     {
-        return DB::transaction(function () use ($webhookCall, $identity): ?bool {
-            $query = WebhookCall::query()
-                ->where('name', $webhookCall->name)
-                ->whereKeyNot($webhookCall->getKey())
-                ->where('event_id', $identity['event_id'])
-                ->where('event_type', $identity['event_type'])
-                ->where('owner_hash', $identity['owner_hash'])
-                ->lockForUpdate();
+        $holder = WebhookCall::query()
+            ->where('name', $webhookCall->name)
+            ->whereKeyNot($webhookCall->getKey())
+            ->where('event_id', $identity['event_id'])
+            ->where('event_type', $identity['event_type'])
+            ->where('owner_hash', $identity['owner_hash'])
+            ->lockForUpdate()
+            ->first();
 
-            $holder = $query->first();
-
-            if (! $holder instanceof WebhookCall) {
-                return null;
-            }
-
-            if ($holder->getAttribute('processed_at') !== null
-                || $holder->getAttribute('status') !== 'failed') {
-                return false;
-            }
-
-            $holder->forceFill([
-                'status' => 'superseded',
-                'event_id' => 'superseded:' . hash('sha256', (string) $holder->getKey() . ':' . microtime(true)),
-            ])->save();
-
+        if (! $holder instanceof WebhookCall) {
             return true;
-        });
+        }
+
+        if ($holder->getAttribute('processed_at') !== null
+            || $holder->getAttribute('status') !== 'failed') {
+            return false;
+        }
+
+        $holder->forceFill([
+            'status' => 'superseded',
+            'event_id' => 'superseded:' . hash('sha256', (string) $holder->getKey() . ':' . microtime(true)),
+        ])->save();
+
+        return true;
     }
 
     private function isStaleClaim(WebhookCall $locked): bool
@@ -271,9 +276,9 @@ final class ProcessWebhookCallAction
      * non-null event_type rows), and a stamped duplicate would masquerade
      * as a real delivery.
      */
-    private function markProcessedAsDuplicate(int | string $id): void
+    private function markProcessedAsDuplicate(WebhookCall $call): void
     {
-        $attributes = [
+        $call->forceFill([
             'status' => 'processed',
             'processed_at' => CarbonImmutable::now(),
             'event_id' => null,
@@ -281,12 +286,6 @@ final class ProcessWebhookCallAction
             'owner_type' => null,
             'owner_id' => null,
             'owner_hash' => null,
-        ];
-
-        WebhookCall::query()
-            ->whereKey($id)
-            ->whereNull('processed_at')
-            ->whereNotIn('status', ['processing', 'superseded'])
-            ->update($attributes);
+        ])->save();
     }
 }
