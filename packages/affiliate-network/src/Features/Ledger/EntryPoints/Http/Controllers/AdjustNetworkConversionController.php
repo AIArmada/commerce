@@ -79,7 +79,7 @@ final class AdjustNetworkConversionController extends Controller
         $linkId = $link instanceof OfferLinkRecord ? $link->id : null;
         $resolvedCouponCode = $coupon instanceof OfferCouponRecord ? $coupon->code : null;
 
-        $leg = $ledger->findLegByLinkOrCouponUnscoped($linkId, $resolvedCouponCode, $validated['external_reference'], $eventType);
+        $leg = $ledger->findLegByLinkOrCouponUnscoped($linkId, $resolvedCouponCode, $validated['external_reference'], $eventType, $site->id);
 
         if ($leg === null) {
             return response()->json(['message' => 'Conversion not found.'], 404);
