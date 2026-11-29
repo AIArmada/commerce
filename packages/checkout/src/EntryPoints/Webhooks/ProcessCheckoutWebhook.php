@@ -15,6 +15,10 @@ use Throwable;
 
 final class ProcessCheckoutWebhook extends CommerceWebhookProcessor
 {
+    private ?WebhookPayload $parsedPayload = null;
+
+    private bool $payloadParsed = false;
+
     /**
      * @param  array<string, mixed>  $payload
      */
@@ -79,6 +83,12 @@ final class ProcessCheckoutWebhook extends CommerceWebhookProcessor
             return;
         }
 
+        $parsed = $this->parseWebhookPayload($payload);
+
+        if ($parsed === null) {
+            return;
+        }
+
         app(ProcessCheckoutPaymentNotification::class)->handle(
             payload: $payload,
             expectedGateways: $expectedGateways,
@@ -88,7 +98,7 @@ final class ProcessCheckoutWebhook extends CommerceWebhookProcessor
                 'webhook_call_id' => $this->webhookCall->id,
                 'gateway' => $gateway,
             ],
-            webhookPayload: $this->parseWebhookPayload($payload),
+            webhookPayload: $parsed,
         );
     }
 
@@ -110,6 +120,11 @@ final class ProcessCheckoutWebhook extends CommerceWebhookProcessor
      */
     private function parseWebhookPayload(array $payload): ?WebhookPayload
     {
+        if ($this->payloadParsed) {
+            return $this->parsedPayload;
+        }
+
+        $this->payloadParsed = true;
         $handler = $this->resolveHandler();
 
         if ($handler === null) {
@@ -117,7 +132,7 @@ final class ProcessCheckoutWebhook extends CommerceWebhookProcessor
         }
 
         try {
-            return $handler->parseWebhook($this->toWebhookRequestData($payload));
+            return $this->parsedPayload = $handler->parseWebhook($this->toWebhookRequestData($payload));
         } catch (Throwable) {
             return null;
         }

@@ -19,7 +19,6 @@ use AIArmada\Checkout\Drivers\PromotionsAdapter;
 use AIArmada\Checkout\Drivers\ShippingAdapter;
 use AIArmada\Checkout\Drivers\TaxAdapter;
 use AIArmada\Checkout\Drivers\VouchersAdapter;
-use AIArmada\Checkout\EntryPoints\Http\Controllers\CheckoutWebhookController;
 use AIArmada\Checkout\EntryPoints\Listeners\RedeemVouchersOnCheckoutCompleted;
 use AIArmada\Checkout\Events\CheckoutCompleted;
 use AIArmada\Checkout\Exceptions\MissingPaymentGatewayException;
@@ -65,13 +64,13 @@ use AIArmada\Promotions\PromotionsServiceProvider;
 use AIArmada\Tax\TaxServiceProvider;
 use AIArmada\Vouchers\VoucherServiceProvider;
 use Illuminate\Contracts\Events\Dispatcher;
-use Illuminate\Support\Facades\Route;
 use Laravel\Octane\Events\RequestReceived;
 use Laravel\Octane\Events\RequestTerminated;
 use RuntimeException;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
 use Spatie\WebhookClient\Models\WebhookCall;
+use Spatie\WebhookClient\WebhookConfigRepository;
 use Spatie\WebhookClient\WebhookClientServiceProvider;
 
 final class CheckoutServiceProvider extends PackageServiceProvider
@@ -133,7 +132,6 @@ final class CheckoutServiceProvider extends PackageServiceProvider
             $resolver = $this->app->make(PaymentGatewayResolver::class);
             app(RegisterTaggedPaymentProcessors::class)->register($resolver);
             $this->configureSpatieWebhookClient();
-            $this->registerDynamicWebhookRoutes();
             $this->validatePaymentGatewayConfiguration($resolver);
             $this->freezeStepRegistry();
         });
@@ -343,6 +341,8 @@ final class CheckoutServiceProvider extends PackageServiceProvider
         config([
             'webhook-client.configs' => $configs,
         ]);
+
+        $this->app->forgetInstance(WebhookConfigRepository::class);
     }
 
     /**
@@ -386,28 +386,6 @@ final class CheckoutServiceProvider extends PackageServiceProvider
         }
 
         return $definitions;
-    }
-
-    protected function registerDynamicWebhookRoutes(): void
-    {
-        if (! config('checkout.routes.enabled', true)) {
-            return;
-        }
-
-        $definitions = $this->app->make(CheckoutWebhookRegistry::class)->definitions();
-
-        Route::prefix(config('checkout.routes.webhook_prefix', 'webhooks'))
-            ->middleware(config('checkout.routes.webhook_middleware', ['api']))
-            ->group(static function () use ($definitions): void {
-                foreach ($definitions as $definition) {
-                    if (Route::has($definition['config'])) {
-                        continue;
-                    }
-
-                    Route::post($definition['path'], CheckoutWebhookController::class)
-                        ->name($definition['config']);
-                }
-            });
     }
 
     protected function registerSpatieWebhookClient(): void

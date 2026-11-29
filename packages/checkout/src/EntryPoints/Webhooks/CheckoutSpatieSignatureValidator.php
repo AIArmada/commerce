@@ -60,7 +60,13 @@ final class CheckoutSpatieSignatureValidator implements SignatureValidator
 
         try {
             return $handler->verifyWebhook(WebhookRequestMapper::fromRequest($request));
-        } catch (Throwable) {
+        } catch (Throwable $exception) {
+            Log::channel(config('checkout.webhooks.log_channel') ?? config('logging.default'))
+                ->warning('Checkout webhook signature verification failed', [
+                    'webhook_key' => $webhookKey,
+                    'exception_type' => $exception::class,
+                ]);
+
             return false;
         }
     }
@@ -76,6 +82,10 @@ final class CheckoutSpatieSignatureValidator implements SignatureValidator
 
         if ($route instanceof Route) {
             $routeName = $route->getName();
+
+            if ($routeName === 'checkout.webhook.gateway') {
+                return $route->parameter('gateway') === $key ? $key : null;
+            }
 
             if (! is_string($routeName) || $routeName !== $config->name) {
                 return null;
@@ -94,13 +104,15 @@ final class CheckoutSpatieSignatureValidator implements SignatureValidator
 
             $parsed = $handler->parseWebhook($request);
 
-            // If a reference is present on a checkout webhook, verify it is either
-            // absent (e.g. generic Stripe event) or a valid checkout session reference.
-            if ($parsed->reference !== null && $parsed->reference !== '' && CheckoutPaymentReference::hasCheckoutPrefix($parsed->reference)) {
-                return CheckoutPaymentReference::sessionId($parsed->reference) !== null;
+            $references = [$parsed->reference, $parsed->metadata['checkout_session_id'] ?? null];
+
+            foreach ($references as $reference) {
+                if (is_string($reference) && CheckoutPaymentReference::sessionId($reference) !== null) {
+                    return true;
+                }
             }
 
-            return true;
+            return false;
         } catch (Throwable) {
             return false;
         }

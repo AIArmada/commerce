@@ -106,6 +106,7 @@ it('rejects a taxable checkout snapshot without canonical line data before payme
 
     $resolver = Mockery::mock(PaymentGatewayResolverInterface::class);
     $resolver->shouldReceive('hasGateway')->andReturnTrue();
+    $resolver->shouldReceive('getDefaultGateway')->andReturn('chip');
 
     $errors = (new ProcessPaymentStep($resolver))->validate($session);
 
@@ -120,6 +121,7 @@ it('rejects invalid or negative checkout totals before payment', function (): vo
 
     $resolver = Mockery::mock(PaymentGatewayResolverInterface::class);
     $resolver->shouldReceive('hasGateway')->andReturnTrue();
+    $resolver->shouldReceive('getDefaultGateway')->andReturn('chip');
 
     $errors = (new ProcessPaymentStep($resolver))->validate($session);
 
@@ -141,6 +143,7 @@ it('rejects a negative shipping tax snapshot before payment', function (): void 
 
     $resolver = Mockery::mock(PaymentGatewayResolverInterface::class);
     $resolver->shouldReceive('hasGateway')->andReturnTrue();
+    $resolver->shouldReceive('getDefaultGateway')->andReturn('chip');
 
     $errors = (new ProcessPaymentStep($resolver))->validate($session);
 

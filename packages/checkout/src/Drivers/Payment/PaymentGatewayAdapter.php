@@ -215,6 +215,10 @@ final readonly class PaymentGatewayAdapter implements PaymentCompensationInterfa
             return route($routeName);
         }
 
+        if (Route::has('checkout.webhook.gateway')) {
+            return route('checkout.webhook.gateway', ['gateway' => $this->getWebhookPath()]);
+        }
+
         return null;
     }
 }
