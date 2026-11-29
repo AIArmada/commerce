@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Cart\Models\Traits;
 
+use AIArmada\Cart\Conditions\CartCondition;
 use AIArmada\Cart\Conditions\Enums\ConditionApplication;
 use AIArmada\Cart\Conditions\Enums\ConditionScope;
 use AIArmada\Cart\Conditions\ItemConditionApplication;
@@ -11,6 +12,7 @@ use AIArmada\Cart\Runtime\Conditions\Pipeline\Resolvers\ConditionSelectorMatcher
 use AIArmada\Cart\Support\CartMoney;
 use Akaunting\Money\Currency;
 use Akaunting\Money\Money;
+use Closure;
 
 /**
  * Provides Money handling for CartItem.
@@ -174,6 +176,12 @@ trait MoneyTrait
      */
     public function getRawSubtotal(): int
     {
+        return $this->calculateRawSubtotal();
+    }
+
+    /** @param (Closure(CartCondition, int): void)|null $onAdjustment */
+    public function calculateRawSubtotal(?Closure $onAdjustment = null): int
+    {
         $subtotal = $this->getRawSubtotalWithoutConditions();
         $matcher = new ConditionSelectorMatcher;
 
@@ -184,12 +192,23 @@ trait MoneyTrait
                 continue;
             }
 
-            $subtotal = $target->application === ConditionApplication::PER_UNIT || $target->scope === ConditionScope::CART
+            $nextSubtotal = $target->application === ConditionApplication::PER_UNIT || $target->scope === ConditionScope::CART
                 ? ItemConditionApplication::perUnit($condition, $subtotal, $this->quantity)
                 : $condition->apply($subtotal);
+
+            $onAdjustment?->__invoke($condition, $nextSubtotal - $subtotal);
+            $subtotal = $nextSubtotal;
         }
 
         return $subtotal;
+    }
+
+    /**
+     * Get raw subtotal in cents without conditions applied.
+     */
+    public function getRawSubtotalForQuantity(int $quantity, int $offset = 0): int
+    {
+        return ItemConditionApplication::subtotalForQuantity($this->getRawSubtotal(), $this->quantity, $quantity, $offset);
     }
 
     /**

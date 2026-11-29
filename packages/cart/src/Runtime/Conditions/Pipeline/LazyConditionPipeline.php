@@ -264,6 +264,9 @@ final class LazyConditionPipeline
             $this->context->initialAmount(),
             $finalAmount,
             $this->memoizedPhases,
+            $this->context->state()->itemTotals(),
+            $this->context->state()->shippingTotal(),
+            $this->context->state()->adjustments(),
         );
 
         $this->isStale = false;

@@ -32,15 +32,9 @@ final class ItemsScopeResolver implements ConditionScopeResolverInterface
         CartConditionCollection $conditions,
         int $currentAmount
     ): int {
-        $items = [];
-        $totals = [];
-
-        foreach ($phaseContext->pipelineContext->cart()->getItems() as $item) {
-            $items[$item->id] = $item;
-            $totals[$item->id] = $item->getRawSubtotal();
-        }
-
-        $initial = array_sum($totals);
+        $state = $phaseContext->pipelineContext->state();
+        $items = $state->items();
+        $totals = $state->itemTotals();
 
         foreach ($conditions->sortByOrder() as $condition) {
             $target = $condition->getTargetDefinition();
@@ -49,6 +43,8 @@ final class ItemsScopeResolver implements ConditionScopeResolverInterface
             if ($matching === []) {
                 continue;
             }
+
+            $before = array_sum($totals);
 
             switch ($target->application) {
                 case ConditionApplication::PER_ITEM:
@@ -73,9 +69,15 @@ final class ItemsScopeResolver implements ConditionScopeResolverInterface
                 case ConditionApplication::FREE_SHIPPING:
                     break;
             }
+
+            $nextAmount = max(0, $currentAmount + array_sum($totals) - $before);
+            $state->record($condition, $nextAmount - $currentAmount);
+            $currentAmount = $nextAmount;
         }
 
-        return max(0, $currentAmount + array_sum($totals) - $initial);
+        $state->setItemTotals($totals);
+
+        return $currentAmount;
     }
 
     /**

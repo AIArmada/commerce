@@ -46,6 +46,7 @@ final class ConditionPipeline
 
     public function process(ConditionPipelineContext $context): ConditionPipelineResult
     {
+        $context->resetState();
         $conditionsByPhase = $context->conditions()->groupByPhase();
         $amount = $context->initialAmount();
         $initialAmount = $amount;
@@ -72,7 +73,14 @@ final class ConditionPipeline
             $amount = $finalAmount;
         }
 
-        return new ConditionPipelineResult($initialAmount, $amount, $phaseResults);
+        return new ConditionPipelineResult(
+            $initialAmount,
+            $amount,
+            $phaseResults,
+            $context->state()->itemTotals(),
+            $context->state()->shippingTotal(),
+            $context->state()->adjustments(),
+        );
     }
 
     /**

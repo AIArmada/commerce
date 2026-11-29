@@ -6,11 +6,12 @@ namespace AIArmada\Cart\Runtime\Conditions\Pipeline;
 
 use AIArmada\Cart\Cart;
 use AIArmada\Cart\Collections\CartConditionCollection;
-use AIArmada\Cart\Models\CartItem;
 
 final class ConditionPipelineContext
 {
     private ?int $initialAmount = null;
+
+    private ?ConditionPipelineState $state = null;
 
     private readonly ?int $explicitInitialAmount;
 
@@ -44,11 +45,22 @@ final class ConditionPipelineContext
 
     public function invalidate(): void
     {
-        $this->initialAmount = $this->explicitInitialAmount;
+        $this->resetState();
 
         if (! $this->explicitConditions) {
             $this->conditions = null;
         }
+    }
+
+    public function resetState(): void
+    {
+        $this->state = null;
+        $this->initialAmount = $this->explicitInitialAmount;
+    }
+
+    public function state(): ConditionPipelineState
+    {
+        return $this->state ??= new ConditionPipelineState($this->cart->getItems());
     }
 
     public function initialAmount(): int
@@ -57,10 +69,7 @@ final class ConditionPipelineContext
             return $this->initialAmount;
         }
 
-        $items = $this->cart->getItems();
-        $this->initialAmount = (int) $items->sum(
-            static fn (CartItem $item) => $item->getRawSubtotal()
-        );
+        $this->initialAmount = (int) array_sum($this->state()->itemTotals());
 
         return $this->initialAmount;
     }

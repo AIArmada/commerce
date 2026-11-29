@@ -23,34 +23,49 @@ final class CartScopeResolver implements ConditionScopeResolverInterface
         int $currentAmount
     ): int {
         if ($phaseContext->phase === ConditionPhase::SHIPPING) {
-            return $currentAmount + $this->shippingTotal($conditions, $currentAmount);
+            $shipping = $this->shippingTotal($phaseContext, $conditions, $currentAmount);
+            $phaseContext->pipelineContext->state()->setShippingTotal($shipping);
+
+            return $currentAmount + $shipping;
         }
 
         foreach ($conditions->sortByOrder() as $condition) {
-            $currentAmount = $condition->apply($currentAmount);
+            $nextAmount = $condition->apply($currentAmount);
+            $phaseContext->pipelineContext->state()->record($condition, $nextAmount - $currentAmount);
+            $currentAmount = $nextAmount;
         }
 
         return $currentAmount;
     }
 
-    private function shippingTotal(CartConditionCollection $conditions, int $merchandise): int
+    private function shippingTotal(ConditionPipelinePhaseContext $context, CartConditionCollection $conditions, int $merchandise): int
     {
         $shipping = 0;
         $ordered = $conditions->sortByOrder();
 
+        $state = $context->pipelineContext->state();
+
+        foreach ($ordered as $condition) {
+            if (! $condition->waivesShipping() && $condition->isCharge()) {
+                $delta = $condition->apply($merchandise) - $merchandise;
+                $shipping += $delta;
+                $state->record($condition, $delta, shippingBucket: true);
+            }
+        }
+
         foreach ($ordered as $condition) {
             if ($condition->waivesShipping()) {
-                return 0;
-            }
+                $state->record($condition, -$shipping, shippingBucket: true);
 
-            if ($condition->isCharge()) {
-                $shipping += $condition->apply($merchandise) - $merchandise;
+                return 0;
             }
         }
 
         foreach ($ordered as $condition) {
             if (! $condition->isCharge()) {
-                $shipping = $condition->apply($shipping);
+                $nextShipping = $condition->apply($shipping);
+                $state->record($condition, $nextShipping - $shipping, shippingBucket: true);
+                $shipping = $nextShipping;
             }
         }
 
