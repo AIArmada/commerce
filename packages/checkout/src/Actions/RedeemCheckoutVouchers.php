@@ -30,33 +30,34 @@ final readonly class RedeemCheckoutVouchers
         }
 
         $orderId = $session->order_id;
+
+        if (! is_string($orderId) || $orderId === '') {
+            throw new InvalidArgumentException('Voucher redemption requires an order.');
+        }
+
         $voucherService = app(VoucherServiceInterface::class);
 
         foreach ($commitments as $commitment) {
-
             $voucherId = $commitment->meta['voucher_id'] ?? null;
 
             if ($commitment->reservationToken === '' || ! is_string($voucherId) || $voucherId === '') {
                 throw new InvalidArgumentException('Voucher commitments require an exact voucher identity.');
             }
 
-            try {
-                if (is_string($orderId) && $orderId !== '') {
-                    $currency = is_string($session->currency) && $session->currency !== ''
-                        ? $session->currency
-                        : null;
+            $currency = is_string($session->currency) && $session->currency !== ''
+                ? $session->currency
+                : null;
 
-                    $voucherService->redeem(
-                        code: $commitment->reservationToken,
-                        orderId: $orderId,
-                        discountAmount: $commitment->appliedAmount,
-                        currency: $currency,
-                        voucherId: $voucherId,
-                    );
-                }
-            } finally {
-                $voucherService->release($commitment->reservationToken, (string) $session->getKey(), $voucherId);
-            }
+            // Redemption is idempotent for the voucher and order. Keep the
+            // reservation until redemption succeeds so a retry cannot lose it.
+            $voucherService->redeem(
+                code: $commitment->reservationToken,
+                orderId: $orderId,
+                discountAmount: $commitment->appliedAmount,
+                currency: $currency,
+                voucherId: $voucherId,
+            );
+            $voucherService->release($commitment->reservationToken, (string) $session->getKey(), $voucherId);
         }
     }
 

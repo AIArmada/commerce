@@ -272,13 +272,14 @@ final class CheckoutService implements CheckoutServiceInterface
                 $paymentData = $session->payment_data ?? [];
                 $paymentData['retry_requested_for_attempt'] = $attempts;
 
-                CheckoutSessionStore::setStepState($session, 'process_payment', StepStatus::Pending);
-                CheckoutSessionStore::persist($session, [
+                $states = $session->step_states ?? [];
+                $states['process_payment'] = StepStatus::Pending->value;
+                CheckoutSessionStore::persistAndTransition($session, [
+                    'step_states' => $states,
                     'payment_redirect_url' => null,
                     'error_message' => null,
                     'payment_data' => $paymentData,
-                ]);
-                CheckoutSessionStore::transitionStatus($session, Processing::class);
+                ], Processing::class);
 
                 return $this->attemptManager()->captureFailureOrigin($session);
             });
@@ -1151,9 +1152,12 @@ final class CheckoutService implements CheckoutServiceInterface
         // would only add a savepoint without changing rollback semantics.
         $this->dispatchPaymentCompleted($session);
 
-        CheckoutSessionStore::setStepState($session, 'process_payment', StepStatus::Completed);
-        CheckoutSessionStore::transitionStatus($session, Processing::class);
-        CheckoutSessionStore::persist($session, ['payment_redirect_url' => null]);
+        $states = $session->step_states ?? [];
+        $states['process_payment'] = StepStatus::Completed->value;
+        CheckoutSessionStore::persistAndTransition($session, [
+            'step_states' => $states,
+            'payment_redirect_url' => null,
+        ], Processing::class);
 
         return $this->continueFromStep($session, 'process_payment');
     }

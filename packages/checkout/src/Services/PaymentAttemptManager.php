@@ -911,28 +911,28 @@ final class PaymentAttemptManager
             $revision = $this->bumpAttemptRevision($paymentData);
             $origin = new PaymentFailureOrigin($claim->number, $revision, claimed: true);
 
-            CheckoutSessionStore::persist($session, [
+            $attributes = [
                 'payment_id' => $result->paymentId,
                 'payment_data' => $paymentData,
-            ]);
+            ];
 
             if ($result->requiresRedirect()) {
-                CheckoutSessionStore::persist($session, ['payment_redirect_url' => $result->redirectUrl]);
-                CheckoutSessionStore::transitionStatus($session, AwaitingPayment::class);
+                $attributes['payment_redirect_url'] = $result->redirectUrl;
+                CheckoutSessionStore::persistAndTransition($session, $attributes, AwaitingPayment::class);
 
                 return $origin;
             }
 
             if ($result->isSuccessful()) {
-                if (! $session->status->is(Processing::class)) {
-                    CheckoutSessionStore::transitionStatus($session, Processing::class);
-                }
+                CheckoutSessionStore::persistAndTransition($session, $attributes, Processing::class);
 
                 return $origin;
             }
 
             if ($result->status->isFinal()) {
-                CheckoutSessionStore::transitionStatus($session, PaymentFailed::class);
+                CheckoutSessionStore::persistAndTransition($session, $attributes, PaymentFailed::class);
+            } else {
+                CheckoutSessionStore::persist($session, $attributes);
             }
 
             // Unknown or known non-terminal outcomes (an uncertain creation

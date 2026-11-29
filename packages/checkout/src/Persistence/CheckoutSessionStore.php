@@ -106,6 +106,22 @@ final readonly class CheckoutSessionStore
         return $session;
     }
 
+    /**
+     * @param  array<string, mixed>  $attributes
+     * @param  class-string<CheckoutState>  $stateClass
+     */
+    public static function persistAndTransition(CheckoutSession $session, array $attributes, string $stateClass): void
+    {
+        if ($session->status->is($stateClass)) {
+            self::persist($session, $attributes);
+
+            return;
+        }
+
+        $session->forceFill($attributes);
+        self::transitionStatus($session, $stateClass);
+    }
+
     /** @param array<string, mixed> $attributes */
     public static function persistTotals(CheckoutSession $session, array $attributes): void
     {

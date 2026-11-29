@@ -294,6 +294,8 @@ it('reserves and redeems the committed voucher identity when a tenant shadows a 
         $order = Order::factory()->create(['currency' => 'MYR']);
         $session = new CheckoutSession;
         $session->id = 'voucher-identity-session';
+        $session->owner_type = $owner->getMorphClass();
+        $session->owner_id = $owner->getKey();
         $session->order_id = $order->getKey();
         $session->currency = 'MYR';
         $session->subtotal = 1000;
