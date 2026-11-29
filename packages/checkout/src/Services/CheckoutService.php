@@ -398,8 +398,21 @@ final class CheckoutService implements CheckoutServiceInterface
         array $payload = [],
     ): CheckoutResult {
         return $this->withSessionOwnerContext($session, function () use ($session, $callbackType, $payload): CheckoutResult {
-            $handle = function () use ($session, $callbackType, $payload): CheckoutResult {
+            $observed = null;
+            $identity = null;
+
+            if ($callbackType === 'success' && $payload === [] && $this->paymentResolver !== null && $session->payment_id !== null) {
+                $identity = $this->callbackObservationIdentity($session);
+                $processor = $this->paymentResolver->resolve($this->currentAttemptGateway($session));
+                $observed = $this->checkPaymentStatus($processor, $session);
+            }
+
+            $handle = function () use ($session, $callbackType, $payload, $observed, $identity): CheckoutResult {
                 $this->lockAndRefreshSession($session);
+
+                if ($identity !== null && ($identity !== $this->callbackObservationIdentity($session) || ($session->status->isTerminal() && ! $session->status->is(Completed::class)))) {
+                    return CheckoutResultFactory::failed($session, 'Payment attempt changed during verification');
+                }
 
                 if ($this->attemptManager()->hasPendingCompensation($session)) {
                     return CheckoutResultFactory::reconciliation($session, 'Payment compensation requires reconciliation');
@@ -426,9 +439,15 @@ final class CheckoutService implements CheckoutServiceInterface
                     }
 
                     if ($session->status->canCancel()) {
-                        $this->stepExecutor->compensate($session);
                         CheckoutSessionStore::transitionStatus($session, Cancelled::class);
-                        $this->events->dispatch(new CheckoutCancelled($session));
+                        $session->getConnection()->afterCommit(function () use ($session): void {
+                            $owner = OwnerContext::fromTypeAndIdOrFail($session->owner_type, $session->owner_id);
+
+                            OwnerContext::withOwner($owner, function () use ($session): void {
+                                $this->stepExecutor->compensate($session);
+                                $this->events->dispatch(new CheckoutCancelled($session));
+                            });
+                        });
                     }
 
                     return CheckoutResultFactory::failed($session, 'Payment was cancelled');
@@ -489,7 +508,7 @@ final class CheckoutService implements CheckoutServiceInterface
                         return CheckoutResultFactory::failed($session, 'Payment has already been compensated');
                     }
 
-                    return $this->verifyAndCompletePayment($session, $payload);
+                    return $this->verifyAndCompletePayment($session, $payload, $observed);
                 }
 
                 return CheckoutResultFactory::failed($session, 'Unknown callback type');
@@ -960,13 +979,11 @@ final class CheckoutService implements CheckoutServiceInterface
     /**
      * @param  array<string, mixed>  $payload
      */
-    private function verifyAndCompletePayment(CheckoutSession $session, array $payload): CheckoutResult
+    private function verifyAndCompletePayment(CheckoutSession $session, array $payload, ?PaymentResult $paymentResult = null): CheckoutResult
     {
         $paymentVerified = false;
         $hasPaymentEvidence = false;
         $matchesCheckout = false;
-        $paymentResult = null;
-
         if (! empty($payload) && $this->paymentResolver !== null) {
             $processor = $this->paymentResolver->resolve($this->currentAttemptGateway($session));
             $paymentResult = $processor->handleCallback($payload);
@@ -988,9 +1005,6 @@ final class CheckoutService implements CheckoutServiceInterface
                     gatewayResponse: $payload,
                 ),
             };
-        } elseif ($this->paymentResolver !== null && $session->payment_id !== null) {
-            $processor = $this->paymentResolver->resolve($this->currentAttemptGateway($session));
-            $paymentResult = $this->checkPaymentStatus($processor, $session);
         }
 
         if ($paymentResult !== null) {
@@ -1275,6 +1289,19 @@ final class CheckoutService implements CheckoutServiceInterface
         }
 
         return preg_match('/^[A-Z]{3}$/', mb_strtoupper(mb_trim($paymentResult->currency))) === 1;
+    }
+
+    /** @return array<int, mixed> */
+    private function callbackObservationIdentity(CheckoutSession $session): array
+    {
+        return [
+            (int) $session->payment_attempts,
+            data_get($session->payment_data, 'payment_attempt_revision'),
+            data_get($session->payment_data, 'callback_token'),
+            $session->payment_id,
+            $this->currentAttemptGateway($session),
+            $this->attemptManager()->frozenProvider($session),
+        ];
     }
 
     private function checkPaymentStatus(

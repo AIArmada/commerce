@@ -62,9 +62,7 @@ final class ResolveCustomerStep extends AbstractCheckoutStep
             $shippingData = $session->shipping_data ?? [];
             $user = auth()->check() ? auth()->user() : null;
 
-            if ($user instanceof Model) {
-                $this->storeCheckoutActorReference($session, $user);
-            }
+            $this->storeCheckoutActorReference($session, $user instanceof Model ? $user : null);
 
             $resolved = $this->paymentSubjectResolver->resolve(new PaymentSubjectContext(
                 gateway: $session->selected_payment_gateway ?? (string) config('checkout.payment.default_gateway', 'chip'),
@@ -137,21 +135,16 @@ final class ResolveCustomerStep extends AbstractCheckoutStep
         });
     }
 
-    private function storeCheckoutActorReference(CheckoutSession $session, Model $user): void
+    private function storeCheckoutActorReference(CheckoutSession $session, ?Model $user): void
     {
-        $actorId = $user->getKey();
-
-        if ($actorId === null) {
-            return;
-        }
-
+        $actorId = $user?->getKey();
         $paymentData = $session->payment_data ?? [];
-        $actorReference = [
+        $actorReference = $user !== null && $actorId !== null ? [
             'type' => $user->getMorphClass(),
             'id' => (string) $actorId,
-        ];
+        ] : null;
 
-        if (($paymentData['checkout_actor'] ?? null) === $actorReference) {
+        if (array_key_exists('checkout_actor', $paymentData) && $paymentData['checkout_actor'] === $actorReference) {
             return;
         }
 

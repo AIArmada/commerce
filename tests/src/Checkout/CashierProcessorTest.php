@@ -210,3 +210,33 @@ it('uses the payment contract refund state for a refreshed Stripe payment', func
     expect($result->status)->toBe(PaymentStatus::Refunded)
         ->and($result->transactionId)->toBeNull();
 });
+
+it('verifies Stripe payment intent and checkout session settlement from native envelopes', function (array $object, string $expectedId): void {
+    $result = (new CashierProcessor)->handleCallback([
+        'id' => 'evt_payment',
+        'data' => ['object' => $object],
+    ]);
+
+    expect($result->status)->toBe(PaymentStatus::Completed)
+        ->and($result->paymentId)->toBe($expectedId)
+        ->and($result->amount)->toBe(2500)
+        ->and($result->currency)->toBe('MYR');
+})->with([
+    [['id' => 'pi_paid', 'status' => 'succeeded', 'amount' => 3000, 'amount_received' => 2500, 'currency' => 'myr'], 'pi_paid'],
+    [['id' => 'cs_paid', 'status' => 'complete', 'payment_status' => 'paid', 'amount_total' => 2500, 'currency' => 'myr'], 'cs_paid'],
+]);
+
+it('does not treat a complete but unpaid Stripe checkout session as settled', function (): void {
+    $result = (new CashierProcessor)->handleCallback([
+        'id' => 'evt_unpaid',
+        'data' => ['object' => [
+            'id' => 'cs_unpaid',
+            'status' => 'complete',
+            'payment_status' => 'unpaid',
+            'amount_total' => 2500,
+            'currency' => 'myr',
+        ]],
+    ]);
+
+    expect($result->status)->toBe(PaymentStatus::Pending);
+});

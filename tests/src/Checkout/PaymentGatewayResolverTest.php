@@ -11,7 +11,6 @@ use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
 use AIArmada\Checkout\Services\PaymentGatewayResolver;
 
 describe('PaymentGatewayResolver', function (): void {
-
     it('rejects conflicting registrations for the same identifier', function (): void {
         $resolver = new PaymentGatewayResolver(null, ['test']);
         $resolver->register('test', createMockProcessor('test'));

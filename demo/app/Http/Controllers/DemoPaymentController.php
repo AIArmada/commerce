@@ -56,7 +56,7 @@ final class DemoPaymentController extends Controller
                 $paymentData['demo_gateway'] = [
                     'status' => $status,
                     'payment_id' => $session->payment_id,
-                    'transaction_id' => $decision === 'success' ? 'demo-txn-'.Str::upper(Str::random(12)) : null,
+                    'transaction_id' => $decision === 'success' ? 'demo-txn-' . Str::upper(Str::random(12)) : null,
                     'amount' => $session->grand_total,
                     'currency' => $session->currency,
                     'requested_payment_method' => $paymentData['requested_payment_method'] ?? null,

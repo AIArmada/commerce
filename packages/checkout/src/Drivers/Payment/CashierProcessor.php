@@ -126,6 +126,7 @@ final class CashierProcessor implements ProviderAwarePaymentProcessorInterface
                 'cancelled', 'canceled', 'expired' => PaymentStatus::Cancelled,
                 'refunded' => PaymentStatus::Refunded,
                 'partially_refunded' => PaymentStatus::PartiallyRefunded,
+                'pending', 'unpaid' => PaymentStatus::Pending,
                 'pending_refund', 'attempted_refund' => PaymentStatus::Processing,
                 default => PaymentStatus::Processing,
             };
