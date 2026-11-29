@@ -23,6 +23,7 @@ use AIArmada\Rewards\Enums\RewardAppealStatus;
 use AIArmada\Rewards\Enums\RewardAwardStatus;
 use AIArmada\Rewards\Enums\RewardMilestoneStatus;
 use AIArmada\Rewards\Enums\RewardPayoutRequestStatus;
+use AIArmada\Rewards\Enums\RewardRecoveryKind;
 use AIArmada\Rewards\Features\Enrollment\Api\RewardEnrollmentConsentApi;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAppeal;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAppealDecision;
@@ -31,6 +32,7 @@ use AIArmada\Rewards\Features\Entitlements\Models\RewardAwardEntry;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardCapCounter;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardMilestoneContribution;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardMilestoneCycle;
+use AIArmada\Rewards\Features\Entitlements\Models\RewardRecovery;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardSourceComponentClaim;
 use AIArmada\Rewards\Features\Entitlements\Persistence\RewardApprovalLocks;
 use AIArmada\Rewards\Features\Entitlements\Persistence\RewardAwardGuard;
@@ -1347,7 +1349,15 @@ final readonly class TransitionRewardAwardAction
         }
 
         if ($request->status === RewardPayoutRequestStatus::Confirmed->value) {
-            if (($entryEvidence['reversal_prepared'] ?? null) !== true || ! $request->hasConfirmation) {
+            $recoveryExists = RewardRecovery::query()
+                ->where('award_id', $award->getKey())
+                ->where('payout_request_id', $request->id)
+                ->where('kind', RewardRecoveryKind::Receivable)
+                ->where('amount_minor', $request->amountMinor)
+                ->where('currency', $request->currency)
+                ->exists();
+
+            if (($entryEvidence['reversal_prepared'] ?? null) !== true || ! $request->hasConfirmation || ! $recoveryExists) {
                 throw new InvalidArgumentException(
                     'Refused: cash payout is confirmed; reverse through the recovery-aware fulfillment connector so recovery is prepared first.'
                 );
