@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Events\NetworkConversionRecorded;
+use AIArmada\AffiliateNetwork\Features\Attribution\Actions\AssignOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\RecordLinkCounters;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
@@ -134,6 +135,49 @@ describe('network ledger bridge', function (): void {
             ->and($purchase->fresh()->status)->toBe(LegStatus::Posted)
             ->and(app(MerchantLedger::class)->findPosting('marketplace', (string) $this->link->getKey(), 'BRIDGE-MULTI', 'purchase')?->commissionMinor)->toBe(2000)
             ->and(AffiliateBalance::query()->where('affiliate_id', $this->affiliate->getKey())->where('currency', 'USD')->firstOrFail()->holding_minor)->toBe(2000);
+    });
+
+    test('coupon-only reversals isolate identical codes and references across merchant sites', function (): void {
+        $otherSite = AffiliateSite::factory()->verified()->create(['domain' => 'other-bridge-example.com']);
+        $otherOffer = AffiliateOffer::factory()->published()->forSite($otherSite)->create([
+            'requires_approval' => false,
+            'rate_base_bp' => 1000,
+            'rate_fixed_minor' => null,
+            'currency' => 'USD',
+        ]);
+
+        $record = function (AffiliateOffer $offer): NetworkConversionLeg {
+            $coupon = app(AssignOfferCoupon::class)->execute((string) $offer->getKey(), (string) $this->affiliate->getKey(), 'SAVE10');
+
+            return app(RecordNetworkConversion::class)->execute(
+                offerId: (string) $offer->getKey(),
+                affiliateId: (string) $this->affiliate->getKey(),
+                revenueMinor: 10000,
+                currency: 'USD',
+                externalReference: 'SAME-ORDER',
+                couponId: (string) $coupon->getKey(),
+                couponCode: $coupon->code,
+            );
+        };
+
+        $first = $record($this->offer);
+        $second = $record($otherOffer);
+        $firstPosting = AffiliateConversion::query()->where('source_ref', 'coupon:' . $this->site->getKey() . ':SAVE10')->firstOrFail();
+        $secondPosting = AffiliateConversion::query()->where('source_ref', 'coupon:' . $otherSite->getKey() . ':SAVE10')->firstOrFail();
+
+        expect($firstPosting->getKey())->not->toBe($secondPosting->getKey());
+
+        app(ReverseConversionLeg::class)->execute((string) $first->getKey(), 'network refund');
+
+        expect($first->fresh()->status)->toBe(LegStatus::Reversed)
+            ->and($firstPosting->fresh()->status->getValue())->toBe('rejected')
+            ->and($second->fresh()->status)->toBe(LegStatus::Posted)
+            ->and(AffiliateBalance::query()->where('affiliate_id', $this->affiliate->getKey())->where('currency', 'USD')->firstOrFail()->holding_minor)->toBe(1000);
+
+        app(VoidAffiliateConversion::class)->handle($secondPosting, 'merchant refund');
+
+        expect($second->fresh()->status)->toBe(LegStatus::Reversed)
+            ->and(AffiliateBalance::query()->where('affiliate_id', $this->affiliate->getKey())->where('currency', 'USD')->firstOrFail()->holding_minor)->toBe(0);
     });
 
     test('external payout is not clamped by local commission configuration', function (): void {
