@@ -251,6 +251,9 @@ jobs:
             composer --working-dir="packages/${package}" arch:boundaries || failed=1
             echo "::endgroup::"
             echo "::group::${package} write ownership"
+            if [ ! -e "packages/${package}/vendor" ] && [ ! -L "packages/${package}/vendor" ]; then
+              ln -s ../../vendor "packages/${package}/vendor" || failed=1
+            fi
             composer --working-dir="packages/${package}" arch:writes || failed=1
             echo "::endgroup::"
           done
