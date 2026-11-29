@@ -10,7 +10,7 @@ use AIArmada\AffiliateNetwork\Data\NetworkPostedConversion;
 /**
  * Persist network conversions to the system of record for money.
  *
- * Posting is idempotent on (network link, external reference):
+ * Posting is idempotent on (network link or coupon, external reference, event type):
  * redeliveries return the existing posting. A null return means the
  * draft references an unknown affiliate and nothing was posted.
  */
@@ -18,12 +18,12 @@ interface NetworkLedger
 {
     public function post(NetworkConversionDraft $draft): ?NetworkPostedConversion;
 
-    public function findPosted(string $linkId, string $externalReference): ?NetworkPostedConversion;
+    public function findPosted(string $linkId, string $externalReference, string $eventType = 'purchase'): ?NetworkPostedConversion;
 
     /**
      * Retract a posting (refund/void). Idempotent; null when never posted.
      */
-    public function voidPosting(string $linkId, string $externalReference, string $reason): ?NetworkPostedConversion;
+    public function voidPosting(string $linkId, string $externalReference, string $reason, string $eventType = 'purchase'): ?NetworkPostedConversion;
 
     /**
      * Ledger legs for one link, for counter reconciliation.
