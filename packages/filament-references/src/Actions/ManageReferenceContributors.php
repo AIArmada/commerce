@@ -13,6 +13,7 @@ use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TagsInput;
+use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -30,15 +31,21 @@ final class ManageReferenceContributors
             ->modalDescription('Enter the complete contributor ID set for the selected role and type. All previous links for that role are replaced; an empty set removes them.')
             ->schema([
                 Select::make('role')
-                    ->options(fn (Reference $record): array => collect(ReferenceContributorRole::cases())
-                        ->filter(fn (ReferenceContributorRole $role): bool => $role !== ReferenceContributorRole::Author || $record->record_kind === ReferenceRecordKind::Work)
-                        ->mapWithKeys(fn (ReferenceContributorRole $role): array => [$role->value => $role->label()])->all())
+                    ->options(fn (Reference $record): array => self::roles($record))
                     ->required(),
                 Select::make('type')->options(fn (): array => self::types())->required(),
                 TagsInput::make('ids')->label('Contributor UUIDs')->default([]),
             ])
-            ->action(function (Reference $record, array $data): void {
-                self::sync($record, $data);
+            ->action(function (Action $action, Reference $record, array $data): void {
+                try {
+                    self::sync($record, $data);
+                } catch (ValidationException $exception) {
+                    Notification::make()->title('Contributors not updated')->body($exception->getMessage())->danger()->send();
+                    $action->halt();
+                }
+
+                $record->refresh();
+                Notification::make()->title('Contributors updated')->success()->send();
             });
     }
 
@@ -47,7 +54,15 @@ final class ManageReferenceContributors
     {
         $types = config('filament-references.features.contributor_types', []);
 
-        return is_array($types) ? array_filter($types, fn (mixed $label, mixed $type): bool => is_string($type) && is_string($label), ARRAY_FILTER_USE_BOTH) : [];
+        return is_array($types) ? array_filter($types, fn (mixed $label, mixed $type): bool => is_string($type) && is_string($label) && mb_trim($type) !== '' && mb_trim($label) !== '', ARRAY_FILTER_USE_BOTH) : [];
+    }
+
+    /** @return array<string, string> */
+    public static function roles(Reference $record): array
+    {
+        return collect(ReferenceContributorRole::cases())
+            ->filter(fn (ReferenceContributorRole $role): bool => $role !== ReferenceContributorRole::Author || $record->record_kind === ReferenceRecordKind::Work)
+            ->mapWithKeys(fn (ReferenceContributorRole $role): array => [$role->value => $role->label()])->all();
     }
 
     /** @param array<string, mixed> $data */
@@ -56,11 +71,15 @@ final class ManageReferenceContributors
         abort_if(ReferenceResource::isReadOnly(), 403);
         Gate::forUser(Filament::auth()->user())->authorize('update', $record);
 
+        if (is_array($data['ids'] ?? null)) {
+            $data['ids'] = array_map(fn (mixed $id): mixed => is_string($id) ? mb_strtolower(mb_trim($id)) : $id, $data['ids']);
+        }
+
         $data = Validator::make($data, [
-            'role' => ['required', Rule::enum(ReferenceContributorRole::class)],
+            'role' => ['required', Rule::in(array_keys(self::roles($record)))],
             'type' => ['required', Rule::in(array_keys(self::types()))],
             'ids' => ['present', 'array', 'max:500'],
-            'ids.*' => ['required', 'uuid', 'distinct'],
+            'ids.*' => ['required', 'uuid', 'distinct:ignore_case'],
         ])->validate();
 
         try {

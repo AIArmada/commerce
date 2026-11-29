@@ -19,14 +19,12 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 final class ReferenceForm
 {
     public static function make(Schema $schema): Schema
     {
-        $record = $schema->getRecord();
-        $recordId = $record instanceof Reference ? $record->id : null;
-
         $sections = [
             Section::make('Bibliographic details')
                 ->schema([
@@ -36,7 +34,7 @@ final class ReferenceForm
                     TextInput::make('year')->integer()->minValue(-3000)->maxValue(CarbonImmutable::now()->year + 5),
                     TextInput::make('isbn')->label('ISBN')->maxLength(30)->rule(new Isbn),
                     TextInput::make('language')->maxLength(10),
-                    TextInput::make('url')->label('URL')->url()->maxLength(255),
+                    TextInput::make('url')->label('URL')->url()->rule('url:http,https')->maxLength(255),
                     Textarea::make('description')->columnSpanFull(),
                 ])->columns(2),
             Section::make('Hierarchy')
@@ -57,20 +55,22 @@ final class ReferenceForm
                     Select::make('parent_id')
                         ->label('Parent reference')
                         ->searchable()
+                        ->hidden(fn (callable $get): bool => $get('record_kind') === ReferenceRecordKind::Work->value)
+                        ->dehydratedWhenHidden()
                         ->required(fn (callable $get): bool => $get('record_kind') !== ReferenceRecordKind::Work->value)
                         ->rule('uuid')
-                        ->getSearchResultsUsing(fn (string $search, callable $get): array => self::parentQuery($get('record_kind'), $recordId)
-                            ->where('title', 'like', '%' . mb_substr($search, 0, 255) . '%')
-                            ->orderBy('title')
-                            ->limit(50)
-                            ->pluck('title', 'id')
-                            ->all())
-                        ->getOptionLabelUsing(fn (mixed $value, callable $get): ?string => is_string($value) && Str::isUuid($value)
-                            ? self::parentQuery($get('record_kind'), $recordId)->whereKey($value)->value('title')
-                            : null)
+                        ->rule(fn (callable $get) => Rule::prohibitedIf($get('record_kind') === ReferenceRecordKind::Work->value))
+                        ->getSearchResultsUsing(fn (string $search, callable $get, ?Reference $record): array => self::searchParents($get('record_kind'), $search, $record?->id))
+                        ->getOptionLabelUsing(fn (mixed $value, callable $get, ?Reference $record): ?string => self::parentLabel($get('record_kind'), $value, $record?->id))
                         ->helperText('Works have no parent. Editions belong to works; parts belong to works or editions.'),
-                    TextInput::make('edition_number')->integer()->minValue(1)->maxValue(2147483647),
-                    TextInput::make('edition_label')->maxLength(255),
+                    TextInput::make('edition_number')->integer()->minValue(1)->maxValue(2147483647)
+                        ->hidden(fn (callable $get): bool => $get('record_kind') !== ReferenceRecordKind::Edition->value)
+                        ->dehydratedWhenHidden()
+                        ->rule(fn (callable $get) => Rule::prohibitedIf($get('record_kind') !== ReferenceRecordKind::Edition->value)),
+                    TextInput::make('edition_label')->maxLength(255)
+                        ->hidden(fn (callable $get): bool => $get('record_kind') !== ReferenceRecordKind::Edition->value)
+                        ->dehydratedWhenHidden()
+                        ->rule(fn (callable $get) => Rule::prohibitedIf($get('record_kind') !== ReferenceRecordKind::Edition->value)),
                 ])->columns(2),
             Section::make('Citation parts')
                 ->schema([
@@ -84,6 +84,7 @@ final class ReferenceForm
                             TextInput::make('value')->required()->maxLength(1000),
                         ])
                         ->columns(2)
+                        ->maxItems(count(ReferencePartType::cases()))
                         ->defaultItems(0)
                         ->dehydrateStateUsing(fn (?array $state): array => array_values($state ?? []))
                         ->columnSpanFull(),
@@ -96,21 +97,62 @@ final class ReferenceForm
                     SpatieMediaLibraryFileUpload::make('front_cover')
                         ->collection('front_cover')
                         ->image()
+                        ->disk((string) config('references.media.disk', 'public'))
+                        ->maxSize(max(1, (int) config('filament-references.features.media_max_size_kb', 5120)))
                         ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp']),
                     SpatieMediaLibraryFileUpload::make('back_cover')
                         ->collection('back_cover')
                         ->image()
+                        ->disk((string) config('references.media.disk', 'public'))
+                        ->maxSize(max(1, (int) config('filament-references.features.media_max_size_kb', 5120)))
                         ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp']),
                     SpatieMediaLibraryFileUpload::make('gallery')
                         ->collection('gallery')
                         ->multiple()
+                        ->maxFiles(max(1, (int) config('filament-references.features.gallery_max_files', 20)))
                         ->image()
+                        ->disk((string) config('references.media.disk', 'public'))
+                        ->maxSize(max(1, (int) config('filament-references.features.media_max_size_kb', 5120)))
                         ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
                         ->columnSpanFull(),
                 ])->columns(2);
         }
 
         return $schema->components($sections);
+    }
+
+    /** @return array<string, string> */
+    public static function searchParents(mixed $kind, string $search, ?string $recordId = null): array
+    {
+        if (! in_array($kind, [ReferenceRecordKind::Edition->value, ReferenceRecordKind::Part->value], true)) {
+            return [];
+        }
+
+        $term = mb_substr(mb_trim($search), 0, 255);
+        if ($term === '') {
+            return [];
+        }
+
+        // Explicit portable escape character: backslashes remain literal on PostgreSQL and SQLite.
+        $pattern = '%' . strtr($term, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
+
+        return self::parentQuery($kind, $recordId)
+            ->whereRaw("title LIKE ? ESCAPE '!'", [$pattern])
+            ->orderBy('title')
+            ->orderBy('id')
+            ->limit(50)
+            ->pluck('title', 'id')
+            ->all();
+    }
+
+    public static function parentLabel(mixed $kind, mixed $value, ?string $recordId = null): ?string
+    {
+        if (! in_array($kind, [ReferenceRecordKind::Edition->value, ReferenceRecordKind::Part->value], true)
+            || ! is_string($value) || ! Str::isUuid($value)) {
+            return null;
+        }
+
+        return self::parentQuery($kind, $recordId)->whereKey($value)->value('title');
     }
 
     /** @return Builder<Reference> */

@@ -11,6 +11,8 @@ return [
 
     'features' => [
         'media' => true,
+        'media_max_size_kb' => 5120,
+        'gallery_max_files' => 20,
         'contributor_types' => [],
     ],
 
