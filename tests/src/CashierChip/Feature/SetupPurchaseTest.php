@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\CashierChip\Billing\Cashier;
 use AIArmada\Checkout\Data\PaymentRequest;
-use AIArmada\Checkout\Integrations\Payment\CashierChipProcessor;
+use AIArmada\Checkout\Drivers\Payment\CashierChipProcessor;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Commerce\Tests\CashierChip\CashierChipTestCase;
 

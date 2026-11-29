@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Steps;
 
+use AIArmada\Checkout\Data\PaymentStatus;
 use AIArmada\Checkout\Data\StepResult;
-use AIArmada\Checkout\Enums\PaymentStatus;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\Support\CheckoutCartResolver;
 use AIArmada\Checkout\Support\CheckoutTaxSnapshot;
 use AIArmada\Checkout\Support\CompositeCartRevalidator;
@@ -136,8 +137,7 @@ final class CreateOrderStep extends AbstractCheckoutStep
             }
 
             // Persist order_id immediately — before payment confirmation — so retries reuse this order
-            $session->order_id = $order->id;
-            $session->save();
+            CheckoutSessionStore::persist($session, ['order_id' => $order->id]);
         }
 
         // Keep checkout provenance available to OrderPaid subscribers for
@@ -258,9 +258,24 @@ final class CreateOrderStep extends AbstractCheckoutStep
             'cart_snapshot_id' => $cartSnapshotId,
             'cart_identifier' => $cartIdentifier,
             'cart_instance' => $cartInstance,
-            'payment_gateway' => $session->selected_payment_gateway,
+            'payment_gateway' => $paymentData['gateway'] ?? $session->selected_payment_gateway,
             'payment_id' => $session->payment_id,
-            'payment_data' => $paymentData,
+            'payment_data' => array_intersect_key($paymentData, array_flip([
+                'gateway',
+                'provider',
+                'payment_id',
+                'transaction_id',
+                'status',
+                'amount',
+                'currency',
+                'reference',
+                'type',
+                'processed_at',
+                'verification_status',
+                'verified_at',
+                'affiliate_commission',
+                'experiment_contexts',
+            ])),
             'discount_data' => $session->discount_data,
             'tax_data' => $session->tax_data,
         ];
@@ -415,7 +430,6 @@ final class CreateOrderStep extends AbstractCheckoutStep
             'checkout_session_id' => $session->id,
             'payment_id' => $session->payment_id,
             'provider' => $paymentData['provider'] ?? $gateway,
-            'gateway_response' => $paymentData['gateway_response'] ?? null,
         ];
 
         try {
@@ -471,7 +485,7 @@ final class CreateOrderStep extends AbstractCheckoutStep
             'recorded_at' => CarbonImmutable::now()->toIso8601String(),
         ];
 
-        $session->persistState([
+        CheckoutSessionStore::persist($session, [
             'payment_data' => $paymentData,
             'error_message' => 'Payment reference is incomplete and cannot be confirmed.',
         ]);
@@ -515,7 +529,7 @@ final class CreateOrderStep extends AbstractCheckoutStep
             'recorded_at' => CarbonImmutable::now()->toIso8601String(),
         ];
 
-        $session->persistState([
+        CheckoutSessionStore::persist($session, [
             'payment_data' => $paymentData,
             'error_message' => $amountMismatch
                 ? 'Payment amount does not match the checkout total.'
@@ -564,7 +578,7 @@ final class CreateOrderStep extends AbstractCheckoutStep
             'recorded_at' => CarbonImmutable::now()->toIso8601String(),
         ];
 
-        $session->persistState([
+        CheckoutSessionStore::persist($session, [
             'payment_data' => $paymentData,
             'error_message' => $amountMismatch
                 ? 'The order total does not match the checkout total.'
@@ -603,7 +617,7 @@ final class CreateOrderStep extends AbstractCheckoutStep
             'recorded_at' => CarbonImmutable::now()->toIso8601String(),
         ];
 
-        $session->persistState([
+        CheckoutSessionStore::persist($session, [
             'payment_data' => $paymentData,
             'error_message' => $stateRejection
                 ? 'The order cannot be confirmed for processing in its current state.'

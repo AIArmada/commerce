@@ -5,14 +5,15 @@ declare(strict_types=1);
 namespace AIArmada\Checkout\Steps;
 
 use AIArmada\Checkout\Data\StepResult;
-use AIArmada\Checkout\Integrations\TaxAdapter;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
+use AIArmada\Checkout\Runtime\CheckoutTaxProvider;
 use Carbon\CarbonImmutable;
 
 final class CalculateTaxStep extends AbstractCheckoutStep
 {
     public function __construct(
-        private readonly ?TaxAdapter $taxAdapter = null,
+        private readonly ?CheckoutTaxProvider $taxAdapter = null,
     ) {}
 
     public function getIdentifier(): string
@@ -64,12 +65,10 @@ final class CalculateTaxStep extends AbstractCheckoutStep
 
         $taxTotal = $taxResult['additional_total'];
 
-        $session->forceFill([
+        CheckoutSessionStore::persistTotals($session, [
             'tax_data' => $taxData,
             'tax_total' => $taxTotal,
         ]);
-        $session->calculateTotals();
-        $session->save();
 
         return $this->success('Tax calculated', [
             'tax_total' => $taxTotal,

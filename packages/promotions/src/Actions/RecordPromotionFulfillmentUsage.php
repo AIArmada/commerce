@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Promotions\Actions;
 
-use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Contracts\CheckoutSessionLookup;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScope;
@@ -28,36 +28,25 @@ final readonly class RecordPromotionFulfillmentUsage
 
             return;
         }
-        $session = CheckoutSession::query()
-            ->withoutGlobalScope(OwnerScope::class)
-            ->find($sessionId);
-
-        if ($session === null) {
-            $this->skip('checkout session was not found', ['order_id' => $order->getKey(), 'session_id' => $sessionId]);
-
+        if (! app()->bound(CheckoutSessionLookup::class)) {
             return;
         }
 
-        if ((string) $session->getAttribute('owner_type') !== (string) $ownerType
-            || (string) $session->getAttribute('owner_id') !== (string) $ownerId) {
-            $this->skip('checkout session owner tuple does not match the order', [
+        $allocations = app(CheckoutSessionLookup::class)->allocationsForOrder(
+            $sessionId,
+            (string) $order->getKey(),
+            $ownerType,
+            $ownerId,
+        );
+
+        if ($allocations === null) {
+            $this->skip('checkout session was not found for the exact order and owner', [
                 'order_id' => $order->getKey(),
                 'session_id' => $sessionId,
             ]);
 
             return;
         }
-
-        if ($session->order_id !== (string) $order->getKey()) {
-            $this->skip('checkout session is not linked to the order', [
-                'order_id' => $order->getKey(),
-                'session_id' => $sessionId,
-            ]);
-
-            return;
-        }
-
-        $allocations = $session->discount_data['allocations'] ?? [];
 
         if (! is_array($allocations) || $allocations === []) {
             $this->skip('checkout session contains no discount allocations', [

@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use AIArmada\Checkout\Contracts\PaymentGatewayResolverInterface;
-use AIArmada\Checkout\Enums\PaymentStatus;
-use AIArmada\Checkout\Integrations\TaxAdapter;
+use AIArmada\Checkout\Data\PaymentStatus;
+use AIArmada\Checkout\Drivers\TaxAdapter;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
 use AIArmada\Checkout\Steps\CreateOrderStep;
 use AIArmada\Checkout\Steps\ProcessPaymentStep;
 use AIArmada\Customers\Models\Customer;

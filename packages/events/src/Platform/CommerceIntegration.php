@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Events\Platform;
 
 use AIArmada\Cart\Runtime\CartManagerInterface;
-use AIArmada\Checkout\Contracts\CheckoutServiceInterface;
+use AIArmada\Checkout\Runtime\CheckoutServiceInterface;
 use AIArmada\Orders\Contracts\OrderRefunds;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\Models\OrderItem;

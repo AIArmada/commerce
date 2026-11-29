@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 use AIArmada\Cart\Facades\Cart;
 use AIArmada\Cart\Runtime\CartManagerInterface;
+use AIArmada\Checkout\Data\DiscountCommitment;
 use AIArmada\Checkout\Data\DiscountProposal;
+use AIArmada\Checkout\Drivers\VouchersAdapter;
+use AIArmada\Checkout\EntryPoints\Jobs\RedeemCheckoutVouchersJob;
+use AIArmada\Checkout\EntryPoints\Listeners\RedeemVouchersOnCheckoutCompleted;
 use AIArmada\Checkout\Events\CheckoutCompleted;
-use AIArmada\Checkout\Integrations\VouchersAdapter;
-use AIArmada\Checkout\Listeners\RedeemVouchersOnCheckoutCompleted;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\States\Completed;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use AIArmada\Orders\Models\Order;
@@ -20,6 +24,7 @@ use AIArmada\Vouchers\Data\VoucherValidationResult;
 use AIArmada\Vouchers\Events\VoucherApplied;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use AIArmada\Vouchers\Runtime\VoucherServiceInterface;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Mockery\Expectation;
@@ -225,7 +230,7 @@ it('dispatches voucher applied events for live cart checkout voucher application
     );
 });
 
-it('does not dispatch voucher application events during discount evaluation', function (): void {
+it('reuses validated voucher evidence when committing without dispatching during evaluation', function (): void {
     Cart::clear();
     Cart::clearConditions();
     Cart::clearMetadata();
@@ -233,7 +238,7 @@ it('does not dispatch voucher application events during discount evaluation', fu
 
     Cart::add('sku-evaluate-voucher', 'Evaluate Voucher Product', 10000, 1, ['sku' => 'EVALUATE-001']);
 
-    Voucher::query()->create([
+    $voucher = Voucher::query()->create([
         'code' => 'EVALUATE10',
         'name' => 'Evaluate Voucher',
         'type' => VoucherType::Percentage,
@@ -255,21 +260,37 @@ it('does not dispatch voucher application events during discount evaluation', fu
     $liveCart = app('cart')->getCurrentCart();
     $cartManager = mock(CartManagerInterface::class);
     $cartManager->shouldReceive('getById')
-        ->once()
+        ->twice()
         ->with('cart-evaluate-voucher')
         ->andReturn($liveCart);
 
     Event::fake([VoucherApplied::class]);
 
-    $result = (new VouchersAdapter)->evaluate($session, ['voucher_codes' => ['EVALUATE10']]);
+    $adapter = new VouchersAdapter;
+    $result = $adapter->evaluate($session, ['voucher_codes' => ['EVALUATE10']]);
 
     expect($result)->toHaveCount(1);
     Event::assertNotDispatched(VoucherApplied::class);
+
+    $service = mock(VoucherServiceInterface::class);
+    $service->shouldNotReceive('find');
+    $service->shouldReceive('reserve')->once()->with('EVALUATE10', $session->id, $voucher->id);
+    app()->instance(VoucherServiceInterface::class, $service);
+
+    $commitments = $adapter->commit($session, [$result[0]->withAllocatedAmount(500)]);
+
+    expect($commitments)->toHaveCount(1)
+        ->and(array_values($commitments)[0]->appliedAmount)->toBe(500)
+        ->and($result[0]->toArray()['meta'])->not->toHaveKey('voucher');
+    Event::assertDispatched(VoucherApplied::class, fn (VoucherApplied $event): bool => $event->voucher->id === $voucher->id);
 });
 
 it('reserves and redeems the committed voucher identity when a tenant shadows a global code', function (): void {
+    config()->set('checkout.owner.enabled', true);
+    config()->set('checkout.owner.include_global', true);
     config()->set('vouchers.owner.enabled', true);
     config()->set('vouchers.owner.include_global', true);
+    Bus::fake([RedeemCheckoutVouchersJob::class]);
 
     $owner = User::query()->create([
         'name' => 'Checkout Voucher Identity Owner',
@@ -289,30 +310,75 @@ it('reserves and redeems the committed voucher identity when a tenant shadows a 
     $global = OwnerContext::withOwner(null, static fn (): Voucher => Voucher::query()->create($attributes));
     $owned = OwnerContext::withOwner($owner, static fn (): Voucher => Voucher::query()->create($attributes));
 
-    OwnerContext::withOwner($owner, function () use ($global, $owned, $owner): void {
+    $session = OwnerContext::withOwner($owner, function () use ($global, $owned, $owner): CheckoutSession {
         $order = Order::factory()->create(['currency' => 'MYR']);
-        $session = new CheckoutSession;
-        $session->id = 'voucher-identity-session';
-        $session->order_id = $order->getKey();
-        $session->currency = 'MYR';
-        $session->subtotal = 1000;
+        $session = CheckoutSession::forceCreate([
+            'cart_id' => 'voucher-identity-session',
+            'owner_type' => $owner->getMorphClass(),
+            'owner_id' => $owner->getKey(),
+            'order_id' => $order->getKey(),
+            'currency' => 'MYR',
+            'subtotal' => 1000,
+            'status' => Completed::class,
+        ]);
 
         $adapter = new VouchersAdapter;
         $commitments = $adapter->commit($session, [
-            new DiscountProposal('vouchers', 'voucher:CHECKOUT-IDENTITY', 100, code: 'CHECKOUT-IDENTITY', meta: ['voucher_id' => $global->id]),
+            new DiscountProposal(
+                'vouchers',
+                'voucher:CHECKOUT-IDENTITY',
+                100,
+                code: 'CHECKOUT-IDENTITY',
+                meta: ['voucher_id' => $global->id],
+                providerContext: ['voucher' => app(VoucherServiceInterface::class)->find('CHECKOUT-IDENTITY', $global->id)],
+            ),
         ]);
 
         $ownerKey = OwnerScopeKey::forOwner($owner);
 
-        expect(Cache::get("voucher_reservation:{$ownerKey}:{$global->id}:voucher-identity-session"))->toBeArray()
-            ->and(Cache::get("voucher_reservation:{$ownerKey}:{$owned->id}:voucher-identity-session"))->toBeNull();
+        expect(Cache::get("voucher_reservation:{$ownerKey}:{$global->id}:{$session->id}"))->toBeArray()
+            ->and(Cache::get("voucher_reservation:{$ownerKey}:{$owned->id}:{$session->id}"))->toBeNull();
 
         $session->discount_data = ['commitments' => array_map(static fn ($commitment): array => $commitment->toArray(), $commitments)];
+        $session->save();
         app(RedeemVouchersOnCheckoutCompleted::class)->handle(new CheckoutCompleted($session));
 
+        return $session;
+    });
+
+    $job = Bus::dispatched(RedeemCheckoutVouchersJob::class)->sole();
+    expect($job->afterCommit)->toBeTrue()
+        ->and($job->sessionId)->toBe($session->id)
+        ->and($job->ownerId)->toBe($owner->getKey());
+
+    $resolver = mock(OwnerResolverInterface::class);
+    $resolver->shouldReceive('resolve')->andReturnNull();
+    app()->instance(OwnerResolverInterface::class, $resolver);
+
+    OwnerContext::flushState();
+    expect(OwnerContext::hasOverride())->toBeFalse()
+        ->and(OwnerContext::resolve())->toBeNull();
+
+    (new RedeemCheckoutVouchersJob(sessionId: $session->id, ownerIsGlobal: true))->handle();
+
+    OwnerContext::withOwner($owner, function () use ($global, $owner, $session): void {
+        $ownerKey = OwnerScopeKey::forOwner($owner);
+        expect($global->usages()->count())->toBe(0)
+            ->and(Cache::get("voucher_reservation:{$ownerKey}:{$global->id}:{$session->id}"))->toBeArray();
+    });
+
+    $restored = unserialize(serialize($job));
+    $restored->handle();
+    $restored->handle();
+
+    expect(OwnerContext::hasOverride())->toBeFalse()
+        ->and(OwnerContext::resolve())->toBeNull();
+
+    OwnerContext::withOwner($owner, function () use ($global, $owned, $owner, $session): void {
+        $ownerKey = OwnerScopeKey::forOwner($owner);
         expect($global->usages()->count())->toBe(1)
             ->and($owned->usages()->count())->toBe(0)
-            ->and(Cache::get("voucher_reservation:{$ownerKey}:{$global->id}:voucher-identity-session"))->toBeNull();
+            ->and(Cache::get("voucher_reservation:{$ownerKey}:{$global->id}:{$session->id}"))->toBeNull();
     });
 });
 
@@ -507,4 +573,58 @@ it('applies percentage limits at the grand total base with snapshot parity', fun
 
     expect($live['discount'])->toBe(5500)
         ->and($frozen['discount'])->toBe(5500);
+});
+
+it('does not resolve the voucher service when checkout has no voucher commitments', function (): void {
+    app()->bind(VoucherServiceInterface::class, static function (): never {
+        throw new RuntimeException('Voucher service must not be resolved');
+    });
+
+    $session = new CheckoutSession;
+    $session->id = 'promotion-only-session';
+    $session->discount_data = [];
+
+    $listener = app(RedeemVouchersOnCheckoutCompleted::class);
+    $listener->handle(new CheckoutCompleted($session));
+
+    $session->discount_data = [
+        'commitments' => [
+            (new DiscountCommitment('promotions', 'promotion:ONLY', 100, 'reservation'))->toArray(),
+        ],
+    ];
+
+    $listener->handle(new CheckoutCompleted($session));
+
+    expect($session->discount_data['commitments'])->toHaveCount(1);
+});
+
+it('does not redeem a voucher for an incomplete checkout even when an order exists', function (): void {
+    config()->set('checkout.owner.enabled', false);
+
+    $order = Order::factory()->create(['currency' => 'MYR']);
+    $session = CheckoutSession::forceCreate([
+        'cart_id' => 'incomplete-voucher-checkout',
+        'order_id' => $order->getKey(),
+        'currency' => 'MYR',
+        'discount_data' => [
+            'commitments' => [
+                (new DiscountCommitment(
+                    'vouchers',
+                    'voucher:INCOMPLETE',
+                    100,
+                    'INCOMPLETE',
+                    ['voucher_id' => 'incomplete-voucher'],
+                ))->toArray(),
+            ],
+        ],
+    ]);
+
+    $service = mock(VoucherServiceInterface::class);
+    $service->shouldNotReceive('redeem');
+    $service->shouldNotReceive('release');
+    app()->instance(VoucherServiceInterface::class, $service);
+
+    (new RedeemCheckoutVouchersJob(sessionId: $session->id, ownerIsGlobal: true))->handle();
+
+    expect($session->fresh()->discount_data['commitments'])->toHaveCount(1);
 });

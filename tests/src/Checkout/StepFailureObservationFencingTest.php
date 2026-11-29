@@ -4,19 +4,20 @@ declare(strict_types=1);
 
 use AIArmada\Checkout\Actions\CheckoutFinalizer;
 use AIArmada\Checkout\Actions\HandleCheckoutPaymentCallback;
-use AIArmada\Checkout\Contracts\CheckoutStepInterface;
 use AIArmada\Checkout\Contracts\PaymentCompensationInterface;
-use AIArmada\Checkout\Contracts\PaymentGatewayResolverInterface;
-use AIArmada\Checkout\Contracts\PaymentProcessorInterface;
 use AIArmada\Checkout\Data\PaymentRequest;
 use AIArmada\Checkout\Data\PaymentResult;
+use AIArmada\Checkout\Data\PaymentStatus;
 use AIArmada\Checkout\Data\StepResult;
-use AIArmada\Checkout\Enums\PaymentStatus;
-use AIArmada\Checkout\Enums\StepStatus;
+use AIArmada\Checkout\Data\StepStatus;
 use AIArmada\Checkout\Events\CheckoutFailed;
 use AIArmada\Checkout\Events\CheckoutStepFailed;
 use AIArmada\Checkout\Exceptions\PaymentAttemptExecutionException;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
+use AIArmada\Checkout\Runtime\CheckoutStepInterface;
+use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
+use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
 use AIArmada\Checkout\Services\CheckoutService;
 use AIArmada\Checkout\Services\CheckoutStepRegistry;
 use AIArmada\Checkout\Services\PaymentAttemptManager;
@@ -269,7 +270,7 @@ describe('thrown-error observation fencing', function (): void {
             onValidate: function (CheckoutSession $session) use ($holder): array {
                 // A success callback can only arrive for an attempt already in
                 // flight; mirror the claim's payment state before delivering it.
-                $session->transitionStatus(PaymentProcessing::class);
+                CheckoutSessionStore::transitionStatus($session, PaymentProcessing::class);
 
                 (new HandleCheckoutPaymentCallback($holder->service, new CheckoutCallbackStatePolicy))
                     ->handle((string) $session->getKey(), 'success', [
@@ -289,7 +290,17 @@ describe('thrown-error observation fencing', function (): void {
         $result = $service->processCheckout($session);
         $fresh = $session->fresh();
 
-        expect($result->success)->toBeTrue()
+        expect($result->success)->toBeTrue(json_encode([
+            'message' => $result->message,
+            'errors' => $result->errors,
+            'status' => $fresh->status->name(),
+            'attempts' => $fresh->payment_attempts,
+            'total' => $fresh->grand_total,
+            'payment_id' => $fresh->payment_id,
+            'steps' => $fresh->step_states,
+            'outcome' => data_get($fresh->payment_data, 'payment_attempt_outcome'),
+            'verification' => data_get($fresh->payment_data, 'verification_status'),
+        ], JSON_THROW_ON_ERROR))
             ->and($fresh->status)->toBeInstanceOf(Completed::class)
             ->and($fresh->payment_id)->toBe('pay_callback_pre_handle')
             ->and($tracker->handled)->not->toContain('process_payment')
@@ -347,7 +358,17 @@ describe('thrown-error observation fencing', function (): void {
         $result = $service->processCheckout($session);
         $fresh = $session->fresh();
 
-        expect($result->success)->toBeTrue()
+        expect($result->success)->toBeTrue(json_encode([
+            'message' => $result->message,
+            'errors' => $result->errors,
+            'status' => $fresh->status->name(),
+            'attempts' => $fresh->payment_attempts,
+            'total' => $fresh->grand_total,
+            'payment_id' => $fresh->payment_id,
+            'steps' => $fresh->step_states,
+            'outcome' => data_get($fresh->payment_data, 'payment_attempt_outcome'),
+            'verification' => data_get($fresh->payment_data, 'verification_status'),
+        ], JSON_THROW_ON_ERROR))
             ->and($fresh->status)->toBeInstanceOf(Completed::class)
             ->and($fresh->payment_id)->toBe('pay_callback_throw')
             ->and($fresh->error_message)->toBeNull()
@@ -404,7 +425,7 @@ describe('thrown-error observation fencing', function (): void {
             onValidate: function (CheckoutSession $session) use ($holder): array {
                 // A success callback can only arrive for an attempt already in
                 // flight; mirror the claim's payment state before delivering it.
-                $session->transitionStatus(PaymentProcessing::class);
+                CheckoutSessionStore::transitionStatus($session, PaymentProcessing::class);
 
                 (new HandleCheckoutPaymentCallback($holder->service, new CheckoutCallbackStatePolicy))
                     ->handle((string) $session->getKey(), 'success', [
@@ -424,7 +445,17 @@ describe('thrown-error observation fencing', function (): void {
         $result = $service->processCheckout($session);
         $fresh = $session->fresh();
 
-        expect($result->success)->toBeTrue()
+        expect($result->success)->toBeTrue(json_encode([
+            'message' => $result->message,
+            'errors' => $result->errors,
+            'status' => $fresh->status->name(),
+            'attempts' => $fresh->payment_attempts,
+            'total' => $fresh->grand_total,
+            'payment_id' => $fresh->payment_id,
+            'steps' => $fresh->step_states,
+            'outcome' => data_get($fresh->payment_data, 'payment_attempt_outcome'),
+            'verification' => data_get($fresh->payment_data, 'verification_status'),
+        ], JSON_THROW_ON_ERROR))
             ->and($fresh->status)->toBeInstanceOf(Completed::class)
             ->and($fresh->payment_id)->toBe('pay_callback_phase')
             ->and($fresh->error_message)->toBeNull()
@@ -508,8 +539,8 @@ describe('execution origin through thrown hooks', function (): void {
         );
         $service = chk04Service($processor, $tracker, paymentStep: $paymentStep);
         $session = chk04Session('chk13-validation-throw');
-        $session->transitionStatus(Processing::class);
-        $session->setStepState('calculate_shipping', StepStatus::Completed);
+        CheckoutSessionStore::transitionStatus($session, Processing::class);
+        CheckoutSessionStore::setStepState($session, 'calculate_shipping', StepStatus::Completed);
         $initialClaim = $manager->claim($session, 'chip');
 
         $result = $service->recoverPayment($session);
@@ -532,7 +563,7 @@ describe('execution origin through thrown hooks', function (): void {
     it('keeps the origin captured before run-level canSkip throws after a claim', function (): void {
         $manager = app(PaymentAttemptManager::class);
         $session = chk04Session('chk13-run-can-skip-throw');
-        $session->transitionStatus(Processing::class);
+        CheckoutSessionStore::transitionStatus($session, Processing::class);
         $step = chk04Step(
             'calculate_shipping',
             [],
@@ -565,7 +596,7 @@ describe('execution origin through thrown hooks', function (): void {
         };
         $manager = app(PaymentAttemptManager::class);
         $session = chk04Session('chk13-nonpayment-handler-throw');
-        $session->transitionStatus(Processing::class);
+        CheckoutSessionStore::transitionStatus($session, Processing::class);
         $step = chk04Step(
             'calculate_shipping',
             [],

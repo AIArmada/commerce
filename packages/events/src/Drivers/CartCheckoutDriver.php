@@ -6,7 +6,7 @@ namespace AIArmada\Events\Drivers;
 
 use AIArmada\Cart\Cart;
 use AIArmada\Cart\Runtime\CartManagerInterface;
-use AIArmada\Checkout\Contracts\CheckoutServiceInterface;
+use AIArmada\Checkout\Runtime\CheckoutServiceInterface;
 use AIArmada\Events\Contracts\EventCartDriver;
 use AIArmada\Events\Data\EventCartLineData;
 use AIArmada\Events\Platform\CommerceIntegration;

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Contacting\Data\ContactMethodData;
 use AIArmada\Customers\Models\Customer;
@@ -465,7 +466,7 @@ it('compensates only registrations recorded by the checkout step', function (): 
             'cart_id' => (string) Str::uuid(),
             'cart_snapshot' => [],
         ]);
-        $session->setStepData('create_event_registrations', [
+        CheckoutSessionStore::setStepData($session, 'create_event_registrations', [
             'registration_ids' => [$registration->id],
             'order_item_options' => [],
         ]);

@@ -266,3 +266,13 @@ describe('PersistCustomerStep', function (): void {
             ->and((string) $ownerBCustomerFresh?->owner_id)->toBe((string) $ownerB->getKey());
     });
 });
+
+it('does not bind a guest checkout to an unrelated authenticated browser actor', function (): void {
+    $user = User::factory()->create();
+    $this->actingAs($user);
+
+    $session = new CheckoutSession;
+    $session->forceFill(['payment_data' => ['checkout_actor' => null]]);
+
+    expect((new ReflectionMethod(PersistCustomerStep::class, 'resolveActor'))->invoke(app(PersistCustomerStep::class), $session))->toBeNull();
+});

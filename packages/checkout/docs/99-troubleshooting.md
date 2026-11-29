@@ -246,8 +246,8 @@ dd([
 ### Mock Payment Gateway
 
 ```php
-use AIArmada\Checkout\Contracts\PaymentGatewayResolverInterface;
 use AIArmada\Checkout\Data\PaymentResult;
+use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
 
 $mock = Mockery::mock(PaymentProcessorInterface::class);
 $mock->shouldReceive('getIdentifier')->andReturn('mock');

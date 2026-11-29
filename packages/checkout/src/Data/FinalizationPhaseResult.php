@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Data;
 
-final class FinalizationPhaseResult
+final readonly class FinalizationPhaseResult
 {
     public function __construct(
-        public readonly bool $success,
-        public readonly ?string $error = null,
+        public bool $success,
+        public ?string $error = null,
     ) {}
 
     public static function ok(): self

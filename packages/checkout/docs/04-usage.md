@@ -296,11 +296,11 @@ $result = Checkout::processCheckout($session);
 $result->success;        // bool
 
 // Status
-$result->status;         // CheckoutState state object
+$result->status;         // CheckoutStatus enum
 
 // Check specific status
-use AIArmada\Checkout\States\Completed;
-if ($result->status instanceof Completed) {
+use AIArmada\Checkout\Data\CheckoutStatus;
+if ($result->status === CheckoutStatus::Completed) {
     // Checkout was successful
 }
 
@@ -355,7 +355,7 @@ method, frozen billable identity, and the provider customer id (Stripe
 a claim cannot alter the in-flight attempt, and an explicitly frozen null
 provider customer never falls back to the model's current id.
 
-For redirect-based gateways, `ProcessPaymentStep` also stores a per-session callback token in `payment_data.callback_token` and preserves it across retries so callback validation keeps working even after multiple payment attempts.
+For redirect-based gateways, each new payment attempt freezes a callback token in `payment_data.callback_token`. Same-attempt recovery reuses it; a replacement attempt rotates it. Callback processing verifies the current token under the session lock.
 
 ### Retry Failed Payment
 

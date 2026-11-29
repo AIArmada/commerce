@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Support;
 
-use AIArmada\Checkout\Enums\PaymentStatus;
+use AIArmada\Checkout\Data\PaymentStatus;
 use Illuminate\Support\Arr;
 
 final readonly class CheckoutNotificationCallbackResolver
@@ -27,12 +27,14 @@ final readonly class CheckoutNotificationCallbackResolver
      */
     public function extractPaymentStatus(array $payload): PaymentStatus
     {
-        $status = Arr::get($payload, 'status') ?? Arr::get($payload, 'data.object.status');
+        $status = Arr::get($payload, 'data.object.payment_status')
+            ?? Arr::get($payload, 'data.object.status')
+            ?? Arr::get($payload, 'status');
         $status = is_string($status) ? mb_strtolower(mb_trim($status)) : '';
 
         return match ($status) {
             'paid', 'completed', 'succeeded', 'complete' => PaymentStatus::Completed,
-            'pending', 'created', 'processing' => PaymentStatus::Pending,
+            'pending', 'created', 'processing', 'unpaid' => PaymentStatus::Pending,
             'failed', 'error', 'payment_failed' => PaymentStatus::Failed,
             'cancelled', 'canceled', 'expired' => PaymentStatus::Cancelled,
             'refunded' => PaymentStatus::Refunded,
