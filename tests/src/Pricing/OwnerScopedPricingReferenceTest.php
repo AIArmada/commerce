@@ -6,6 +6,7 @@ use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\Pricing\Queries\OwnerScopedPricingReference;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 abstract class AbstractPricingReferenceModel extends Model
 {
@@ -52,13 +53,29 @@ it('rejects references to abstract models', function (): void {
 });
 
 it('rejects unresolved morph aliases', function (): void {
-    expect(fn () => OwnerScopedPricingReference::assertAccessible(
-        'missing-pricing-reference-alias',
-        'reference-id',
-        null,
-        null,
-        'Priceable entity',
-    ))->toThrow(AuthorizationException::class);
+    $previous = Relation::morphMap();
+
+    Relation::morphMap(['broken-pricing-reference' => 'Missing\\PricingReferenceModel']);
+
+    try {
+        expect(fn () => OwnerScopedPricingReference::assertAccessible(
+            'broken-pricing-reference',
+            'reference-id',
+            null,
+            null,
+            'Priceable entity',
+        ))->toThrow(AuthorizationException::class);
+
+        expect(fn () => OwnerScopedPricingReference::assertAccessible(
+            'missing-pricing-reference-alias',
+            'reference-id',
+            null,
+            null,
+            'Priceable entity',
+        ))->toThrow(AuthorizationException::class);
+    } finally {
+        Relation::morphMap($previous, false);
+    }
 });
 
 it('falls back to default owner columns when a HasOwner model has no owner scope config', function (): void {
