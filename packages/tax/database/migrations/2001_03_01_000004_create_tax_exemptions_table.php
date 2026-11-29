@@ -15,7 +15,8 @@ return new class extends Migration
             $table->nullableUuidMorphs('owner');
 
             // Polymorphic: Customer, User, etc.
-            $table->uuidMorphs('exemptable');
+            $table->string('exemptable_type');
+            $table->string('exemptable_id');
 
             // Optional: specific zone or null for all zones
             $table->foreignUuid('tax_zone_id')->nullable();

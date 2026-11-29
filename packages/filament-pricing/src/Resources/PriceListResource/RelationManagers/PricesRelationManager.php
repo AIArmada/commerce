@@ -94,7 +94,11 @@ final class PricesRelationManager extends RelationManager
                         }
 
                         /** @var Builder<Model> $query */
-                        $query = CatalogReference::applyOwnerScope($type::query(), 'products');
+                        $query = $type === Variant::class
+                            ? Variant::query()->whereHas('product', static function (Builder $query): void {
+                                CatalogReference::applyOwnerScope($query, 'products');
+                            })
+                            : CatalogReference::applyOwnerScope(Product::query(), 'products');
 
                         $record = $query
                             ->whereKey($value)

@@ -634,3 +634,5 @@ class CheckoutService
     }
 }
 ```
+
+Rate updates through `SaveTaxRateAction` lock submitted parent references first, then load the writable rate row under an exclusive lock before applying the supplied fields. Concurrent partial edits to different fields preserve both changes; conflicting writes to the same field are serialized, with the later write taking precedence.

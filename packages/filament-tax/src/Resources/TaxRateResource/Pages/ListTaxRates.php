@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\FilamentTax\Resources\TaxRateResource\Pages;
 
 use AIArmada\FilamentTax\Resources\TaxRateResource;
+use AIArmada\FilamentTax\Support\FilamentTaxAuthz;
+use AIArmada\Tax\Models\TaxRate;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
 
@@ -16,7 +18,7 @@ class ListTaxRates extends ListRecords
     {
         return [
             CreateAction::make()
-                ->authorize(fn (): bool => auth()->user()?->can('tax.rates.create') ?? false),
+                ->authorize(fn (): bool => FilamentTaxAuthz::can('create', TaxRate::class)),
         ];
     }
 }

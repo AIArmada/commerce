@@ -5,15 +5,19 @@ declare(strict_types=1);
 namespace AIArmada\Tax\Actions\Exemption;
 
 use AIArmada\Tax\Models\TaxExemption;
+use AIArmada\Tax\Queries\TaxOwnerScope;
 use AIArmada\Tax\States\TaxExemptionState\PendingState;
+use RuntimeException;
 
-final class RequestTaxExemption
+final readonly class RequestTaxExemption
 {
     /**
      * @param  array<string, mixed>  $attributes
      */
     public function execute(array $attributes): TaxExemption
     {
+        TaxOwnerScope::resolve([]);
+
         $exemption = new TaxExemption([
             'exemptable_id' => $attributes['exemptable_id'] ?? null,
             'exemptable_type' => $attributes['exemptable_type'] ?? null,
@@ -25,7 +29,10 @@ final class RequestTaxExemption
             'expires_at' => $attributes['expires_at'] ?? null,
             'status' => PendingState::class,
         ]);
-        $exemption->save();
+
+        if (! $exemption->save()) {
+            throw new RuntimeException('Tax exemption request was cancelled.');
+        }
 
         return $exemption;
     }

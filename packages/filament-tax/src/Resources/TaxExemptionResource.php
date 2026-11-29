@@ -10,12 +10,14 @@ use AIArmada\FilamentTax\Resources\TaxExemptionResource\Pages;
 use AIArmada\FilamentTax\Resources\TaxExemptionResource\Schemas\TaxExemptionForm;
 use AIArmada\FilamentTax\Resources\TaxExemptionResource\Tables\TaxExemptionsTable;
 use AIArmada\Tax\Models\TaxExemption;
+use AIArmada\Tax\Queries\ExemptableEntityQuery;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use UnitEnum;
 
 final class TaxExemptionResource extends Resource
@@ -43,10 +45,12 @@ final class TaxExemptionResource extends Resource
      */
     public static function getEloquentQuery(): Builder
     {
-        $query = OwnerUiScope::apply(parent::getEloquentQuery(), includeGlobal: false);
+        $query = OwnerUiScope::apply(TaxExemption::query(), includeGlobal: false);
 
-        /** @phpstan-ignore return.type (template type not preserved through helper) */
-        return $query->with(['exemptable', 'taxZone']);
+        return ExemptableEntityQuery::registered($query)
+            ->with(['exemptable' => static function (MorphTo $relation): void {
+                ExemptableEntityQuery::constrainMorph($relation);
+            }, 'taxZone']);
     }
 
     public static function form(Schema $schema): Schema
@@ -76,12 +80,8 @@ final class TaxExemptionResource extends Resource
             'filament-tax.nav-badge.expiring-exemptions',
             CarbonImmutable::now()->addSeconds(30),
             function (): int {
-                $now = CarbonImmutable::now();
-
-                return (int) OwnerUiScope::apply(self::getModel()::query(), includeGlobal: false)
-                    ->whereNotNull('expires_at')
-                    ->where('expires_at', '>=', $now)
-                    ->where('expires_at', '<=', $now->addDays(30))
+                return (int) ExemptableEntityQuery::registered(OwnerUiScope::apply(TaxExemption::query(), includeGlobal: false))
+                    ->expiringWithin(30)
                     ->count();
             }
         );

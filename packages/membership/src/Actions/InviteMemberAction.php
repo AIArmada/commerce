@@ -10,16 +10,17 @@ use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Events\MembershipInvitationSent;
 use AIArmada\Membership\Models\MembershipInvitation;
 use AIArmada\Membership\Support\InvitationChannelManager;
+use AIArmada\Membership\Support\LockedMembershipSubject;
 use AIArmada\Membership\Support\MembershipSubjectGuard;
 use AIArmada\Membership\Support\MembershipUserModel;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 final class InviteMemberAction
 {
@@ -31,7 +32,7 @@ final class InviteMemberAction
     ) {}
 
     public function handle(
-        Model $subject,
+        Model | LockedMembershipSubject $subject,
         string $recipient,
         MemberRole $role,
         Model $inviter,
@@ -39,8 +40,6 @@ final class InviteMemberAction
         ?string $channel = null,
     ): MembershipInvitation {
         MembershipUserModel::assertPersisted($inviter);
-
-        $this->subjectGuard->validate($subject);
 
         $channelName = $channel ?? $this->channels->defaultChannelName();
         $channelDriver = $this->channels->channel($channelName);
@@ -60,10 +59,13 @@ final class InviteMemberAction
             throw new InvalidArgumentException('The invitation expiry must be in the future.');
         }
 
-        $token = null;
+        return LockedMembershipSubject::run($subject, function (LockedMembershipSubject $locked) use ($channelDriver, $channelName, $deadline, $inviter, $recipient, $role, $tokenLength): MembershipInvitation {
+            $subject = $locked->subject();
+            $this->subjectGuard->validate($subject);
 
-        $invitation = DB::transaction(function () use ($channelName, $deadline, $inviter, $recipient, $role, $subject, $tokenLength, &$token): MembershipInvitation {
-            $subject->newQuery()->whereKey($subject->getKey())->lockForUpdate()->firstOrFail();
+            if ((new MembershipInvitation)->getConnection() !== $subject->getConnection()) {
+                throw new InvalidArgumentException('Membership invitations and their subject must share a database connection.');
+            }
 
             $existing = null;
 
@@ -76,7 +78,9 @@ final class InviteMemberAction
                 }
 
                 if ($candidate->isExpired()) {
-                    $candidate->transitionTo(InvitationStatus::Expired)->save();
+                    if (! $candidate->transitionTo(InvitationStatus::Expired)->save()) {
+                        throw new RuntimeException('Membership invitation expiry was cancelled.');
+                    }
 
                     continue;
                 }
@@ -103,32 +107,28 @@ final class InviteMemberAction
                 'invited_by' => $inviter->getKey(),
             ]);
             $invitation->issue($token, $deadline);
-            $invitation->save();
+            if (! $invitation->save()) {
+                throw new RuntimeException('Membership invitation save was cancelled.');
+            }
+
+            $delivery = new InvitationDeliveryData(
+                invitationId: (string) $invitation->getKey(),
+                channel: $channelName,
+                recipient: $recipient,
+                subjectType: (string) $invitation->subject_type,
+                subjectId: (string) $invitation->subject_id,
+                role: (string) $invitation->role,
+                token: $token,
+                expiresAt: $invitation->expires_at,
+            );
+
+            $subject->getConnection()->afterCommit(static function () use ($channelDriver, $delivery): void {
+                $channelDriver->deliver($delivery);
+                MembershipInvitationSent::dispatch($delivery);
+            });
 
             return $invitation;
         });
-
-        if ($token === null) {
-            return $invitation;
-        }
-
-        $delivery = new InvitationDeliveryData(
-            invitationId: (string) $invitation->getKey(),
-            channel: $channelName,
-            recipient: $recipient,
-            subjectType: (string) $invitation->subject_type,
-            subjectId: (string) $invitation->subject_id,
-            role: (string) $invitation->role,
-            token: $token,
-            expiresAt: $invitation->expires_at,
-        );
-
-        DB::afterCommit(static function () use ($channelDriver, $delivery): void {
-            $channelDriver->deliver($delivery);
-            MembershipInvitationSent::dispatch($delivery);
-        });
-
-        return $invitation;
     }
 
     /**

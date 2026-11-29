@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Membership\Actions;
 
 use AIArmada\Membership\Enums\MemberRole;
+use AIArmada\Membership\Support\LockedMembershipSubject;
 use Illuminate\Database\Eloquent\Model;
 use Lorisleiva\Actions\Concerns\AsAction;
 
@@ -16,7 +17,7 @@ final class ChangeMemberRoleAction
         private readonly AddMemberAction $addMember,
     ) {}
 
-    public function handle(Model $subject, Model $user, MemberRole $role, bool $protectOwner = false): void
+    public function handle(Model | LockedMembershipSubject $subject, Model $user, MemberRole $role, bool $protectOwner = false): void
     {
         $this->addMember->changeExistingRole($subject, $user, $role, $protectOwner);
     }
