@@ -118,6 +118,7 @@ pest()->extend(TestCase::class)->in(
     'src/FilamentPersons',
     'src/Moderation',
     'src/References',
+    'src/FilamentReferences',
     'src/Links',
     'src/FilamentLinks',
     'src/Rewards',

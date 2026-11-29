@@ -40,6 +40,7 @@ use AIArmada\FilamentEngagement\FilamentEngagementServiceProvider;
 use AIArmada\FilamentEvents\FilamentEventsServiceProvider;
 use AIArmada\FilamentGrowth\FilamentGrowthServiceProvider;
 use AIArmada\FilamentLinks\FilamentLinksServiceProvider;
+use AIArmada\FilamentReferences\FilamentReferencesServiceProvider;
 use AIArmada\FilamentRewards\FilamentRewardsServiceProvider;
 use AIArmada\FilamentSeating\FilamentSeatingServiceProvider;
 use AIArmada\FilamentShipping\FilamentShippingServiceProvider;
@@ -234,6 +235,7 @@ abstract class TestCase extends Orchestra
             FilamentCommunicationsServiceProvider::class,
             ModerationServiceProvider::class,
             ReferencesServiceProvider::class,
+            FilamentReferencesServiceProvider::class,
             RewardsServiceProvider::class,
             LinksServiceProvider::class,
             FilamentLinksServiceProvider::class,

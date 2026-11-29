@@ -83,7 +83,7 @@ Treat these rules as stable:
 - explicit global or cross-owner access should be deliberate and greppable,
 - UI filtering is not authorization.
 
-Known exceptions (by design, documented in each package context): `organizations` (org IS the owner), `persons` (shared identity), `addressing` (shared reference data v1), `references` (no owner scope), `authz` (Spatie teams instead of HasOwner), `cashier` (helper only).
+Known exceptions (by design, documented in each package context): `organizations` (org IS the owner), `persons` (shared identity), `addressing` (shared reference data v1), `authz` (Spatie teams instead of HasOwner), `cashier` (helper only).
 
 ### 5. Server-side validation is mandatory
 
@@ -152,7 +152,8 @@ Use these routing rules before editing code or docs.
 | CHIP recurring billing | `cashier-chip` | `filament-cashier-chip`, `chip`, `cashier` |
 | business documents, PDFs, numbering, e-invoices | `docs` | `filament-docs`, `orders`, `checkout` |
 | blocks, bans, and moderation actions | `moderation` | `events`, `commerce-support` |
-| reference sources, slugs, and hierarchical citation parts | `references` | `events`, `commerce-support` |
+| reference sources, slugs, and hierarchical citation parts | `references` | `filament-references`, `events`, `commerce-support` |
+| reference admin UI | `filament-references` | `references` |
 | analytics, alerts, reports, tracker ingestion | `signals` | `filament-signals`, `growth` |
 | cloaked links, click tracking, short URLs, UTM links | `links` | `filament-links`, `signals` |
 | bundle installation and package selection | `csuite` | `docs/index.md`, `docs/ai/package-manifests.json` |
@@ -163,7 +164,7 @@ Use these routing rules before editing code or docs.
 - **Foundation**: `commerce-support`, `authz`, `membership`, `organizations`, `addressing`, `contacting`, `filament-authz`, `filament-commerce-support`, `filament-organizations`, `filament-addressing`, `filament-contacting`
 - **Communications**: `communications`, `filament-communications`
 - **Governance and safety**: `moderation`
-- **Knowledge and references**: `references`
+- **Knowledge and references**: `references`, `filament-references`
 - **Catalog and identity**: `persons`, `filament-persons`, `customers`, `filament-customers`, `products`, `filament-products`, `inventory`, `filament-inventory`, `pricing`, `filament-pricing`, `tax`, `filament-tax`, `ticketing`, `filament-ticketing`
 - **Growth and incentives**: `promotions`, `filament-promotions`, `vouchers`, `filament-vouchers`, `affiliates`, `filament-affiliates`, `affiliate-network`, `filament-affiliate-network`, `growth`, `filament-growth`, `engagement`, `filament-engagement`, `links`, `filament-links`, `rewards`, `referrals`, `filament-rewards`, `filament-referrals`
 - **Checkout flow**: `cart`, `filament-cart`, `checkout`, `orders`, `filament-orders`, `shipping`, `filament-shipping`, `jnt`, `filament-jnt`
