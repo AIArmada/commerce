@@ -636,3 +636,7 @@ class CheckoutService
 ```
 
 Rate updates through `SaveTaxRateAction` lock submitted parent references first, then load the writable rate row under an exclusive lock before applying the supplied fields. Concurrent partial edits to different fields preserve both changes; conflicting writes to the same field are serialized, with the later write taking precedence.
+
+## Country presets and dated calculations
+
+Use `php artisan tax:install-country --list` to discover presets and `php artisan tax:install-country SG` to install one. Pass `calculated_at` as a `DateTimeInterface` to select rates at a specific instant. Context keys `prices_include_tax` and `shipping_taxable` override zone and country defaults. See [Country Tax Systems](08-countries.md).

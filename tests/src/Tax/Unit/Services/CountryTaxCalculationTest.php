@@ -1,0 +1,84 @@
+<?php
+
+declare(strict_types=1);
+
+use AIArmada\Tax\Actions\InstallCountryTaxAction;
+use AIArmada\Tax\Models\TaxRate;
+use AIArmada\Tax\Models\TaxZone;
+use AIArmada\Tax\Services\TaxCalculationMemo;
+use AIArmada\Tax\Services\TaxCalculator;
+
+it('uses explicit flags before zone and country defaults', function (): void {
+    config(['tax.countries.use_system_defaults' => true]);
+
+    app(InstallCountryTaxAction::class)->execute('SG');
+    $calculator = app(TaxCalculator::class);
+    $zone = TaxZone::query()->where('code', 'SG')->firstOrFail();
+
+    expect($calculator->calculateTax(10900, 'standard', $zone->id)->taxAmount)->toBe(900)
+        ->and($calculator->calculateTax(10000, 'standard', $zone->id, ['prices_include_tax' => false])->taxAmount)->toBe(900);
+
+    $zone->update(['prices_include_tax' => false, 'shipping_taxable' => false]);
+
+    expect($calculator->calculateTax(10000, 'standard', $zone->id)->includedInPrice)->toBeFalse()
+        ->and($calculator->calculateShippingTax(10000, $zone->id)->taxAmount)->toBe(0)
+        ->and($calculator->calculateShippingTax(10000, $zone->id, ['shipping_taxable' => true])->taxAmount)->toBe(900);
+});
+
+it('resolves Malaysia designated areas and normalized address aliases', function (): void {
+    app(InstallCountryTaxAction::class)->execute('MY');
+    $calculator = app(TaxCalculator::class);
+
+    foreach (['07000', '87000', '86800'] as $postcode) {
+        $result = $calculator->calculateTax(10000, context: ['address' => ['country_code' => 'my', 'postal_code' => $postcode]]);
+
+        expect($result->taxAmount)->toBe(0)
+            ->and($result->zoneName)->toBe('Malaysia Designated Area');
+    }
+
+    expect($calculator->calculateTax(10000, context: ['address' => ['country' => 'MY', 'zip' => '50000']])->taxAmount)->toBe(800);
+});
+
+it('selects effective windows without sharing incompatible memo entries', function (): void {
+    $zone = TaxZone::query()->create(['name' => 'Scheduled', 'code' => 'SCHEDULED']);
+    TaxRate::query()->create([
+        'zone_id' => $zone->id,
+        'name' => 'Old',
+        'rate' => 500,
+        'effective_until' => '2027-01-01 00:00:00',
+    ]);
+    TaxRate::query()->create([
+        'zone_id' => $zone->id,
+        'name' => 'New',
+        'rate' => 700,
+        'effective_from' => '2027-01-01 00:00:00',
+    ]);
+
+    $calculator = app(TaxCalculator::class);
+    $memo = new TaxCalculationMemo;
+
+    expect($calculator->calculateTax(10000, 'standard', $zone->id, [
+        'calculated_at' => new DateTimeImmutable('2026-12-31 00:00:00 UTC'),
+        '_tax_memo' => $memo,
+    ])->taxAmount)->toBe(500)
+        ->and($calculator->calculateTax(10000, 'standard', $zone->id, [
+            'calculated_at' => new DateTimeImmutable('2027-01-01 00:00:00 UTC'),
+            '_tax_memo' => $memo,
+        ])->taxAmount)->toBe(700);
+});
+
+it('requires verified cross border EU business tax registration before reverse charge', function (): void {
+    app(InstallCountryTaxAction::class)->execute('DE');
+    $calculator = app(TaxCalculator::class);
+    $zone = TaxZone::query()->where('code', 'DE')->firstOrFail();
+    $context = [
+        'seller_country' => 'FR',
+        'customer_tax_id' => 'DE123456789',
+        'is_b2b' => true,
+        'prices_include_tax' => false,
+    ];
+
+    expect($calculator->calculateTax(10000, 'standard', $zone->id, $context)->taxAmount)->toBe(1900)
+        ->and($calculator->calculateTax(10000, 'standard', $zone->id, $context + ['customer_tax_id_verified' => true])->taxAmount)->toBe(0)
+        ->and($calculator->calculateTax(10000, 'standard', $zone->id, array_replace($context, ['seller_country' => 'DE', 'customer_tax_id_verified' => true]))->taxAmount)->toBe(1900);
+});
