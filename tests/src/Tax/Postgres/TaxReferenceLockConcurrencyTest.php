@@ -431,3 +431,49 @@ it('leaves an owner class alone when a global class with the same slug is delete
         taxPostgresTeardown($context);
     }
 });
+
+
+it('serializes partial rate updates on the current row while preserving parent lock order', function (): void {
+    $context = taxPostgresSetup();
+
+    try {
+        [$first, $second] = $context;
+        $zone = TaxZone::factory()->create();
+        $class = TaxClass::factory()->create();
+        $rate = TaxRate::factory()->forZone($zone)->create(['rate' => 600, 'name' => 'Original']);
+        $action = app(SaveTaxRateAction::class);
+
+        $first->beginTransaction();
+        $action->execute(['name' => 'First update'], $rate->id);
+
+        DB::setDefaultConnection('tax_pg_second');
+        $second->statement("SET lock_timeout = '500ms'");
+
+        expect(fn () => $action->execute(['rate' => 750], $rate->id))
+            ->toThrow(QueryException::class, '55P03');
+
+        DB::setDefaultConnection('tax_pg_first');
+        $first->commit();
+
+        DB::setDefaultConnection('tax_pg_second');
+        $second->flushQueryLog();
+        $second->enableQueryLog();
+
+        try {
+            $updated = $action->execute(['tax_class' => $class->slug, 'rate' => 750], $rate->id);
+            $selects = collect($second->getQueryLog())->pluck('query')
+                ->filter(fn (string $query): bool => str_starts_with(mb_strtolower($query), 'select'))
+                ->values();
+        } finally {
+            $second->disableQueryLog();
+        }
+
+        expect($updated->name)->toBe('First update')
+            ->and($updated->rate)->toBe(750)
+            ->and($updated->tax_class)->toBe($class->slug)
+            ->and($selects->first())->toContain('tax_classes', 'for share')
+            ->and($selects->first(fn (string $query): bool => str_contains($query, 'tax_rates')))->toContain('for update');
+    } finally {
+        taxPostgresTeardown($context);
+    }
+});

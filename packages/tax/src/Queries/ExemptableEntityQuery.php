@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\CommerceSupport\Traits\HasOwner;
+use AIArmada\Tax\Models\TaxExemption;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
@@ -104,6 +105,15 @@ final class ExemptableEntityQuery
         $class = self::resolve($type);
 
         return $class === null ? null : self::scope($class::query());
+    }
+
+    /**
+     * @param  Builder<TaxExemption>  $query
+     * @return Builder<TaxExemption>
+     */
+    public static function registered(Builder $query): Builder
+    {
+        return $query->whereIn('exemptable_type', array_keys(self::types()));
     }
 
     public static function constrainMorph(MorphTo $relation): void

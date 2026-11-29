@@ -10,6 +10,7 @@ use AIArmada\Tax\Models\TaxClass;
 use AIArmada\Tax\Models\TaxExemption;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
+use AIArmada\Tax\Queries\ExemptableEntityQuery;
 use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
@@ -92,7 +93,7 @@ final class TaxStatsWidget extends BaseWidget
             ->where('is_active', true)
             ->count();
 
-        $exemptionCount = OwnerUiScope::apply(TaxExemption::query(), includeGlobal: false)
+        $exemptionCount = ExemptableEntityQuery::registered(OwnerUiScope::apply(TaxExemption::query(), includeGlobal: false))
             ->active()
             ->count();
 

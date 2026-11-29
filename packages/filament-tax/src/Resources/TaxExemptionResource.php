@@ -47,7 +47,7 @@ final class TaxExemptionResource extends Resource
     {
         $query = OwnerUiScope::apply(TaxExemption::query(), includeGlobal: false);
 
-        return $query->whereIn('exemptable_type', array_keys(ExemptableEntityQuery::types()))
+        return ExemptableEntityQuery::registered($query)
             ->with(['exemptable' => static function (MorphTo $relation): void {
                 ExemptableEntityQuery::constrainMorph($relation);
             }, 'taxZone']);
@@ -80,7 +80,7 @@ final class TaxExemptionResource extends Resource
             'filament-tax.nav-badge.expiring-exemptions',
             CarbonImmutable::now()->addSeconds(30),
             function (): int {
-                return (int) OwnerUiScope::apply(TaxExemption::query(), includeGlobal: false)
+                return (int) ExemptableEntityQuery::registered(OwnerUiScope::apply(TaxExemption::query(), includeGlobal: false))
                     ->expiringWithin(30)
                     ->count();
             }

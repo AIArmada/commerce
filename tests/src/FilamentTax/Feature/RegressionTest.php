@@ -644,6 +644,8 @@ it('eager loads exemptable on the expiring widget query', function (): void {
 });
 
 it('caches the expiring exemptions navigation badge', function (): void {
+    config()->set('tax.features.exemptions.entities.' . TaxClass::class, ['label' => 'Tax class']);
+
     config()->set('tax.features.owner.enabled', false);
 
     OwnerCache::forget(OwnerContext::resolve(), 'filament-tax.nav-badge.expiring-exemptions');

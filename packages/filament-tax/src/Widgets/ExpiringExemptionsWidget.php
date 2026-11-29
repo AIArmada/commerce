@@ -65,8 +65,7 @@ final class ExpiringExemptionsWidget extends BaseWidget
      */
     protected function getTableQuery(): Builder
     {
-        return OwnerUiScope::apply(TaxExemption::query(), includeGlobal: false)
-            ->whereIn('exemptable_type', array_keys(ExemptableEntityQuery::types()))
+        return ExemptableEntityQuery::registered(OwnerUiScope::apply(TaxExemption::query(), includeGlobal: false))
             ->with(['exemptable' => static function (MorphTo $relation): void {
                 ExemptableEntityQuery::constrainMorph($relation);
             }])

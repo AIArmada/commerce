@@ -82,6 +82,8 @@ it('defines pages for tax exemptions', function (): void {
 });
 
 it('returns a navigation badge when exemptions are expiring soon', function (): void {
+    config()->set('tax.features.exemptions.entities.' . TaxClass::class, ['label' => 'Tax class']);
+
     TaxExemption::query()->delete();
     TaxClass::query()->delete();
 
@@ -108,6 +110,8 @@ it('returns a navigation badge when exemptions are expiring soon', function (): 
             'expires_at' => now()->addDays(10),
         ]);
     }
+
+    TaxExemption::factory()->approved()->create(['expires_at' => now()->addDays(10)]);
 
     expect(TaxExemptionResource::getNavigationBadge())
         ->toBe('1')

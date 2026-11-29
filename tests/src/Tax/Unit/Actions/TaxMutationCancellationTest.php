@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Tax\Actions\DeleteTaxRatesAction;
-use AIArmada\Tax\Actions\Exemption\ApproveExemptionsAction;
+use AIArmada\Tax\Actions\Exemption\ApproveExemptionAction;
 use AIArmada\Tax\Actions\Exemption\DeleteTaxExemptionsAction;
 use AIArmada\Tax\Actions\Exemption\RenewTaxExemptionAction;
 use AIArmada\Tax\Actions\SaveTaxRateAction;
@@ -83,7 +83,7 @@ it('rolls back bulk approval when a later state transition is cancelled', functi
 
     TaxExemption::saving(fn (TaxExemption $record): ?bool => $record->is($last) ? false : null);
 
-    expect(fn () => app(ApproveExemptionsAction::class)->execute([$first->id, $last->id]))
+    expect(fn () => app(ApproveExemptionAction::class)->executeMany([$first->id, $last->id]))
         ->toThrow(RuntimeException::class, 'Tax exemption state transition was cancelled.');
 
     expect($first->fresh()->isPending())->toBeTrue()

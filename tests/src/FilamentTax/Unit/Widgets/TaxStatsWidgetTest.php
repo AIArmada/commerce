@@ -15,6 +15,8 @@ use AIArmada\Tax\Models\TaxZone;
 use Illuminate\Support\Facades\DB;
 
 it('returns stats based on current tax data', function (): void {
+    config()->set('tax.features.exemptions.entities.' . TaxClass::class, ['label' => 'Tax class']);
+
     TaxExemption::query()->delete();
     TaxRate::query()->delete();
     TaxClass::query()->delete();
@@ -75,6 +77,8 @@ it('returns stats based on current tax data', function (): void {
         'status' => 'approved',
         'expires_at' => now()->subDay(),
     ]);
+
+    TaxExemption::factory()->approved()->create(['expires_at' => now()->addDays(10)]);
 
     $widget = app(TaxStatsWidget::class);
 
