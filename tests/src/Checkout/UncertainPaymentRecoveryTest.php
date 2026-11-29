@@ -23,7 +23,7 @@ use AIArmada\Checkout\Events\CheckoutFailed;
 use AIArmada\Checkout\Events\CheckoutStepFailed;
 use AIArmada\Checkout\Exceptions\PaymentException;
 use AIArmada\Checkout\Drivers\Payment\CashierChipProcessor;
-use AIArmada\Checkout\Integrations\Payment\CashierProcessor;
+use AIArmada\Checkout\Drivers\Payment\CashierProcessor;
 use AIArmada\Checkout\Integrations\Payment\ChipProcessor;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Services\CheckoutService;

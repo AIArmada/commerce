@@ -14,7 +14,7 @@ use AIArmada\Checkout\Data\PaymentRequest;
 use AIArmada\Checkout\Enums\PaymentClaimStatus;
 use AIArmada\Checkout\Enums\PaymentStatus;
 use AIArmada\Checkout\Drivers\Payment\CashierChipProcessor;
-use AIArmada\Checkout\Integrations\Payment\CashierProcessor;
+use AIArmada\Checkout\Drivers\Payment\CashierProcessor;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Support\PaymentRequestBuilder;
 use AIArmada\Chip\Data\PurchaseData;

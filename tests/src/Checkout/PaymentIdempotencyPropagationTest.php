@@ -11,7 +11,7 @@ use AIArmada\Cashier\GatewayManager;
 use AIArmada\Checkout\Data\PaymentRequest;
 use AIArmada\Checkout\Enums\PaymentStatus;
 use AIArmada\Checkout\Enums\StepStatus;
-use AIArmada\Checkout\Integrations\Payment\CashierProcessor;
+use AIArmada\Checkout\Drivers\Payment\CashierProcessor;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Services\PaymentAttemptManager;
 use AIArmada\Checkout\Services\PaymentGatewayResolver;
