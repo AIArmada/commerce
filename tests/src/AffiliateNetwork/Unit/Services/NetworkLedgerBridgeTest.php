@@ -8,6 +8,7 @@ use AIArmada\AffiliateNetwork\Features\Attribution\Actions\RecordLinkCounters;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordNetworkConversion;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ReverseConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\LedgerReconciliationQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
@@ -44,7 +45,7 @@ beforeEach(function (): void {
         ->create(['currency' => 'USD']);
 });
 
-function recordBridgeConversion(AffiliateOfferLink $link, int $revenueMinor, string $currency, string $reference): NetworkConversionLeg
+function recordBridgeConversion(AffiliateOfferLink $link, int $revenueMinor, string $currency, string $reference, string $eventType = 'purchase'): NetworkConversionLeg
 {
     return app(RecordNetworkConversion::class)->execute(
         offerId: (string) $link->offer_id,
@@ -52,6 +53,7 @@ function recordBridgeConversion(AffiliateOfferLink $link, int $revenueMinor, str
         revenueMinor: $revenueMinor,
         currency: $currency,
         externalReference: $reference,
+        eventType: $eventType,
         linkId: (string) $link->getKey(),
     );
 }
@@ -118,6 +120,29 @@ describe('network ledger bridge', function (): void {
             ->and($this->link->fresh()->conversions)->toBe(1);
 
         Event::assertDispatchedTimes(NetworkConversionRecorded::class, 1);
+    });
+
+    test('distinct event types on one order fulfill and reverse independently', function (): void {
+        $signup = recordBridgeConversion($this->link, 10000, 'USD', 'BRIDGE-MULTI', 'signup');
+        $purchase = recordBridgeConversion($this->link, 20000, 'USD', 'BRIDGE-MULTI');
+
+        expect(AffiliateConversion::query()->where('external_reference', 'BRIDGE-MULTI')->count())->toBe(2);
+
+        app(ReverseConversionLeg::class)->execute((string) $signup->getKey(), 'signup refund');
+
+        expect($signup->fresh()->status)->toBe(LegStatus::Reversed)
+            ->and($purchase->fresh()->status)->toBe(LegStatus::Posted)
+            ->and(app(MerchantLedger::class)->findPosting('marketplace', (string) $this->link->getKey(), 'BRIDGE-MULTI', 'purchase')?->commissionMinor)->toBe(2000)
+            ->and(AffiliateBalance::query()->where('affiliate_id', $this->affiliate->getKey())->where('currency', 'USD')->firstOrFail()->holding_minor)->toBe(2000);
+    });
+
+    test('external payout is not clamped by local commission configuration', function (): void {
+        config(['affiliates.commissions.minimum_minor' => 2000, 'affiliates.commissions.maximum_minor' => 3000]);
+
+        $leg = recordBridgeConversion($this->link, 10000, 'USD', 'BRIDGE-EXACT');
+
+        expect($leg->fresh()->fulfilled_at)->not->toBeNull()
+            ->and(AffiliateConversion::query()->where('external_reference', 'BRIDGE-EXACT')->firstOrFail()->commission_minor)->toBe(1000);
     });
 
     test('currency mismatch against offer pricing currency keeps commission at zero', function (): void {
