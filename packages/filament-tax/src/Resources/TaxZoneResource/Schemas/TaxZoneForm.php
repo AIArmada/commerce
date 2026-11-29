@@ -127,6 +127,7 @@ final class TaxZoneForm
             ])
             ->columns(3);
     }
+
     /** @return list<string> */
     private static function countrySuggestions(): array
     {

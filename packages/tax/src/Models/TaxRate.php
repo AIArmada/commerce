@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use OwenIt\Auditing\Contracts\Auditable;
@@ -39,8 +40,8 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property bool $is_shipping
  * @property int $priority
  * @property bool $is_active
- * @property \Illuminate\Support\Carbon|null $effective_from
- * @property \Illuminate\Support\Carbon|null $effective_until
+ * @property Carbon|null $effective_from
+ * @property Carbon|null $effective_until
  */
 class TaxRate extends TaxModel implements Auditable
 {

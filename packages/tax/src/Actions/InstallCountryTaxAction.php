@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Tax\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerQuery;
+use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\Tax\Contracts\TaxZoneResolverCacheInterface;
 use AIArmada\Tax\Data\InstallCountryTaxResultData;
 use AIArmada\Tax\Models\TaxClass;
@@ -112,10 +113,12 @@ final readonly class InstallCountryTaxAction
      */
     private function owned(Builder $query, ?Model $owner): Builder
     {
-        return OwnerQuery::applyToEloquentBuilder($query->withoutOwnerScope(), $owner, includeGlobal: false);
+        return OwnerQuery::applyToEloquentBuilder($query->withoutGlobalScope(OwnerScope::class), $owner, includeGlobal: false);
     }
 
-    /** @param array<string, mixed> $attributes */
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
     private function persist(TaxClass | TaxZone | TaxRate $record, array $attributes, ?Model $owner): void
     {
         $record->fill($attributes);

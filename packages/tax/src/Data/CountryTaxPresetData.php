@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\Tax\Data;
 
+use AIArmada\Tax\Enums\ZoneType;
+
 final readonly class CountryTaxPresetData
 {
     /**
      * @param  list<array{slug: string, name: string, description?: string, is_default?: bool, position?: int}>  $classes
-     * @param  list<array{code: string, name: string, type: \AIArmada\Tax\Enums\ZoneType, countries: list<string>, states?: list<string>, postcodes?: list<string>, priority?: int, is_default?: bool, description?: string}>  $zones
+     * @param  list<array{code: string, name: string, type: ZoneType, countries: list<string>, states?: list<string>, postcodes?: list<string>, priority?: int, is_default?: bool, description?: string}>  $zones
      * @param  list<array{zone_code: string, tax_class: string, name: string, rate: int|float, is_compound?: bool, is_shipping?: bool, priority?: int, description?: string}>  $rates
      */
     public function __construct(
