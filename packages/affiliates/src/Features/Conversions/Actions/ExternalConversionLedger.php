@@ -9,7 +9,6 @@ use AIArmada\Affiliates\Contracts\MerchantLedger;
 use AIArmada\Affiliates\Data\ExternalConversion;
 use AIArmada\Affiliates\Data\PostedConversion;
 use AIArmada\Affiliates\Events\AffiliateConversionRecorded;
-use AIArmada\Affiliates\Features\Commissions\Api\CommissionPricing;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
@@ -34,7 +33,7 @@ use RuntimeException;
  *
  * Commission math arrives resolved on the draft; this service persists
  * the row, runs fraud and accounting, and emits the conversion event.
- * Posting is idempotent on (source, source ref, external reference).
+ * Posting is idempotent on (source, source ref, external reference, event type).
  */
 final readonly class ExternalConversionLedger implements MerchantLedger
 {
@@ -51,6 +50,10 @@ final readonly class ExternalConversionLedger implements MerchantLedger
 
     public function postExternalConversion(ExternalConversion $draft): ?PostedConversion
     {
+        if ($draft->commissionMinor < 0) {
+            throw new InvalidArgumentException('External conversion commission must not be negative.');
+        }
+
         $affiliate = $this->resolveAffiliate($draft);
 
         if ($affiliate === null) {
@@ -76,11 +79,8 @@ final readonly class ExternalConversionLedger implements MerchantLedger
             : EloquentRecordReference::resolve(new RecordReference($reference->ownerType, $reference->ownerId));
 
         $autoApprove = (bool) config('affiliates.commissions.auto_approve', false);
-        $idempotencyKey = hash('sha256', implode('|', [
-            $draft->source,
-            $draft->sourceRef,
-            $draft->externalReference,
-        ]));
+        $eventType = self::normalizeEventType($draft->eventType);
+        $idempotencyKey = self::idempotencyKeyFor($draft->source, $draft->sourceRef, $draft->externalReference, $eventType);
         $attributes = [
             'idempotency_key' => $idempotencyKey,
             'affiliate_id' => $reference->id,
@@ -90,9 +90,10 @@ final readonly class ExternalConversionLedger implements MerchantLedger
             'subject_key' => $draft->externalReference,
             'external_reference' => $draft->externalReference,
             'conversion_type' => 'external',
+            'event_type' => $eventType,
             'subtotal_minor' => $draft->revenueMinor,
             'value_minor' => $draft->revenueMinor,
-            'commission_minor' => app(CommissionPricing::class)->clamp($draft->commissionMinor),
+            'commission_minor' => $draft->commissionMinor,
             'commission_currency' => $draft->currency,
             'status' => $autoApprove ? ApprovedConversion::class : config('affiliates.commissions.default_status', 'pending'),
             'origin' => $draft->source,
@@ -148,16 +149,16 @@ final readonly class ExternalConversionLedger implements MerchantLedger
         return $conversion instanceof AffiliateConversion ? self::toPostedConversion($conversion) : null;
     }
 
-    public function findPosting(string $source, string $sourceRef, string $externalReference): ?PostedConversion
+    public function findPosting(string $source, string $sourceRef, string $externalReference, string $eventType = 'purchase'): ?PostedConversion
     {
-        $conversion = $this->queryPosted($source, $sourceRef, $externalReference)->first();
+        $conversion = $this->queryPosted($source, $sourceRef, $externalReference, $eventType)->first();
 
         return $conversion instanceof AffiliateConversion ? self::toPostedConversion($conversion) : null;
     }
 
-    public function voidPosted(string $source, string $sourceRef, string $externalReference, string $reason): ?PostedConversion
+    public function voidPosted(string $source, string $sourceRef, string $externalReference, string $reason, string $eventType = 'purchase'): ?PostedConversion
     {
-        $conversion = $this->queryPosted($source, $sourceRef, $externalReference)->first();
+        $conversion = $this->queryPosted($source, $sourceRef, $externalReference, $eventType)->first();
 
         if (! $conversion instanceof AffiliateConversion) {
             return null;
@@ -279,7 +280,7 @@ final readonly class ExternalConversionLedger implements MerchantLedger
     /** @param array<string, mixed> $attributes */
     private function assertPostingIdentity(AffiliateConversion $conversion, array $attributes): void
     {
-        foreach (['origin', 'source_ref', 'external_reference', 'affiliate_id', 'conversion_type', 'owner_type', 'owner_id'] as $field) {
+        foreach (['origin', 'source_ref', 'external_reference', 'affiliate_id', 'conversion_type', 'event_type', 'owner_type', 'owner_id'] as $field) {
             if ((string) $conversion->getAttribute($field) !== (string) $attributes[$field]) {
                 throw new InvalidArgumentException('External conversion idempotency key conflicts with an existing posting.');
             }
@@ -294,14 +295,26 @@ final readonly class ExternalConversionLedger implements MerchantLedger
     /**
      * @return Builder<AffiliateConversion>
      */
-    private function queryPosted(string $source, string $sourceRef, string $externalReference): Builder
+    private function queryPosted(string $source, string $sourceRef, string $externalReference, string $eventType): Builder
     {
         return AffiliateConversion::query()
             ->withoutOwnerScope()
+            ->where('idempotency_key', self::idempotencyKeyFor($source, $sourceRef, $externalReference, $eventType))
             ->where('origin', $source)
             ->where('source_ref', $sourceRef)
             ->where('external_reference', $externalReference)
+            ->where('event_type', self::normalizeEventType($eventType))
             ->where('conversion_type', 'external');
+    }
+
+    private static function normalizeEventType(string $eventType): string
+    {
+        return mb_trim($eventType) !== '' ? mb_trim($eventType) : 'purchase';
+    }
+
+    private static function idempotencyKeyFor(string $source, string $sourceRef, string $externalReference, string $eventType): string
+    {
+        return hash('sha256', implode('|', [$source, $sourceRef, $externalReference, self::normalizeEventType($eventType)]));
     }
 
     private static function toPostedConversion(AffiliateConversion $conversion): PostedConversion
