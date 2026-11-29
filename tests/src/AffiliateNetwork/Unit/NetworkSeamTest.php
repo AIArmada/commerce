@@ -170,6 +170,18 @@ final class FakeNetworkLedger implements NetworkLedger
         );
     }
 
+    public function adjustPosting(
+        string $sourceRef,
+        string $externalReference,
+        string $adjustmentReference,
+        int $deltaRevenueMinor,
+        int $deltaCommissionMinor,
+        string $reason,
+        string $eventType = 'purchase',
+    ): ?NetworkPostedConversion {
+        return null;
+    }
+
     public function rowsForLink(string $linkId): array
     {
         $rows = [];
@@ -180,6 +192,8 @@ final class FakeNetworkLedger implements NetworkLedger
                     'commission_currency' => $draft->currency,
                     'value_minor' => $draft->revenueMinor,
                     'commission_minor' => $draft->commissionMinor,
+                    'conversion_type' => 'external',
+                    'event_type' => $draft->eventType,
                 ];
             }
         }
