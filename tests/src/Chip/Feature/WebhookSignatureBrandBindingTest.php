@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Chip\EntryPoints\Http\Controllers\WebhookController;
 use AIArmada\Chip\Exceptions\WebhookVerificationException;
 use AIArmada\Chip\Features\WebhookDelivery\Api\PublicKeyCache;
 use AIArmada\Chip\Services\WebhookService;
@@ -10,6 +11,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Spatie\WebhookClient\WebhookConfig;
+use Spatie\WebhookClient\WebhookConfigRepository;
 
 final class CountingChipWebhookService extends WebhookService
 {
@@ -100,25 +102,44 @@ it('fails closed for an unknown brand when brand-bound verification is configure
     expect($validator->isValid(chipWebhookRequest($body, $brandA['private']), $config))->toBeFalse();
 });
 
-it('validates a request body only once when the validator runs again', function (): void {
+it('verifies an incoming collect webhook exactly once before owner resolution', function (): void {
     $brandA = chipWebhookKeyPair();
+
+    config()->set('chip.owner.enabled', false);
+    config()->set('chip.webhooks.verify_signature', true);
+    config()->set('chip.webhooks.collect.brand_keys', ['brand-a' => $brandA['public']]);
+    config()->set('chip.collect.public_key', $brandA['public']);
+    config()->set('queue.default', 'sync');
+
+    $service = new CountingChipWebhookService;
+    app()->instance(WebhookService::class, $service);
+
+    $body = json_encode(['id' => 'signature-once', 'brand_id' => 'brand-a', 'event_type' => 'unknown.event'], JSON_THROW_ON_ERROR);
+    $request = chipWebhookRequest($body, $brandA['private']);
+
+    $response = (new WebhookController)->handle($request);
+
+    expect($response->getStatusCode())->toBe(200)
+        ->and($service->calls)->toBe(1)
+        ->and(app(WebhookConfigRepository::class)->getConfig('chip.webhook')?->signatureValidator)->toBeInstanceOf(ChipSpatieSignatureValidator::class);
+});
+
+it('rejects an invalid signature before resolving an unknown owner', function (): void {
+    $brandA = chipWebhookKeyPair();
+    $wrongKey = chipWebhookKeyPair();
 
     config()->set('chip.owner.enabled', true);
     config()->set('chip.webhooks.verify_signature', true);
     config()->set('chip.webhooks.collect.brand_keys', ['brand-a' => $brandA['public']]);
+    config()->set('chip.owner.webhook_brand_id_map', ['brand-a' => ['owner_type' => 'invalid-model', 'owner_id' => 'invalid-id']]);
 
     $service = new CountingChipWebhookService;
-
     app()->instance(WebhookService::class, $service);
 
-    $validator = new ChipSpatieSignatureValidator;
-    $config = Mockery::mock(WebhookConfig::class);
-
     $body = json_encode(['brand_id' => 'brand-a', 'event_type' => 'purchase.paid'], JSON_THROW_ON_ERROR);
-    $request = chipWebhookRequest($body, $brandA['private']);
+    $request = chipWebhookRequest($body, $wrongKey['private']);
 
-    expect($validator->isValid($request, $config))->toBeTrue()
-        ->and($validator->isValid($request, $config))->toBeTrue()
+    expect((new WebhookController)->handle($request)->getStatusCode())->toBe(401)
         ->and($service->calls)->toBe(1);
 });
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Chip\EntryPoints\Http\Controllers;
 
 use AIArmada\Chip\Support\ChipWebhookOwnerResolver;
+use AIArmada\Chip\Webhooks\VerifiedChipWebhookSignature;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
@@ -78,8 +79,11 @@ class WebhookController extends Controller
         $request->query->replace([]);
         $request->replace($payload);
 
-        $processor = function () use ($request, $config): JsonResponse {
-            $response = (new WebhookProcessor($request, $config))->process();
+        $verifiedConfig = clone $config;
+        $verifiedConfig->signatureValidator = new VerifiedChipWebhookSignature($request);
+
+        $processor = function () use ($request, $verifiedConfig): JsonResponse {
+            $response = (new WebhookProcessor($request, $verifiedConfig))->process();
 
             if (! $response instanceof JsonResponse) {
                 throw new LogicException('CHIP webhook response must be a JSON response.');

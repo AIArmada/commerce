@@ -1,0 +1,29 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AIArmada\Chip\Webhooks;
+
+use Illuminate\Http\Request;
+use Spatie\WebhookClient\SignatureValidator\SignatureValidator;
+use Spatie\WebhookClient\WebhookConfig;
+
+final readonly class VerifiedChipWebhookSignature implements SignatureValidator
+{
+    private string $body;
+
+    private ?string $signature;
+
+    public function __construct(private Request $verifiedRequest)
+    {
+        $this->body = $verifiedRequest->getContent();
+        $this->signature = $verifiedRequest->header('X-Signature');
+    }
+
+    public function isValid(Request $request, WebhookConfig $config): bool
+    {
+        return $request === $this->verifiedRequest
+            && $request->getContent() === $this->body
+            && $request->header('X-Signature') === $this->signature;
+    }
+}

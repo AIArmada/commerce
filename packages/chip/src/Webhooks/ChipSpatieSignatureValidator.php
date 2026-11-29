@@ -28,16 +28,6 @@ final class ChipSpatieSignatureValidator implements SignatureValidator
             return true;
         }
 
-        $bodyHash = hash('sha256', $request->getContent());
-        $cached = $request->attributes->get('chip_webhook_signature_validation');
-
-        if (is_array($cached)
-            && is_string($cached['body_hash'] ?? null)
-            && hash_equals($bodyHash, $cached['body_hash'])
-            && is_bool($cached['valid'] ?? null)) {
-            return $cached['valid'];
-        }
-
         /** @var WebhookService $webhookService */
         $webhookService = app(WebhookService::class);
 
@@ -51,11 +41,6 @@ final class ChipSpatieSignatureValidator implements SignatureValidator
 
             $valid = false;
         }
-
-        $request->attributes->set('chip_webhook_signature_validation', [
-            'body_hash' => $bodyHash,
-            'valid' => $valid,
-        ]);
 
         return $valid;
     }
