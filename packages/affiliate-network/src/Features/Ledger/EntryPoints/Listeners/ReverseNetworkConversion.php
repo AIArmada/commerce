@@ -6,6 +6,7 @@ namespace AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Listeners;
 
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ReverseConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Api\LedgerApi;
+use AIArmada\AffiliateNetwork\Platform\LedgerSourceRef;
 
 final class ReverseNetworkConversion
 {
@@ -27,7 +28,9 @@ final class ReverseNetworkConversion
             return;
         }
 
-        $leg = $this->ledger->findLegByLinkOrCouponUnscoped($sourceRef, null, $externalReference);
+        $eventType = $event->eventType;
+        $parsed = LedgerSourceRef::parse($sourceRef);
+        $leg = $this->ledger->findLegByLinkOrCouponUnscoped($parsed['link_id'], $parsed['coupon_code'], $externalReference, $eventType);
 
         if ($leg === null) {
             return;
