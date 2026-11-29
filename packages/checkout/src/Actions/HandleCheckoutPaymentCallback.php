@@ -60,17 +60,21 @@ final readonly class HandleCheckoutPaymentCallback
                 }
             }
 
-            if ($this->statePolicy->isCallbackIdempotent($session)) {
-                return CheckoutCallbackResult::alreadyCompleted($session);
-            }
-
-            if (! $this->statePolicy->canHandleCallback($session, $callbackType)) {
+            if (($session->owner_type === null) !== ($session->owner_id === null)) {
                 return CheckoutCallbackResult::notFound();
             }
 
             $owner = $session->hasOwner() ? $session->owner : null;
 
             if ($session->hasOwner() && ! $owner instanceof Model) {
+                return CheckoutCallbackResult::notFound();
+            }
+
+            if ($this->statePolicy->isCallbackIdempotent($session)) {
+                return CheckoutCallbackResult::alreadyCompleted($session);
+            }
+
+            if (! $this->statePolicy->canHandleCallback($session, $callbackType)) {
                 return CheckoutCallbackResult::notFound();
             }
 

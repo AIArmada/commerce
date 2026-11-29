@@ -9,6 +9,7 @@ use AIArmada\Checkout\Actions\HandleCheckoutPaymentCallback;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Services\PaymentAttemptManager;
 use AIArmada\Checkout\Support\CheckoutCallbackTokenPolicy;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -234,7 +235,7 @@ final class PaymentCallbackController extends Controller
         if ($this->shouldRenderView()) {
             $viewName = config('checkout.views.routes.success', 'checkout::success');
 
-            return view($viewName, BuildCheckoutSessionViewData::run($session));
+            return view($viewName, $this->buildAuthorizedViewData($session));
         }
 
         return $this->redirectToOrderSuccess($session);
@@ -244,7 +245,7 @@ final class PaymentCallbackController extends Controller
     {
         if ($this->shouldRenderView()) {
             $viewName = config('checkout.views.routes.failure', 'checkout::failure');
-            $viewData = $session ? BuildCheckoutSessionViewData::run($session) : [];
+            $viewData = $session ? $this->buildAuthorizedViewData($session) : [];
             $viewData['error'] = $message;
 
             return view($viewName, $viewData);
@@ -257,7 +258,7 @@ final class PaymentCallbackController extends Controller
     {
         if ($this->shouldRenderView()) {
             $viewName = config('checkout.views.routes.cancel', 'checkout::cancel');
-            $viewData = $session ? BuildCheckoutSessionViewData::run($session) : [];
+            $viewData = $session ? $this->buildAuthorizedViewData($session) : [];
             $viewData['message'] = 'Payment was cancelled';
 
             return view($viewName, $viewData);
@@ -273,6 +274,14 @@ final class PaymentCallbackController extends Controller
         return redirect($url)
             ->with('checkout_session_id', $session?->id)
             ->with('message', 'Payment was cancelled');
+    }
+
+    /** @return array<string, mixed> */
+    private function buildAuthorizedViewData(CheckoutSession $session): array
+    {
+        $owner = OwnerContext::fromTypeAndIdOrFail($session->owner_type, $session->owner_id);
+
+        return OwnerContext::withOwner($owner, static fn (): array => BuildCheckoutSessionViewData::run($session));
     }
 
     private function shouldRenderView(): bool
