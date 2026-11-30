@@ -1445,4 +1445,113 @@ return [
             'https://www.ato.gov.au/businesses-and-organisations/international-tax-for-business/australians-doing-business-overseas/exports-and-gst',
         ],
     ],
+    'AX' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.vero.fi/en/businesses-and-corporations/taxes-and-charges/vat/rates-of-vat/',
+            'https://www.vero.fi/en/businesses-and-corporations/taxes-and-charges/vat/international-commerce/value-added-taxation-of-imported-goods/%C3%A5land-islands-tax-border-and-importing-goods/',
+        ],
+    ],
+    'AW' => [
+        'coverage' => 'combined-rate-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.investinaruba.com/why/incentives-taxes/',
+            'https://www.bdoaruba.com/en-gb/tax-system-aruba/tax-system-aruba/turnover-taxes',
+        ],
+    ],
+    'HT' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.haitidocs.org/doc/mef-decret-2026-code-fiscal',
+        ],
+    ],
+    'LS' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://lndc.org.ls/knowledge-base/taxation/',
+            'https://www.lena.gov.ls/38356-2/',
+        ],
+    ],
+    'ST' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.elibrary.imf.org/view/journals/002/2025/001/article-A001-en.xml',
+            'https://2021-2025.state.gov/reports/2024-investment-climate-statements/sao-tome-and-principe/',
+        ],
+    ],
+    'SX' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www1.sintmaartengov.org/Documents/National%20Gazette/26%20Landscourant%2010%20november%202023.pdf',
+        ],
+    ],
+    'FK' => [
+        'coverage' => 'no-general-consumption-tax',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.falklands.gov.fk/taxation/individuals-employees/personal-tax-returns/tax-returns-accompanying-guides/2025-tax-returns/2025-individual-tax-return-non-resident?catid=5&id=163%3Ageneral-tax-guide-individuals-24&task=download.send',
+        ],
+    ],
+    'TL' => [
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://attl.gov.tl/services-tax/',
+        ],
+    ],
+    'SB' => [
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.ird.gov.sb/goods-tax/',
+        ],
+    ],
+    'GU' => [
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.territorialreview.org/statute/11-gca-26202',
+        ],
+    ],
+    'VI' => [
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://usvipublicrecords.com/law/code/title-33',
+        ],
+    ],
+    'SJ' => [
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.skatteetaten.no/en/rettskilder/type/handboker/merverdiavgiftshandboken/gjeldende/M-1/M-1-2/',
+        ],
+    ],
+    'BV' => [
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.skatteetaten.no/en/rettskilder/type/handboker/merverdiavgiftshandboken/gjeldende/M-1/M-1-2/',
+        ],
+    ],
+    'MS' => [
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.gov.ms/government/legal-department/attorney-generals-chambers/sros/',
+        ],
+    ],
+    'TC' => [
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.visittci.com/life-and-business/investing/taxes',
+        ],
+    ],
 ];

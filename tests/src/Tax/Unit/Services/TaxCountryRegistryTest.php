@@ -252,7 +252,7 @@ it('keeps every bundled preset structurally consistent with its source catalog a
     $codes = $registry->availableCodes();
     $catalog = require dirname(__DIR__, 5) . '/packages/tax/resources/country-reviews.php';
 
-    expect($codes)->toHaveCount(201)
+    expect($codes)->toHaveCount(216)
         ->and(array_diff($codes, array_keys($catalog)))->toBeEmpty()
         ->and(array_diff(array_keys($catalog), $codes))->toBeEmpty();
 
@@ -466,6 +466,13 @@ it('registers expanded national consumption tax baselines', function (string $co
     ['KN', 'XCD', 1700],
     ['MC', 'EUR', 2000],
     ['CW', 'XCG', 600],
+    ['AX', 'EUR', 2550],
+    ['AW', 'AWG', 700],
+    ['HT', 'HTG', 1000],
+    ['LS', 'LSL', 1500],
+    ['ST', 'STN', 1500],
+    ['SX', 'XCG', 500],
+    ['FK', 'FKP', 0],
 ]);
 
 it('reports all seeded Addressing countries without equating unreviewed with no VAT', function (): void {
@@ -528,4 +535,12 @@ it('publishes complex jurisdictions without inventing a default rate', function 
     'CX',
     'CC',
     'NF',
+    'TL',
+    'SB',
+    'GU',
+    'VI',
+    'SJ',
+    'BV',
+    'MS',
+    'TC',
 ]);

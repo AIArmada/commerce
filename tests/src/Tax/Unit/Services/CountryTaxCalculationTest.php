@@ -487,6 +487,13 @@ it('installs and calculates expanded consumption tax presets from canonical geog
     ['KN', 'XCD', 1700],
     ['MC', 'EUR', 2000],
     ['CW', 'XCG', 600],
+    ['AX', 'EUR', 2550],
+    ['AW', 'AWG', 700],
+    ['HT', 'HTG', 1000],
+    ['LS', 'LSL', 1500],
+    ['ST', 'STN', 1500],
+    ['SX', 'XCG', 500],
+    ['FK', 'FKP', 0],
 ]);
 
 it('calculates Pakistan federal goods but refuses unconfigured standard or service rates', function (): void {
@@ -539,6 +546,14 @@ it('rejects missing rates in manually configured jurisdictions', function (strin
     'CX',
     'CC',
     'NF',
+    'TL',
+    'SB',
+    'GU',
+    'VI',
+    'SJ',
+    'BV',
+    'MS',
+    'TC',
 ]);
 
 it('allows explicit merchant rates in a complex jurisdiction without assuming a national default', function (): void {
