@@ -16,7 +16,7 @@ return new class extends Migration
         Schema::create($tableName, function (Blueprint $table) use ($jsonType): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('affiliate_id');
-            $table->foreignUuid('program_id')->nullable();
+            $table->foreignUuid('program_id')->nullable()->index();
             $table->string('destination_url');
             $table->string('tracking_url');
             $table->string('short_url')->nullable();

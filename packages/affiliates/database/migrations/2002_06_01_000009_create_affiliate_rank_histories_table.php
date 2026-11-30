@@ -15,8 +15,8 @@ return new class extends Migration
         Schema::create($tableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('affiliate_id');
-            $table->foreignUuid('from_rank_id')->nullable();
-            $table->foreignUuid('to_rank_id')->nullable();
+            $table->foreignUuid('from_rank_id')->nullable()->index();
+            $table->foreignUuid('to_rank_id')->nullable()->index();
             $table->string('reason');
             $table->timestampTz('qualified_at');
             $table->timestampsTz();

@@ -12,7 +12,12 @@ return new class extends Migration
     {
         $jsonType = commerce_json_column_type('ticketing', 'json');
 
-        Schema::create(config('ticketing.database.tables.passes', 'ticket_passes'), function (Blueprint $table) use ($jsonType): void {
+        $tableName = config('ticketing.database.tables.passes', 'ticket_passes');
+        $connection = Schema::getConnection();
+        $grammar = $connection->getQueryGrammar();
+        $driver = $connection->getDriverName();
+
+        Schema::create($tableName, function (Blueprint $table) use ($jsonType, $tableName, $grammar, $driver): void {
             $table->uuid('id')->primary();
             $table->uuid('ticketable_id');
             $table->string('ticketable_type');
@@ -40,6 +45,11 @@ return new class extends Migration
             $table->timestampsTz();
 
             $table->index(['ticketable_id', 'ticketable_type']);
+
+            if (in_array($driver, ['pgsql', 'sqlite'], true)) {
+                $table->rawIndex('(' . $grammar->wrap('metadata->order_id') . ')', $tableName . '_order_id_idx');
+                $table->rawIndex('(' . $grammar->wrap('metadata->order_item_id') . ')', $tableName . '_order_item_id_idx');
+            }
         });
     }
 };
