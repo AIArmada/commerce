@@ -1,0 +1,422 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'AE' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'AT' => [
+        'coverage' => 'national-preset-with-eu-filter',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.usp.gv.at/en/themen/steuern-finanzen/umsatzsteuer-ueberblick/steuersaetze-und-steuerbefreiungen-der-umsatzsteuer.html',
+            'https://www.usp.gv.at/aktuelles/newsliste/neuer_ustsatz.html',
+            'https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm',
+        ],
+    ],
+    'AU' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'BE' => [
+        'coverage' => 'national-preset-with-eu-filter',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm',
+        ],
+    ],
+    'BG' => [
+        'coverage' => 'national-preset-with-eu-filter',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm',
+        ],
+    ],
+    'BH' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'CA' => [
+        'coverage' => 'regional-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/rc4022/general-information-gst-hst-registrants.html',
+            'https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html',
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'CH' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.estv.admin.ch/en/vat-rates-switzerland',
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'CY' => [
+        'coverage' => 'national-preset-with-eu-filter',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm',
+        ],
+    ],
+    'CZ' => [
+        'coverage' => 'national-preset-with-eu-filter',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm',
+        ],
+    ],
+    'DE' => [
+        'coverage' => 'national-preset-with-eu-filter',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm',
+        ],
+    ],
+    'DK' => [
+        'coverage' => 'national-preset-with-eu-filter',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm',
+        ],
+    ],
+    'EE' => [
+        'coverage' => 'national-preset-with-eu-filter',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.emta.ee/en/business-client/taxes-and-payment/value-added-tax/vat-rates-and-supply-exempt-tax',
+            'https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm',
+        ],
+    ],
+    'ES' => [
+        'coverage' => 'national-preset-with-eu-filter',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm',
+        ],
+    ],
+    'FI' => [
+        'coverage' => 'national-preset-with-eu-filter',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.vero.fi/en/businesses-and-corporations/taxes-and-charges/vat/rates-of-vat/',
+            'https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm',
+        ],
+    ],
+    'FR' => [
+        'coverage' => 'national-preset-with-eu-filter',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm',
+        ],
+    ],
+    'GB' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'GR' => [
+        'coverage' => 'national-preset-with-eu-filter',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://minfin.gov.gr/en/tax-policy/tax-guide/value-added-tax-vat/',
+            'https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm',
+        ],
+    ],
+    'HR' => [
+        'coverage' => 'national-preset-with-eu-filter',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm',
+        ],
+    ],
+    'HU' => [
+        'coverage' => 'national-preset-with-eu-filter',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm',
+        ],
+    ],
+    'ID' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'IE' => [
+        'coverage' => 'national-preset-with-eu-filter',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.revenue.ie/en/vat/vat-rates/search-vat-rates/current-VAT-rates.aspx',
+            'https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm',
+        ],
+    ],
+    'IT' => [
+        'coverage' => 'national-preset-with-eu-filter',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm',
+        ],
+    ],
+    'JP' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'KH' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'KR' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'LA' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'LT' => [
+        'coverage' => 'national-preset-with-eu-filter',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm',
+        ],
+    ],
+    'LU' => [
+        'coverage' => 'national-preset-with-eu-filter',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm',
+        ],
+    ],
+    'LV' => [
+        'coverage' => 'national-preset-with-eu-filter',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.fm.gov.lv/en/changes-taxation-and-finances-2026',
+            'https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm',
+        ],
+    ],
+    'MT' => [
+        'coverage' => 'national-preset-with-eu-filter',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm',
+        ],
+    ],
+    'MY' => [
+        'coverage' => 'regional-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://mysst.customs.gov.my/',
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'NL' => [
+        'coverage' => 'national-preset-with-eu-filter',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm',
+        ],
+    ],
+    'NO' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.skatteetaten.no/en/rates/value-added-tax/',
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'NZ' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'OM' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'PH' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'PL' => [
+        'coverage' => 'national-preset-with-eu-filter',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm',
+        ],
+    ],
+    'PT' => [
+        'coverage' => 'regional-preset-with-eu-filter',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.oe.gov.pt/oe2026/financas-a-lupa/artigos/sabia-que-o-iva-e-um-imposto-a-nivel-europeu/',
+            'https://info.portaldasfinancas.gov.pt/pt/informacao_fiscal/legislacao/instrucoes_administrativas/Documents/Oficio_Circulado_25045_2024.pdf',
+            'https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm',
+        ],
+    ],
+    'RO' => [
+        'coverage' => 'national-preset-with-eu-filter',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm',
+        ],
+    ],
+    'SA' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'SE' => [
+        'coverage' => 'national-preset-with-eu-filter',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.skatteverket.se/servicelankar/otherlanguages/inenglish/businessesandemployers/startingandrunningaswedishbusiness/declaringtaxesbusinesses/vat/vatratesongoodsandservices.4.676f4884175c97df419255d.html',
+            'https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm',
+        ],
+    ],
+    'SG' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'SI' => [
+        'coverage' => 'national-preset-with-eu-filter',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm',
+        ],
+    ],
+    'SK' => [
+        'coverage' => 'national-preset-with-eu-filter',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm',
+        ],
+    ],
+    'TH' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'TW' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'US' => [
+        'coverage' => 'zones-only',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites',
+        ],
+    ],
+    'VN' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://english.luatvietnam.vn/tai-chinh/resolution-204-2025-qh15-vat-reduction-403956-d1.html',
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'ZA' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.sars.gov.za/types-of-tax/value-added-tax/',
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'MX' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://wwwmatnp.sat.gob.mx/articulo/19848/articulo-1',
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'CL' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.sii.cl/preguntas_frecuentes/impuestos_mensuales/001_130_0572.htm',
+        ],
+    ],
+    'CO' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/colombia/corporate/other-taxes',
+        ],
+    ],
+    'PE' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://emprender.sunat.gob.pe/principales-impuestos/impuesto-general-las-ventas-igv/impuesto-general-las-ventas',
+            'https://orientacion.sunat.gob.pe/reduccion-del-igv-para-restaurantes-hoteles-y-alojamiento-turisticos-1',
+            'https://busquedas.elperuano.pe/dispositivo/NL/2357993-3',
+            'https://busquedas.elperuano.pe/dispositivo/EX/2095516-2',
+            'https://www.gob.pe/24217-impuesto-de-promocion-municipal-ipm',
+            'https://centrovirtual.sunat.gob.pe/tramites/inscribete-ruc',
+        ],
+    ],
+    'UY' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.gub.uy/direccion-general-impositiva/comunicacion/publicaciones/son-bienes-servicios-gravados-tasa-basica-del-22',
+        ],
+    ],
+    'AR' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://biblioteca.arca.gob.ar/dcp/TOR_C_020631_1997_03_26',
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+];

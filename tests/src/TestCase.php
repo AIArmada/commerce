@@ -1237,6 +1237,7 @@ abstract class TestCase extends Orchestra
         Schema::dropIfExists('tax_exemptions');
         Schema::dropIfExists('tax_rates');
         Schema::dropIfExists('tax_classes');
+        Schema::dropIfExists('tax_zone_areas');
         Schema::dropIfExists('tax_zones');
 
         (require __DIR__ . '/../../packages/tax/database/migrations/2001_03_01_000001_create_tax_zones_table.php')->up();

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\Fixtures\TaxGeography;
 use AIArmada\Tax\Models\TaxExemption;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
@@ -328,7 +329,7 @@ describe('TaxCalculatorEdgeCases', function (): void {
         $zone = TaxZone::create([
             'name' => 'Address Zone',
             'code' => 'ADDR',
-            'countries' => ['MY'],
+            'country_id' => TaxGeography::country('MY')->id,
             'is_active' => true,
         ]);
 
@@ -429,7 +430,7 @@ describe('TaxCalculatorEdgeCases', function (): void {
         $zone = TaxZone::create([
             'name' => 'Auto Zone',
             'code' => 'AUTO',
-            'countries' => ['SG'],
+            'country_id' => TaxGeography::country('SG')->id,
             'is_active' => true,
         ]);
 
@@ -455,7 +456,7 @@ describe('TaxCalculatorEdgeCases', function (): void {
         $zone = TaxZone::create([
             'name' => 'Manual Zone',
             'code' => 'MAN',
-            'countries' => ['MY'],
+            'country_id' => TaxGeography::country('MY')->id,
             'is_active' => true,
         ]);
 
@@ -482,14 +483,14 @@ describe('TaxCalculatorEdgeCases', function (): void {
         $sgZone = TaxZone::create([
             'name' => 'Singapore',
             'code' => 'SG',
-            'countries' => ['SG'],
+            'country_id' => TaxGeography::country('SG')->id,
             'is_active' => true,
         ]);
 
         $myZone = TaxZone::create([
             'name' => 'Malaysia',
             'code' => 'MY',
-            'countries' => ['MY'],
+            'country_id' => TaxGeography::country('MY')->id,
             'is_active' => true,
         ]);
 

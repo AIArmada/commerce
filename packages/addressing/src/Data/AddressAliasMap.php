@@ -13,6 +13,9 @@ final readonly class AddressAliasMap
         'shipping_street_address' => 'line1',
         'postal_code' => 'postcode',
         'zip_code' => 'postcode',
+        'zip' => 'postcode',
+        'state_code' => 'state',
+        'region' => 'state',
         'postCode' => 'postcode',
         'countryCode' => 'countryCode',
         'country_code' => 'countryCode',
@@ -22,6 +25,7 @@ final readonly class AddressAliasMap
         'state_id' => 'stateId',
         'cityId' => 'cityId',
         'city_id' => 'cityId',
+        'area_assignments' => 'areaAssignments',
         'formatted_address' => 'formatted',
         'formattedAddress' => 'formatted',
         'google_maps_url' => 'googleMapsUrl',
@@ -54,6 +58,10 @@ final readonly class AddressAliasMap
 
         foreach ($data as $key => $value) {
             $targetKey = self::ALIASES[$key] ?? $key;
+            if ($targetKey === 'state' && $key !== 'state' && (isset($data['state']) || ! is_scalar($value))) {
+                continue;
+            }
+
             $mapped[$targetKey] = $value;
         }
 

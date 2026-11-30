@@ -226,6 +226,11 @@ class Address extends TransactionalDeletionModel
         return $this->hasMany(ModelResolver::areaAssignmentClass(), 'address_id');
     }
 
+    public function toAddressData(): AddressData
+    {
+        return AddressData::from([...$this->attributesToArray(), 'area_assignments' => $this->areaAssignments()->where('is_primary', true)->pluck('address_area_id', 'role')->all()]);
+    }
+
     /**
      * @return HasMany<Addressable, $this>
      */

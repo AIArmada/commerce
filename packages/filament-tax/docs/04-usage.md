@@ -23,15 +23,16 @@ Manages geographic tax zones that determine which tax rates apply based on custo
 | Column | Description |
 |--------|-------------|
 | Zone | Zone display name, with `code` as description |
-| Type | Badge: country / state / postcode |
-| Countries | Comma-joined ISO country codes |
+| Jurisdiction | National, state, county, city or district |
+| Country | Canonical Addressing country |
+| State | Canonical Addressing state |
 | Rates | Count of tax rates in the zone |
 | Priority | Numeric, sortable |
 | Default | Boolean icon (fallback zone) |
 | Active | Boolean icon |
 
 **Filters:**
-- Type (country / state / postcode)
+- Jurisdiction level
 - Active (ternary)
 
 **Actions:**
@@ -56,11 +57,9 @@ Zone bulk mutations are revalidated server-side with `OwnerWriteGuard` using own
 ├─────────────────────────────────────────────┤
 │ Geographic Targeting                         │
 ├─────────────────────────────────────────────┤
-│ Countries     [Select countries...      ▼]  │
-│ States        [__________________________]  │
-│               (comma-separated)              │
-│ Postcodes     [__________________________]  │
-│               (comma-separated, supports *)  │
+│ Country       [Canonical country        ▼]  │
+│ State         [Canonical state          ▼]  │
+│ Areas         [Addressing areas         ▼]  │
 ├─────────────────────────────────────────────┤
 │ Settings                                     │
 ├─────────────────────────────────────────────┤
@@ -77,11 +76,13 @@ Zone bulk mutations are revalidated server-side with `OwnerWriteGuard` using own
 |-------|------|----------|-------------|
 | name | TextInput | Yes | Display name for the zone |
 | code | TextInput | Yes | Unique identifier (uppercase) |
-| type | Select | Yes | country / state / postcode |
+| jurisdiction_level | Select | Yes | national / state / county / city / district |
 | description | Textarea | No | Optional description |
-| countries | TagsInput | No | ISO country codes |
-| states | TagsInput | No | State/province codes |
-| postcodes | TagsInput | No | Postcode patterns (`43*`, `40000-49999`) |
+| country_id | Select | No | Canonical Addressing country |
+| state_id | Select | No | State in the selected country |
+| area_ids | Multi-select | No | Active Addressing areas in the selected country |
+| is_additive | Toggle | No | Independent jurisdiction component |
+| requires_jurisdiction_confirmation | Toggle | No | Trusted applicability decision |
 | priority | TextInput | No | Resolution priority (default: 0) |
 | is_active | Toggle | No | Enable/disable zone |
 | is_default | Toggle | No | Use as fallback zone |

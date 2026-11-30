@@ -44,7 +44,7 @@ final class TaxZoneResource extends Resource
     {
         $query = OwnerUiScope::apply(TaxZone::query(), includeGlobal: false);
 
-        return $query->withCount([
+        return $query->with(['country', 'state'])->withCount([
             'rates as rates_count' => fn (Builder $builder) => OwnerUiScope::apply($builder, includeGlobal: false),
         ]);
     }

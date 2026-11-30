@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\Tax\Models;
 
+use AIArmada\Addressing\Data\ResolvedAddressGeographyData;
+use AIArmada\Addressing\Features\Geography\Models\AddressArea;
+use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
+use AIArmada\Addressing\Features\Geography\Models\State;
+use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
@@ -13,21 +18,21 @@ use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Tax\Actions\CascadeTaxZoneDeletionAction;
 use AIArmada\Tax\Contracts\TaxZoneResolverCacheInterface;
 use AIArmada\Tax\Database\Factories\TaxZoneFactory;
-use AIArmada\Tax\Enums\ZoneType;
-use AIArmada\Tax\Services\PostcodeMatcher;
 use AIArmada\Tax\Services\ZoneResolver\TaxZoneResolverInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Validation\ValidationException;
 use OwenIt\Auditing\Contracts\Auditable;
 use Spatie\Activitylog\Support\LogOptions;
 
 /**
- * Represents a geographic tax zone (Country, State, Postcode range).
+ * Represents a legal tax jurisdiction linked to canonical addressing geography.
  *
  * @property string $id
  * @property string|null $owner_type
@@ -35,11 +40,14 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property string $name
  * @property string $code
  * @property string|null $description
- * @property ZoneType $type
- * @property list<string>|null $countries
- * @property list<string>|null $states
- * @property list<string>|null $postcodes
+ * @property string|null $country_id
+ * @property string|null $state_id
+ * @property-read AddressCountry|null $country
+ * @property-read State|null $state
  * @property int $priority
+ * @property bool $is_additive
+ * @property string $jurisdiction_level
+ * @property bool $requires_jurisdiction_confirmation
  * @property bool $is_default
  * @property bool $is_active
  * @property bool|null $prices_include_tax
@@ -65,10 +73,11 @@ class TaxZone extends Model implements Auditable
         'name',
         'code',
         'description',
-        'type',
-        'countries',
-        'states',
-        'postcodes',
+        'country_id',
+        'state_id',
+        'is_additive',
+        'jurisdiction_level',
+        'requires_jurisdiction_confirmation',
         'priority',
         'is_default',
         'is_active',
@@ -80,7 +89,9 @@ class TaxZone extends Model implements Auditable
      * @var array<string, mixed>
      */
     protected $attributes = [
-        'type' => 'country',
+        'is_additive' => false,
+        'jurisdiction_level' => 'national',
+        'requires_jurisdiction_confirmation' => false,
         'priority' => 0,
         'is_default' => false,
         'is_active' => true,
@@ -89,11 +100,9 @@ class TaxZone extends Model implements Auditable
     protected function casts(): array
     {
         return [
-            'type' => ZoneType::class,
-            'countries' => 'array',
-            'states' => 'array',
-            'postcodes' => 'array',
             'priority' => 'integer',
+            'is_additive' => 'boolean',
+            'requires_jurisdiction_confirmation' => 'boolean',
             'is_default' => 'boolean',
             'is_active' => 'boolean',
             'prices_include_tax' => 'boolean',
@@ -130,6 +139,24 @@ class TaxZone extends Model implements Auditable
         return $this->hasMany(TaxRate::class, 'zone_id');
     }
 
+    /** @return BelongsTo<AddressCountry, $this> */
+    public function country(): BelongsTo
+    {
+        return $this->belongsTo(ModelResolver::countryClass(), 'country_id');
+    }
+
+    /** @return BelongsTo<State, $this> */
+    public function state(): BelongsTo
+    {
+        return $this->belongsTo(ModelResolver::stateClass(), 'state_id');
+    }
+
+    /** @return BelongsToMany<AddressArea, $this> */
+    public function areas(): BelongsToMany
+    {
+        return $this->belongsToMany(ModelResolver::areaClass(), (string) config('tax.database.tables.tax_zone_areas', 'tax_zone_areas'), 'tax_zone_id', 'address_area_id');
+    }
+
     // =========================================================================
     // SCOPES
     // =========================================================================
@@ -153,80 +180,33 @@ class TaxZone extends Model implements Auditable
     }
 
     /**
-     * Prefilter by country/state and reject restricted zones when address
-     * fields are missing. Postcode patterns still require matchesAddress()
-     * to evaluate exact, wildcard and range matches in PHP.
-     *
      * @param  Builder<static>  $query
      * @return Builder<static>
      */
-    public function scopeForAddress(Builder $query, string $country, ?string $state = null, ?string $postcode = null): Builder
+    public function scopeForGeography(Builder $query, ResolvedAddressGeographyData $geography): Builder
     {
-        $countryColumn = $query->qualifyColumn('countries');
-        $stateColumn = $query->qualifyColumn('states');
-        $postcodeColumn = $query->qualifyColumn('postcodes');
-        $country = mb_strtoupper(mb_trim($country));
-        $state = $state === null ? null : mb_strtoupper(mb_trim($state));
-
-        return $query
-            ->where($query->qualifyColumn('is_active'), true)
-            ->where(function (Builder $builder) use ($country, $countryColumn): void {
-                $builder->whereNull($countryColumn)
-                    ->orWhereJsonContains($countryColumn, $country);
+        return $query->active()
+            ->where(function (Builder $builder) use ($geography): void {
+                $builder->whereNull('country_id')->orWhere('country_id', $geography->countryId);
             })
-            ->where(function (Builder $builder) use ($state, $stateColumn): void {
-                $builder->whereNull($stateColumn);
+            ->where(function (Builder $builder) use ($geography): void {
+                $builder->whereNull('state_id');
 
-                if ($state !== null && $state !== '') {
-                    $builder->orWhereJsonContains($stateColumn, $state);
+                if ($geography->stateId !== null) {
+                    $builder->orWhere('state_id', $geography->stateId);
                 }
             })
-            ->when($postcode === null || mb_trim($postcode) === '', fn (Builder $builder): Builder => $builder->whereNull($postcodeColumn))
-            ->orderBy($query->qualifyColumn('priority'), 'desc');
-    }
+            ->where(function (Builder $builder) use ($geography): void {
+                $builder->whereDoesntHave('areas');
 
-    // =========================================================================
-    // MATCHING
-    // =========================================================================
-
-    /**
-     * Check if an address matches this zone.
-     */
-    public function matchesAddress(string $country, ?string $state = null, ?string $postcode = null): bool
-    {
-        $countries = self::normalizeGeography($this->countries);
-        $states = self::normalizeGeography($this->states);
-        $postcodes = self::normalizeGeography($this->postcodes);
-
-        if ($countries !== null && ! in_array(mb_strtoupper(mb_trim($country)), $countries, true)) {
-            return false;
-        }
-
-        // A restricted zone requires a matching state.
-        if ($states !== null && ($state === null || ! in_array(mb_strtoupper(mb_trim($state)), $states, true))) {
-            return false;
-        }
-
-        // Check postcode match (if postcodes are specified)
-        if ($postcodes !== null) {
-            if ($postcode === null || mb_trim($postcode) === '') {
-                return false;
-            }
-
-            $matches = false;
-            foreach ($postcodes as $pattern) {
-                if (PostcodeMatcher::matches($postcode, $pattern)) {
-                    $matches = true;
-
-                    break;
+                if ($geography->areaIds !== []) {
+                    $builder->orWhereHas('areas', static fn (Builder $areas): Builder => $areas
+                        ->whereKey($geography->areaIds)
+                        ->where('is_active', true)
+                        ->where('country_id', $geography->countryId));
                 }
-            }
-            if (! $matches) {
-                return false;
-            }
-        }
-
-        return true;
+            })
+            ->orderByDesc('priority');
     }
 
     // =========================================================================
@@ -236,7 +216,7 @@ class TaxZone extends Model implements Auditable
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logOnly(['name', 'countries', 'states', 'is_active'])
+            ->logOnly(['name', 'country_id', 'state_id', 'is_active'])
             ->logOnlyDirty()
             ->useLogName('tax');
     }
@@ -272,10 +252,25 @@ class TaxZone extends Model implements Auditable
                 }
             }
 
-            foreach (['countries', 'states', 'postcodes'] as $field) {
-                if ($zone->isDirty($field)) {
-                    $zone->{$field} = self::normalizeGeography($zone->getAttribute($field));
-                }
+            if ($zone->state_id !== null && ($zone->country_id === null
+                || ! ModelResolver::stateClass()::query()->whereKey($zone->state_id)->where('country_id', $zone->country_id)->exists())) {
+                throw ValidationException::withMessages(['state_id' => 'The state must belong to the selected addressing country.']);
+            }
+
+            if ($zone->exists && $zone->isDirty('country_id') && $zone->areas()->exists()) {
+                throw ValidationException::withMessages(['country_id' => 'Remove area associations before changing the jurisdiction country.']);
+            }
+
+            if (! in_array($zone->jurisdiction_level, ['national', 'state', 'county', 'city', 'district'], true)) {
+                throw ValidationException::withMessages(['jurisdiction_level' => 'Select a valid jurisdiction level.']);
+            }
+
+            if ($zone->is_additive && ($zone->country_id === null || $zone->is_default)) {
+                throw ValidationException::withMessages(['is_additive' => 'An additive jurisdiction must have exactly one country and cannot be the default zone.']);
+            }
+
+            if ($zone->is_additive && in_array($zone->jurisdiction_level, ['county', 'city', 'district'], true) && ! $zone->requires_jurisdiction_confirmation) {
+                throw ValidationException::withMessages(['requires_jurisdiction_confirmation' => 'Local jurisdictions require an authoritative jurisdiction decision.']);
             }
 
             self::assertCodeIsUnique($zone);
@@ -292,24 +287,6 @@ class TaxZone extends Model implements Auditable
         static::deleted(static function (): void {
             self::clearResolverCache();
         });
-    }
-
-    /** @return list<string>|null */
-    private static function normalizeGeography(mixed $values): ?array
-    {
-        if (! is_array($values)) {
-            return null;
-        }
-
-        $normalized = [];
-
-        foreach ($values as $value) {
-            if (is_string($value) && mb_trim($value) !== '') {
-                $normalized[] = mb_strtoupper(mb_trim($value));
-            }
-        }
-
-        return $normalized === [] ? null : array_values(array_unique($normalized));
     }
 
     private static function clearResolverCache(): void

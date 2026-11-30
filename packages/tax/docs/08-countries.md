@@ -25,9 +25,9 @@ The Filament tax zone page offers the same installer.
 
 For pricing and shipping flags, precedence is explicit context, explicit zone override, registered country defaults, then global settings. Disable country defaults with `TAX_USE_COUNTRY_DEFAULTS=false`.
 
-Use ISO2 codes and the configured address priority. Address aliases are supported without requiring the addressing package. `calculated_at` accepts a DateTimeInterface; rate windows are inclusive at the start and exclusive at the end. Effective timestamps are stored and compared as UTC instants (the Filament fields display UTC). A shared calculation memo captures one instant when no explicit time is supplied; flushing the memo resets that instant. Countries, states and postcode patterns are canonicalized on write; retain postcodes with leading zeros as strings.
+Seed Addressing reference data first. Use the canonical AddressData DTO or its array representation and the configured address priority. Addressing resolves ISO2 codes, canonical IDs, state identities and validated area assignments. `calculated_at` accepts a DateTimeInterface; rate windows are inclusive at the start and exclusive at the end. Effective timestamps are stored and compared as UTC instants (the Filament fields display UTC). A shared calculation memo captures one instant when no explicit time is supplied; flushing the memo resets that instant. Jurisdictions reference canonical country/state IDs and Addressing areas; postal hints do not establish local coverage.
 
-EU reverse-charge filtering requires a matching VAT ID format, verified registration supplied by a trusted application workflow (`customer_tax_id_verified`), B2B eligibility and different EU seller and buyer countries. All of `seller_country`, `is_b2b`, `customer_tax_id_verified` and `designated_area_exempt` must originate from trusted server-side application workflows. Never merge untrusted checkout input into the tax context. Format validation alone does not verify registration or determine legal eligibility.
+EU reverse-charge filtering requires a matching VAT ID format, verified registration supplied by a trusted application workflow (`customer_tax_id_verified`), B2B eligibility, different EU seller and buyer countries, and an explicit trusted per-supply `eu_cross_border_relief_eligible: true` determination. A verified VAT ID alone is not sufficient: for goods, the application must establish the applicable intra-Community supply conditions (including transport and reporting); for services, the place-of-supply and reverse-charge conditions must be established separately. See [European Commission cross-border VAT](https://europa.eu/youreurope/business/finance-and-tax/vat/cross-border-vat/) and [VAT Directive](https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX%3A02006L0112-20250414). All of `seller_country`, `is_b2b`, `customer_tax_id_verified`, `eu_cross_border_relief_eligible` and `designated_area_exempt` must originate from trusted server-side application workflows. Never merge untrusted checkout input into the tax context. Format validation alone does not verify registration or determine legal eligibility.
 
 ## Add a country
 
@@ -35,7 +35,7 @@ For simple VAT/GST countries, add a definition to `resources/countries.php` with
 
 ## Preset limitations
 
-US presets create state zones but no tax rates: configure nexus and the relevant jurisdictional rates before use. Canadian provincial rules and shipping tax treatment must be reviewed; Quebec QST is stored as 997.5 basis points (9.975%) without rounding the statutory rate. Malaysia designated-area postcodes do not establish exemption eligibility. The preset retains standard rates in those zones and applies zero tax only when the trusted application supplies `designated_area_exempt: true` for an eligible supply. Do not accept that flag from untrusted checkout input. Tax rates and classifications are not automatically updated.
+US presets create state zones but no tax rates: configure nexus and the relevant jurisdictional rates before use. Canadian provincial rules and shipping tax treatment must be reviewed; Quebec QST is stored as 997.5 basis points (9.975%) without rounding the statutory rate. Malaysia designated areas reference canonical Addressing areas, and coverage alone does not establish exemption eligibility. The preset retains standard rates in those zones and applies zero tax only when the trusted application supplies `designated_area_exempt: true` for an eligible supply. Do not accept that flag from untrusted checkout input. Tax rates and classifications are not automatically updated.
 
 The rate-filter contract receives immutable `CountryTaxRateData` and `CountryTaxZoneData` instead of Eloquent objects. Filters may select existing rate IDs only; they cannot mutate persisted rates or inject synthetic rates.
 
@@ -52,5 +52,103 @@ When zone resolution selects a single-country zone, its jurisdiction determines 
 - [IRAS GST business search](https://mytax.iras.gov.sg/ESVWeb/default.aspx?lang=en&target=GSTListingSearch): supported Singapore registration number and UEN formats. Format validation is not registration verification.
 - [Thailand VAT extension](https://www.bdo.th/en-gb/insights/thailand-tax-and-legal-alert-extension-for-7-vat-up-to-30-september-2027): 7% scheduled through September 30, 2027 local time, then 10% unless extended again. Review future legislative changes before the expiry.
 
-- [European Commission VAT rules and rates](https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm): all 27 EU members have starter country presets; Greek country code GR uses VAT prefix EL. The reduced class represents one illustrative applicable rate, not every possible reduced rate or territory.
+- [European Commission VAT rules and rates](https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm): all 27 EU members have starter country presets; Greek country code GR uses VAT prefix EL. Reduced and special-rate classes represent selectable national rate bands, not automatic eligibility or comprehensive territorial coverage. Numeric class suffixes identify a rate band; merchants must map products to eligible classes separately in each jurisdiction.
 - [EU VAT number formats](https://www.gov.uk/guidance/vat-eu-country-codes-vat-numbers-and-vat-in-other-languages): format checks only, not verification of active registration.
+
+## International rate review — 30 November 2026
+
+The following starter presets are based on the current general VAT rate, not special-sector regimes. Pricing and shipping flags are configurable defaults, not legal conclusions. Tax ID labels without a format pattern are metadata only; a nonempty value is not verification. No automated registration or liability determination is provided.
+
+| Country | Currency | Standard | Other positive rate bands included | Review source |
+| --- | --- | ---: | --- | --- |
+| KR | KRW | 10% | — | [PwC Korea](https://taxsummaries.pwc.com/Republic-of-Korea/Corporate/Other-taxes) |
+| TW | TWD | 5% | — | [PwC rate table](https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates) |
+| KH | KHR | 10% | — | [Cambodia law](https://cambodiantr.gov.kh/en/document/?title=law-on-taxation), [PwC Cambodia](https://taxsummaries.pwc.com/Cambodia/Corporate/Other-taxes) |
+| LA | LAK | 10% | — | [PwC Laos](https://taxsummaries.pwc.com/lao-pdr/corporate/other-taxes) |
+| AE | AED | 5% | — | [PwC rate table](https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates) |
+| SA | SAR | 15% | — | [PwC rate table](https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates) |
+| BH | BHD | 10% | — | [PwC rate table](https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates) |
+| OM | OMR | 5% | — | [PwC rate table](https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates) |
+| CH | CHF | 8.1% | 2.6%, 3.8% accommodation | [Swiss FTA](https://www.estv.admin.ch/en/vat-rates-switzerland) |
+| NO | NOK | 25% | 15% food, 12% eligible services | [Norwegian Tax Administration](https://www.skatteetaten.no/en/rates/value-added-tax/?year=2026) |
+| ZA | ZAR | 15% | — | [SARS](https://www.sars.gov.za/types-of-tax/value-added-tax/) |
+
+EU national rate bands were compared with the [European Commission table](https://europa.eu/youreurope/business/finance-and-tax/vat/vat-rules-rates/index_en.htm), supplemented by the [Estonian tax authority](https://www.emta.ee/en/business-client/taxes-and-payment/value-added-tax/vat-rates-and-supply-exempt-tax), [Finnish tax authority](https://www.vero.fi/en/businesses-and-corporations/taxes-and-charges/vat/rates-of-vat/) and [Lithuanian Ministry of Finance](https://finmin.lrv.lt/en/competence-areas/taxation/main-taxes/value-added-tax/). Sweden's food class is 6% from April 1, 2026 through December 31, 2027, reverting to 12% unless extended ([Swedish Tax Agency](https://www.skatteverket.se/servicelankar/otherlanguages/inenglish/businessesandemployers/startingandrunningaswedishbusiness/declaringtaxesbusinesses/vat/vatratesongoodsandservices.4.676f4884175c97df419255d.html), [OECD 2026](https://www.oecd.org/en/publications/tax-policy-reforms-2026_43d18a55-en/full-report/tax-policy-reforms_82075677.html)). Ireland's 9% class is selectable for eligible restaurant and catering services from July 1, 2026 ([Revenue](https://www.revenue.ie/en/vat/vat-on-services/restaurant-catering-and-canteen-services/index.aspx)); accommodation remains at 13.5%. Greek island rates are not national rates and require separately reviewed zones ([Greek Ministry of Finance](https://minfin.gov.gr/en/tax-policy/tax-guide/value-added-tax-vat/)).
+
+Malaysia's 6% rental/leasing rate from January 1, 2026 is already representable by the reduced class ([PwC Malaysia 2026/2027](https://www.pwc.com/my/en/publications/mtb/service-tax.html)). Canada's provincial standard rates match the [CRA table](https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html). Current national rates do not constitute a complete historical rate series.
+
+Existing installed presets are intentionally not overwritten by an installation rerun. Review existing merchant-owned rates separately when laws change. Never treat the absence of an applicable rate, an uninstalled country, or an unverified registration as legal evidence of zero tax.
+
+### Additional existing-country checks
+
+- Vietnam has a permanent 5% band for eligible supplies, distinct from the temporary 8% relief for selected ordinarily 10%-rated supplies ([PwC Vietnam](https://taxsummaries.pwc.com/Vietnam/Individual/Other-taxes), [Resolution 204/2025/QH15](https://english.luatvietnam.vn/tai-chinh/resolution-204-2025-qh15-vat-reduction-403956-d1.html)).
+- Thailand's 7% rate remains scheduled through September 30, 2027 under Royal Decree No. 807 ([Forvis Mazars](https://www.forvismazars.com/th/en/insights/doing-business-in-thailand/tax/thailand-maintains-7-vat-rate-for-another-year)).
+- Indonesia's 11% effective ordinary VAT rate and 12% rate for applicable luxury goods are distinct from separate luxury sales tax ([PwC Indonesia](https://taxsummaries.pwc.com/indonesia/corporate/other-taxes)).
+- Singapore's 9% GST ([Ministry of Finance](https://www.mof.gov.sg/policies/taxes/goods-and-services-tax/)) and UK VAT rates of 20% and 5% ([HM Treasury](https://www.gov.uk/government/publications/budget-2026-overview-of-tax-legislation-and-rates-ootlar/annex-a-rates-and-allowances)) remain current.
+- Royal Malaysian Customs confirms the rental/leasing rate of 6% effective January 1, 2026 ([MySST](https://mysst.customs.gov.my/Background/)).
+
+### Further rate and registration review
+
+- Latvia: the `essential-food` class is limited to qualifying bread, milk, poultry and eggs under Annex 2. It is 12% from July 1, 2026 through June 30, 2027 local time, with the ordinary 21% rate outside that pilot period ([Ministry of Finance](https://www.fm.gov.lv/en/changes-taxation-and-finances-2026)). Do not assign this class to other food products automatically.
+- Ireland: the 4.8% livestock VAT rate is distinct from the farmers' flat-rate compensation scheme. The 9% band applies to eligible restaurant, catering and hairdressing services from July 1, 2026; not all food/drinks qualify ([Revenue current rates](https://www.revenue.ie/en/vat/vat-rates/search-vat-rates/current-VAT-rates.aspx), [second reduced rate](https://www.revenue.ie/en/vat/vat-rates/what-are-vat-rates/second-reduced-rate-vat.aspx)).
+- Lithuania: the general reduced bands are 12% and 5% from January 2026, as listed in the European Commission's national table; verify specific product eligibility with national authorities.
+- UAE: 15-digit TRN ([FTA](https://tax.gov.ae/en/content/uae.einvoicing.aspx)); Saudi Arabia: 15 digits beginning and ending in 3 ([ZATCA implementation standard](https://zatca.gov.sa/ar/E-Invoicing/SystemsDevelopers/Documents/20230519_ZATCA_Electronic_Invoice_XML_Implementation_Standard_%20vTrack.pdf)); Switzerland: CHE enterprise identifier plus MWST, TVA or IVA ([FTA](https://www.estv.admin.ch/fr/numero-identification-des-entreprises-ide)); Norway: nine-digit organisation number plus MVA ([Tax Administration](https://www.skatteetaten.no/en/business-and-organisation/start-and-run/rutiner-regnskap-og-kassasystem/cash-register-systems/faq-concerning-new-cash-register-systems/)); South Africa: 10-digit VAT number ([SARS](https://www.sars.gov.za/guide-to-completing-the-value-added-tax-vat201-return/)). These checks are syntactic only and do not establish active VAT registration.
+
+### Bundled review catalog
+
+The registry exposes `bundledReview('AT')`, including source URLs, coverage level and the date of the baseline rate review. `tax:install-country --list` displays the bundled coverage and review date. This is metadata about the package's shipped baseline only, never a certification of a custom system or already installed merchant rates. The US is explicitly zones-only. Other coverage labels distinguish national starter presets, national presets with EU filtering, and regional starter presets. The review is not exhaustive for product eligibility, historical rates, territories, registration or reporting. When adding a country, add its source entry in `resources/country-reviews.php` and update the review date when its baseline is checked.
+
+Austria's 4.9% basic-food class is limited to the goods specified by law, effective July 1, 2026 local time; its previous rate is 10% ([Austrian government](https://www.usp.gv.at/aktuelles/newsliste/neuer_ustsatz.html)). Greece's national 4% band applies only to the special cases in Annex III; regional 17%, 9%, 4% and 3% rates require eligibility-specific zones ([Ministry of Finance](https://minfin.gov.gr/en/tax-policy/tax-guide/value-added-tax-vat/)). No Greek island rate is installed as a general national rate.
+
+## Review installed rates
+
+```bash
+php artisan tax:install-country SE --review
+php artisan tax:install-country SE --review --global
+php artisan tax:install-country SE --review --owner-type=merchant --owner-id=<persisted-id>
+```
+
+The read-only review compares the selected country system's preset with installed rates in the strict owner scope. It compares rate amounts, effective windows (including inactive and historical records), shipping/compound flags and priority for each zone and tax class. It reports missing zones or classes, differing schedules, additional merchant classes and differences in zone geography, priority or active state. Zones with no bundled rates (for example, US sales tax zones) are explicitly marked as having no baseline, not zero tax.
+
+In Filament, view an installed country tax zone and choose **Review preset rates**. The action requires zone-view and tax-rate-view permissions. Review the reported differences and use the existing authorized rate and class edit/create actions to schedule changes. This report does not establish jurisdiction or product eligibility, and matching rates do not establish liability or compliance. No rates are overwritten by a review. Custom zone codes do not match the preset.
+
+## Approve a future preset transition
+
+After reviewing the installed rate, explicitly schedule a final, non-compound future transition with its existing rate ID (reported by --review) and both the expected existing and reviewed successor rates (basis points):
+
+```bash
+php artisan tax:schedule-country-rate TH TH standard <rate-id> 700 1000 2027-09-30T17:00:00Z --confirm
+```
+
+Use the same explicit owner/global options as the installer. The action locks the zone, class and rate records, verifies the installed geography and predecessor, rejects conflicting active/future rates and requires the successor to be the final open-ended bundled rate. It closes the existing rate at the exact legal boundary and creates the successor atomically; it never changes the existing rate's historical amount. Repeating a completed transition is rejected. Overdue changes, missing classes, customized or compound schedules, and complex jurisdictional changes require manual review using the existing authorized tax administration actions. This is not a blanket update command.
+
+In Filament, open the existing rate in **Tax Rates** and select **Schedule preset transition**. The selector presents matching future final transitions from the configured country preset, with both percentages and the exact UTC boundary. Zone and rate view, rate update, and rate creation permissions are required; the action rechecks authorization and the reviewed choice on submit. An already scheduled or unsupported rate will not offer a transition. Conflicts detected at execution require manual review.
+
+### Portugal regional VAT and Canadian registration
+
+Portugal's mainland rates remain 23%, 13% and 6%. The Azores (`PT-20`) use 16%, 9% and 4%, and Madeira (`PT-30`) uses 22%, 12% and 4%. The existing `standard`, `reduced-13` and `reduced` classes map to the applicable regional bands; the class identifier `reduced-13` describes the mainland intermediate band, not a fixed rate across regions. Use ISO subdivision codes or the supported region names in the supplied tax address, or explicitly select the applicable zone after determining the legal place of supply. A destination address alone does not establish place of supply for every transaction. Sources: [Portugal 2026 budget](https://www.oe.gov.pt/oe2026/financas-a-lupa/artigos/sabia-que-o-iva-e-um-imposto-a-nivel-europeu/) and [tax authority Circular 25045/2024](https://info.portaldasfinancas.gov.pt/pt/informacao_fiscal/legislacao/instrucoes_administrativas/Documents/Oficio_Circulado_25045_2024.pdf). The latter confirms Madeira's 4% reduced rate from October 1, 2024; some generic government guidance still lists 5%. The presets reflect current rates, not complete historical schedules.
+
+Canada accepts a nine-digit business number used for GST/HST account lookup or the full fifteen-character GST/HST account number (nine digits, RT, four digits). This format check does not confirm registration; use [CRA verification](https://www.canada.ca/en/revenue-agency/services/e-services/digital-services-businesses/confirming-a-gst-hst-account-number.html) where required.
+
+### Latin America baseline expansion
+
+| Country | Currency | General rate | Additional bands |
+| --- | --- | ---: | --- |
+| Mexico | MXN | 16% | Zero/exempt |
+| Chile | CLP | 19% | Zero/exempt |
+| Colombia | COP | 19% | 5% eligible supplies |
+| Peru | PEN | 18% combined IGV/IPM | Qualifying hospitality MYPE: 10.5% in 2026, 15% in 2027 |
+| Uruguay | UYU | 22% | 10% minimum rate |
+| Argentina | ARS | 21% | 10.5%, 27% |
+
+See the bundled source catalog for each authority. Mexico's border-zone incentives are not general rates; Colombia's special consumption taxes and Argentina's provincial turnover taxes are not included. Peru's preset represents the combined payable IGV/IPM percentage, not separate statutory components for reporting. Its eligible-hospitality class contains explicit September 2022–2027 relief windows and reverts to 18% in 2028 absent a further extension. It must only be selected after confirming the supplier and transaction eligibility under SUNAT guidance; ordinary hospitality remains at the general rate. The 10% combined rate began September 1, 2022 under [Law 31556](https://busquedas.elperuano.pe/dispositivo/EX/2095516-2); the ordinary 18% baseline applies before that relief. This baseline is not a complete historical series for earlier tax-law regimes. The 2026 and 2027 combined rates include the increasing IPM under [SUNAT guidance](https://www.gob.pe/24217-impuesto-de-promocion-municipal-ipm). Peru's RUC format is exactly eleven digits ([SUNAT registration guidance](https://centrovirtual.sunat.gob.pe/tramites/inscribete-ruc)); this does not verify active registration. Other tax-ID labels do not assert registration validity.
+
+## Layered tax jurisdictions
+
+A base zone is the highest-priority matching exclusive zone. Regional replacement regimes (for example HST or Portugal's regional VAT) remain exclusive. Configure additional independently collected taxes with `is_additive: true`, a unique stable zone code, one country, and `jurisdiction_level` of national, state, county, city or district. Additive zones cannot be defaults. Use canonical state and area associations to narrow the candidates; local boundaries are not inferred from ZIP codes. County, city and district additive zones must require confirmation.
+
+The default collection policy assumes configured active non-confirmation zones are collectible. Set `requires_jurisdiction_confirmation` on any zone whose nexus, registration, destination, product or other eligibility must be established by the application. Supply `confirmed_tax_zone_codes` as a trusted list of applicable confirmation-required codes (an explicit empty list means none), or bind `TaxJurisdictionPolicyInterface` to a server-side policy that selects zone IDs from the owner-scoped address-matched candidates per tax class. Missing required confirmation fails instead of silently collecting or waiving tax. A policy must not accept raw customer flags. Checkout passes server-side addresses, customer identity and currency to the calculator; a custom policy can resolve merchant registration and verified destination using these inputs. Statutory nexus thresholds and address-to-district datasets are not bundled.
+
+A trusted `tax_address` context explicitly selects the legally determined origin or destination instead of ordinary billing/shipping precedence. An explicit zone ID intentionally calculates that zone only. Automatic stacking requires a matching exclusive base zone; it can have no rate if only additive components are collectible. An owned additive code takes precedence over an equivalent global code. Each selected zone independently applies effective rates, shipping rules, country filtering and exemptions. Non-compound rates share the net base; compound rates apply in descending rate priority. All charged zones must agree on price inclusion. The result carries a combined effective percentage and component jurisdiction IDs/codes when layering is present. Configure independent class rates in each zone for product eligibility; no missing rate is inferred from another class.
+
+Illustrative configuration (not statutory US rates): an exclusive state base, an additive county zone, and an additive district zone with confirmation required. For a 100.00 exclusive sale with rates 5%, 1% and 0.5%, the confirmed total is 6.50, with separate component entries. Merchant-specific exemptions can remove one jurisdiction without removing the others.

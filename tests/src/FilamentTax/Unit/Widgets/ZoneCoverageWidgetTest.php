@@ -2,23 +2,23 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\Fixtures\TaxGeography;
 use AIArmada\Commerce\Tests\TestCase;
-
-uses(TestCase::class);
-
 use AIArmada\FilamentTax\Widgets\ZoneCoverageWidget;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
 
+uses(TestCase::class);
+
 it('formats active zones with their rates for display', function (): void {
+    TaxGeography::seed();
     TaxRate::query()->delete();
     TaxZone::query()->delete();
 
     $zone = TaxZone::create([
         'name' => 'Malaysia',
         'code' => 'MY',
-        'type' => 'country',
-        'countries' => ['MY'],
+        'country_id' => TaxGeography::country('MY')->id,
         'priority' => 10,
         'is_default' => true,
         'is_active' => true,

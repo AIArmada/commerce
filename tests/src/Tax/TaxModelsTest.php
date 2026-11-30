@@ -2,39 +2,25 @@
 
 declare(strict_types=1);
 
-use AIArmada\Tax\Enums\ZoneType;
+use AIArmada\Addressing\Features\Geography\Models\AddressArea;
+use AIArmada\Commerce\Tests\Fixtures\TaxGeography;
+use AIArmada\Tax\Actions\SaveTaxZoneAction;
 use AIArmada\Tax\Models\TaxZone;
 
-describe('TaxZone Model', function (): void {
-    describe('TaxZone Creation', function (): void {
-        /* Country create folded into TaxZoneTest 'can create tax zone'. */
+it('creates tax jurisdictions using canonical addressing state and area references', function (): void {
+    $zone = TaxZone::create([
+        'name' => 'California',
+        'code' => 'US-CA',
+        'country_id' => TaxGeography::country('US')->id,
+        'state_id' => TaxGeography::state('US', 'CA')->id,
+        'jurisdiction_level' => 'state',
+    ]);
 
-        it('can create a state-based tax zone', function (): void {
-            $zone = TaxZone::create([
-                'name' => 'California',
-                'code' => 'US-CA-' . uniqid(),
-                'type' => 'state',
-                'countries' => ['US'],
-                'states' => ['CA'],
-                'is_active' => true,
-            ]);
+    expect($zone->state->code)->toBe('CA')
+        ->and($zone->country->iso2)->toBe('US');
 
-            expect($zone->type)->toBe(ZoneType::State)
-                ->and($zone->states)->toContain('CA');
-        });
+    $area = AddressArea::query()->where('source_id', 'my:district:kedah:langkawi')->firstOrFail();
+    $district = app(SaveTaxZoneAction::class)->execute(['name' => 'Langkawi', 'code' => 'MY-LGK', 'country_id' => TaxGeography::country('MY')->id, 'jurisdiction_level' => 'district', 'area_ids' => [$area->id]]);
 
-        it('can create a postcode-based tax zone', function (): void {
-            $zone = TaxZone::create([
-                'name' => 'Central KL',
-                'code' => 'MY-KL-CTR-' . uniqid(),
-                'type' => 'postcode',
-                'countries' => ['MY'],
-                'postcodes' => ['50000-50999'],
-                'is_active' => true,
-            ]);
-
-            expect($zone->type)->toBe(ZoneType::Postcode)
-                ->and($zone->postcodes)->toContain('50000-50999');
-        });
-    });
+    expect($district->areas->modelKeys())->toBe([$area->id]);
 });

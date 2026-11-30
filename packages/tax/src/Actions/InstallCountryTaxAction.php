@@ -4,17 +4,15 @@ declare(strict_types=1);
 
 namespace AIArmada\Tax\Actions;
 
-use AIArmada\CommerceSupport\Support\OwnerQuery;
-use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\Tax\Contracts\TaxZoneResolverCacheInterface;
 use AIArmada\Tax\Data\InstallCountryTaxResultData;
 use AIArmada\Tax\Models\TaxClass;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
+use AIArmada\Tax\Queries\ResolvePresetGeography;
 use AIArmada\Tax\Queries\TaxOwnerScope;
 use AIArmada\Tax\Services\TaxCountryRegistry;
 use AIArmada\Tax\Services\ZoneResolver\TaxZoneResolverInterface;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use RuntimeException;
@@ -23,6 +21,7 @@ final readonly class InstallCountryTaxAction
 {
     public function __construct(
         private TaxCountryRegistry $registry,
+        private ResolvePresetGeography $geography,
     ) {}
 
     public function execute(string $countryCode, bool $setAsDefault = false): InstallCountryTaxResultData
@@ -46,7 +45,7 @@ final readonly class InstallCountryTaxAction
             $newZones = [];
 
             foreach ($preset->classes as $attributes) {
-                if ($this->owned(TaxClass::query(), $owner)->where('slug', $attributes['slug'])->exists()) {
+                if (TaxOwnerScope::applyStrict(TaxClass::query())->where('slug', $attributes['slug'])->exists()) {
                     $classesSkipped += 1;
 
                     continue;
@@ -57,19 +56,22 @@ final readonly class InstallCountryTaxAction
             }
 
             foreach ($preset->zones as $attributes) {
-                if ($this->owned(TaxZone::query(), $owner)->where('code', $attributes['code'])->exists()) {
+                if (TaxOwnerScope::applyStrict(TaxZone::query())->where('code', $attributes['code'])->exists()) {
                     $zonesSkipped += 1;
 
                     continue;
                 }
 
                 if ($setAsDefault && $attributes['code'] === $preset->countryCode) {
-                    $this->owned(TaxZone::query(), $owner)->where('is_default', true)->update(['is_default' => false]);
+                    TaxOwnerScope::applyStrict(TaxZone::query())->where('is_default', true)->update(['is_default' => false]);
                     $attributes['is_default'] = true;
                 }
 
+                $coverage = $this->geography->execute($attributes);
+                unset($attributes['country_code'], $attributes['state_code'], $attributes['area_references']);
                 $zone = new TaxZone;
-                $this->persist($zone, $attributes, $owner);
+                $this->persist($zone, array_replace($attributes, ['country_id' => $coverage['country_id'], 'state_id' => $coverage['state_id']]), $owner);
+                $zone->areas()->sync($coverage['area_ids']);
                 $newZones[$attributes['code']] = $zone->id;
                 $zonesCreated += 1;
             }
@@ -111,17 +113,6 @@ final readonly class InstallCountryTaxAction
                 $ratesSkipped,
             );
         });
-    }
-
-    /**
-     * @template TModel of Model
-     *
-     * @param  Builder<TModel>  $query
-     * @return Builder<TModel>
-     */
-    private function owned(Builder $query, ?Model $owner): Builder
-    {
-        return OwnerQuery::applyToEloquentBuilder($query->withoutGlobalScope(OwnerScope::class), $owner, includeGlobal: false);
     }
 
     /**

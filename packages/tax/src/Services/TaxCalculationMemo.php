@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\Tax\Services;
 
+use AIArmada\Addressing\Data\ResolvedAddressGeographyData;
 use AIArmada\Tax\Models\TaxExemption;
 use AIArmada\Tax\Models\TaxRate;
+use AIArmada\Tax\Models\TaxZone;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Database\Eloquent\Collection;
@@ -16,11 +18,6 @@ final class TaxCalculationMemo
 
     private ?CarbonImmutable $effectiveAt = null;
 
-    public function effectiveAt(): CarbonImmutable
-    {
-        return $this->effectiveAt ??= CarbonImmutable::now('UTC');
-    }
-
     /**
      * @var array<string, Collection<int, TaxRate>>
      */
@@ -30,6 +27,17 @@ final class TaxCalculationMemo
      * @var array<string, TaxExemption|null>
      */
     private array $exemptions = [];
+
+    /** @var array<string, list<TaxZone>> */
+    private array $jurisdictions = [];
+
+    /** @var array<string, ResolvedAddressGeographyData> */
+    private array $geographies = [];
+
+    public function effectiveAt(): CarbonImmutable
+    {
+        return $this->effectiveAt ??= CarbonImmutable::now('UTC');
+    }
 
     /**
      * @param  Closure(): Collection<int, TaxRate>  $resolver
@@ -64,10 +72,43 @@ final class TaxCalculationMemo
         return $this->exemptions[$key] = $resolver();
     }
 
+    /**
+     * @param  Closure(): list<TaxZone>  $resolver
+     * @return list<TaxZone>
+     */
+    public function jurisdictions(string $key, Closure $resolver): array
+    {
+        if (array_key_exists($key, $this->jurisdictions)) {
+            return $this->jurisdictions[$key];
+        }
+
+        if (count($this->jurisdictions) >= self::MAX_ENTRIES) {
+            $this->jurisdictions = [];
+        }
+
+        return $this->jurisdictions[$key] = $resolver();
+    }
+
+    /** @param Closure(): ResolvedAddressGeographyData $resolver */
+    public function geography(string $key, Closure $resolver): ResolvedAddressGeographyData
+    {
+        if (isset($this->geographies[$key])) {
+            return $this->geographies[$key];
+        }
+
+        if (count($this->geographies) >= self::MAX_ENTRIES) {
+            $this->geographies = [];
+        }
+
+        return $this->geographies[$key] = $resolver();
+    }
+
     public function flush(): void
     {
         $this->rates = [];
         $this->exemptions = [];
+        $this->jurisdictions = [];
+        $this->geographies = [];
         $this->effectiveAt = null;
     }
 }

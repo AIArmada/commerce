@@ -126,3 +126,10 @@ it('keeps numeric-string coordinates', function (): void {
     expect($address->latitude)->toBe(3.139);
     expect($address->longitude)->toBe(101.6869);
 });
+
+it('round trips canonical area assignments through address data', function (): void {
+    $address = AddressData::from(['country_code' => 'US', 'area_assignments' => ['county' => 'county-id']]);
+
+    expect($address->areaAssignments)->toBe(['county' => 'county-id'])
+        ->and(AddressData::from($address->toArray())->areaAssignments)->toBe($address->areaAssignments);
+});

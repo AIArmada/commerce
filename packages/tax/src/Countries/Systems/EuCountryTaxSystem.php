@@ -24,14 +24,15 @@ final class EuCountryTaxSystem extends DataCountryTaxSystem
         $buyer = $this->countryCode();
 
         if (! is_string($seller) || ! is_string($taxId) || ($context['is_b2b'] ?? false) !== true
-            || ($context['customer_tax_id_verified'] ?? false) !== true) {
+            || ($context['customer_tax_id_verified'] ?? false) !== true
+            || ($context['eu_cross_border_relief_eligible'] ?? false) !== true) {
             return $rates;
         }
 
         $seller = mb_strtoupper(mb_trim($seller));
 
         if ($seller === $buyer || ! in_array($seller, self::MEMBERS, true) || ! $this->validateTaxId($taxId)
-            || ($zone->countries !== [] && ! in_array($buyer, array_map('mb_strtoupper', $zone->countries), true))) {
+            || ($zone->countryCode !== null && $zone->countryCode !== $buyer)) {
             return $rates;
         }
 

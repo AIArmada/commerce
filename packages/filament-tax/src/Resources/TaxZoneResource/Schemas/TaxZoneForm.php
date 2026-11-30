@@ -4,17 +4,18 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentTax\Resources\TaxZoneResource\Schemas;
 
+use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Tax\Models\TaxZone;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\Rules\Unique;
 
 final class TaxZoneForm
@@ -51,15 +52,18 @@ final class TaxZoneForm
                                     })
                                     ->helperText('Unique identifier (e.g., MY, MY-SEL)'),
 
-                                Select::make('type')
-                                    ->label('Zone Type')
-                                    ->options([
-                                        'country' => 'Country',
-                                        'state' => 'State/Region',
-                                        'postcode' => 'Postcode Range',
-                                    ])
-                                    ->default('country')
+                                Select::make('jurisdiction_level')
+                                    ->options(['national' => 'National / federal', 'state' => 'State / province', 'county' => 'County', 'city' => 'City', 'district' => 'Special district'])
+                                    ->default('national')
                                     ->required(),
+
+                                Toggle::make('is_additive')
+                                    ->label('Additive jurisdiction')
+                                    ->helperText('Stack this jurisdiction with the selected base zone instead of replacing it.'),
+
+                                Toggle::make('requires_jurisdiction_confirmation')
+                                    ->label('Require jurisdiction decision')
+                                    ->helperText('Required for additive county, city and special district taxes; application must confirm applicability.'),
 
                                 Textarea::make('description')
                                     ->label('Description')
@@ -70,21 +74,35 @@ final class TaxZoneForm
 
                         Section::make('Geographic Matching')
                             ->schema([
-                                TagsInput::make('countries')
-                                    ->label('Countries')
-                                    ->helperText('ISO country codes (MY, SG, etc.)')
-                                    ->placeholder('Add country code')
-                                    ->suggestions(fn (): array => self::countrySuggestions()),
+                                Select::make('country_id')
+                                    ->label('Country')
+                                    ->options(fn (): array => ModelResolver::countryClass()::query()->orderBy('name')->pluck('name', 'id')->all())
+                                    ->searchable()
+                                    ->live()
+                                    ->afterStateUpdated(function (Set $set): void {
+                                        $set('state_id', null);
+                                        $set('area_ids', []);
+                                    })
+                                    ->helperText('Leave blank only for a universal jurisdiction.'),
 
-                                TagsInput::make('states')
-                                    ->label('States/Regions')
-                                    ->helperText('State names or codes')
-                                    ->placeholder('Add state'),
+                                Select::make('state_id')
+                                    ->label('State / province')
+                                    ->options(fn (Get $get): array => ModelResolver::stateClass()::query()->where('country_id', $get('country_id'))->orderBy('name')->pluck('name', 'id')->all())
+                                    ->searchable()
+                                    ->disabled(fn (Get $get): bool => blank($get('country_id'))),
 
-                                TagsInput::make('postcodes')
-                                    ->label('Postcodes')
-                                    ->helperText('Exact postcodes, ranges (10000-19999), or wildcards (50*)')
-                                    ->placeholder('Add postcode pattern'),
+                                Select::make('area_ids')
+                                    ->label('Addressing coverage areas')
+                                    ->multiple()
+                                    ->searchable()
+                                    ->getSearchResultsUsing(fn (string $search, Get $get): array => ModelResolver::areaClass()::query()
+                                        ->where('country_id', $get('country_id'))
+                                        ->where('is_active', true)
+                                        ->whereRaw('LOWER(name) LIKE ?', ['%' . mb_strtolower($search) . '%'])
+                                        ->orderBy('name')->limit(50)->pluck('name', 'id')->all())
+                                    ->getOptionLabelsUsing(fn (array $values): array => ModelResolver::areaClass()::query()->whereIn('id', $values)->pluck('name', 'id')->all())
+                                    ->disabled(fn (Get $get): bool => blank($get('country_id')))
+                                    ->helperText('Select canonical geographic areas. Empty means the entire selected country or state.'),
                             ])
                             ->columns(3),
                     ])
@@ -126,31 +144,5 @@ final class TaxZoneForm
                     ->columnSpan(['lg' => 1]),
             ])
             ->columns(3);
-    }
-
-    /** @return list<string> */
-    private static function countrySuggestions(): array
-    {
-        return once(static function (): array {
-            $resolver = 'AIArmada\\Addressing\\Support\\ModelResolver';
-
-            if (! class_exists($resolver) || ! app()->bound('addressing.model-default.country')) {
-                return [];
-            }
-
-            $class = $resolver::countryClass();
-
-            if (! is_a($class, Model::class, true)) {
-                return [];
-            }
-
-            $model = new $class;
-
-            if (! $model->getConnection()->getSchemaBuilder()->hasTable($model->getTable())) {
-                return [];
-            }
-
-            return $model->newQuery()->orderBy('iso2')->pluck('iso2')->all();
-        });
     }
 }

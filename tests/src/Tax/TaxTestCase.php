@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Commerce\Tests\Tax;
 
+use AIArmada\Commerce\Tests\Fixtures\TaxGeography;
 use AIArmada\Commerce\Tests\TestCase as BaseTestCase;
 use AIArmada\Tax\TaxServiceProvider;
 use Spatie\LaravelSettings\LaravelSettingsServiceProvider;
@@ -11,6 +12,13 @@ use Spatie\LaravelSettings\SettingsRepositories\DatabaseSettingsRepository;
 
 abstract class TaxTestCase extends BaseTestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        TaxGeography::seed();
+    }
+
     protected function getPackageProviders($app): array
     {
         return array_merge(parent::getPackageProviders($app), [

@@ -8,107 +8,40 @@ This guide provides detailed documentation for all Eloquent models in the Tax pa
 
 ## TaxZone
 
-Represents a geographic tax region.
+Represents a legal tax jurisdiction. Addressing is the sole geographic reference system.
 
-### Table Schema
+| Property | Description |
+|---|---|
+| `id`, `owner_type`, `owner_id` | UUID identity and owner scope |
+| `name`, `code`, `description` | Jurisdiction metadata |
+| `country_id` | Foreign key to the canonical Addressing country; null is global |
+| `state_id` | Optional foreign key to an Addressing state in that country |
+| `jurisdiction_level` | national, state, county, city, district |
+| `is_additive` | Apply independently of the exclusive base jurisdiction |
+| `requires_jurisdiction_confirmation` | Require trusted sourcing and collection decision |
+| `priority`, `is_default`, `is_active` | Matching and fallback controls |
+| `prices_include_tax`, `shipping_taxable` | Optional tax policy overrides |
 
-```php
-Schema::create('tax_zones', function (Blueprint $table) {
-    $table->uuid('id')->primary();
-    $table->nullableMorphs('owner');      // Multi-tenancy
-    $table->string('name');
-    $table->string('code');
-    $table->text('description')->nullable();
-    $table->string('type')->default('country');
-    $table->json('countries')->nullable(); // ['MY', 'SG']
-    $table->json('states')->nullable();    // ['Selangor']
-    $table->json('postcodes')->nullable(); // ['10000-19999']
-    $table->integer('priority')->default(0);
-    $table->boolean('is_default')->default(false);
-    $table->boolean('is_active')->default(true);
-    $table->timestamps();
-});
-```
-
-### Properties
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `id` | string | UUID primary key |
-| `owner_type` | string\|null | Owner model class |
-| `owner_id` | string\|null | Owner UUID |
-| `name` | string | Display name |
-| `code` | string | Unique identifier |
-| `description` | string\|null | Optional description |
-| `type` | string | `country`, `state`, `postcode` |
-| `countries` | array\|null | ISO country codes |
-| `states` | array\|null | State names/codes |
-| `postcodes` | array\|null | Postcode patterns |
-| `priority` | int | Matching priority (higher first) |
-| `is_default` | bool | Default fallback zone |
-| `is_active` | bool | Zone is active |
-
-### Relationships
+The `tax_zone_areas` pivot links jurisdictions to one or more canonical Addressing areas. Foreign keys restrict deletion of referenced geography. Use `SaveTaxZoneAction` with `area_ids` to validate and atomically save coverage. All linked areas must be active and in the selected country.
 
 ```php
-// Has many tax rates
-$zone->rates; // Collection<TaxRate>
+use AIArmada\Addressing\Data\AddressData;
+use AIArmada\Addressing\Features\Geography\Api\AddressGeographyResolver;
+use AIArmada\Tax\Models\TaxZone;
+
+$geography = app(AddressGeographyResolver::class)->resolve(
+    new AddressData(countryCode: 'MY', state: 'Selangor')
+);
+
+$zones = TaxZone::forGeography($geography)->get();
+$zone->country;
+$zone->state;
+$zone->areas;
+$zone->rates;
 ```
 
-### Scopes
+The canonical geographic resolver validates supplied area assignments, expands active containment ancestors and can use configured spatial boundaries. Postal information alone does not establish a legal tax boundary. `forGeography()` filters active jurisdictions by canonical IDs and orders them by priority. Owner-sensitive queries must also enforce the tax owner scope.
 
-```php
-TaxZone::active();                           // is_active = true
-TaxZone::default();                          // is_default = true
-TaxZone::forAddress('MY', 'Selangor', '43000'); // Candidate prefilter
-TaxZone::forOwner($owner, $includeGlobal);   // Owner scoped
-```
-
-> **info**
-> `forAddress()` filters by country and state in SQL and orders by priority. Missing state or postcode values exclude restricted zones in SQL. Postcode patterns are evaluated in PHP — call `matchesAddress()` on each candidate before accepting a zone.
-
-### Methods
-
-```php
-// Check if address matches this zone
-$zone->matchesAddress($country, $state, $postcode); // bool
-
-// Unknown-zone results do not fabricate a TaxZone model.
-```
-
-### Factory
-
-```php
-TaxZone::factory()->create();
-TaxZone::factory()->forMalaysia()->create();
-TaxZone::factory()->forSingapore()->create();
-TaxZone::factory()->default()->create();
-TaxZone::factory()->inactive()->create();
-TaxZone::factory()->withStates(['Selangor', 'Penang'])->create();
-TaxZone::factory()->withPostcodes(['43*', '50000-59999'])->create();
-TaxZone::factory()->withPriority(10)->create();
-```
-
-### Postcode Matching
-
-Postcodes support exact values, ranges and wildcards. Matching trims surrounding whitespace and is case-insensitive:
-
-| Pattern | Example | Matches |
-|---------|---------|---------|
-| Exact | `43000` | Only `43000` (also ` 43000 ` and `43000` in any case) |
-| Range | `43000-43999` | `43000` through `43999` |
-| Prefixed range | `SW1A1-SW1A9` | `SW1A1` through `SW1A9`; prefixes must match exactly |
-| Wildcard | `43*` | `43000`, `43100`, etc. |
-
-Only `*` is a wildcard. A `?` and bracketed characters are literal, so `A[B]*` matches `A[B]1` but not `AB1`.
-
-Internal spaces and hyphens are significant. Spaced postcodes such as `SW1A 1AA` can use exact values or wildcards. ZIP+4 values such as `10001-1234` can use exact values or wildcards but not numeric ranges; `10000-19999` does not match `10001-1234`. Postcode and pattern inputs longer than 255 characters do not match.
-
-> **info**
-> Wildcard matching is a bounded literal-segment scan, not a regular expression. It preserves literal `?` and bracket semantics and avoids catastrophic backtracking on patterns with many wildcards.
-
-
----
 
 ## TaxRate
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Tax\Countries\Systems;
 
+use AIArmada\Addressing\Geography\UnitedStates\UnitedStatesGeographyProvider;
 use AIArmada\Tax\Countries\DataCountryTaxSystem;
 use AIArmada\Tax\Data\CountryTaxPresetData;
 
@@ -22,18 +23,24 @@ final class UnitedStatesTaxSystem extends DataCountryTaxSystem
         ]);
     }
 
-    public function preset(): CountryTaxPresetData
+    protected function buildPreset(): CountryTaxPresetData
     {
-        $preset = parent::preset();
+        $preset = parent::buildPreset();
         $zones = [];
 
-        foreach (explode(' ', 'AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC') as $state) {
+        foreach ((new UnitedStatesGeographyProvider)->stateSeedData()->states as $definition) {
+            $state = $definition['code'];
+
+            if (in_array($state, ['AS', 'GU', 'MP', 'PR', 'UM', 'VI'], true)) {
+                continue;
+            }
+
             $zones[] = [
                 'code' => 'US-' . $state,
-                'name' => 'United States — ' . $state,
-                'type' => 'state',
-                'countries' => ['US'],
-                'states' => [$state],
+                'name' => 'United States — ' . $definition['name'],
+                'jurisdiction_level' => 'state',
+                'country_code' => 'US',
+                'state_code' => $state,
                 'priority' => 20,
             ];
         }

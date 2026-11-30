@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\Addressing\Data;
 
+use InvalidArgumentException;
+
 final readonly class AddressData
 {
+    /** @param array<string, string|null> $areaAssignments */
     public function __construct(
         public ?string $line1 = null,
         public ?string $line2 = null,
@@ -31,6 +34,7 @@ final readonly class AddressData
         public ?string $countryId = null,
         public ?string $stateId = null,
         public ?string $cityId = null,
+        public array $areaAssignments = [],
     ) {}
 
     public static function from(array $data): self
@@ -62,6 +66,7 @@ final readonly class AddressData
             countryId: self::stringOrNull($mapped['countryId'] ?? null),
             stateId: self::stringOrNull($mapped['stateId'] ?? null),
             cityId: self::stringOrNull($mapped['cityId'] ?? null),
+            areaAssignments: self::areaAssignments($mapped['areaAssignments'] ?? []),
         );
     }
 
@@ -92,6 +97,7 @@ final readonly class AddressData
             'countryId' => $this->countryId,
             'stateId' => $this->stateId,
             'cityId' => $this->cityId,
+            'areaAssignments' => $this->areaAssignments,
         ];
     }
 
@@ -128,6 +134,22 @@ final readonly class AddressData
             'google_cid' => $this->googleCid,
             'google_entity_id' => $this->googleEntityId,
         ];
+    }
+
+    /** @return array<string, string|null> */
+    private static function areaAssignments(mixed $value): array
+    {
+        if (! is_array($value)) {
+            throw new InvalidArgumentException('Address area assignments must be a role-to-ID map.');
+        }
+
+        foreach ($value as $role => $id) {
+            if (! is_string($role) || ($id !== null && ! is_string($id))) {
+                throw new InvalidArgumentException('Address area assignments must be a role-to-ID map.');
+            }
+        }
+
+        return $value;
     }
 
     private static function stringOrNull(mixed $value): ?string

@@ -29,7 +29,7 @@ interface CountryTaxSystemInterface
 
     /**
      * Context eligibility flags (seller_country, is_b2b, customer_tax_id_verified,
-     * designated_area_exempt) must be supplied by trusted server-side workflows.
+     * eu_cross_border_relief_eligible, designated_area_exempt) must be supplied by trusted server-side workflows.
      * Never merge untrusted request input into this context.
      *
      * @param  list<CountryTaxRateData>  $rates

@@ -29,20 +29,14 @@ it('uses explicit flags before zone and country defaults', function (): void {
         ->and($calculator->calculateShippingTax(10000, $zone->id, ['shipping_taxable' => true])->taxAmount)->toBe(900);
 });
 
-it('resolves Malaysia designated areas and normalized address aliases', function (): void {
+it('resolves Malaysian designated areas from canonical state identity, not postcode guesses', function (): void {
     app(InstallCountryTaxAction::class)->execute('MY');
     $calculator = app(TaxCalculator::class);
 
-    foreach (['07000', '07007', '07009', '07100', '87000', '26800', '86800'] as $postcode) {
-        $context = ['address' => ['country_code' => 'my', 'postal_code' => $postcode]];
-        $result = $calculator->calculateTax(10000, context: $context);
-
-        expect($result->taxAmount)->toBe(800)
-            ->and($result->zoneName)->toBe('Malaysia Designated Area')
-            ->and($calculator->calculateTax(10000, context: $context + ['designated_area_exempt' => true])->taxAmount)->toBe(0);
-    }
-
-    expect($calculator->calculateTax(10000, context: ['address' => ['country' => 'MY', 'zip' => '50000']])->taxAmount)->toBe(800);
+    $context = ['address' => ['country_code' => 'MY', 'state' => '15', 'postal_code' => '87000']];
+    expect($calculator->calculateTax(10000, context: $context)->zoneName)->toBe('Malaysia Designated Area')
+        ->and($calculator->calculateTax(10000, context: $context + ['designated_area_exempt' => true])->taxAmount)->toBe(0)
+        ->and($calculator->calculateTax(10000, context: ['address' => ['country' => 'MY', 'postcode' => '87000'], 'designated_area_exempt' => true])->taxAmount)->toBe(800);
 });
 
 it('selects effective windows without sharing incompatible memo entries', function (): void {
@@ -85,9 +79,11 @@ it('requires verified cross border EU business tax registration before reverse c
     ];
 
     expect($calculator->calculateTax(10000, 'standard', $zone->id, $context)->taxAmount)->toBe(1900)
-        ->and($calculator->calculateTax(10000, 'standard', $zone->id, $context + ['customer_tax_id_verified' => true])->taxAmount)->toBe(0)
-        ->and($calculator->calculateTax(10000, 'standard', $zone->id, array_replace($context, ['seller_country' => 'DE', 'customer_tax_id_verified' => true]))->taxAmount)->toBe(1900)
-        ->and($calculator->calculateTax(10000, 'standard', $zone->id, array_replace($context, ['customer_tax_id' => 'invalid', 'customer_tax_id_verified' => true]))->taxAmount)->toBe(1900);
+        ->and($calculator->calculateTax(10000, 'standard', $zone->id, $context + ['customer_tax_id_verified' => true])->taxAmount)->toBe(1900)
+        ->and($calculator->calculateTax(10000, 'standard', $zone->id, $context + ['eu_cross_border_relief_eligible' => true])->taxAmount)->toBe(1900)
+        ->and($calculator->calculateTax(10000, 'standard', $zone->id, $context + ['customer_tax_id_verified' => true, 'eu_cross_border_relief_eligible' => true])->taxAmount)->toBe(0)
+        ->and($calculator->calculateTax(10000, 'standard', $zone->id, array_replace($context, ['seller_country' => 'DE', 'customer_tax_id_verified' => true, 'eu_cross_border_relief_eligible' => true]))->taxAmount)->toBe(1900)
+        ->and($calculator->calculateTax(10000, 'standard', $zone->id, array_replace($context, ['customer_tax_id' => 'invalid', 'customer_tax_id_verified' => true, 'eu_cross_border_relief_eligible' => true]))->taxAmount)->toBe(1900);
 });
 
 it('calculates Quebec GST and QST without rounding the statutory rate', function (): void {
@@ -150,7 +146,7 @@ it('calculates inclusive Singapore and exclusive US sales in the same applicatio
         'currency' => 'SGD',
     ]);
     $us = $calculator->calculateTax(10000, context: [
-        'address' => ['countryCode' => 'us', 'state' => 'ca', 'region' => ['name' => 'California'], 'zip' => 90210],
+        'address' => ['countryCode' => 'us', 'state' => 'ca', 'zip' => 90210],
         'currency' => 'USD',
     ]);
 
@@ -251,5 +247,97 @@ it('memoizes rates without an explicit calculation timestamp and refreshes after
     } finally {
         CarbonImmutable::setTestNow();
         DB::disableQueryLog();
+    }
+});
+
+it('calculates the new country standard rates in transaction minor units', function (string $country, string $currency, int $rate): void {
+    app(InstallCountryTaxAction::class)->execute($country);
+    $zone = TaxZone::query()->where('code', $country)->firstOrFail();
+    $calculator = app(TaxCalculator::class);
+    $context = ['currency' => $currency];
+    $inclusive = $calculator->calculateTax(10000 + $rate, 'standard', $zone->id, $context);
+    $exclusive = $calculator->calculateTax(10000, 'standard', $zone->id, $context + ['prices_include_tax' => false]);
+
+    expect($inclusive->taxAmount)->toBe($rate)
+        ->and($inclusive->includedInPrice)->toBeTrue()
+        ->and($inclusive->currency)->toBe($currency)
+        ->and($exclusive->taxAmount)->toBe($rate)
+        ->and($exclusive->includedInPrice)->toBeFalse();
+})->with([
+    ['KR', 'KRW', 1000],
+    ['TW', 'TWD', 500],
+    ['KH', 'KHR', 1000],
+    ['LA', 'LAK', 1000],
+    ['AE', 'AED', 500],
+    ['SA', 'SAR', 1500],
+    ['BH', 'BHD', 1000],
+    ['OM', 'OMR', 500],
+    ['CH', 'CHF', 810],
+    ['NO', 'NOK', 2500],
+    ['ZA', 'ZAR', 1500],
+]);
+
+it('calculates the correct tax at each food relief transition', function (string $country, string $class, string $start, string $end, int $ordinary, int $relief): void {
+    app(InstallCountryTaxAction::class)->execute($country);
+    $zone = TaxZone::query()->where('code', $country)->firstOrFail();
+    $calculator = app(TaxCalculator::class);
+    $startsAt = new DateTimeImmutable($start);
+    $endsAt = new DateTimeImmutable($end);
+    $context = ['prices_include_tax' => false];
+
+    foreach ([
+        [$startsAt->modify('-1 second'), $ordinary],
+        [$startsAt, $relief],
+        [$endsAt->modify('-1 second'), $relief],
+        [$endsAt, $ordinary],
+    ] as [$instant, $expected]) {
+        expect($calculator->calculateTax(10000, $class, $zone->id, $context + [
+            'calculated_at' => $instant,
+        ])->taxAmount)->toBe($expected);
+    }
+})->with([
+    ['SE', 'food', '2026-03-31T22:00:00Z', '2027-12-31T23:00:00Z', 1200, 600],
+    ['LV', 'essential-food', '2026-06-30T21:00:00Z', '2027-06-30T21:00:00Z', 2100, 1200],
+]);
+
+it('applies Portuguese regional rate bands to the selected place of supply', function (string $state, int $standard, int $intermediate, int $reduced): void {
+    app(InstallCountryTaxAction::class)->execute('PT');
+    $calculator = app(TaxCalculator::class);
+    $context = ['address' => ['country' => 'PT', 'state' => $state], 'prices_include_tax' => false, 'currency' => 'EUR'];
+
+    expect($calculator->calculateTax(10000, 'standard', context: $context)->taxAmount)->toBe($standard)
+        ->and($calculator->calculateTax(10000, 'reduced-13', context: $context)->taxAmount)->toBe($intermediate)
+        ->and($calculator->calculateTax(10000, 'reduced', context: $context)->taxAmount)->toBe($reduced);
+})->with([
+    ['11', 2300, 1300, 600],
+    ['PT-20', 1600, 900, 400],
+    ['20', 1600, 900, 400],
+    ['Açores', 1600, 900, 400],
+    ['PT-30', 2200, 1200, 400],
+    ['30', 2200, 1200, 400],
+    ['Madeira', 2200, 1200, 400],
+]);
+
+it('calculates the scheduled combined Peru hospitality rate at each legal boundary', function (): void {
+    app(InstallCountryTaxAction::class)->execute('PE');
+    $zone = TaxZone::query()->where('code', 'PE')->firstOrFail();
+    $calculator = app(TaxCalculator::class);
+
+    foreach ([
+        ['2022-09-01T04:59:59Z', 1800],
+        ['2022-09-01T05:00:00Z', 1000],
+        ['2025-01-01T04:59:59Z', 1000],
+        ['2025-01-01T05:00:00Z', 1000],
+        ['2026-01-01T04:59:59Z', 1000],
+        ['2026-01-01T05:00:00Z', 1050],
+        ['2027-01-01T04:59:59Z', 1050],
+        ['2027-01-01T05:00:00Z', 1500],
+        ['2028-01-01T04:59:59Z', 1500],
+        ['2028-01-01T05:00:00Z', 1800],
+    ] as [$instant, $expected]) {
+        $context = ['prices_include_tax' => false, 'currency' => 'PEN', 'calculated_at' => new DateTimeImmutable($instant)];
+
+        expect($calculator->calculateTax(10000, 'eligible-hospitality', $zone->id, $context)->taxAmount)->toBe($expected)
+            ->and($calculator->calculateTax(10000, 'standard', $zone->id, $context)->taxAmount)->toBe(1800);
     }
 });

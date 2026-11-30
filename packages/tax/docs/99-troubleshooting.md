@@ -43,7 +43,8 @@ This guide covers common issues and debugging techniques for the Tax package.
 4. **Zone matches the address**
    ```php
    $zone = TaxZone::first();
-   $zone->matchesAddress('MY', 'Selangor', '43000'); // Should be true
+   $geography = app(\AIArmada\Addressing\Features\Geography\Api\AddressGeographyResolver::class)->resolve(new \AIArmada\Addressing\Data\AddressData(countryCode: 'MY', state: 'Selangor'));
+   TaxZone::forGeography($geography)->whereKey($zone->id)->exists();
    ```
 
 5. **Customer is not exempt**
@@ -102,14 +103,14 @@ This guide covers common issues and debugging techniques for the Tax package.
 
 2. **Zone has matching criteria**
    ```php
-   TaxZone::first()->countries; // Should contain 'MY'
+   TaxZone::first()->country?->iso2; // Should be 'MY'
    ```
 
 3. **Zone priority order**
    ```php
    TaxZone::active()
        ->orderBy('priority', 'desc')
-       ->get(['name', 'countries', 'priority']);
+       ->get(['name', 'country_id', 'priority']);
    ```
 
 4. **Default zone exists**
@@ -248,32 +249,8 @@ Log::debug('Tax calculation', [
 ```php
 use AIArmada\Tax\Models\TaxZone;
 
-function debugZoneMatch(string $country, ?string $state, ?string $postcode): void
-{
-    $zones = TaxZone::active()
-        ->orderBy('priority', 'desc')
-        ->get();
-
-    foreach ($zones as $zone) {
-        $matches = $zone->matchesAddress($country, $state, $postcode);
-        
-        echo sprintf(
-            "%s (%s): %s\n",
-            $zone->name,
-            $zone->code,
-            $matches ? '✓ MATCH' : '✗ no match'
-        );
-        
-        if ($matches) {
-            echo "  Countries: " . json_encode($zone->countries) . "\n";
-            echo "  States: " . json_encode($zone->states) . "\n";
-            echo "  Postcodes: " . json_encode($zone->postcodes) . "\n";
-            break;
-        }
-    }
-}
-
-debugZoneMatch('MY', 'Selangor', '43000');
+$geography = app(\AIArmada\Addressing\Features\Geography\Api\AddressGeographyResolver::class)->resolve(new \AIArmada\Addressing\Data\AddressData(countryCode: 'MY', state: 'Selangor'));
+TaxZone::forGeography($geography)->with(['country', 'state', 'areas'])->get();
 ```
 
 ### Inspect Active Rates
@@ -370,14 +347,7 @@ php artisan migrate
 ### Slow Zone Resolution
 
 1. **Add database indexes** (already included in migrations)
-2. **Zone lookups are cached per request** — the resolver memoizes address and default zone resolution with owner-aware keys for the request lifetime and invalidates on zone/rate writes, so repeated checkout lines in one request resolve once. No manual `Cache::remember` wrapper is needed; for cross-request caching, cache at the caller:
-   ```php
-   $zone = Cache::remember(
-       "tax-zone:{$country}:{$state}",
-       3600,
-       fn () => TaxZone::forAddress($country, $state)->first()
-   );
-   ```
+2. **Zone lookups are cached per request** — the resolver memoizes address and default zone resolution with owner-aware keys for the request lifetime and invalidates on zone/rate writes, so repeated checkout lines in one request resolve once. No manual caching wrapper is needed; do not cache geographic decisions across requests without accounting for Addressing reference changes and owner scope.
 
 3. **Preload for batch operations**
    ```php
