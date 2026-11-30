@@ -363,7 +363,7 @@ final readonly class ProcessAffiliatePayout
                 }
 
                 if (! $eventRecorded) {
-                    $toStatus = $locked->fresh()->status->getValue();
+                    $toStatus = $locked->refresh()->status->getValue();
                     AffiliatePayoutEvent::query()->create([
                         'affiliate_payout_id' => $locked->getKey(),
                         'from_status' => $fromStatus,

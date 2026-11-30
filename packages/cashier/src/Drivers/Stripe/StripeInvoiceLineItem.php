@@ -21,7 +21,7 @@ class StripeInvoiceLineItem implements InvoiceLineItemContract
 
     public function id(): string
     {
-        return $this->item->id;
+        return $this->item->id ?? throw new UnexpectedValueException('Stripe invoice line item has no ID.');
     }
 
     public function description(): ?string

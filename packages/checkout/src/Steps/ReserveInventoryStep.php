@@ -120,7 +120,7 @@ final class ReserveInventoryStep extends AbstractCheckoutStep
                         }
 
                         $lines[] = new ReservationLine(
-                            productId: $component['product_id'],
+                            productId: $component['product_id'] ?? $component['inventoryable_id'],
                             variantId: $component['variant_id'],
                             quantity: $component['quantity'],
                             inventoryableType: $component['inventoryable_type'],

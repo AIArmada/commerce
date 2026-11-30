@@ -45,7 +45,7 @@ final class PaymentCallbackController extends Controller
 
         $session = $outcome->session;
 
-        if ($outcome->sessionNotFound) {
+        if ($outcome->sessionNotFound || $session === null) {
             return $this->respondFailure('Checkout session not found');
         }
 
@@ -77,7 +77,7 @@ final class PaymentCallbackController extends Controller
 
         $session = $outcome->session;
 
-        if ($outcome->sessionNotFound) {
+        if ($outcome->sessionNotFound || $session === null) {
             return $this->respondFailure('Checkout session not found');
         }
 
@@ -105,7 +105,7 @@ final class PaymentCallbackController extends Controller
 
         $session = $outcome->session;
 
-        if ($outcome->sessionNotFound) {
+        if ($outcome->sessionNotFound || $session === null) {
             return $this->respondFailure('Checkout session not found');
         }
 

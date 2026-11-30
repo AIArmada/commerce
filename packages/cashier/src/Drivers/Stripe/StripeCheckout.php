@@ -8,6 +8,7 @@ use AIArmada\Cashier\Contracts\CheckoutContract;
 use AIArmada\Cashier\Contracts\CustomerContract;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use Stripe\Checkout\Session;
+use UnexpectedValueException;
 
 /**
  * Wrapper for Stripe checkout session.
@@ -30,17 +31,17 @@ class StripeCheckout implements CheckoutContract
 
     public function url(): string
     {
-        return $this->session->url;
+        return $this->session->url ?? throw new UnexpectedValueException('Stripe checkout session has no hosted URL.');
     }
 
     public function successUrl(): string
     {
-        return $this->session->success_url;
+        return $this->session->success_url ?? throw new UnexpectedValueException('Stripe checkout session has no success URL.');
     }
 
     public function cancelUrl(): string
     {
-        return $this->session->cancel_url;
+        return $this->session->cancel_url ?? throw new UnexpectedValueException('Stripe checkout session has no cancel URL.');
     }
 
     public function status(): string

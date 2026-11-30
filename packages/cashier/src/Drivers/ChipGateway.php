@@ -122,7 +122,7 @@ class ChipGateway extends AbstractGateway
             if ($link->owner !== null) {
                 return null;
             }
-        } elseif ($link->owner === null || ! $link->owner->equals($ownerReference)) {
+        } elseif ($link->owner === null || $ownerReference === null || ! $link->owner->equals($ownerReference)) {
             return null;
         }
 

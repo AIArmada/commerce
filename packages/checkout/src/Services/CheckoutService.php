@@ -387,7 +387,7 @@ final class CheckoutService implements CheckoutServiceInterface
 
             $this->events->dispatch(new CheckoutCancelled($session));
 
-            return $session->fresh();
+            return $session->refresh();
         });
     }
 

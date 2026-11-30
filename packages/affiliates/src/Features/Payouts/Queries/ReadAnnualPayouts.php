@@ -74,7 +74,7 @@ final class ReadAnnualPayouts implements AnnualPayoutReader
     /** @return Builder<AffiliatePayout> */
     private function annualQuery(int $year): Builder
     {
-        $start = CarbonImmutable::create($year, 1, 1)->startOfDay();
+        $start = (CarbonImmutable::create($year, 1, 1) ?? throw new LogicException('Invalid payout reporting year.'))->startOfDay();
 
         return AffiliatePayout::query()->where('payee_type', app(AffiliateProfileReader::class)->morphType())
             ->where('status', CompletedPayout::value())->where('paid_at', '>=', $start)->where('paid_at', '<', $start->addYear());

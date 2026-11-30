@@ -292,7 +292,8 @@ final class AuthzServiceProvider extends PackageServiceProvider
         $auth = $this->app->make('auth');
 
         $auth->extend('authz-session', function (Application $app, string $name, array $config) use ($auth) {
-            $provider = $auth->createUserProvider($config['provider'] ?? null);
+            $provider = $auth->createUserProvider($config['provider'] ?? null)
+                ?? throw new InvalidArgumentException('The authz-session guard requires a valid user provider.');
 
             $guard = new SessionGuard(
                 $name,
