@@ -77,10 +77,6 @@ final class OrderNote extends Model
         return $scoped;
     }
 
-    // ─────────────────────────────────────────────────────────────
-    // RELATIONSHIPS
-    // ─────────────────────────────────────────────────────────────
-
     /**
      * @return BelongsTo<Order, OrderNote>
      */
@@ -100,13 +96,7 @@ final class OrderNote extends Model
         return $this->belongsTo($userModel, 'user_id');
     }
 
-    // ─────────────────────────────────────────────────────────────
-    // SCOPES
-    // ─────────────────────────────────────────────────────────────
-
     /**
-     * Scope to only internal notes.
-     *
      * @param  Builder<static>  $query
      * @return Builder<static>
      */
@@ -116,8 +106,6 @@ final class OrderNote extends Model
     }
 
     /**
-     * Scope to only customer-visible notes.
-     *
      * @param  Builder<static>  $query
      * @return Builder<static>
      */

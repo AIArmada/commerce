@@ -100,10 +100,6 @@ class OrderPayment extends Model implements Auditable
         return $scoped;
     }
 
-    // ─────────────────────────────────────────────────────────────
-    // RELATIONSHIPS
-    // ─────────────────────────────────────────────────────────────
-
     /**
      * @return BelongsTo<Order, OrderPayment>
      */
@@ -111,10 +107,6 @@ class OrderPayment extends Model implements Auditable
     {
         return $this->belongsTo(Order::class);
     }
-
-    // ─────────────────────────────────────────────────────────────
-    // STATUS HELPERS
-    // ─────────────────────────────────────────────────────────────
 
     public function isPending(): bool
     {
@@ -135,10 +127,6 @@ class OrderPayment extends Model implements Auditable
     {
         return $this->status === PaymentStatus::Refunded;
     }
-
-    // ─────────────────────────────────────────────────────────────
-    // MONEY HELPERS
-    // ─────────────────────────────────────────────────────────────
 
     public function getFormattedAmount(): string
     {

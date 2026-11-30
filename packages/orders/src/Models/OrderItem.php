@@ -139,10 +139,6 @@ class OrderItem extends Model implements Auditable
         return $scoped;
     }
 
-    // ─────────────────────────────────────────────────────────────
-    // RELATIONSHIPS
-    // ─────────────────────────────────────────────────────────────
-
     /**
      * @return BelongsTo<Order, OrderItem>
      */
@@ -152,18 +148,12 @@ class OrderItem extends Model implements Auditable
     }
 
     /**
-     * Polymorphic relationship to the purchasable (Product, Variant, etc.)
-     *
      * @return MorphTo<Model, $this>
      */
     public function purchasable(): MorphTo
     {
         return $this->morphTo();
     }
-
-    // ─────────────────────────────────────────────────────────────
-    // HELPERS
-    // ─────────────────────────────────────────────────────────────
 
     /**
      * Calculate the line total based on quantity, price, discount, and tax.
@@ -191,25 +181,15 @@ class OrderItem extends Model implements Auditable
         return $afterDiscount + $this->tax_amount;
     }
 
-    /**
-     * Get the formatted unit price.
-     */
     public function getFormattedUnitPrice(): string
     {
         return $this->formatMoney($this->unit_price);
     }
 
-    /**
-     * Get the formatted total.
-     */
     public function getFormattedTotal(): string
     {
         return $this->formatMoney($this->total);
     }
-
-    // ─────────────────────────────────────────────────────────────
-    // BOOT
-    // ─────────────────────────────────────────────────────────────
 
     protected static function booted(): void
     {
