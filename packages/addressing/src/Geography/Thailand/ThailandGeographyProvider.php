@@ -152,7 +152,7 @@ class ThailandGeographyProvider implements CountryAddressAreaMetadataProvider, C
     }
 
     /**
-     * @return array<string, array{area_code: string, source: string, area_level: int, hierarchy_types?: list<string>}>
+     * @return array<int|string, array{area_code: string, source: string, area_level: int, hierarchy_types?: list<string>}>
      */
     public function stateAreaMappings(): array
     {

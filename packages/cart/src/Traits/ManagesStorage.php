@@ -310,7 +310,7 @@ trait ManagesStorage
             }
 
             // If we have an ID and the class is an Eloquent model, fetch it
-            if (isset($associatedData['id']) && is_scalar($associatedData['id']) && is_subclass_of($className, Model::class)) {
+            if (isset($associatedData['id']) && (is_int($associatedData['id']) || is_string($associatedData['id'])) && is_subclass_of($className, Model::class)) {
                 $cacheKey = $className . ':' . $associatedData['id'];
 
                 if (array_key_exists($cacheKey, $this->associatedModelCache)) {
@@ -359,7 +359,7 @@ trait ManagesStorage
                 continue;
             }
 
-            if (! is_scalar($id)) {
+            if (! is_int($id) && ! is_string($id)) {
                 continue;
             }
 

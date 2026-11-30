@@ -44,7 +44,7 @@ final class ItemsScopeResolver implements ConditionScopeResolverInterface
                 continue;
             }
 
-            $before = array_sum($totals);
+            $before = $this->sumTotals($totals);
 
             switch ($target->application) {
                 case ConditionApplication::PER_ITEM:
@@ -70,7 +70,7 @@ final class ItemsScopeResolver implements ConditionScopeResolverInterface
                     break;
             }
 
-            $nextAmount = max(0, $currentAmount + array_sum($totals) - $before);
+            $nextAmount = max(0, BigInteger::of($currentAmount)->plus($this->sumTotals($totals))->minus($before)->toInt());
             $state->record($condition, $nextAmount - $currentAmount);
             $currentAmount = $nextAmount;
         }
@@ -110,13 +110,31 @@ final class ItemsScopeResolver implements ConditionScopeResolverInterface
         return array_values($limit !== null && $limit > 0 ? array_slice($groups, 0, $limit) : $groups);
     }
 
+    /** @param array<int|string, int> $totals */
+    private function sumTotals(array $totals): int
+    {
+        $sum = array_sum($totals);
+
+        if (is_int($sum)) {
+            return $sum;
+        }
+
+        $exact = BigInteger::zero();
+
+        foreach ($totals as $total) {
+            $exact = $exact->plus($total);
+        }
+
+        return $exact->toInt();
+    }
+
     /**
      * @param  list<int|string>  $ids
      * @param  array<int|string, int>  $totals
      */
     private function applyGroup(CartCondition $condition, array $ids, array &$totals): void
     {
-        $before = array_sum(array_intersect_key($totals, array_flip($ids)));
+        $before = $this->sumTotals(array_intersect_key($totals, array_flip($ids)));
         $after = $condition->apply($before);
 
         if ($before === $after) {
