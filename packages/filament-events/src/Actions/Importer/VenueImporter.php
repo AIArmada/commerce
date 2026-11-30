@@ -69,7 +69,7 @@ final class VenueImporter extends Importer
         ];
     }
 
-    public function resolveRecord(): ?Venue
+    public function resolveRecord(): Venue
     {
         $venueClass = static::getModel();
         $record = new $venueClass;

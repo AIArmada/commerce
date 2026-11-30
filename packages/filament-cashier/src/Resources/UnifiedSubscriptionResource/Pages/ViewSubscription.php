@@ -75,7 +75,7 @@ final class ViewSubscription extends Page
         ]);
     }
 
-    public function getDefaultTestingSchemaName(): ?string
+    public function getDefaultTestingSchemaName(): string
     {
         return 'infolist';
     }

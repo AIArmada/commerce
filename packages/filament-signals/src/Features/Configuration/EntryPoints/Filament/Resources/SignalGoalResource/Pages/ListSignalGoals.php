@@ -17,7 +17,7 @@ final class ListSignalGoals extends ListRecords
         return 'Goals';
     }
 
-    public function getSubheading(): ?string
+    public function getSubheading(): string
     {
         return 'Track the events that count as success for dashboards, funnels, and alerts.';
     }

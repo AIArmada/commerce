@@ -82,7 +82,7 @@ final class EventSessionImporter extends Importer
         ];
     }
 
-    public function resolveRecord(): ?EventSession
+    public function resolveRecord(): EventSession
     {
         $sessionClass = static::getModel();
         $record = new $sessionClass;

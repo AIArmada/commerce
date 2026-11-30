@@ -54,7 +54,7 @@ final class ManageTaxSettings extends Page
         return __('Tax Settings');
     }
 
-    public static function authzPermission(): ?string
+    public static function authzPermission(): string
     {
         return 'tax.settings.manage';
     }

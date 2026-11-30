@@ -25,7 +25,7 @@ final class EditSignalSegment extends EditRecord
         return 'Edit audience segment';
     }
 
-    public function getSubheading(): ?string
+    public function getSubheading(): string
     {
         return 'Update the rules or description for this saved audience segment.';
     }

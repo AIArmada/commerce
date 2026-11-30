@@ -17,7 +17,7 @@ final class ListSignalSegments extends ListRecords
         return 'Audience Segments';
     }
 
-    public function getSubheading(): ?string
+    public function getSubheading(): string
     {
         return 'Group visitors or sessions with reusable rules for reports, filters, and comparisons.';
     }

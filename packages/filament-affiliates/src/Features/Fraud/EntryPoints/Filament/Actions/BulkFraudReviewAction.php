@@ -62,7 +62,7 @@ final class BulkFraudReviewAction extends BulkAction
         $this->deselectRecordsAfterCompletion();
     }
 
-    public static function getDefaultName(): ?string
+    public static function getDefaultName(): string
     {
         return 'bulk_fraud_review';
     }

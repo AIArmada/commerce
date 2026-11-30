@@ -538,7 +538,7 @@ final class SavedSignalReportDefinition
 
     /**
      * @param  array<string, mixed>  $settings
-     * @return array<string, mixed>|null
+     * @return array<string, mixed>
      */
     private static function normalizeAcquisitionSettings(array $settings): array
     {
@@ -553,7 +553,7 @@ final class SavedSignalReportDefinition
 
     /**
      * @param  array<string, mixed>  $settings
-     * @return array<string, mixed>|null
+     * @return array<string, mixed>
      */
     private static function normalizeJourneySettings(array $settings): array
     {
@@ -566,7 +566,7 @@ final class SavedSignalReportDefinition
 
     /**
      * @param  array<string, mixed>  $settings
-     * @return array<string, mixed>|null
+     * @return array<string, mixed>
      */
     private static function normalizeContentPerformanceSettings(array $settings): array
     {

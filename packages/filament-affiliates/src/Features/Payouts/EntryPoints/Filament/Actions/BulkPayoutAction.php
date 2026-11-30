@@ -87,7 +87,7 @@ final class BulkPayoutAction extends BulkAction
         $this->deselectRecordsAfterCompletion();
     }
 
-    public static function getDefaultName(): ?string
+    public static function getDefaultName(): string
     {
         return 'bulk_process_payouts';
     }

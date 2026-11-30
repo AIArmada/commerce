@@ -133,7 +133,7 @@ final class PayoutQueueWidget extends BaseWidget
             ->emptyStateIcon('heroicon-o-banknotes');
     }
 
-    protected function getTableHeading(): ?string
+    protected function getTableHeading(): string
     {
         $pendingCount = AffiliatePayout::query()
             ->whereIn('status', [PendingPayout::value(), ProcessingPayout::value()])

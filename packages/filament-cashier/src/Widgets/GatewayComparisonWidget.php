@@ -21,7 +21,7 @@ final class GatewayComparisonWidget extends ChartWidget
 
     protected int | string | array $columnSpan = 2;
 
-    public function getHeading(): ?string
+    public function getHeading(): string
     {
         return __('filament-cashier::dashboard.widgets.comparison.label');
     }

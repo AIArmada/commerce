@@ -20,7 +20,7 @@ final class RecentDocumentsWidget extends BaseWidget
 
     protected static ?int $sort = 2;
 
-    public function getTableHeading(): ?string
+    public function getTableHeading(): string
     {
         return 'Recent Documents';
     }

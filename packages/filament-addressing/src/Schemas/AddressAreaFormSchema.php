@@ -84,7 +84,7 @@ class AddressAreaFormSchema
                             ->native(false)
                             ->placeholder('Choose a hierarchy')
                             ->default(fn (callable $get): ?string => self::defaultHierarchyType($currentArea, $get('country_id')))
-                            ->helperText(fn (callable $get): ?string => count(self::hierarchyOptions($get('country_id'))) > 1
+                            ->helperText(fn (callable $get): string => count(self::hierarchyOptions($get('country_id'))) > 1
                                 ? 'Choose the hierarchy for the parent relationship.'
                                 : 'Used to distinguish parallel geographic hierarchies.')
                             ->visible(fn (callable $get): bool => self::hierarchyOptions($get('country_id')) !== [])

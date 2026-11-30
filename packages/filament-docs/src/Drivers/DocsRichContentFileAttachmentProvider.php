@@ -58,7 +58,7 @@ final class DocsRichContentFileAttachmentProvider implements FileAttachmentProvi
         throw new LogicException('Document rich-content attachments are saved by the Filament field, not the renderer.');
     }
 
-    public function getDefaultFileAttachmentVisibility(): ?string
+    public function getDefaultFileAttachmentVisibility(): string
     {
         return (string) config('docs.storage.rich_content_visibility', 'private');
     }

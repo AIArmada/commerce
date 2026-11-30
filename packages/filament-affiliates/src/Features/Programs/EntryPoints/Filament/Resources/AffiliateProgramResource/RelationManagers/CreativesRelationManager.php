@@ -44,7 +44,7 @@ final class CreativesRelationManager extends RelationManager
     }
 
     #[Unexposed]
-    public function getRelationship(): Relation | Builder
+    public function getRelationship(): Relation
     {
         return $this->getOwnerRecord()->hasMany(AffiliateProgramCreative::class, 'program_id');
     }

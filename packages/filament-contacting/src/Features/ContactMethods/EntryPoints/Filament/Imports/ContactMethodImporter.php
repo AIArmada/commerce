@@ -75,7 +75,7 @@ final class ContactMethodImporter extends Importer
      * intentionally not implemented because contact methods have no natural
      * unique key.
      */
-    public function resolveRecord(): ?ContactMethod
+    public function resolveRecord(): ContactMethod
     {
         return new ContactMethod;
     }

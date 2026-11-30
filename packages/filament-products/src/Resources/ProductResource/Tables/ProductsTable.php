@@ -343,7 +343,7 @@ class ProductsTable
                                 ->numeric()
                                 ->required()
                                 ->minValue(0)
-                                ->maxValue(fn (Get $get): int | float => in_array($get('price_action'), ['increase_percent', 'decrease_percent'], true) ? 100 : 1000000),
+                                ->maxValue(fn (Get $get): int => in_array($get('price_action'), ['increase_percent', 'decrease_percent'], true) ? 100 : 1000000),
                         ])
                         ->authorizeIndividualRecords('update')
                         ->action(function (Collection $records, array $data): void {

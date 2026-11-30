@@ -26,7 +26,7 @@ final class EditSignalInteractionRule extends EditRecord
         return 'Edit interaction rule';
     }
 
-    public function getSubheading(): ?string
+    public function getSubheading(): string
     {
         return 'Update selector, page scope, or event mapping for this tracked browser interaction.';
     }

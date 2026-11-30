@@ -35,7 +35,7 @@ final class EditSignalGoal extends EditRecord
         return 'Edit goal';
     }
 
-    public function getSubheading(): ?string
+    public function getSubheading(): string
     {
         return 'Update what this goal counts and any optional rules around it.';
     }

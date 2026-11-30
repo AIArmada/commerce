@@ -27,7 +27,7 @@ final class CreateSignalInteractionRule extends CreateRecord
         return 'Create interaction rule';
     }
 
-    public function getSubheading(): ?string
+    public function getSubheading(): string
     {
         return 'Map a page interaction to a Signals event and toggle it on without touching frontend code.';
     }

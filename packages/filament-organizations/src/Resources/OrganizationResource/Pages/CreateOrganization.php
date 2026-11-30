@@ -41,7 +41,7 @@ final class CreateOrganization extends CreateRecord
         return app(CreateOrganizationAction::class)->handle($actor, $data);
     }
 
-    protected function getCreatedNotificationTitle(): ?string
+    protected function getCreatedNotificationTitle(): string
     {
         return 'Organization created';
     }
