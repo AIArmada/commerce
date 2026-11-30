@@ -21,7 +21,7 @@ final class UplineVisualizationWidget extends Widget
 {
     public static function canView(): bool
     {
-        return AffiliateResourceAccess::canViewAny()
+        return app(AffiliateResourceAccess::class)->canViewAny()
             && AffiliateUplineResource::canViewAny();
     }
 

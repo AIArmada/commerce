@@ -16,8 +16,8 @@ final class AffiliateStatsWidget extends BaseWidget
 {
     public static function canView(): bool
     {
-        return AffiliateResourceAccess::canViewAny()
-            && AffiliateConversionResourceAccess::canViewAny();
+        return app(AffiliateResourceAccess::class)->canViewAny()
+            && app(AffiliateConversionResourceAccess::class)->canViewAny();
     }
 
     protected static bool $isLazy = false;

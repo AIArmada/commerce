@@ -17,7 +17,7 @@ final class RealTimeActivityWidget extends BaseWidget
 {
     public static function canView(): bool
     {
-        return AffiliateConversionResourceAccess::canViewAny();
+        return app(AffiliateConversionResourceAccess::class)->canViewAny();
     }
 
     protected static ?int $sort = 2;

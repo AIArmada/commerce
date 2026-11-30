@@ -15,7 +15,7 @@ final class SignalsStatsWidget extends StatsOverviewWidget
 {
     public static function canView(): bool
     {
-        return TrackedPropertyResourceAccess::canViewAny();
+        return app(TrackedPropertyResourceAccess::class)->canViewAny();
     }
 
     use FormatsSignalsReportValues;

@@ -26,8 +26,8 @@ final class PerformanceOverviewWidget extends StatsOverviewWidget
 {
     public static function canView(): bool
     {
-        return AffiliateResourceAccess::canViewAny()
-            && AffiliateConversionResourceAccess::canViewAny();
+        return app(AffiliateResourceAccess::class)->canViewAny()
+            && app(AffiliateConversionResourceAccess::class)->canViewAny();
     }
 
     protected static ?int $sort = 1;

@@ -24,11 +24,11 @@ final class EngagementOverviewWidget extends StatsOverviewWidget
 {
     public static function canView(): bool
     {
-        return BookmarkResourceAccess::canViewAny()
-            && FollowResourceAccess::canViewAny()
-            && ResponseResourceAccess::canViewAny()
-            && ReminderResourceAccess::canViewAny()
-            && SubscriptionResourceAccess::canViewAny();
+        return app(BookmarkResourceAccess::class)->canViewAny()
+            && app(FollowResourceAccess::class)->canViewAny()
+            && app(ResponseResourceAccess::class)->canViewAny()
+            && app(ReminderResourceAccess::class)->canViewAny()
+            && app(SubscriptionResourceAccess::class)->canViewAny();
     }
 
     private const int CACHE_TTL_SECONDS = 30;

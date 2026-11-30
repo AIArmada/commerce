@@ -13,7 +13,7 @@ final class EventTrendWidget extends ChartWidget
 {
     public static function canView(): bool
     {
-        return TrackedPropertyResourceAccess::canViewAny();
+        return app(TrackedPropertyResourceAccess::class)->canViewAny();
     }
 
     protected ?string $heading = 'Event Trend';
