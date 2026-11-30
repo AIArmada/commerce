@@ -12,7 +12,7 @@ use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Database\UniqueConstraintViolationException;
 use InvalidArgumentException;
 
 final class GenerateMerchantStatement
@@ -23,66 +23,88 @@ final class GenerateMerchantStatement
 
     public function execute(string $siteId, string $currency, CarbonImmutable $periodStart, CarbonImmutable $periodEnd): MerchantStatement
     {
-        $site = $this->sites->findByIdUnscoped($siteId);
-        if ($site === null) {
-            throw new InvalidArgumentException('Merchant statement site does not exist.');
-        }
+        $connection = (new NetworkConversionLeg)->getConnection();
 
-        if (config('affiliate-network.owner.enabled', false)) {
-            $owner = OwnerContext::resolve();
-            OwnerContext::assertResolvedOrExplicitGlobal($owner);
+        for ($attempt = 1; ; $attempt++) {
+            try {
+                return $connection->transaction(function () use ($connection, $siteId, $currency, $periodStart, $periodEnd): MerchantStatement {
+                    $site = $this->sites->lockSiteUnscoped($siteId, spl_object_id($connection));
 
-            if ($site->ownerType !== $owner?->getMorphClass()
-                || $site->ownerId !== ($owner === null ? null : (string) $owner->getKey())) {
-                throw new AuthorizationException('Merchant statement site belongs to a different owner.');
+                    if ($site === null) {
+                        throw new InvalidArgumentException('Merchant statement site does not exist.');
+                    }
+
+                    if (config('affiliate-network.owner.enabled', false)) {
+                        $owner = OwnerContext::resolve();
+                        OwnerContext::assertResolvedOrExplicitGlobal($owner);
+
+                        if ($site->ownerType !== $owner?->getMorphClass()
+                            || ($site->ownerId === null ? null : (string) $site->ownerId) !== ($owner === null ? null : (string) $owner->getKey())) {
+                            throw new AuthorizationException('Merchant statement site belongs to a different owner.');
+                        }
+                    }
+
+                    $currency = mb_strtoupper($currency);
+                    $statement = MerchantStatement::create([
+                        'owner_type' => $site->ownerType,
+                        'owner_id' => $site->ownerId,
+                        'site_id' => $siteId,
+                        'statement_number' => $this->statementNumber($siteId, $periodEnd),
+                        'status' => SettlementStatus::Draft,
+                        'currency' => $currency,
+                        'period_start' => $periodStart,
+                        'period_end' => $periodEnd,
+                        'leg_count' => 0,
+                        'gross_revenue_minor' => 0,
+                        'commission_minor' => 0,
+                        'fee_minor' => 0,
+                        'payout_minor' => 0,
+                    ]);
+
+                    $query = NetworkConversionLeg::query()
+                        ->withoutGlobalScopes()
+                        ->where('site_id', $siteId)
+                        ->where('commission_currency', $currency)
+                        ->where('status', LegStatus::Posted)
+                        ->whereNull('statement_id')
+                        ->where(static fn ($query) => $query->whereNull('parent_leg_id')->orWhereNotNull('adjustment_sequence'))
+                        ->whereBetween('occurred_at', [$periodStart, $periodEnd]);
+
+                    do {
+                        $ids = (clone $query)->orderBy('id')->limit(1000)->lockForUpdate()->pluck('id');
+
+                        if ($ids->isNotEmpty()) {
+                            (clone $query)->whereIn('id', $ids->all())->update(['statement_id' => $statement->getKey()]);
+                        }
+                    } while ($ids->count() === 1000);
+
+                    $totals = NetworkConversionLeg::query()
+                        ->withoutGlobalScopes()
+                        ->where('statement_id', $statement->getKey())
+                        ->toBase()
+                        ->selectRaw('COUNT(CASE WHEN parent_leg_id IS NULL THEN 1 END) AS leg_count')
+                        ->selectRaw('COALESCE(SUM(revenue_minor), 0) AS gross_revenue_minor')
+                        ->selectRaw('COALESCE(SUM(commission_minor), 0) AS commission_minor')
+                        ->selectRaw('COALESCE(SUM(fee_minor), 0) AS fee_minor')
+                        ->selectRaw('COALESCE(SUM(payout_minor), 0) AS payout_minor')
+                        ->first();
+
+                    $statement->forceFill([
+                        'leg_count' => (int) ($totals->leg_count ?? 0),
+                        'gross_revenue_minor' => (int) ($totals->gross_revenue_minor ?? 0),
+                        'commission_minor' => (int) ($totals->commission_minor ?? 0),
+                        'fee_minor' => (int) ($totals->fee_minor ?? 0),
+                        'payout_minor' => (int) ($totals->payout_minor ?? 0),
+                    ])->save();
+
+                    return $statement->refresh();
+                });
+            } catch (UniqueConstraintViolationException $exception) {
+                if ($attempt >= 3) {
+                    throw $exception;
+                }
             }
         }
-
-        $ownerAttributes = ['owner_type' => $site->ownerType, 'owner_id' => $site->ownerId];
-
-        $generate = function () use ($siteId, $currency, $periodStart, $periodEnd, $ownerAttributes): MerchantStatement {
-            return DB::transaction(function () use ($siteId, $currency, $periodStart, $periodEnd, $ownerAttributes): MerchantStatement {
-                $currency = mb_strtoupper($currency);
-
-                $legs = NetworkConversionLeg::query()
-                    ->withoutGlobalScopes()
-                    ->where('site_id', $siteId)
-                    ->where('commission_currency', $currency)
-                    ->where('status', LegStatus::Posted)
-                    ->whereNull('statement_id')
-                    ->where(static fn ($query) => $query->whereNull('parent_leg_id')->orWhereNotNull('adjustment_sequence'))
-                    ->whereBetween('occurred_at', [$periodStart, $periodEnd])
-                    ->orderBy('id')
-                    ->lockForUpdate()
-                    ->toBase()
-                    ->get(['id', 'parent_leg_id', 'revenue_minor', 'commission_minor', 'fee_minor', 'payout_minor']);
-
-                $statement = MerchantStatement::create($ownerAttributes + [
-                    'site_id' => $siteId,
-                    'statement_number' => $this->statementNumber($siteId, $periodEnd),
-                    'status' => SettlementStatus::Draft,
-                    'currency' => $currency,
-                    'period_start' => $periodStart,
-                    'period_end' => $periodEnd,
-                    'leg_count' => $legs->whereNull('parent_leg_id')->count(),
-                    'gross_revenue_minor' => (int) $legs->sum('revenue_minor'),
-                    'commission_minor' => (int) $legs->sum('commission_minor'),
-                    'fee_minor' => (int) $legs->sum('fee_minor'),
-                    'payout_minor' => (int) $legs->sum('payout_minor'),
-                ]);
-
-                foreach ($legs->chunk(500) as $chunk) {
-                    NetworkConversionLeg::query()
-                        ->withoutGlobalScopes()
-                        ->whereIn('id', $chunk->pluck('id')->all())
-                        ->update(['statement_id' => $statement->getKey()]);
-                }
-
-                return $statement->refresh();
-            });
-        };
-
-        return $generate();
     }
 
     private function statementNumber(string $siteId, CarbonImmutable $periodEnd): string

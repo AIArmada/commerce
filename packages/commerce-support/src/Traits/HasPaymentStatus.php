@@ -6,8 +6,8 @@ namespace AIArmada\CommerceSupport\Traits;
 
 use AIArmada\CommerceSupport\Contracts\Payment\PaymentStatus;
 use AIArmada\CommerceSupport\Exceptions\PaymentGatewayException;
+use AIArmada\CommerceSupport\Support\Payment\PaymentTimestampColumns;
 use Carbon\CarbonImmutable;
-use Illuminate\Http\Request;
 
 /**
  * Trait for models with PaymentStatus to enforce valid transitions.
@@ -122,26 +122,7 @@ trait HasPaymentStatus
 
     private function hasPaymentTimestampColumn(string $column): bool
     {
-        $connection = $this->getConnection();
-        $table = $this->getTable();
-
-        if (app()->runningInConsole() || ! app()->bound('request') || ! app('request') instanceof Request) {
-            return $connection->getSchemaBuilder()->hasColumn($table, $column);
-        }
-
-        $request = app('request');
-        $key = 'commerce.payment-timestamp-columns.' . hash('sha256', serialize([
-            $connection->getName(),
-            $connection->getDatabaseName(),
-            $connection->getTablePrefix(),
-            $table,
-        ]));
-
-        if (! $request->attributes->has($key)) {
-            $request->attributes->set($key, $connection->getSchemaBuilder()->getColumnListing($table));
-        }
-
-        return in_array($column, $request->attributes->get($key, []), true);
+        return app(PaymentTimestampColumns::class)->has($this->getConnection(), $this->getTable(), $column);
     }
 
     /**

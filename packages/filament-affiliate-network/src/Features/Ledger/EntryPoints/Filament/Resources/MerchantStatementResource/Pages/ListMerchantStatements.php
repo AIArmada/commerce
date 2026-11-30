@@ -57,6 +57,10 @@ final class ListMerchantStatements extends ListRecords
 
                     $owner = OwnerContext::resolve();
 
+                    if (config('affiliate-network.owner.enabled', false)) {
+                        OwnerContext::assertResolvedOrExplicitGlobal($owner);
+                    }
+
                     $statement = OwnerContext::withOwner($owner, fn () => app(GenerateMerchantStatement::class)->execute(
                         (string) $site->getKey(),
                         (string) $data['currency'],

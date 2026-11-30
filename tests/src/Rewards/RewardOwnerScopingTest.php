@@ -960,3 +960,29 @@ it('scopes funding sources and payees to the owning tenant', function (): void {
 
     expect(OwnerContext::withOwner($owner, fn () => RewardFundingSource::query()->where('source_ref', $ref)->count()))->toBe(1);
 });
+
+it('isolates point balances and debit capacity for tenants using one global program', function (): void {
+    $owner = User::factory()->create();
+    $other = User::factory()->create();
+    $recipient = (string) Str::uuid();
+    $at = CarbonImmutable::parse('2026-06-21T00:00:00Z');
+    $program = OwnerContext::withOwner(null, static fn (): RewardProgram => RewardProgram::factory()->create());
+    $family = $program->family_key;
+
+    OwnerContext::withOwner($owner, static function () use ($recipient, $family, $program, $at): void {
+        CreditRewardPointsAction::run('user', $recipient, $family, 'pts', 10, $at, null, null, (string) $program->getKey(), 'credit:global-a');
+    });
+
+    OwnerContext::withOwner($other, static function () use ($recipient, $family, $program, $at): void {
+        expect(RewardPointLedger::balancesFor('user', $recipient, $family, 'pts', $at)->available)->toBe(0);
+        CreditRewardPointsAction::run('user', $recipient, $family, 'pts', 100, $at, null, null, (string) $program->getKey(), 'credit:global-b');
+        expect(RewardPointLedger::balancesFor('user', $recipient, $family, 'pts', $at)->available)->toBe(100);
+    });
+
+    OwnerContext::withOwner($owner, static function () use ($recipient, $family, $at): void {
+        expect(RewardPointLedger::balancesFor('user', $recipient, $family, 'pts', $at)->available)->toBe(10)
+            ->and(fn () => DebitRewardPointsAction::run('user', $recipient, $family, 'pts', 11, 'debit:global-a', 'spend', null, $at))->toThrow(InvalidArgumentException::class);
+    });
+
+    expect(OwnerContext::withOwner($other, static fn (): int => RewardPointLedger::balancesFor('user', $recipient, $family, 'pts', $at)->available))->toBe(100);
+});

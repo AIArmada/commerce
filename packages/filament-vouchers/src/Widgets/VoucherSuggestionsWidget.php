@@ -10,7 +10,6 @@ use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRecordOwnerContext;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
-use AIArmada\FilamentVouchers\Resources\VoucherResource;
 use AIArmada\FilamentVouchers\Support\CartSnapshotAccess;
 use AIArmada\FilamentVouchers\Support\MoneyHelper;
 use AIArmada\Vouchers\Conditions\VoucherCondition;
@@ -31,6 +30,7 @@ use Filament\Widgets\Widget;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Livewire\Attributes\Lazy;
 use Livewire\Attributes\Locked;
@@ -44,8 +44,7 @@ final class VoucherSuggestionsWidget extends Widget
 {
     public static function canView(): bool
     {
-        return VoucherResource::canViewAny()
-            && FilamentPermission::hasAbility('voucher.update');
+        return FilamentPermission::hasAbility('voucher.apply') || Gate::getPolicyFor(Cart::class) !== null;
     }
 
     use VerifiesRecordOwnerContext;
@@ -69,7 +68,7 @@ final class VoucherSuggestionsWidget extends Widget
             return collect();
         }
 
-        if (! CartSnapshotAccess::allows($this->record)) {
+        if (! CartSnapshotAccess::canApply($this->record) || ! CartSnapshotAccess::allows($this->record)) {
             return collect();
         }
 
@@ -155,7 +154,7 @@ final class VoucherSuggestionsWidget extends Widget
      */
     public function applySuggestion(string $voucherId): void
     {
-        abort_unless(FilamentPermission::hasAbility('voucher.update'), 403);
+        abort_unless($this->record instanceof Cart && CartSnapshotAccess::canApply($this->record), 403);
 
         if (! $this->record instanceof Cart) {
             return;

@@ -14,6 +14,7 @@ use AIArmada\Signals\Support\SavedSignalReportDefinition;
 use AIArmada\Signals\Support\SignalCurrency;
 use AIArmada\Signals\Support\SignalReportRevenue;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\LazyCollection;
 
 final class ContentPerformanceReportService implements ContentPerformanceReportRead, ReportInterface
 {
@@ -107,6 +108,8 @@ final class ContentPerformanceReportService implements ContentPerformanceReportR
     }
 
     /**
+     * Bounded top-N results, capped at 1,000 rows. Use cursor() for full exports.
+     *
      * @return list<array{tracked_property_id:string,content_path:string,views:int,conversions:int,revenue_minor:int,currency:string,visitors:int,conversion_rate:float}>
      */
     public function rows(?string $trackedPropertyId = null, ?string $from = null, ?string $until = null, ?string $signalSegmentId = null, ?string $savedReportId = null, int $limit = 1000): array
@@ -116,23 +119,41 @@ final class ContentPerformanceReportService implements ContentPerformanceReportR
             ->orderBy('id')
             ->limit(max(1, min(1000, $limit)))
             ->get()
-            ->map(function (SignalEvent $row): array {
-                $views = (int) ($row->views ?? 0);
-                $conversions = (int) ($row->conversions ?? 0);
-
-                return [
-                    'tracked_property_id' => (string) $row->tracked_property_id,
-                    'content_path' => (string) ($row->content_path ?? '/'),
-                    'views' => $views,
-                    'conversions' => $conversions,
-                    'revenue_minor' => (int) ($row->revenue_minor ?? 0),
-                    'currency' => SignalCurrency::code($row->trackedProperty?->currency),
-                    'visitors' => (int) ($row->visitors ?? 0),
-                    'conversion_rate' => $views > 0 ? round(($conversions / $views) * 100, 2) : 0.0,
-                ];
-            })
+            ->map($this->mapRow(...))
             ->values()
             ->all();
+    }
+
+    /**
+     * Stream all grouped rows in bounded pages, including eager-loaded currencies.
+     *
+     * @return LazyCollection<int, array{tracked_property_id:string,content_path:string,views:int,conversions:int,revenue_minor:int,currency:string,visitors:int,conversion_rate:float}>
+     */
+    public function cursor(?string $trackedPropertyId = null, ?string $from = null, ?string $until = null, ?string $signalSegmentId = null, ?string $savedReportId = null): LazyCollection
+    {
+        return $this->getTableQuery($trackedPropertyId, $from, $until, $signalSegmentId, $savedReportId)
+            ->orderByDesc('views')
+            ->orderBy('id')
+            ->lazy(500)
+            ->map($this->mapRow(...));
+    }
+
+    /** @return array{tracked_property_id:string,content_path:string,views:int,conversions:int,revenue_minor:int,currency:string,visitors:int,conversion_rate:float} */
+    private function mapRow(SignalEvent $row): array
+    {
+        $views = (int) ($row->views ?? 0);
+        $conversions = (int) ($row->conversions ?? 0);
+
+        return [
+            'tracked_property_id' => (string) $row->tracked_property_id,
+            'content_path' => (string) ($row->content_path ?? '/'),
+            'views' => $views,
+            'conversions' => $conversions,
+            'revenue_minor' => (int) ($row->revenue_minor ?? 0),
+            'currency' => SignalCurrency::code($row->trackedProperty?->currency),
+            'visitors' => (int) ($row->visitors ?? 0),
+            'conversion_rate' => $views > 0 ? round(($conversions / $views) * 100, 2) : 0.0,
+        ];
     }
 
     public function getBreakdownLabel(?string $savedReportId = null): string

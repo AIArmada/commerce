@@ -40,7 +40,7 @@ afterEach(function (): void {
     Mockery::close();
 });
 
-function actingWithVoucherUpdate(): User
+function actingWithVoucherApply(): User
 {
     $user = User::query()->create([
         'name' => 'Voucher Operator',
@@ -48,11 +48,11 @@ function actingWithVoucherUpdate(): User
         'password' => 'secret',
     ]);
 
-    $user->givePermissionTo(Permission::findOrCreate('voucher.update', 'web'));
+    $user->givePermissionTo(Permission::findOrCreate('voucher.apply', 'web'));
 
     app(PermissionRegistrar::class)->forgetCachedPermissions();
     $user->unsetRelation('permissions');
-    $user->can('voucher.update');
+    $user->can('voucher.apply');
 
     test()->actingAs($user);
 
@@ -60,7 +60,7 @@ function actingWithVoucherUpdate(): User
 }
 
 it('covers cart-related widgets and voucher suggestions', function (): void {
-    actingWithVoucherUpdate();
+    actingWithVoucherApply();
     config()->set('vouchers.owner.enabled', false);
 
     $cart = Cart::query()->create([
@@ -215,7 +215,7 @@ it('covers cart-related widgets and voucher suggestions', function (): void {
 });
 
 it('prevents voucher suggestions widget cross-tenant cart access when owner scoping enabled', function (): void {
-    actingWithVoucherUpdate();
+    actingWithVoucherApply();
     config()->set('vouchers.owner.enabled', true);
     config()->set('vouchers.owner.include_global', false);
 
@@ -269,7 +269,7 @@ it('prevents voucher suggestions widget cross-tenant cart access when owner scop
 });
 
 it('honors the exact owner scope when global voucher suggestions are suppressed', function (): void {
-    actingWithVoucherUpdate();
+    actingWithVoucherApply();
     config()->set('cart.owner.enabled', false);
     config()->set('vouchers.owner.enabled', true);
     config()->set('vouchers.owner.include_global', true);
@@ -320,7 +320,7 @@ it('honors the exact owner scope when global voucher suggestions are suppressed'
     });
 });
 
-it('denies cart voucher mutations without the voucher update permission', function (): void {
+it('denies cart voucher mutations without the voucher apply permission', function (): void {
     config()->set('vouchers.owner.enabled', false);
 
     $user = User::query()->create([

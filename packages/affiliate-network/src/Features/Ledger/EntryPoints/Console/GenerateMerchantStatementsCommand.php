@@ -8,8 +8,7 @@ use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\GenerateMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\IssueMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
-use AIArmada\CommerceSupport\Support\OwnerBatchRunner;
-use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Model;
@@ -36,61 +35,72 @@ final class GenerateMerchantStatementsCommand extends Command
         $periodStart = $this->resolveDate('period-start') ?? CarbonImmutable::now()->subMonthNoOverflow()->startOfMonth();
         $periodEnd = $this->resolveDate('period-end') ?? $periodStart->endOfMonth();
 
-        $runner = new OwnerBatchRunner($siteModel, [
-            'enabled' => 'affiliate-network.owner.enabled',
-            'include_global' => 'affiliate-network.owner.include_global',
-        ]);
+        $leg = new NetworkConversionLeg;
+        $site = new $siteModel;
+        $groups = $leg->getConnection()->table($leg->getTable() . ' as legs')
+            ->join($site->getTable() . ' as sites', 'sites.id', '=', 'legs.site_id')
+            ->where('legs.status', LegStatus::Posted->value)
+            ->whereNull('legs.statement_id')
+            ->where(static fn ($query) => $query->whereNull('legs.parent_leg_id')->orWhereNotNull('legs.adjustment_sequence'))
+            ->whereBetween('legs.occurred_at', [$periodStart, $periodEnd])
+            ->select(['legs.site_id', 'legs.commission_currency', 'sites.owner_type', 'sites.owner_id'])
+            ->distinct()
+            ->orderBy('legs.site_id')
+            ->orderBy('legs.commission_currency');
 
-        $created = $runner->run(function () use ($generate, $issue, $periodStart, $periodEnd): int {
-            $groups = OwnerScopeOverride::withoutIncludeGlobal(fn () => NetworkConversionLeg::query()
-                ->withoutGlobalScopes()
-                ->whereHas('site')
-                ->whereNotNull('site_id')
-                ->where('status', LegStatus::Posted)
-                ->whereNull('statement_id')
-                ->where(static fn ($query) => $query->whereNull('parent_leg_id')->orWhereNotNull('adjustment_sequence'))
-                ->whereBetween('occurred_at', [$periodStart, $periodEnd])
-                ->select(['site_id', 'commission_currency'])
-                ->distinct()
-                ->orderBy('site_id')
-                ->orderBy('commission_currency')
-                ->toBase());
+        $ownerEnabled = (bool) config('affiliate-network.owner.enabled', false);
+        $currentOwner = OwnerContext::resolve();
 
-            $created = 0;
+        if ($ownerEnabled && $currentOwner !== null) {
+            $groups->where('sites.owner_type', $currentOwner->getMorphClass())
+                ->where('sites.owner_id', $currentOwner->getKey());
+        } elseif ($ownerEnabled && OwnerContext::isExplicitGlobal()) {
+            $groups->whereNull('sites.owner_type')->whereNull('sites.owner_id');
+        }
 
-            $lastSiteId = null;
-            $lastCurrency = null;
+        $created = 0;
+        $lastSiteId = null;
+        $lastCurrency = null;
 
-            while (true) {
-                $page = clone $groups;
+        do {
+            $page = clone $groups;
 
-                if ($lastSiteId !== null) {
-                    $page->where(function ($query) use ($lastSiteId, $lastCurrency): void {
-                        $query->where('site_id', '>', $lastSiteId)
-                            ->orWhere(fn ($sameSite) => $sameSite->where('site_id', $lastSiteId)->where('commission_currency', '>', $lastCurrency));
-                    });
+            if ($lastSiteId !== null) {
+                $page->where(function ($query) use ($lastSiteId, $lastCurrency): void {
+                    $query->where('legs.site_id', '>', $lastSiteId)
+                        ->orWhere(fn ($sameSite) => $sameSite->where('legs.site_id', $lastSiteId)->where('legs.commission_currency', '>', $lastCurrency));
+                });
+            }
+
+            $batch = $page->limit(500)->get();
+            $owners = [];
+
+            foreach ($batch as $group) {
+                $lastSiteId = (string) $group->site_id;
+                $lastCurrency = (string) $group->commission_currency;
+                $key = serialize([$group->owner_type, $group->owner_id]);
+
+                if ($ownerEnabled && ! array_key_exists($key, $owners)) {
+                    $owners[$key] = OwnerContext::fromTypeAndIdOrFail($group->owner_type, $group->owner_id);
                 }
 
-                $batch = $page->limit(500)->get();
-
-                foreach ($batch as $group) {
-                    $lastSiteId = (string) $group->site_id;
-                    $lastCurrency = (string) $group->commission_currency;
+                $run = function () use ($generate, $issue, $lastSiteId, $lastCurrency, $periodStart, $periodEnd): void {
                     $statement = $generate->execute($lastSiteId, $lastCurrency, $periodStart, $periodEnd);
-                    $created++;
 
                     if ((bool) $this->option('issue')) {
                         $issue->execute((string) $statement->getKey());
                     }
+                };
+
+                if ($ownerEnabled) {
+                    OwnerContext::withOwner($owners[$key], $run);
+                } else {
+                    $run();
                 }
 
-                if ($batch->count() < 500) {
-                    break;
-                }
+                $created++;
             }
-
-            return $created;
-        });
+        } while ($batch->count() === 500);
 
         $this->info('Statements generated: ' . (int) $created);
 

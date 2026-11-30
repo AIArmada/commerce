@@ -56,15 +56,6 @@ final class RewardPointLotScope
         }
 
         $query->where($ownerColumn, $ownerScope);
-
-        $query->where(function (Builder $scope) use ($programs, $programColumn, $ownerColumn, $ownerScope): void {
-            $scope->whereIn($programColumn, $programs->accessibleProgramIds())
-                ->orWhere(function (Builder $unbound) use ($programs, $programColumn, $ownerColumn, $ownerScope): void {
-                    $unbound->where(fn (Builder $missing) => $missing->whereNull($programColumn)
-                        ->orWhereNotIn($programColumn, $programs->allProgramIds()))
-                        ->where($ownerColumn, $ownerScope);
-                });
-        });
     }
 
     /**
@@ -107,15 +98,19 @@ final class RewardPointLotScope
 
         $awards->assertAwardsInScopeWhenExist($awardIds);
 
-        foreach ($programIds as $programId) {
-            $key = 'program:' . $programId;
+        $pending = array_values(array_filter(array_unique($programIds), static fn (string $id): bool => ! isset($memo['program:' . $id])));
 
-            if (isset($memo[$key])) {
-                continue;
-            }
+        if ($pending === []) {
+            return;
+        }
 
-            $programs->assertProgramInScopeWhenExists($programId);
-            $memo[$key] = true;
+        if (config('rewards.owner.enabled', true)
+            && $programs->allProgramIds()->whereIn('id', $pending)->whereNotIn('id', $programs->accessibleProgramIds())->exists()) {
+            throw new AuthorizationException('Point lot program belongs to a different owner scope.');
+        }
+
+        foreach ($pending as $programId) {
+            $memo['program:' . $programId] = true;
         }
     }
 

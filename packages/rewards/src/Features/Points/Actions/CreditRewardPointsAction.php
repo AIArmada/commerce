@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Rewards\Features\Points\Actions;
 
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Rewards\Enums\RewardPointLotStatus;
 use AIArmada\Rewards\Enums\RewardPointMovementKind;
 use AIArmada\Rewards\Features\Entitlements\Api\RewardAwardLockApi;
@@ -185,8 +186,12 @@ final readonly class CreditRewardPointsAction
 
         $seq = RewardPointBucketLock::allocateSequences($bucket, 1);
 
+        $owner = config('rewards.owner.enabled', true) ? OwnerContext::resolve() : null;
+
         $lot = RewardPointLot::query()->create([
             'owner_scope' => RewardPointLotScope::currentOwnerScope(),
+            'owner_type' => $owner?->getMorphClass(),
+            'owner_id' => $owner === null ? null : (string) $owner->getKey(),
             'recipient_type' => $recipientType,
             'recipient_id' => $recipientId,
             'family_key' => $familyKey,

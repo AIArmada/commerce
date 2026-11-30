@@ -276,7 +276,7 @@ final class RewardPointLedger
 
         if (config('rewards.owner.enabled', true)) {
             foreach ($rows as $row) {
-                if ($row->program_id === null && $row->owner_scope !== RewardPointLotScope::currentOwnerScope()) {
+                if ($row->owner_scope !== RewardPointLotScope::currentOwnerScope()) {
                     throw new AuthorizationException('Point lot belongs to a different owner scope.');
                 }
             }

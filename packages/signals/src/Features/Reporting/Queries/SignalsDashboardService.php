@@ -47,36 +47,52 @@ final class SignalsDashboardService implements DashboardRead
                 ->groupByRaw('UPPER(currency)')
                 ->toBase();
 
-            $rows = OwnerCache::rememberQuery(
-                OwnerContext::resolve(),
-                'signals.dashboard.daily-summary',
-                60,
-                $query,
-                fn (): array => $query->get()->all(),
-            );
+            $snapshot = function () use ($query, $trackedPropertyId, $startAt, $endAt, $propertyCurrency): array {
+                $rows = $query->get()->all();
 
-            $sessions = 0;
-            $events = 0;
-            $conversions = 0;
+                $sessions = 0;
+                $events = 0;
+                $conversions = 0;
 
-            foreach ($rows as $row) {
-                $sessions += (int) $row->sessions;
-                $events += (int) $row->events;
-                $conversions += (int) $row->conversions;
+                foreach ($rows as $row) {
+                    $sessions += (int) $row->sessions;
+                    $events += (int) $row->events;
+                    $conversions += (int) $row->conversions;
+                }
+
+                return [
+                    ...$this->telemetry->counts($trackedPropertyId, $startAt, $endAt),
+                    'sessions' => $sessions,
+                    'events' => $events,
+                    'conversions' => $conversions,
+                    ...$this->alertSummary->counts($trackedPropertyId),
+                    ...SignalReportRevenue::shape(
+                        $trackedPropertyId,
+                        SignalReportRevenue::fromCurrencyRows($rows),
+                        $propertyCurrency,
+                    ),
+                ];
+            };
+
+            $connection = $query->getConnection();
+
+            if ($connection->transactionLevel() > 0) {
+                return $snapshot();
             }
 
-            return [
-                ...$this->telemetry->counts($trackedPropertyId, $startAt, $endAt),
-                'sessions' => $sessions,
-                'events' => $events,
-                'conversions' => $conversions,
-                ...$this->alertSummary->counts($trackedPropertyId),
-                ...SignalReportRevenue::shape(
-                    $trackedPropertyId,
-                    SignalReportRevenue::fromCurrencyRows($rows),
-                    $propertyCurrency,
-                ),
-            ];
+            $key = hash('sha256', serialize([
+                $connection->getName(),
+                $connection->getDatabaseName(),
+                $connection->getTablePrefix(),
+                $query->toSql(),
+                $query->getBindings(),
+                $trackedPropertyId,
+                $startAt->toIso8601String(),
+                $endAt->toIso8601String(),
+                $propertyCurrency,
+            ]));
+
+            return OwnerCache::remember(OwnerContext::resolve(), 'signals.dashboard.summary.' . $key, 60, $snapshot);
         });
     }
 

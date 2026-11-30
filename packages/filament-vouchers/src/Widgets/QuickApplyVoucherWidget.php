@@ -8,7 +8,6 @@ use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
 use AIArmada\Cart\Runtime\CartInstanceManager;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRecordOwnerContext;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
-use AIArmada\FilamentVouchers\Resources\VoucherResource;
 use AIArmada\FilamentVouchers\Support\CartSnapshotAccess;
 use AIArmada\Vouchers\Exceptions\VoucherException;
 use AIArmada\Vouchers\Features\CartIntegration\Api\CartVoucherApplicator;
@@ -21,6 +20,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\Widget;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Livewire\Attributes\Lazy;
 use Livewire\Attributes\Locked;
@@ -37,7 +37,7 @@ final class QuickApplyVoucherWidget extends Widget implements HasForms
 {
     public static function canView(): bool
     {
-        return VoucherResource::canViewAny() && FilamentPermission::hasAbility('voucher.update');
+        return FilamentPermission::hasAbility('voucher.apply') || Gate::getPolicyFor(Cart::class) !== null;
     }
 
     use InteractsWithForms;
@@ -77,7 +77,7 @@ final class QuickApplyVoucherWidget extends Widget implements HasForms
 
     public function applyVoucher(): void
     {
-        abort_unless(FilamentPermission::hasAbility('voucher.update'), 403);
+        abort_unless($this->record instanceof Cart && CartSnapshotAccess::canApply($this->record), 403);
 
         $this->validate();
 

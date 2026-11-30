@@ -142,7 +142,6 @@ final class PostConversionLeg
                     'occurred_at' => $occurredAt,
                 ];
 
-
                 if (in_array($effectiveStatus, [LegStatus::Pending, LegStatus::Posted], true) && $commission > 0) {
                     $this->caps->check($offerId, $affiliateId, $payout, $occurredAt, $commission);
 
