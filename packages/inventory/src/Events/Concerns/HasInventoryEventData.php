@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\Inventory\Events\Concerns;
 
 use DateTimeImmutable;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
 /**
