@@ -144,7 +144,7 @@ product models that apply the concern.
 
 Categories support parent/child hierarchies, owner-aware relations, media collections, and slug generation.
 
-Parents are validated on save: the parent must exist, must not be the category itself or one of its descendants, and must belong to the same owner (a global parent is accepted only when `include_global` is enabled). Ancestor and tree traversal terminate on legacy cycles. `getProductCount()` and `getAllProducts()` count distinct products across the subtree in bulk queries.
+Parents are validated on save: the parent must exist, must not be the category itself or one of its descendants, and must belong to the same owner (a global parent is accepted only when `include_global` is enabled). Ancestor and tree traversal terminate on legacy cycles. `getProductCount()` and `getAllProducts()` (lazy, keyset-paginated iteration) count distinct products across the subtree in bulk queries.
 
 ### Common relationships
 
@@ -164,7 +164,7 @@ Collections can be manual or automatic. Automatic-collection conditions accept t
 
 - `isManual()`
 - `isAutomatic()`
-- `getMatchingProducts()`
+- `getMatchingProducts()` (lazy, keyset-paginated iteration)
 - `matchingProductsQuery()` — chunk or paginate this for large rule results
 - `RebuildCollectionMembership::execute($collection)` (Products action) — transactional, owner-checked chunked attach/detach, preserves pivot positions
 - `isPublished()`

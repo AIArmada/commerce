@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\LazyCollection;
 use InvalidArgumentException;
 use OwenIt\Auditing\Contracts\Auditable;
 use Spatie\MediaLibrary\HasMedia;
@@ -239,11 +240,15 @@ class Collection extends Model implements Auditable, HasMedia
     // =========================================================================
 
     /**
-     * Get products matching the automatic collection conditions.
+     * @return LazyCollection<int, Product>
      */
-    public function getMatchingProducts(): \Illuminate\Support\Collection
+    public function getMatchingProducts(): LazyCollection
     {
-        return $this->matchingProductsQuery()->get();
+        $query = $this->matchingProductsQuery();
+        $model = $query->getModel();
+
+        return $query->select($model->qualifyColumn('*'))
+            ->lazyById(500, $model->getQualifiedKeyName(), $model->getKeyName());
     }
 
     /**
