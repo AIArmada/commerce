@@ -35,7 +35,7 @@ final readonly class RecalculateCommunicationStatusAction implements Communicati
                 ->select('status')
                 ->distinct()
                 ->pluck('status')
-                ->map(fn (mixed $status): string => $status instanceof BackedEnum ? $status->value : (string) $status)
+                ->map(fn (mixed $status): string => $status instanceof BackedEnum ? (string) $status->value : (string) $status)
                 ->all();
 
             if ($statuses === []) {

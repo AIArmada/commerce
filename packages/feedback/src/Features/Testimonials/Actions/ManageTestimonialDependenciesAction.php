@@ -67,7 +67,7 @@ final readonly class ManageTestimonialDependenciesAction implements ManagesTesti
             return;
         }
 
-        $testimonialIds = $testimonials->modelKeys();
+        $testimonialIds = array_values($testimonials->map(static fn (FeedbackTestimonial $testimonial): string => $testimonial->id)->all());
         $morphClass = (new FeedbackTestimonial)->getMorphClass();
 
         $this->contactMethods->executeForEntities($morphClass, $testimonialIds);

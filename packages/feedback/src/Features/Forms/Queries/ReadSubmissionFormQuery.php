@@ -38,7 +38,7 @@ final readonly class ReadSubmissionFormQuery implements ReadsSubmissionForm
             subjectType: $form->subject_type,
             subjectId: $form->subject_id,
             questions: $includeQuestions
-                ? $form->questions->map(static fn (FeedbackQuestion $question): QuestionDefinition => $question->definition())->values()->all()
+                ? array_values($form->questions->map(static fn (FeedbackQuestion $question): QuestionDefinition => $question->definition())->all())
                 : [],
         );
     }

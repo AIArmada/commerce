@@ -33,7 +33,7 @@ final class CalculateFeedbackResponseScoreAction
 
             $questions = $this->forms->questionDefinitions(
                 $response->feedback_form_id,
-                $answers->pluck('feedback_question_id')->unique()->values()->all(),
+                array_values($answers->map(static fn (FeedbackAnswer $answer): string => $answer->feedback_question_id)->unique()->all()),
             );
             $totalScore = 0.0;
             $maxScore = 0.0;
