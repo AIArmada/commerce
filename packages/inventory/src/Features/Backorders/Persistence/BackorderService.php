@@ -231,7 +231,7 @@ final class BackorderService
      */
     public function escalateOverdue(): int
     {
-        $overdue = InventoryOwnerScope::forMutation(InventoryBackorder::query())->overdue()->byPriority()->get();
+        $overdue = InventoryOwnerScope::forMutation(InventoryBackorder::query())->overdue()->reorder()->lazyById(500);
         $escalated = 0;
 
         foreach ($overdue as $backorder) {
@@ -254,7 +254,7 @@ final class BackorderService
             ->whereIn('status', InventoryBackorder::openStatuses())
             ->where('requested_at', '<', $cutoff);
 
-        $oldBackorders = $oldBackordersQuery->get();
+        $oldBackorders = $oldBackordersQuery->lazyById(500);
 
         $expired = 0;
 
