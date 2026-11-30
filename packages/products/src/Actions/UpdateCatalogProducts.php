@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\Products\Actions;
 
+use AIArmada\CommerceSupport\Support\MoneyNormalizer;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Products\Enums\ProductVisibility;
 use AIArmada\Products\Models\Product;
+use Brick\Math\Exception\MathException;
 use Closure;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
@@ -26,28 +28,28 @@ final readonly class UpdateCatalogProducts
             throw ValidationException::withMessages(['value' => 'Invalid price adjustment.']);
         }
 
-        $value = (float) $value;
+        $value = (string) $value;
 
         $this->mutate($records, static function (Product $product) use ($action, $value): void {
             $current = (int) $product->getAttribute('price');
-            $minor = (int) round($value * 100);
+            $minor = MoneyNormalizer::fromDecimal($value);
             if ($action === 'increase_amount' && $current > PHP_INT_MAX - $minor) {
                 throw ValidationException::withMessages(['value' => 'Price exceeds the supported integer range.']);
             }
 
-            $price = match ($action) {
-                'set' => $minor,
-                'increase_percent' => $value === 0.0 ? $current : round($current * (1 + $value / 100)),
-                'decrease_percent' => $value === 0.0 ? $current : round($current * (1 - $value / 100)),
-                'increase_amount' => $current + $minor,
-                'decrease_amount' => $current - $minor,
-            };
-
-            if (is_float($price) && $price >= (float) PHP_INT_MAX) {
+            try {
+                $price = match ($action) {
+                    'set' => $minor,
+                    'increase_percent' => MoneyNormalizer::adjustPercentage($current, $value, true),
+                    'decrease_percent' => MoneyNormalizer::adjustPercentage($current, $value, false),
+                    'increase_amount' => $current + $minor,
+                    'decrease_amount' => $current - $minor,
+                };
+            } catch (MathException) {
                 throw ValidationException::withMessages(['value' => 'Price exceeds the supported integer range.']);
             }
 
-            if (! $product->update(['price' => max(0, (int) $price)])) {
+            if (! $product->update(['price' => max(0, $price)])) {
                 throw new RuntimeException('Catalog record update was cancelled.');
             }
         });

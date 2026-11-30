@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\Chip\Drivers\Http;
 
-use AIArmada\Chip\Support\SensitiveLogData;
 use AIArmada\Chip\Exceptions\ChipApiException;
 use AIArmada\Chip\Exceptions\ChipRateLimitException;
 use AIArmada\Chip\Exceptions\ChipValidationException;
+use AIArmada\Chip\Support\SensitiveLogData;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use DateTimeImmutable;

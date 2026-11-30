@@ -74,5 +74,4 @@ class VerifyWebhookSignature
             ], 401);
         }
     }
-
 }

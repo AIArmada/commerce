@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentProducts\Resources\ProductResource\Schemas;
 
 use AIArmada\CommerceSupport\Support\LikeSearch;
+use AIArmada\CommerceSupport\Support\MoneyNormalizer;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
@@ -83,8 +84,8 @@ class ProductForm
                                     ->required()
                                     ->minValue(0)
                                     ->step(0.01)
-                                    ->formatStateUsing(fn (?int $state): ?float => $state === null ? null : $state / 100)
-                                    ->dehydrateStateUsing(fn (?string $state): int => (int) round(((float) $state) * 100)),
+                                    ->formatStateUsing(fn (?int $state): ?string => $state === null ? null : MoneyNormalizer::toDecimalString($state))
+                                    ->dehydrateStateUsing(fn (?string $state): int => MoneyNormalizer::fromDecimal($state ?? '0')),
 
                                 TextInput::make('compare_price')
                                     ->label('Compare at Price')
@@ -93,8 +94,8 @@ class ProductForm
                                     ->helperText('Original price before discount')
                                     ->minValue(0)
                                     ->step(0.01)
-                                    ->formatStateUsing(fn (?int $state): ?float => $state === null ? null : $state / 100)
-                                    ->dehydrateStateUsing(fn (?string $state): ?int => $state === null ? null : (int) round(((float) $state) * 100)),
+                                    ->formatStateUsing(fn (?int $state): ?string => $state === null ? null : MoneyNormalizer::toDecimalString($state))
+                                    ->dehydrateStateUsing(fn (?string $state): ?int => $state === null || $state === '' ? null : MoneyNormalizer::fromDecimal($state)),
 
                                 TextInput::make('cost')
                                     ->label('Cost per Item')
@@ -103,8 +104,8 @@ class ProductForm
                                     ->helperText('For profit calculation')
                                     ->minValue(0)
                                     ->step(0.01)
-                                    ->formatStateUsing(fn (?int $state): ?float => $state === null ? null : $state / 100)
-                                    ->dehydrateStateUsing(fn (?string $state): ?int => $state === null ? null : (int) round(((float) $state) * 100)),
+                                    ->formatStateUsing(fn (?int $state): ?string => $state === null ? null : MoneyNormalizer::toDecimalString($state))
+                                    ->dehydrateStateUsing(fn (?string $state): ?int => $state === null || $state === '' ? null : MoneyNormalizer::fromDecimal($state)),
                             ])
                             ->columns(3),
 
@@ -165,8 +166,8 @@ class ProductForm
                                             ->minValue(0)
                                             ->step(0.01)
                                             ->helperText('Optional, sum mode only. Leave blank to use catalog price.')
-                                            ->formatStateUsing(fn (?int $state): ?float => $state === null ? null : $state / 100)
-                                            ->dehydrateStateUsing(fn (?string $state): ?int => $state === null || $state === '' ? null : (int) round(((float) $state) * 100)),
+                                            ->formatStateUsing(fn (?int $state): ?string => $state === null ? null : MoneyNormalizer::toDecimalString($state))
+                                            ->dehydrateStateUsing(fn (?string $state): ?int => $state === null || $state === '' ? null : MoneyNormalizer::fromDecimal($state)),
 
                                         Textarea::make('metadata_json')
                                             ->label('Component metadata (JSON)')
