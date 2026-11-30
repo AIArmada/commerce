@@ -19,14 +19,9 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Generates stock level and availability reports.
- */
 final readonly class StockLevelReport
 {
     /**
-     * Get the summary used by inventory dashboards.
-     *
      * @return array{total_locations: int, active_locations: int, total_skus: int, total_on_hand: int, total_reserved: int, active_allocations: int}
      */
     public function getOverview(): array
@@ -72,9 +67,6 @@ final readonly class StockLevelReport
             ->count();
     }
 
-    /**
-     * Count active levels with no available quantity.
-     */
     public function getOutOfStockCount(): int
     {
         return InventoryOwnerScope::applyToLocationQuery(InventoryLevel::query())
@@ -96,8 +88,6 @@ final readonly class StockLevelReport
     }
 
     /**
-     * Get active levels that need replenishment.
-     *
      * @return Builder<InventoryLevel>
      */
     public function getLowStockQuery(): Builder
@@ -114,8 +104,6 @@ final readonly class StockLevelReport
     }
 
     /**
-     * Get current stock summary by location.
-     *
      * @return Collection<int, array{
      *     location_id: string,
      *     location_name: string,
@@ -160,8 +148,6 @@ final readonly class StockLevelReport
     }
 
     /**
-     * Get ABC analysis (Pareto classification).
-     *
      * @return Collection<int, array{
      *     inventoryable_type: string,
      *     inventoryable_id: string,
@@ -199,8 +185,6 @@ final readonly class StockLevelReport
     }
 
     /**
-     * Get aging analysis for batches.
-     *
      * @return Collection<int, array{
      *     age_range: string,
      *     batch_count: int,
@@ -215,8 +199,6 @@ final readonly class StockLevelReport
     }
 
     /**
-     * Get reorder status report.
-     *
      * @return array{
      *     items_below_reorder_point: int,
      *     pending_suggestions: int,
@@ -249,8 +231,6 @@ final readonly class StockLevelReport
     }
 
     /**
-     * Get stock distribution analysis.
-     *
      * @return Collection<int, array{
      *     inventoryable_type: string,
      *     inventoryable_id: string,
@@ -365,8 +345,6 @@ final readonly class StockLevelReport
     }
 
     /**
-     * Get stock accuracy metrics from cycle counts.
-     *
      * @return array{
      *     total_counts: int,
      *     accurate_counts: int,

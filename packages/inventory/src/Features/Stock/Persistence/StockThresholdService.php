@@ -21,9 +21,6 @@ use Illuminate\Support\Facades\Event;
 
 final class StockThresholdService
 {
-    /**
-     * Evaluate and update the alert status for an inventory level.
-     */
     public function evaluateThresholds(InventoryLevel $level): AlertStatus
     {
         return DB::transaction(function () use ($level): AlertStatus {
@@ -53,32 +50,25 @@ final class StockThresholdService
         });
     }
 
-    /**
-     * Calculate the current alert status based on stock levels.
-     */
     public function calculateStatus(InventoryLevel $level): AlertStatus
     {
         $available = $level->available;
         $onHand = $level->quantity_on_hand;
 
-        // Check out of stock first (most critical)
         if ($available <= 0) {
             return AlertStatus::OutOfStock;
         }
 
-        // Check safety stock breach
         if ($level->safety_stock !== null && $available <= $level->safety_stock) {
             return AlertStatus::SafetyBreached;
         }
 
-        // Check low stock (below reorder point)
         $reorderPoint = $level->reorder_point ?? config('inventory.default_reorder_point', 10);
 
         if ($available <= $reorderPoint) {
             return AlertStatus::LowStock;
         }
 
-        // Check over stock
         if ($level->max_stock !== null && $onHand > $level->max_stock) {
             return AlertStatus::OverStock;
         }
@@ -86,9 +76,6 @@ final class StockThresholdService
         return AlertStatus::None;
     }
 
-    /**
-     * Check if an inventory level needs attention.
-     */
     public function needsAttention(InventoryLevel $level): bool
     {
         $status = $this->calculateStatus($level);
@@ -97,8 +84,6 @@ final class StockThresholdService
     }
 
     /**
-     * Get all levels that need reordering.
-     *
      * @return Collection<int, InventoryLevel>
      */
     public function getLevelsNeedingReorder(): Collection
@@ -116,12 +101,8 @@ final class StockThresholdService
         return $query->get();
     }
 
-    /**
-     * Get suggested reorder quantity for a level.
-     */
     public function getSuggestedReorderQuantity(InventoryLevel $level): int
     {
-        // Default to ordering up to max stock, or 2x reorder point if no max
         $targetStock = $level->max_stock
             ?? ($level->reorder_point ?? config('inventory.default_reorder_point', 10)) * 2;
 
@@ -130,9 +111,6 @@ final class StockThresholdService
         return max(0, $targetStock - $currentStock);
     }
 
-    /**
-     * Check if receiving a quantity would exceed max stock.
-     */
     public function wouldExceedMaxStock(InventoryLevel $level, int $quantity): bool
     {
         if ($level->max_stock === null) {
@@ -142,9 +120,6 @@ final class StockThresholdService
         return ($level->quantity_on_hand + $quantity) > $level->max_stock;
     }
 
-    /**
-     * Get the quantity that can be received without exceeding max stock.
-     */
     public function getReceivableQuantity(InventoryLevel $level, int $desired): int
     {
         if ($level->max_stock === null) {
@@ -157,8 +132,6 @@ final class StockThresholdService
     }
 
     /**
-     * Bulk evaluate thresholds for multiple levels.
-     *
      * @param  iterable<InventoryLevel>  $levels
      * @return array<string, AlertStatus>
      */
@@ -174,8 +147,6 @@ final class StockThresholdService
     }
 
     /**
-     * Get threshold summary for a level.
-     *
      * @return array{
      *     available: int,
      *     on_hand: int,
@@ -201,9 +172,6 @@ final class StockThresholdService
         ];
     }
 
-    /**
-     * Update the alert status on the level.
-     */
     private function updateAlertStatus(InventoryLevel $level, AlertStatus $status): void
     {
         $level->update([
@@ -212,9 +180,6 @@ final class StockThresholdService
         ]);
     }
 
-    /**
-     * Dispatch events based on status change.
-     */
     private function dispatchStatusEvents(
         InventoryLevel $level,
         AlertStatus $previousStatus,
@@ -226,14 +191,12 @@ final class StockThresholdService
             return;
         }
 
-        // Stock restored event (moving from critical to normal)
         if ($this->isRestoredStatus($previousStatus, $newStatus)) {
             Event::dispatch(new StockRestored($inventoryable, $level, $previousStatus));
 
             return;
         }
 
-        // Dispatch specific status events
         match ($newStatus) {
             AlertStatus::OutOfStock => Event::dispatch(new OutOfInventory($inventoryable, $level)),
             AlertStatus::SafetyBreached => Event::dispatch(new SafetyStockBreached($inventoryable, $level, $previousStatus)),
@@ -243,9 +206,6 @@ final class StockThresholdService
         };
     }
 
-    /**
-     * Check if the status change represents a restoration.
-     */
     private function isRestoredStatus(AlertStatus $previous, AlertStatus $new): bool
     {
         $criticalStatuses = [AlertStatus::OutOfStock, AlertStatus::SafetyBreached, AlertStatus::LowStock];

@@ -11,12 +11,6 @@ use AIArmada\Cart\Runtime\CartValidatorInterface;
 use AIArmada\Inventory\Features\Reservations\Persistence\InventoryAllocationService;
 use AIArmada\Inventory\Features\Reservations\Queries\CartStockValidationQuery;
 
-/**
- * Validates cart items against inventory availability.
- *
- * Used during checkout to ensure all items are in stock
- * and can be fulfilled.
- */
 final readonly class InventoryValidator implements CartValidatorInterface
 {
     private const string VALIDATOR_TYPE = 'inventory';
@@ -119,18 +113,11 @@ final readonly class InventoryValidator implements CartValidatorInterface
         return (bool) config('inventory.cart.allow_backorder', false);
     }
 
-    /**
-     * Get the validator type identifier.
-     */
     public function getType(): string
     {
         return self::VALIDATOR_TYPE;
     }
 
-    /**
-     * Get the priority for validation order.
-     * Inventory validation runs early (priority 10).
-     */
     public function getPriority(): int
     {
         return self::PRIORITY;

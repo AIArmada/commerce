@@ -7,12 +7,6 @@ namespace AIArmada\Inventory\Events\Concerns;
 use DateTimeImmutable;
 use Illuminate\Support\Str;
 
-/**
- * Trait providing common event data functionality for inventory events.
- *
- * Implements InventoryEventInterface methods for event sourcing and analytics.
- * Use in inventory event classes that need event store integration.
- */
 trait HasInventoryEventData
 {
     protected string $eventId;
@@ -73,9 +67,6 @@ trait HasInventoryEventData
         return $clone;
     }
 
-    /**
-     * Create an event without persistence (for replays, testing).
-     */
     public function withoutPersistence(): static
     {
         return $this->withPersistence(false);
