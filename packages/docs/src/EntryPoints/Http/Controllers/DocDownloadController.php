@@ -21,15 +21,15 @@ final class DocDownloadController
         $ownerEnabled = (bool) config('docs.owner.enabled', false);
         $includeGlobal = (bool) config('docs.owner.include_global', false);
 
-        if ($doc instanceof Doc) {
-            $docModel = $doc;
-        } elseif ($ownerEnabled) {
+        if ($ownerEnabled) {
             try {
                 /** @var Doc $docModel */
-                $docModel = OwnerWriteGuard::findOrFailForOwner(Doc::class, $doc, OwnerContext::CURRENT, $includeGlobal);
+                $docModel = OwnerWriteGuard::findOrFailForOwner(Doc::class, $doc instanceof Doc ? (string) $doc->getKey() : $doc, OwnerContext::CURRENT, $includeGlobal);
             } catch (AuthorizationException) {
                 throw new NotFoundHttpException('Document not found.');
             }
+        } elseif ($doc instanceof Doc) {
+            $docModel = $doc;
         } else {
             $docModel = Doc::query()->find($doc);
 

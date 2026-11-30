@@ -69,7 +69,7 @@ class VerifyWebhookSignature
             ]);
 
             return response()->json([
-                'error' => $e->getMessage(),
+                'error' => 'Invalid signature',
             ], 401);
         }
     }
