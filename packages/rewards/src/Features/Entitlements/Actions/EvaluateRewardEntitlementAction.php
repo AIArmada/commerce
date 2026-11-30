@@ -376,7 +376,7 @@ final readonly class EvaluateRewardEntitlementAction
                 isClaimedIdentity: $firstRead->isClaimedIdentity,
                 isAttributed: $firstRead->isAttributed,
                 isAmbiguousDevice: $firstRead->isAmbiguousDevice,
-                claimedFamilyKeys: $claimedFamilies,
+                claimedFamilyKeys: array_values($claimedFamilies),
                 isBot: $firstRead->isBot,
                 isCancelled: $firstRead->isCancelled,
                 isValidSource: $firstRead->isValid,

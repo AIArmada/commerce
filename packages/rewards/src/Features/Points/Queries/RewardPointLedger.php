@@ -266,8 +266,8 @@ final class RewardPointLedger
         }
 
         RewardPointLotScope::assertScopeIds(
-            $rows->pluck('award_id')->filter()->unique()->values()->all(),
-            $rows->pluck('program_id')->filter()->unique()->values()->all(),
+            array_values($rows->pluck('award_id')->filter()->map(static fn (mixed $id): string => (string) $id)->unique()->all()),
+            array_values($rows->pluck('program_id')->filter()->map(static fn (mixed $id): string => (string) $id)->unique()->all()),
         );
 
         $buckets = ['pending' => 0, 'available' => 0, 'reserved' => 0, 'spent' => 0, 'expired' => 0];

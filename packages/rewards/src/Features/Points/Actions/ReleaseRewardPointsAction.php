@@ -125,14 +125,14 @@ final readonly class ReleaseRewardPointsAction
             throw new InvalidArgumentException('Reservation lot is missing.');
         }
 
-        RewardPointBucketLock::lockMany($previewLots->map(
+        RewardPointBucketLock::lockMany(array_values($previewLots->map(
             static fn (RewardPointLot $lot): array => [
                 'recipient_type' => (string) $lot->recipient_type,
                 'recipient_id' => (string) $lot->recipient_id,
                 'family_key' => (string) $lot->family_key,
                 'unit' => (string) $lot->unit,
             ]
-        )->values()->all());
+        )->all()));
 
         $lots = RewardPointLot::query()
             ->whereIn('id', $previewLotIds)

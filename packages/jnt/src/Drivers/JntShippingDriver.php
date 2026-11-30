@@ -277,7 +277,7 @@ class JntShippingDriver implements ShippingDriverInterface
         return new TrackingData(
             trackingNumber: $trackingNumber,
             status: $currentStatus,
-            events: $events->all(),
+            events: array_values($events->all()),
             carrier: 'jnt',
             deliveredAt: $currentStatus === TrackingStatus::Delivered
             ? ($deliveredEvent ?? $latestEvent)?->timestamp

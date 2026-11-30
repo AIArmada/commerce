@@ -148,10 +148,9 @@ final readonly class RewardAwardLockQuery implements RewardAwardLockApi
             throw new InvalidArgumentException('Linked debit award is missing.');
         }
 
-        return $awards
+        return array_values($awards
             ->filter(static fn (RewardAward $award): bool => $award->status === RewardAwardStatus::Reversed)
             ->map(static fn (RewardAward $award): string => (string) $award->getKey())
-            ->values()
-            ->all();
+            ->all());
     }
 }
