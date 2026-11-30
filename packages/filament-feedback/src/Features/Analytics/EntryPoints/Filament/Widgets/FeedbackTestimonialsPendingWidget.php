@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentFeedback\Features\Analytics\EntryPoints\Filament\Widgets;
 
 use AIArmada\FilamentFeedback\Features\Analytics\Queries\FeedbackDashboardMemo;
+use AIArmada\FilamentFeedback\Features\Testimonials\Api\FeedbackTestimonialResourceAccess;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
@@ -12,7 +13,7 @@ final class FeedbackTestimonialsPendingWidget extends BaseWidget
 {
     public static function canView(): bool
     {
-        return \AIArmada\FilamentFeedback\Features\Testimonials\EntryPoints\Filament\Resources\FeedbackTestimonialResource::canViewAny();
+        return FeedbackTestimonialResourceAccess::canViewAny();
     }
 
     protected function getStats(): array
