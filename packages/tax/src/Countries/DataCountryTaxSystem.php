@@ -56,6 +56,10 @@ class DataCountryTaxSystem extends BaseCountryTaxSystem
 
     public function validateTaxId(string $taxId): bool
     {
+        if ($this->type() === TaxSystemType::None) {
+            return false;
+        }
+
         $pattern = $this->definition['tax_id_pattern'] ?? null;
         $normalized = preg_replace('/\s+/', '', mb_strtoupper(mb_trim($taxId)));
 

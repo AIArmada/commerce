@@ -12,6 +12,7 @@ enum TaxSystemType: string
     case SalesTax = 'sales_tax';
     case ConsumptionTax = 'consumption_tax';
     case None = 'none';
+    case Unspecified = 'unspecified';
 
     public function label(): string
     {
@@ -22,6 +23,7 @@ enum TaxSystemType: string
             self::SalesTax => 'Sales Tax',
             self::ConsumptionTax => 'Consumption Tax',
             self::None => 'None',
+            self::Unspecified => 'Unspecified',
         };
     }
 }

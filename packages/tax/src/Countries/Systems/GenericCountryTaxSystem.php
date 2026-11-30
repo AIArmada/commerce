@@ -23,7 +23,7 @@ final class GenericCountryTaxSystem extends BaseCountryTaxSystem
 
     public function type(): TaxSystemType
     {
-        return TaxSystemType::None;
+        return TaxSystemType::Unspecified;
     }
 
     public function currency(): string

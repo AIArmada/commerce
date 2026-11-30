@@ -7,6 +7,7 @@ use AIArmada\Tax\Countries\DataCountryTaxSystem;
 use AIArmada\Tax\Countries\Systems\EuCountryTaxSystem;
 use AIArmada\Tax\Countries\Systems\GenericCountryTaxSystem;
 use AIArmada\Tax\Countries\Systems\MalaysiaTaxSystem;
+use AIArmada\Tax\Data\TaxSystemType;
 use AIArmada\Tax\Services\TaxCountryRegistry;
 
 it('resolves normalized country codes and a generic fallback', function (): void {
@@ -251,7 +252,7 @@ it('keeps every bundled preset structurally consistent with its source catalog a
     $codes = $registry->availableCodes();
     $catalog = require dirname(__DIR__, 5) . '/packages/tax/resources/country-reviews.php';
 
-    expect($codes)->toHaveCount(90)
+    expect($codes)->toHaveCount(110)
         ->and(array_diff($codes, array_keys($catalog)))->toBeEmpty()
         ->and(array_diff(array_keys($catalog), $codes))->toBeEmpty();
 
@@ -368,6 +369,26 @@ it('registers expanded national consumption tax baselines', function (string $co
     ['BN', 'BND', 0],
     ['HK', 'HKD', 0],
     ['QA', 'QAR', 0],
+    ['AD', 'EUR', 450],
+    ['NP', 'NPR', 1300],
+    ['LK', 'LKR', 1800],
+    ['BY', 'BYN', 2000],
+    ['AO', 'AOA', 1400],
+    ['BW', 'BWP', 1400],
+    ['CV', 'CVE', 1500],
+    ['CM', 'XAF', 1925],
+    ['CD', 'CDF', 1600],
+    ['CI', 'XOF', 1800],
+    ['MU', 'MUR', 1500],
+    ['NA', 'NAD', 1500],
+    ['SN', 'XOF', 1800],
+    ['MZ', 'MZN', 1600],
+    ['MG', 'MGA', 2000],
+    ['MR', 'MRU', 1600],
+    ['PG', 'PGK', 1000],
+    ['JM', 'JMD', 1500],
+    ['IL', 'ILS', 1800],
+    ['LB', 'LBP', 1100],
 ]);
 
 it('reports all seeded Addressing countries without equating unreviewed with no VAT', function (): void {
@@ -379,5 +400,8 @@ it('reports all seeded Addressing countries without equating unreviewed with no 
         ->and($coverage['AF']['coverage'])->toBe('unreviewed')
         ->and($coverage['AF']['reviewed_on'])->toBeNull()
         ->and($coverage['US']['coverage'])->toBe('zones-only')
-        ->and($registry->forCountry('AF')->hasPreset())->toBeFalse();
+        ->and($registry->forCountry('AF')->hasPreset())->toBeFalse()
+        ->and($registry->forCountry('AF')->type())->toBe(TaxSystemType::Unspecified)
+        ->and($registry->forCountry('BN')->type())->toBe(TaxSystemType::None)
+        ->and($registry->forCountry('BN')->validateTaxId('123456'))->toBeFalse();
 });
