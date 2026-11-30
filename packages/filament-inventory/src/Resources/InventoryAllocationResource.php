@@ -40,8 +40,11 @@ final class InventoryAllocationResource extends Resource
      */
     public static function getEloquentQuery(): Builder
     {
+        /** @var Builder<InventoryAllocation> $query */
+        $query = parent::getEloquentQuery();
+
         return InventoryOwnerScope::applyToLocationQuery(
-            parent::getEloquentQuery()->with(['location', 'level'])
+            $query->with(['location', 'level'])
         );
     }
 

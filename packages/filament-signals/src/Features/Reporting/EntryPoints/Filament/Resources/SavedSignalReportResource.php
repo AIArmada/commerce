@@ -24,6 +24,7 @@ final class SavedSignalReportResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'name';
 
+    /** @return Builder<SavedSignalReport> */
     public static function getEloquentQuery(): Builder
     {
         $query = SavedSignalReport::query()->forOwner()->with('segment');

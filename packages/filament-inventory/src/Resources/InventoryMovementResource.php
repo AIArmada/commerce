@@ -41,6 +41,7 @@ final class InventoryMovementResource extends Resource
      */
     public static function getEloquentQuery(): Builder
     {
+        /** @var Builder<InventoryMovement> $query */
         $query = parent::getEloquentQuery()->with(['fromLocation', 'toLocation']);
 
         return InventoryOwnerScope::applyToMovementQuery($query);

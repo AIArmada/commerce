@@ -51,7 +51,10 @@ final class CommunicationDeliveryResource extends Resource
      */
     public static function getEloquentQuery(): Builder
     {
-        return OwnerUiScope::apply(parent::getEloquentQuery(), includeGlobal: false);
+        /** @var Builder<CommunicationDelivery> $query */
+        $query = parent::getEloquentQuery();
+
+        return OwnerUiScope::apply($query, includeGlobal: false);
     }
 
     public static function table(Table $table): Table

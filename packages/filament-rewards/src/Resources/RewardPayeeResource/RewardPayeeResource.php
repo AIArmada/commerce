@@ -34,6 +34,7 @@ class RewardPayeeResource extends StaffRewardResource
 
     protected static ?string $navigationLabel = 'Payees';
 
+    /** @return Builder<RewardPayee> */
     #[Override]
     public static function getEloquentQuery(): Builder
     {
