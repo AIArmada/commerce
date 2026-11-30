@@ -50,7 +50,12 @@ final class CaptureAffiliateReferralFromPath
         }
 
         $cookieName = (string) config('affiliates.cookies.name', 'affiliate_session');
+        if ($cookieName === '') {
+            throw new \InvalidArgumentException('Affiliate cookie name must not be empty.');
+        }
+
         $cookieValue = $request->cookie($cookieName);
+        $cookieValue = is_string($cookieValue) ? $cookieValue : null;
         $context = $this->buildContext($request);
         $attribution = $this->attributionTracking->track($affiliate->code, $context, $cookieValue);
 

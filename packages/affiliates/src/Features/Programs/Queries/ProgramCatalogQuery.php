@@ -99,7 +99,7 @@ final readonly class ProgramCatalogQuery implements MerchantCatalog
             'subject_type' => $subject['subject_type'],
             'subject_key' => $subject['subject_key'],
         ]))->all();
-        $quotes = $this->rules->previewCatalogRules((string) $program->getKey(), $contexts);
+        $quotes = $this->rules->previewCatalogRules((string) $program->getKey(), array_values($contexts));
         $resolved = $subjects->map(fn (array $subject, int $index): array => $this->resolveSubject($program, $subject, $defaultType, $quotes[$index]));
 
         return [

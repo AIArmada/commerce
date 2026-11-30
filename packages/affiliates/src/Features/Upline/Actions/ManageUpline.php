@@ -103,8 +103,8 @@ final readonly class ManageUpline
                 return;
             }
             AffiliateUpline::query()->forOwner()->whereIn('descendant_id', $descendants)->delete();
-            $this->identity->clearNetwork($descendants, $connectionIdentity);
-            $this->refreshCounts($ancestors, $connectionIdentity);
+            $this->identity->clearNetwork(array_values(array_map('strval', $descendants)), $connectionIdentity);
+            $this->refreshCounts(array_values(array_map('strval', $ancestors)), $connectionIdentity);
         }, attempts: 3);
     }
 

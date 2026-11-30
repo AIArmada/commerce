@@ -57,13 +57,13 @@ final readonly class ProgramPortalQuery implements ProgramPortalReader
                 activeMembership: $active,
                 canJoin: isset($eligible[$program->id]),
                 creatives: $active
-                    ? $creatives->get($program->id, collect())->map(fn (AffiliateProgramCreative $creative): array => [
+                    ? array_values($creatives->get($program->id, collect())->map(fn (AffiliateProgramCreative $creative): array => [
                         'id' => (string) $creative->getKey(),
                         'name' => (string) $creative->name,
                         'type' => (string) $creative->type,
                         'download_url' => $creative->getAssetUrl(),
                         'destination_url' => (string) $creative->safeDestinationUrl(),
-                    ])->values()->all()
+                    ])->all())
                     : [],
             );
         })->all());

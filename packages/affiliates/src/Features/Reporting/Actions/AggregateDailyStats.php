@@ -117,7 +117,7 @@ final readonly class AggregateDailyStats implements DailyStatsWriter
 
             AffiliateDailyStat::query()->where('affiliate_id', $affiliate->reference->id)->where('date', $date->toDateString())->whereNotIn('currency', array_keys($legs))->delete();
 
-            return AffiliateDailyStat::query()
+            return array_values(AffiliateDailyStat::query()
                 ->where('affiliate_id', $affiliate->reference->id)
                 ->where('date', $date->toDateString())
                 ->orderBy('currency')
@@ -130,7 +130,7 @@ final readonly class AggregateDailyStats implements DailyStatsWriter
                     $stat->conversions,
                     $stat->revenue_cents,
                     $stat->commission_cents,
-                ))->values()->all();
+                ))->all());
         }, attempts: 3);
     }
 

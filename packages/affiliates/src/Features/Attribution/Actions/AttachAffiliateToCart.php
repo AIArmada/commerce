@@ -377,7 +377,7 @@ final readonly class AttachAffiliateToCart implements CartAttribution
             ->pluck('id')
             ->all();
 
-        $this->removal->deleteMany(array_map('strval', $toDelete));
+        $this->removal->deleteMany(array_values(array_map('strval', $toDelete)));
     }
 
     private function isSelfReferral(AffiliateProfile $affiliate): bool
