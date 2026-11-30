@@ -30,7 +30,7 @@ interface TaxCalculatorInterface
     ): TaxResultData;
 
     /**
-     * Calculate tax for shipping.
+     * Calculate tax for shipping. A trusted server-side shipping_tax_class may select the applicable supply class.
      *
      * @param  int  $shippingAmountInCents  The shipping amount in minor units
      * @param  string|null  $zoneId  Optional specific zone ID

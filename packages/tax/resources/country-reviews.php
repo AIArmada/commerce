@@ -1379,6 +1379,8 @@ return [
         'coverage' => 'manual-configuration',
         'reviewed_on' => '2026-11-30',
         'sources' => [
+            'https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2026/janeiro/fazenda-receita-e-serpro-lancam-reforma-tributaria-do-consumo-em-cerimonia-em-brasilia',
+            'https://www.gov.br/fazenda/pt-br/acesso-a-informacao/acoes-e-programas/reforma-tributaria/perguntas-e-respostas',
             'https://taxsummaries.pwc.com/brazil/corporate/significant-developments',
             'https://www.loc.gov/item/global-legal-monitor/2026-02-18/brazil-implementation-of-tax-reform-begins/',
         ],
@@ -1387,6 +1389,9 @@ return [
         'coverage' => 'manual-configuration',
         'reviewed_on' => '2026-11-30',
         'sources' => [
+            'https://www.impuestos.gob.bo/index.php/nota_prensa/proyecto-de-ley-transparenta-el-iva-y-fija-tasa-efectiva-real-del-13/',
+            'https://gacetaoficialdebolivia.gob.bo/normas/verGratis_gob/168412',
+            'https://www.lookuptax.com/docs/es/guia-fiscal/guia-iva-bolivia',
             'https://taxsummaries.pwc.com/bolivia/corporate/other-taxes',
         ],
     ],

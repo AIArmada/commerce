@@ -6,6 +6,7 @@ use AIArmada\Checkout\Data\PaymentStatus;
 use AIArmada\Checkout\Drivers\TaxAdapter;
 use AIArmada\Checkout\Exceptions\MissingPaymentGatewayException;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Runtime\CheckoutTaxContextResolver;
 use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
 use AIArmada\Checkout\Steps\CreateOrderStep;
 use AIArmada\Checkout\Steps\ProcessPaymentStep;
@@ -15,6 +16,7 @@ use AIArmada\Orders\Contracts\OrderMetadataWriter;
 use AIArmada\Orders\Contracts\OrderServiceInterface;
 use AIArmada\Orders\Data\OrderIntakeData;
 use AIArmada\Orders\Models\Order;
+use AIArmada\Tax\Actions\InstallCountryTaxAction;
 use AIArmada\Tax\Contracts\TaxCalculatorInterface;
 use AIArmada\Tax\Contracts\TaxJurisdictionPolicyInterface;
 use AIArmada\Tax\Data\TaxJurisdictionData;
@@ -321,4 +323,40 @@ it('preserves layered jurisdiction components in checkout totals and breakdowns'
         ->and($result['lines']['line-1']['additional_tax'])->toBe(180)
         ->and($result['rate'])->toBe(6.0)
         ->and(array_unique(array_column($result['breakdown'], 'zone_code')))->toContain('TEST-STATE', 'TEST-COUNTY');
+});
+
+it('integrates trusted per-supply tax sourcing and shipping classes without trusting checkout snapshots', function (): void {
+    TaxGeography::seed();
+    app(InstallCountryTaxAction::class)->execute('IN');
+
+    app()->instance(CheckoutTaxContextResolver::class, new class implements CheckoutTaxContextResolver
+    {
+        public function resolve(CheckoutSession $session, ?string $lineId): array
+        {
+            return [
+                'supplier_tax_address' => ['country' => 'IN', 'state' => 'MH'],
+                'tax_address' => ['country' => 'IN', 'state' => 'DL'],
+                'india_domestic_supply_confirmed' => true,
+                'shipping_tax_class' => 'inter-state-reduced',
+                'prices_include_tax' => false,
+                'currency' => 'USD',
+            ];
+        }
+    });
+
+    $session = canonicalCheckoutSession([
+        'currency' => 'INR',
+        'shipping_data' => ['country' => 'IN', 'state' => 'MH'],
+        'shipping_total' => 1000,
+        'cart_snapshot' => ['items' => [
+            ['id' => 'line-1', 'name' => 'Line', 'quantity' => 1, 'price' => 3000, 'tax_class' => 'inter-state-standard'],
+        ]],
+    ]);
+
+    $result = app(TaxAdapter::class)->calculateTax($session);
+
+    expect($result['total'])->toBe(590)
+        ->and($result['shipping_additional_tax'])->toBe(50)
+        ->and($result['lines']['line-1']['additional_tax'])->toBe(540)
+        ->and(array_column($result['breakdown'], 'name'))->toBe(['IGST', 'IGST']);
 });

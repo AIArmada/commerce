@@ -722,3 +722,20 @@ it('rejects ambiguous or incorrectly classified Indian GST supplies', function (
         ->and(fn () => $calculator->calculateTax(10000, 'inter-state-standard', context: array_replace($context, ['india_domestic_supply_confirmed' => false])))->toThrow(InvalidArgumentException::class)
         ->and(fn () => $calculator->calculateTax(10000, 'inter-state-standard', context: array_replace($context, ['supplier_tax_address' => ['country' => 'IN']])))->toThrow(InvalidArgumentException::class);
 });
+
+it('calculates Indian shipping using an explicit trusted supply class', function (): void {
+    app(InstallCountryTaxAction::class)->execute('IN');
+    $calculator = app(TaxCalculator::class);
+    $context = [
+        'supplier_tax_address' => ['country' => 'IN', 'state' => 'MH'],
+        'tax_address' => ['country' => 'IN', 'state' => 'DL'],
+        'india_domestic_supply_confirmed' => true,
+        'currency' => 'INR',
+        'prices_include_tax' => false,
+    ];
+
+    expect($calculator->calculateShippingTax(10000, context: $context + ['shipping_tax_class' => 'inter-state-reduced'])->taxAmount)->toBe(500)
+        ->and(fn () => $calculator->calculateShippingTax(10000, context: $context))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $calculator->calculateShippingTax(10000, context: $context + ['shipping_tax_class' => null]))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $calculator->calculateShippingTax(10000, context: $context + ['shipping_tax_class' => 'intra-state-reduced']))->toThrow(InvalidArgumentException::class);
+});

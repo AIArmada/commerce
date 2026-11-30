@@ -227,8 +227,13 @@ class TaxCalculator implements TaxCalculatorInterface
     public function calculateShippingTax(int $shippingAmountInCents, ?string $zoneId = null, array $context = []): TaxResultData
     {
         $context['is_shipping'] = true;
+        $taxClass = array_key_exists('shipping_tax_class', $context) ? $context['shipping_tax_class'] : 'standard';
 
-        return $this->calculateTax($shippingAmountInCents, 'standard', $zoneId, $context);
+        if (! is_string($taxClass) || mb_trim($taxClass) === '') {
+            throw new InvalidArgumentException('Shipping tax class must be a non-empty string.');
+        }
+
+        return $this->calculateTax($shippingAmountInCents, $taxClass, $zoneId, $context);
     }
 
     /**

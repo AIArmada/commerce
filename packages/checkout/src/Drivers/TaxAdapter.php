@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Checkout\Drivers;
 
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Runtime\CheckoutTaxContextResolver;
 use AIArmada\Checkout\Runtime\CheckoutTaxProvider;
 use AIArmada\Checkout\Support\CheckoutTaxSnapshot;
 use AIArmada\Tax\Contracts\TaxCalculatorInterface;
@@ -29,6 +30,7 @@ final class TaxAdapter implements CheckoutTaxProvider
 
         $context = $this->buildTaxContext($session);
         $context['_tax_memo'] = new TaxCalculationMemo;
+        $contextResolver = app(CheckoutTaxContextResolver::class);
         $taxableItems = $this->buildTaxableItems($session);
 
         $totalTax = 0;
@@ -59,7 +61,7 @@ final class TaxAdapter implements CheckoutTaxProvider
             $result = $taxCalculator->calculateTax(
                 amountInCents: $lineTaxableAmount,
                 taxClass: (string) ($taxableItem['tax_class'] ?? 'standard'),
-                context: $context,
+                context: $this->supplyContext($context, $contextResolver->resolve($session, (string) $lineId)),
             );
 
             $taxableAmount += $lineTaxableAmount;
@@ -76,7 +78,7 @@ final class TaxAdapter implements CheckoutTaxProvider
             $evaluatedAny = true;
             $shippingResult = $taxCalculator->calculateShippingTax(
                 shippingAmountInCents: $session->shipping_total,
-                context: $context,
+                context: $this->supplyContext($context, $contextResolver->resolve($session, null)),
             );
 
             $shippingAdditionalTax = $shippingResult->includedInPrice ? 0 : $shippingResult->taxAmount;
@@ -126,6 +128,20 @@ final class TaxAdapter implements CheckoutTaxProvider
             'taxable_amount' => max(0, $session->subtotal - $session->discount_total),
             'exempt' => false,
         ];
+    }
+
+    /**
+     * Preserve the checkout-owned identity, currency and calculation instant.
+     *
+     * @param  array<string, mixed>  $base
+     * @param  array<string, mixed>  $resolved
+     * @return array<string, mixed>
+     */
+    private function supplyContext(array $base, array $resolved): array
+    {
+        $protected = array_fill_keys(['_tax_memo', 'currency', 'calculated_at', 'customer_id', 'customer_type', 'exemptable', 'exemptable_id', 'exemptable_type', 'customer', 'owner', 'zone_id', 'is_shipping'], true);
+
+        return array_replace($base, array_diff_key($resolved, $protected));
     }
 
     /**
