@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Signals\Features\Ingestion\Extensions;
 
+use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\Signals\Contracts\ReportInterface;
 use AIArmada\Signals\Features\Ingestion\Api\ContentPerformanceReportRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
@@ -13,7 +14,6 @@ use AIArmada\Signals\Support\SavedSignalReportDefinition;
 use AIArmada\Signals\Support\SignalCurrency;
 use AIArmada\Signals\Support\SignalReportRevenue;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Query\Expression;
 
 final class ContentPerformanceReportService implements ContentPerformanceReportRead, ReportInterface
 {
@@ -72,7 +72,7 @@ final class ContentPerformanceReportService implements ContentPerformanceReportR
             ->selectRaw($this->breakdownValueExpression($dimension) . ' as content_breakdown_value')
             ->selectRaw("SUM(CASE WHEN event_category = 'page_view' THEN 1 ELSE 0 END) as views")
             ->selectRaw("SUM(CASE WHEN event_category = 'conversion' THEN 1 ELSE 0 END) as conversions")
-            ->addSelect(new Expression(SignalReportRevenue::conditionalRevenueExpression() . ' as revenue_minor'))
+            ->addSelect(new IdentifierExpression('%s as revenue_minor', [SignalReportRevenue::conditionalRevenueExpression()]))
             ->selectRaw('COUNT(DISTINCT COALESCE(signal_identity_id, signal_session_id, id)) as visitors')
             ->selectRaw('MAX(occurred_at) as last_seen_at')
             ->with('trackedProperty')

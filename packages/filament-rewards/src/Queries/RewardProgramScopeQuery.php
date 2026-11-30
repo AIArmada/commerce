@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentRewards\Queries;
 
+use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitItem;
 use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitStockBucket;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
@@ -11,7 +12,6 @@ use AIArmada\Rewards\Features\Finance\Models\RewardBudgetBucket;
 use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Query\Expression;
 
 /**
  * Program-boundary scoping for admin table queries.
@@ -71,10 +71,10 @@ final class RewardProgramScopeQuery
 
         self::ensureBaseColumns($query);
 
-        return $query->addSelect(new Expression(
-            'COALESCE((SELECT b.restocked_units - b.reserved_units - b.consumed_units'
-            . ' FROM ' . $bucket->getTable() . ' b WHERE b.item_id = ' . $item->getTable() . '.id), 0)'
-            . ' + ' . $item->getTable() . '.capacity AS stock_available'
+        return $query->addSelect(new IdentifierExpression(
+            'COALESCE((SELECT b.restocked_units - b.reserved_units - b.consumed_units FROM %s WHERE b.item_id = %s), 0) + %s AS stock_available',
+            [$bucket->getTable() . ' as b', $item->getTable() . '.id', $item->getTable() . '.capacity'],
+            [0],
         ));
     }
 
@@ -95,11 +95,10 @@ final class RewardProgramScopeQuery
 
         self::ensureBaseColumns($query);
 
-        return $query->addSelect(new Expression(
-            'COALESCE((SELECT b.funded_minor FROM ' . $bucket->getTable() . ' b'
-            . ' WHERE b.program_id = ' . $program . ' AND b.currency = ' . $currency . '), 0) AS funded_minor,'
-            . ' COALESCE((SELECT b.funded_minor - b.reserved_minor - b.net_spent_minor FROM ' . $bucket->getTable() . ' b'
-            . ' WHERE b.program_id = ' . $program . ' AND b.currency = ' . $currency . '), 0) AS available_minor'
+        return $query->addSelect(new IdentifierExpression(
+            'COALESCE((SELECT b.funded_minor FROM %1$s WHERE b.program_id = %2$s AND b.currency = %3$s), 0) AS funded_minor, COALESCE((SELECT b.funded_minor - b.reserved_minor - b.net_spent_minor FROM %1$s WHERE b.program_id = %2$s AND b.currency = %3$s), 0) AS available_minor',
+            [$bucket->getTable() . ' as b', $program, $currency],
+            [0],
         ));
     }
 

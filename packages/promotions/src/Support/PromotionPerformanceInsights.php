@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Promotions\Support;
 
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
+use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Promotions\Models\Promotion;
@@ -15,7 +16,6 @@ use AIArmada\Vouchers\Features\Lifecycle\States\VoucherStatus;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Query\Expression;
 use Illuminate\Support\Collection;
 use Throwable;
 
@@ -138,19 +138,14 @@ final class PromotionPerformanceInsights
         $voucherModel = new $voucherModelClass;
         $voucherTable = $voucherModel->getTable();
         $usageTable = (new VoucherUsage)->getTable();
-        $grammar = $voucherModel->getConnection()->getQueryGrammar();
-        $wrappedUsageTable = $grammar->wrapTable($usageTable);
-        $wrappedVoucherId = $grammar->wrap($voucherTable . '.id');
-        $wrappedUsageVoucherId = $grammar->wrap($usageTable . '.voucher_id');
-        $wrappedVoucherStatus = $grammar->wrap($voucherTable . '.status');
 
         /** @var object{issued_vouchers: int|string, redeemed_promotion_vouchers: int|string, active_promotion_vouchers: int|string} $counts */
         $counts = $voucherModel->newQuery()
             ->whereIn('promotion_id', (clone $query)->select('id'))
-            ->addSelect(new Expression(
-                'COUNT(*) as issued_vouchers, ' .
-                "COALESCE(SUM(CASE WHEN EXISTS (SELECT 1 FROM {$wrappedUsageTable} WHERE {$wrappedUsageVoucherId} = {$wrappedVoucherId}) THEN 1 ELSE 0 END), 0) as redeemed_promotion_vouchers, " .
-                "COALESCE(SUM(CASE WHEN {$wrappedVoucherStatus} = ? THEN 1 ELSE 0 END), 0) as active_promotion_vouchers",
+            ->addSelect(new IdentifierExpression(
+                'COUNT(*) as issued_vouchers, COALESCE(SUM(CASE WHEN EXISTS (SELECT 1 FROM %s WHERE %s = %s) THEN 1 ELSE 0 END), 0) as redeemed_promotion_vouchers, COALESCE(SUM(CASE WHEN %s = ? THEN 1 ELSE 0 END), 0) as active_promotion_vouchers',
+                [$usageTable, $usageTable . '.voucher_id', $voucherTable . '.id', $voucherTable . '.status'],
+                [0],
             ))
             ->addBinding([VoucherStatus::normalize(Active::class)], 'select')
             ->first();
