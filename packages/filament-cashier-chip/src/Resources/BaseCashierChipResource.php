@@ -7,6 +7,7 @@ namespace AIArmada\FilamentCashierChip\Resources;
 use AIArmada\CashierChip\Billing\CustomerOwnerResolver;
 use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
+use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
@@ -21,6 +22,24 @@ abstract class BaseCashierChipResource extends Resource
     protected static ?string $tenantOwnershipRelationshipName = 'owner';
 
     abstract protected static function navigationSortKey(): string;
+
+    public static function canViewAny(): bool
+    {
+        return static::hasBillingPermission('view') && parent::canViewAny();
+    }
+
+    public static function canView(Model $record): bool
+    {
+        return static::hasBillingPermission('view')
+            && static::getEloquentQuery()->whereKey($record->getKey())->exists()
+            && parent::canView($record);
+    }
+
+    protected static function hasBillingPermission(string $action): bool
+    {
+        return (! config('cashier-chip.features.owner.enabled', false) || OwnerContext::resolve() !== null)
+            && FilamentPermission::hasAbility('cashier-chip.' . static::navigationSortKey() . '.' . $action);
+    }
 
     final public static function getNavigationGroup(): string | UnitEnum | null
     {

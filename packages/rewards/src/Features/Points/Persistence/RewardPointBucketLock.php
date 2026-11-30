@@ -27,7 +27,9 @@ final class RewardPointBucketLock
         string $familyKey,
         string $unit,
     ): RewardPointBucket {
+        $ownerScope = RewardPointLotScope::currentOwnerScope();
         $existing = RewardPointBucket::query()
+            ->where('owner_scope', $ownerScope)
             ->where('recipient_type', $recipientType)
             ->where('recipient_id', $recipientId)
             ->where('family_key', $familyKey)
@@ -35,10 +37,11 @@ final class RewardPointBucketLock
             ->first();
 
         if ($existing instanceof RewardPointBucket) {
-            return RewardPointBucket::query()->whereKey($existing->getKey())->lockForUpdate()->firstOrFail();
+            return RewardPointBucket::query()->where('owner_scope', $ownerScope)->whereKey($existing->getKey())->lockForUpdate()->firstOrFail();
         }
 
         $credited = (int) RewardPointLot::query()
+            ->where('owner_scope', $ownerScope)
             ->where('recipient_type', $recipientType)
             ->where('recipient_id', $recipientId)
             ->where('family_key', $familyKey)
@@ -46,6 +49,7 @@ final class RewardPointBucketLock
             ->sum('credited_points');
 
         $seq = (int) (RewardPointLot::query()
+            ->where('owner_scope', $ownerScope)
             ->where('recipient_type', $recipientType)
             ->where('recipient_id', $recipientId)
             ->where('family_key', $familyKey)
@@ -56,6 +60,7 @@ final class RewardPointBucketLock
 
         RewardPointBucket::query()->insertOrIgnore([
             'id' => (string) Str::uuid(),
+            'owner_scope' => $ownerScope,
             'recipient_type' => $recipientType,
             'recipient_id' => $recipientId,
             'family_key' => $familyKey,
@@ -67,6 +72,7 @@ final class RewardPointBucketLock
         ]);
 
         return RewardPointBucket::query()
+            ->where('owner_scope', $ownerScope)
             ->where('recipient_type', $recipientType)
             ->where('recipient_id', $recipientId)
             ->where('family_key', $familyKey)

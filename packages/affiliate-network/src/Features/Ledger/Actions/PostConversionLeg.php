@@ -56,99 +56,102 @@ final class PostConversionLeg
     ): NetworkConversionLeg {
         $idempotencyKey = $this->idempotencyKey($linkId, $couponId, $offerId, $externalReference, $eventType);
 
+        $this->affiliateProfileGuard->assertCanWriteFor($affiliateId);
+
         $existing = $this->findByIdempotencyKey($idempotencyKey);
 
         if ($existing instanceof NetworkConversionLeg) {
+            $resolvedSiteId = $siteId ?? $this->catalog->findOfferUnscoped($offerId)?->siteId;
+            $this->assertReplayMatches($existing, $affiliateId, $offerId, $resolvedSiteId, $eventType, $revenueMinor);
+
             return $existing;
         }
 
-        $this->affiliateProfileGuard->assertCanWriteFor($affiliateId);
-
         $occurredAt ??= CarbonImmutable::now();
-        $offer = $this->catalog->findOfferUnscoped($offerId);
-        $site = $this->sites->findByIdUnscoped($siteId ?? $offer->siteId ?? '');
-
-        if ($offer instanceof OfferRecord) {
-            $this->assertRestrictions($offer, $revenueMinor, $currency, $country, $channel, $device);
-        }
-
-        $pricingCurrency = $this->pricingCurrency($offer, $site?->budgetCurrency);
-        $resolvedCurrency = mb_strtoupper((string) ($currency ?? $pricingCurrency ?? config('affiliate-network.currency.default', 'MYR')));
-
-        [$commission, $feeBp, $tierRateBp, $tierMinVolume] = $this->resolveCommission(
-            $offer,
-            $affiliateId,
-            max(0, $revenueMinor),
-            $resolvedCurrency,
-            $pricingCurrency,
-            $eventType,
-            $occurredAt,
-            $metadata,
-        );
-
-        $fee = min($commission, (int) round($commission * $feeBp / 10000));
-        $payout = $commission - $fee;
-
-        [$effectiveStatus, $locksAt, $lockedAt] = $this->lockingWindow($status, $offer, $site?->defaultLockingDays, $occurredAt);
-
-        $attributes = [
-            'link_id' => $linkId,
-            'offer_id' => $offerId,
-            'site_id' => $siteId ?? $offer?->siteId,
-            'affiliate_id' => $affiliateId,
-            'link_code' => $linkCode,
-            'idempotency_key' => $idempotencyKey,
-            'revenue_minor' => max(0, $revenueMinor),
-            'revenue_currency' => $currency !== null ? mb_strtoupper($currency) : null,
-            'commission_minor' => $commission,
-            'commission_currency' => $resolvedCurrency,
-            'fee_minor' => $fee,
-            'fee_bp' => $feeBp,
-            'payout_minor' => $payout,
-            'tier_rate_bp' => $tierRateBp,
-            'tier_min_volume_minor' => $tierMinVolume,
-            'external_reference' => $externalReference,
-            'event_type' => $eventType,
-            'status' => $effectiveStatus,
-            'coupon_code' => $couponCode,
-            'sub_id' => $subId,
-            'sub_id_2' => $subId2,
-            'sub_id_3' => $subId3,
-            'metadata' => $metadata === [] ? null : $metadata,
-            'locks_at' => $locksAt,
-            'locked_at' => $lockedAt,
-            'occurred_at' => $occurredAt,
-        ];
+        $connection = (new NetworkConversionLeg)->getConnection();
 
         try {
-            $connection = (new NetworkConversionLeg)->getConnection();
-            $leg = $connection->transaction(function () use ($attributes, $affiliateId, $connection, $offerId, $idempotencyKey, $effectiveStatus, $commission, $payout, $occurredAt): NetworkConversionLeg {
+            $leg = $connection->transaction(function () use ($affiliateId, $connection, $offerId, $idempotencyKey, $siteId, $revenueMinor, $currency, $externalReference, $eventType, $status, $linkId, $couponCode, $linkCode, $subId, $subId2, $subId3, $metadata, $occurredAt, $country, $channel, $device): NetworkConversionLeg {
                 $this->affiliateProfileGuard->lockForWrite($affiliateId, spl_object_id($connection));
+                $offer = $this->catalog->lockOfferUnscoped($offerId, spl_object_id($connection));
+                $resolvedSiteId = $siteId ?? $offer?->siteId;
 
-                $lockedOffer = $this->catalog->lockOfferUnscoped($offerId, spl_object_id($connection));
-
-                $siteId = $attributes['site_id'];
-                if ($lockedOffer !== null && $lockedOffer->siteId !== $siteId) {
+                if ($offer !== null && $offer->siteId !== $resolvedSiteId) {
                     throw new InvalidArgumentException('Conversion site does not match the offer site.');
                 }
 
-                $lockedSite = $siteId === null ? null : $this->sites->lockSiteUnscoped($siteId, spl_object_id($connection));
+                $site = $resolvedSiteId === null ? null : $this->sites->lockSiteUnscoped($resolvedSiteId, spl_object_id($connection));
 
                 $existing = $this->findByIdempotencyKey($idempotencyKey);
 
                 if ($existing instanceof NetworkConversionLeg) {
+                    $this->assertReplayMatches($existing, $affiliateId, $offerId, $resolvedSiteId, $eventType, $revenueMinor);
+
                     return $existing;
                 }
 
-                if (in_array($effectiveStatus, [LegStatus::Pending, LegStatus::Posted], true) && $commission > 0) {
-                    $this->caps->check($offerId, $affiliateId, $payout, $occurredAt);
+                if ($offer instanceof OfferRecord) {
+                    $this->assertRestrictions($offer, $revenueMinor, $currency, $country, $channel, $device);
+                }
 
-                    if ($lockedSite !== null && $lockedSite->prepaidBalanceMinor !== null) {
-                        if ($lockedSite->prepaidBalanceMinor < $commission) {
+                $pricingCurrency = $this->pricingCurrency($offer, $site?->budgetCurrency);
+                $resolvedCurrency = mb_strtoupper((string) ($currency ?? $pricingCurrency ?? config('affiliate-network.currency.default', 'MYR')));
+
+                [$commission, $feeBp, $tierRateBp, $tierMinVolume] = $this->resolveCommission(
+                    $offer,
+                    $affiliateId,
+                    max(0, $revenueMinor),
+                    $resolvedCurrency,
+                    $pricingCurrency,
+                    $eventType,
+                    $occurredAt,
+                    $metadata,
+                );
+
+                $fee = min($commission, (int) round($commission * $feeBp / 10000));
+                $payout = $commission - $fee;
+
+                [$effectiveStatus, $locksAt, $lockedAt] = $this->lockingWindow($status, $offer, $site?->defaultLockingDays, $occurredAt);
+
+                $attributes = [
+                    'link_id' => $linkId,
+                    'offer_id' => $offerId,
+                    'site_id' => $resolvedSiteId,
+                    'affiliate_id' => $affiliateId,
+                    'link_code' => $linkCode,
+                    'idempotency_key' => $idempotencyKey,
+                    'revenue_minor' => max(0, $revenueMinor),
+                    'revenue_currency' => $currency !== null ? mb_strtoupper($currency) : null,
+                    'commission_minor' => $commission,
+                    'commission_currency' => $resolvedCurrency,
+                    'fee_minor' => $fee,
+                    'fee_bp' => $feeBp,
+                    'payout_minor' => $payout,
+                    'tier_rate_bp' => $tierRateBp,
+                    'tier_min_volume_minor' => $tierMinVolume,
+                    'external_reference' => $externalReference,
+                    'event_type' => $eventType,
+                    'status' => $effectiveStatus,
+                    'coupon_code' => $couponCode,
+                    'sub_id' => $subId,
+                    'sub_id_2' => $subId2,
+                    'sub_id_3' => $subId3,
+                    'metadata' => $metadata === [] ? null : $metadata,
+                    'locks_at' => $locksAt,
+                    'locked_at' => $lockedAt,
+                    'occurred_at' => $occurredAt,
+                ];
+
+
+                if (in_array($effectiveStatus, [LegStatus::Pending, LegStatus::Posted], true) && $commission > 0) {
+                    $this->caps->check($offerId, $affiliateId, $payout, $occurredAt, $commission);
+
+                    if ($site !== null && $site->prepaidBalanceMinor !== null) {
+                        if ($site->prepaidBalanceMinor < $commission) {
                             throw CapExceededException::forOffer($offerId, 'site_prepaid_balance');
                         }
 
-                        $this->sites->adjustPrepaidBalance($lockedSite->id, -$commission);
+                        $this->sites->adjustPrepaidBalance($site->id, -$commission);
                     }
                 }
 
@@ -165,10 +168,24 @@ final class PostConversionLeg
                 throw $exception;
             }
 
+            $resolvedSiteId = $siteId ?? $this->catalog->findOfferUnscoped($offerId)?->siteId;
+            $this->assertReplayMatches($existing, $affiliateId, $offerId, $resolvedSiteId, $eventType, $revenueMinor);
+
             return $existing;
         }
 
         return $leg;
+    }
+
+    private function assertReplayMatches(NetworkConversionLeg $existing, string $affiliateId, string $offerId, ?string $resolvedSiteId, string $eventType, int $revenueMinor): void
+    {
+        if ($existing->affiliate_id !== $affiliateId
+            || $existing->offer_id !== $offerId
+            || $existing->site_id !== $resolvedSiteId
+            || $existing->event_type !== $eventType
+            || $existing->revenue_minor !== max(0, $revenueMinor)) {
+            throw new InvalidArgumentException('Conversion idempotency key is already bound to different terms.');
+        }
     }
 
     public function findByIdempotencyKey(string $idempotencyKey): ?NetworkConversionLeg

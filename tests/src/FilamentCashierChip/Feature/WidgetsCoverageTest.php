@@ -223,3 +223,17 @@ it('scopes dashboard widget subscription queries to the current owner', function
     expect(fn (): int => $activeSubscribersMethod->invoke($widget))
         ->toThrow(NoCurrentOwnerException::class);
 });
+
+it('denies the billing dashboard and all widgets without billing permissions', function (): void {
+    $user = $this->createUser();
+    $this->actingAs($user);
+    config(['cashier-chip.features.owner.enabled' => true]);
+
+    OwnerContext::withOwner($user, function (): void {
+        expect(\AIArmada\FilamentCashierChip\CustomerPortal\Pages\BillingDashboard::canAccess())->toBeFalse();
+
+        foreach ([MRRWidget::class, ActiveSubscribersWidget::class, ChurnRateWidget::class, AttentionRequiredWidget::class, RevenueChartWidget::class, SubscriptionDistributionWidget::class, TrialConversionsWidget::class] as $widget) {
+            expect($widget::canView())->toBeFalse();
+        }
+    });
+});

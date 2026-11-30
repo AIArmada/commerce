@@ -18,6 +18,7 @@ use LogicException;
  * advanced in the same transaction as each new lot.
  *
  * @property string $id
+ * @property string $owner_scope
  * @property string $recipient_type
  * @property string $recipient_id
  * @property string $family_key
@@ -35,6 +36,7 @@ class RewardPointBucket extends Model
     }
 
     protected $fillable = [
+        'owner_scope',
         'recipient_type',
         'recipient_id',
         'family_key',

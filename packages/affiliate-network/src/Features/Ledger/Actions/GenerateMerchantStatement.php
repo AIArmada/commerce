@@ -11,7 +11,9 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 final class GenerateMerchantStatement
 {
@@ -22,8 +24,21 @@ final class GenerateMerchantStatement
     public function execute(string $siteId, string $currency, CarbonImmutable $periodStart, CarbonImmutable $periodEnd): MerchantStatement
     {
         $site = $this->sites->findByIdUnscoped($siteId);
-        $owner = OwnerContext::fromTypeAndId($site?->ownerType, $site?->ownerId);
-        $ownerAttributes = ['owner_type' => $site?->ownerType, 'owner_id' => $site?->ownerId];
+        if ($site === null) {
+            throw new InvalidArgumentException('Merchant statement site does not exist.');
+        }
+
+        if (config('affiliate-network.owner.enabled', false)) {
+            $owner = OwnerContext::resolve();
+            OwnerContext::assertResolvedOrExplicitGlobal($owner);
+
+            if ($site->ownerType !== $owner?->getMorphClass()
+                || $site->ownerId !== ($owner === null ? null : (string) $owner->getKey())) {
+                throw new AuthorizationException('Merchant statement site belongs to a different owner.');
+            }
+        }
+
+        $ownerAttributes = ['owner_type' => $site->ownerType, 'owner_id' => $site->ownerId];
 
         $generate = function () use ($siteId, $currency, $periodStart, $periodEnd, $ownerAttributes): MerchantStatement {
             return DB::transaction(function () use ($siteId, $currency, $periodStart, $periodEnd, $ownerAttributes): MerchantStatement {
@@ -67,7 +82,7 @@ final class GenerateMerchantStatement
             });
         };
 
-        return OwnerContext::withOwner($owner, $generate);
+        return $generate();
     }
 
     private function statementNumber(string $siteId, CarbonImmutable $periodEnd): string
