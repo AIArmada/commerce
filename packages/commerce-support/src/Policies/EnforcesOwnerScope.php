@@ -14,26 +14,16 @@ trait EnforcesOwnerScope
 {
     protected function ownerScopeConfigFor(Model $record): OwnerScopeConfig
     {
-        if (! method_exists($record, 'ownerScopeConfig') || ! is_callable([$record::class, 'ownerScopeConfig'])) {
-            throw new InvalidArgumentException(sprintf('%s does not expose owner scoping configuration.', $record::class));
-        }
-
-        $config = call_user_func([$record::class, 'ownerScopeConfig']);
-
-        if (! $config instanceof OwnerScopeConfig) {
-            throw new InvalidArgumentException(sprintf('%s did not return an owner scope configuration.', $record::class));
-        }
-
-        return $config;
+        return $this->ownerScopeConfigForModel($record::class);
     }
 
     protected function ownerScopeConfigForModel(string $modelClass): OwnerScopeConfig
     {
-        if (! is_a($modelClass, Model::class, true) || ! method_exists($modelClass, 'ownerScopeConfig') || ! is_callable([$modelClass, 'ownerScopeConfig'])) {
+        if (! is_a($modelClass, Model::class, true) || ! method_exists($modelClass, 'ownerScopeConfig')) {
             throw new InvalidArgumentException(sprintf('%s does not expose owner scoping configuration.', $modelClass));
         }
 
-        $config = call_user_func([$modelClass, 'ownerScopeConfig']);
+        $config = $modelClass::ownerScopeConfig();
 
         if (! $config instanceof OwnerScopeConfig) {
             throw new InvalidArgumentException(sprintf('%s did not return an owner scope configuration.', $modelClass));

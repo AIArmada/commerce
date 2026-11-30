@@ -25,8 +25,10 @@ final class SetReminderAction
                 Forms\Components\DateTimePicker::make('remind_at')->label('Remind At'),
             ])
             ->action(function (array $data, $record): void {
-                $record = ActionRecordResolver::requireCapability(ActionRecordResolver::resolveOrFail($record), Remindable::class);
-                app(ManageRemindersAction::class)->setReminder(AuthenticatedUser::resolve(), $record, $data['reminder_type'], $data);
+                $record = ActionRecordResolver::resolveOrFail($record);
+                $actor = AuthenticatedUser::resolve();
+                $record = ActionRecordResolver::requireCapability($record, Remindable::class);
+                app(ManageRemindersAction::class)->setReminder($actor, $record, $data['reminder_type'], $data);
             });
     }
 }

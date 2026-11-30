@@ -18,8 +18,10 @@ final class FollowAction
             ->label('Follow')
             ->icon('heroicon-o-heart')
             ->action(function ($livewire, $record): void {
-                $record = ActionRecordResolver::requireCapability(ActionRecordResolver::resolveOrFail($record), Followable::class);
-                app(ManageInteractionsAction::class)->follow(AuthenticatedUser::resolve(), $record);
+                $record = ActionRecordResolver::resolveOrFail($record);
+                $actor = AuthenticatedUser::resolve();
+                $record = ActionRecordResolver::requireCapability($record, Followable::class);
+                app(ManageInteractionsAction::class)->follow($actor, $record);
             });
     }
 }

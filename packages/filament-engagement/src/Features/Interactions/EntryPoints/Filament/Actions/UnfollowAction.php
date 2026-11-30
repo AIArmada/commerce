@@ -20,8 +20,10 @@ final class UnfollowAction
             ->color('danger')
             ->requiresConfirmation()
             ->action(function ($livewire, $record): void {
-                $record = ActionRecordResolver::requireCapability(ActionRecordResolver::resolveOrFail($record), Followable::class);
-                app(ManageInteractionsAction::class)->unfollow(AuthenticatedUser::resolve(), $record);
+                $record = ActionRecordResolver::resolveOrFail($record);
+                $actor = AuthenticatedUser::resolve();
+                $record = ActionRecordResolver::requireCapability($record, Followable::class);
+                app(ManageInteractionsAction::class)->unfollow($actor, $record);
             });
     }
 }
