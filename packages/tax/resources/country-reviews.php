@@ -1387,9 +1387,10 @@ return [
         ],
     ],
     'BQ' => [
-        'coverage' => 'manual-configuration',
+        'coverage' => 'regional-sourcing-preset',
         'reviewed_on' => '2026-11-30',
         'sources' => [
+            'https://english.belastingdienst-cn.nl/topics/customs-individuals/online-purchases',
             'https://english.belastingdienst-cn.nl/topics/tax-business/algemene-bestedingsbelasting---businesses/abb-rates',
         ],
     ],
@@ -1401,9 +1402,11 @@ return [
         ],
     ],
     'TZ' => [
-        'coverage' => 'manual-configuration',
+        'coverage' => 'regional-sourcing-preset',
         'reviewed_on' => '2026-11-30',
         'sources' => [
+            'https://africanlii.org/en/akn/tz/act/2014/5/eng%402026-07-01',
+            'https://www.zanrevenue.org/tax/value-added-tax-vat',
             'https://taxsummaries.pwc.com/tanzania/corporate/other-taxes',
         ],
     ],
@@ -1574,14 +1577,19 @@ return [
         ],
     ],
     'AQ' => [
-        'coverage' => 'configuration-required',
-        'reviewed_on' => null,
-        'sources' => [],
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.ats.aq/devAS/e/Ats/NationalCompetentAuthorities',
+            'https://www.dfat.gov.au/international-relations/antarctic-treaty-system',
+        ],
     ],
     'IO' => [
-        'coverage' => 'configuration-required',
-        'reviewed_on' => null,
-        'sources' => [],
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.biot.gov.io/governance/legislation/revised-ordinances/',
+        ],
     ],
     'KM' => [
         'coverage' => 'national-preset',
@@ -1643,9 +1651,12 @@ return [
         ],
     ],
     'KP' => [
-        'coverage' => 'configuration-required',
-        'reviewed_on' => null,
-        'sources' => [],
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://investmentpolicy.unctad.org/investment-laws/laws/173/korea-dem-people-s-rep-of-foreign-investment-law',
+            'https://www.wipo.int/wipolex/en/text/492209',
+        ],
     ],
     'MP' => [
         'coverage' => 'manual-configuration',
@@ -1700,9 +1711,11 @@ return [
         ],
     ],
     'GS' => [
-        'coverage' => 'configuration-required',
-        'reviewed_on' => null,
-        'sources' => [],
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://laws.gov.gs/wp-content/uploads/2024/11/Guidance-to-Customs.pdf',
+        ],
     ],
     'SS' => [
         'coverage' => 'manual-configuration',
@@ -1721,9 +1734,12 @@ return [
         ],
     ],
     'SY' => [
-        'coverage' => 'configuration-required',
-        'reviewed_on' => null,
-        'sources' => [],
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://sana.sy/en/economic/2311240/',
+            'https://vatreview.com/news/syria-reissues-its-consumption-tax-instructions-insisting-nothing-new-is-being-charged/',
+        ],
     ],
     'TK' => [
         'coverage' => 'manual-configuration',
@@ -1747,9 +1763,11 @@ return [
         ],
     ],
     'UM' => [
-        'coverage' => 'configuration-required',
-        'reviewed_on' => null,
-        'sources' => [],
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.law.cornell.edu/cfr/text/19/7.2',
+        ],
     ],
     'VA' => [
         'coverage' => 'manual-configuration',
@@ -1773,9 +1791,11 @@ return [
         ],
     ],
     'EH' => [
-        'coverage' => 'configuration-required',
-        'reviewed_on' => null,
-        'sources' => [],
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://eur-lex.europa.eu/eli/dec/2025/2022/oj/eng',
+        ],
     ],
     'YE' => [
         'coverage' => 'national-preset',

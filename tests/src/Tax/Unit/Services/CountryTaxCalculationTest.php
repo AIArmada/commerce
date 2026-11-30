@@ -650,3 +650,40 @@ it('applies the scheduled District of Columbia state baseline transition', funct
     expect($calculator->calculateTax(10000, 'state-baseline', context: $context + ['calculated_at' => new DateTimeImmutable('2027-10-01T03:59:59Z')])->taxAmount)->toBe(600)
         ->and($calculator->calculateTax(10000, 'state-baseline', context: $context + ['calculated_at' => new DateTimeImmutable('2027-10-01T04:00:00Z')])->taxAmount)->toBe(700);
 });
+
+it('calculates regional Tanzania VAT only after sourcing a canonical state', function (string $state, string $class, int $rate): void {
+    app(InstallCountryTaxAction::class)->execute('TZ');
+
+    expect(app(TaxCalculator::class)->calculateTax(10000, $class, context: ['address' => ['country' => 'TZ', 'state' => $state], 'currency' => 'TZS'])->taxAmount)->toBe($rate);
+})->with([
+    ['02', 'standard', 1800],
+    ['15', 'standard', 1500],
+    ['06', 'standard', 1500],
+    ['11', 'listed-services', 1800],
+]);
+
+it('calculates island-specific Caribbean Netherlands ABB only for explicit supply classes', function (string $state, string $class, int $rate): void {
+    app(InstallCountryTaxAction::class)->execute('BQ');
+
+    expect(app(TaxCalculator::class)->calculateTax(10000, $class, context: ['address' => ['country' => 'BQ', 'state' => $state], 'currency' => 'USD'])->taxAmount)->toBe($rate);
+})->with([
+    ['BO', 'eligible-goods', 800],
+    ['BO', 'eligible-services', 600],
+    ['SA', 'eligible-goods', 600],
+    ['SE', 'eligible-services', 400],
+    ['BO', 'insurance', 700],
+    ['SE', 'insurance', 500],
+]);
+
+it('rejects a missing US merchant standard rate instead of returning an implicit zero', function (): void {
+    app(InstallCountryTaxAction::class)->execute('US');
+    $calculator = app(TaxCalculator::class);
+    $context = ['address' => ['country' => 'US', 'state' => 'CA'], 'currency' => 'USD'];
+
+    expect(fn () => $calculator->calculateTax(10000, context: $context))->toThrow(InvalidArgumentException::class);
+
+    $zone = TaxZone::query()->where('code', 'US-CA')->firstOrFail();
+    TaxRate::query()->create(['zone_id' => $zone->id, 'name' => 'Explicit no-collection decision', 'tax_class' => 'standard', 'rate' => 0]);
+
+    expect($calculator->calculateTax(10000, context: $context)->taxAmount)->toBe(0);
+});

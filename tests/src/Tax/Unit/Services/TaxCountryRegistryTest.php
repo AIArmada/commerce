@@ -181,13 +181,6 @@ it('publishes source and review status for each bundled country', function (): v
         $review = $registry->bundledReview($code);
         expect($review)->not->toBeNull();
 
-        if (($review['coverage'] ?? null) === 'configuration-required') {
-            expect($review['reviewed_on'])->toBeNull()
-                ->and($review['sources'])->toBeEmpty();
-
-            continue;
-        }
-
         expect($review['reviewed_on'] ?? null)->toMatch('/^\d{4}-\d{2}-\d{2}$/D')
             ->and($review['sources'] ?? [])->not->toBeEmpty();
 
@@ -496,8 +489,8 @@ it('reports all seeded Addressing countries without equating incomplete coverage
 
     expect($coverage)->toHaveCount(249)
         ->and($coverage['BN']['coverage'])->toBe('no-general-consumption-tax')
-        ->and($coverage['AQ']['coverage'])->toBe('configuration-required')
-        ->and($coverage['AQ']['reviewed_on'])->toBeNull()
+        ->and($coverage['AQ']['coverage'])->toBe('manual-configuration')
+        ->and($coverage['AQ']['reviewed_on'])->toBe('2026-11-30')
         ->and($coverage['AF']['coverage'])->toBe('manual-configuration')
         ->and($coverage['US']['coverage'])->toBe('state-baseline-preset')
         ->and($registry->forCountry('AQ')->hasPreset())->toBeTrue()
@@ -545,9 +538,7 @@ it('publishes complex jurisdictions without inventing a default rate', function 
 })->with([
     'BR',
     'BO',
-    'BQ',
     'IQ',
-    'TZ',
     'SM',
     'GF',
     'YT',
@@ -576,16 +567,15 @@ it('publishes complex jurisdictions without inventing a default rate', function 
     'BL',
 ]);
 
-it('registers unresolved jurisdictions without claiming a tax review or a zero rate', function (string $code): void {
+it('records reviewed scope without asserting an unverified tax rate', function (string $code): void {
     $registry = app(TaxCountryRegistry::class);
     $system = $registry->forCountry($code);
     $review = $registry->bundledReview($code);
 
-    expect($system->type())->toBe(TaxSystemType::Unspecified)
-        ->and($system->preset()?->rates)->toBe([])
-        ->and($review['coverage'] ?? null)->toBe('configuration-required')
-        ->and($review['reviewed_on'])->toBeNull()
-        ->and($review['sources'])->toBeEmpty();
+    expect($system->preset()?->rates)->toBe([])
+        ->and($review['coverage'] ?? null)->toBe('manual-configuration')
+        ->and($review['reviewed_on'])->not->toBeNull()
+        ->and($review['sources'])->not->toBeEmpty();
 })->with([
     'AQ',
     'IO',
@@ -595,6 +585,15 @@ it('registers unresolved jurisdictions without claiming a tax review or a zero r
     'UM',
     'EH',
 ]);
+
+it('requires every canonical jurisdiction to have a sourced scope review', function (): void {
+    $registry = app(TaxCountryRegistry::class);
+
+    foreach ($registry->geographicCoverage() as $row) {
+        expect($row['reviewed_on'])->not->toBeNull()
+            ->and($registry->bundledReview($row['code'])['sources'] ?? [])->not->toBeEmpty();
+    }
+});
 
 it('provides explicit state-level US baselines without a federal standard rate', function (): void {
     $preset = app(TaxCountryRegistry::class)->forCountry('US')->preset();
@@ -607,3 +606,15 @@ it('provides explicit state-level US baselines without a federal standard rate',
         ->and($rates->firstWhere('zone_code', 'US-AK')['rate'])->toBe(0)
         ->and($rates->where('zone_code', 'US-DC')->pluck('rate')->values()->all())->toBe([600, 700]);
 });
+
+it('ships only region-sourced Tanzanian and Caribbean Netherlands rates', function (string $country, int $regions): void {
+    $registry = app(TaxCountryRegistry::class);
+    $preset = $registry->forCountry($country)->preset();
+
+    expect($registry->bundledReview($country)['coverage'])->toBe('regional-sourcing-preset')
+        ->and(collect($preset->zones)->whereNotNull('state_code')->count())->toBe($regions)
+        ->and(collect($preset->rates)->where('zone_code', $country))->toBeEmpty();
+})->with([
+    ['TZ', 31],
+    ['BQ', 3],
+]);

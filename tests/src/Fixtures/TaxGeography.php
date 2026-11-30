@@ -17,7 +17,7 @@ use Illuminate\Support\Str;
 final class TaxGeography
 {
     /** @var list<array{country_code: string, state_code: string, name: string}>|null */
-    private static ?array $pakistanStates = null;
+    private static ?array $regionalStates = null;
 
     public static function seed(): void
     {
@@ -51,22 +51,24 @@ final class TaxGeography
             }
         }
 
-        self::$pakistanStates ??= array_values(array_filter(
+        self::$regionalStates ??= array_values(array_filter(
             json_decode((string) file_get_contents(__DIR__ . '/../../../packages/addressing/resources/data/states.json'), true, flags: JSON_THROW_ON_ERROR),
-            static fn (array $state): bool => $state['country_code'] === 'PK',
+            static fn (array $state): bool => in_array($state['country_code'], ['PK', 'TZ', 'BQ'], true),
         ));
-        $pakistan = self::country('PK');
-        $existing = State::query()->where('country_id', $pakistan->id)->pluck('code')->all();
-        $states = [];
+        foreach (['PK', 'TZ', 'BQ'] as $code) {
+            $country = self::country($code);
+            $existing = State::query()->where('country_id', $country->id)->pluck('code')->all();
+            $states = [];
 
-        foreach (self::$pakistanStates as $state) {
-            if (! in_array($state['state_code'], $existing, true)) {
-                $states[] = ['id' => (string) Str::uuid(), 'country_id' => $pakistan->id, 'country_code' => 'PK', 'name' => $state['name'], 'code' => $state['state_code']];
+            foreach (self::$regionalStates as $state) {
+                if ($state['country_code'] === $code && ! in_array($state['state_code'], $existing, true)) {
+                    $states[] = ['id' => (string) Str::uuid(), 'country_id' => $country->id, 'country_code' => $code, 'name' => $state['name'], 'code' => $state['state_code']];
+                }
             }
-        }
 
-        if ($states !== []) {
-            State::query()->insert($states);
+            if ($states !== []) {
+                State::query()->insert($states);
+            }
         }
 
         $sourceIds = [
