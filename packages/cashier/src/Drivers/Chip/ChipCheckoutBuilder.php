@@ -19,9 +19,6 @@ use InvalidArgumentException;
  */
 class ChipCheckoutBuilder implements DynamicCheckoutBuilderContract
 {
-    /**
-     * The billable model.
-     */
     protected ?BillableContract $billable = null;
 
     /**
@@ -31,19 +28,10 @@ class ChipCheckoutBuilder implements DynamicCheckoutBuilderContract
      */
     protected array $products = [];
 
-    /**
-     * The success URL.
-     */
     protected ?string $success = null;
 
-    /**
-     * The cancel URL.
-     */
     protected ?string $cancel = null;
 
-    /**
-     * The checkout mode.
-     */
     protected string $checkoutMode = 'payment';
 
     /**
@@ -53,24 +41,12 @@ class ChipCheckoutBuilder implements DynamicCheckoutBuilderContract
      */
     protected array $meta = [];
 
-    /**
-     * The trial days.
-     */
     protected ?int $trial = null;
 
-    /**
-     * The coupon code.
-     */
     protected ?string $couponCode = null;
 
-    /**
-     * Whether to allow promotion codes.
-     */
     protected bool $allowPromos = false;
 
-    /**
-     * Create a new checkout builder.
-     */
     public function __construct(
         protected ChipGateway $gateway,
         ?BillableContract $customer = null
@@ -78,9 +54,6 @@ class ChipCheckoutBuilder implements DynamicCheckoutBuilderContract
         $this->billable = $customer;
     }
 
-    /**
-     * Set the customer for the checkout.
-     */
     public function customer(BillableContract $customer): static
     {
         $this->billable = $customer;
@@ -109,9 +82,6 @@ class ChipCheckoutBuilder implements DynamicCheckoutBuilderContract
         );
     }
 
-    /**
-     * Add a product with name and price.
-     */
     public function product(string $name, int $priceInCents, int $quantity = 1): static
     {
         $this->products[] = [
@@ -137,9 +107,6 @@ class ChipCheckoutBuilder implements DynamicCheckoutBuilderContract
         return $this;
     }
 
-    /**
-     * Set the success URL.
-     */
     public function successUrl(string $url): static
     {
         $this->success = $url;
@@ -147,9 +114,6 @@ class ChipCheckoutBuilder implements DynamicCheckoutBuilderContract
         return $this;
     }
 
-    /**
-     * Set the cancel URL.
-     */
     public function cancelUrl(string $url): static
     {
         $this->cancel = $url;
@@ -215,9 +179,6 @@ class ChipCheckoutBuilder implements DynamicCheckoutBuilderContract
         return $this;
     }
 
-    /**
-     * Set the trial period in days.
-     */
     public function trialDays(int $days): static
     {
         $this->trial = $days;

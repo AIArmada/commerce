@@ -14,32 +14,20 @@ use Stripe\Price;
  */
 class StripeInvoiceLineItem implements InvoiceLineItemContract
 {
-    /**
-     * Create a new Stripe invoice line item wrapper.
-     */
     public function __construct(
         protected InvoiceLineItem $item
     ) {}
 
-    /**
-     * Get the line item ID.
-     */
     public function id(): string
     {
         return $this->item->id;
     }
 
-    /**
-     * Get the description.
-     */
     public function description(): ?string
     {
         return $this->item->description;
     }
 
-    /**
-     * Get the quantity.
-     */
     public function quantity(): int
     {
         return $this->item->quantity ?? 1;
@@ -53,9 +41,6 @@ class StripeInvoiceLineItem implements InvoiceLineItemContract
         return $this->item->unit_amount_excluding_tax ?? $this->item->amount;
     }
 
-    /**
-     * Get the formatted unit amount.
-     */
     public function unitAmount(): string
     {
         return $this->formatAmount($this->rawUnitAmount());
@@ -69,33 +54,21 @@ class StripeInvoiceLineItem implements InvoiceLineItemContract
         return $this->item->amount;
     }
 
-    /**
-     * Get the formatted total.
-     */
     public function total(): string
     {
         return $this->formatAmount($this->rawTotal());
     }
 
-    /**
-     * Get the currency.
-     */
     public function currency(): string
     {
         return mb_strtoupper($this->item->currency);
     }
 
-    /**
-     * Determine if this is a proration.
-     */
     public function isProration(): bool
     {
         return $this->item->proration ?? false;
     }
 
-    /**
-     * Get the price ID if applicable.
-     */
     public function priceId(): ?string
     {
         $pricing = $this->item->offsetGet('pricing');
@@ -144,9 +117,6 @@ class StripeInvoiceLineItem implements InvoiceLineItemContract
         ];
     }
 
-    /**
-     * Format an amount.
-     */
     protected function formatAmount(int $amount): string
     {
         return MoneyFormatter::formatMinorWithCode($amount, $this->currency());
