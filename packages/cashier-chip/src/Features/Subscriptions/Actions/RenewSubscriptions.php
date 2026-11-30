@@ -96,6 +96,7 @@ final readonly class RenewSubscriptions
         return $summary;
     }
 
+    /** @return 'renewed'|'failed'|'unknown'|'skipped' */
     public function executeAttempt(RenewalAttempt $attempt): string
     {
         if ((bool) config('cashier-chip.features.owner.enabled', false)) {
@@ -241,6 +242,7 @@ final readonly class RenewSubscriptions
      *
      * @return string|null The outcome when an unknown attempt was handled, null when none blocks this subscription.
      */
+    /** @return 'renewed'|'failed'|'unknown'|'skipped'|null */
     private function reconcileUnknownAttempt(string $subscriptionId): ?string
     {
         $unknown = RenewalAttempt::query()
@@ -322,6 +324,7 @@ final readonly class RenewSubscriptions
      *
      * @return string|null The outcome when an expired claim was handled, null when none blocks this subscription.
      */
+    /** @return 'failed'|'skipped'|null */
     private function failExpiredClaim(string $subscriptionId): ?string
     {
         $expired = RenewalAttempt::query()

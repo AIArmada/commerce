@@ -269,12 +269,12 @@ class Invoice implements Arrayable, Jsonable, JsonSerializable
             customerEmail: $this->customerEmail(),
             customerPhone: $this->customerPhone(),
             status: $this->status(),
-            items: $this->invoiceItems()->map(fn (InvoiceLineItem $item): array => [
+            items: array_values($this->invoiceItems()->map(fn (InvoiceLineItem $item): array => [
                 'name' => $item->description(),
                 'description' => $item->description(),
                 'quantity' => $item->quantity(),
                 'unit_price_minor' => $item->unitPrice(),
-            ])->values()->all(),
+            ])->all()),
         ), $data, [
             'paper' => config('cashier-chip.invoices.paper', 'A4'),
         ]);
@@ -358,7 +358,7 @@ class Invoice implements Arrayable, Jsonable, JsonSerializable
      */
     public function toJson($options = 0): string
     {
-        return json_encode($this->jsonSerialize(), $options);
+        return json_encode($this->jsonSerialize(), $options | JSON_THROW_ON_ERROR);
     }
 
     /**
