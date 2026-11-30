@@ -6,6 +6,7 @@ namespace AIArmada\FilamentChip\Resources\BankAccountResource\Tables;
 
 use AIArmada\Chip\Features\Payouts\Actions\DeleteBankAccount;
 use AIArmada\Chip\Features\Payouts\Models\BankAccount;
+use AIArmada\CommerceSupport\Support\FilamentPermission;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\ViewAction;
@@ -119,6 +120,7 @@ final class BankAccountTable
 
                 ActionGroup::make([
                     Action::make('delete')
+                        ->authorize(fn (): bool => FilamentPermission::hasAbility('bank-account.delete'))
                         ->label('Delete Account')
                         ->icon(Heroicon::OutlinedTrash)
                         ->color('danger')

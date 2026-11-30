@@ -6,6 +6,7 @@ namespace AIArmada\FilamentCashierChip\Resources\CustomerResource\Pages;
 
 use AIArmada\CashierChip\Billing\Cashier;
 use AIArmada\CommerceSupport\Data\OwnerJobContext;
+use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerJobContextMapper;
 use AIArmada\FilamentCashierChip\EntryPoints\Jobs\SyncCustomersToChipJob;
@@ -36,6 +37,7 @@ final class ListCustomers extends ListRecords
     {
         return [
             Action::make('sync_all_to_chip')
+                ->authorize(fn (): bool => FilamentPermission::hasAbility('cashier-chip.customers.sync'))
                 ->label('Sync All to Chip')
                 ->icon('heroicon-o-arrow-path')
                 ->color('primary')

@@ -71,7 +71,7 @@ class PrintLabelAction extends Action
             ->icon(Heroicon::OutlinedPrinter)
             ->color('gray')
             ->deselectRecordsAfterCompletion()
-            ->authorize(fn (): bool => auth()->user() !== null)
+            ->authorize(fn (): bool => auth()->user()?->can('shipping.shipments.print-label') ?? false)
             ->requiresConfirmation()
             ->modalHeading('Print Shipping Labels')
             ->modalDescription('Generate and print labels for selected shipments.')

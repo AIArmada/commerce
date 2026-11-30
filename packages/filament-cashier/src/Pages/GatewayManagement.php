@@ -7,6 +7,7 @@ namespace AIArmada\FilamentCashier\Pages;
 use AIArmada\Cashier\Actions\ProbeGatewayHealth;
 use AIArmada\Cashier\GatewayManager;
 use AIArmada\Cashier\Support\GatewayDetector;
+use AIArmada\CommerceSupport\Support\FilamentPermission;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
@@ -19,6 +20,11 @@ use Illuminate\Support\Collection;
 
 final class GatewayManagement extends Page
 {
+    public static function canAccess(): bool
+    {
+        return FilamentPermission::hasAbility('cashier.gateways.manage');
+    }
+
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedCog6Tooth;
 
     /** @var view-string */
@@ -93,6 +99,7 @@ final class GatewayManagement extends Page
     public function testConnectionAction(): Action
     {
         return Action::make('testConnection')
+            ->authorize(fn (): bool => static::canAccess())
             ->label(__('filament-cashier::gateway.actions.test_connection'))
             ->icon('heroicon-o-signal')
             ->form([

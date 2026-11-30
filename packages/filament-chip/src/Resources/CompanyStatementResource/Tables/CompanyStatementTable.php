@@ -7,6 +7,7 @@ namespace AIArmada\FilamentChip\Resources\CompanyStatementResource\Tables;
 use AIArmada\Chip\Features\Statements\Actions\CancelCompanyStatement;
 use AIArmada\Chip\Features\Statements\Models\CompanyStatement;
 use AIArmada\Chip\Services\ChipCollectService;
+use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
@@ -91,6 +92,8 @@ final class CompanyStatementTable
                     ->iconButton(),
 
                 Action::make('download')
+
+                    ->authorize(fn (): bool => FilamentPermission::hasAbility('company-statement.view'))
                     ->label('Download')
                     ->icon('heroicon-o-arrow-down-tray')
                     ->color('info')
@@ -133,6 +136,8 @@ final class CompanyStatementTable
                     ->visible(fn ($record): bool => in_array($record->status, ['completed', 'ready'], true)),
 
                 Action::make('cancel')
+
+                    ->authorize(fn (): bool => FilamentPermission::hasAbility('company-statement.update'))
                     ->label('Cancel')
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')

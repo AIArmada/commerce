@@ -46,6 +46,7 @@ final class ViewCustomer extends ViewRecord
         return [
             ActionGroup::make([
                 Action::make('create_chip_customer')
+                    ->authorize(fn (): bool => CustomerResource::canEdit($this->getRecord()))
                     ->label('Create in Chip')
                     ->icon('heroicon-o-cloud-arrow-up')
                     ->color('primary')
@@ -70,6 +71,8 @@ final class ViewCustomer extends ViewRecord
                     }),
 
                 Action::make('sync_chip_customer')
+
+                    ->authorize(fn (): bool => CustomerResource::canEdit($this->getRecord()))
                     ->label('Sync to Chip')
                     ->icon('heroicon-o-arrow-path')
                     ->color('primary')
@@ -91,6 +94,8 @@ final class ViewCustomer extends ViewRecord
                     }),
 
                 Action::make('update_default_payment')
+
+                    ->authorize(fn (): bool => CustomerResource::canEdit($this->getRecord()))
                     ->label('Refresh Payment Method')
                     ->icon('heroicon-o-credit-card')
                     ->color('warning')
@@ -113,6 +118,8 @@ final class ViewCustomer extends ViewRecord
             ])->label('Customer Actions'),
 
             Action::make('setup_payment_method')
+
+                ->authorize(fn (): bool => CustomerResource::canEdit($this->getRecord()))
                 ->label('Add Payment Method')
                 ->icon('heroicon-o-plus-circle')
                 ->color('success')
