@@ -24,13 +24,11 @@ return new class extends Migration
             // Compound tax (applied after other taxes)
             $table->boolean('is_compound')->default(false);
 
-            // Applies to shipping calculations
             $table->boolean('is_shipping')->default(true);
 
             // Priority for compound tax ordering
             $table->integer('priority')->default(0);
 
-            // Flags
             $table->boolean('is_active')->default(true);
 
             $table->timestampTz('effective_from')->nullable();
@@ -38,7 +36,6 @@ return new class extends Migration
 
             $table->timestampsTz();
 
-            // Indexes
             $table->index(['zone_id', 'tax_class', 'is_active']);
             $table->index(['is_active', 'priority']);
             $table->index(['zone_id', 'is_active', 'effective_from', 'effective_until'], 'tax_rates_effective_window_index');
