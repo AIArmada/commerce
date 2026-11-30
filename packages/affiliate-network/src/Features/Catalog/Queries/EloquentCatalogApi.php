@@ -15,6 +15,7 @@ use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCreative;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\AffiliateNetwork\Platform\ScopesByBelongsToOwner;
 use Carbon\CarbonImmutable;
+use LogicException;
 
 final class EloquentCatalogApi implements CatalogApi
 {
@@ -40,7 +41,7 @@ final class EloquentCatalogApi implements CatalogApi
         $connection = $query->getConnection();
 
         if (spl_object_id($connection) !== $connectionId || $connection->transactionLevel() === 0) {
-            throw new \LogicException('Offer locking requires the conversion transaction connection.');
+            throw new LogicException('Offer locking requires the conversion transaction connection.');
         }
 
         return $query->whereKey($offerId)->lockForUpdate()->first()?->toRecord();

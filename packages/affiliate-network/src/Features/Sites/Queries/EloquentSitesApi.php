@@ -11,6 +11,7 @@ use AIArmada\AffiliateNetwork\Features\Sites\Actions\RecordSiteSyncStatus;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SiteRecord;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use LogicException;
 
 final class EloquentSitesApi implements SitesApi
 {
@@ -36,7 +37,7 @@ final class EloquentSitesApi implements SitesApi
         $connection = $query->getConnection();
 
         if (spl_object_id($connection) !== $connectionId || $connection->transactionLevel() === 0) {
-            throw new \LogicException('Site locking requires the conversion transaction connection.');
+            throw new LogicException('Site locking requires the conversion transaction connection.');
         }
 
         return $query->whereKey($siteId)->lockForUpdate()->first()?->toRecord();

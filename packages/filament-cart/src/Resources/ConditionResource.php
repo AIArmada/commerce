@@ -126,7 +126,7 @@ final class ConditionResource extends Resource
      */
     public static function canEdit($record): bool
     {
-        return ! self::isGlobalRecordOutsideExplicitGlobalContext($record);
+        return parent::canEdit($record) && ! self::isGlobalRecordOutsideExplicitGlobalContext($record);
     }
 
     /**

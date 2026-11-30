@@ -10,6 +10,7 @@ use AIArmada\Affiliates\States\Active;
 use AIArmada\Affiliates\States\AffiliateStatus;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentAffiliates\Features\Identity\Api\AffiliateResourceAccess;
+use AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Resources\AffiliateUplineResource;
 use AIArmada\FilamentAffiliates\Support\ConversionCountProjection;
 use AIArmada\FilamentAffiliates\Support\RankLabelProjection;
 use Filament\Widgets\Widget;
@@ -21,7 +22,7 @@ final class UplineVisualizationWidget extends Widget
     public static function canView(): bool
     {
         return AffiliateResourceAccess::canViewAny()
-            && \AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Resources\AffiliateUplineResource::canViewAny();
+            && AffiliateUplineResource::canViewAny();
     }
 
     public const int MAX_DEPTH = 5;

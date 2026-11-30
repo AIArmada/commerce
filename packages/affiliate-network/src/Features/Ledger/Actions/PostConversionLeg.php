@@ -17,6 +17,7 @@ use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\AffiliateNetwork\Platform\AffiliateProfileGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
+use InvalidArgumentException;
 
 final class PostConversionLeg
 {
@@ -128,7 +129,7 @@ final class PostConversionLeg
 
                 $siteId = $attributes['site_id'];
                 if ($lockedOffer !== null && $lockedOffer->siteId !== $siteId) {
-                    throw new \InvalidArgumentException('Conversion site does not match the offer site.');
+                    throw new InvalidArgumentException('Conversion site does not match the offer site.');
                 }
 
                 $lockedSite = $siteId === null ? null : $this->sites->lockSiteUnscoped($siteId, spl_object_id($connection));
