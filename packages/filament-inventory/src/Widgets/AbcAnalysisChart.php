@@ -18,7 +18,7 @@ final class AbcAnalysisChart extends ChartWidget
 
     protected ?string $maxHeight = '300px';
 
-    /** @var Collection<int, array<string, mixed>>|null */
+    /** @var Collection<int, covariant array<string, mixed>>|null */
     private ?Collection $analysis = null;
 
     public static function canView(): bool
@@ -70,7 +70,7 @@ final class AbcAnalysisChart extends ChartWidget
         return 'doughnut';
     }
 
-    /** @return Collection<int, array<string, mixed>> */
+    /** @return Collection<int, covariant array<string, mixed>> */
     private function analysis(): Collection
     {
         return $this->analysis ??= app(StockLevelReport::class)->getAbcAnalysis();

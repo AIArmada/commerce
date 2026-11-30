@@ -75,7 +75,7 @@ class BillingPanelProvider extends PanelProvider
     }
 
     /**
-     * @return array<class-string>
+     * @return list<string>
      */
     protected function getAuthMiddleware(): array
     {

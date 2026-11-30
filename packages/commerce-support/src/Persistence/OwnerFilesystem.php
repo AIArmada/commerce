@@ -6,7 +6,6 @@ namespace AIArmada\CommerceSupport\Persistence;
 
 use AIArmada\CommerceSupport\Contracts\OwnerScopeIdentifiable;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
-use DateInterval;
 use DateTimeInterface;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Database\Eloquent\Model;
@@ -126,9 +125,8 @@ final class OwnerFilesystem
     /**
      * Get the temporary URL for an owner-scoped file (if driver supports it).
      *
-     * @param  DateTimeInterface|DateInterval|int  $expiration
      */
-    public static function temporaryUrl(Model | OwnerScopeIdentifiable | null $owner, string $relativePath, $expiration): ?string
+    public static function temporaryUrl(Model | OwnerScopeIdentifiable | null $owner, string $relativePath, DateTimeInterface $expiration): ?string
     {
         $fullPath = self::path($owner, $relativePath);
 
