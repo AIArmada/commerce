@@ -60,17 +60,11 @@ final readonly class PurchaseDetailsData
         );
     }
 
-    /**
-     * Get the total in cents for API communication.
-     */
     public function getTotalInCents(): int
     {
         return (int) $this->total->getAmount();
     }
 
-    /**
-     * Get the calculated subtotal from products as Money.
-     */
     public function getSubtotal(): Money
     {
         $subtotalCents = array_reduce($this->products, static fn (int $carry, ProductData $product): int => $carry + $product->getSubtotalInCents(), 0);
@@ -78,9 +72,6 @@ final readonly class PurchaseDetailsData
         return Money::{$this->currency}($subtotalCents);
     }
 
-    /**
-     * Get the subtotal in cents for API communication.
-     */
     public function getSubtotalInCents(): int
     {
         return (int) $this->getSubtotal()->getAmount();

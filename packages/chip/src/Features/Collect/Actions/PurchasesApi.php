@@ -782,7 +782,6 @@ final class PurchasesApi extends CollectApi implements PurchaseOperations
 
         $data['purchase']['currency'] = $overrideCurrency;
 
-        // Only add reference if it's not null/empty
         if (! empty($options['reference'])) {
             $data['reference'] = $options['reference'];
         }

@@ -107,41 +107,26 @@ final readonly class PaymentData
             && self::hasMoneyFields($payload['payment']);
     }
 
-    /**
-     * Get the currency code for this payment.
-     */
     public function getCurrency(): string
     {
         return $this->amount->getCurrency()->getCurrency();
     }
 
-    /**
-     * Get amount in cents for API communication.
-     */
     public function getAmountInCents(): int
     {
         return (int) $this->amount->getAmount();
     }
 
-    /**
-     * Get net amount in cents for API communication.
-     */
     public function getNetAmountInCents(): int
     {
         return (int) $this->net_amount->getAmount();
     }
 
-    /**
-     * Get fee amount in cents for API communication.
-     */
     public function getFeeAmountInCents(): int
     {
         return (int) $this->fee_amount->getAmount();
     }
 
-    /**
-     * Get pending amount in cents for API communication.
-     */
     public function getPendingAmountInCents(): int
     {
         return (int) $this->pending_amount->getAmount();
