@@ -24,8 +24,8 @@ trait HasReactions
     }
 
     /**
-     * @param  Builder<Reaction>  $query
-     * @return Builder<Reaction>
+     * @param  Builder<static>  $query
+     * @return Builder<static>
      */
     public function scopeActiveReactions(Builder $query): Builder
     {

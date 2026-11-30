@@ -29,8 +29,10 @@ trait ReceivesEngagement
     }
 
     /**
-     * @param  Builder<Model>  $query
-     * @return Builder<Model>
+     * @template TSubject of Model
+     *
+     * @param  Builder<TSubject>  $query
+     * @return Builder<TSubject>
      */
     protected function activeEngagementScope(Builder $query, string $relation): Builder
     {

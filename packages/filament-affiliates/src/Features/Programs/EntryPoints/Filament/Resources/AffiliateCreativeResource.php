@@ -70,6 +70,7 @@ final class AffiliateCreativeResource extends Resource
         return static::canViewAny();
     }
 
+    /** @return Builder<AffiliateProgramCreative> */
     public static function getEloquentQuery(): Builder
     {
         /** @var Builder<AffiliateProgramCreative> $query */

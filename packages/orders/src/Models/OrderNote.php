@@ -66,12 +66,12 @@ final class OrderNote extends Model
     }
 
     /**
-     * @param  Builder<static>  $query
-     * @return Builder<static>
+     * @param  Builder<OrderNote>  $query
+     * @return Builder<OrderNote>
      */
     public function scopeForOwner(Builder $query, Model | string | null $owner = OwnerContext::CURRENT, bool $includeGlobal = false): Builder
     {
-        /** @var Builder<static> $scoped */
+        /** @var Builder<OrderNote> $scoped */
         $scoped = $this->baseScopeForOwner($query, $owner, $includeGlobal);
 
         return $scoped;

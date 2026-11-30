@@ -92,12 +92,12 @@ final class OrderRefund extends Model implements Auditable
     }
 
     /**
-     * @param  Builder<static>  $query
-     * @return Builder<static>
+     * @param  Builder<OrderRefund>  $query
+     * @return Builder<OrderRefund>
      */
     public function scopeForOwner(Builder $query, Model | string | null $owner = OwnerContext::CURRENT, bool $includeGlobal = false): Builder
     {
-        /** @var Builder<static> $scoped */
+        /** @var Builder<OrderRefund> $scoped */
         $scoped = $this->baseScopeForOwner($query, $owner, $includeGlobal);
 
         return $scoped;

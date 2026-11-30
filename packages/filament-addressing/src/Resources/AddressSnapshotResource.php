@@ -55,7 +55,10 @@ final class AddressSnapshotResource extends Resource
      */
     public static function getEloquentQuery(): Builder
     {
-        return OwnerUiScope::apply(parent::getEloquentQuery(), includeGlobal: false);
+        /** @var Builder<AddressSnapshot> $query */
+        $query = parent::getEloquentQuery();
+
+        return OwnerUiScope::apply($query, includeGlobal: false);
     }
 
     public static function table(Table $table): Table

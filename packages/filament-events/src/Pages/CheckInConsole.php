@@ -206,7 +206,10 @@ final class CheckInConsole extends Page implements HasTable
     /** @return Builder<Event> */
     private function walkInEvents(): Builder
     {
-        return OwnerUiScope::apply(ModelResolver::eventClass()::query(), includeGlobal: false)
+        /** @var class-string<Event> $eventClass */
+        $eventClass = ModelResolver::eventClass();
+
+        return OwnerUiScope::apply($eventClass::query(), includeGlobal: false)
             ->with('owner')
             ->whereHas('occurrences', fn (Builder $query): Builder => $query->whereIn(
                 'status',

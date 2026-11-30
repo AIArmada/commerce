@@ -75,6 +75,7 @@ final class AffiliateLinkResource extends Resource
         return static::canViewAny();
     }
 
+    /** @return Builder<AffiliateLink> */
     public static function getEloquentQuery(): Builder
     {
         /** @var Builder<AffiliateLink> $query */
