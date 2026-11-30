@@ -73,10 +73,17 @@ final class RewardPointLotScope
     {
         $awardIds = [];
         $programIds = [];
+        $foreignProgramIds = [];
+        $ownerScope = null;
+        $ownerEnabled = config('rewards.owner.enabled', true);
 
         foreach ($lots as $lot) {
-            if (config('rewards.owner.enabled', true) && $lot->program_id === null && $lot->owner_scope !== self::currentOwnerScope()) {
-                throw new AuthorizationException('Point lot belongs to a different owner scope.');
+            if ($ownerEnabled && $lot->owner_scope !== ($ownerScope ??= self::currentOwnerScope())) {
+                if ($lot->program_id === null) {
+                    throw new AuthorizationException('Point lot belongs to a different owner scope.');
+                }
+
+                $foreignProgramIds[$lot->program_id] = true;
             }
 
             if ($lot->award_id !== null) {
@@ -85,6 +92,16 @@ final class RewardPointLotScope
 
             if ($lot->program_id !== null) {
                 $programIds[$lot->program_id] = true;
+            }
+        }
+
+        if ($foreignProgramIds !== []) {
+            $existing = app(RewardProgramLockApi::class)->allProgramIds()
+                ->whereIn('id', array_keys($foreignProgramIds))
+                ->count();
+
+            if ($existing !== count($foreignProgramIds)) {
+                throw new AuthorizationException('Point lot belongs to a different owner scope.');
             }
         }
 

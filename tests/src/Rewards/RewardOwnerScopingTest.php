@@ -548,6 +548,26 @@ it('refuses credit bound to a foreign award or program but allows dangling refer
     expect($danglingProgramMovement->exists)->toBeTrue()
         ->and(RewardPointLot::query()->where('program_id', $danglingProgramId)->exists())->toBeTrue();
 
+    expect(fn () => OwnerContext::withOwner(
+        $ownerA,
+        static fn () => CreditRewardPointsAction::run(
+            'user',
+            (string) $enrollment->member_id,
+            'other-family',
+            'pts',
+            5,
+            $at,
+            null,
+            null,
+            $danglingProgramId,
+            'manual-credit:guard-credit-program-dangling',
+            'user',
+            $staff,
+            'manual-credit',
+            $at,
+        ),
+    ))->toThrow(AuthorizationException::class);
+
     // A dangling (nonexistent) award reference stays allowed for append-only annotations.
     OwnerContext::withOwner(
         $ownerB,
