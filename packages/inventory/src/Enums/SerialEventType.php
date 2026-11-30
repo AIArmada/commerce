@@ -24,9 +24,6 @@ enum SerialEventType: string
     case WarrantyUpdated = 'warranty_updated';
     case NoteAdded = 'note_added';
 
-    /**
-     * Get a human-readable label.
-     */
     public function label(): string
     {
         return match ($this) {
@@ -50,9 +47,6 @@ enum SerialEventType: string
         };
     }
 
-    /**
-     * Get the icon for UI.
-     */
     public function icon(): string
     {
         return match ($this) {
@@ -76,9 +70,6 @@ enum SerialEventType: string
         };
     }
 
-    /**
-     * Get color for UI.
-     */
     public function color(): string
     {
         return match ($this) {

@@ -16,95 +16,56 @@ use Illuminate\Support\Str;
  */
 trait HasInventoryEventData
 {
-    /**
-     * Unique event identifier.
-     */
     protected string $eventId;
 
-    /**
-     * Timestamp when event occurred.
-     */
     protected DateTimeImmutable $occurredAt;
 
-    /**
-     * Whether this event should be persisted.
-     */
     protected bool $persist = true;
 
-    /**
-     * Get the event type name.
-     */
     abstract public function getEventType(): string;
 
     abstract protected function resolveQuantity(): int;
 
-    /**
-     * Get the unique event identifier.
-     */
     public function getEventId(): string
     {
         return $this->eventId;
     }
 
-    /**
-     * Get when the event occurred.
-     */
     public function getOccurredAt(): DateTimeImmutable
     {
         return $this->occurredAt;
     }
 
-    /**
-     * Get the inventoryable model class.
-     */
     public function getInventoryableType(): string
     {
         return $this->inventoryable->getMorphClass();
     }
 
-    /**
-     * Get the inventoryable model ID.
-     */
     public function getInventoryableId(): string | int
     {
         return $this->inventoryable->getKey();
     }
 
-    /**
-     * Get the quantity affected by this event.
-     */
     public function getQuantity(): int
     {
         return $this->resolveQuantity();
     }
 
-    /**
-     * Get the location ID if applicable.
-     */
     public function getLocationId(): ?string
     {
         return null;
     }
 
-    /**
-     * Get the cart ID if this event relates to a cart operation.
-     */
     public function getCartId(): ?string
     {
         return $this->cartId;
     }
 
-    /**
-     * Determine if this event should be persisted.
-     */
     public function shouldPersist(): bool
     {
         return $this->persist;
     }
 
-    /**
-     * Set whether this event should be persisted.
-     */
     public function withPersistence(bool $persist): static
     {
         $clone = clone $this;
@@ -122,8 +83,6 @@ trait HasInventoryEventData
     }
 
     /**
-     * Convert event to a storable payload.
-     *
      * @return array<string, mixed>
      */
     public function toEventPayload(): array
@@ -141,8 +100,6 @@ trait HasInventoryEventData
     }
 
     /**
-     * Get event metadata for storage.
-     *
      * @return array<string, mixed>
      */
     public function getEventMetadata(): array

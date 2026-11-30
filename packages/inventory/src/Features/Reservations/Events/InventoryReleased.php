@@ -25,9 +25,6 @@ final class InventoryReleased implements InventoryEventInterface, ShouldDispatch
         $this->initializeEventData();
     }
 
-    /**
-     * Get the event type identifier.
-     */
     public function getEventType(): string
     {
         return 'inventory.released';

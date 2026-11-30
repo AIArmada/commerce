@@ -15,8 +15,6 @@ enum AlertStatus: string
     case Expired = 'expired';
 
     /**
-     * Get all critical statuses.
-     *
      * @return array<self>
      */
     public static function criticalStatuses(): array
@@ -25,8 +23,6 @@ enum AlertStatus: string
     }
 
     /**
-     * Get all warning statuses.
-     *
      * @return array<self>
      */
     public static function warningStatuses(): array
@@ -35,8 +31,6 @@ enum AlertStatus: string
     }
 
     /**
-     * Get all options for select fields.
-     *
      * @return array<string, string>
      */
     public static function options(): array
@@ -49,9 +43,6 @@ enum AlertStatus: string
         return $options;
     }
 
-    /**
-     * Get a human-readable label.
-     */
     public function label(): string
     {
         return match ($this) {
@@ -65,9 +56,6 @@ enum AlertStatus: string
         };
     }
 
-    /**
-     * Get the badge color for UI.
-     */
     public function color(): string
     {
         return match ($this) {
@@ -97,9 +85,6 @@ enum AlertStatus: string
         };
     }
 
-    /**
-     * Check if this status requires immediate attention.
-     */
     public function requiresImmediateAttention(): bool
     {
         return $this->severity() >= 4;

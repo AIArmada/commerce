@@ -11,9 +11,6 @@ enum ReorderUrgency: string
     case High = 'high';
     case Critical = 'critical';
 
-    /**
-     * Calculate urgency based on days until stockout.
-     */
     public static function fromDaysUntilStockout(?int $days, int $leadTime = 0): self
     {
         if ($days === null) {
