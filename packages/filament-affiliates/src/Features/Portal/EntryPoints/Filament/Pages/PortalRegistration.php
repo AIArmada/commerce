@@ -351,6 +351,7 @@ class PortalRegistration extends FilamentRegister
             ->nationalMode();
     }
 
+    /** @param array<string, mixed> $data */
     protected function createAffiliateForUser(Model $user, array $data): AffiliateRecord
     {
         $owner = $user;

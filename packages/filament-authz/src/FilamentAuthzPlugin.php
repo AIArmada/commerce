@@ -55,6 +55,7 @@ class FilamentAuthzPlugin implements Plugin
 
     protected string | Closure | null $navigationBadge = null;
 
+    /** @var string|array<string>|Closure|null */
     protected string | array | Closure | null $navigationBadgeColor = null;
 
     protected string | Closure | null $navigationParentItem = null;

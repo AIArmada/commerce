@@ -208,6 +208,7 @@ final class ResolutionGapTable
             ->toArray();
     }
 
+    /** @param array<string, mixed> $data */
     public static function runMatch(ResolutionGap $record, array $data): void
     {
         self::assertGapCanMutate($record);

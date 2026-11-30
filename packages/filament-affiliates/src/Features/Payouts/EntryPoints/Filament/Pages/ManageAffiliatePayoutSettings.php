@@ -19,6 +19,7 @@ use UnitEnum;
 
 class ManageAffiliatePayoutSettings extends Page
 {
+    /** @var array<string, mixed>|null */
     public ?array $data = [];
 
     private bool $settingsFallbackWarned = false;

@@ -212,6 +212,7 @@ final class CreateAffiliatePayout extends CreateRecord
         return $options;
     }
 
+    /** @return array<string, string> */
     public static function affiliateOptions(string $search): array
     {
         $query = Affiliate::query()->whereCommercialPurpose();

@@ -48,6 +48,7 @@ final class UplineVisualizationWidget extends Widget
         return max(1, min(self::MAX_DEPTH, $depth));
     }
 
+    /** @return array<int, array<string, mixed>> */
     public function getUplineData(): array
     {
         /** @var Model|null $owner */
@@ -89,6 +90,7 @@ final class UplineVisualizationWidget extends Widget
         return [$this->buildNode($affiliate, 0)];
     }
 
+    /** @return array{total_affiliates: int, active_affiliates: int, max_depth: int, avg_children: float} */
     public function getUplineStats(): array
     {
         /** @var Model|null $owner */
@@ -115,6 +117,7 @@ final class UplineVisualizationWidget extends Widget
         ];
     }
 
+    /** @return array<string, mixed> */
     private function buildNode(Affiliate $affiliate, int $currentDepth): array
     {
         $children = [];

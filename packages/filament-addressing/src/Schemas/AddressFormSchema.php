@@ -22,6 +22,7 @@ use Filament\Forms\Components\TextInput;
 
 class AddressFormSchema
 {
+    /** @return list<Select|TextInput> */
     public static function make(string $prefix = '', ?Address $record = null): array
     {
         $fields = [];

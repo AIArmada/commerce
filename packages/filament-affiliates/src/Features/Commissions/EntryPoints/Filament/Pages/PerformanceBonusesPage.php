@@ -33,6 +33,7 @@ final class PerformanceBonusesPage extends Page implements HasForms, HasTable
     use InteractsWithForms;
     use InteractsWithTable;
 
+    /** @var array<string, mixed>|null */
     public ?array $data = [];
 
     /**
