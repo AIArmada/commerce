@@ -115,6 +115,9 @@ final class DefaultEventLifecycleWorkflow implements EventLifecycleWorkflow
         DB::transaction(function () use ($targetType, $targetId, $reason, $expectedStartsAt): void {
             $target = $this->lockTarget($targetType, $targetId);
             $context = $this->contextOf($target);
+            if ($target instanceof Event) {
+                throw new InvalidArgumentException('Events cannot be delayed; delay an occurrence or session instead.');
+            }
 
             $target->delayed_at = CarbonImmutable::now();
             $target->status_reason = $reason;
@@ -149,6 +152,9 @@ final class DefaultEventLifecycleWorkflow implements EventLifecycleWorkflow
         return DB::transaction(function () use ($targetType, $targetId, $newStartsAt, $newEndsAt, $options): string {
             $target = $this->lockTarget($targetType, $targetId);
             $context = $this->contextOf($target);
+            if ($target instanceof Event) {
+                throw new InvalidArgumentException('Events cannot be rescheduled; reschedule an occurrence or session instead.');
+            }
 
             $startsAt = CarbonImmutable::createFromInterface($newStartsAt)->setTimezone('UTC');
             $endsAt = $newEndsAt === null

@@ -180,10 +180,9 @@ final readonly class EloquentMapsApi implements MapsApi
             ->lock('for update skip locked')
             ->get();
 
-        return $seats
+        return array_values($seats
             ->map(fn (Seat $seat): SeatSnapshot => $this->seatSnapshot($seat))
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function seats(array $seatIds): array
@@ -201,10 +200,9 @@ final readonly class EloquentMapsApi implements MapsApi
             ->orderBy('id')
             ->get();
 
-        return $seats
+        return array_values($seats
             ->map(fn (Seat $seat): SeatSnapshot => $this->seatSnapshot($seat))
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function lockSeats(array $seatIds): array
@@ -223,10 +221,9 @@ final readonly class EloquentMapsApi implements MapsApi
             ->lockForUpdate()
             ->get();
 
-        return $seats
+        return array_values($seats
             ->map(fn (Seat $seat): SeatSnapshot => $this->seatSnapshot($seat))
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function lockSections(array $sectionIds): array
@@ -241,10 +238,9 @@ final readonly class EloquentMapsApi implements MapsApi
             ->lockForUpdate()
             ->get();
 
-        return $sections
+        return array_values($sections
             ->map(fn (SeatSection $section): SeatSectionSnapshot => $this->sectionSnapshot($section))
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function lockSection(string $sectionId): ?SeatSectionSnapshot

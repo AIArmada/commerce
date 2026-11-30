@@ -28,8 +28,13 @@ final readonly class SeedAddressCountryReferencesAction implements CountryLinkSe
         $this->referenceData->seedCurrencies();
         $this->referenceData->seedTimezones();
 
+        $contents = file_get_contents(__DIR__ . '/../../../../resources/data/countries.json');
+        if ($contents === false) {
+            throw new RuntimeException('Unable to read country data file.');
+        }
+
         $countries = json_decode(
-            file_get_contents(__DIR__ . '/../../../../resources/data/countries.json'),
+            $contents,
             true,
             512,
             JSON_THROW_ON_ERROR,
