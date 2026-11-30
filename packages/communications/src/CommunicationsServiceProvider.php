@@ -48,14 +48,26 @@ use AIArmada\Communications\Features\Aggregate\Actions\AttachCommunicationRefere
 use AIArmada\Communications\Features\Aggregate\Actions\CaptureRecipientContent;
 use AIArmada\Communications\Features\Aggregate\Actions\CreateCommunicationAction;
 use AIArmada\Communications\Features\Aggregate\Actions\RecalculateCommunicationStatusAction;
+use AIArmada\Communications\Features\Aggregate\Models\CommunicationBatch;
+use AIArmada\Communications\Features\Aggregate\Models\CommunicationThread;
+use AIArmada\Communications\Features\Aggregate\Policies\CommunicationBatchPolicy;
+use AIArmada\Communications\Features\Aggregate\Policies\CommunicationThreadPolicy;
 use AIArmada\Communications\Features\Delivery\Actions\CaptureNativeNotification;
 use AIArmada\Communications\Features\Delivery\Actions\CommunicationManagerService;
 use AIArmada\Communications\Features\Delivery\Actions\RecordDeliveryOutcome;
+use AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery;
+use AIArmada\Communications\Features\Delivery\Policies\CommunicationDeliveryPolicy;
 use AIArmada\Communications\Features\Delivery\Services\DeliveryFencingService;
 use AIArmada\Communications\Features\Inbox\EntryPoints\Commands\PruneNotificationInboxesCommand;
 use AIArmada\Communications\Features\Inbox\EntryPoints\Http\Livewire\InboxIndex;
+use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationPreference;
+use AIArmada\Communications\Features\RecipientRouting\Policies\CommunicationPreferencePolicy;
 use AIArmada\Communications\Features\RecipientRouting\Queries\CommunicationDestinationResolver;
+use AIArmada\Communications\Features\Suppressions\Models\CommunicationSuppression;
+use AIArmada\Communications\Features\Suppressions\Policies\CommunicationSuppressionPolicy;
 use AIArmada\Communications\Features\Suppressions\Queries\ActiveSuppressionResolver;
+use AIArmada\Communications\Features\Templates\Models\CommunicationTemplate;
+use AIArmada\Communications\Features\Templates\Policies\CommunicationTemplatePolicy;
 use AIArmada\Communications\Integrations\Activitylog\ActivitylogCommunicationAuditRecorder;
 use AIArmada\Communications\Models\Communication;
 use AIArmada\Communications\Platform\ExtensionRegistry;
@@ -163,12 +175,12 @@ final class CommunicationsServiceProvider extends PackageServiceProvider
         }
 
         Gate::policy(Communication::class, CommunicationPolicy::class);
-        Gate::policy(\AIArmada\Communications\Features\Aggregate\Models\CommunicationBatch::class, \AIArmada\Communications\Policies\CommunicationBatchPolicy::class);
-        Gate::policy(\AIArmada\Communications\Features\Aggregate\Models\CommunicationThread::class, \AIArmada\Communications\Policies\CommunicationThreadPolicy::class);
-        Gate::policy(\AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery::class, \AIArmada\Communications\Policies\CommunicationDeliveryPolicy::class);
-        Gate::policy(\AIArmada\Communications\Features\RecipientRouting\Models\CommunicationPreference::class, \AIArmada\Communications\Policies\CommunicationPreferencePolicy::class);
-        Gate::policy(\AIArmada\Communications\Features\Suppressions\Models\CommunicationSuppression::class, \AIArmada\Communications\Policies\CommunicationSuppressionPolicy::class);
-        Gate::policy(\AIArmada\Communications\Features\Templates\Models\CommunicationTemplate::class, \AIArmada\Communications\Policies\CommunicationTemplatePolicy::class);
+        Gate::policy(CommunicationBatch::class, CommunicationBatchPolicy::class);
+        Gate::policy(CommunicationThread::class, CommunicationThreadPolicy::class);
+        Gate::policy(CommunicationDelivery::class, CommunicationDeliveryPolicy::class);
+        Gate::policy(CommunicationPreference::class, CommunicationPreferencePolicy::class);
+        Gate::policy(CommunicationSuppression::class, CommunicationSuppressionPolicy::class);
+        Gate::policy(CommunicationTemplate::class, CommunicationTemplatePolicy::class);
     }
 
     public function bootingPackage(): void

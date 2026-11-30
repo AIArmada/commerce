@@ -2,21 +2,21 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Communications\Policies;
+namespace AIArmada\Communications\Features\Aggregate\Policies;
 
 use AIArmada\CommerceSupport\Policies\EnforcesOwnerScope;
-use AIArmada\Communications\Features\Templates\Models\CommunicationTemplate;
+use AIArmada\Communications\Features\Aggregate\Models\CommunicationBatch;
 
-final class CommunicationTemplatePolicy
+final class CommunicationBatchPolicy
 {
     use EnforcesOwnerScope;
 
     public function viewAny(mixed $user): bool
     {
-        return $user !== null && $this->ownerContextAllowsAccess(CommunicationTemplate::class);
+        return $user !== null && $this->ownerContextAllowsAccess(CommunicationBatch::class);
     }
 
-    public function view(mixed $user, CommunicationTemplate $record): bool
+    public function view(mixed $user, CommunicationBatch $record): bool
     {
         return $user !== null && $this->isViewableInOwnerScope($record);
     }
@@ -26,12 +26,12 @@ final class CommunicationTemplatePolicy
         return false;
     }
 
-    public function update(mixed $user, CommunicationTemplate $record): bool
+    public function update(mixed $user, CommunicationBatch $record): bool
     {
         return false;
     }
 
-    public function delete(mixed $user, CommunicationTemplate $record): bool
+    public function delete(mixed $user, CommunicationBatch $record): bool
     {
         return false;
     }

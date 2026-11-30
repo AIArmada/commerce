@@ -14,7 +14,7 @@ return new class extends Migration
 
         $jsonType = commerce_json_column_type('events', 'jsonb');
 
-        Schema::create($tableName, function (Blueprint $table) use ($jsonType): void {
+        Schema::create($tableName, function (Blueprint $table) use ($jsonType, $tableName): void {
             $table->uuid('id')->primary();
             $table->string('owner_type')->nullable()->index();
             $table->string('owner_id')->nullable()->index();

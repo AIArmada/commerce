@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Communications\Policies;
+namespace AIArmada\Communications\Features\Aggregate\Policies;
 
 use AIArmada\CommerceSupport\Policies\EnforcesOwnerScope;
 use AIArmada\Communications\Features\Aggregate\Models\CommunicationThread;
