@@ -7,9 +7,6 @@ namespace AIArmada\Shipping\Data;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use DateTimeInterface;
 
-/**
- * Rate quote data from a carrier.
- */
 final readonly class RateQuoteData
 {
     public function __construct(

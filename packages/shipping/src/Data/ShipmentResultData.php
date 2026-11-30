@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Shipping\Data;
 
-/**
- * Result of creating a shipment with a carrier.
- */
 final readonly class ShipmentResultData
 {
     /**

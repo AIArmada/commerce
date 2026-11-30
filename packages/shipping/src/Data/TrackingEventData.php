@@ -6,9 +6,6 @@ namespace AIArmada\Shipping\Data;
 
 use DateTimeInterface;
 
-/**
- * A single tracking event.
- */
 final readonly class TrackingEventData
 {
     public function __construct(
