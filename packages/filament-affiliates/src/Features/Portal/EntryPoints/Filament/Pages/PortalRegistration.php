@@ -129,7 +129,7 @@ class PortalRegistration extends FilamentRegister
     public function getSubheading(): ?string
     {
         if (! $this->registrationEnabled) {
-            return __('Registration is currently closed.');
+            return (string) __('Registration is currently closed.');
         }
 
         return match ($this->approvalMode) {

@@ -287,7 +287,7 @@ final class AffiliateForm
         $cases = $enum::cases();
 
         return collect($cases)
-            ->mapWithKeys(static fn ($case): array => [$case->value => method_exists($case, 'label') ? $case->label() : ucfirst($case->value)])
+            ->mapWithKeys(static fn ($case): array => [$case->value => method_exists($case, 'label') ? $case->label() : ucfirst((string) $case->value)])
             ->toArray();
     }
 

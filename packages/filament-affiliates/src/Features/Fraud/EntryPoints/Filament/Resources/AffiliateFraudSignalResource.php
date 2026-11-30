@@ -74,7 +74,7 @@ final class AffiliateFraudSignalResource extends Resource
                 Tables\Columns\TextColumn::make('affiliate_name')
                     ->label('Affiliate')
                     ->searchable(query: fn (Builder $query, string $search): Builder => AffiliateReferenceProjection::search($query, $search))
-                    ->sortable(query: fn (Builder $query, string $direction): Builder => $query->orderBy('affiliate_reference.affiliate_name', $direction)),
+                    ->sortable(query: fn (Builder $query, string $direction): Builder => $query->orderBy('affiliate_reference.affiliate_name', mb_strtolower($direction) === 'desc' ? 'desc' : 'asc')),
 
                 Tables\Columns\TextColumn::make('rule_code')
                     ->badge()

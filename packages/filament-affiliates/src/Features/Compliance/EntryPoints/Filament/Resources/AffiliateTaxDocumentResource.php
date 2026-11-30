@@ -85,7 +85,7 @@ final class AffiliateTaxDocumentResource extends Resource
                 TextColumn::make('affiliate_name')
                     ->label('Affiliate')
                     ->searchable(query: fn (Builder $query, string $search): Builder => AffiliateReferenceProjection::search($query, $search))
-                    ->sortable(query: fn (Builder $query, string $direction): Builder => $query->orderBy('affiliate_reference.affiliate_name', $direction)),
+                    ->sortable(query: fn (Builder $query, string $direction): Builder => $query->orderBy('affiliate_reference.affiliate_name', mb_strtolower($direction) === 'desc' ? 'desc' : 'asc')),
 
                 TextColumn::make('document_type')
                     ->badge(),
