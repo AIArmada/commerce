@@ -86,7 +86,7 @@ final class EloquentCatalogApi implements CatalogApi
         $offers = AffiliateOffer::query()
             ->withoutGlobalScopes()
             ->where('site_id', $siteId)
-            ->get();
+            ->lazyById(500);
 
         foreach ($offers as $offer) {
             app(DeleteOffer::class)->execute($offer);

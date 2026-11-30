@@ -14,7 +14,6 @@ use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
 use AIArmada\Signals\Support\SavedSignalReportDefinition;
 use AIArmada\Signals\Support\SignalReportRevenue;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\DB;
 
 final class AcquisitionReportService implements AcquisitionReportRead, ReportInterface
 {
@@ -49,14 +48,18 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
         );
         $campaignExpression = $this->dimensionExpression($query, 'campaign', $context['attribution_model'], $context['conversion_event_name']);
 
+        $totals = (clone $query)->toBase()
+            ->selectRaw('COUNT(*) as attributed_events')
+            ->selectRaw('COUNT(DISTINCT COALESCE(signal_identity_id, signal_session_id, id)) as visitors')
+            ->selectRaw("SUM(CASE WHEN event_category = 'conversion' THEN 1 ELSE 0 END) as conversions")
+            ->selectRaw("COUNT(DISTINCT {$campaignExpression}) as campaigns")
+            ->first();
+
         return [
-            'attributed_events' => (int) (clone $query)->count(),
-            'visitors' => $this->distinctActorCount(clone $query),
-            'conversions' => (int) (clone $query)->where('event_category', 'conversion')->count(),
-            'campaigns' => (int) (clone $query)
-                ->whereRaw("{$campaignExpression} IS NOT NULL")
-                ->distinct(DB::raw($campaignExpression))
-                ->count(DB::raw($campaignExpression)),
+            'attributed_events' => (int) ($totals->attributed_events ?? 0),
+            'visitors' => (int) ($totals->visitors ?? 0),
+            'conversions' => (int) ($totals->conversions ?? 0),
+            'campaigns' => (int) ($totals->campaigns ?? 0),
             ...SignalReportRevenue::shape($context['tracked_property_id'], SignalReportRevenue::byCurrency(clone $query)),
         ];
     }
@@ -169,7 +172,7 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
         $innerActorExpression = $this->actorExpression('attribution_events');
 
         return sprintf(
-            '(select attribution_events.%1$s from %2$s where attribution_events.tracked_property_id = %3$s.tracked_property_id and %4$s = %5$s and attribution_events.occurred_at <= %3$s.occurred_at and attribution_events.%1$s is not null order by attribution_events.occurred_at %6$s, attribution_events.id %6$s limit 1)',
+            '(select attribution_events.%1$s from %2$s where attribution_events.tracked_property_id = %3$s.tracked_property_id and %4$s = %5$s and (attribution_events.owner_type = %3$s.owner_type or (attribution_events.owner_type is null and %3$s.owner_type is null)) and (attribution_events.owner_id = %3$s.owner_id or (attribution_events.owner_id is null and %3$s.owner_id is null)) and attribution_events.occurred_at <= %3$s.occurred_at and attribution_events.%1$s is not null order by attribution_events.occurred_at %6$s, attribution_events.id %6$s limit 1)',
             $field,
             $subqueryTable,
             $table,
@@ -203,15 +206,5 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
                 : SavedSignalReportDefinition::attributionModel($settings),
             'conversion_event_name' => SavedSignalReportDefinition::conversionEventName($settings),
         ];
-    }
-
-    /**
-     * @param  Builder<SignalEvent>  $query
-     */
-    private function distinctActorCount(Builder $query): int
-    {
-        return (int) $query
-            ->selectRaw('COUNT(DISTINCT COALESCE(signal_identity_id, signal_session_id, id)) as aggregate')
-            ->value('aggregate');
     }
 }
