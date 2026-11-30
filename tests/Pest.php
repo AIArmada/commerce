@@ -358,10 +358,10 @@ function createEventPass(TicketType $ticketType, ?EventRegistration $registratio
     ], $attributes));
 }
 
-pest()->beforeEach(function (): void {
+pest()->in('src/Customers')->beforeEach(function (): void {
     config()->set('customers.features.owner.enabled', true);
     config()->set('customers.features.owner.include_global', false);
-})->in('src/Customers');
+});
 
 /**
  * Capture after-commit callbacks at the transaction manager, including
