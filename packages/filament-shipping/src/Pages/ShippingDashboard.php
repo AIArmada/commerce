@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentShipping\Pages;
 
+use AIArmada\FilamentShipping\Resources\ShipmentResource;
 use AIArmada\FilamentShipping\Widgets\CarrierPerformanceWidget;
 use AIArmada\FilamentShipping\Widgets\PendingActionsWidget;
 use AIArmada\FilamentShipping\Widgets\PendingShipmentsWidget;
@@ -15,6 +16,11 @@ use UnitEnum;
 
 class ShippingDashboard extends Page
 {
+    public static function canAccess(): bool
+    {
+        return ShipmentResource::canViewAny();
+    }
+
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedChartBar;
 
     /** @var view-string */

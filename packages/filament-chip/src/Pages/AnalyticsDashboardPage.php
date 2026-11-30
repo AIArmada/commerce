@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\FilamentChip\Pages;
 
 use AIArmada\Chip\Features\Collect\Api\PurchaseAnalytics;
+use AIArmada\FilamentChip\Resources\PurchaseResource;
+use AIArmada\FilamentChip\Support\ChipOwnerAccess;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
@@ -13,6 +15,11 @@ use Filament\Support\Icons\Heroicon;
 
 class AnalyticsDashboardPage extends Page
 {
+    public static function canAccess(): bool
+    {
+        return ChipOwnerAccess::hasContext() && PurchaseResource::canViewAny();
+    }
+
     public string $period = '30';
 
     /** @var array<string, mixed> */
@@ -46,7 +53,7 @@ class AnalyticsDashboardPage extends Page
 
     public static function shouldRegisterNavigation(): bool
     {
-        return true;
+        return static::canAccess();
     }
 
     public function mount(): void
@@ -56,6 +63,8 @@ class AnalyticsDashboardPage extends Page
 
     public function loadMetrics(): void
     {
+        abort_unless(static::canAccess(), 403);
+
         // Livewire-exposed period is user input: accept only the supported
         // ranges so a tampered value cannot trigger unbounded scans.
         if (! in_array($this->period, ['7', '30', '90'], true)) {

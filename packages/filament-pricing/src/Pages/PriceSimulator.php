@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Contracts\Priceable;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\Customers\Models\Customer;
+use AIArmada\FilamentPricing\Resources\PriceListResource;
 use AIArmada\FilamentPricing\Support\CatalogReference;
 use AIArmada\Pricing\Contracts\PriceCalculatorInterface;
 use AIArmada\Products\Models\Product;
@@ -32,6 +33,11 @@ use UnitEnum;
 
 final class PriceSimulator extends Page
 {
+    public static function canAccess(): bool
+    {
+        return PriceListResource::canViewAny();
+    }
+
     /** @var array<string, mixed>|null */
     public ?array $data = [];
 

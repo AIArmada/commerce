@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCashierChip\CustomerPortal\Pages;
 
+use AIArmada\FilamentCashierChip\Resources\SubscriptionResource;
 use AIArmada\FilamentCashierChip\Widgets\ActiveSubscribersWidget;
 use AIArmada\FilamentCashierChip\Widgets\AttentionRequiredWidget;
 use AIArmada\FilamentCashierChip\Widgets\ChurnRateWidget;
@@ -18,6 +19,11 @@ use UnitEnum;
 
 final class BillingDashboard extends Page
 {
+    public static function canAccess(): bool
+    {
+        return SubscriptionResource::canViewAny();
+    }
+
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedChartBarSquare;
 
     /** @var view-string */

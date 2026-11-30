@@ -133,7 +133,7 @@ class CurrencyResource extends Resource
                 TextInput::make('thousands_separator')
                     ->maxLength(1),
             ])
-            ->disabled(self::isReadOnly());
+            ->disabled(static::isReadOnly());
     }
 
     public static function getPages(): array
