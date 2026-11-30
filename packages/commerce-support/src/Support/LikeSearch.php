@@ -73,10 +73,7 @@ final class LikeSearch
             ? 'ILIKE'
             : 'LIKE';
 
-        $wrapped = $query->getGrammar()->wrap($column);
-        $escape = self::escapeClause($query);
-
-        $query->whereRaw("{$wrapped} {$operator} ? {$escape}", [$pattern], $boolean);
+        $query->whereRaw(new IdentifierExpression("%s {$operator} ? " . self::escapeClause($query), [$column]), [$pattern], $boolean);
 
         return $query;
     }

@@ -7,18 +7,19 @@ namespace AIArmada\AffiliateNetwork\Platform;
 use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
 use AIArmada\CommerceSupport\Data\OwnerScopeConfig;
 use AIArmada\CommerceSupport\Data\OwnerTableReference;
+use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\CommerceSupport\Traits\HasOwner;
+use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Query\Builder as QueryBuilder;
-use Illuminate\Database\Query\Expression;
 use RuntimeException;
 use Throwable;
 
@@ -114,14 +115,12 @@ trait ScopesByBelongsToOwner
     private static function affiliateKeyExpression(Model $model, OwnerTableReference $source): Expression
     {
         $connection = $model->getConnection();
-        $key = $connection->getQueryGrammar()->wrap($source->keyColumn);
-
-        return new Expression(match ($connection->getDriverName()) {
-            'pgsql', 'sqlite' => 'CAST(' . $key . ' AS TEXT)',
-            'mysql', 'mariadb' => 'CAST(' . $key . ' AS CHAR)',
-            'sqlsrv' => 'CAST(' . $key . ' AS NVARCHAR(255))',
-            default => $key,
-        });
+        return new IdentifierExpression(match ($connection->getDriverName()) {
+            'pgsql', 'sqlite' => 'CAST(%s AS TEXT)',
+            'mysql', 'mariadb' => 'CAST(%s AS CHAR)',
+            'sqlsrv' => 'CAST(%s AS NVARCHAR(255))',
+            default => '%s',
+        }, [$source->keyColumn]);
     }
 
     private static function affiliateOwnerQuery(Model $model, OwnerTableReference $source, OwnerScopeConfig $config): QueryBuilder
