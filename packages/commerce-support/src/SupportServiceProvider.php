@@ -67,12 +67,12 @@ final class SupportServiceProvider extends PackageServiceProvider
             ->name('commerce-support')
             ->hasConfigFile('commerce-support')
             ->hasMigrations([
-                '1970_01_01_000001_create_saved_searches_table',
-                '1970_01_01_000002_create_reports_table',
-                '1970_01_01_000003_create_notification_preferences_table',
-                '1970_01_01_000004_create_languages_table',
-                '1970_01_01_000005_create_currencies_table',
-                '1970_01_01_000006_create_timezones_table',
+                '1970_01_01_000005_create_saved_searches_table',
+                '1970_01_01_000006_create_reports_table',
+                '1970_01_01_000007_create_notification_preferences_table',
+                '1970_01_01_000008_create_languages_table',
+                '1970_01_01_000009_create_currencies_table',
+                '1970_01_01_000010_create_timezones_table',
             ])
             ->hasCommands([
                 Commands\SetupCommand::class,
