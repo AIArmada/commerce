@@ -72,6 +72,9 @@ beforeEach(function (): void {
         }
     }
 
+    Gate::define('resolution-gap.viewAny', fn (): bool => true);
+    Gate::define('resolution-gap.view', fn (): bool => true);
+    Gate::define('resolution-gap.update', fn (): bool => true);
     Gate::define('address-snapshot.view', fn (): bool => true);
     Gate::define('address-snapshot.viewAny', fn (): bool => true);
     Gate::policy(Address::class, AddressAdminCapabilitiesTestPolicy::class);

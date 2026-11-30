@@ -10,8 +10,8 @@ use AIArmada\Rewards\Enums\RewardPointMovementKind;
 use AIArmada\Rewards\Features\Points\Models\RewardPointLot;
 use AIArmada\Rewards\Features\Points\Models\RewardPointMovement;
 use AIArmada\Rewards\Features\Points\Persistence\RewardPointLotScope;
-use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -46,8 +46,7 @@ final class RewardPointLedger
             . ' WHERE r.lot_id = ' . $lotTable . '.id AND r.kind = ?'
             . ' AND NOT EXISTS (SELECT 1 FROM ' . $movementTable . ' x WHERE x.linked_movement_id = r.id)), 0) > 0';
 
-        return RewardPointLot::query()
-            ->when(config('rewards.owner.enabled', true), static fn (Builder $query): Builder => $query->where(fn (Builder $scope): Builder => $scope->whereIn('program_id', app(RewardProgramLockApi::class)->accessibleProgramIds())->orWhere(fn (Builder $unbound): Builder => $unbound->where('owner_scope', RewardPointLotScope::currentOwnerScope())->where(fn (Builder $missing): Builder => $missing->whereNull('program_id')->orWhereNotIn('program_id', app(RewardProgramLockApi::class)->allProgramIds())))))
+        $lots = RewardPointLot::query()
             ->where('recipient_type', $recipientType)
             ->where('recipient_id', $recipientId)
             ->where('family_key', $familyKey)
@@ -68,6 +67,10 @@ final class RewardPointLedger
             ->orderBy('id')
             ->lockForUpdate()
             ->get();
+
+        RewardPointLotScope::assertAccessible($lots);
+
+        return $lots;
     }
 
     public static function isExpired(RewardPointLot $lot, CarbonImmutable $asOf): bool
@@ -242,10 +245,9 @@ final class RewardPointLedger
             ->where('l.recipient_id', $recipientId)
             ->where('l.family_key', $familyKey)
             ->where('l.unit', $unit)
-            ->when(config('rewards.owner.enabled', true), static fn (\Illuminate\Database\Query\Builder $query): \Illuminate\Database\Query\Builder => $query->where(fn (\Illuminate\Database\Query\Builder $scope): \Illuminate\Database\Query\Builder => $scope->whereIn('l.program_id', app(RewardProgramLockApi::class)->accessibleProgramIds())->orWhere(fn (\Illuminate\Database\Query\Builder $unbound): \Illuminate\Database\Query\Builder => $unbound->where('l.owner_scope', RewardPointLotScope::currentOwnerScope())->where(fn (\Illuminate\Database\Query\Builder $missing): \Illuminate\Database\Query\Builder => $missing->whereNull('l.program_id')->orWhereNotIn('l.program_id', app(RewardProgramLockApi::class)->allProgramIds())))))
-            ->groupBy('l.id', 'l.available_at', 'l.expires_at', 'l.program_id', 'l.award_id')
+            ->groupBy('l.id', 'l.available_at', 'l.expires_at', 'l.program_id', 'l.award_id', 'l.owner_scope')
             ->selectRaw(
-                'l.id, l.program_id, l.award_id, l.available_at, l.expires_at,'
+                'l.id, l.program_id, l.award_id, l.available_at, l.expires_at, l.owner_scope,'
                 . ' COALESCE(SUM(CASE WHEN m.kind IN (?, ?, ?) THEN m.delta'
                 . ' WHEN m.kind IN (?, ?) THEN -m.delta ELSE 0 END), 0) AS residual_excluding_reserve,'
                 . ' COALESCE(SUM(CASE WHEN m.kind = ? THEN m.delta ELSE 0 END), 0) AS spent_sum,'
@@ -266,6 +268,14 @@ final class RewardPointLedger
 
         if ($rows->isEmpty()) {
             return new RewardPointBuckets;
+        }
+
+        if (config('rewards.owner.enabled', true)) {
+            foreach ($rows as $row) {
+                if ($row->program_id === null && $row->owner_scope !== RewardPointLotScope::currentOwnerScope()) {
+                    throw new AuthorizationException('Point lot belongs to a different owner scope.');
+                }
+            }
         }
 
         RewardPointLotScope::assertScopeIds(

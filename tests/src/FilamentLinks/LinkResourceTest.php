@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
+use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentLinks\Resources\LinkResource;
@@ -25,7 +26,6 @@ use Filament\Tables\Table;
 use Illuminate\Support\Str;
 use Livewire\Component;
 use Livewire\Livewire;
-use Spatie\Permission\Models\Role;
 
 class LinkResourceHostComponent extends Component implements HasActions, HasSchemas, HasTable
 {

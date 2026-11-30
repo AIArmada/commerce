@@ -25,6 +25,11 @@ use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 beforeEach(function (): void {
+    $this->actingAs(User::factory()->create());
+    foreach (['resolution-gap.viewAny', 'resolution-gap.view', 'resolution-gap.update', 'address-area.view', 'address-area.update'] as $ability) {
+        Gate::define($ability, fn (): bool => true);
+    }
+
     app(CountryDatasetSeeder::class)->execute();
 
     app(AddressAreaImporter::class)->execute(new ArrayAddressAreaSource('areas', [

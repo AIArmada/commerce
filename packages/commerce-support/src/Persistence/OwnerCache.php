@@ -180,7 +180,11 @@ final class OwnerCache
     {
         $connection = $query->getConnection();
 
-        if ($connection instanceof Connection === false || $connection->transactionLevel() > 0) {
+        if (! $connection instanceof Connection) {
+            return $callback();
+        }
+
+        if ($connection->transactionLevel() > 0) {
             return $callback();
         }
 
