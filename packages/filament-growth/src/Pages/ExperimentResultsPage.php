@@ -445,7 +445,7 @@ final class ExperimentResultsPage extends Page implements HasForms
             ? OwnerUiScope::applyForRecordOwner(
                 TrackedProperty::query(),
                 $experiment,
-                recordConfigKey: 'growth.features.owner',
+                recordConfigKey: 'growth.owner',
                 queryConfigKey: 'signals.owner',
             )
             : OwnerUiScope::apply(TrackedProperty::query());

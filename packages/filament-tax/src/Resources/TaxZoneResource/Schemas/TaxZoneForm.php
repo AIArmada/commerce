@@ -6,6 +6,7 @@ namespace AIArmada\FilamentTax\Resources\TaxZoneResource\Schemas;
 
 use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Tax\Models\TaxZone;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -38,7 +39,7 @@ final class TaxZoneForm
                                     ->required()
                                     ->maxLength(20)
                                     ->unique(ignoreRecord: true, modifyRuleUsing: function (Unique $rule): Unique {
-                                        if (! config('tax.features.owner.enabled', false)) {
+                                        if (! OwnerScopeConfigFactory::fromConfig('tax.owner')->enabled) {
                                             return $rule;
                                         }
 

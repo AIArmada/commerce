@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentProducts\Widgets;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentProducts\Resources\ProductResource;
 use AIArmada\Products\Enums\ProductStatus;
 use AIArmada\Products\Enums\ProductType;
@@ -96,7 +97,7 @@ final class ProductTypeDistributionWidget extends BaseWidget
 
     private function withResolvedOwnerOrExplicitGlobal(callable $callback): mixed
     {
-        if ((bool) config('products.features.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
             OwnerContext::assertResolvedOrExplicitGlobal(
                 OwnerContext::resolve(),
                 'Product type distribution requires an owner context or explicit global context.',

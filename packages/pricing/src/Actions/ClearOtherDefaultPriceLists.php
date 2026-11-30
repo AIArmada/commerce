@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Pricing\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Pricing\Models\PriceList;
 use Illuminate\Auth\Access\AuthorizationException;
 
@@ -14,7 +15,7 @@ final readonly class ClearOtherDefaultPriceLists
     {
         $query = PriceList::query();
 
-        if (config('pricing.features.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('pricing.owner')->enabled) {
             $owner = OwnerContext::resolve();
             OwnerContext::assertResolvedOrExplicitGlobal($owner);
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentProducts\Widgets;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentProducts\Resources\CategoryResource;
 use AIArmada\FilamentProducts\Resources\ProductResource;
 use AIArmada\Products\Models\Category;
@@ -93,7 +94,7 @@ final class CategoryDistributionChart extends ChartWidget
 
     private function withResolvedOwnerOrExplicitGlobal(callable $callback): mixed
     {
-        if ((bool) config('products.features.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
             OwnerContext::assertResolvedOrExplicitGlobal(
                 OwnerContext::resolve(),
                 'Category distribution requires an owner context or explicit global context.',

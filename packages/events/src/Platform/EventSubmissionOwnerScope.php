@@ -6,6 +6,7 @@ namespace AIArmada\Events\Platform;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScope;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -53,7 +54,7 @@ final class EventSubmissionOwnerScope implements Scope
                         ->where($model->qualifyColumn('target_id'), $owner->getKey());
 
                     if (! OwnerScopeOverride::suppressIncludeGlobal()
-                        && (bool) config('events.features.owner.include_global', false)) {
+                        && OwnerScopeConfigFactory::fromConfig('events.owner')->includeGlobal) {
                         $ownerQuery->orWhere(function (Builder $globalQuery) use ($model): void {
                             $globalQuery
                                 ->whereNull($model->qualifyColumn('target_type'))
@@ -229,6 +230,6 @@ final class EventSubmissionOwnerScope implements Scope
 
     private static function enabled(): bool
     {
-        return (bool) config('events.features.owner.enabled', true);
+        return OwnerScopeConfigFactory::fromConfig('events.owner')->enabled;
     }
 }

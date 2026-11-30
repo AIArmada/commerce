@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Pricing\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Pricing\Models\PriceList;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Arr;
@@ -27,7 +28,7 @@ final readonly class EnsurePriceListBySlug
             $query = PriceList::query();
             $owner = null;
 
-            if (config('pricing.features.owner.enabled', false)) {
+            if (OwnerScopeConfigFactory::fromConfig('pricing.owner')->enabled) {
                 $owner = OwnerContext::resolve();
                 OwnerContext::assertResolvedOrExplicitGlobal($owner);
                 $query->forOwner($owner, false);

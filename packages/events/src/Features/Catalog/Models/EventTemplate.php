@@ -50,7 +50,7 @@ final class EventTemplate extends Model
     use HasOwnerScopeConfig;
     use HasUuids;
 
-    protected static string $ownerScopeConfigKey = 'events.features.owner';
+    protected static string $ownerScopeConfigKey = 'events.owner';
 
     protected $fillable = [
         'templateable_type', 'templateable_id',
