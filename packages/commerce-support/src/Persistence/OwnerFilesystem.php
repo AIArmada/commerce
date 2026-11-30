@@ -83,7 +83,7 @@ final class OwnerFilesystem
     {
         $fullPath = self::path($owner, $relativePath);
 
-        if (! self::disk()->exists($fullPath)) {
+        if (self::disk()->exists($fullPath) === false) {
             return $default;
         }
 
@@ -115,7 +115,7 @@ final class OwnerFilesystem
     {
         $fullPath = self::path($owner, $relativePath);
 
-        if (! self::disk()->exists($fullPath)) {
+        if (self::disk()->exists($fullPath) === false) {
             return null;
         }
 
@@ -130,7 +130,7 @@ final class OwnerFilesystem
     {
         $fullPath = self::path($owner, $relativePath);
 
-        if (! self::disk()->exists($fullPath)) {
+        if (self::disk()->exists($fullPath) === false) {
             return null;
         }
 
@@ -184,10 +184,12 @@ final class OwnerFilesystem
 
         $decoded = $relativePath;
 
-        for ($i = 0; $i < 3; $i++) {
+        foreach ([1, 2, 3] as $attempt) {
             $next = rawurldecode($decoded);
 
-            if ($next === $decoded) {
+            if ($next === $decoded || $attempt === 3) {
+                $decoded = $next;
+
                 break;
             }
 

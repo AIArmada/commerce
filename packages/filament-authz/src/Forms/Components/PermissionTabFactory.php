@@ -208,7 +208,7 @@ final class PermissionTabFactory
     }
 
     /**
-     * @param  Collection<string, Collection<int, array<string, mixed>>>  $grouped
+     * @param  Collection<string, Collection<int, array{class: class-string, permission: string, label: string}>>  $grouped
      * @return array<Section>
      */
     protected static function getGroupedPageSections(Collection $grouped, int $checkboxColumns): array
@@ -280,7 +280,7 @@ final class PermissionTabFactory
     }
 
     /**
-     * @param  Collection<string, Collection<int, array<string, mixed>>>  $grouped
+     * @param  Collection<string, Collection<int, array{class: class-string, permission: string, label: string}>>  $grouped
      * @return array<Section>
      */
     protected static function getGroupedWidgetSections(Collection $grouped, int $checkboxColumns): array
@@ -330,7 +330,7 @@ final class PermissionTabFactory
             ->label(__('filament-authz::filament-authz.tabs.custom'))
             ->icon('heroicon-o-cog-6-tooth')
             ->badge(count($custom))
-            ->visible(! empty($custom))
+            ->visible(empty($custom) === false)
             ->schema([
                 Section::make(__('filament-authz::filament-authz.section.custom'))
                     ->description(__('filament-authz::filament-authz.section.custom_description'))
@@ -498,17 +498,17 @@ final class PermissionTabFactory
      */
     public static function setPermissionStateForRecord(CheckboxList $component, ?Model $record): void
     {
-        if ($record === null || ! method_exists($record, 'permissions')) {
+        if ($record === null || method_exists($record, 'permissions') === false) {
             return;
         }
 
-        if (! $record->relationLoaded('permissions')) {
+        if ($record->relationLoaded('permissions') === false) {
             $record->load('permissions');
         }
 
         $permissions = $record->getRelationValue('permissions');
 
-        if (! $permissions instanceof Collection) {
+        if (($permissions instanceof Collection) === false) {
             return;
         }
 
@@ -532,7 +532,7 @@ final class PermissionTabFactory
     {
         $sets = self::$recordPermissionSets ??= new WeakMap;
 
-        if (! isset($sets[$permissions])) {
+        if (isset($sets[$permissions]) === false) {
             $names = $permissions->pluck('name')
                 ->filter(static fn (mixed $name): bool => is_string($name))
                 ->values()
@@ -554,7 +554,7 @@ final class PermissionTabFactory
     {
         $plugin = static::getPlugin();
 
-        if (! $plugin?->hasLocalizedPermissionLabels()) {
+        if ($plugin?->hasLocalizedPermissionLabels() !== true) {
             return $permissions;
         }
 
