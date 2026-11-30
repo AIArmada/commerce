@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\Fixtures\TaxGeography;
+
 use AIArmada\Checkout\Data\PaymentStatus;
 use AIArmada\Checkout\Drivers\TaxAdapter;
 use AIArmada\Checkout\Models\CheckoutSession;
@@ -195,10 +197,11 @@ it('does not advertise an exemption when no taxable line was evaluated', functio
 });
 
 it('memoizes rates and exemptions across a multi-line tax calculation', function (): void {
+    TaxGeography::seed();
     $zone = TaxZone::query()->create([
         'name' => 'Memo Zone',
         'code' => 'MEMO-ZONE',
-        'countries' => ['MY'],
+        'country_id' => TaxGeography::country('MY')->id,
         'is_active' => true,
     ]);
 
@@ -264,8 +267,14 @@ it('memoizes rates and exemptions across a multi-line tax calculation', function
 });
 
 it('preserves layered jurisdiction components in checkout totals and breakdowns', function (): void {
-    $base = TaxZone::query()->create(['name' => 'State', 'code' => 'TEST-STATE', 'countries' => ['US'], 'states' => ['CA'], 'type' => 'state', 'jurisdiction_level' => 'state', 'shipping_taxable' => true]);
-    $local = TaxZone::query()->create(['name' => 'County', 'code' => 'TEST-COUNTY', 'countries' => ['US'], 'states' => ['CA'], 'type' => 'state', 'jurisdiction_level' => 'county', 'is_additive' => true, 'requires_jurisdiction_confirmation' => true, 'shipping_taxable' => true]);
+    TaxGeography::seed();
+    TaxSettings::fake([
+        'enabled' => true,
+        'pricesIncludeTax' => false,
+        'shippingTaxable' => true,
+    ]);
+    $base = TaxZone::query()->create(['name' => 'State', 'code' => 'TEST-STATE', 'country_id' => TaxGeography::country('US')->id, 'state_id' => TaxGeography::state('US', 'CA')->id, 'jurisdiction_level' => 'state', 'shipping_taxable' => true]);
+    $local = TaxZone::query()->create(['name' => 'County', 'code' => 'TEST-COUNTY', 'country_id' => TaxGeography::country('US')->id, 'state_id' => TaxGeography::state('US', 'CA')->id, 'jurisdiction_level' => 'county', 'is_additive' => true, 'requires_jurisdiction_confirmation' => true, 'shipping_taxable' => true]);
     TaxRate::query()->create(['zone_id' => $base->id, 'name' => 'State tax', 'rate' => 500]);
     TaxRate::query()->create(['zone_id' => $local->id, 'name' => 'County tax', 'rate' => 100]);
 

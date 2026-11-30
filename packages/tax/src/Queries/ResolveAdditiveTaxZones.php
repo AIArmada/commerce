@@ -30,10 +30,10 @@ final class ResolveAdditiveTaxZones
 
         $owner = TaxOwnerScope::resolve($context);
 
-        $key = serialize([$address, config('tax.features.owner.enabled', false), $owner?->getMorphClass(), $owner?->getKey(), TaxOwnerScope::includesGlobal()]);
+        $key = serialize([$address, $base?->id, config('tax.features.owner.enabled', false), $owner?->getMorphClass(), $owner?->getKey(), TaxOwnerScope::includesGlobal()]);
 
         /** @var Closure(): list<TaxZone> $load */
-        $load = static function () use ($address, $context, $owner): array {
+        $load = static function () use ($address, $context, $owner, $base): array {
             $query = TaxOwnerScope::apply(TaxZone::forGeography($address), $context)
                 ->where('is_additive', true)
                 ->reorder();
@@ -67,14 +67,14 @@ final class ResolveAdditiveTaxZones
                 $zones[] = $zone;
             }
 
+            if ($zones !== [] && ($base === null || ! TaxZone::forGeography($address)->whereKey($base->id)->exists())) {
+                throw new InvalidArgumentException('Additive jurisdictions require a matching base tax zone.');
+            }
+
             return $zones;
         };
 
         $zones = $memo === null ? $load() : $memo->jurisdictions($key, $load);
-
-        if ($zones !== [] && ($base === null || ! TaxZone::forGeography($address)->whereKey($base->id)->exists())) {
-            throw new InvalidArgumentException('Additive jurisdictions require a matching base tax zone.');
-        }
 
         return $zones;
     }

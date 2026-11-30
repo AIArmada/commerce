@@ -285,7 +285,7 @@ describe('TaxZone', function () use ($bindTaxOwnerForScoping): void {
             'name' => 'Other Owner Zone',
             'code' => 'OTHER',
             'description' => null,
-            'type' => 'country',
+
             'country_id' => null,
             'state_id' => null,
             'priority' => 0,
@@ -340,7 +340,6 @@ describe('TaxZone', function () use ($bindTaxOwnerForScoping): void {
         $this->assertFalse($zone->is_default);
         $this->assertTrue($zone->is_active);
     });
-
 });
 
 it('rejects states belonging to a different canonical country', function (): void {

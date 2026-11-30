@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\Fixtures\TaxGeography;
+
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
@@ -57,6 +59,7 @@ use Livewire\Component as LivewireComponent;
 uses(TestCase::class);
 
 beforeEach(function (): void {
+    TaxGeography::seed();
     $taxConfig = require dirname(__DIR__, 4) . '/packages/tax/config/tax.php';
     config()->set('tax.features.exemptions.entities', $taxConfig['features']['exemptions']['entities']);
 
@@ -723,7 +726,7 @@ it('requires both zone and rate view permissions for the country rate review', f
     config()->set('tax.features.owner.enabled', false);
     test()->actingAs(roundTwoUser('country-review-action@example.com'));
 
-    $zone = TaxZone::query()->create(['name' => 'Singapore', 'code' => 'SG', 'countries' => ['SG']]);
+    $zone = TaxZone::query()->create(['name' => 'Singapore', 'code' => 'SG', 'country_id' => TaxGeography::country('SG')->id]);
 
     $action = function () use ($zone): Action {
         $page = new class extends ViewTaxZone
