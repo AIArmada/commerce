@@ -11,6 +11,7 @@ use Illuminate\Validation\Rule;
 
 final class ValidationRuleBuilder
 {
+    /** @return list<string|Closure|\Illuminate\Validation\Rules\In> */
     public function build(QuestionDefinition $question): array
     {
         $rules = [];
@@ -42,6 +43,11 @@ final class ValidationRuleBuilder
         };
     }
 
+    /**
+     * @param  list<string|Closure|\Illuminate\Validation\Rules\In>  $rules
+     * @param  array<string, mixed>  $settings
+     * @return list<string|Closure|\Illuminate\Validation\Rules\In>
+     */
     private function inputRules(FeedbackQuestionType $type, QuestionDefinition $question, array $rules, array $settings): array
     {
         $rules[] = match ($type) {
@@ -78,6 +84,10 @@ final class ValidationRuleBuilder
         return $rules;
     }
 
+    /**
+     * @param  list<string|Closure|\Illuminate\Validation\Rules\In>  $rules
+     * @return list<string|Closure|\Illuminate\Validation\Rules\In>
+     */
     private function choiceRules(FeedbackQuestionType $type, QuestionDefinition $question, array $rules): array
     {
         if ($type === FeedbackQuestionType::MultipleChoice || $type === FeedbackQuestionType::Ranking) {
@@ -114,6 +124,11 @@ final class ValidationRuleBuilder
         return $rules;
     }
 
+    /**
+     * @param  list<string|Closure|\Illuminate\Validation\Rules\In>  $rules
+     * @param  array<string, mixed>  $settings
+     * @return list<string|Closure|\Illuminate\Validation\Rules\In>
+     */
     private function scoredRules(FeedbackQuestionType $type, QuestionDefinition $question, array $rules, array $settings): array
     {
         $rules[] = 'numeric';

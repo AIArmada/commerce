@@ -8,6 +8,7 @@ use AIArmada\Feedback\Enums\FeedbackQuestionType;
 
 final class QuestionTypeRegistry
 {
+    /** @return list<string> */
     public static function disabledTypes(): array
     {
         $disabledTypes = [];
@@ -32,6 +33,7 @@ final class QuestionTypeRegistry
         return ! $enum->isDisabled();
     }
 
+    /** @return list<string> */
     public static function availableTypes(): array
     {
         return array_values(array_filter(

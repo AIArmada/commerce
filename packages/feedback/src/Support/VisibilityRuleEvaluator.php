@@ -8,6 +8,7 @@ use AIArmada\Feedback\Features\Forms\Api\QuestionDefinition;
 
 final class VisibilityRuleEvaluator
 {
+    /** @param array<string, mixed> $answerValues */
     public function isVisible(QuestionDefinition $question, array $answerValues): bool
     {
         $rules = $question->visibilityRules;
@@ -44,6 +45,7 @@ final class VisibilityRuleEvaluator
 
     /**
      * @param  list<QuestionDefinition>  $questions
+     * @param  array<string, mixed>  $answerValues
      * @return list<QuestionDefinition>
      */
     public function filterHiddenQuestions(array $questions, array $answerValues): array
