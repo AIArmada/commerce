@@ -494,9 +494,6 @@ final class OrderFulfillmentHandler implements FulfillmentHandler
         }
     }
 
-    /**
-     * Get origin address from config.
-     */
     private function getOriginAddress(): AddressData
     {
         $origin = (array) config('shipping.defaults.origin', []);
@@ -527,10 +524,8 @@ final class OrderFulfillmentHandler implements FulfillmentHandler
      */
     private function getOriginAddressForOrder(Order $order, array $shipmentData = []): AddressData
     {
-        // If a specific location_id is provided, try to use it
         $forcedLocationId = $shipmentData['location_id'] ?? null;
 
-        // Try inventory-aware fulfillment location
         if (class_exists(FulfillmentLocationService::class)) {
             try {
                 /** @var FulfillmentLocationService|null $fulfillmentService */
@@ -560,7 +555,6 @@ final class OrderFulfillmentHandler implements FulfillmentHandler
             }
         }
 
-        // Fall back to static config
         return $this->getOriginAddress();
     }
 
@@ -627,9 +621,6 @@ final class OrderFulfillmentHandler implements FulfillmentHandler
         ]);
     }
 
-    /**
-     * Calculate total weight from order items.
-     */
     private function calculateTotalWeight(Order $order): int
     {
         $total = 0;

@@ -70,8 +70,6 @@ final class InventoryMovement extends Model implements Auditable
     protected static string $ownerScopeConfigKey = 'inventory.owner';
 
     /**
-     * The attributes that are mass assignable.
-     *
      * @var list<string>
      */
     protected $fillable = [
@@ -91,25 +89,17 @@ final class InventoryMovement extends Model implements Auditable
         'occurred_at',
     ];
 
-    /**
-     * Get the table associated with the model.
-     */
     public function getTable(): string
     {
         return config('inventory.database.tables.movements', 'inventory_movements');
     }
 
-    /**
-     * Get the inventoryable model (Product, Variant, etc.)
-     */
     public function inventoryable(): MorphTo
     {
         return $this->morphTo();
     }
 
     /**
-     * Get the source location (for transfers and shipments).
-     *
      * @return BelongsTo<InventoryLocation, $this>
      */
     public function fromLocation(): BelongsTo
@@ -118,8 +108,6 @@ final class InventoryMovement extends Model implements Auditable
     }
 
     /**
-     * Get the destination location (for transfers and receipts).
-     *
      * @return BelongsTo<InventoryLocation, $this>
      */
     public function toLocation(): BelongsTo
@@ -128,8 +116,6 @@ final class InventoryMovement extends Model implements Auditable
     }
 
     /**
-     * Get the user who performed the movement.
-     *
      * @return BelongsTo<User, $this>
      */
     public function user(): BelongsTo
@@ -140,49 +126,32 @@ final class InventoryMovement extends Model implements Auditable
         return $this->belongsTo($userModel);
     }
 
-    /**
-     * Get the movement type as enum.
-     */
     public function getMovementType(): MovementType
     {
         return MovementType::from($this->type);
     }
 
-    /**
-     * Check if this is a receipt.
-     */
     public function isReceipt(): bool
     {
         return $this->type === MovementType::Receipt->value;
     }
 
-    /**
-     * Check if this is a shipment.
-     */
     public function isShipment(): bool
     {
         return $this->type === MovementType::Shipment->value;
     }
 
-    /**
-     * Check if this is a transfer.
-     */
     public function isTransfer(): bool
     {
         return $this->type === MovementType::Transfer->value;
     }
 
-    /**
-     * Check if this is an adjustment.
-     */
     public function isAdjustment(): bool
     {
         return $this->type === MovementType::Adjustment->value;
     }
 
     /**
-     * Scope to filter by movement type.
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -192,8 +161,6 @@ final class InventoryMovement extends Model implements Auditable
     }
 
     /**
-     * Scope to filter by reference.
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -203,8 +170,6 @@ final class InventoryMovement extends Model implements Auditable
     }
 
     /**
-     * Scope to filter by location (from or to).
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -216,9 +181,6 @@ final class InventoryMovement extends Model implements Auditable
         });
     }
 
-    /**
-     * Create a new factory instance for the model.
-     */
     protected static function newFactory(): InventoryMovementFactory
     {
         return InventoryMovementFactory::new();
@@ -280,8 +242,6 @@ final class InventoryMovement extends Model implements Auditable
     }
 
     /**
-     * Get the attributes that should be cast.
-     *
      * @return array<string, string>
      */
     protected function casts(): array
@@ -295,8 +255,6 @@ final class InventoryMovement extends Model implements Auditable
     }
 
     /**
-     * Get the attributes to log for activity tracking.
-     *
      * @return array<int, string>
      */
     protected function getLoggableAttributes(): array
@@ -315,9 +273,6 @@ final class InventoryMovement extends Model implements Auditable
         ];
     }
 
-    /**
-     * Get the activity log name for categorization.
-     */
     protected function getActivityLogName(): string
     {
         return 'inventory';

@@ -70,9 +70,6 @@ final readonly class FulfillmentLocationService
         return $bestLocation;
     }
 
-    /**
-     * Check if the entire order can be fulfilled from a single location.
-     */
     public function canFulfillFromSingleLocation(Order $order): bool
     {
         $itemRequirements = $this->getItemRequirements($order);
@@ -112,8 +109,6 @@ final readonly class FulfillmentLocationService
     }
 
     /**
-     * Get fulfillment plan showing which items ship from which locations.
-     *
      * @return Collection<int, array{location: InventoryLocation, items: array<array{model: Model, quantity: int}>}>
      */
     public function getFulfillmentPlan(Order $order): Collection
@@ -170,8 +165,6 @@ final readonly class FulfillmentLocationService
     }
 
     /**
-     * Get availability summary for an order across all locations.
-     *
      * @return array{
      *     fully_available: bool,
      *     total_available: int,
@@ -222,8 +215,6 @@ final readonly class FulfillmentLocationService
     }
 
     /**
-     * Extract item requirements from order.
-     *
      * @return Collection<int, array{model: Model, quantity: int, key: string}>
      */
     private function getItemRequirements(Order $order): Collection
@@ -239,8 +230,6 @@ final readonly class FulfillmentLocationService
     }
 
     /**
-     * Get active inventory locations.
-     *
      * @return Collection<int, InventoryLocation>
      */
     private function getActiveLocations(): Collection
@@ -254,8 +243,6 @@ final readonly class FulfillmentLocationService
     }
 
     /**
-     * Calculate a score for how well a location can fulfill requirements.
-     *
      * @param  Collection<int, array{model: Model, quantity: int, key: string}>  $requirements
      * @param  array<string, array<string, int>>  $availability
      * @return array{int, int, int}
@@ -276,8 +263,6 @@ final readonly class FulfillmentLocationService
     }
 
     /**
-     * Check if a location can fulfill all requirements.
-     *
      * @param  Collection<int, array{model: Model, quantity: int, key: string}>  $requirements
      * @param  array<string, array<string, int>>  $availability
      */
