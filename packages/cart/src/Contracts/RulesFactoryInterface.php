@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Cart\Contracts;
 
+use AIArmada\Cart\Cart;
+use AIArmada\Cart\Models\CartItem;
 use InvalidArgumentException;
 
 /**
@@ -24,7 +26,7 @@ interface RulesFactoryInterface
      *
      * @param  string  $key  The rule factory key that identifies which rules to create
      * @param  array<string, mixed>  $metadata  Additional condition metadata that may be needed for rule creation
-     * @return array<callable> Array of rule closures
+     * @return list<callable(Cart, CartItem|null): bool> Array of rule closures
      *
      * @throws InvalidArgumentException When the factory key is not supported
      */

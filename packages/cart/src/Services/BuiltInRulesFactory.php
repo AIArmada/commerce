@@ -223,7 +223,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
     }
 
     /**
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function alwaysTrueRule(): array
     {
@@ -233,7 +233,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
     }
 
     /**
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function alwaysFalseRule(): array
     {
@@ -243,7 +243,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
     }
 
     /**
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function hasAnyItemRule(): array
     {
@@ -253,7 +253,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
     }
 
     /**
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function minItemsRule(int $minimum): array
     {
@@ -263,7 +263,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
     }
 
     /**
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function maxItemsRule(int $maximum): array
     {
@@ -273,7 +273,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
     }
 
     /**
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function minQuantityRule(int $minimum): array
     {
@@ -283,7 +283,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
     }
 
     /**
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function maxQuantityRule(int $maximum): array
     {
@@ -293,7 +293,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
     }
 
     /**
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function subtotalAtLeastRule(float $amount): array
     {
@@ -303,7 +303,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
     }
 
     /**
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function subtotalBelowRule(float $amount): array
     {
@@ -313,7 +313,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
     }
 
     /**
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function subtotalBetweenRule(float $min, float $max): array
     {
@@ -327,7 +327,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
     }
 
     /**
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function totalAtLeastRule(float $amount): array
     {
@@ -337,7 +337,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
     }
 
     /**
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function totalBelowRule(float $amount): array
     {
@@ -347,7 +347,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
     }
 
     /**
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function totalBetweenRule(float $min, float $max): array
     {
@@ -361,7 +361,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
     }
 
     /**
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function hasItemRule(string $id): array
     {
@@ -371,7 +371,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
     }
 
     /**
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function missingItemRule(string $id): array
     {
@@ -382,7 +382,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
 
     /**
      * @param  array<mixed>  $ids
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function itemListIncludesAnyRule(array $ids): array
     {
@@ -399,7 +399,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
 
     /**
      * @param  array<mixed>  $ids
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function itemListIncludesAllRule(array $ids): array
     {
@@ -415,7 +415,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
     }
 
     /**
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function hasMetadataRule(string $key): array
     {
@@ -425,7 +425,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
     }
 
     /**
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function metadataEqualsRule(string $key, mixed $value): array
     {
@@ -435,7 +435,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
     }
 
     /**
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function metadataNotEqualsRule(string $key, mixed $value): array
     {
@@ -446,7 +446,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
 
     /**
      * @param  array<mixed>  $values
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function metadataInRule(string $key, array $values): array
     {
@@ -460,7 +460,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
     }
 
     /**
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function metadataContainsRule(string $key, mixed $needle): array
     {
@@ -482,7 +482,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
     }
 
     /**
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function metadataFlagTrueRule(string $key): array
     {
@@ -492,7 +492,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
     }
 
     /**
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function customerTagRule(string $tag, string $metadataKey): array
     {
@@ -516,7 +516,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
     }
 
     /**
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function currencyIsRule(string $currency): array
     {
@@ -526,7 +526,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
     }
 
     /**
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function cartConditionExistsRule(string $condition): array
     {
@@ -536,7 +536,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
     }
 
     /**
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function cartConditionTypeExistsRule(string $type): array
     {
@@ -547,7 +547,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
 
     /**
      * @param  array<mixed>  $days
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function dayOfWeekRule(array $days): array
     {
@@ -590,7 +590,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
     }
 
     /**
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function dateWindowRule(string $start, string $end): array
     {
@@ -611,7 +611,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
     }
 
     /**
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function timeWindowRule(string $start, string $end): array
     {
@@ -648,7 +648,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
     }
 
     /**
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function itemAttributeEqualsRule(string $attribute, mixed $value): array
     {
@@ -667,7 +667,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
 
     /**
      * @param  array<mixed>  $values
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function itemAttributeInRule(string $attribute, array $values): array
     {
@@ -688,7 +688,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
     }
 
     /**
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function itemQuantityAtLeastRule(int $quantity): array
     {
@@ -700,7 +700,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
     }
 
     /**
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function itemQuantityAtMostRule(int $quantity): array
     {
@@ -712,7 +712,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
     }
 
     /**
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function itemPriceAtLeastRule(float $amount): array
     {
@@ -724,7 +724,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
     }
 
     /**
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function itemPriceAtMostRule(float $amount): array
     {
@@ -736,7 +736,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
     }
 
     /**
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function itemTotalAtLeastRule(float $amount): array
     {
@@ -748,7 +748,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
     }
 
     /**
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function itemTotalAtMostRule(float $amount): array
     {
@@ -760,7 +760,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
     }
 
     /**
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function itemHasConditionRule(string $condition): array
     {
@@ -772,7 +772,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
     }
 
     /**
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     private function itemIdPrefixRule(string $prefix): array
     {

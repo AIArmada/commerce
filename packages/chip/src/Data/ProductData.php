@@ -171,6 +171,9 @@ final readonly class ProductData
      * Half-up round of the rational num/den (denominator > 0),
      * away from zero on exact halves. Throws when the result
      * exceeds the int range instead of saturating.
+     *
+     * @param  numeric-string  $num
+     * @param  numeric-string  $den
      */
     private static function roundHalfUp(string $num, string $den): int
     {
@@ -203,7 +206,7 @@ final readonly class ProductData
      * counts digits on the parts to mirror the server's
      * max_digits / max_decimal_places rules.
      *
-     * @return array{string, string}
+     * @return array{numeric-string, numeric-string}
      */
     public static function decimalParts(int | float | string $value, string $errorMessage): array
     {
@@ -245,16 +248,26 @@ final readonly class ProductData
             // Zero keeps its decimal places in the denominator so
             // precision checks see them ('0.000' is 3dp, rejected
             // like the server's max_decimal_places).
-            return ['0', $shift >= 0 ? '1' : '1' . str_repeat('0', -$shift)];
+            $denominator = '1' . str_repeat('0', max(0, -$shift));
+            if (! is_numeric($denominator)) {
+                throw new InvalidArgumentException($errorMessage);
+            }
+
+            return ['0', $denominator];
         }
 
         $numerator = ($negative ? '-' : '') . $digits;
 
         if ($shift >= 0) {
-            return [$numerator . str_repeat('0', $shift), '1'];
+            $numerator .= str_repeat('0', $shift);
         }
 
-        return [$numerator, '1' . str_repeat('0', -$shift)];
+        $denominator = '1' . str_repeat('0', max(0, -$shift));
+        if (! is_numeric($numerator) || ! is_numeric($denominator)) {
+            throw new InvalidArgumentException($errorMessage);
+        }
+
+        return [$numerator, $denominator];
     }
 
     public function getTotalPriceInCents(): int
