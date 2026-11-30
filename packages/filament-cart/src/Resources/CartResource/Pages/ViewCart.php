@@ -55,8 +55,6 @@ final class ViewCart extends ViewRecord
 
     protected function getHeaderActions(): array
     {
-        \assert($this->record instanceof Cart);
-
         $actions = [];
 
         // Add voucher management actions if filament-vouchers is available
