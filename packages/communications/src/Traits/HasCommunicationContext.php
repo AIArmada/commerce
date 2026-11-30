@@ -18,6 +18,7 @@ trait HasCommunicationContext
 
     public ?string $ownerId = null;
 
+    /** @param array<string, string> $deliveryIdsByChannel */
     public function withCommunicationContext(
         string $communicationId,
         array $deliveryIdsByChannel,
