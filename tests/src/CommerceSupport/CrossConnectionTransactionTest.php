@@ -159,3 +159,22 @@ it('fails closed when either connection already has an outer transaction', funct
         crossConnectionTeardown($lock, $child, $lockPath, $childPath);
     }
 });
+
+it('preserves a legitimate null result from committed cross-connection work', function (): void {
+    [$lock, $child, $lockPath, $childPath] = crossConnectionDatabases();
+
+    try {
+        $result = (new CrossConnectionTransaction)->run($lock, $child, function () use ($child): null {
+            $child->table('children')->insert(['name' => 'nullable result']);
+
+            return null;
+        });
+
+        expect($result)->toBeNull()
+            ->and($child->table('children')->count())->toBe(1)
+            ->and($lock->transactionLevel())->toBe(0)
+            ->and($child->transactionLevel())->toBe(0);
+    } finally {
+        crossConnectionTeardown($lock, $child, $lockPath, $childPath);
+    }
+});
