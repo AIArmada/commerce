@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentInventory\Actions;
 
+use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Stock\Services\InventoryService;
@@ -12,8 +13,8 @@ use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Grid;
 use Illuminate\Database\Eloquent\Model;
@@ -27,6 +28,7 @@ final class ReceiveStockAction
     public static function make(string $name = 'receive_stock'): Action
     {
         return Action::make($name)
+            ->authorize(fn (): bool => FilamentPermission::hasAbility('inventory-level.update'))
             ->label('Receive Stock')
             ->icon('heroicon-o-arrow-down-tray')
             ->color('success')

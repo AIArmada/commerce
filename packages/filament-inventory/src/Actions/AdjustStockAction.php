@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentInventory\Actions;
 
+use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Stock\Services\InventoryService;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Grid;
 use Illuminate\Database\Eloquent\Model;
@@ -25,6 +26,7 @@ final class AdjustStockAction
     public static function make(string $name = 'adjust_stock'): Action
     {
         return Action::make($name)
+            ->authorize(fn (): bool => FilamentPermission::hasAbility('inventory-level.update'))
             ->label('Adjust Stock')
             ->icon('heroicon-o-adjustments-horizontal')
             ->color('warning')

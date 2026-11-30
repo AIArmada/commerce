@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\FilamentPersons\Resources\PersonResource\RelationManagers;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\FilamentPersons\Resources\PersonResource;
 use AIArmada\Persons\Enums\AssignmentStatus;
 use AIArmada\Persons\Features\Titles\Actions\AssignTitleAction;
 use AIArmada\Persons\Features\Titles\Models\Title;
@@ -85,6 +87,7 @@ final class TitleAssignmentsRelationManager extends RelationManager
             ])
             ->headerActions([
                 CreateAction::make()
+                    ->authorize(fn (): bool => PersonResource::canEdit($this->getOwnerRecord()) && OwnerUiScope::canMutateRecord($this->getOwnerRecord()))
                     ->using(function (array $data): TitleAssignment {
                         $id = (string) $data['title_id'];
                         unset($data['title_id']);
@@ -101,6 +104,7 @@ final class TitleAssignmentsRelationManager extends RelationManager
             ])
             ->actions([
                 EditAction::make()
+                    ->authorize(fn (): bool => PersonResource::canEdit($this->getOwnerRecord()) && OwnerUiScope::canMutateRecord($this->getOwnerRecord()))
                     ->using(fn (TitleAssignment $record, array $data): TitleAssignment => app(AssignTitleAction::class)->update($this->person(), $record, $data))
                     ->mutateFormDataUsing(function (array $data, ?Model $record): array {
                         if (isset($data['title_id'])) {
@@ -112,6 +116,7 @@ final class TitleAssignmentsRelationManager extends RelationManager
                         return $data;
                     }),
                 DeleteAction::make()
+                    ->authorize(fn (): bool => PersonResource::canEdit($this->getOwnerRecord()) && OwnerUiScope::canMutateRecord($this->getOwnerRecord()))
                     ->using(fn (TitleAssignment $record): bool => app(AssignTitleAction::class)->delete($this->person(), $record)),
             ]);
     }

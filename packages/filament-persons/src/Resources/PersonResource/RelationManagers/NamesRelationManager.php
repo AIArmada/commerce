@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace AIArmada\FilamentPersons\Resources\PersonResource\RelationManagers;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\FilamentPersons\Queries\LanguageOptions;
+use AIArmada\FilamentPersons\Resources\PersonResource;
 use AIArmada\Persons\Enums\PersonNameType;
 use AIArmada\Persons\Features\Identity\Actions\SavePersonName;
 use AIArmada\Persons\Features\Identity\Models\PersonName;
@@ -76,12 +78,15 @@ final class NamesRelationManager extends RelationManager
             ])
             ->headerActions([
                 CreateAction::make()
+                    ->authorize(fn (): bool => PersonResource::canEdit($this->getOwnerRecord()) && OwnerUiScope::canMutateRecord($this->getOwnerRecord()))
                     ->using(fn (array $data): PersonName => app(SavePersonName::class)->create($this->person(), $data)),
             ])
             ->actions([
                 EditAction::make()
+                    ->authorize(fn (): bool => PersonResource::canEdit($this->getOwnerRecord()) && OwnerUiScope::canMutateRecord($this->getOwnerRecord()))
                     ->using(fn (PersonName $record, array $data): PersonName => app(SavePersonName::class)->update($this->person(), $record, $data)),
                 DeleteAction::make()
+                    ->authorize(fn (): bool => PersonResource::canEdit($this->getOwnerRecord()) && OwnerUiScope::canMutateRecord($this->getOwnerRecord()))
                     ->using(fn (PersonName $record): bool => app(SavePersonName::class)->delete($this->person(), $record)),
             ]);
     }

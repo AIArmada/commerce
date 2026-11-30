@@ -12,41 +12,41 @@ final class JntTrackingEventPolicy
 {
     public function viewAny(Authorizable $user): bool
     {
-        return OwnerUiScope::canCreate(JntTrackingEvent::class);
+        return $user->can('jnt-tracking-event.viewAny') && OwnerUiScope::canCreate(JntTrackingEvent::class);
     }
 
     public function view(Authorizable $user, JntTrackingEvent $event): bool
     {
-        return OwnerUiScope::canAccessRecord($event);
+        return $user->can('jnt-tracking-event.view') && OwnerUiScope::canAccessRecord($event);
     }
 
     public function create(Authorizable $user): bool
     {
-        return OwnerUiScope::canCreate(JntTrackingEvent::class);
+        return false;
     }
 
     public function update(Authorizable $user, JntTrackingEvent $event): bool
     {
-        return OwnerUiScope::canMutateRecord($event);
+        return false;
     }
 
     public function delete(Authorizable $user, JntTrackingEvent $event): bool
     {
-        return OwnerUiScope::canMutateRecord($event);
+        return false;
     }
 
     public function deleteAny(Authorizable $user): bool
     {
-        return OwnerUiScope::canCreate(JntTrackingEvent::class);
+        return false;
     }
 
     public function restore(Authorizable $user, JntTrackingEvent $event): bool
     {
-        return OwnerUiScope::canMutateRecord($event);
+        return false;
     }
 
     public function forceDelete(Authorizable $user, JntTrackingEvent $event): bool
     {
-        return OwnerUiScope::canMutateRecord($event);
+        return false;
     }
 }

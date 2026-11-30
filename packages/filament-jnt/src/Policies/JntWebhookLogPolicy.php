@@ -12,41 +12,41 @@ final class JntWebhookLogPolicy
 {
     public function viewAny(Authorizable $user): bool
     {
-        return OwnerUiScope::canCreate(JntWebhookLog::class);
+        return $user->can('jnt-webhook-log.viewAny') && OwnerUiScope::canCreate(JntWebhookLog::class);
     }
 
     public function view(Authorizable $user, JntWebhookLog $log): bool
     {
-        return OwnerUiScope::canAccessRecord($log);
+        return $user->can('jnt-webhook-log.view') && OwnerUiScope::canAccessRecord($log);
     }
 
     public function create(Authorizable $user): bool
     {
-        return OwnerUiScope::canCreate(JntWebhookLog::class);
+        return false;
     }
 
     public function update(Authorizable $user, JntWebhookLog $log): bool
     {
-        return OwnerUiScope::canMutateRecord($log);
+        return false;
     }
 
     public function delete(Authorizable $user, JntWebhookLog $log): bool
     {
-        return OwnerUiScope::canMutateRecord($log);
+        return false;
     }
 
     public function deleteAny(Authorizable $user): bool
     {
-        return OwnerUiScope::canCreate(JntWebhookLog::class);
+        return false;
     }
 
     public function restore(Authorizable $user, JntWebhookLog $log): bool
     {
-        return OwnerUiScope::canMutateRecord($log);
+        return false;
     }
 
     public function forceDelete(Authorizable $user, JntWebhookLog $log): bool
     {
-        return OwnerUiScope::canMutateRecord($log);
+        return false;
     }
 }
