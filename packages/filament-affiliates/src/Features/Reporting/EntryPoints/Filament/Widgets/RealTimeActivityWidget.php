@@ -6,6 +6,7 @@ namespace AIArmada\FilamentAffiliates\Features\Reporting\EntryPoints\Filament\Wi
 
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use AIArmada\FilamentAffiliates\Features\Conversions\Api\AffiliateConversionResourceAccess;
 use AIArmada\FilamentAffiliates\Support\AffiliateReferenceProjection;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -16,7 +17,7 @@ final class RealTimeActivityWidget extends BaseWidget
 {
     public static function canView(): bool
     {
-        return \AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateConversionResource::canViewAny();
+        return AffiliateConversionResourceAccess::canViewAny();
     }
 
     protected static ?int $sort = 2;

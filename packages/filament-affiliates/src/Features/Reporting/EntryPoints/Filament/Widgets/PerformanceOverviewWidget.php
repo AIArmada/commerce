@@ -12,6 +12,8 @@ use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\CurrencyConverter;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\FilamentAffiliates\Features\Conversions\Api\AffiliateConversionResourceAccess;
+use AIArmada\FilamentAffiliates\Features\Identity\Api\AffiliateResourceAccess;
 use Carbon\CarbonImmutable;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
@@ -24,8 +26,8 @@ final class PerformanceOverviewWidget extends StatsOverviewWidget
 {
     public static function canView(): bool
     {
-        return \AIArmada\FilamentAffiliates\Features\Identity\EntryPoints\Filament\Resources\AffiliateResource::canViewAny()
-            && \AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateConversionResource::canViewAny();
+        return AffiliateResourceAccess::canViewAny()
+            && AffiliateConversionResourceAccess::canViewAny();
     }
 
     protected static ?int $sort = 1;

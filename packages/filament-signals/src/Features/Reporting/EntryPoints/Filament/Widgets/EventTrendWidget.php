@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Widgets;
 
+use AIArmada\FilamentSignals\Features\Configuration\Api\TrackedPropertyResourceAccess;
 use AIArmada\FilamentSignals\Platform\SignalsUiConfig;
 use AIArmada\Signals\Features\Reporting\Api\DashboardRead;
 use Filament\Widgets\ChartWidget;
@@ -12,7 +13,7 @@ final class EventTrendWidget extends ChartWidget
 {
     public static function canView(): bool
     {
-        return \AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\TrackedPropertyResource::canViewAny();
+        return TrackedPropertyResourceAccess::canViewAny();
     }
 
     protected ?string $heading = 'Event Trend';

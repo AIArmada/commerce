@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Widgets;
 
+use AIArmada\FilamentSignals\Features\Configuration\Api\TrackedPropertyResourceAccess;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\Concerns\FormatsSignalsReportValues;
 use AIArmada\FilamentSignals\Platform\SignalsUiConfig;
 use AIArmada\Signals\Features\Reporting\Api\DashboardRead;
@@ -14,7 +15,7 @@ final class SignalsStatsWidget extends StatsOverviewWidget
 {
     public static function canView(): bool
     {
-        return \AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\TrackedPropertyResource::canViewAny();
+        return TrackedPropertyResourceAccess::canViewAny();
     }
 
     use FormatsSignalsReportValues;

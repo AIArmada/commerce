@@ -11,6 +11,11 @@ use AIArmada\Engagement\Features\Interactions\Models\Follow;
 use AIArmada\Engagement\Features\Interactions\Models\Response;
 use AIArmada\Engagement\Features\Reminders\Models\Reminder;
 use AIArmada\Engagement\Features\Subscriptions\Models\Subscription;
+use AIArmada\FilamentEngagement\Features\Interactions\Api\BookmarkResourceAccess;
+use AIArmada\FilamentEngagement\Features\Interactions\Api\FollowResourceAccess;
+use AIArmada\FilamentEngagement\Features\Interactions\Api\ResponseResourceAccess;
+use AIArmada\FilamentEngagement\Features\Reminders\Api\ReminderResourceAccess;
+use AIArmada\FilamentEngagement\Features\Subscriptions\Api\SubscriptionResourceAccess;
 use Carbon\CarbonImmutable;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
@@ -19,11 +24,11 @@ final class EngagementOverviewWidget extends StatsOverviewWidget
 {
     public static function canView(): bool
     {
-        return \AIArmada\FilamentEngagement\Features\Interactions\EntryPoints\Filament\Resources\BookmarkResource::canViewAny()
-            && \AIArmada\FilamentEngagement\Features\Interactions\EntryPoints\Filament\Resources\FollowResource::canViewAny()
-            && \AIArmada\FilamentEngagement\Features\Interactions\EntryPoints\Filament\Resources\ResponseResource::canViewAny()
-            && \AIArmada\FilamentEngagement\Features\Reminders\EntryPoints\Filament\Resources\ReminderResource::canViewAny()
-            && \AIArmada\FilamentEngagement\Features\Subscriptions\EntryPoints\Filament\Resources\SubscriptionResource::canViewAny();
+        return BookmarkResourceAccess::canViewAny()
+            && FollowResourceAccess::canViewAny()
+            && ResponseResourceAccess::canViewAny()
+            && ReminderResourceAccess::canViewAny()
+            && SubscriptionResourceAccess::canViewAny();
     }
 
     private const int CACHE_TTL_SECONDS = 30;
