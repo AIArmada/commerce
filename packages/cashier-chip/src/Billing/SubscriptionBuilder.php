@@ -40,6 +40,7 @@ class SubscriptionBuilder
 
     protected string $type;
 
+    /** @var array<array-key, array<string, mixed>> */
     protected array $items = [];
 
     protected ?CarbonInterface $trialExpires = null;
@@ -55,14 +56,11 @@ class SubscriptionBuilder
 
     protected ?CarbonInterface $billingCycleAnchor = null;
 
+    /** @var array<string, mixed> */
     protected array $metadata = [];
 
     /**
-     * Create a new subscription builder instance.
-     *
-     * @param  string|string[]|array[]  $prices
-     */
-    /**
+     * @param  string|array<array-key, string|array<string, mixed>>  $prices
      * @phpstan-param Model&BillableModel $owner
      */
     public function __construct(Model $owner, string $type, string | array $prices = [])
@@ -76,8 +74,7 @@ class SubscriptionBuilder
     }
 
     /**
-     * Set a price on the subscription builder.
-     *
+     * @param  string|array<string, mixed>  $price
      * @return $this
      */
     public function price(string | array $price, ?int $quantity = 1)
@@ -239,8 +236,7 @@ class SubscriptionBuilder
     }
 
     /**
-     * The metadata to apply to a new subscription.
-     *
+     * @param  array<string, mixed>  $metadata
      * @return $this
      */
     public function withMetadata(array $metadata)
@@ -251,7 +247,7 @@ class SubscriptionBuilder
     }
 
     /**
-     * Add a new subscription without immediate payment.
+     * @param  array<string, mixed>  $options
      */
     public function add(array $options = []): Model & SubscriptionRecord
     {
@@ -267,6 +263,7 @@ class SubscriptionBuilder
      * 3. Optionally charge immediately or wait for first billing date
      *
      * @param  string|null  $recurringToken  The CHIP recurring token for payments
+     * @param  array<string, mixed>  $options
      *
      * @throws Exception
      */
@@ -318,6 +315,7 @@ class SubscriptionBuilder
      * Create a new subscription and charge immediately.
      *
      * @param  int  $amount  Amount in cents
+     * @param  array<string, mixed>  $options
      */
     public function createAndCharge(?string $recurringToken = null, int $amount = 0, array $options = []): Model & SubscriptionRecord
     {
@@ -332,8 +330,7 @@ class SubscriptionBuilder
     }
 
     /**
-     * Begin a new Checkout Session for the subscription.
-     *
+     * @param  array<string, mixed>  $sessionOptions
      * @return Checkout
      */
     public function checkout(array $sessionOptions = [])
@@ -401,6 +398,7 @@ class SubscriptionBuilder
         );
     }
 
+    /** @return array<array-key, array<string, mixed>> */
     public function getItems(): array
     {
         return $this->items;
@@ -436,6 +434,7 @@ class SubscriptionBuilder
         return $this->billingCycleAnchor;
     }
 
+    /** @return array<string, mixed> */
     public function getMetadata(): array
     {
         return $this->metadata;

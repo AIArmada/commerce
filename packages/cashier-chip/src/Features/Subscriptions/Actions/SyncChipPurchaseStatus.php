@@ -81,6 +81,7 @@ final class SyncChipPurchaseStatus
 
     /**
      * @param  Model&BillableModel  $billable
+     * @param  array<string, mixed>  $purchase
      */
     private function saveRecurringToken(Model $billable, string $recurringToken, array $purchase): void
     {

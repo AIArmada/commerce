@@ -15,8 +15,10 @@ class PaymentSucceeded
 
     public Model $billable;
 
+    /** @var array<string, mixed> */
     public array $purchase;
 
+    /** @param array<string, mixed> $purchase */
     public function __construct(Model $billable, array $purchase)
     {
         $this->billable = $billable;

@@ -557,6 +557,8 @@ class Subscription extends Model implements SubscriptionRecord
     }
 
     /**
+     * @param  string|array<array-key, string|array<string, mixed>>  $prices
+     * @param  array<string, mixed>  $options
      * @return $this
      */
     public function swap(string | array $prices, array $options = [])
@@ -797,6 +799,7 @@ class Subscription extends Model implements SubscriptionRecord
     }
 
     /**
+     * @param  array<string, mixed>  $options
      * @return $this
      *
      * @throws SubscriptionUpdateFailure

@@ -25,17 +25,13 @@ class PaymentMethod implements Arrayable, Jsonable, JsonSerializable
      */
     protected $owner;
 
+    /** @var array<string, mixed> */
     protected array $recurringToken;
 
     protected ?StoredPaymentMethodData $storedPaymentMethod = null;
 
     /**
-     * Create a new PaymentMethod instance.
-     *
-     * @param  array|StoredPaymentMethodData  $recurringToken  The stored payment method or CHIP recurring token resource
-     * @return void
-     */
-    /**
+     * @param  array<string, mixed>|StoredPaymentMethodData  $recurringToken
      * @phpstan-param Model&BillableModel $owner
      */
     public function __construct(Model $owner, array | StoredPaymentMethodData $recurringToken)
@@ -159,6 +155,7 @@ class PaymentMethod implements Arrayable, Jsonable, JsonSerializable
         return $this->owner;
     }
 
+    /** @return array<string, mixed> */
     public function asChipRecurringToken(): array
     {
         if ($this->storedPaymentMethod instanceof StoredPaymentMethodData) {
@@ -191,6 +188,7 @@ class PaymentMethod implements Arrayable, Jsonable, JsonSerializable
         return json_encode($this->jsonSerialize(), $options);
     }
 
+    /** @return array<string, mixed> */
     #[ReturnTypeWillChange]
     public function jsonSerialize(): array
     {

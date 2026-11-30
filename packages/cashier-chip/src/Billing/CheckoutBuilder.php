@@ -26,8 +26,10 @@ class CheckoutBuilder
 
     protected ?string $webhookUrl = null;
 
+    /** @var array<string, mixed> */
     protected array $metadata = [];
 
+    /** @var list<array{name: string, price: int, quantity: int, discount?: int}> */
     protected array $products = [];
 
     protected ?string $currency = null;
@@ -92,8 +94,7 @@ class CheckoutBuilder
     }
 
     /**
-     * Set the metadata for the checkout session.
-     *
+     * @param  array<string, mixed>  $metadata
      * @return $this
      */
     public function withMetadata(array $metadata)
@@ -124,8 +125,7 @@ class CheckoutBuilder
     }
 
     /**
-     * Set the products for checkout.
-     *
+     * @param  array<array-key, mixed>  $products
      * @return $this
      */
     public function products(array $products)
@@ -172,6 +172,7 @@ class CheckoutBuilder
      * Create the checkout session.
      *
      * @param  int  $amount  Amount in cents
+     * @param  array<string, mixed>  $options
      */
     public function create(int $amount, array $options = []): Checkout
     {
@@ -251,6 +252,7 @@ class CheckoutBuilder
      * Create a checkout for a single charge.
      *
      * @param  int  $amount  Amount in cents
+     * @param  array<string, mixed>  $options
      */
     public function charge(int $amount, string $description = 'Payment', array $options = []): Checkout
     {
