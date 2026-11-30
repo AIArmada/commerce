@@ -31,7 +31,6 @@ return new class extends Migration
             $table->unsignedBigInteger('pending_amount')->default(0); // Pending amount
             $table->bigInteger('pending_unfreeze_on')->nullable(); // Unix timestamp
 
-            // Payment details
             $table->text('description')->nullable();
             $table->bigInteger('paid_on')->nullable(); // Unix timestamp
             $table->bigInteger('remote_paid_on')->nullable(); // Unix timestamp

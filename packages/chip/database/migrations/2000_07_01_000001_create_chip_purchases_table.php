@@ -62,7 +62,6 @@ return new class extends Migration
             $table->timestampTz('refunded_at')->nullable()
                 ->comment('Timestamp when payment was refunded.');
 
-            // Timestamps
             $table->bigInteger('viewed_on')->nullable();
 
             // Configuration flags
