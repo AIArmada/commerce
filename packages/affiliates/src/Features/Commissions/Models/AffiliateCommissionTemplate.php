@@ -68,7 +68,8 @@ class AffiliateCommissionTemplate extends Model implements Auditable
     }
 
     /**
-     * @return Builder<self>
+     * @param  Builder<static>  $query
+     * @return Builder<static>
      */
     public function scopeActive(Builder $query): Builder
     {
@@ -76,7 +77,8 @@ class AffiliateCommissionTemplate extends Model implements Auditable
     }
 
     /**
-     * @return Builder<self>
+     * @param  Builder<static>  $query
+     * @return Builder<static>
      */
     public function scopeDefault(Builder $query): Builder
     {

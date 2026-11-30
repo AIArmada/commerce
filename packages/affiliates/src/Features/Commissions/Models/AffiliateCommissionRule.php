@@ -87,6 +87,10 @@ class AffiliateCommissionRule extends Model implements Auditable
         return true;
     }
 
+    /**
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('is_active', true)
@@ -98,6 +102,10 @@ class AffiliateCommissionRule extends Model implements Auditable
             });
     }
 
+    /**
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
     public function scopeOrdered(Builder $query): Builder
     {
         return $query->orderBy('priority', 'desc');

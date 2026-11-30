@@ -83,16 +83,28 @@ class AffiliateFraudSignal extends Model implements Auditable
         return config('affiliates.database.tables.fraud_signals', 'affiliate_fraud_signals');
     }
 
+    /**
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
     public function scopePending(Builder $query): Builder
     {
         return $query->where('status', FraudSignalStatus::Detected);
     }
 
+    /**
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
     public function scopeConfirmed(Builder $query): Builder
     {
         return $query->where('status', FraudSignalStatus::Confirmed);
     }
 
+    /**
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
     public function scopeHighSeverity(Builder $query): Builder
     {
         return $query->whereIn('severity', [FraudSeverity::High, FraudSeverity::Critical]);
