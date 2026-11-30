@@ -6,6 +6,7 @@ namespace AIArmada\Events\Features\Catalog\Models;
 
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
+use AIArmada\CommerceSupport\Traits\HasOwnerScopeKey;
 use AIArmada\Contacting\Features\ContactMethods\Concerns\HasContactMethods;
 use AIArmada\Contacting\Features\SocialProfiles\Concerns\HasSocialProfiles;
 use AIArmada\Events\Contracts\CanBeInvolvedInEvents;
@@ -48,6 +49,7 @@ final class EventOrganizer extends Model implements CanBeInvolvedInEvents, HasMe
     use HasFactory;
     use HasOwner;
     use HasOwnerScopeConfig;
+    use HasOwnerScopeKey;
     use HasSocialProfiles;
     use HasUuids;
     use InteractsWithMedia;

@@ -19,13 +19,15 @@ return new class extends Migration
             $table->string('owner_type')->nullable()->index();
             $table->string('owner_id')->nullable()->index();
             $table->string('name');
-            $table->string('slug')->unique();
+            $table->string('owner_scope', 64)->default('global');
+            $table->string('slug');
             $table->text('bio')->nullable();
             $table->string('status')->default('active')->index();
             $table->string('visibility')->default('public')->index();
             $table->unsignedInteger('sort_order')->default(0);
             $table->{$jsonType}('metadata')->nullable();
             $table->timestampsTz();
+            $table->unique(['owner_scope', 'slug'], $tableName . '_owner_slug_unique');
         });
     }
 };
