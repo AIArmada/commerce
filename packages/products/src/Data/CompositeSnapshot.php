@@ -19,7 +19,7 @@ final readonly class CompositeSnapshot
 
     /**
      * @param  list<array{
-     *     product_id: string,
+     *     product_id: string|null,
      *     variant_id: string|null,
      *     inventoryable_type: string,
      *     inventoryable_id: string,
@@ -32,7 +32,9 @@ final readonly class CompositeSnapshot
      *     tracks_inventory: bool,
      *     unit_price?: int,
      *     metadata?: array<string, mixed>,
-     *     composition_path?: list<array{product_id: string, component_id: string, quantity: positive-int, unit_price?: int, metadata?: array<string, mixed>}>
+     *     buyable_type?: string,
+     *     buyable_id?: string,
+     *     composition_path?: list<array{product_id: string|null, component_id: string, quantity: int, buyable_type?: string, buyable_id?: string, variant_id?: string, unit_price?: int, metadata?: array<string, mixed>}>
      * }>  $entries
      */
     public function __construct(

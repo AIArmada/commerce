@@ -124,7 +124,11 @@ final class PermissionTabFactory
                         ->schema(
                             $resources
                                 ->sortBy('label')
-                                ->map(fn (array $resource): Section => static::getResourceSection($resource))
+                                ->map(fn (array $resource): Section => static::getResourceSection([
+                                    'class' => $resource['class'],
+                                    'permissions' => $resource['permissions'],
+                                    'label' => $resource['label'],
+                                ]))
                                 ->values()
                                 ->all()
                         )
@@ -591,8 +595,9 @@ final class PermissionTabFactory
     /**
      * Group items by their package namespace.
      *
-     * @param  Collection<int, array<string, mixed>>  $items
-     * @return Collection<string, Collection<int, array<string, mixed>>>
+     * @template T of array{class: string, ...}
+     * @param  Collection<int, T>  $items
+     * @return Collection<string, Collection<int, T>>
      */
     public static function groupByPackage(Collection $items): Collection
     {

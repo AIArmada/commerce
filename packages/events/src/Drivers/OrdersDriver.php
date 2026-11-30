@@ -488,7 +488,7 @@ final class OrdersDriver implements EventOrderDriver
     {
         $callback = [$customer, $method];
 
-        if (! is_callable($callback)) {
+        if (! method_exists($customer, $method) || ! is_callable($callback)) {
             return null;
         }
 

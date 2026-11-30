@@ -201,8 +201,12 @@ final readonly class CreateOrderFromCart
     {
         $callback = [$customer::class, 'ownerScopeConfig'];
 
-        if (! is_callable($callback)) {
+        if (! method_exists($customer, 'ownerScopeConfig')) {
             return $customer;
+        }
+
+        if (! is_callable($callback)) {
+            throw new InvalidArgumentException('Customer ownership configuration must be callable.');
         }
 
         $ownerScopeConfig = $callback();

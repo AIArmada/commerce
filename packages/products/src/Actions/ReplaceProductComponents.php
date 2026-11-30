@@ -34,14 +34,7 @@ final readonly class ReplaceProductComponents
     ) {}
 
     /**
-     * @param  list<array{
-     *     component_product_id: string,
-     *     variant_id?: string|null,
-     *     quantity?: int|string,
-     *     position?: int|string,
-     *     unit_price?: int|null,
-     *     metadata?: array<string, mixed>|null
-     * }>  $components
+     * @param  list<array<string, mixed>>  $components
      * @return Collection<int, ProductComponent>
      */
     public function handle(Product $product, array $components, ?Variant $parentVariant = null): Collection

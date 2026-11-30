@@ -723,6 +723,7 @@ final class AggregateExperimentMetrics
             return null;
         }
 
+        /** @var array{results: array<string, array<string, mixed>>, variant_count: int, assignment_count: int}|null $results */
         $results = $cache[$cacheKey] ?? null;
 
         return is_array($results) ? $results : null;
@@ -859,6 +860,7 @@ final class AggregateExperimentMetrics
             return null;
         }
 
+        /** @var array{experiment_id: string, currency: string, winner_metric: string, truncated: bool, winner_variant_id: string|null, totals: array{assignments: int, checkout_starts: int, purchases: int, refunds: int, revenue_minor: int, excluded_revenue_minor: int, excluded_events: int}, variants: array<int, array<string, float|int|string|null>>}|null $cachedResults */
         $cachedResults = $cache[$cacheKey] ?? null;
 
         return is_array($cachedResults) ? $cachedResults : null;

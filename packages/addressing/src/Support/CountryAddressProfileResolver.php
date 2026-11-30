@@ -515,8 +515,11 @@ final class CountryAddressProfileResolver
             return false;
         }
 
-        $subdivisionGate = $this->effectiveParentLevel($country, 'administrative_subdivision', $stateId, $hasStructuralLinks);
-        $localityGate = $this->effectiveParentLevel($country, 'postal_locality', $stateId, $hasStructuralLinks);
+        $check = $hasStructuralLinks === null
+            ? null
+            : static fn (string $role, string $ancestor, ?string $state): bool => $hasStructuralLinks($role, $ancestor, $state);
+        $subdivisionGate = $this->effectiveParentLevel($country, 'administrative_subdivision', $stateId, $check);
+        $localityGate = $this->effectiveParentLevel($country, 'postal_locality', $stateId, $check);
 
         return $subdivisionGate !== null
             && $localityGate !== null
