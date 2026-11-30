@@ -122,6 +122,10 @@ class AffiliateProgram extends Model implements Auditable
         return $this->isActive() && $this->visibility === ProgramVisibility::Public;
     }
 
+    /**
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('status', ProgramStatus::Active)
@@ -133,6 +137,10 @@ class AffiliateProgram extends Model implements Auditable
             });
     }
 
+    /**
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
     public function scopePublic(Builder $query): Builder
     {
         return $query->where('visibility', ProgramVisibility::Public);
@@ -143,6 +151,10 @@ class AffiliateProgram extends Model implements Auditable
         return $this->archived_at !== null;
     }
 
+    /**
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
     public function scopeForOwner(Builder $query, Model | string | null $owner = OwnerContext::CURRENT, bool $includeGlobal = false): Builder
     {
         if (! config('affiliates.owner.enabled', false)) {

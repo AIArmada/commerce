@@ -198,6 +198,12 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
         }
     }
 
+    /**
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @return Builder<TModel>
+     */
     private function applyOwnerScope(Builder $query): Builder
     {
         if (! config('affiliates.owner.enabled', false)) {

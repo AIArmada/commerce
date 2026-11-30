@@ -396,6 +396,12 @@ final readonly class AttachAffiliateToCart implements CartAttribution
             && (string) $owner->getKey() === (string) $affiliate->reference->ownerId;
     }
 
+    /**
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @return Builder<TModel>
+     */
     private function applyOwnerScope(Builder $query): Builder
     {
         if (! config('affiliates.owner.enabled', false)) {
