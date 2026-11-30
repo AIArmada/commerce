@@ -57,9 +57,6 @@ final class FilamentChipPlugin implements Plugin
         return $this;
     }
 
-    /**
-     * Enable developer-facing resources (statements).
-     */
     public function developerResources(bool $enabled = true): static
     {
         $this->hasDeveloperResources = $enabled;

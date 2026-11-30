@@ -390,9 +390,6 @@ class FilamentAuthzPlugin implements Plugin
         return $this;
     }
 
-    /**
-     * Enable localized permission labels based on configured translations.
-     */
     public function localizePermissionLabels(bool | Closure $condition = true): static
     {
         $this->localizePermissionLabels = $condition;
@@ -443,9 +440,6 @@ class FilamentAuthzPlugin implements Plugin
         return $this;
     }
 
-    /**
-     * Scope roles/permissions to the current tenant (team).
-     */
     public function scopeToTenant(bool | Closure $condition = true): static
     {
         $this->scopedToTenant = $condition;

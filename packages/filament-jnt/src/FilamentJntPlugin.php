@@ -39,9 +39,6 @@ final class FilamentJntPlugin implements Plugin
         return 'filament-jnt';
     }
 
-    /**
-     * Enable/disable JNT Orders resource.
-     */
     public function orders(bool $condition = true): static
     {
         $this->hasOrders = $condition;
@@ -49,9 +46,6 @@ final class FilamentJntPlugin implements Plugin
         return $this;
     }
 
-    /**
-     * Enable/disable Tracking Events resource.
-     */
     public function trackingEvents(bool $condition = true): static
     {
         $this->hasTrackingEvents = $condition;
@@ -59,9 +53,6 @@ final class FilamentJntPlugin implements Plugin
         return $this;
     }
 
-    /**
-     * Enable/disable Webhook Logs resource.
-     */
     public function webhookLogs(bool $condition = true): static
     {
         $this->hasWebhookLogs = $condition;
@@ -69,9 +60,6 @@ final class FilamentJntPlugin implements Plugin
         return $this;
     }
 
-    /**
-     * Enable/disable dashboard widgets.
-     */
     public function widgets(bool $condition = true): static
     {
         $this->hasWidgets = $condition;
