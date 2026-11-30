@@ -14,6 +14,7 @@ final class CheckoutStepException extends CheckoutException
         );
     }
 
+    /** @param array<string, string> $errors */
     public static function stepValidationFailed(string $identifier, array $errors): self
     {
         return new self(

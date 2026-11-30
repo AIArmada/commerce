@@ -23,6 +23,7 @@ final readonly class CheckoutResultFactory
         );
     }
 
+    /** @param array<string, string> $errors */
     public static function failed(
         CheckoutSession $session,
         string $message,
