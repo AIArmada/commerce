@@ -11,7 +11,7 @@ use RuntimeException;
 final readonly class SeedAddressCountriesAction implements CountryDatasetSeeder
 {
     /**
-     * @param  ?callable(string, int, int, ?string=): void  $progress
+     * @param  (callable(string, int, int, string|null=): void)|null  $progress
      */
     public function execute(?callable $progress = null): array
     {
@@ -19,7 +19,7 @@ final readonly class SeedAddressCountriesAction implements CountryDatasetSeeder
     }
 
     /**
-     * @param  ?callable(string, int, int, ?string=): void  $progress
+     * @param  (callable(string, int, int, string|null=): void)|null  $progress
      * @return array{created: int, updated: int, skipped: int}
      */
     private function seed(?callable $progress): array

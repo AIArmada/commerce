@@ -37,7 +37,7 @@ final readonly class SeedPostalCodesAction implements PostalCodeSeeder
      * first; links resolve against the seeded areas. The `links` count reports
      * link rows written, so a no-op reseed reports zero.
      *
-     * @param  ?callable(string, int, int, ?string=): void  $progress
+     * @param  (callable(string, int, int, string|null=): void)|null  $progress
      * @return array{seeded: list<string>, skipped: list<string>, codes: array<string, array{created: int, updated: int, skipped: int, links: int}>}
      */
     public function execute(?string $countryCode = null, ?callable $progress = null): array

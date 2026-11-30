@@ -14,7 +14,7 @@ final readonly class SeedAddressStatesAction implements StateDatasetSeeder
 {
     /**
      * @param  array<int, mixed>|null  $states
-     * @param  ?callable(string, int, int, ?string=): void  $progress
+     * @param  (callable(string, int, int, string|null=): void)|null  $progress
      * @return array{created: int, updated: int, skipped: int}
      */
     public function execute(?array $states = null, ?callable $progress = null): array
@@ -24,7 +24,7 @@ final readonly class SeedAddressStatesAction implements StateDatasetSeeder
 
     /**
      * @param  array<int, mixed>|null  $states
-     * @param  ?callable(string, int, int, ?string=): void  $progress
+     * @param  (callable(string, int, int, string|null=): void)|null  $progress
      * @return array{created: int, updated: int, skipped: int}
      */
     private function seed(?array $states, ?callable $progress): array

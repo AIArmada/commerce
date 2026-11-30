@@ -14,7 +14,7 @@ final class ConsoleSeedProgress
      * labelled phase. Returns null when no output is available so callers
      * can pass the result straight into seeding actions.
      *
-     * @return ?callable(string, int, int, ?string=): void
+     * @return (callable(string, int, int, string|null=): void)|null
      */
     public static function for(?OutputInterface $output): ?callable
     {
