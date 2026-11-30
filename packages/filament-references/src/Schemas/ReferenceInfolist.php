@@ -86,6 +86,6 @@ final class ReferenceInfolist
             : $record->effectiveContributorReference()->contributorsForRole(ReferenceContributorRole::Author)->get();
         $types = ManageReferenceContributors::types();
 
-        return $contributors->map(fn (ReferenceContributor $link): string => ($types[$link->contributor_type] ?? $link->contributor_type) . ': ' . $link->contributor_id)->values()->all();
+        return array_values($contributors->map(fn (ReferenceContributor $link): string => ($types[$link->contributor_type] ?? $link->contributor_type) . ': ' . $link->contributor_id)->all());
     }
 }

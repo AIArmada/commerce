@@ -134,8 +134,8 @@ class PortalRegistration extends FilamentRegister
 
         return match ($this->approvalMode) {
             'auto' => null,
-            'open' => __('Your account will be created with pending status and activated automatically after your first qualifying conversion.'),
-            'admin' => __('Your application will be reviewed by an administrator.'),
+            'open' => (string) __('Your account will be created with pending status and activated automatically after your first qualifying conversion.'),
+            'admin' => (string) __('Your application will be reviewed by an administrator.'),
             default => null,
         };
     }

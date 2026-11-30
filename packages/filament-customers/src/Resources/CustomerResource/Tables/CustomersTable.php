@@ -41,6 +41,8 @@ final class CustomersTable
                     ->label('Customer')
                     ->searchable(['first_name', 'last_name'])
                     ->sortable(query: static function (Builder $query, string $direction): Builder {
+                        abort_unless(in_array($direction, ['asc', 'desc'], true), 422);
+
                         return $query->orderBy('last_name', $direction)->orderBy('first_name', $direction);
                     })
                     ->description(fn (Customer $record): ?string => PrimaryEmailResolver::resolve($record)),

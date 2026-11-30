@@ -122,7 +122,7 @@ class OrdersTable
                 BulkActionGroup::make([
                     DeleteBulkAction::make()
                         ->authorizeIndividualRecords('delete')
-                        ->action(fn (Collection $records) => app(OrderAdministration::class)->deleteDrafts(array_map('strval', $records->modelKeys()))),
+                        ->action(fn (Collection $records) => app(OrderAdministration::class)->deleteDrafts(array_values(array_map('strval', $records->modelKeys())))),
                 ]),
             ]);
     }

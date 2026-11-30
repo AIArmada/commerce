@@ -115,6 +115,7 @@ trait ScopesByBelongsToOwner
     private static function affiliateKeyExpression(Model $model, OwnerTableReference $source): Expression
     {
         $connection = $model->getConnection();
+
         return new IdentifierExpression(match ($connection->getDriverName()) {
             'pgsql', 'sqlite' => 'CAST(%s AS TEXT)',
             'mysql', 'mariadb' => 'CAST(%s AS CHAR)',

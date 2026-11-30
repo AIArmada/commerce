@@ -80,7 +80,7 @@ final class RatesTable
                     ->color('danger')
                     ->requiresConfirmation()
                     ->action(function (Collection $records): void {
-                        app(DeleteTaxRatesAction::class)->execute($records->modelKeys());
+                        app(DeleteTaxRatesAction::class)->execute(array_values($records->modelKeys()));
                     })
                     ->deselectRecordsAfterCompletion(),
             ]);

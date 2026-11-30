@@ -477,7 +477,7 @@ final class PermissionTabFactory
         /** @var list<string> $customPermissions */
         $customPermissions = array_map('strval', array_keys(FilamentAuthz::getCustomPermissions()));
 
-        return Collection::make([
+        return array_values(Collection::make([
             ...$resourcePermissions,
             ...$pagePermissions,
             ...$widgetPermissions,
@@ -485,8 +485,7 @@ final class PermissionTabFactory
             ...$customPermissions,
         ])->filter(static fn (string $name): bool => $name !== '')
             ->unique()
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

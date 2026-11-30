@@ -266,7 +266,7 @@ class VoucherCondition implements Arrayable, CartConditionConvertible
     /**
      * Get the validation rules for this condition
      *
-     * @return ?array<callable(): mixed>
+     * @return list<callable(Cart, ?CartItem): bool>|null
      */
     public function getRules(): ?array
     {

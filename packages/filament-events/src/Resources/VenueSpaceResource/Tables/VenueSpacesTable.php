@@ -61,7 +61,7 @@ class VenueSpacesTable
                 BulkActionGroup::make([
                     DeleteBulkAction::make()->using(static function (Collection | LazyCollection $records): void {
                         app(ManageVenueSpaceAction::class)->deleteMany(
-                            $records->map(static fn ($record): string => (string) $record->getKey())->values()->all(),
+                            array_values($records->map(static fn ($record): string => (string) $record->getKey())->all()),
                             Filament::auth()->user(),
                         );
                     }),
