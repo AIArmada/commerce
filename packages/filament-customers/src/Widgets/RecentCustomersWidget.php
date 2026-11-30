@@ -13,6 +13,11 @@ use Filament\Widgets\TableWidget as BaseWidget;
 
 class RecentCustomersWidget extends BaseWidget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentCustomers\Resources\CustomerResource::canViewAny();
+    }
+
     protected static ?string $heading = 'Recent Customers';
 
     protected int | string | array $columnSpan = 'full';

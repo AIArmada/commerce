@@ -21,6 +21,11 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 
 final class DocStatsWidget extends BaseWidget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentDocs\Resources\DocResource::canViewAny();
+    }
+
     protected function getStats(): array
     {
         /** @var array{total: int, draft: int, pending: int, paid: int, overdue: int, revenue: int, outstanding: int} $data */

@@ -16,6 +16,11 @@ use Illuminate\Support\Collection;
 
 final class CartStatsWidget extends BaseWidget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentCart\Resources\CartResource::canViewAny();
+    }
+
     protected ?string $pollingInterval = '30s';
 
     protected int | string | array $columnSpan = 'full';

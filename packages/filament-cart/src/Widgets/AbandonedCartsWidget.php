@@ -21,6 +21,11 @@ use Illuminate\Database\Eloquent\Builder;
  */
 final class AbandonedCartsWidget extends BaseWidget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentCart\Resources\CartResource::canViewAny();
+    }
+
     protected static ?int $sort = 2;
 
     protected int | string | array $columnSpan = 'full';

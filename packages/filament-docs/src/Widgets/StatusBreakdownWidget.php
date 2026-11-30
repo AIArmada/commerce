@@ -19,6 +19,11 @@ use Filament\Widgets\ChartWidget;
 
 final class StatusBreakdownWidget extends ChartWidget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentDocs\Resources\DocResource::canViewAny();
+    }
+
     protected ?string $heading = 'Document Status Breakdown';
 
     protected static ?int $sort = 3;

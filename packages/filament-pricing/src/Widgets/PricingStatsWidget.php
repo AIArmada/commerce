@@ -12,6 +12,11 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 
 final class PricingStatsWidget extends BaseWidget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentPricing\Resources\PriceListResource::canViewAny();
+    }
+
     protected ?string $pollingInterval = '30s';
 
     protected function getStats(): array
@@ -31,8 +36,10 @@ final class PricingStatsWidget extends BaseWidget
             $promotionQuery = Promotion::query();
 
             if ((bool) config('promotions.features.owner.enabled', false)) {
+                $owner = OwnerContext::resolve();
+                OwnerContext::assertResolvedOrExplicitGlobal($owner);
                 $promotionQuery = $promotionQuery->forOwner(
-                    OwnerContext::resolve(),
+                    $owner,
                     (bool) config('promotions.features.owner.include_global', false),
                 );
             }

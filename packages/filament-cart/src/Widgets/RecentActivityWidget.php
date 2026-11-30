@@ -16,6 +16,11 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class RecentActivityWidget extends BaseWidget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentCart\Resources\CartResource::canViewAny();
+    }
+
     protected static ?string $heading = 'Recent Activity';
 
     protected static ?string $pollingInterval = '15s';

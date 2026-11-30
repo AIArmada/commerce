@@ -16,6 +16,11 @@ use Illuminate\Support\Facades\DB;
 
 final class RevenueChartWidget extends ChartWidget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentDocs\Resources\DocResource::canViewAny();
+    }
+
     protected ?string $heading = 'Revenue (Last 30 Days)';
 
     protected static ?int $sort = 4;

@@ -16,6 +16,11 @@ use Filament\Widgets\Widget;
 
 final class QuickActionsWidget extends Widget implements HasActions, HasForms
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentDocs\Resources\DocResource::canViewAny();
+    }
+
     use InteractsWithActions;
     use InteractsWithForms;
 

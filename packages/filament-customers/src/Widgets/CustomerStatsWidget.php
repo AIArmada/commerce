@@ -13,6 +13,11 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 
 class CustomerStatsWidget extends BaseWidget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentCustomers\Resources\CustomerResource::canViewAny();
+    }
+
     protected ?string $pollingInterval = '30s';
 
     protected function getStats(): array
