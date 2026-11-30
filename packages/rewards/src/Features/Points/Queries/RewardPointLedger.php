@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Rewards\Features\Points\Queries;
 
 use AIArmada\CommerceSupport\Support\IdentifierExpression;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Rewards\Data\RewardPointBuckets;
 use AIArmada\Rewards\Enums\RewardPointLotStatus;
 use AIArmada\Rewards\Enums\RewardPointMovementKind;
@@ -277,7 +278,7 @@ final class RewardPointLedger
             return new RewardPointBuckets;
         }
 
-        if (config('rewards.owner.enabled', true)) {
+        if (OwnerScopeConfigFactory::fromConfig('rewards.owner')->enabled) {
             foreach ($rows as $row) {
                 if ($row->owner_scope !== RewardPointLotScope::currentOwnerScope()) {
                     throw new AuthorizationException('Point lot belongs to a different owner scope.');

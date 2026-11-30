@@ -7,6 +7,7 @@ namespace AIArmada\Referrals\Drivers;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScope;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\Referrals\Contracts\ReferralRewardFulfillment;
 use AIArmada\Referrals\Data\ReferralFulfillmentResult;
@@ -102,7 +103,7 @@ final class VouchersReferralFulfillment implements ReferralRewardFulfillment
                 return ReferralFulfillmentResult::failed('The vouchers create action does not expose its public handle method.');
             }
 
-            $voucher = config('vouchers.owner.enabled', false)
+            $voucher = OwnerScopeConfigFactory::fromConfig('vouchers.owner')->enabled
                 ? OwnerContext::withOwner($this->owner($reward), fn () => $action->handle($data))
                 : $action->handle($data);
 
@@ -196,7 +197,7 @@ final class VouchersReferralFulfillment implements ReferralRewardFulfillment
     {
         $query = $voucherModel->newQuery();
 
-        if (! (bool) config('vouchers.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('vouchers.owner')->enabled) {
             return $query;
         }
 

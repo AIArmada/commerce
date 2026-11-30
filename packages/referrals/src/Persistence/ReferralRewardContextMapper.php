@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Referrals\Persistence;
 
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\Referrals\Data\ReferralRewardContext;
 use AIArmada\Referrals\Models\ReferralProgram;
@@ -18,8 +19,8 @@ final readonly class ReferralRewardContextMapper
             static fn (): ReferralProgram => ReferralProgram::query()->whereKey($reward->program_id)->firstOrFail(),
         );
 
-        $ownerTypeColumn = (string) config('referrals.owner.owner_type_column', 'owner_type');
-        $ownerIdColumn = (string) config('referrals.owner.owner_id_column', 'owner_id');
+        $ownerTypeColumn = OwnerScopeConfigFactory::fromConfig('referrals.owner')->ownerTypeColumn;
+        $ownerIdColumn = OwnerScopeConfigFactory::fromConfig('referrals.owner')->ownerIdColumn;
         $ownerType = $program->getAttribute($ownerTypeColumn);
         $ownerId = $program->getAttribute($ownerIdColumn);
 

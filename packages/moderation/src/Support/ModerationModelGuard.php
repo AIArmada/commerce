@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Moderation\Support;
 
 use AIArmada\CommerceSupport\Contracts\OwnerScopeConfigurable;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -18,7 +19,7 @@ final readonly class ModerationModelGuard
             throw new InvalidArgumentException('Moderation requires a persisted target or actor.');
         }
 
-        if (! config('moderation.owner.enabled', true)) {
+        if (! OwnerScopeConfigFactory::fromConfig('moderation.owner')->enabled) {
             $model->newQuery()->whereKey($model->getKey())->firstOrFail();
 
             return;
@@ -63,7 +64,7 @@ final readonly class ModerationModelGuard
 
         $this->assertAllowedActor($class, $type);
 
-        if (! config('moderation.owner.enabled', true)) {
+        if (! OwnerScopeConfigFactory::fromConfig('moderation.owner')->enabled) {
             return (new $class)->newQuery()->findOrFail($id);
         }
 
