@@ -34,6 +34,14 @@ final class TaxZonesTable
                     ->label('Type')
                     ->badge(),
 
+                TextColumn::make('jurisdiction_level')
+                    ->label('Jurisdiction')
+                    ->badge(),
+
+                IconColumn::make('is_additive')
+                    ->label('Additive')
+                    ->boolean(),
+
                 TextColumn::make('countries')
                     ->label('Countries')
                     ->formatStateUsing(fn ($state) => is_array($state) ? implode(', ', $state) : $state),

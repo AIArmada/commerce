@@ -61,6 +61,19 @@ final class TaxZoneForm
                                     ->default('country')
                                     ->required(),
 
+                                Select::make('jurisdiction_level')
+                                    ->options(['national' => 'National / federal', 'state' => 'State / province', 'county' => 'County', 'city' => 'City', 'district' => 'Special district'])
+                                    ->default('national')
+                                    ->required(),
+
+                                Toggle::make('is_additive')
+                                    ->label('Additive jurisdiction')
+                                    ->helperText('Stack this jurisdiction with the selected base zone instead of replacing it.'),
+
+                                Toggle::make('requires_jurisdiction_confirmation')
+                                    ->label('Require jurisdiction decision')
+                                    ->helperText('Required for additive county, city and special district taxes; application must confirm applicability.'),
+
                                 Textarea::make('description')
                                     ->label('Description')
                                     ->rows(2)

@@ -95,7 +95,10 @@ final readonly class ResolveCountryTaxTransition
             || ! $this->sameGeography($zone->countries ?? [], $definition['countries'])
             || ! $this->sameGeography($zone->states ?? [], $definition['states'] ?? [])
             || ! $this->sameGeography($zone->postcodes ?? [], $definition['postcodes'] ?? [])
-            || $zone->priority !== ($definition['priority'] ?? 0)) {
+            || $zone->priority !== ($definition['priority'] ?? 0)
+            || $zone->is_additive !== ($definition['is_additive'] ?? false)
+            || $zone->jurisdiction_level !== ($definition['jurisdiction_level'] ?? 'national')
+            || $zone->requires_jurisdiction_confirmation !== ($definition['requires_jurisdiction_confirmation'] ?? false)) {
             throw new InvalidArgumentException('Installed zone differs from the preset or is not accessible.');
         }
 

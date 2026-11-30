@@ -35,7 +35,7 @@ final readonly class ReviewCountryTaxRates
         $zones = TaxOwnerScope::applyStrict(TaxZone::query())
             ->whereIn('code', array_column($definitions, 'code'))
             ->when($zoneId !== null, fn ($query) => $query->whereKey($zoneId))
-            ->get(['id', 'code', 'type', 'countries', 'states', 'postcodes', 'priority', 'is_active'])
+            ->get(['id', 'code', 'type', 'countries', 'states', 'postcodes', 'priority', 'is_active', 'is_additive', 'jurisdiction_level', 'requires_jurisdiction_confirmation'])
             ->groupBy('code');
         $rates = $zones->isEmpty() ? collect() : TaxOwnerScope::applyStrict(TaxRate::query())
             ->whereIn('zone_id', $zones->flatten(1)->pluck('id')->all())
@@ -71,6 +71,9 @@ final readonly class ReviewCountryTaxRates
                 $zone->postcodes ?? [],
                 $zone->priority,
                 $zone->is_active,
+                $zone->is_additive,
+                $zone->jurisdiction_level,
+                $zone->requires_jurisdiction_confirmation,
             );
             $expectedGeography = $this->geography(
                 $definition['type'],
@@ -79,6 +82,9 @@ final readonly class ReviewCountryTaxRates
                 $definition['postcodes'] ?? [],
                 $definition['priority'] ?? 0,
                 true,
+                $definition['is_additive'] ?? false,
+                $definition['jurisdiction_level'] ?? 'national',
+                $definition['requires_jurisdiction_confirmation'] ?? false,
             );
 
             if ($installedGeography !== $expectedGeography) {
@@ -158,7 +164,7 @@ final readonly class ReviewCountryTaxRates
      * @param  list<string>  $states
      * @param  list<string>  $postcodes
      */
-    private function geography(string $type, array $countries, array $states, array $postcodes, int $priority, bool $active): string
+    private function geography(string $type, array $countries, array $states, array $postcodes, int $priority, bool $active, bool $additive, string $level, bool $confirmation): string
     {
         $countries = TaxZone::normalizeGeography($countries) ?? [];
         $states = TaxZone::normalizeGeography($states) ?? [];
@@ -168,13 +174,16 @@ final readonly class ReviewCountryTaxRates
         sort($postcodes);
 
         return sprintf(
-            '%s | countries: %s | states: %s | postcodes: %s | priority: %d | %s',
+            '%s | countries: %s | states: %s | postcodes: %s | priority: %d | %s | %s | %s | confirmation: %s',
             $type,
             implode(', ', $countries),
             implode(', ', $states),
             implode(', ', $postcodes),
             $priority,
             $active ? 'active' : 'inactive',
+            $additive ? 'additive' : 'exclusive',
+            $level,
+            $confirmation ? 'required' : 'not required',
         );
     }
 

@@ -61,6 +61,7 @@ final class DefaultZoneResolver implements TaxZoneResolverCacheInterface, TaxZon
 
         $query = TaxOwnerScope::apply(TaxZone::query(), $context)
             ->default()
+            ->where('is_additive', false)
             ->active()
             ->orderByDesc('priority');
 
@@ -79,6 +80,7 @@ final class DefaultZoneResolver implements TaxZoneResolverCacheInterface, TaxZon
         if ($fallbackZoneId !== null) {
             $fallbackZone = TaxOwnerScope::apply(TaxZone::query(), $context)
                 ->whereKey($fallbackZoneId)
+                ->where('is_additive', false)
                 ->active()
                 ->first();
 

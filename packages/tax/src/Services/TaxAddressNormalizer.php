@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Tax\Services;
 
+use InvalidArgumentException;
+
 final class TaxAddressNormalizer
 {
     /**
@@ -12,6 +14,11 @@ final class TaxAddressNormalizer
      */
     public static function fromContext(array $context, ?string $priority = null): ?array
     {
+        if (array_key_exists('tax_address', $context)) {
+            return self::normalize($context['tax_address'])
+                ?? throw new InvalidArgumentException('An explicit tax sourcing address must contain a valid country.');
+        }
+
         $priority ??= (string) config('tax.features.zone_resolution.address_priority', 'shipping');
 
         return self::normalize($context[$priority . '_address'] ?? null)

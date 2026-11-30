@@ -24,6 +24,11 @@ return new class extends Migration
             // Zone type: country, state, postcode
             $table->string('type')->default('country');
 
+            // Exclusive zones establish a base; additive zones contribute independent jurisdictions.
+            $table->boolean('is_additive')->default(false);
+            $table->string('jurisdiction_level')->default('national');
+            $table->boolean('requires_jurisdiction_confirmation')->default(false);
+
             // Geographic matching
             $table->{$jsonColumnType}('countries')->nullable(); // ['MY', 'SG']
             $table->{$jsonColumnType}('states')->nullable();    // ['Selangor', 'Perak']
@@ -45,6 +50,7 @@ return new class extends Migration
             $table->index('code');
             $table->index(['owner_type', 'owner_id', 'code']);
             $table->index(['is_active', 'priority']);
+            $table->index(['is_additive', 'is_active', 'priority'], 'tax_zones_layer_resolution_index');
             $table->index('is_default');
 
             if ($useGin) {

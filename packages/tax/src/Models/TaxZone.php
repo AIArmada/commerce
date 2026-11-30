@@ -40,6 +40,9 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property list<string>|null $states
  * @property list<string>|null $postcodes
  * @property int $priority
+ * @property bool $is_additive
+ * @property string $jurisdiction_level
+ * @property bool $requires_jurisdiction_confirmation
  * @property bool $is_default
  * @property bool $is_active
  * @property bool|null $prices_include_tax
@@ -69,6 +72,9 @@ class TaxZone extends Model implements Auditable
         'countries',
         'states',
         'postcodes',
+        'is_additive',
+        'jurisdiction_level',
+        'requires_jurisdiction_confirmation',
         'priority',
         'is_default',
         'is_active',
@@ -81,6 +87,9 @@ class TaxZone extends Model implements Auditable
      */
     protected $attributes = [
         'type' => 'country',
+        'is_additive' => false,
+        'jurisdiction_level' => 'national',
+        'requires_jurisdiction_confirmation' => false,
         'priority' => 0,
         'is_default' => false,
         'is_active' => true,
@@ -94,6 +103,8 @@ class TaxZone extends Model implements Auditable
             'states' => 'array',
             'postcodes' => 'array',
             'priority' => 'integer',
+            'is_additive' => 'boolean',
+            'requires_jurisdiction_confirmation' => 'boolean',
             'is_default' => 'boolean',
             'is_active' => 'boolean',
             'prices_include_tax' => 'boolean',
@@ -276,6 +287,18 @@ class TaxZone extends Model implements Auditable
                 if ($zone->isDirty($field)) {
                     $zone->{$field} = self::normalizeGeography($zone->getAttribute($field));
                 }
+            }
+
+            if (! in_array($zone->jurisdiction_level, ['national', 'state', 'county', 'city', 'district'], true)) {
+                throw ValidationException::withMessages(['jurisdiction_level' => 'Select a valid jurisdiction level.']);
+            }
+
+            if ($zone->is_additive && (count($zone->countries ?? []) !== 1 || $zone->is_default)) {
+                throw ValidationException::withMessages(['is_additive' => 'An additive jurisdiction must have exactly one country and cannot be the default zone.']);
+            }
+
+            if ($zone->is_additive && in_array($zone->jurisdiction_level, ['county', 'city', 'district'], true) && ! $zone->requires_jurisdiction_confirmation) {
+                throw ValidationException::withMessages(['requires_jurisdiction_confirmation' => 'Local jurisdictions require an authoritative jurisdiction decision.']);
             }
 
             self::assertCodeIsUnique($zone);
