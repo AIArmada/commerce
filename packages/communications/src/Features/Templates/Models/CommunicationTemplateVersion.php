@@ -25,12 +25,12 @@ use Illuminate\Support\Carbon;
  * @property string|null $subject
  * @property string|null $content_text
  * @property string|null $content_html
- * @property array|null $payload
- * @property array|null $variables_schema
+ * @property array<string, mixed>|null $payload
+ * @property array<array-key, mixed>|null $variables_schema
  * @property string|null $checksum
  * @property CarbonImmutable|null $published_at
  * @property CarbonImmutable|null $superseded_at
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read CommunicationTemplate $template

@@ -22,7 +22,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $reference_type
  * @property string|null $reference_id
  * @property string|null $role
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Communication $communication

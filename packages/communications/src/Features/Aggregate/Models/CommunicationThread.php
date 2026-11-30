@@ -34,7 +34,7 @@ use Illuminate\Support\Carbon;
  * @property CarbonImmutable|null $last_communication_at
  * @property CarbonImmutable|null $closed_at
  * @property CarbonImmutable|null $archived_at
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Model|Eloquent $subject

@@ -35,7 +35,7 @@ use Illuminate\Support\Carbon;
  * @property CarbonImmutable|null $opted_out_at
  * @property CarbonImmutable|null $verified_at
  * @property string|null $source
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Model|Eloquent $recipient

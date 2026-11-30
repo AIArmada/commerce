@@ -30,7 +30,7 @@ use Illuminate\Support\Carbon;
  * @property TemplateStatus $status
  * @property CarbonImmutable|null $published_at
  * @property CarbonImmutable|null $disabled_at
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Collection<int, CommunicationTemplateVersion> $versions

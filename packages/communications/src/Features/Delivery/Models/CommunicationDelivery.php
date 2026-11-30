@@ -62,7 +62,7 @@ use Illuminate\Support\Carbon;
  * @property CarbonImmutable|null $last_attempt_at
  * @property string|null $failure_code
  * @property string|null $failure_message
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Communication $communication
