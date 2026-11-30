@@ -252,7 +252,7 @@ it('keeps every bundled preset structurally consistent with its source catalog a
     $codes = $registry->availableCodes();
     $catalog = require dirname(__DIR__, 5) . '/packages/tax/resources/country-reviews.php';
 
-    expect($codes)->toHaveCount(173)
+    expect($codes)->toHaveCount(201)
         ->and(array_diff($codes, array_keys($catalog)))->toBeEmpty()
         ->and(array_diff(array_keys($catalog), $codes))->toBeEmpty();
 
@@ -449,6 +449,23 @@ it('registers expanded national consumption tax baselines', function (string $co
     ['WS', 'WST', 1500],
     ['ZW', 'ZWG', 1550],
     ['BT', 'BTN', 500],
+    ['AI', 'XCD', 1300],
+    ['CF', 'XAF', 1900],
+    ['DJ', 'DJF', 1000],
+    ['DM', 'XCD', 1500],
+    ['GM', 'GMD', 1500],
+    ['GN', 'GNF', 1800],
+    ['GW', 'XOF', 1900],
+    ['GP', 'EUR', 850],
+    ['MQ', 'EUR', 850],
+    ['RE', 'EUR', 850],
+    ['PF', 'XPF', 1600],
+    ['KI', 'AUD', 1250],
+    ['NU', 'NZD', 1250],
+    ['NR', 'AUD', 0],
+    ['KN', 'XCD', 1700],
+    ['MC', 'EUR', 2000],
+    ['CW', 'XCG', 600],
 ]);
 
 it('reports all seeded Addressing countries without equating unreviewed with no VAT', function (): void {
@@ -490,4 +507,25 @@ it('preserves the scheduled national consumption tax transitions', function (str
 })->with([
     ['TJ', '2026-12-31T19:00:00Z', 1400, 1300],
     ['LR', '2027-01-01T00:00:00Z', 1300, 1500],
+]);
+
+it('publishes complex jurisdictions without inventing a default rate', function (string $code): void {
+    $registry = app(TaxCountryRegistry::class);
+    $system = $registry->forCountry($code);
+
+    expect($registry->bundledReview($code)['coverage'] ?? null)->toBe('manual-configuration')
+        ->and($system->preset())->not->toBeNull()
+        ->and(collect($system->preset()?->rates)->firstWhere('tax_class', 'standard'))->toBeNull();
+})->with([
+    'BR',
+    'BO',
+    'BQ',
+    'IQ',
+    'TZ',
+    'SM',
+    'GF',
+    'YT',
+    'CX',
+    'CC',
+    'NF',
 ]);

@@ -29,7 +29,11 @@ final readonly class ResolvePresetGeography
         foreach ($definition['area_references'] ?? [] as $reference) {
             $id = $this->references->areaIdForSource($resolved->countryCode, $reference['source'], $reference['source_id']);
 
-            $exists = $id !== null && ModelResolver::areaClass()::query()
+            if ($id === null) {
+                throw new InvalidArgumentException('Seed the required addressing geography before installing the tax preset: ' . $reference['source_id']);
+            }
+
+            $exists = ModelResolver::areaClass()::query()
                 ->whereKey($id)
                 ->where('country_id', $resolved->countryId)
                 ->where('is_active', true)

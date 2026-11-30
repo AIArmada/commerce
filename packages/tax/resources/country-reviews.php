@@ -1242,4 +1242,207 @@ return [
             'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
         ],
     ],
+    'AI' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://ird.gov.ai/Services/Tax/gst',
+            'https://www.ird.gov.ai/content/documents/goods%20and%20services%20tax%20act%202021%2024080523.pdf',
+        ],
+    ],
+    'CF' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://ifs.org.uk/system/files/2026-10/IFS%20Report%20A%20survey%20of%20the%20Ethiopian%20tax%20system%20%282025-26%29_0.pdf',
+        ],
+    ],
+    'DJ' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://ifs.org.uk/system/files/2026-10/IFS%20Report%20A%20survey%20of%20the%20Ethiopian%20tax%20system%20%282025-26%29_0.pdf',
+            'https://www.oecd.org/en/publications/consumption-tax-trends-2024_dcd4dd36-en/full-report/component-9.html',
+        ],
+    ],
+    'DM' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.ird.gov.dm/tax-laws/value-added-tax',
+        ],
+    ],
+    'GM' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://ifs.org.uk/system/files/2026-10/IFS%20Report%20A%20survey%20of%20the%20Ethiopian%20tax%20system%20%282025-26%29_0.pdf',
+        ],
+    ],
+    'GN' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://ifs.org.uk/system/files/2026-10/IFS%20Report%20A%20survey%20of%20the%20Ethiopian%20tax%20system%20%282025-26%29_0.pdf',
+        ],
+    ],
+    'GW' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.elibrary.imf.org/view/journals/002/2025/168/article-A001-en.xml',
+        ],
+    ],
+    'GP' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.impots.gouv.fr/professionnel/questions/quels-sont-les-differents-taux-de-tva-applicables-dans-les-dom',
+        ],
+    ],
+    'MQ' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.impots.gouv.fr/professionnel/questions/quels-sont-les-differents-taux-de-tva-applicables-dans-les-dom',
+        ],
+    ],
+    'RE' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.impots.gouv.fr/professionnel/questions/quels-sont-les-differents-taux-de-tva-applicables-dans-les-dom',
+        ],
+    ],
+    'PF' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.service-public.pf/dicp/faq-items/quels-sont-les-principaux-taux-de-tva/',
+        ],
+    ],
+    'KI' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.investinkiribati.mtcic.gov.ki/step-by-step-guide-to-starting-a-business/boost-your-income',
+        ],
+    ],
+    'NU' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.adb.org/sites/default/files/publication/1084841/empowering-female-entrepreneurship-pacific.pdf',
+            'https://www.oecd.org/en/publications/consumption-tax-trends-2024_dcd4dd36-en/full-report/component-9.html',
+        ],
+    ],
+    'NR' => [
+        'coverage' => 'no-general-consumption-tax',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.adb.org/sites/default/files/publication/1084841/empowering-female-entrepreneurship-pacific.pdf',
+        ],
+    ],
+    'KN' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.sknird.com/the-inland-revenue-department-confirms-return-of-vat-rate-to-17-effective-july-01-2025/',
+        ],
+    ],
+    'MC' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://legimonaco.mc/code/code-taxes-chiffre-affaires',
+            'https://journaldemonaco.gouv.mc/en/Journaux/2013/Journal-8110/Ordonnance-Souveraine-n-4.199-du-20-fevrier-2013-relative-a-la-taxe-sur-la-valeur-ajoutee',
+        ],
+    ],
+    'CW' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://belastingdienst.cw/meest-gestelde-vragen/',
+            'https://belastingdienst.cw/particulier/themas/belastingtarieven/',
+        ],
+    ],
+    'BR' => [
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/brazil/corporate/significant-developments',
+            'https://www.loc.gov/item/global-legal-monitor/2026-02-18/brazil-implementation-of-tax-reform-begins/',
+        ],
+    ],
+    'BO' => [
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/bolivia/corporate/other-taxes',
+        ],
+    ],
+    'BQ' => [
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://english.belastingdienst-cn.nl/topics/tax-business/algemene-bestedingsbelasting---businesses/abb-rates',
+        ],
+    ],
+    'IQ' => [
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/iraq/corporate/other-taxes',
+        ],
+    ],
+    'TZ' => [
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/tanzania/corporate/other-taxes',
+        ],
+    ],
+    'SM' => [
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.finanze.sm/pub2/FinanzeSM/en/FISCALITA-NAZIONALE.html',
+            'https://www.camcom.sm/en/doing-business-in-san-marino-2/favourable-taxation/',
+        ],
+    ],
+    'GF' => [
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.impots.gouv.fr/professionnel/questions/quels-sont-les-differents-taux-de-tva-applicables-dans-les-dom',
+        ],
+    ],
+    'YT' => [
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.impots.gouv.fr/professionnel/questions/quels-sont-les-differents-taux-de-tva-applicables-dans-les-dom',
+        ],
+    ],
+    'CX' => [
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.ato.gov.au/businesses-and-organisations/international-tax-for-business/australians-doing-business-overseas/exports-and-gst',
+        ],
+    ],
+    'CC' => [
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.ato.gov.au/businesses-and-organisations/international-tax-for-business/australians-doing-business-overseas/exports-and-gst',
+        ],
+    ],
+    'NF' => [
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.ato.gov.au/businesses-and-organisations/international-tax-for-business/australians-doing-business-overseas/exports-and-gst',
+        ],
+    ],
 ];

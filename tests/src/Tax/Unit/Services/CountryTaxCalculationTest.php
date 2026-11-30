@@ -470,6 +470,23 @@ it('installs and calculates expanded consumption tax presets from canonical geog
     ['WS', 'WST', 1500],
     ['ZW', 'ZWG', 1550],
     ['BT', 'BTN', 500],
+    ['AI', 'XCD', 1300],
+    ['CF', 'XAF', 1900],
+    ['DJ', 'DJF', 1000],
+    ['DM', 'XCD', 1500],
+    ['GM', 'GMD', 1500],
+    ['GN', 'GNF', 1800],
+    ['GW', 'XOF', 1900],
+    ['GP', 'EUR', 850],
+    ['MQ', 'EUR', 850],
+    ['RE', 'EUR', 850],
+    ['PF', 'XPF', 1600],
+    ['KI', 'AUD', 1250],
+    ['NU', 'NZD', 1250],
+    ['NR', 'AUD', 0],
+    ['KN', 'XCD', 1700],
+    ['MC', 'EUR', 2000],
+    ['CW', 'XCG', 600],
 ]);
 
 it('calculates Pakistan federal goods but refuses unconfigured standard or service rates', function (): void {
@@ -503,3 +520,31 @@ it('calculates both sides of a scheduled national consumption tax transition', f
     ['TJ', 'TJS', '2026-12-31T19:00:00Z', 1400, 1300],
     ['LR', 'LRD', '2027-01-01T00:00:00Z', 1300, 1500],
 ]);
+
+it('rejects missing rates in manually configured jurisdictions', function (string $code): void {
+    app(InstallCountryTaxAction::class)->execute($code);
+    $calculator = app(TaxCalculator::class);
+
+    expect(fn () => $calculator->calculateTax(10000, context: ['address' => ['country' => $code]]))
+        ->toThrow(InvalidArgumentException::class);
+})->with([
+    'BR',
+    'BO',
+    'BQ',
+    'IQ',
+    'TZ',
+    'SM',
+    'GF',
+    'YT',
+    'CX',
+    'CC',
+    'NF',
+]);
+
+it('allows explicit merchant rates in a complex jurisdiction without assuming a national default', function (): void {
+    app(InstallCountryTaxAction::class)->execute('BR');
+    $zone = TaxZone::query()->where('code', 'BR')->firstOrFail();
+    TaxRate::query()->create(['zone_id' => $zone->id, 'name' => 'Reviewed merchant rate', 'rate' => 1234, 'tax_class' => 'standard']);
+
+    expect(app(TaxCalculator::class)->calculateTax(10000, context: ['address' => ['country' => 'BR'], 'prices_include_tax' => false])->taxAmount)->toBe(1234);
+});
