@@ -155,7 +155,7 @@ final readonly class CreateContactSnapshotAction
     {
         $resolver = [$model::class, 'ownerScopeConfig'];
 
-        if (! is_callable($resolver)) {
+        if (! method_exists($model::class, 'ownerScopeConfig') || ! is_callable($resolver)) {
             return null;
         }
 

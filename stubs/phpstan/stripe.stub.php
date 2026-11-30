@@ -185,6 +185,9 @@ namespace Stripe\Service {
 
     final class AccountService
     {
+        /**
+         * @param  array<string, mixed>|null  $params
+         */
         public function retrieve(?string $id = null, ?array $params = null, mixed $opts = null): Account
         {
             return new Account;
@@ -193,6 +196,9 @@ namespace Stripe\Service {
 
     final class EventService
     {
+        /**
+         * @param  array<string, mixed>|null  $params
+         */
         public function retrieve(string $id, ?array $params = null, mixed $opts = null): Event
         {
             return new Event;
