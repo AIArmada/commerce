@@ -40,7 +40,7 @@ final class OrderResource extends Resource
         return (string) config('filament-orders.navigation.group', 'Sales');
     }
 
-    public static function getNavigationSort(): ?int
+    public static function getNavigationSort(): int
     {
         return (int) config('filament-orders.navigation.sort', 1);
     }

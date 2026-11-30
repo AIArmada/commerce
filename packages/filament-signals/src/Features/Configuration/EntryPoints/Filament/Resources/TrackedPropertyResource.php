@@ -36,7 +36,7 @@ final class TrackedPropertyResource extends Resource
         return config('filament-signals.navigation.group');
     }
 
-    public static function getNavigationSort(): ?int
+    public static function getNavigationSort(): int
     {
         return (int) config('filament-signals.resources.navigation_sort.properties', 30);
     }

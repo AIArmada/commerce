@@ -32,7 +32,7 @@ final class ProductResource extends BaseProductResource
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-cube';
 
-    public static function getNavigationSort(): ?int
+    public static function getNavigationSort(): int
     {
         return (int) config('filament-products.navigation.resources.products', 1);
     }
