@@ -18,8 +18,6 @@ class WebhookReceived
     use Dispatchable;
 
     /**
-     * Create a new event instance.
-     *
      * @param  array<string, mixed>  $payload
      */
     public function __construct(
@@ -49,17 +47,12 @@ class WebhookReceived
         $this->request = null;
     }
 
-    /**
-     * Get the gateway name.
-     */
     public function gateway(): string
     {
         return $this->gateway;
     }
 
     /**
-     * Get the webhook payload.
-     *
      * @return array<string, mixed>
      */
     public function payload(): array
@@ -67,9 +60,6 @@ class WebhookReceived
         return $this->payload;
     }
 
-    /**
-     * Get the event type from the payload.
-     */
     public function eventType(): ?string
     {
         // Stripe uses 'type', CHIP might use 'event' or similar
