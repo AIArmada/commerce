@@ -107,7 +107,7 @@ final class FilamentChipPlugin implements Plugin
     }
 
     /**
-     * @return array<class-string>
+     * @return list<class-string<\Filament\Widgets\Widget>>
      */
     private function getWidgets(): array
     {
