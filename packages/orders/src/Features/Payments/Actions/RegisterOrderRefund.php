@@ -591,7 +591,7 @@ final readonly class RegisterOrderRefund implements CancellationRefundReservatio
         if (is_array($unit)) {
             $refunds = $reserved->where('metadata->package_unit->order_item_id', $unit['order_item_id'])
                 ->where('metadata->package_unit->ordinal', $unit['ordinal']);
-            $paidUnit = new PackageUnit($order->items()->findOrFail($unit['order_item_id']), $unit['ordinal']);
+            $paidUnit = new PackageUnit($order->items()->whereKey($unit['order_item_id'])->firstOrFail(), $unit['ordinal']);
             $settled = (int) $refunds->clone()->where('status', RefundStatus::Completed)->sum('amount');
 
             if ($settled >= $paidUnit->refundAmount() || $refunds->where('status', RefundStatus::Pending)->exists()) {
