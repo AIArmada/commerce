@@ -360,9 +360,8 @@ class Category extends Model implements Auditable, HasMedia
     }
 
     /**
-     * Get a nested tree of all descendants.
-     *
      * @param  list<string>  $visited
+     * @return array{id: string, name: string, slug: string, children: array<array-key, array<string, mixed>>}
      */
     public function getNestedTree(array $visited = []): array
     {

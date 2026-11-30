@@ -37,7 +37,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property string $currency
  * @property PaymentStatus $status
  * @property string|null $failure_reason
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property CarbonInterface|null $paid_at
  * @property CarbonInterface|null $failed_at
  * @property CarbonInterface|null $refunded_at

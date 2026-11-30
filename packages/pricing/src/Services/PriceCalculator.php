@@ -117,6 +117,7 @@ final class PriceCalculator implements PriceCalculatorInterface
     }
 
     /**
+     * @param  array<string, mixed>  $context
      * @param  array<string, list<Price>>|null  $preloadedPrices
      */
     private function calculateWithList(Priceable $item, int $quantity, array $context, ?PriceList $resolvedList, bool $listResolved, ?array $preloadedPrices = null): PriceResultData
@@ -243,6 +244,7 @@ final class PriceCalculator implements PriceCalculatorInterface
 
     /**
      * @param  array<string, list<Price>>|null  $preloadedPrices
+     * @return array{price: int, name: string}|null
      */
     private function getPriceListPrice(string $priceableType, string $priceableId, int $quantity, string $currency, CarbonImmutable $effectiveAt, ?PriceList $priceList, ?array $preloadedPrices = null): ?array
     {
@@ -308,6 +310,7 @@ final class PriceCalculator implements PriceCalculatorInterface
             ->first();
     }
 
+    /** @param array<int, array<string, mixed>> $breakdown */
     protected function buildResult(
         int $originalPrice,
         int $finalPrice,

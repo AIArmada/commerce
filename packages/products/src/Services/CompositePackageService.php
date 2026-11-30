@@ -412,6 +412,7 @@ final class CompositePackageService
         return $leaves;
     }
 
+    /** @param list<string> $ancestors */
     private function assertNotCyclic(Product $product, array $ancestors): void
     {
         if (count($ancestors) >= CompositePackageValidator::MAX_DEPTH) {

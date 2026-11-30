@@ -43,8 +43,8 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property CarbonInterface|null $delivered_at
  * @property CarbonInterface|null $returned_at
  * @property CarbonInterface|null $canceled_at
- * @property array|null $options
- * @property array|null $metadata
+ * @property array<string, mixed>|null $options
+ * @property array<string, mixed>|null $metadata
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property-read Order $order

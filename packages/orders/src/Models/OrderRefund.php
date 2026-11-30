@@ -37,7 +37,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property RefundStatus $status
  * @property string $reason
  * @property string|null $notes
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property CarbonInterface|null $refunded_at
  * @property CarbonInterface|null $failed_at
  * @property CarbonInterface|null $provider_submission_started_at

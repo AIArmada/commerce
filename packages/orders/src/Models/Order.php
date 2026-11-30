@@ -56,7 +56,7 @@ use Spatie\ModelStates\HasStates;
  * @property string $currency
  * @property string|null $notes
  * @property string|null $internal_notes
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property CarbonInterface|null $paid_at
  * @property CarbonInterface|null $shipped_at
  * @property CarbonInterface|null $delivered_at
