@@ -6,6 +6,7 @@ namespace AIArmada\FilamentVouchers\Widgets;
 
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRecordOwnerContext;
+use AIArmada\FilamentVouchers\Resources\VoucherResource;
 use AIArmada\FilamentVouchers\Support\CartSnapshotAccess;
 use AIArmada\FilamentVouchers\Support\VoucherCartConditionQuery;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
@@ -23,6 +24,11 @@ use Throwable;
 #[Lazy]
 final class VoucherCartStatsWidget extends BaseWidget
 {
+    public static function canView(): bool
+    {
+        return VoucherResource::canViewAny();
+    }
+
     use VerifiesRecordOwnerContext;
 
     #[Locked]

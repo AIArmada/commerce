@@ -187,9 +187,9 @@ it('denies resource mutations when read-only', function (): void {
     expect(ContactMethodResource::canEdit(new ContactMethod))->toBeFalse();
     expect(ContactMethodResource::canDelete(new ContactMethod))->toBeFalse();
     expect(ContactMethodResource::canDeleteAny())->toBeFalse();
-    expect(SocialProfileResource::canEdit(new SocialProfile))->toBeTrue();
-    expect(SocialProfileResource::canDelete(new SocialProfile))->toBeTrue();
-    expect(SocialProfileResource::canDeleteAny())->toBeTrue();
+    expect(SocialProfileResource::canEdit(new SocialProfile))->toBeFalse();
+    expect(SocialProfileResource::canDelete(new SocialProfile))->toBeFalse();
+    expect(SocialProfileResource::canDeleteAny())->toBeFalse();
 
     expect(ContactSnapshotResource::canCreate())->toBeFalse();
     expect(ContactSnapshotResource::canEdit(new ContactSnapshot))->toBeFalse();
@@ -215,6 +215,9 @@ it('standalone resources never offer creates', function (): void {
 
 it('blank is_public cells fall back to core private-by-default', function (): void {
     $owner = makeContactingTestOwner();
+    $this->actingAs($owner);
+    Gate::define('contact-method.create', fn (User $user): bool => $user->is($owner));
+    Gate::define('social-profile.create', fn (User $user): bool => $user->is($owner));
     $customer = makeContactingTestCustomer($owner, 'a');
 
     $columnMap = [
@@ -254,6 +257,9 @@ it('blank is_public cells fall back to core private-by-default', function (): vo
 
 it('rejects contact method rows that violate form constraints', function (): void {
     $owner = makeContactingTestOwner();
+    $this->actingAs($owner);
+    Gate::define('contact-method.create', fn (User $user): bool => $user->is($owner));
+    Gate::define('social-profile.create', fn (User $user): bool => $user->is($owner));
     $customer = makeContactingTestCustomer($owner, 'b');
 
     $columnMap = [
@@ -289,6 +295,9 @@ it('rejects contact method rows that violate form constraints', function (): voi
 
 it('rejects social profile rows that violate form constraints', function (): void {
     $owner = makeContactingTestOwner();
+    $this->actingAs($owner);
+    Gate::define('contact-method.create', fn (User $user): bool => $user->is($owner));
+    Gate::define('social-profile.create', fn (User $user): bool => $user->is($owner));
     $customer = makeContactingTestCustomer($owner, 'c');
 
     $columnMap = [
@@ -384,6 +393,9 @@ it('reports invalid parent references with a descriptive reason', function (): v
 
 it('importers are insert-only', function (): void {
     $owner = makeContactingTestOwner();
+    $this->actingAs($owner);
+    Gate::define('contact-method.create', fn (User $user): bool => $user->is($owner));
+    Gate::define('social-profile.create', fn (User $user): bool => $user->is($owner));
     $customer = makeContactingTestCustomer($owner, 'f');
 
     $methodImporter = new ContactMethodImporter(new Import, [
@@ -598,7 +610,7 @@ it('list pages wire imports only when enabled and writable', function (): void {
     expect($actions)->toHaveCount(1);
     expect($actions[0])->toBeInstanceOf(ImportAction::class);
     expect($actions[0]->getImporter())->toBe(SocialProfileImporter::class);
-    expect($actions[0]->isVisible())->toBeTrue();
+    expect($actions[0]->isVisible())->toBeFalse();
 
     config()->set('filament-contacting.resources.contact_methods.read_only', false);
 
@@ -756,8 +768,8 @@ it('enforces registered policies on contacting import actions', function (): voi
     config()->set('filament-contacting.resources.contact_methods.read_only', false);
     config()->set('filament-contacting.resources.social_profiles.read_only', false);
 
-    expect(contactingHeaderActions(ListContactMethods::class)[0]->isAuthorized())->toBeTrue()
-        ->and(contactingHeaderActions(ListSocialProfiles::class)[0]->isAuthorized())->toBeTrue();
+    expect(contactingHeaderActions(ListContactMethods::class)[0]->isAuthorized())->toBeFalse()
+        ->and(contactingHeaderActions(ListSocialProfiles::class)[0]->isAuthorized())->toBeFalse();
 
     Gate::policy(ContactMethod::class, ContactingAuthorizationPolicy::class);
     Gate::policy(SocialProfile::class, ContactingAuthorizationPolicy::class);

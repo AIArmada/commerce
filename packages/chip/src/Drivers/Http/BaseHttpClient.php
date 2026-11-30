@@ -7,6 +7,7 @@ namespace AIArmada\Chip\Drivers\Http;
 use AIArmada\Chip\Exceptions\ChipApiException;
 use AIArmada\Chip\Exceptions\ChipRateLimitException;
 use AIArmada\Chip\Exceptions\ChipValidationException;
+use AIArmada\Chip\Support\SensitiveLogData;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use DateTimeImmutable;
@@ -297,72 +298,9 @@ abstract class BaseHttpClient
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
-    protected function maskSensitiveData(array $data, int $depth = 0): array
+    protected function maskSensitiveData(array $data): array
     {
-        if (! config('chip.logging.mask_sensitive_data', true)) {
-            return $data;
-        }
-
-        $fields = array_map('mb_strtolower', $this->sensitiveFields());
-
-        if ($fields === []) {
-            return $data;
-        }
-
-        // Prevent infinite recursion on deeply nested structures
-        if ($depth > 10) {
-            return ['truncated' => '***MASKED***'];
-        }
-
-        $masked = [];
-
-        foreach ($data as $key => $value) {
-            if (is_string($key) && in_array(mb_strtolower($key), $fields, true)) {
-                $masked[$key] = '***MASKED***';
-            } elseif (is_array($value)) {
-                $masked[$key] = $this->maskSensitiveData($value, $depth + 1);
-            } else {
-                $masked[$key] = $value;
-            }
-        }
-
-        return $masked;
-    }
-
-    /**
-     * @return array<int, string>
-     */
-    protected function sensitiveFields(): array
-    {
-        /** @var array<int, string> $configuredFields */
-        $configuredFields = config('chip.logging.sensitive_fields', []);
-
-        return array_unique(array_merge(
-            $this->defaultSensitiveFields(),
-            $configuredFields
-        ));
-    }
-
-    /**
-     * @return array<int, string>
-     */
-    protected function defaultSensitiveFields(): array
-    {
-        return [
-            // Authentication
-            'api_key', 'secret', 'password', 'token', 'authorization',
-            'recurring_token', 'recurring_token_id', 'token_id', 'access_token', 'refresh_token',
-            // Payment card data
-            'card_number', 'cvv', 'cvc', 'expiry', 'card_mask',
-            // PII - personal
-            'email', 'phone', 'mobile', 'full_name', 'first_name', 'last_name',
-            // PII - address
-            'street_address', 'address', 'postal_code', 'zip_code',
-            // PII - financial
-            'account_number', 'bank_account', 'iban', 'routing_number',
-            // PII - identity
-            'ic_number', 'nric', 'passport', 'tax_id', 'registration_number',
-        ];
+        return SensitiveLogData::mask($data);
     }
 
     protected function handleException(Exception $exception): never

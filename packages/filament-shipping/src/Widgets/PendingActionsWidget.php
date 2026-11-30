@@ -15,6 +15,11 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 
 class PendingActionsWidget extends StatsOverviewWidget
 {
+    public static function canView(): bool
+    {
+        return ShipmentResource::canViewAny() && ReturnAuthorizationResource::canViewAny();
+    }
+
     protected ?string $pollingInterval = '30s';
 
     protected static ?int $sort = 4;

@@ -5,12 +5,18 @@ declare(strict_types=1);
 namespace AIArmada\FilamentPromotions\Widgets;
 
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use AIArmada\FilamentPromotions\Resources\PromotionResource;
 use AIArmada\FilamentPromotions\Support\CachedPromotionInsights;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
 final class PromotionStatsWidget extends StatsOverviewWidget
 {
+    public static function canView(): bool
+    {
+        return PromotionResource::canViewAny();
+    }
+
     protected static ?int $sort = 10;
 
     protected function getStats(): array

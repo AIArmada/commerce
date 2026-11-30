@@ -10,6 +10,7 @@ use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\FilamentCashierChip\CustomerPortal\Pages\BillingDashboard;
 use Illuminate\Database\Eloquent\Builder;
 
 trait InteractsWithCashierChipData
@@ -35,11 +36,7 @@ trait InteractsWithCashierChipData
 
     protected static function hasWidgetOwnerContext(): bool
     {
-        if (! (bool) config('cashier-chip.features.owner.enabled', false)) {
-            return true;
-        }
-
-        return OwnerContext::resolve() !== null;
+        return BillingDashboard::canAccess();
     }
 
     /**

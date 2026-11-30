@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliates\Features\Reporting\EntryPoints\Filament\Widgets;
 
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use AIArmada\FilamentAffiliates\Features\Conversions\Api\AffiliateConversionResourceAccess;
+use AIArmada\FilamentAffiliates\Features\Identity\Api\AffiliateResourceAccess;
 use AIArmada\FilamentAffiliates\Features\Reporting\Queries\AffiliateStatsAggregator;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
@@ -12,6 +14,12 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 
 final class AffiliateStatsWidget extends BaseWidget
 {
+    public static function canView(): bool
+    {
+        return app(AffiliateResourceAccess::class)->canViewAny()
+            && app(AffiliateConversionResourceAccess::class)->canViewAny();
+    }
+
     protected static bool $isLazy = false;
 
     protected ?string $pollingInterval = null;

@@ -11,12 +11,26 @@ use AIArmada\Engagement\Features\Interactions\Models\Follow;
 use AIArmada\Engagement\Features\Interactions\Models\Response;
 use AIArmada\Engagement\Features\Reminders\Models\Reminder;
 use AIArmada\Engagement\Features\Subscriptions\Models\Subscription;
+use AIArmada\FilamentEngagement\Features\Interactions\Api\BookmarkResourceAccess;
+use AIArmada\FilamentEngagement\Features\Interactions\Api\FollowResourceAccess;
+use AIArmada\FilamentEngagement\Features\Interactions\Api\ResponseResourceAccess;
+use AIArmada\FilamentEngagement\Features\Reminders\Api\ReminderResourceAccess;
+use AIArmada\FilamentEngagement\Features\Subscriptions\Api\SubscriptionResourceAccess;
 use Carbon\CarbonImmutable;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
 final class EngagementOverviewWidget extends StatsOverviewWidget
 {
+    public static function canView(): bool
+    {
+        return app(BookmarkResourceAccess::class)->canViewAny()
+            && app(FollowResourceAccess::class)->canViewAny()
+            && app(ResponseResourceAccess::class)->canViewAny()
+            && app(ReminderResourceAccess::class)->canViewAny()
+            && app(SubscriptionResourceAccess::class)->canViewAny();
+    }
+
     private const int CACHE_TTL_SECONDS = 30;
 
     protected static ?int $sort = 1;

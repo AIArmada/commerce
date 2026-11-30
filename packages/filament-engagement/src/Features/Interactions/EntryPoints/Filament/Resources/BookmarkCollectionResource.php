@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentEngagement\Features\Interactions\EntryPoints\Filament\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\JsonDisplay;
 use AIArmada\Engagement\Features\Interactions\Models\BookmarkCollection;
 use BackedEnum;
@@ -16,11 +17,42 @@ use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class BookmarkCollectionResource extends Resource
 {
     protected static ?string $model = BookmarkCollection::class;
+
+    public static function canViewAny(): bool
+    {
+        return FilamentPermission::hasAbility('bookmark-collection.viewAny') && OwnerUiScope::canCreate(BookmarkCollection::class) && parent::canViewAny();
+    }
+
+    public static function canView(Model $record): bool
+    {
+        return $record instanceof BookmarkCollection && FilamentPermission::hasAbility('bookmark-collection.view') && OwnerUiScope::canAccessRecord($record, includeGlobal: false) && parent::canView($record);
+    }
+
+    public static function canEdit(Model $record): bool
+    {
+        return $record instanceof BookmarkCollection && FilamentPermission::hasAbility('bookmark-collection.update') && OwnerUiScope::canMutateRecord($record) && parent::canEdit($record);
+    }
+
+    public static function canCreate(): bool
+    {
+        return FilamentPermission::hasAbility('bookmark-collection.create') && OwnerUiScope::canCreate(BookmarkCollection::class) && parent::canCreate();
+    }
+
+    public static function canDelete(Model $record): bool
+    {
+        return false;
+    }
+
+    public static function canDeleteAny(): bool
+    {
+        return false;
+    }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-folder';
 

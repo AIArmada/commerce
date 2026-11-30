@@ -16,6 +16,11 @@ use Filament\Widgets\TableWidget as BaseWidget;
 
 class PendingShipmentsWidget extends BaseWidget
 {
+    public static function canView(): bool
+    {
+        return ShipmentResource::canViewAny();
+    }
+
     protected int | string | array $columnSpan = 'full';
 
     protected static ?int $sort = 2;

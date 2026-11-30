@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentInventory\Widgets;
 
+use AIArmada\FilamentInventory\Resources\InventoryLevelResource;
 use AIArmada\Inventory\Features\Stock\Queries\StockLevelReport;
 use Filament\Widgets\ChartWidget;
 use Illuminate\Support\Collection;
@@ -23,7 +24,8 @@ final class AbcAnalysisChart extends ChartWidget
 
     public static function canView(): bool
     {
-        return config('filament-inventory.features.abc_analysis_chart', true);
+        return config('filament-inventory.features.abc_analysis_chart', true)
+            && InventoryLevelResource::canViewAny();
     }
 
     public function getDescription(): string

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Chip\Data;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
 
 /**
  * Value object representing both stored webhook configurations and individual webhook event deliveries.
@@ -61,7 +62,7 @@ final readonly class WebhookData
             $uniqueBrands = isset($data['brand_id']) ? [$data['brand_id']] : [];
 
             return new self(
-                id: $data['id'] ?? 'webhook_event_' . uniqid(),
+                id: $data['id'] ?? 'webhook_event_' . Str::uuid()->toString(),
                 type: 'webhook_event',
                 created_on: $data['created_on'] ?? time(),
                 updated_on: $data['updated_on'] ?? time(),
@@ -92,7 +93,7 @@ final readonly class WebhookData
         $uniqueBrands = $data['unique_brands'] ?? [];
 
         return new self(
-            id: $data['id'] ?? 'webhook_' . uniqid(),
+            id: $data['id'] ?? 'webhook_' . Str::uuid()->toString(),
             type: $data['type'] ?? 'webhook',
             created_on: $data['created_on'] ?? time(),
             updated_on: $data['updated_on'] ?? time(),

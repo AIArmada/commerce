@@ -23,6 +23,9 @@ use LogicException;
  *
  * @property RewardPointLotStatus $status
  * @property string $id
+ * @property string $owner_scope
+ * @property string|null $owner_type
+ * @property string|null $owner_id
  * @property string $recipient_type
  * @property string $recipient_id
  * @property string $family_key
@@ -54,6 +57,9 @@ class RewardPointLot extends Model
     }
 
     protected $fillable = [
+        'owner_scope',
+        'owner_type',
+        'owner_id',
         'recipient_type',
         'recipient_id',
         'family_key',
@@ -97,7 +103,7 @@ class RewardPointLot extends Model
     {
         static::updating(static function (RewardPointLot $lot): void {
             foreach ([
-                'recipient_type', 'recipient_id', 'family_key', 'program_id', 'award_id',
+                'owner_scope', 'owner_type', 'owner_id', 'recipient_type', 'recipient_id', 'family_key', 'program_id', 'award_id',
                 'seq', 'unit', 'credited_points', 'source_operation_key', 'available_at',
                 'expires_at', 'credited_at',
             ] as $field) {

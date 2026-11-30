@@ -36,7 +36,7 @@ return new class extends Migration
             // opaque values; every commercial selector below excludes them.
             $table->string('purpose', 32)->nullable()->index();
             $table->uuid('parent_affiliate_id')->nullable()->index();
-            $table->foreignUuid('rank_id')->nullable();
+            $table->foreignUuid('rank_id')->nullable()->index();
             $table->integer('network_depth')->default(0);
             $table->integer('direct_downline_count')->default(0);
             $table->integer('total_downline_count')->default(0);

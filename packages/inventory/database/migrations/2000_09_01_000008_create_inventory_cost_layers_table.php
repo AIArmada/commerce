@@ -18,8 +18,8 @@ return new class extends Migration
         Schema::create($tableName, function (Blueprint $table) use ($tableName): void {
             $table->uuid('id')->primary();
             $table->uuidMorphs('inventoryable');
-            $table->foreignUuid('location_id')->nullable();
-            $table->foreignUuid('batch_id')->nullable();
+            $table->foreignUuid('location_id')->nullable()->index();
+            $table->foreignUuid('batch_id')->nullable()->index();
             $table->integer('quantity');
             $table->integer('remaining_quantity');
             $table->integer('unit_cost_minor');

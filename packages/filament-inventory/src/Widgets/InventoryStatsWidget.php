@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentInventory\Widgets;
 
 use AIArmada\FilamentInventory\Queries\InventoryStatsAggregator;
+use AIArmada\FilamentInventory\Resources\InventoryLevelResource;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
@@ -16,7 +17,8 @@ final class InventoryStatsWidget extends StatsOverviewWidget
 
     public static function canView(): bool
     {
-        return config('filament-inventory.features.stats_widget', true);
+        return config('filament-inventory.features.stats_widget', true)
+            && InventoryLevelResource::canViewAny();
     }
 
     protected function getStats(): array

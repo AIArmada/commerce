@@ -47,7 +47,7 @@ final class ListContactMethods extends ListRecords
             return false;
         }
 
-        return Gate::getPolicyFor(ContactMethod::class) === null
-            || Gate::allows('create', ContactMethod::class);
+        return Gate::getPolicyFor(ContactMethod::class) !== null
+            && Gate::allows('create', ContactMethod::class);
     }
 }

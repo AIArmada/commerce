@@ -7,12 +7,18 @@ namespace AIArmada\FilamentCustomers\Widgets;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Customers\Enums\CustomerStatus;
 use AIArmada\Customers\Models\Customer;
+use AIArmada\FilamentCustomers\Resources\CustomerResource;
 use Carbon\CarbonImmutable;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
 class CustomerStatsWidget extends BaseWidget
 {
+    public static function canView(): bool
+    {
+        return CustomerResource::canViewAny();
+    }
+
     protected ?string $pollingInterval = '30s';
 
     protected function getStats(): array

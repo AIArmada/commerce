@@ -12,6 +12,7 @@ use AIArmada\Chip\Features\Collect\Models\Purchase;
 use AIArmada\Chip\Features\Collect\Queries\LocalAnalyticsService;
 use AIArmada\Chip\Features\Payouts\Models\SendInstruction;
 use AIArmada\Chip\Features\Statements\Models\CompanyStatement;
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
@@ -29,6 +30,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 
 beforeEach(function (): void {
@@ -85,9 +87,11 @@ it('clamps tampered analytics periods to the default range', function (): void {
 
     app()->instance(PurchaseAnalytics::class, $recording);
 
+    $this->actingAs(User::factory()->create());
+    Gate::define('purchase.viewAny', fn (): bool => true);
     $page = new AnalyticsDashboardPage;
     $page->period = '999999';
-    $page->loadMetrics();
+    OwnerContext::withOwner(null, fn () => $page->loadMetrics());
 
     expect($page->period)->toBe('30');
     expect($recording->seenStart)->not->toBeNull();
@@ -95,13 +99,13 @@ it('clamps tampered analytics periods to the default range', function (): void {
     expect((int) $recording->seenStart->diffInDays($recording->seenEnd))->toBe(30);
 
     $page->period = '7';
-    $page->loadMetrics();
+    OwnerContext::withOwner(null, fn () => $page->loadMetrics());
 
     expect($page->period)->toBe('7');
     expect((int) $recording->seenStart->diffInDays($recording->seenEnd))->toBe(7);
 
     $page->period = '-5';
-    $page->loadMetrics();
+    OwnerContext::withOwner(null, fn () => $page->loadMetrics());
 
     expect($page->period)->toBe('30');
 });

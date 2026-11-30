@@ -12,41 +12,41 @@ final class JntOrderPolicy
 {
     public function viewAny(Authorizable $user): bool
     {
-        return OwnerUiScope::canCreate(JntOrder::class);
+        return $user->can('jnt-order.viewAny') && OwnerUiScope::canCreate(JntOrder::class);
     }
 
     public function view(Authorizable $user, JntOrder $order): bool
     {
-        return OwnerUiScope::canAccessRecord($order);
+        return $user->can('jnt-order.view') && OwnerUiScope::canAccessRecord($order);
     }
 
     public function create(Authorizable $user): bool
     {
-        return OwnerUiScope::canCreate(JntOrder::class);
+        return $user->can('jnt-order.create') && OwnerUiScope::canCreate(JntOrder::class);
     }
 
     public function update(Authorizable $user, JntOrder $order): bool
     {
-        return OwnerUiScope::canMutateRecord($order);
+        return $user->can('jnt-order.update') && OwnerUiScope::canMutateRecord($order);
     }
 
     public function delete(Authorizable $user, JntOrder $order): bool
     {
-        return OwnerUiScope::canMutateRecord($order);
+        return $user->can('jnt-order.delete') && OwnerUiScope::canMutateRecord($order);
     }
 
     public function deleteAny(Authorizable $user): bool
     {
-        return OwnerUiScope::canCreate(JntOrder::class);
+        return $user->can('jnt-order.deleteAny') && OwnerUiScope::canCreate(JntOrder::class);
     }
 
     public function restore(Authorizable $user, JntOrder $order): bool
     {
-        return OwnerUiScope::canMutateRecord($order);
+        return $user->can('jnt-order.update') && OwnerUiScope::canMutateRecord($order);
     }
 
     public function forceDelete(Authorizable $user, JntOrder $order): bool
     {
-        return OwnerUiScope::canMutateRecord($order);
+        return $user->can('jnt-order.delete') && OwnerUiScope::canMutateRecord($order);
     }
 }

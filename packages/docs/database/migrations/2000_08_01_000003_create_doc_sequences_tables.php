@@ -29,10 +29,11 @@ return new class extends Migration
             $table->unsignedTinyInteger('padding')->default(6);
             $table->boolean('is_active')->default(true);
             $table->nullableUuidMorphs('owner');
+            $table->string('owner_scope', 64)->default('global');
             $table->timestampsTz();
 
             $table->unique(
-                ['doc_type', 'name', 'owner_type', 'owner_id'],
+                ['owner_scope', 'doc_type', 'name'],
                 $sequencesTable . '_type_name_owner_unique'
             );
             $table->index(['doc_type', 'is_active'], $sequencesTable . '_type_active_index');

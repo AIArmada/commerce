@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEvents\Resources;
 
+use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\LikeSearch;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Features\Registrations\Models\EventRegistrationParticipant;
 use AIArmada\Events\Platform\ModelResolver;
 use BackedEnum;
@@ -52,7 +54,14 @@ final class EventRegistrationParticipantResource extends Resource
             return null;
         }
 
-        $count = static::getEloquentQuery()->count();
+        $query = static::getEloquentQuery()->toBase();
+
+        $count = OwnerCache::rememberQueryCount(
+            OwnerContext::resolve(),
+            'filament-events.nav-badge.participants',
+            30,
+            $query,
+        );
 
         return $count > 0 ? (string) $count : null;
     }

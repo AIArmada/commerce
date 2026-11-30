@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentJnt\Resources;
 
+use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use Filament\Facades\Filament;
 use Filament\Resources\Resource;
@@ -38,7 +39,13 @@ abstract class BaseJntResource extends Resource
             return null;
         }
 
-        $count = static::getEloquentQuery()->count();
+        $query = static::getEloquentQuery()->toBase();
+        $count = OwnerCache::rememberQueryCount(
+            OwnerUiScope::resolveOwner(static::getModel()),
+            'filament-jnt.nav-badge.' . static::navigationSortKey(),
+            30,
+            $query,
+        );
 
         return $count > 0 ? (string) $count : null;
     }

@@ -7,10 +7,16 @@ namespace AIArmada\FilamentCashier\Widgets;
 use AIArmada\Cashier\Queries\BillingAnalyticsQuery;
 use AIArmada\Cashier\Support\BillingCurrency;
 use AIArmada\Cashier\Support\GatewayDetector;
+use AIArmada\FilamentCashier\Resources\UnifiedSubscriptionResource;
 use Filament\Widgets\ChartWidget;
 
 final class GatewayBreakdownWidget extends ChartWidget
 {
+    public static function canView(): bool
+    {
+        return UnifiedSubscriptionResource::canViewAny();
+    }
+
     protected ?string $heading = null;
 
     protected ?string $pollingInterval = '120s';

@@ -4,14 +4,60 @@ declare(strict_types=1);
 
 namespace AIArmada\Rewards\Features\Points\Persistence;
 
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use AIArmada\Rewards\Features\Entitlements\Api\RewardAwardLockApi;
 use AIArmada\Rewards\Features\Points\Models\RewardPointLot;
 use AIArmada\Rewards\Features\Points\Models\RewardPointMovement;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Query\Builder;
 use InvalidArgumentException;
 
 final class RewardPointLotScope
 {
+    public static function currentOwnerScope(): string
+    {
+        if (! config('rewards.owner.enabled', true)) {
+            return OwnerScopeKey::GLOBAL;
+        }
+
+        $owner = OwnerContext::resolve();
+        OwnerContext::assertResolvedOrExplicitGlobal($owner);
+
+        return OwnerScopeKey::forOwner($owner);
+    }
+
+    public static function constrainLedgerQuery(Builder $query, string $prefix = ''): void
+    {
+        if (! config('rewards.owner.enabled', true)) {
+            return;
+        }
+
+        $ownerScope = self::currentOwnerScope();
+        $programs = app(RewardProgramLockApi::class);
+        $programColumn = $prefix . 'program_id';
+        $ownerColumn = $prefix . 'owner_scope';
+
+        $foreign = clone $query;
+        $foreign->where(function (Builder $scope) use ($programs, $programColumn, $ownerColumn, $ownerScope): void {
+            $scope->where(function (Builder $bound) use ($programs, $programColumn): void {
+                $bound->whereIn($programColumn, $programs->allProgramIds())
+                    ->whereNotIn($programColumn, $programs->accessibleProgramIds());
+            })->orWhere(function (Builder $unbound) use ($programs, $programColumn, $ownerColumn, $ownerScope): void {
+                $unbound->where(fn (Builder $missing) => $missing->whereNull($programColumn)
+                    ->orWhereNotIn($programColumn, $programs->allProgramIds()))
+                    ->where($ownerColumn, '!=', $ownerScope);
+            });
+        });
+
+        if ($foreign->exists()) {
+            throw new AuthorizationException('Point lot belongs to a different owner scope.');
+        }
+
+        $query->where($ownerColumn, $ownerScope);
+    }
+
     /**
      * @param  iterable<RewardPointLot>  $lots
      * @param  array<string, bool>  $memo
@@ -20,8 +66,14 @@ final class RewardPointLotScope
     {
         $awardIds = [];
         $programIds = [];
+        $ownerScope = null;
+        $ownerEnabled = config('rewards.owner.enabled', true);
 
         foreach ($lots as $lot) {
+            if ($ownerEnabled && $lot->owner_scope !== ($ownerScope ??= self::currentOwnerScope())) {
+                throw new AuthorizationException('Point lot belongs to a different owner scope.');
+            }
+
             if ($lot->award_id !== null) {
                 $awardIds[$lot->award_id] = true;
             }
@@ -46,15 +98,19 @@ final class RewardPointLotScope
 
         $awards->assertAwardsInScopeWhenExist($awardIds);
 
-        foreach ($programIds as $programId) {
-            $key = 'program:' . $programId;
+        $pending = array_values(array_filter(array_unique($programIds), static fn (string $id): bool => ! isset($memo['program:' . $id])));
 
-            if (isset($memo[$key])) {
-                continue;
-            }
+        if ($pending === []) {
+            return;
+        }
 
-            $programs->assertProgramInScopeWhenExists($programId);
-            $memo[$key] = true;
+        if (config('rewards.owner.enabled', true)
+            && $programs->allProgramIds()->whereIn('id', $pending)->whereNotIn('id', $programs->accessibleProgramIds())->exists()) {
+            throw new AuthorizationException('Point lot program belongs to a different owner scope.');
+        }
+
+        foreach ($pending as $programId) {
+            $memo['program:' . $programId] = true;
         }
     }
 

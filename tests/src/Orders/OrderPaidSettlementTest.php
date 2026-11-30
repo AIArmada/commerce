@@ -11,6 +11,7 @@ use AIArmada\Orders\Contracts\OrderDocuments;
 use AIArmada\Orders\EntryPoints\Listeners\CreateInvoiceForPaidOrder;
 use AIArmada\Orders\EntryPoints\Listeners\SendPaymentConfirmation;
 use AIArmada\Orders\Events\OrderPaid;
+use AIArmada\Orders\Events\OrderPaymentSideEffectsRequired;
 use AIArmada\Orders\Features\Lifecycle\Actions\CreateOrder;
 use AIArmada\Orders\Features\Payments\Actions\RegisterOrderPayment;
 use AIArmada\Orders\Models\Order;
@@ -59,13 +60,13 @@ it('does not use a queued partial payment event once a later payment settles the
     $documents = Mockery::mock(OrderDocuments::class);
     $documents->shouldNotReceive('issue');
 
-    (new CreateInvoiceForPaidOrder($documents))->handle(new OrderPaid(
+    (new CreateInvoiceForPaidOrder($documents))->handle(new OrderPaymentSideEffectsRequired(new OrderPaid(
         $order->fresh(),
         'txn-partial',
         'chip',
         4000,
         settled: false,
-    ));
+    )));
 
     app(RegisterOrderPayment::class)->execute($order, 'txn-settlement', 'chip', 6000);
 
@@ -86,13 +87,13 @@ it('refuses a marked partial event even when the live order is already settled',
     $documents = Mockery::mock(OrderDocuments::class);
     $documents->shouldNotReceive('issue');
 
-    (new CreateInvoiceForPaidOrder($documents))->handle(new OrderPaid(
+    (new CreateInvoiceForPaidOrder($documents))->handle(new OrderPaymentSideEffectsRequired(new OrderPaid(
         $order->fresh(),
         'txn-earlier',
         'chip',
         4000,
         settled: false,
-    ));
+    )));
 });
 
 it('marks a payment confirmation only after delivery succeeds and retries after failure', function (): void {
@@ -129,9 +130,9 @@ it('marks a payment confirmation only after delivery succeeds and retries after 
     Notification::shouldReceive('sendNow')->once()->ordered()->andThrow(new RuntimeException('smtp unavailable'));
     Notification::shouldReceive('sendNow')->once()->ordered()->andReturnNull();
 
-    expect(fn (): mixed => app(SendPaymentConfirmation::class)->handle($event))
+    expect(fn (): mixed => app(SendPaymentConfirmation::class)->handle(new OrderPaymentSideEffectsRequired($event)))
         ->toThrow(RuntimeException::class, 'smtp unavailable');
 
-    app(SendPaymentConfirmation::class)->handle($event);
-    app(SendPaymentConfirmation::class)->handle($event);
+    app(SendPaymentConfirmation::class)->handle(new OrderPaymentSideEffectsRequired($event));
+    app(SendPaymentConfirmation::class)->handle(new OrderPaymentSideEffectsRequired($event));
 });

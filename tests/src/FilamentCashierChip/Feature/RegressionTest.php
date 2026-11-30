@@ -47,6 +47,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema as SchemaFacade;
 use Illuminate\Support\Str;
@@ -498,6 +499,10 @@ it('sync job links unlinked customers and skips unsupported models', function ()
 });
 
 it('widgets hide when owner scoping is enabled without a resolved owner', function (): void {
+    $this->actingAs($this->createUser());
+    Gate::define('cashier-chip.subscriptions.view', static fn (User $user): bool => true);
+    Gate::define('cashier-chip.dashboard.view', static fn (User $user): bool => true);
+
     $widgets = [
         ActiveSubscribersWidget::class,
         MRRWidget::class,

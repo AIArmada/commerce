@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentDocs\Widgets;
 
+use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\Docs\Models\Doc;
@@ -16,6 +17,11 @@ use Illuminate\Support\Facades\DB;
 
 final class RevenueChartWidget extends ChartWidget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentDocs\Resources\DocResource::canViewAny();
+    }
+
     protected ?string $heading = 'Revenue (Last 30 Days)';
 
     protected static ?int $sort = 4;
@@ -36,15 +42,21 @@ final class RevenueChartWidget extends ChartWidget
 
         $currency = MoneyFormatter::normalizeCurrency((string) config('docs.defaults.currency', 'MYR'));
 
-        $totalsByDate = OwnerUiScope::apply(Doc::query(), includeGlobal: false)
+        $query = OwnerUiScope::apply(Doc::query(), includeGlobal: false)
             ->where('status', DocStatus::normalize(Paid::class))
             ->where('currency', $currency)
             ->whereBetween('paid_at', [$startDate, $today->endOfDay()])
             ->selectRaw('DATE(paid_at) as paid_date, SUM(total_minor) as total_minor_sum')
             ->groupBy(DB::raw('DATE(paid_at)'))
-            ->pluck('total_minor_sum', 'paid_date')
-            ->map(fn (mixed $value): int => (int) $value)
-            ->all();
+            ->toBase();
+
+        $totalsByDate = OwnerCache::rememberQuery(
+            OwnerUiScope::resolveOwner(Doc::class),
+            'filament-docs.revenue-chart',
+            60,
+            $query,
+            fn (): array => $query->pluck('total_minor_sum', 'paid_date')->map(fn (mixed $value): int => (int) $value)->all(),
+        );
 
         $scale = 10 ** MoneyFormatter::precisionFor($currency);
         $data = array_map(

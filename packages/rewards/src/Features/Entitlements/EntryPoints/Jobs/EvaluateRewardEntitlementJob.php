@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\Rewards\Features\Entitlements\EntryPoints\Jobs;
 
+use AIArmada\CommerceSupport\Contracts\OwnerScopedJob;
+use AIArmada\CommerceSupport\Data\OwnerJobContext;
 use AIArmada\Rewards\Contracts\RewardSourceFactReader;
 use AIArmada\Rewards\Data\RewardBeneficiaryRole;
 use AIArmada\Rewards\Features\Entitlements\Actions\EvaluateRewardEntitlementAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\EvaluateRewardSourceAction;
+use AIArmada\Rewards\Features\Entitlements\Support\RewardSourceJobScope;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -15,7 +18,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 
-final class EvaluateRewardEntitlementJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
+final class EvaluateRewardEntitlementJob implements OwnerScopedJob, ShouldBeUniqueUntilProcessing, ShouldQueue
 {
     use Dispatchable;
     use InteractsWithQueue;
@@ -24,17 +27,27 @@ final class EvaluateRewardEntitlementJob implements ShouldBeUniqueUntilProcessin
 
     public int $tries = 3;
 
+    private readonly OwnerJobContext $context;
+
     public function __construct(
         public readonly string $businessKey,
         public readonly ?string $onlyRecipientId = null,
         public readonly ?RewardBeneficiaryRole $onlyRole = null,
         public readonly ?string $onlyRecipientType = null,
         public readonly ?string $onlyFamilyKey = null,
-    ) {}
+        public readonly bool $systemEnumeration = false,
+    ) {
+        $this->context = RewardSourceJobScope::capture($this->systemEnumeration);
+    }
+
+    public function ownerContext(): OwnerJobContext
+    {
+        return $this->context;
+    }
 
     public function uniqueId(): string
     {
-        return 'reward-eval:' . $this->businessKey . $this->scopeSuffix();
+        return 'reward-eval:' . $this->businessKey . $this->scopeSuffix() . ':' . RewardSourceJobScope::key($this->context, $this->systemEnumeration);
     }
 
     /**
@@ -47,13 +60,16 @@ final class EvaluateRewardEntitlementJob implements ShouldBeUniqueUntilProcessin
 
     public function handle(RewardSourceFactReader $reader, EvaluateRewardEntitlementAction $evaluate): void
     {
-        (new EvaluateRewardSourceAction(
-            $this->businessKey,
-            $this->onlyRecipientId,
-            $this->onlyRole,
-            $this->onlyRecipientType,
-            $this->onlyFamilyKey,
-        ))->handle($reader, $evaluate);
+        RewardSourceJobScope::run($this->context, function () use ($reader, $evaluate): void {
+            (new EvaluateRewardSourceAction(
+                $this->businessKey,
+                $this->onlyRecipientId,
+                $this->onlyRole,
+                $this->onlyRecipientType,
+                $this->onlyFamilyKey,
+                $this->systemEnumeration,
+            ))->handle($reader, $evaluate);
+        });
     }
 
     private function scopeSuffix(): string

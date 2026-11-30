@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\FilamentPersons\Resources\PersonResource\RelationManagers;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\FilamentPersons\Resources\PersonResource;
 use AIArmada\Persons\Features\Credentials\Actions\AssignCredentialAction;
 use AIArmada\Persons\Features\Credentials\Models\CredentialAssignment;
 use AIArmada\Persons\Features\Credentials\Models\CredentialDefinition;
@@ -78,6 +80,7 @@ final class CredentialAssignmentsRelationManager extends RelationManager
             ])
             ->headerActions([
                 CreateAction::make()
+                    ->authorize(fn (): bool => PersonResource::canEdit($this->getOwnerRecord()) && OwnerUiScope::canMutateRecord($this->getOwnerRecord()))
                     ->using(function (array $data): CredentialAssignment {
                         $id = (string) $data['credential_id'];
                         unset($data['credential_id']);
@@ -94,6 +97,7 @@ final class CredentialAssignmentsRelationManager extends RelationManager
             ])
             ->actions([
                 EditAction::make()
+                    ->authorize(fn (): bool => PersonResource::canEdit($this->getOwnerRecord()) && OwnerUiScope::canMutateRecord($this->getOwnerRecord()))
                     ->using(fn (CredentialAssignment $record, array $data): CredentialAssignment => app(AssignCredentialAction::class)->update($this->person(), $record, $data))
                     ->mutateFormDataUsing(function (array $data, ?Model $record): array {
                         if (isset($data['credential_id'])) {
@@ -105,6 +109,7 @@ final class CredentialAssignmentsRelationManager extends RelationManager
                         return $data;
                     }),
                 DeleteAction::make()
+                    ->authorize(fn (): bool => PersonResource::canEdit($this->getOwnerRecord()) && OwnerUiScope::canMutateRecord($this->getOwnerRecord()))
                     ->using(fn (CredentialAssignment $record): bool => app(AssignCredentialAction::class)->delete($this->person(), $record)),
             ]);
     }

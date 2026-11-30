@@ -14,6 +14,7 @@ final class FeatureModule implements FeatureModuleContract
 {
     public function register(Application $app): void
     {
+        $app->bind(Api\AffiliateResourceAccess::class, Queries\AffiliateResourceAuthorization::class);
         $app->bind(Api\AffiliateAdminLinks::class, Queries\AffiliateResourceLinks::class);
     }
 

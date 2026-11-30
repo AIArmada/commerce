@@ -4,12 +4,18 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentShipping\Widgets;
 
+use AIArmada\FilamentShipping\Resources\ShipmentResource;
 use AIArmada\Shipping\Features\Reporting\Api\DashboardStats;
 use Filament\Widgets\ChartWidget;
 use Illuminate\Support\Str;
 
 class CarrierPerformanceWidget extends ChartWidget
 {
+    public static function canView(): bool
+    {
+        return ShipmentResource::canViewAny();
+    }
+
     protected static ?int $sort = 3;
 
     protected int | string | array $columnSpan = 'full';

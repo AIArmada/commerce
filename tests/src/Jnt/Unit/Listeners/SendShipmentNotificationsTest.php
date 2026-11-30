@@ -112,7 +112,7 @@ describe('SendShipmentNotifications listener', function (): void {
 
         expect($notifiable)->not->toBeNull();
         expect($notifiable->email)->toBe('test@example.com');
-        expect($notifiable->routeNotificationForMail())->toBe(['mail' => 'test@example.com']);
+        expect($notifiable->routeNotificationForMail())->toBe('test@example.com');
     });
 
     it('returns null notification when tracking fails', function (): void {

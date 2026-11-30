@@ -30,6 +30,7 @@ use Filament\Widgets\Widget;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Livewire\Attributes\Lazy;
 use Livewire\Attributes\Locked;
@@ -41,6 +42,15 @@ use Throwable;
 #[Lazy]
 final class VoucherSuggestionsWidget extends Widget
 {
+    public static function canView(): bool
+    {
+        if (Gate::getPolicyFor(Cart::class) !== null) {
+            return Gate::allows('viewAny', Cart::class);
+        }
+
+        return FilamentPermission::hasAbility('voucher.apply');
+    }
+
     use VerifiesRecordOwnerContext;
 
     #[Locked]
@@ -62,7 +72,7 @@ final class VoucherSuggestionsWidget extends Widget
             return collect();
         }
 
-        if (! CartSnapshotAccess::allows($this->record)) {
+        if (! CartSnapshotAccess::canApply($this->record) || ! CartSnapshotAccess::allows($this->record)) {
             return collect();
         }
 
@@ -148,11 +158,7 @@ final class VoucherSuggestionsWidget extends Widget
      */
     public function applySuggestion(string $voucherId): void
     {
-        abort_unless(FilamentPermission::hasAbility('voucher.update'), 403);
-
-        if (! $this->record instanceof Cart) {
-            return;
-        }
+        abort_unless($this->record instanceof Cart && CartSnapshotAccess::canApply($this->record), 403);
 
         if (! CartSnapshotAccess::allows($this->record)) {
             Notification::make()

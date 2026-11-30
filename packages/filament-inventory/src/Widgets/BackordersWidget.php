@@ -10,6 +10,7 @@ use Filament\Actions\Action;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 
 final class BackordersWidget extends TableWidget
@@ -22,7 +23,8 @@ final class BackordersWidget extends TableWidget
 
     public static function canView(): bool
     {
-        return config('filament-inventory.features.backorders_widget', true);
+        return config('filament-inventory.features.backorders_widget', true)
+            && Gate::allows('viewAny', InventoryBackorder::class);
     }
 
     public function table(Table $table): Table

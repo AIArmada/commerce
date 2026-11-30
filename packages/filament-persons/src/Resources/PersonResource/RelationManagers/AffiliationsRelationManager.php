@@ -6,11 +6,13 @@ namespace AIArmada\FilamentPersons\Resources\PersonResource\RelationManagers;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\CommerceSupport\Support\ConnectionDriver;
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
+use AIArmada\FilamentPersons\Resources\PersonResource;
 use AIArmada\Persons\Features\Affiliations\Actions\SaveAffiliation;
 use AIArmada\Persons\Features\Affiliations\Models\Affiliation;
 use AIArmada\Persons\Support\ModelResolver;
@@ -243,6 +245,7 @@ class AffiliationsRelationManager extends RelationManager
             ])
             ->headerActions([
                 CreateAction::make()
+                    ->authorize(fn (): bool => PersonResource::canEdit($this->getOwnerRecord()) && OwnerUiScope::canMutateRecord($this->getOwnerRecord()))
                     ->using(fn (array $data): Affiliation => app(SaveAffiliation::class)->create($this->getOwnerRecord(), $data))
                     ->mutateFormDataUsing(function (array $data): array {
                         $this->assertInstitutionReference($data);
@@ -252,6 +255,7 @@ class AffiliationsRelationManager extends RelationManager
             ])
             ->actions([
                 EditAction::make()
+                    ->authorize(fn (): bool => PersonResource::canEdit($this->getOwnerRecord()) && OwnerUiScope::canMutateRecord($this->getOwnerRecord()))
                     ->using(fn (Affiliation $record, array $data): Affiliation => app(SaveAffiliation::class)->update($this->getOwnerRecord(), $record, $data))
                     ->mutateFormDataUsing(function (array $data): array {
                         $this->assertInstitutionReference($data);
@@ -259,6 +263,7 @@ class AffiliationsRelationManager extends RelationManager
                         return $data;
                     }),
                 DeleteAction::make()
+                    ->authorize(fn (): bool => PersonResource::canEdit($this->getOwnerRecord()) && OwnerUiScope::canMutateRecord($this->getOwnerRecord()))
                     ->using(fn (Affiliation $record): bool => app(SaveAffiliation::class)->delete($this->getOwnerRecord(), $record)),
             ]);
     }

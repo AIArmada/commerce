@@ -6,6 +6,7 @@ namespace AIArmada\FilamentProducts\Resources\ProductResource\RelationManagers;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use AIArmada\CommerceSupport\Support\MoneyNormalizer;
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
 use AIArmada\Products\Actions\GenerateVariants;
 use AIArmada\Products\Actions\SaveVariant;
@@ -186,13 +187,13 @@ final class VariantsRelationManager extends RelationManager
                     ->mutateFormDataUsing(function (array $data): array {
                         // Convert prices to cents
                         if (isset($data['price']) && is_numeric($data['price'])) {
-                            $data['price'] = (int) round(((float) $data['price']) * 100);
+                            $data['price'] = MoneyNormalizer::fromDecimal((string) $data['price']);
                         }
                         if (isset($data['compare_price']) && is_numeric($data['compare_price'])) {
-                            $data['compare_price'] = (int) round(((float) $data['compare_price']) * 100);
+                            $data['compare_price'] = MoneyNormalizer::fromDecimal((string) $data['compare_price']);
                         }
                         if (isset($data['cost']) && is_numeric($data['cost'])) {
-                            $data['cost'] = (int) round(((float) $data['cost']) * 100);
+                            $data['cost'] = MoneyNormalizer::fromDecimal((string) $data['cost']);
                         }
 
                         return $data;
@@ -204,13 +205,13 @@ final class VariantsRelationManager extends RelationManager
                     ->mutateRecordDataUsing(function (array $data): array {
                         // Convert cents to display values
                         if (isset($data['price'])) {
-                            $data['price'] /= 100;
+                            $data['price'] = MoneyNormalizer::toDecimalString((int) $data['price']);
                         }
                         if (isset($data['compare_price'])) {
-                            $data['compare_price'] /= 100;
+                            $data['compare_price'] = MoneyNormalizer::toDecimalString((int) $data['compare_price']);
                         }
                         if (isset($data['cost'])) {
-                            $data['cost'] /= 100;
+                            $data['cost'] = MoneyNormalizer::toDecimalString((int) $data['cost']);
                         }
 
                         return $data;
@@ -218,13 +219,13 @@ final class VariantsRelationManager extends RelationManager
                     ->mutateFormDataUsing(function (array $data): array {
                         // Convert to cents before save
                         if (isset($data['price']) && is_numeric($data['price'])) {
-                            $data['price'] = (int) round(((float) $data['price']) * 100);
+                            $data['price'] = MoneyNormalizer::fromDecimal((string) $data['price']);
                         }
                         if (isset($data['compare_price']) && is_numeric($data['compare_price'])) {
-                            $data['compare_price'] = (int) round(((float) $data['compare_price']) * 100);
+                            $data['compare_price'] = MoneyNormalizer::fromDecimal((string) $data['compare_price']);
                         }
                         if (isset($data['cost']) && is_numeric($data['cost'])) {
-                            $data['cost'] = (int) round(((float) $data['cost']) * 100);
+                            $data['cost'] = MoneyNormalizer::fromDecimal((string) $data['cost']);
                         }
 
                         return $data;

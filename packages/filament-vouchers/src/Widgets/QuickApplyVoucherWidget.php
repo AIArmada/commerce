@@ -20,6 +20,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\Widget;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Livewire\Attributes\Lazy;
 use Livewire\Attributes\Locked;
@@ -34,6 +35,15 @@ use Throwable;
 #[Lazy]
 final class QuickApplyVoucherWidget extends Widget implements HasForms
 {
+    public static function canView(): bool
+    {
+        if (Gate::getPolicyFor(Cart::class) !== null) {
+            return Gate::allows('viewAny', Cart::class);
+        }
+
+        return FilamentPermission::hasAbility('voucher.apply');
+    }
+
     use InteractsWithForms;
     use VerifiesRecordOwnerContext;
 
@@ -71,19 +81,9 @@ final class QuickApplyVoucherWidget extends Widget implements HasForms
 
     public function applyVoucher(): void
     {
-        abort_unless(FilamentPermission::hasAbility('voucher.update'), 403);
+        abort_unless($this->record instanceof Cart && CartSnapshotAccess::canApply($this->record), 403);
 
         $this->validate();
-
-        if (! $this->record instanceof Cart) {
-            Notification::make()
-                ->warning()
-                ->title('Invalid Cart')
-                ->body('Cannot apply voucher to this cart.')
-                ->send();
-
-            return;
-        }
 
         if (! CartSnapshotAccess::allows($this->record)) {
             Notification::make()

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentVouchers\Widgets;
 
+use AIArmada\FilamentVouchers\Resources\VoucherResource;
 use AIArmada\FilamentVouchers\Support\MoneyHelper;
 use AIArmada\FilamentVouchers\Support\VoucherStatsAggregator;
 use Filament\Support\Icons\Heroicon;
@@ -12,6 +13,11 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 
 final class VoucherStatsWidget extends BaseWidget
 {
+    public static function canView(): bool
+    {
+        return VoucherResource::canViewAny();
+    }
+
     protected function getStats(): array
     {
         $overview = app(VoucherStatsAggregator::class)->overview();

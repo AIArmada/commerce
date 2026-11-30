@@ -6,10 +6,8 @@ namespace AIArmada\Rewards\Features\Points\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Rewards\Enums\RewardPointLotStatus;
-use AIArmada\Rewards\Features\Entitlements\Api\RewardAwardLockApi;
 use AIArmada\Rewards\Features\Points\Models\RewardPointLot;
 use AIArmada\Rewards\Features\Points\Persistence\RewardPointLotScope;
-use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 
@@ -60,12 +58,8 @@ final readonly class ExpireDueRewardPointLotsAction
     /** @param callable(): int $callback */
     private function underLotOwner(RewardPointLot $lot, callable $callback): int
     {
-        $underProgram = static fn (): mixed => $lot->program_id === null
-            ? $callback()
-            : app(RewardProgramLockApi::class)->withProgramOwnerWhenExists($lot->program_id, $callback);
+        $owner = OwnerContext::fromTypeAndIdOrFail($lot->owner_type, $lot->owner_id);
 
-        return (int) OwnerContext::withOwner(null, static fn (): mixed => $lot->award_id === null
-            ? $underProgram()
-            : app(RewardAwardLockApi::class)->withAwardOwnerWhenExists($lot->award_id, $underProgram));
+        return (int) OwnerContext::withOwner($owner, $callback);
     }
 }

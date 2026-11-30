@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentSeating\Widgets;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\FilamentSeating\Resources\SeatMapResource;
 use AIArmada\Seating\Enums\SeatStatus;
 use AIArmada\Seating\Features\Maps\Models\Seat;
 use AIArmada\Seating\Features\Maps\Models\SeatMap as SeatMapModel;
@@ -19,7 +20,7 @@ class SeatMapOverview extends BaseWidget
 
     public static function canView(): bool
     {
-        return OwnerUiScope::canCreate(SeatMapModel::class);
+        return SeatMapResource::canViewAny() && OwnerUiScope::canCreate(SeatMapModel::class);
     }
 
     protected function getStats(): array

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentInventory\Actions;
 
+use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Stock\Services\InventoryService;
@@ -26,6 +27,7 @@ final class TransferStockAction
     public static function make(string $name = 'transfer_stock'): Action
     {
         return Action::make($name)
+            ->authorize(fn (): bool => FilamentPermission::hasAbility('inventory-level.update'))
             ->label('Transfer Stock')
             ->icon('heroicon-o-arrows-right-left')
             ->color('info')

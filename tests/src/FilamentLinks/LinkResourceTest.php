@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
+use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentLinks\Resources\LinkResource;
@@ -129,6 +130,11 @@ test('affiliate subjects are protected by default and explicit config overrides 
 });
 
 test('deactivate and reactivate actions stay visible only for ordinary links', function (): void {
+    config(['filament-links.staff_roles' => ['link-staff']]);
+    $user = User::factory()->create();
+    $user->assignRole(Role::findOrCreate('link-staff'));
+    $this->actingAs($user);
+
     config(['filament-links.protected_subject_types' => [AffiliateLink::class]]);
 
     $ordinaryActive = CreateLink::run([

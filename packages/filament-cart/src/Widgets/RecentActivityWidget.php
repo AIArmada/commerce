@@ -6,6 +6,7 @@ namespace AIArmada\FilamentCart\Widgets;
 
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
 use AIArmada\Cart\Support\CartMoney;
+use AIArmada\FilamentCart\Resources\CartResource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget as BaseWidget;
@@ -16,6 +17,11 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class RecentActivityWidget extends BaseWidget
 {
+    public static function canView(): bool
+    {
+        return CartResource::canViewAny();
+    }
+
     protected static ?string $heading = 'Recent Activity';
 
     protected static ?string $pollingInterval = '15s';

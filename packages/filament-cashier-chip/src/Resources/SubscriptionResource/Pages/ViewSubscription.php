@@ -65,6 +65,7 @@ final class ViewSubscription extends ViewRecord
         return [
             ActionGroup::make([
                 Action::make('cancel')
+                    ->authorize(fn (): bool => SubscriptionResource::canEdit($this->getRecord()))
                     ->label('Cancel at Period End')
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
@@ -97,6 +98,8 @@ final class ViewSubscription extends ViewRecord
                     }),
 
                 Action::make('cancel_now')
+
+                    ->authorize(fn (): bool => SubscriptionResource::canEdit($this->getRecord()))
                     ->label('Cancel Immediately')
                     ->icon('heroicon-o-x-mark')
                     ->color('danger')
@@ -129,6 +132,8 @@ final class ViewSubscription extends ViewRecord
                     }),
 
                 Action::make('resume')
+
+                    ->authorize(fn (): bool => SubscriptionResource::canEdit($this->getRecord()))
                     ->label('Resume Subscription')
                     ->icon('heroicon-o-play')
                     ->color('success')
@@ -161,6 +166,8 @@ final class ViewSubscription extends ViewRecord
                     }),
 
                 Action::make('pause')
+
+                    ->authorize(fn (): bool => SubscriptionResource::canEdit($this->getRecord()))
                     ->label('Pause Subscription')
                     ->icon('heroicon-o-pause')
                     ->color('warning')
@@ -191,6 +198,8 @@ final class ViewSubscription extends ViewRecord
                     }),
 
                 Action::make('unpause')
+
+                    ->authorize(fn (): bool => SubscriptionResource::canEdit($this->getRecord()))
                     ->label('Unpause Subscription')
                     ->icon('heroicon-o-play')
                     ->color('success')
@@ -222,6 +231,8 @@ final class ViewSubscription extends ViewRecord
             ])->label('Subscription Actions'),
 
             Action::make('extend_trial')
+
+                ->authorize(fn (): bool => SubscriptionResource::canEdit($this->getRecord()))
                 ->label('Extend Trial')
                 ->icon('heroicon-o-clock')
                 ->color('warning')
@@ -253,6 +264,8 @@ final class ViewSubscription extends ViewRecord
                 }),
 
             Action::make('end_trial')
+
+                ->authorize(fn (): bool => SubscriptionResource::canEdit($this->getRecord()))
                 ->label('End Trial Now')
                 ->icon('heroicon-o-stop')
                 ->color('danger')
@@ -280,6 +293,8 @@ final class ViewSubscription extends ViewRecord
                 }),
 
             Action::make('swap_plan')
+
+                ->authorize(fn (): bool => SubscriptionResource::canEdit($this->getRecord()))
                 ->label('Swap Plan')
                 ->icon('heroicon-o-arrows-right-left')
                 ->color('info')
@@ -316,6 +331,8 @@ final class ViewSubscription extends ViewRecord
                 }),
 
             Action::make('update_quantity')
+
+                ->authorize(fn (): bool => SubscriptionResource::canEdit($this->getRecord()))
                 ->label('Update Quantity')
                 ->icon('heroicon-o-calculator')
                 ->form([
@@ -352,6 +369,8 @@ final class ViewSubscription extends ViewRecord
                 }),
 
             Action::make('sync_status')
+
+                ->authorize(fn (): bool => SubscriptionResource::canEdit($this->getRecord()))
                 ->label('Sync Status')
                 ->icon('heroicon-o-arrow-path')
                 ->action(function (): void {

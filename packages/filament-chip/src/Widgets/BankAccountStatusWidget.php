@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\FilamentChip\Widgets;
 
 use AIArmada\Chip\Features\Payouts\Models\BankAccount;
+use AIArmada\CommerceSupport\Persistence\OwnerCache;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentChip\Widgets\Concerns\RequiresChipOwnerContext;
 use Filament\Widgets\ChartWidget;
 use Illuminate\Database\Eloquent\Builder;
@@ -75,22 +77,33 @@ final class BankAccountStatusWidget extends ChartWidget
      */
     private function getStatusCounts(): array
     {
-        $active = $this->scopedQuery(BankAccount::query())->whereIn('status', ['active', 'approved'])->count();
-        $pending = $this->scopedQuery(BankAccount::query())->whereIn('status', ['pending', 'verifying'])->count();
-        $rejected = $this->scopedQuery(BankAccount::query())->whereIn('status', ['rejected', 'disabled'])->count();
-        $other = $this->scopedQuery(BankAccount::query())
-            ->where(function ($query): void {
-                $query->whereNotIn('status', ['active', 'approved', 'pending', 'verifying', 'rejected', 'disabled'])
-                    ->orWhereNull('status');
-            })
-            ->count();
+        $query = $this->scopedQuery(BankAccount::query())
+            ->selectRaw('status, COUNT(*) as aggregate')
+            ->groupBy('status')
+            ->toBase();
 
-        return [
-            'Active' => $active,
-            'Pending' => $pending,
-            'Rejected' => $rejected,
-            'Other' => $other,
-        ];
+        $rows = OwnerCache::rememberQuery(
+            OwnerContext::resolve(),
+            'filament-chip.bank-account-status',
+            60,
+            $query,
+            fn (): array => $query->get()->all(),
+        );
+
+        $counts = ['Active' => 0, 'Pending' => 0, 'Rejected' => 0, 'Other' => 0];
+
+        foreach ($rows as $row) {
+            $label = match ($row->status) {
+                'active', 'approved' => 'Active',
+                'pending', 'verifying' => 'Pending',
+                'rejected', 'disabled' => 'Rejected',
+                default => 'Other',
+            };
+
+            $counts[$label] += (int) $row->aggregate;
+        }
+
+        return $counts;
     }
 
     /**

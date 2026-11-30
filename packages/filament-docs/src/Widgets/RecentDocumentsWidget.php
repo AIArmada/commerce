@@ -16,6 +16,11 @@ use Filament\Widgets\TableWidget as BaseWidget;
 
 final class RecentDocumentsWidget extends BaseWidget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentDocs\Resources\DocResource::canViewAny();
+    }
+
     protected int | string | array $columnSpan = 'full';
 
     protected static ?int $sort = 2;

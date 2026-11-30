@@ -4,12 +4,18 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentShipping\Widgets;
 
+use AIArmada\FilamentShipping\Resources\ShipmentResource;
 use AIArmada\Shipping\Features\Reporting\Api\DashboardStats;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
 class ShippingDashboardWidget extends StatsOverviewWidget
 {
+    public static function canView(): bool
+    {
+        return ShipmentResource::canViewAny();
+    }
+
     protected ?string $pollingInterval = '30s';
 
     protected function getStats(): array

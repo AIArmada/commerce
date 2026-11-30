@@ -47,7 +47,7 @@ final class ListSocialProfiles extends ListRecords
             return false;
         }
 
-        return Gate::getPolicyFor(SocialProfile::class) === null
-            || Gate::allows('create', SocialProfile::class);
+        return Gate::getPolicyFor(SocialProfile::class) !== null
+            && Gate::allows('create', SocialProfile::class);
     }
 }

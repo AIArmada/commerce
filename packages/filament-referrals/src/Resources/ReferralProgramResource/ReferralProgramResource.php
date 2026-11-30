@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentReferrals\Resources\ReferralProgramResource;
 
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentReferrals\Resources\ReferralProgramResource\Pages\CreateReferralProgram;
 use AIArmada\FilamentReferrals\Resources\ReferralProgramResource\Pages\EditReferralProgram;
 use AIArmada\FilamentReferrals\Resources\ReferralProgramResource\Pages\ListReferralPrograms;
@@ -17,12 +19,43 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Override;
 use UnitEnum;
 
 class ReferralProgramResource extends Resource
 {
     protected static ?string $model = ReferralProgram::class;
+
+    public static function canViewAny(): bool
+    {
+        return FilamentPermission::hasAbility('referral-program.viewAny') && parent::canViewAny();
+    }
+
+    public static function canView(Model $record): bool
+    {
+        return $record instanceof ReferralProgram && FilamentPermission::hasAbility('referral-program.view') && parent::canView($record) && OwnerUiScope::canAccessRecord($record);
+    }
+
+    public static function canEdit(Model $record): bool
+    {
+        return $record instanceof ReferralProgram && FilamentPermission::hasAbility('referral-program.update') && parent::canEdit($record) && OwnerUiScope::canMutateRecord($record);
+    }
+
+    public static function canDelete(Model $record): bool
+    {
+        return $record instanceof ReferralProgram && FilamentPermission::hasAbility('referral-program.delete') && parent::canDelete($record) && OwnerUiScope::canMutateRecord($record);
+    }
+
+    public static function canCreate(): bool
+    {
+        return FilamentPermission::hasAbility('referral-program.create') && parent::canCreate() && OwnerUiScope::canCreate(ReferralProgram::class);
+    }
+
+    public static function canDeleteAny(): bool
+    {
+        return false;
+    }
 
     public static function getNavigationGroup(): string | UnitEnum | null
     {

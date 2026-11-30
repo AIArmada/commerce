@@ -447,7 +447,7 @@ it('fans serialized evaluation out to each program owner without an ambient owne
     $reader->seed(RewardLedgerFixtures::fact('src-fin-sys-1', $memberId));
     app()->instance(RewardSourceFactReader::class, $reader);
 
-    EvaluateRewardEntitlementJob::dispatchSync('src-fin-sys-1');
+    EvaluateRewardEntitlementJob::dispatchSync('src-fin-sys-1', systemEnumeration: true);
 
     $awardedProgramIds = RewardAward::query()
         ->where('source_business_key', 'src-fin-sys-1')
@@ -463,7 +463,7 @@ it('fans serialized evaluation out to each program owner without an ambient owne
         ->all());
 });
 
-it('keeps an ambient owner scoped instead of fanning out to other tenants', function (): void {
+it('restores a serialized dispatch owner instead of fanning out to other tenants', function (): void {
     [$owned, , $memberId] = RewardLedgerFixtures::seedOwnedAndGlobalEnrolled('fin-scope');
 
     // An owner IS resolved (the synchronous in-tenant shape): the scan must
@@ -475,7 +475,15 @@ it('keeps an ambient owner scoped instead of fanning out to other tenants', func
     $reader->seed(RewardLedgerFixtures::fact('src-fin-scope-1', $memberId));
     app()->instance(RewardSourceFactReader::class, $reader);
 
-    EvaluateRewardEntitlementJob::dispatchSync('src-fin-scope-1');
+    $job = new EvaluateRewardEntitlementJob('src-fin-scope-1');
+    app()->instance(OwnerResolverInterface::class, new NullOwnerResolver);
+
+    $restored = unserialize(serialize($job));
+    expect($restored->ownerContext())->toEqual($job->ownerContext())
+        ->and($restored->uniqueId())->toBe($job->uniqueId())
+        ->and((new EvaluateRewardEntitlementJob('src-fin-scope-1', systemEnumeration: true))->uniqueId())->not->toBe($job->uniqueId());
+
+    $restored->handle($reader, new EvaluateRewardEntitlementAction($reader));
 
     expect(RewardAward::query()
         ->where('source_business_key', 'src-fin-scope-1')

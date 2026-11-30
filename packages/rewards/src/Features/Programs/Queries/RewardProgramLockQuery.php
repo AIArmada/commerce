@@ -13,6 +13,7 @@ use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
 use AIArmada\Rewards\Features\Programs\Models\RewardProgramVersion;
 use AIArmada\Rewards\Features\Programs\Persistence\RewardProgramGuard;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use InvalidArgumentException;
 
 final readonly class RewardProgramLockQuery implements RewardProgramLockApi
@@ -20,6 +21,16 @@ final readonly class RewardProgramLockQuery implements RewardProgramLockApi
     public function assertProgramInScope(string $programId): void
     {
         RewardProgramGuard::findProgramOrFail($programId);
+    }
+
+    public function accessibleProgramIds(): Builder
+    {
+        return RewardProgram::query()->forOwner(includeGlobal: true)->select('id')->toBase();
+    }
+
+    public function allProgramIds(): Builder
+    {
+        return RewardProgram::query()->withoutGlobalScopes()->select('id')->toBase();
     }
 
     public function assertProgramInScopeWhenExists(string $programId): void
@@ -98,7 +109,7 @@ final readonly class RewardProgramLockQuery implements RewardProgramLockApi
         $query = RewardProgram::query();
 
         if ($systemEnumeration && config('rewards.owner.enabled', true)
-            && ! OwnerContext::hasOverride() && OwnerContext::resolve() === null) {
+            && OwnerContext::isExplicitGlobal()) {
             $query->withoutGlobalScopes();
         }
 

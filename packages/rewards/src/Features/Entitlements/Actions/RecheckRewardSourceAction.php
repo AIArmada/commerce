@@ -11,6 +11,7 @@ use AIArmada\Rewards\Data\RewardSourceFact;
 use AIArmada\Rewards\Enums\RewardAwardStatus;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardMilestoneContribution;
+use AIArmada\Rewards\Features\Entitlements\Support\RewardSourceJobScope;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
@@ -19,6 +20,7 @@ final readonly class RecheckRewardSourceAction
 {
     public function __construct(
         private string $businessKey,
+        private bool $systemEnumeration = false,
     ) {}
 
     public function handle(
@@ -27,6 +29,8 @@ final readonly class RecheckRewardSourceAction
         InvalidateRewardMilestoneContributionAction $invalidate,
         ?RewardCorrectionKeySource $keys = null,
     ): void {
+        RewardSourceJobScope::assertScope($this->systemEnumeration);
+
         $fact = $reader->read($this->businessKey);
 
         if ($fact instanceof RewardSourceFact) {
@@ -54,6 +58,7 @@ final readonly class RecheckRewardSourceAction
             ];
         }
 
+        $scoped = config('rewards.owner.enabled', true) && ! $this->systemEnumeration;
         $awards = RewardAward::query()
             ->where('source_business_key', $this->businessKey)
             ->whereIn('status', [
@@ -61,6 +66,7 @@ final readonly class RecheckRewardSourceAction
                 RewardAwardStatus::PendingReview->value,
                 RewardAwardStatus::Approved->value,
             ])
+            ->when($scoped, fn ($query) => $query->whereIn('program_id', app(RewardProgramLockApi::class)->accessibleProgramIds()))
             ->lazyById();
 
         foreach ($awards as $award) {
@@ -93,6 +99,7 @@ final readonly class RecheckRewardSourceAction
         $contributions = RewardMilestoneContribution::query()
             ->where('source_business_key', $this->businessKey)
             ->whereNull('revoked_at')
+            ->when($scoped, fn ($query) => $query->whereHas('cycle', fn ($cycle) => $cycle->whereIn('program_id', app(RewardProgramLockApi::class)->accessibleProgramIds())))
             ->with('cycle')
             ->lazyById();
 

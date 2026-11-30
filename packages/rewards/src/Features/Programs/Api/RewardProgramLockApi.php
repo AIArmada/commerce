@@ -4,9 +4,15 @@ declare(strict_types=1);
 
 namespace AIArmada\Rewards\Features\Programs\Api;
 
+use Illuminate\Database\Query\Builder;
+
 interface RewardProgramLockApi
 {
     public function assertProgramInScope(string $programId): void;
+
+    public function accessibleProgramIds(): Builder;
+
+    public function allProgramIds(): Builder;
 
     public function assertProgramInScopeWhenExists(string $programId): void;
 

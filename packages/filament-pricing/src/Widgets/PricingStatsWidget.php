@@ -5,18 +5,23 @@ declare(strict_types=1);
 namespace AIArmada\FilamentPricing\Widgets;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\Pricing\Models\PriceList;
+use AIArmada\FilamentPricing\Resources\PriceListResource;
 use AIArmada\Promotions\Models\Promotion;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
 final class PricingStatsWidget extends BaseWidget
 {
+    public static function canView(): bool
+    {
+        return PriceListResource::canViewAny();
+    }
+
     protected ?string $pollingInterval = '30s';
 
     protected function getStats(): array
     {
-        $activePriceLists = PriceList::query()
+        $activePriceLists = PriceListResource::getEloquentQuery()
             ->active()
             ->count();
 
@@ -31,8 +36,10 @@ final class PricingStatsWidget extends BaseWidget
             $promotionQuery = Promotion::query();
 
             if ((bool) config('promotions.features.owner.enabled', false)) {
+                $owner = OwnerContext::resolve();
+                OwnerContext::assertResolvedOrExplicitGlobal($owner);
                 $promotionQuery = $promotionQuery->forOwner(
-                    OwnerContext::resolve(),
+                    $owner,
                     (bool) config('promotions.features.owner.include_global', false),
                 );
             }

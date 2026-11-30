@@ -55,8 +55,6 @@ final class ViewCart extends ViewRecord
 
     protected function getHeaderActions(): array
     {
-        \assert($this->record instanceof Cart);
-
         $actions = [];
 
         // Add voucher management actions if filament-vouchers is available
@@ -66,6 +64,7 @@ final class ViewCart extends ViewRecord
         }
 
         $actions[] = Actions\Action::make('clear_cart')
+            ->authorize(fn (): bool => $this->record instanceof Cart && CartResource::canEdit($this->record))
             ->label('Clear Cart')
             ->icon(Heroicon::OutlinedXCircle)
             ->color('danger')
@@ -80,6 +79,7 @@ final class ViewCart extends ViewRecord
             ->visible(fn (): bool => $this->record instanceof Cart && ! $this->record->isEmpty());
 
         $actions[] = Actions\Action::make('export_cart')
+            ->authorize(fn (): bool => $this->record instanceof Cart && CartResource::canView($this->record))
             ->label('Export Cart')
             ->icon(Heroicon::OutlinedArrowDownTray)
             ->color('info')
@@ -90,6 +90,7 @@ final class ViewCart extends ViewRecord
             });
 
         $actions[] = Actions\Action::make('delete_cart')
+            ->authorize(fn (): bool => $this->record instanceof Cart && CartResource::canDelete($this->record))
             ->label('Delete Cart')
             ->icon(Heroicon::OutlinedTrash)
             ->color('danger')

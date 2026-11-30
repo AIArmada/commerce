@@ -78,8 +78,12 @@ final class FeedbackAnalyticsQuery
      */
     public function dashboard(): array
     {
-        $owner = OwnerContext::resolve();
-        OwnerContext::assertResolvedOrExplicitGlobal($owner);
+        $owner = null;
+
+        if (config('feedback.owner.enabled', true)) {
+            $owner = OwnerContext::resolve();
+            OwnerContext::assertResolvedOrExplicitGlobal($owner);
+        }
 
         return OwnerCache::remember(
             $owner,

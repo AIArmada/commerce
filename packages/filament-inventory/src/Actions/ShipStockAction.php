@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentInventory\Actions;
 
+use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\Inventory\Exceptions\InsufficientInventoryException;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
@@ -28,6 +29,7 @@ final class ShipStockAction
     public static function make(string $name = 'ship_stock'): Action
     {
         return Action::make($name)
+            ->authorize(fn (): bool => FilamentPermission::hasAbility('inventory-level.update'))
             ->label('Ship Stock')
             ->icon('heroicon-o-arrow-up-tray')
             ->color('primary')

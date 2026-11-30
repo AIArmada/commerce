@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentInventory\Actions;
 
+use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Stock\Services\InventoryService;
@@ -25,6 +26,7 @@ final class AdjustStockAction
     public static function make(string $name = 'adjust_stock'): Action
     {
         return Action::make($name)
+            ->authorize(fn (): bool => FilamentPermission::hasAbility('inventory-level.update'))
             ->label('Adjust Stock')
             ->icon('heroicon-o-adjustments-horizontal')
             ->color('warning')

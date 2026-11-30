@@ -146,7 +146,7 @@ final readonly class MarkRewardReservationSubmittedAction
         }
 
         $query = RewardPointLot::query()->whereIn('id', $lotIds)->orderBy('id');
-        $lots = $query->get(['id', 'program_id', 'award_id']);
+        $lots = $query->get(['id', 'program_id', 'award_id', 'owner_scope']);
 
         if ($lots->count() !== count($lotIds)) {
             throw new InvalidArgumentException('Reservation lot is missing.');

@@ -28,8 +28,8 @@ final class SendWebhookController extends Controller
 
             /** @var mixed $decodedPayload */
             $decodedPayload = json_decode($request->getContent(), true, 512, JSON_THROW_ON_ERROR);
-        } catch (WebhookVerificationException $exception) {
-            return response()->json(['error' => $exception->getMessage()], 401);
+        } catch (WebhookVerificationException) {
+            return response()->json(['error' => 'Invalid signature'], 401);
         } catch (JsonException) {
             return response()->json(['error' => 'Invalid JSON payload'], 400);
         }

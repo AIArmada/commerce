@@ -6,11 +6,17 @@ namespace AIArmada\FilamentCashier\Widgets;
 
 use AIArmada\Cashier\Queries\BillingAnalyticsQuery;
 use AIArmada\Cashier\Support\GatewayDetector;
+use AIArmada\FilamentCashier\Resources\UnifiedSubscriptionResource;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
 final class TotalSubscribersWidget extends StatsOverviewWidget
 {
+    public static function canView(): bool
+    {
+        return UnifiedSubscriptionResource::canViewAny();
+    }
+
     protected ?string $pollingInterval = '60s';
 
     protected static ?int $sort = 2;

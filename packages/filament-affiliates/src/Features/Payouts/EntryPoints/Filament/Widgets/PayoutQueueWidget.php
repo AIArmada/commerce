@@ -23,6 +23,11 @@ use LogicException;
 
 final class PayoutQueueWidget extends BaseWidget
 {
+    public static function canView(): bool
+    {
+        return AffiliatePayoutResource::canViewAny();
+    }
+
     protected static ?int $sort = 4;
 
     protected int | string | array $columnSpan = 'full';

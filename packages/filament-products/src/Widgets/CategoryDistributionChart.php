@@ -5,12 +5,19 @@ declare(strict_types=1);
 namespace AIArmada\FilamentProducts\Widgets;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\FilamentProducts\Resources\CategoryResource;
+use AIArmada\FilamentProducts\Resources\ProductResource;
 use AIArmada\Products\Models\Category;
 use AIArmada\Products\Models\Product;
 use Filament\Widgets\ChartWidget;
 
 final class CategoryDistributionChart extends ChartWidget
 {
+    public static function canView(): bool
+    {
+        return ProductResource::canViewAny() && CategoryResource::canViewAny();
+    }
+
     protected ?string $heading = 'Products by Category';
 
     protected static ?int $sort = 4;

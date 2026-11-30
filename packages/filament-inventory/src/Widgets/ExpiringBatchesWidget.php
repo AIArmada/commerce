@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentInventory\Widgets;
 
+use AIArmada\FilamentInventory\Resources\InventoryBatchResource;
 use AIArmada\Inventory\Features\Traceability\Models\InventoryBatch;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Filament\Actions\Action;
@@ -22,7 +23,8 @@ final class ExpiringBatchesWidget extends TableWidget
 
     public static function canView(): bool
     {
-        return config('filament-inventory.features.expiring_batches_widget', true);
+        return config('filament-inventory.features.expiring_batches_widget', true)
+            && InventoryBatchResource::canViewAny();
     }
 
     public function table(Table $table): Table

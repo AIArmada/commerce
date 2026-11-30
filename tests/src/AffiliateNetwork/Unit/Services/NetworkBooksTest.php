@@ -7,6 +7,7 @@ use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\NetworkConversionDraft;
 use AIArmada\AffiliateNetwork\Data\NetworkPostedConversion;
 use AIArmada\AffiliateNetwork\Events\NetworkConversionRecorded;
+use AIArmada\AffiliateNetwork\Exceptions\CapExceededException;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ConfirmConversionLeg;
@@ -395,4 +396,27 @@ test('reversing a leg voids the merchant posting with balanced money', function 
         ->and($balance->holding_minor)->toBe(0)
         ->and($balance->available_minor)->toBe(0)
         ->and($balance->lifetime_earnings_minor)->toBe(0);
+});
+
+it('rejects projected payout and site spend above the hard cap', function (string $cap): void {
+    $link = booksFixtures(['network_fee_bp' => 0]);
+    if ($cap === 'site_monthly_spend_cap_minor') {
+        $link->offer->site->update(['monthly_spend_cap_minor' => 1000000]);
+    } else {
+        $link->offer->update([$cap => 1000000]);
+    }
+
+    postBooksLeg($link, 9500000, 'MYR', 'CAP-FIRST');
+
+    expect(fn () => postBooksLeg($link, 2000000, 'MYR', 'CAP-SECOND'))
+        ->toThrow(CapExceededException::class)
+        ->and(NetworkConversionLeg::query()->count())->toBe(1);
+})->with(['monthly_payout_cap_minor', 'total_payout_cap_minor', 'site_monthly_spend_cap_minor']);
+
+it('rejects an idempotency replay with changed revenue', function (): void {
+    $link = booksFixtures();
+    postBooksLeg($link, 10000, 'MYR', 'REPLAY-BOUND');
+
+    expect(fn () => postBooksLeg($link, 20000, 'MYR', 'REPLAY-BOUND'))
+        ->toThrow(InvalidArgumentException::class);
 });

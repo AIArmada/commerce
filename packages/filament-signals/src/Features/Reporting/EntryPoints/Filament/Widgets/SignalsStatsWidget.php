@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Widgets;
 
+use AIArmada\FilamentSignals\Features\Configuration\Api\TrackedPropertyResourceAccess;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\Concerns\FormatsSignalsReportValues;
 use AIArmada\FilamentSignals\Platform\SignalsUiConfig;
 use AIArmada\Signals\Features\Reporting\Api\DashboardRead;
@@ -12,6 +13,11 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 
 final class SignalsStatsWidget extends StatsOverviewWidget
 {
+    public static function canView(): bool
+    {
+        return app(TrackedPropertyResourceAccess::class)->canViewAny();
+    }
+
     use FormatsSignalsReportValues;
 
     protected ?string $pollingInterval = null;

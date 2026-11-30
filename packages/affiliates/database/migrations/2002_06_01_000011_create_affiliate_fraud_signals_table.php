@@ -15,8 +15,8 @@ return new class extends Migration
         Schema::create($tableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('affiliate_id');
-            $table->foreignUuid('conversion_id')->nullable();
-            $table->foreignUuid('touchpoint_id')->nullable();
+            $table->foreignUuid('conversion_id')->nullable()->index();
+            $table->foreignUuid('touchpoint_id')->nullable()->index();
             $table->string('rule_code', 50);
             $table->integer('risk_points');
             $table->string('severity', 20);

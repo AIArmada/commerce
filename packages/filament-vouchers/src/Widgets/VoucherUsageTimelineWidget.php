@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRecordOwnerContext;
 use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
+use AIArmada\FilamentVouchers\Resources\VoucherUsageResource;
 use AIArmada\FilamentVouchers\Support\AffiliateReportingContextResolver;
 use AIArmada\FilamentVouchers\Support\MoneyHelper;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
@@ -28,6 +29,11 @@ use Livewire\Attributes\Locked;
 #[Lazy]
 final class VoucherUsageTimelineWidget extends Widget
 {
+    public static function canView(): bool
+    {
+        return VoucherUsageResource::canViewAny();
+    }
+
     use VerifiesRecordOwnerContext;
 
     #[Locked]

@@ -9,6 +9,8 @@ use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\Affiliates\States\AffiliateStatus;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\FilamentAffiliates\Features\Identity\Api\AffiliateResourceAccess;
+use AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Resources\AffiliateUplineResource;
 use AIArmada\FilamentAffiliates\Support\ConversionCountProjection;
 use AIArmada\FilamentAffiliates\Support\RankLabelProjection;
 use Filament\Widgets\Widget;
@@ -17,6 +19,12 @@ use Illuminate\Support\Facades\DB;
 
 final class UplineVisualizationWidget extends Widget
 {
+    public static function canView(): bool
+    {
+        return app(AffiliateResourceAccess::class)->canViewAny()
+            && AffiliateUplineResource::canViewAny();
+    }
+
     public const int MAX_DEPTH = 5;
 
     public const int MAX_BREADTH = 25;

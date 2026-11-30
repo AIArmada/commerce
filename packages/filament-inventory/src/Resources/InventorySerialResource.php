@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentInventory\Resources;
 
+use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\FilamentInventory\Resources\InventorySerialResource\Pages\CreateInventorySerial;
 use AIArmada\FilamentInventory\Resources\InventorySerialResource\Pages\EditInventorySerial;
@@ -124,7 +125,13 @@ final class InventorySerialResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        $count = self::getEloquentQuery()->where('status', Available::getMorphClass())->count();
+        $query = self::getEloquentQuery()->where('status', Available::getMorphClass())->toBase();
+        $count = OwnerCache::rememberQueryCount(
+            OwnerUiScope::resolveOwner(InventorySerial::class),
+            'filament-inventory.nav-badge.serials',
+            30,
+            $query,
+        );
 
         return $count > 0 ? (string) $count : null;
     }

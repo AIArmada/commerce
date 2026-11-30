@@ -1061,10 +1061,11 @@ abstract class TestCase extends Orchestra
             $table->string('invoice_number')->nullable()->unique();
             $table->string('intake_source')->nullable();
             $table->string('intake_id')->nullable();
-            $table->unique(['owner_type', 'owner_id', 'intake_source', 'intake_id'], 'orders_intake_unique');
+            $table->unique(['owner_scope', 'intake_source', 'intake_id'], 'orders_intake_unique');
             $table->string('status', 50)->default('created')->index();
             $table->nullableUuidMorphs('customer');
             $table->nullableUuidMorphs('owner');
+            $table->string('owner_scope', 64)->default('global');
             $table->unsignedBigInteger('subtotal')->default(0);
             $table->unsignedBigInteger('discount_total')->default(0);
             $table->unsignedBigInteger('shipping_total')->default(0);

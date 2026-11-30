@@ -12,6 +12,7 @@ use AIArmada\Rewards\Features\Points\Models\RewardPointLot;
 use AIArmada\Rewards\Features\Points\Models\RewardPointMovement;
 use AIArmada\Rewards\Features\Points\Persistence\RewardPointLotScope;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -45,7 +46,7 @@ final class RewardPointLedger
             [0, 2, 3],
         );
 
-        return RewardPointLot::query()
+        $query = RewardPointLot::query()
             ->where('recipient_type', $recipientType)
             ->where('recipient_id', $recipientId)
             ->where('family_key', $familyKey)
@@ -62,10 +63,15 @@ final class RewardPointLedger
                 RewardPointMovementKind::Debit->value,
                 RewardPointMovementKind::Expire->value,
                 RewardPointMovementKind::Reserve->value,
-            ])
-            ->orderBy('id')
-            ->lockForUpdate()
-            ->get();
+            ]);
+
+        RewardPointLotScope::constrainLedgerQuery($query->getQuery());
+
+        $lots = $query->orderBy('id')->lockForUpdate()->get();
+
+        RewardPointLotScope::assertAccessible($lots);
+
+        return $lots;
     }
 
     public static function isExpired(RewardPointLot $lot, CarbonImmutable $asOf): bool
@@ -236,15 +242,18 @@ final class RewardPointLedger
             [0, 1],
         );
 
-        $rows = DB::table($lotTable . ' as l')
-            ->leftJoin($movementTable . ' as m', 'm.lot_id', '=', 'l.id')
+        $query = DB::table($lotTable . ' as l')
             ->where('l.recipient_type', $recipientType)
             ->where('l.recipient_id', $recipientId)
             ->where('l.family_key', $familyKey)
-            ->where('l.unit', $unit)
-            ->groupBy('l.id', 'l.available_at', 'l.expires_at', 'l.program_id', 'l.award_id')
+            ->where('l.unit', $unit);
+
+        RewardPointLotScope::constrainLedgerQuery($query, 'l.');
+
+        $rows = $query->leftJoin($movementTable . ' as m', 'm.lot_id', '=', 'l.id')
+            ->groupBy('l.id', 'l.available_at', 'l.expires_at', 'l.program_id', 'l.award_id', 'l.owner_scope')
             ->addSelect(new IdentifierExpression(
-                'l.id, l.program_id, l.award_id, l.available_at, l.expires_at,'
+                'l.id, l.program_id, l.award_id, l.available_at, l.expires_at, l.owner_scope,'
                 . ' COALESCE(SUM(CASE WHEN m.kind IN (?, ?, ?) THEN m.delta'
                 . ' WHEN m.kind IN (?, ?) THEN -m.delta ELSE 0 END), 0) AS residual_excluding_reserve,'
                 . ' COALESCE(SUM(CASE WHEN m.kind = ? THEN m.delta ELSE 0 END), 0) AS spent_sum,'
@@ -266,6 +275,14 @@ final class RewardPointLedger
 
         if ($rows->isEmpty()) {
             return new RewardPointBuckets;
+        }
+
+        if (config('rewards.owner.enabled', true)) {
+            foreach ($rows as $row) {
+                if ($row->owner_scope !== RewardPointLotScope::currentOwnerScope()) {
+                    throw new AuthorizationException('Point lot belongs to a different owner scope.');
+                }
+            }
         }
 
         RewardPointLotScope::assertScopeIds(

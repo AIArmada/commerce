@@ -27,6 +27,48 @@ final readonly class ReadConversionStatistics implements ConversionStatisticsRea
         return $affiliateIds === [] ? 0 : $query->whereIn('affiliate_id', $affiliateIds)->whereNull('parent_conversion_id')->count();
     }
 
+    /**
+     * @param  list<array{from: DateTimeInterface, until: DateTimeInterface}>  $windows
+     * @param  list<string>  $statuses
+     * @return array<string, int> Number of qualifying windows per affiliate.
+     */
+    public function qualifyingWindowCounts(array $windows, int $minimumCount, int $connectionIdentity, array $statuses, bool $includeGlobal): array
+    {
+        $qualifying = [];
+
+        foreach (array_chunk($windows, 100) as $chunk) {
+            $cases = [];
+            $bindings = [];
+
+            foreach ($chunk as $index => $window) {
+                $cases[] = 'WHEN occurred_at >= ? AND occurred_at <= ? THEN CAST(? AS INTEGER)';
+                $bindings[] = $window['from'];
+                $bindings[] = $window['until'];
+                $bindings[] = $index;
+            }
+
+            $rows = $this->query($connectionIdentity, $chunk[0]['from'], $chunk[array_key_last($chunk)]['until'], $statuses, $includeGlobal, true)
+                ->whereNull('parent_conversion_id')
+                ->toBase()
+                ->select('affiliate_id')
+                ->selectRaw('CASE ' . implode(' ', $cases) . ' END AS window_index', $bindings)
+                ->groupBy('affiliate_id', 'window_index')
+                ->havingRaw('COUNT(*) >= ?', [$minimumCount])
+                ->get();
+
+            foreach ($rows as $row) {
+                if ($row->window_index === null) {
+                    continue;
+                }
+
+                $id = (string) $row->affiliate_id;
+                $qualifying[$id] = ($qualifying[$id] ?? 0) + 1;
+            }
+        }
+
+        return $qualifying;
+    }
+
     public function totals(string $affiliateId, string $fallbackCurrency, int $connectionIdentity, ?DateTimeInterface $from = null, ?DateTimeInterface $until = null, ?array $statuses = null, bool $includeGlobal = true, bool $inclusiveUntil = false): array
     {
         $rows = $this->query($connectionIdentity, $from, $until, $statuses, $includeGlobal, $inclusiveUntil)

@@ -50,6 +50,11 @@ final class AreaAdminCapabilitiesTestPolicy
         return true;
     }
 
+    public function update(User $user, AddressArea $area): bool
+    {
+        return true;
+    }
+
     public function view(User $user, AddressArea $area): bool
     {
         return $area->name !== 'Private parent';
@@ -75,6 +80,15 @@ final class AreaAdminSchemaHost extends LivewireComponent implements HasSchemas
         return view('livewire.placeholder');
     }
 }
+
+beforeEach(function (): void {
+    $this->actingAs(User::factory()->create());
+
+    foreach (['viewAny', 'view', 'create', 'update'] as $ability) {
+        Gate::define('address-area.' . $ability, fn (): bool => true);
+    }
+
+});
 
 it('exposes area reference relationships on the detail page', function (): void {
     $page = app(ViewAddressArea::class);

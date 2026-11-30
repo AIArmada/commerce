@@ -11,7 +11,7 @@ use AIArmada\Customers\Features\Segmentation\Actions\SaveSegment;
 use AIArmada\Customers\Features\Segmentation\Models\Segment;
 use AIArmada\Customers\Models\Customer;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use Illuminate\Support\Collection;
+use Illuminate\Support\LazyCollection;
 
 /**
  * @param  array<string, mixed>  $attributes
@@ -198,7 +198,7 @@ describe('Segment Model', function (): void {
 
             $matching = $segment->getMatchingCustomers();
 
-            expect($matching)->toBeInstanceOf(Collection::class)
+            expect($matching)->toBeInstanceOf(LazyCollection::class)
                 ->and($matching->every(fn ($c) => $c->accepts_marketing === true))->toBeTrue();
         });
 
@@ -221,7 +221,8 @@ describe('Segment Model', function (): void {
             $matching = $segment->getMatchingCustomers();
 
             expect($matching)->toHaveCount(1)
-                ->and($matching->first()->id)->toBe($customer->id);
+                ->and($matching->first()->id)->toBe($customer->id)
+                ->and($segment->matchingCustomerIds()->all())->toBe([$customer->id]);
         });
     });
 

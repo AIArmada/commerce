@@ -14,6 +14,7 @@ use AIArmada\Affiliates\States\Draft;
 use AIArmada\Vouchers\Features\Lifecycle\EntryPoints\AffiliateIntegrationRegistrar;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use Illuminate\Contracts\Events\Dispatcher;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
@@ -76,9 +77,7 @@ it('issues one voucher through the real lifecycle events and persists the defaul
     expect($voucher->code)->toBe('REF' . $affiliate->code)
         ->and($voucher->type->value)->toBe('percentage')
         ->and($voucher->affiliate_id)->toBe($affiliate->id)
-        ->and($voucher->metadata['auto_generated'])->toBeTrue()
-        ->and($voucher->metadata)->not()->toHaveKey('affiliate_code')
-        ->and($voucher->metadata)->not()->toHaveKey('affiliate_id')
+        ->and($voucher->auto_generated)->toBeTrue()
         ->and($affiliate->fresh()->default_voucher_code)->toBe($voucher->code);
 });
 
@@ -203,6 +202,26 @@ it('rolls back voucher issuance when the issuer fails before returning the code'
 
     expect(Voucher::query()->where('affiliate_id', $affiliate->id)->exists())->toBeFalse()
         ->and($affiliate->fresh()->default_voucher_code)->toBeNull();
+});
+
+it('enforces one automatically provisioned voucher per affiliate without restricting manual vouchers', function (): void {
+    app(AffiliateIntegrationRegistrar::class)->register();
+    $affiliate = voucherIntegrationAffiliate();
+    $voucher = Voucher::query()->where('affiliate_id', $affiliate->id)->sole();
+
+    $duplicate = $voucher->replicate(['auto_affiliate_id', 'global_code_key']);
+    $duplicate->code = 'DUPLICATE' . $affiliate->code;
+
+    expect(fn () => DB::transaction(fn (): bool => $duplicate->save()))
+        ->toThrow(UniqueConstraintViolationException::class);
+
+    $manual = $voucher->replicate(['auto_affiliate_id', 'global_code_key']);
+    $manual->code = 'MANUAL' . $affiliate->code;
+    $manual->forceFill(['auto_generated' => false]);
+    $manual->save();
+
+    expect(Voucher::query()->where('affiliate_id', $affiliate->id)->count())->toBe(2)
+        ->and(Voucher::query()->where('affiliate_id', $affiliate->id)->where('auto_generated', true)->count())->toBe(1);
 });
 
 afterEach(function (): void {

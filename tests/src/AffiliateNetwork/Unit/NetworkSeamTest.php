@@ -94,6 +94,21 @@ final class FakeAffiliateIdentities implements AffiliateIdentityResolver
         return $this->find($affiliateId);
     }
 
+    public function accessibleCodes(array $affiliateIds): array
+    {
+        $codes = [];
+
+        foreach ($affiliateIds as $id) {
+            $affiliate = $this->findAccessible($id);
+
+            if ($affiliate !== null) {
+                $codes[$id] = $affiliate->code;
+            }
+        }
+
+        return $codes;
+    }
+
     public function lockForWrite(string $affiliateId, int $connectionIdentity): void {}
 
     public function findIdForVerifiedEmail(string $email): ?string

@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use Illuminate\Cache\ArrayStore;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Contracts\Cache\Store;
+use Illuminate\Database\SQLiteConnection;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Cache;
 
@@ -127,6 +128,30 @@ describe('OwnerCache', function (): void {
         expect($value1)->toBe('expensive-result')
             ->and($value2)->toBe('expensive-result')
             ->and($callCount)->toBe(1); // Callback only ran once
+    });
+
+    it('isolates cached query counts by bindings and bypasses uncommitted data', function (): void {
+        $connection = new SQLiteConnection(new PDO('sqlite::memory:'));
+        $connection->statement('CREATE TABLE cache_probe (kind VARCHAR(20))');
+        $connection->table('cache_probe')->insert([['kind' => 'a'], ['kind' => 'b'], ['kind' => 'b']]);
+
+        $a = $connection->table('cache_probe')->where('kind', 'a');
+        $b = $connection->table('cache_probe')->where('kind', 'b');
+
+        expect(OwnerCache::rememberQueryCount(null, 'query-count', 60, $a))->toBe(1)
+            ->and(OwnerCache::rememberQueryCount(null, 'query-count', 60, $b))->toBe(2);
+
+        $connection->beginTransaction();
+
+        try {
+            $connection->table('cache_probe')->insert(['kind' => 'a']);
+
+            expect(OwnerCache::rememberQueryCount(null, 'query-count', 60, $a))->toBe(2);
+        } finally {
+            $connection->rollBack();
+        }
+
+        expect(OwnerCache::rememberQueryCount(null, 'query-count', 60, $a))->toBe(1);
     });
 
     it('returns a legitimately cached null without re-running the callback', function (): void {

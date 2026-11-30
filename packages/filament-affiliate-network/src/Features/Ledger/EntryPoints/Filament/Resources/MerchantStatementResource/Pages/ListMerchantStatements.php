@@ -7,6 +7,7 @@ namespace AIArmada\FilamentAffiliateNetwork\Features\Ledger\EntryPoints\Filament
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\GenerateMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\FilamentAffiliateNetwork\Features\Ledger\EntryPoints\Filament\Resources\MerchantStatementResource;
 use Carbon\CarbonImmutable;
 use Filament\Actions;
@@ -30,11 +31,10 @@ final class ListMerchantStatements extends ListRecords
                 ->form([
                     Select::make('site_id')
                         ->label('Site')
-                        ->options(fn (): array => AffiliateSite::query()
-                            ->withoutOwnerScope()
+                        ->options(fn (): array => OwnerScopeOverride::withoutIncludeGlobal(fn (): array => AffiliateSite::query()
                             ->orderBy('name')
                             ->pluck('name', 'id')
-                            ->all())
+                            ->all()))
                         ->searchable()
                         ->required(),
                     TextInput::make('currency')
@@ -51,12 +51,15 @@ final class ListMerchantStatements extends ListRecords
                         ->afterOrEqual('period_start'),
                 ])
                 ->action(function (array $data): void {
-                    $site = AffiliateSite::query()
-                        ->withoutOwnerScope()
+                    $site = OwnerScopeOverride::withoutIncludeGlobal(fn () => AffiliateSite::query()
                         ->whereKey((string) $data['site_id'])
-                        ->firstOrFail();
+                        ->firstOrFail());
 
-                    $owner = OwnerContext::fromTypeAndId($site->owner_type, $site->owner_id);
+                    $owner = OwnerContext::resolve();
+
+                    if (config('affiliate-network.owner.enabled', false)) {
+                        OwnerContext::assertResolvedOrExplicitGlobal($owner);
+                    }
 
                     $statement = OwnerContext::withOwner($owner, fn () => app(GenerateMerchantStatement::class)->execute(
                         (string) $site->getKey(),

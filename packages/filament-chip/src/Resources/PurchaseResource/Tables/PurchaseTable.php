@@ -6,7 +6,6 @@ namespace AIArmada\FilamentChip\Resources\PurchaseResource\Tables;
 
 use AIArmada\Chip\Contracts\PurchaseStatus;
 use AIArmada\Chip\Features\Collect\Models\Purchase;
-use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use Filament\Actions\ViewAction;
 use Filament\Support\Enums\FontWeight;
@@ -22,7 +21,6 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use RuntimeException;
 
 final class PurchaseTable
 {
@@ -124,21 +122,7 @@ final class PurchaseTable
                 Filter::make('high_value')
                     ->label('High Value (≥ 5,000)')
                     ->query(function (Builder $query): Builder {
-                        $driver = ConnectionDriver::name($query->getConnection());
-                        $amount = 500000; // amounts are stored in cents
-
-                        // The documented purchase total is stored in minor units.
-                        return match ($driver) {
-                            'pgsql' => $query->whereRaw(
-                                "(purchase->>'total')::int >= ?",
-                                [$amount]
-                            ),
-                            'sqlite' => $query->whereRaw(
-                                "CAST(json_extract(purchase, '$.total') AS INTEGER) >= ?",
-                                [$amount]
-                            ),
-                            default => throw new RuntimeException('Purchase filters support only PostgreSQL and SQLite.'),
-                        };
+                        return $query->where('total_minor', '>=', 500000);
                     }),
             ], layout: FiltersLayout::AboveContent)
             ->actions([

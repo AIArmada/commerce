@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentShipping\Pages;
 
+use AIArmada\FilamentShipping\Resources\ShipmentResource;
 use AIArmada\FilamentShipping\Support\OwnerScopedQuery;
 use AIArmada\Shipping\Features\Shipments\Api\MarkShipmentPickedUp;
 use AIArmada\Shipping\Features\Shipments\Models\Shipment;
@@ -30,6 +31,11 @@ use UnitEnum;
 
 class ManifestPage extends Page implements HasTable
 {
+    public static function canAccess(): bool
+    {
+        return ShipmentResource::canViewAny();
+    }
+
     use InteractsWithForms;
     use InteractsWithTable;
 

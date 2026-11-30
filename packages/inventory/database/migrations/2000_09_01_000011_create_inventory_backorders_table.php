@@ -18,9 +18,9 @@ return new class extends Migration
         Schema::create($tableName, function (Blueprint $table) use ($tableName): void {
             $table->uuid('id')->primary();
             $table->uuidMorphs('inventoryable');
-            $table->foreignUuid('location_id')->nullable();
+            $table->foreignUuid('location_id')->nullable()->index();
             $table->foreignUuid('order_id')->nullable()->index();
-            $table->foreignUuid('customer_id')->nullable();
+            $table->foreignUuid('customer_id')->nullable()->index();
             $table->integer('quantity_requested');
             $table->integer('quantity_fulfilled')->default(0);
             $table->integer('quantity_cancelled')->default(0);

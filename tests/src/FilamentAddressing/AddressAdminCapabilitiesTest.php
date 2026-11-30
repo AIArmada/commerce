@@ -66,6 +66,17 @@ beforeEach(function (): void {
     Gate::define('customers.addresses.update', fn (): bool => true);
     Gate::define('customers.addresses.view', fn (): bool => true);
     Gate::define('customers.customers.update', fn (): bool => true);
+    foreach (['address-state', 'address-city'] as $resource) {
+        foreach (['viewAny', 'view', 'update'] as $ability) {
+            Gate::define($resource . '.' . $ability, fn (): bool => true);
+        }
+    }
+
+    Gate::define('resolution-gap.viewAny', fn (): bool => true);
+    Gate::define('resolution-gap.view', fn (): bool => true);
+    Gate::define('resolution-gap.update', fn (): bool => true);
+    Gate::define('address-snapshot.view', fn (): bool => true);
+    Gate::define('address-snapshot.viewAny', fn (): bool => true);
     Gate::policy(Address::class, AddressAdminCapabilitiesTestPolicy::class);
 });
 

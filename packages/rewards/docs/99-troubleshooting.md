@@ -34,10 +34,10 @@ Inbound program/award/request/grant/enrollment/recovery/contribution ids are val
 
 ## System runs throw `NoCurrentOwnerException`
 
-Queue workers and cron resolve no ambient owner. Rewards' own system paths
-(`EvaluateRewardEntitlementJob`, `RecheckRewardAwardsJob`, the corrections
-sweep and its command) enter each program's owner themselves — they do not
-need — and must not be wrapped in — an ambient owner. If a custom host job
+Queue workers and cron resolve no ambient owner. Tenant jobs restore their
+captured dispatch owner. For system-wide processing dispatch the reward jobs
+with `systemEnumeration: true` outside a tenant context; each program is
+processed within its own owner context, as in the corrections sweep. If a custom host job
 calls a core action without any owner context, wrap the call per program:
 
 ```php

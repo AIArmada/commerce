@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\Rewards\Features\Entitlements\Actions;
 
-use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Rewards\Contracts\RewardSourceFactReader;
 use AIArmada\Rewards\Data\RewardBeneficiaryRole;
 use AIArmada\Rewards\Data\RewardComponent;
 use AIArmada\Rewards\Data\RewardSourceFact;
 use AIArmada\Rewards\Features\Entitlements\Queries\RewardEvaluationCandidates;
+use AIArmada\Rewards\Features\Entitlements\Support\RewardSourceJobScope;
 use AIArmada\Rewards\Features\Programs\Api\RewardPolicySnapshot;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramSnapshot;
@@ -24,10 +24,13 @@ final readonly class EvaluateRewardSourceAction
         private ?RewardBeneficiaryRole $onlyRole = null,
         private ?string $onlyRecipientType = null,
         private ?string $onlyFamilyKey = null,
+        private bool $systemEnumeration = false,
     ) {}
 
     public function handle(RewardSourceFactReader $reader, EvaluateRewardEntitlementAction $evaluate): void
     {
+        RewardSourceJobScope::assertScope($this->systemEnumeration);
+
         $fact = $reader->read($this->businessKey);
 
         if (! $fact instanceof RewardSourceFact) {
@@ -37,9 +40,7 @@ final readonly class EvaluateRewardSourceAction
         $now = CarbonImmutable::now('UTC');
         $recipientType = $this->onlyRecipientType ?? $this->recipientType();
 
-        $systemEnumeration = ! OwnerContext::hasOverride() && OwnerContext::resolve() === null;
-
-        foreach (RewardEvaluationCandidates::for($fact, $now, systemEnumeration: $systemEnumeration) as $candidate) {
+        foreach (RewardEvaluationCandidates::for($fact, $now, systemEnumeration: $this->systemEnumeration) as $candidate) {
             if (! $this->inScope($candidate)) {
                 continue;
             }

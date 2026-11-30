@@ -37,6 +37,8 @@ final class RecordNotificationSentAction
         Event::dispatch(new DeliverySent(
             deliveryId: $delivery->id,
             communicationId: $communicationId,
+            ownerType: $delivery->owner_type,
+            ownerId: $delivery->owner_id,
             channel: $delivery->channel,
         ));
 

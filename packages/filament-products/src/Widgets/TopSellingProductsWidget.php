@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentProducts\Widgets;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\FilamentProducts\Resources\ProductResource;
 use AIArmada\Products\Enums\ProductStatus;
 use AIArmada\Products\Models\Product;
 use Filament\Tables;
@@ -14,6 +15,11 @@ use Illuminate\Database\Eloquent\Builder;
 
 final class TopSellingProductsWidget extends BaseWidget
 {
+    public static function canView(): bool
+    {
+        return ProductResource::canViewAny();
+    }
+
     protected static ?int $sort = 3;
 
     protected int | string | array $columnSpan = 'full';

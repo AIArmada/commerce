@@ -28,6 +28,7 @@ beforeEach(function (): void {
         $table->string('status', 50)->default('created')->index();
         $table->nullableUuidMorphs('customer');
         $table->nullableUuidMorphs('owner');
+        $table->string('owner_scope', 64)->default('global');
         $table->unsignedBigInteger('subtotal')->default(0);
         $table->unsignedBigInteger('discount_total')->default(0);
         $table->unsignedBigInteger('shipping_total')->default(0);

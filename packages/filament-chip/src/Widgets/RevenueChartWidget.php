@@ -72,7 +72,7 @@ final class RevenueChartWidget extends ChartWidget
                 'y' => [
                     'beginAtZero' => true,
                     'ticks' => [
-                        'callback' => RawJs::make('function(value) { return "' . config('filament-chip.default_currency', 'MYR') . ' " + value.toLocaleString(); }'),
+                        'callback' => RawJs::make('function(value) { return ' . json_encode((string) config('filament-chip.default_currency', 'MYR') . ' ', JSON_THROW_ON_ERROR) . ' + value.toLocaleString(); }'),
                     ],
                 ],
             ],

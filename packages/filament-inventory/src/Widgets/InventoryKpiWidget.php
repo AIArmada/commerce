@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentInventory\Widgets;
 
 use AIArmada\FilamentInventory\Persistence\InventoryStatsCache;
+use AIArmada\FilamentInventory\Resources\InventoryLevelResource;
 use AIArmada\Inventory\Features\Reporting\Queries\InventoryKpiService;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
@@ -17,7 +18,8 @@ final class InventoryKpiWidget extends StatsOverviewWidget
 
     public static function canView(): bool
     {
-        return config('filament-inventory.features.kpi_widget', true);
+        return config('filament-inventory.features.kpi_widget', true)
+            && InventoryLevelResource::canViewAny();
     }
 
     protected function getStats(): array

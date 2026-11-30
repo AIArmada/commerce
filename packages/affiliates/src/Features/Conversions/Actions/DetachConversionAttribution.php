@@ -10,7 +10,7 @@ use LogicException;
 
 final readonly class DetachConversionAttribution implements ConversionAttributionMaintenance
 {
-    public function detachAttribution(string $attributionId, int $connectionIdentity): void
+    public function detachAttributions(array $attributionIds, int $connectionIdentity): void
     {
         $connection = (new AffiliateConversion)->getConnection();
 
@@ -18,8 +18,12 @@ final readonly class DetachConversionAttribution implements ConversionAttributio
             throw new LogicException('Detaching conversion attribution requires an active removal transaction.');
         }
 
-        $query = AffiliateConversion::query()->where('affiliate_attribution_id', $attributionId);
-        $all = AffiliateConversion::withoutGlobalScopes()->where('affiliate_attribution_id', $attributionId);
+        if ($attributionIds === []) {
+            return;
+        }
+
+        $query = AffiliateConversion::query()->whereIn('affiliate_attribution_id', $attributionIds);
+        $all = AffiliateConversion::withoutGlobalScopes()->whereIn('affiliate_attribution_id', $attributionIds);
 
         if ($query->count() !== $all->count()) {
             throw new LogicException('Attribution removal cannot detach conversions outside the current owner scope.');

@@ -27,6 +27,12 @@ use Livewire\Component;
 use Livewire\Livewire;
 
 beforeEach(function (): void {
+    $this->actingAs(User::factory()->create());
+
+    foreach (['viewAny', 'view', 'create', 'update'] as $ability) {
+        Gate::define('postal-code.' . $ability, fn (): bool => true);
+    }
+
     app(CountryDatasetSeeder::class)->execute();
 });
 

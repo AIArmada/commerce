@@ -13,7 +13,7 @@ beforeEach(function (): void {
     Notification::fake();
 });
 
-test('OrderDeliveredNotification → it uses mail and database channels', function (): void {
+test('OrderDeliveredNotification → it uses only mail for recipients without database notifications', function (): void {
     $tracking = TrackingData::make(
         trackingNumber: 'TRACK123',
         details: [],
@@ -21,7 +21,7 @@ test('OrderDeliveredNotification → it uses mail and database channels', functi
 
     $notification = new OrderDeliveredNotification($tracking);
 
-    expect($notification->via(new stdClass))->toBe(['mail', 'database']);
+    expect($notification->via(new stdClass))->toBe(['mail']);
 });
 
 test('OrderDeliveredNotification → it generates correct mail message', function (): void {

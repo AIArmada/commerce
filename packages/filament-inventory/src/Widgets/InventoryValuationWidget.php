@@ -6,6 +6,7 @@ namespace AIArmada\FilamentInventory\Widgets;
 
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\FilamentInventory\Persistence\InventoryStatsCache;
+use AIArmada\FilamentInventory\Resources\InventoryLevelResource;
 use AIArmada\Inventory\Enums\CostingMethod;
 use AIArmada\Inventory\Features\Valuation\Persistence\ValuationService;
 use Filament\Widgets\StatsOverviewWidget;
@@ -19,7 +20,8 @@ final class InventoryValuationWidget extends StatsOverviewWidget
 
     public static function canView(): bool
     {
-        return config('filament-inventory.features.valuation_widget', true);
+        return config('filament-inventory.features.valuation_widget', true)
+            && InventoryLevelResource::canViewAny();
     }
 
     protected function getStats(): array

@@ -6,6 +6,7 @@ namespace AIArmada\FilamentCustomers\Widgets;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Customers\Models\Customer;
+use AIArmada\FilamentCustomers\Resources\CustomerResource;
 use AIArmada\FilamentCustomers\Support\PrimaryEmailResolver;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -13,6 +14,11 @@ use Filament\Widgets\TableWidget as BaseWidget;
 
 class RecentCustomersWidget extends BaseWidget
 {
+    public static function canView(): bool
+    {
+        return CustomerResource::canViewAny();
+    }
+
     protected static ?string $heading = 'Recent Customers';
 
     protected int | string | array $columnSpan = 'full';

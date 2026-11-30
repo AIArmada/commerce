@@ -15,6 +15,9 @@ return new class extends Migration
         Schema::create(config('rewards.database.tables.point_lots', 'reward_point_lots'), function (Blueprint $table): void {
 
             $table->uuid('id')->primary();
+            $table->string('owner_scope', 64)->default('global')->index();
+            $table->string('owner_type')->nullable();
+            $table->string('owner_id', 64)->nullable();
             $table->string('recipient_type', 64)->index();
             $table->foreignUuid('recipient_id')->index();
             $table->string('family_key', 64)->index();
@@ -33,11 +36,11 @@ return new class extends Migration
             $table->timestampsTz();
 
             $table->index(
-                ['recipient_type', 'recipient_id', 'family_key', 'unit', 'status'],
+                ['owner_scope', 'recipient_type', 'recipient_id', 'family_key', 'unit', 'status'],
                 'reward_lots_recipient_family_unit_status_idx'
             );
             $table->index(
-                ['recipient_type', 'recipient_id', 'family_key', 'unit', 'expires_at'],
+                ['owner_scope', 'recipient_type', 'recipient_id', 'family_key', 'unit', 'expires_at'],
                 'reward_lots_recipient_expiry_idx'
             );
         });

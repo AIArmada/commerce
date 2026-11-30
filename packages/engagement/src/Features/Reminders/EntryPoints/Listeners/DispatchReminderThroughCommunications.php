@@ -32,7 +32,7 @@ final class DispatchReminderThroughCommunications
             return;
         }
 
-        if ($event->claimToken !== null && $reminder->claim_token !== $event->claimToken) {
+        if ($event->claimToken !== null && (! is_string($reminder->claim_token) || ! hash_equals($reminder->claim_token, $event->claimToken))) {
             return;
         }
 

@@ -11,6 +11,7 @@ use AIArmada\Docs\States\Paid;
 use AIArmada\Orders\Contracts\OrderDocuments;
 use AIArmada\Orders\EntryPoints\Listeners\CreateInvoiceForPaidOrder;
 use AIArmada\Orders\Events\OrderPaid;
+use AIArmada\Orders\Events\OrderPaymentSideEffectsRequired;
 use AIArmada\Orders\Features\Lifecycle\Actions\CreateOrder;
 use AIArmada\Orders\Features\Payments\Actions\RegisterOrderPayment;
 use AIArmada\Orders\Models\Order;
@@ -185,13 +186,13 @@ it('does not issue an invoice when the event order no longer matches its owner t
     $other = User::factory()->create();
     $order = OwnerContext::withOwner($owner, fn (): Order => Order::factory()->paid()->create());
     $otherOrder = OwnerContext::withOwner($other, fn (): Order => Order::factory()->paid()->create());
-    $event = new OrderPaid($order, 'txn_owner', 'chip', (int) $order->grand_total);
+    $event = new OrderPaid($order, 'txn_owner', 'chip', (int) $order->grand_total, settled: true);
     $event->order = $otherOrder;
 
     $documents = Mockery::mock(OrderDocuments::class);
     $documents->shouldNotReceive('issue');
 
-    (new CreateInvoiceForPaidOrder($documents))->handle($event);
+    (new CreateInvoiceForPaidOrder($documents))->handle(new OrderPaymentSideEffectsRequired($event));
 });
 
 it('does not issue an invoice for an order deleted after the event was created', function (): void {
@@ -199,11 +200,12 @@ it('does not issue an invoice for an order deleted after the event was created',
     config()->set('orders.owner.enabled', false);
 
     $order = Order::factory()->create();
-    $event = new OrderPaid($order, 'txn_deleted', 'chip', (int) $order->grand_total);
+    $event = new OrderPaid($order, 'txn_deleted', 'chip', (int) $order->grand_total, settled: true);
+    $payload = serialize(new OrderPaymentSideEffectsRequired($event));
     $order->delete();
 
     $documents = Mockery::mock(OrderDocuments::class);
     $documents->shouldNotReceive('issue');
 
-    (new CreateInvoiceForPaidOrder($documents))->handle($event);
+    (new CreateInvoiceForPaidOrder($documents))->handle(unserialize($payload));
 });

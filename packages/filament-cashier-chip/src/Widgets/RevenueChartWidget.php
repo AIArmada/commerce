@@ -88,10 +88,19 @@ final class RevenueChartWidget extends ChartWidget
     {
         return $this->rememberWidgetValue('revenue.data', function (): array {
             $labels = [];
-            $mrr = [];
-            $newRevenue = [];
             $firstMonth = CarbonImmutable::now()->subMonths(11)->startOfMonth();
             $lastMonth = CarbonImmutable::now()->endOfMonth();
+
+            $months = [];
+
+            for ($i = 11; $i >= 0; $i--) {
+                $date = CarbonImmutable::now()->subMonths($i);
+                $labels[] = $date->format('M Y');
+                $months[] = [$date->startOfMonth(), $date->endOfMonth()];
+            }
+
+            $mrr = array_fill(0, count($months), 0);
+            $newRevenue = array_fill(0, count($months), 0);
 
             $mrrSubscriptions = $this->subscriptionQuery()
                 ->where('chip_status', SubscriptionStatus::Active->value)
@@ -102,35 +111,37 @@ final class RevenueChartWidget extends ChartWidget
                 })
                 ->select($this->revenueColumns())
                 ->with('items:id,subscription_id,unit_amount,quantity')
-                ->get();
+                ->lazyById(500);
 
             $newSubscriptions = $this->subscriptionQuery()
                 ->whereBetween('created_at', [$firstMonth, $lastMonth])
                 ->select($this->revenueColumns())
                 ->with('items:id,subscription_id,unit_amount,quantity')
-                ->get();
+                ->lazyById(500);
 
-            for ($i = 11; $i >= 0; $i--) {
-                $date = CarbonImmutable::now()->subMonths($i);
-                $labels[] = $date->format('M Y');
+            foreach ($mrrSubscriptions as $subscription) {
+                $amount = $this->monthlyGrossAmount($subscription);
 
-                $startOfMonth = $date->copy()->startOfMonth();
-                $endOfMonth = $date->copy()->endOfMonth();
-
-                $monthMrr = $mrrSubscriptions
-                    ->filter(fn (Subscription $subscription): bool => $subscription->created_at <= $endOfMonth
-                        && ($subscription->ends_at === null || $subscription->ends_at >= $startOfMonth))
-                    ->sum(fn (Subscription $subscription): int => $this->monthlyGrossAmount($subscription));
-
-                $mrr[] = (int) ($monthMrr / 100);
-
-                $newSubscriptionsRevenue = $newSubscriptions
-                    ->filter(fn (Subscription $subscription): bool => $subscription->created_at >= $startOfMonth
-                        && $subscription->created_at <= $endOfMonth)
-                    ->sum(fn (Subscription $subscription): int => $this->monthlyGrossAmount($subscription));
-
-                $newRevenue[] = (int) ($newSubscriptionsRevenue / 100);
+                foreach ($months as $index => [$startOfMonth, $endOfMonth]) {
+                    if ($subscription->created_at <= $endOfMonth
+                        && ($subscription->ends_at === null || $subscription->ends_at >= $startOfMonth)) {
+                        $mrr[$index] += $amount;
+                    }
+                }
             }
+
+            foreach ($newSubscriptions as $subscription) {
+                foreach ($months as $index => [$startOfMonth, $endOfMonth]) {
+                    if ($subscription->created_at >= $startOfMonth && $subscription->created_at <= $endOfMonth) {
+                        $newRevenue[$index] += $this->monthlyGrossAmount($subscription);
+
+                        break;
+                    }
+                }
+            }
+
+            $mrr = array_map(static fn (int $amount): int => intdiv($amount, 100), $mrr);
+            $newRevenue = array_map(static fn (int $amount): int => intdiv($amount, 100), $newRevenue);
 
             return [
                 'labels' => $labels,

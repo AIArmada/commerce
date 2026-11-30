@@ -274,8 +274,9 @@ as an explicit tainted key when a referral reward reverses, so the referral
 settles only once its live side award is rejected or reversed. Explicit caller
 keys are trusted by design — the caller owns the business meaning of the key.
 
-System runs (`EvaluateRewardEntitlementJob`, `RecheckRewardAwardsJob`, the
-corrections sweep, and the sweep command) need no ambient owner: every
+Tenant jobs capture the dispatching owner. For system-wide processing, dispatch
+`EvaluateRewardEntitlementJob` or `RecheckRewardAwardsJob` with `systemEnumeration: true`.
+These explicitly global jobs, the corrections sweep, and the sweep command need no ambient owner: every
 unit of work fans out under the owning program's own owner context via
 `app(RewardProgramLockApi::class)->withProgramOwner()`. Global (platform) programs run
 under an explicit-global context. A program whose owner row was deleted

@@ -28,28 +28,29 @@ final class LinkResource extends Resource
 
     public static function canViewAny(): bool
     {
-        return self::hasStaffAccess();
+        return self::hasStaffAccess() && parent::canViewAny();
     }
 
     public static function canView(Model $record): bool
     {
-        return self::hasStaffAccess();
+        return self::hasStaffAccess() && parent::canView($record) && OwnerUiScope::canAccessRecord($record);
     }
 
     public static function canCreate(): bool
     {
-        return self::hasStaffAccess();
+        return self::hasStaffAccess() && parent::canCreate() && OwnerUiScope::canCreate(Link::class);
     }
 
     public static function canEdit(Model $record): bool
     {
-        return self::hasStaffAccess() && parent::canEdit($record);
+        return self::hasStaffAccess() && parent::canEdit($record) && OwnerUiScope::canMutateRecord($record);
     }
 
     public static function canDelete(Model $record): bool
     {
         return self::hasStaffAccess()
             && parent::canDelete($record)
+            && OwnerUiScope::canMutateRecord($record)
             && $record instanceof Link
             && ! LinkForm::isProtectedSubject($record);
     }
@@ -109,7 +110,7 @@ final class LinkResource extends Resource
         $staffRoles = array_values(array_filter((array) config('filament-links.staff_roles', []), 'is_string'));
 
         if ($staffRoles === []) {
-            return true;
+            return false;
         }
 
         $user = auth()->user();

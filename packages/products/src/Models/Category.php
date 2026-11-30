@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\LazyCollection;
 use InvalidArgumentException;
 use OwenIt\Auditing\Contracts\Auditable;
 use Spatie\MediaLibrary\HasMedia;
@@ -395,11 +396,11 @@ class Category extends Model implements Auditable, HasMedia
     }
 
     /**
-     * Get all distinct products including descendants.
+     * @return LazyCollection<int, Product>
      */
-    public function getAllProducts(): Collection
+    public function getAllProducts(): LazyCollection
     {
-        return $this->subtreeProductsQuery()->get()->unique('id');
+        return $this->subtreeProductsQuery()->lazyById(500);
     }
 
     /**
@@ -410,7 +411,8 @@ class Category extends Model implements Auditable, HasMedia
     private function collectSubtreeCategoryIds(): array
     {
         $ids = [(string) $this->getKey()];
-        $frontier = [$this->getKey()];
+        $frontier = [(string) $this->getKey()];
+        $seen = array_fill_keys($ids, true);
 
         while ($frontier !== []) {
             /** @var list<string> $childIds */
@@ -423,10 +425,11 @@ class Category extends Model implements Auditable, HasMedia
             $frontier = [];
 
             foreach ($childIds as $childId) {
-                if (in_array($childId, $ids, true)) {
+                if (isset($seen[$childId])) {
                     continue;
                 }
 
+                $seen[$childId] = true;
                 $ids[] = $childId;
                 $frontier[] = $childId;
             }

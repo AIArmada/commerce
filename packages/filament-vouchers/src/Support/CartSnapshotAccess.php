@@ -6,11 +6,13 @@ namespace AIArmada\FilamentVouchers\Support;
 
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot;
 use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
+use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Gate;
 
 final class CartSnapshotAccess
 {
@@ -38,6 +40,19 @@ final class CartSnapshotAccess
         OwnerContext::assertResolvedOrExplicitGlobal($owner);
 
         return OwnerQuery::applyToEloquentBuilder($query, $owner, false);
+    }
+
+    public static function canApply(Model $record): bool
+    {
+        if (! $record instanceof CartSnapshot) {
+            return false;
+        }
+
+        if (Gate::getPolicyFor($record) !== null) {
+            return Gate::allows('update', $record);
+        }
+
+        return FilamentPermission::hasAbility('voucher.apply');
     }
 
     public static function allows(Model $record): bool
