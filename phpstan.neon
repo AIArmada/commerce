@@ -5,6 +5,10 @@ parameters:
 
     level: 6
 
+    configDirectories:
+        - %currentWorkingDirectory%/packages/*/config
+        - %currentWorkingDirectory%/demo/config
+
     reportUnmatchedIgnoredErrors: false
 
     treatPhpDocTypesAsCertain: false
