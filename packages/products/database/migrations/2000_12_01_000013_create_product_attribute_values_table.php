@@ -16,13 +16,10 @@ return new class extends Migration
         Schema::create($tableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
 
-            // Owner (for multi-tenancy)
             $table->nullableUuidMorphs('owner');
 
-            // The attribute this value belongs to
             $table->foreignUuid('attribute_id');
 
-            // Polymorphic relation to Product or Variant
             $table->uuidMorphs('attributable');
 
             // The actual value (stored as text, cast by attribute type)

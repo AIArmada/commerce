@@ -15,7 +15,6 @@ return new class extends Migration
         Schema::create($componentTableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
 
-            // Owner (for multi-tenancy)
             $table->nullableUuidMorphs('owner');
 
             // The composite parent and each exact sellable component.

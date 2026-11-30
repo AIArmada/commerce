@@ -14,7 +14,6 @@ return new class extends Migration
             $table->foreignUuid('collection_id');
             $table->foreignUuid('product_id');
 
-            // Position for ordering products within a collection
             $table->unsignedInteger('position')->default(0);
 
             $table->timestampsTz();

@@ -18,17 +18,14 @@ return new class extends Migration
 
             $table->uuid('id')->primary();
 
-            // Owner (for multi-tenancy)
             $table->nullableUuidMorphs('owner');
 
-            // Parent for hierarchy
             $table->foreignUuid('parent_id')->nullable();
 
             $table->string('name');
             $table->string('slug');
             $table->text('description')->nullable();
 
-            // Display
             $table->unsignedInteger('position')->default(0);
             $table->boolean('is_featured')->default(false);
             $table->string('status')->default('active');
@@ -36,7 +33,6 @@ return new class extends Migration
             $table->timestampTz('hidden_at')->nullable();
             $table->timestampTz('archived_at')->nullable();
 
-            // SEO
             $table->string('meta_title')->nullable();
             $table->text('meta_description')->nullable();
 

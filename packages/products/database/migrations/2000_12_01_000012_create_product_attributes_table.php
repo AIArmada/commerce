@@ -18,7 +18,6 @@ return new class extends Migration
 
             $table->uuid('id')->primary();
 
-            // Owner (for multi-tenancy)
             $table->nullableUuidMorphs('owner');
 
             $table->string('code');
@@ -26,24 +25,20 @@ return new class extends Migration
             $table->text('description')->nullable();
             $table->string('type')->default('text'); // AttributeType enum
 
-            // Validation and options
             $table->{$jsonColumnType}('validation')->nullable();
             $table->{$jsonColumnType}('options')->nullable(); // For select/multiselect types
 
-            // Behavior flags
             $table->boolean('is_required')->default(false);
             $table->boolean('is_filterable')->default(false);
             $table->boolean('is_searchable')->default(false);
             $table->boolean('is_comparable')->default(false);
             $table->boolean('is_visible_on_front')->default(true);
 
-            // Display
             $table->unsignedInteger('position')->default(0);
             $table->string('suffix')->nullable(); // e.g., 'kg', 'cm'
             $table->string('placeholder')->nullable();
             $table->string('help_text')->nullable();
 
-            // Default value
             $table->text('default_value')->nullable();
 
             $table->timestampsTz();

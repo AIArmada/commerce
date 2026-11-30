@@ -14,19 +14,15 @@ return new class extends Migration
             $table->uuid('id')->primary();
             $table->foreignUuid('price_list_id');
 
-            // Polymorphic: Product, Variant, etc.
             $table->uuidMorphs('priceable');
 
-            // Price data
             $table->unsignedBigInteger('amount'); // In cents
             $table->unsignedBigInteger('compare_amount')->nullable(); // Original/strike-through price
             $table->string('currency', 3)->default('MYR');
 
-            // Quantity-based pricing (min qty for this price)
             $table->unsignedInteger('min_quantity')->default(1);
             $table->timestampTz('deactivated_at')->nullable();
 
-            // Scheduling
             $table->timestampTz('starts_at')->nullable();
             $table->timestampTz('ends_at')->nullable();
 
@@ -34,7 +30,6 @@ return new class extends Migration
 
             $table->timestampsTz();
 
-            // Indexes
             $table->index(['priceable_type', 'priceable_id', 'price_list_id']);
             $table->index(['starts_at', 'ends_at']);
             $table->index('deactivated_at');

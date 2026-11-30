@@ -18,7 +18,6 @@ return new class extends Migration
 
             $table->uuid('id')->primary();
 
-            // Owner (for multi-tenancy)
             $table->nullableUuidMorphs('owner');
 
             $table->string('name');
@@ -31,7 +30,6 @@ return new class extends Migration
             // For automatic collections
             $table->{$jsonColumnType}('conditions')->nullable();
 
-            // Display
             $table->unsignedInteger('position')->default(0);
             $table->boolean('is_featured')->default(false);
             $table->string('status')->default('active');
@@ -39,11 +37,9 @@ return new class extends Migration
             $table->timestampTz('hidden_at')->nullable();
             $table->timestampTz('archived_at')->nullable();
 
-            // Scheduling
             $table->timestampTz('published_at')->nullable();
             $table->timestampTz('unpublished_at')->nullable();
 
-            // SEO
             $table->string('meta_title')->nullable();
             $table->text('meta_description')->nullable();
 

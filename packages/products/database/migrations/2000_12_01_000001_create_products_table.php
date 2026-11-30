@@ -17,10 +17,8 @@ return new class extends Migration
             $jsonColumnType = commerce_json_column_type('products', 'jsonb');
             $table->uuid('id')->primary();
 
-            // Owner (for multi-tenancy)
             $table->nullableUuidMorphs('owner');
 
-            // Basic fields
             $table->string('name');
             $table->string('slug');
             $table->text('description')->nullable();
@@ -28,7 +26,6 @@ return new class extends Migration
             $table->string('sku')->nullable();
             $table->string('barcode')->nullable();
 
-            // Type and status
             $table->string('type')->default('simple'); // simple, configurable, composite, digital, service, subscription
             $table->string('status')->default('draft'); // draft, active, disabled, archived
             $table->string('visibility')->default('catalog_search'); // catalog, search, catalog_search, individual, hidden
@@ -41,7 +38,6 @@ return new class extends Migration
             $table->unsignedBigInteger('cost')->nullable();
             $table->string('currency', 3)->default('MYR');
 
-            // Physical attributes
             $table->decimal('weight', 10, 2)->nullable();
             $table->decimal('length', 10, 2)->nullable();
             $table->decimal('width', 10, 2)->nullable();
@@ -49,31 +45,25 @@ return new class extends Migration
             $table->string('weight_unit', 10)->default('kg');
             $table->string('dimension_unit', 10)->default('cm');
 
-            // Flags
             $table->boolean('is_featured')->default(false);
             $table->boolean('is_taxable')->default(true);
             $table->boolean('requires_shipping')->default(true);
             $table->boolean('supports_variants')->default(false);
             $table->boolean('tracks_inventory')->default(true);
 
-            // SEO
             $table->string('meta_title')->nullable();
             $table->text('meta_description')->nullable();
 
-            // Tax integration
             $table->string('tax_class')->nullable();
 
-            // Metadata
             $table->{$jsonColumnType}('metadata')->nullable();
 
-            // Publishing
             $table->timestampTz('published_at')->nullable();
             $table->timestampTz('deactivated_at')->nullable();
             $table->timestampTz('archived_at')->nullable();
 
             $table->timestampsTz();
 
-            // Indexes
             $table->index(['status', 'visibility']);
             $table->index('type');
             $table->index('is_featured');
