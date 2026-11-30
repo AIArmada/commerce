@@ -66,12 +66,8 @@ final class FilamentProductsPlugin implements Plugin
      */
     private function getPages(): array
     {
-        // Bulk edit and import/export are now Table header actions on ProductResource
         return [];
     }
 
-    public function boot(Panel $panel): void
-    {
-        // Boot logic here
-    }
+    public function boot(Panel $panel): void {}
 }

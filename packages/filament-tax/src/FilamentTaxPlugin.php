@@ -40,9 +40,6 @@ final class FilamentTaxPlugin implements Plugin
         return 'filament-tax';
     }
 
-    /**
-     * Enable/disable Tax Zones resource.
-     */
     public function zones(bool $condition = true): static
     {
         $this->hasZones = $condition;
@@ -50,9 +47,6 @@ final class FilamentTaxPlugin implements Plugin
         return $this;
     }
 
-    /**
-     * Enable/disable Tax Classes resource.
-     */
     public function classes(bool $condition = true): static
     {
         $this->hasClasses = $condition;
@@ -60,9 +54,6 @@ final class FilamentTaxPlugin implements Plugin
         return $this;
     }
 
-    /**
-     * Enable/disable Tax Rates resource.
-     */
     public function rates(bool $condition = true): static
     {
         $this->hasRates = $condition;
@@ -70,9 +61,6 @@ final class FilamentTaxPlugin implements Plugin
         return $this;
     }
 
-    /**
-     * Enable/disable Tax Exemptions resource.
-     */
     public function exemptions(bool $condition = true): static
     {
         $this->hasExemptions = $condition;
@@ -80,9 +68,6 @@ final class FilamentTaxPlugin implements Plugin
         return $this;
     }
 
-    /**
-     * Enable/disable dashboard widgets.
-     */
     public function widgets(bool $condition = true): static
     {
         $this->hasWidgets = $condition;
@@ -90,9 +75,6 @@ final class FilamentTaxPlugin implements Plugin
         return $this;
     }
 
-    /**
-     * Enable/disable settings page.
-     */
     public function settingsPage(bool $condition = true): static
     {
         $this->hasSettingsPage = $condition;
@@ -142,8 +124,5 @@ final class FilamentTaxPlugin implements Plugin
             ->pages($pages);
     }
 
-    public function boot(Panel $panel): void
-    {
-        //
-    }
+    public function boot(Panel $panel): void {}
 }

@@ -11,9 +11,6 @@ enum AllocationStrategy: string
     case LeastStock = 'least_stock';
     case SingleLocation = 'single_location';
 
-    /**
-     * Get a human-readable label.
-     */
     public function label(): string
     {
         return match ($this) {
@@ -24,9 +21,6 @@ enum AllocationStrategy: string
         };
     }
 
-    /**
-     * Get a description of the strategy.
-     */
     public function description(): string
     {
         return match ($this) {
@@ -37,9 +31,6 @@ enum AllocationStrategy: string
         };
     }
 
-    /**
-     * Check if this strategy allows splitting across locations.
-     */
     public function allowsSplit(): bool
     {
         return $this !== self::SingleLocation;
