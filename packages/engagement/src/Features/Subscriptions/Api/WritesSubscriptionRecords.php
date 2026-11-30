@@ -9,6 +9,10 @@ use AIArmada\Engagement\Contracts\Subscribable;
 
 interface WritesSubscriptionRecords
 {
-    /** @return array<string, mixed> */
+    /**
+     * @param  array<array-key, mixed>  $criteria
+     * @param  array<string, mixed>  $options
+     * @return array<string, mixed>
+     */
     public function recordSubscription(CanInteract $subscriber, ?Subscribable $subject = null, string $subscriptionType = 'updates', array $criteria = [], array $options = []): array;
 }

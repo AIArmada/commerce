@@ -17,6 +17,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 
 final readonly class ManageBookmarkCollectionItemsAction
 {
+    /** @param array<string, mixed> $options */
     public function addBookmarkToCollection(CanInteract $actor, Bookmark $bookmark, BookmarkCollection $collection, array $options = []): void
     {
         EngagementModelGuard::assertContract($actor, CanInteract::class, 'actor');
@@ -71,6 +72,7 @@ final readonly class ManageBookmarkCollectionItemsAction
         });
     }
 
+    /** @param array<string, mixed> $options */
     public function removeBookmarkFromCollection(CanInteract $actor, Bookmark $bookmark, BookmarkCollection $collection, array $options = []): void
     {
         EngagementModelGuard::assertContract($actor, CanInteract::class, 'actor');

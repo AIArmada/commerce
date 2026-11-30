@@ -9,6 +9,7 @@ use Illuminate\Support\Str;
 
 final class DefaultShareUrlGenerator implements ShareUrlGenerator
 {
+    /** @param array<string, mixed> $options */
     public function generateShareUrl(mixed $shareable, array $options = []): string
     {
         $base = method_exists($shareable, 'shareUrl') ? $shareable->shareUrl() : url('/');

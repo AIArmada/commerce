@@ -11,6 +11,7 @@ use Carbon\CarbonImmutable;
 
 final readonly class ReadSubscriptionStateQuery implements ReadsSubscriptionState
 {
+    /** @return array<int, array<string, mixed>> */
     public function subscriptionsFor(mixed $subscriber, mixed $subject = null): array
     {
         $subscriber = EngagementModelGuard::identity(EngagementModelGuard::requireModel($subscriber, 'subscriber'), 'subscriber');

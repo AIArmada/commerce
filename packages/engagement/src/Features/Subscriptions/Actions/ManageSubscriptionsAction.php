@@ -30,6 +30,10 @@ final readonly class ManageSubscriptionsAction implements WritesSubscriptionReco
         private readonly EngagementPolicyResolver $policy,
     ) {}
 
+    /**
+     * @param  array<array-key, mixed>  $criteria
+     * @param  array<string, mixed>  $options
+     */
     public function subscribe(CanInteract $subscriber, ?Subscribable $subject = null, string $subscriptionType = 'updates', array $criteria = [], array $options = []): Subscription
     {
         EngagementModelGuard::assertContract($subscriber, CanInteract::class, 'subscriber');
@@ -130,6 +134,7 @@ final readonly class ManageSubscriptionsAction implements WritesSubscriptionReco
         }
     }
 
+    /** @param array<array-key, mixed> $criteria */
     public function unsubscribe(CanInteract $subscriber, ?Subscribable $subject = null, string $subscriptionType = 'updates', array $criteria = []): void
     {
         EngagementModelGuard::assertContract($subscriber, CanInteract::class, 'subscriber');
@@ -211,6 +216,10 @@ final readonly class ManageSubscriptionsAction implements WritesSubscriptionReco
         });
     }
 
+    /**
+     * @param  array<array-key, mixed>  $context
+     * @return iterable<Subscription>
+     */
     public function matchingSubscriptions(Subscribable $subject, string $trigger, array $context = []): iterable
     {
         EngagementModelGuard::assertContract($subject, Subscribable::class, 'subject');
@@ -262,6 +271,7 @@ final readonly class ManageSubscriptionsAction implements WritesSubscriptionReco
         }
     }
 
+    /** @param array<array-key, mixed> $criteria */
     private function findMatchingSubscription(
         CanInteract $subscriber,
         ?Subscribable $subject,
@@ -318,6 +328,10 @@ final readonly class ManageSubscriptionsAction implements WritesSubscriptionReco
         return (string) $model->getKey();
     }
 
+    /**
+     * @param  array<array-key, mixed>  $left
+     * @param  array<array-key, mixed>  $right
+     */
     private function criteriaEquals(array $left, array $right): bool
     {
         return SubscriptionCriteria::normalize($left) === SubscriptionCriteria::normalize($right);
@@ -357,6 +371,11 @@ final readonly class ManageSubscriptionsAction implements WritesSubscriptionReco
         return in_array((string) ($exception->errorInfo[0] ?? $exception->getCode()), ['23000', '23505'], true);
     }
 
+    /**
+     * @param  array<array-key, mixed>  $criteria
+     * @param  array<string, mixed>  $options
+     * @return array<string, mixed>
+     */
     public function recordSubscription(CanInteract $subscriber, ?Subscribable $subject = null, string $subscriptionType = 'updates', array $criteria = [], array $options = []): array
     {
         return $this->subscribe($subscriber, $subject, $subscriptionType, $criteria, $options)->toArray();

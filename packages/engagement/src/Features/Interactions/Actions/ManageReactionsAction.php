@@ -22,6 +22,7 @@ final readonly class ManageReactionsAction
         private EngagementPolicyResolver $policy,
     ) {}
 
+    /** @param array<string, mixed> $options */
     public function react(CanInteract $actor, Reactable $subject, string $reactionType, array $options = []): Reaction
     {
         $this->assertModels($actor, $subject, Reactable::class);
@@ -119,6 +120,7 @@ final readonly class ManageReactionsAction
         }
     }
 
+    /** @param array<string, mixed> $options */
     public function removeReaction(CanInteract $actor, Reactable $subject, ?string $reactionType = null, array $options = []): void
     {
         $this->assertModels($actor, $subject, Reactable::class);

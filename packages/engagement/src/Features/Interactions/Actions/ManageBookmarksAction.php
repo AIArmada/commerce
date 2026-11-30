@@ -23,6 +23,7 @@ final readonly class ManageBookmarksAction
         private EngagementPolicyResolver $policy,
     ) {}
 
+    /** @param array<string, mixed> $options */
     public function bookmark(CanInteract $actor, Bookmarkable $subject, array $options = []): Bookmark
     {
         $this->assertModels($actor, $subject, Bookmarkable::class);
@@ -117,6 +118,7 @@ final readonly class ManageBookmarksAction
         }
     }
 
+    /** @param array<string, mixed> $options */
     public function removeBookmark(CanInteract $actor, Bookmarkable $subject, array $options = []): void
     {
         $this->assertModels($actor, $subject, Bookmarkable::class);
@@ -148,6 +150,7 @@ final readonly class ManageBookmarksAction
         });
     }
 
+    /** @param array<string, mixed> $options */
     public function archiveBookmark(CanInteract $actor, Bookmarkable $subject, array $options = []): void
     {
         $this->assertModels($actor, $subject, Bookmarkable::class);

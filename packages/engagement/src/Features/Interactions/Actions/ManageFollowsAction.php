@@ -24,6 +24,7 @@ final readonly class ManageFollowsAction
         private EngagementPolicyResolver $policy,
     ) {}
 
+    /** @param array<string, mixed> $options */
     public function follow(CanInteract $actor, Followable $subject, array $options = []): Follow
     {
         $this->assertModels($actor, $subject, Followable::class);
@@ -129,6 +130,7 @@ final readonly class ManageFollowsAction
         }
     }
 
+    /** @param array<string, mixed> $options */
     public function unfollow(CanInteract $actor, Followable $subject, array $options = []): void
     {
         $this->assertModels($actor, $subject, Followable::class);
@@ -167,6 +169,7 @@ final readonly class ManageFollowsAction
         });
     }
 
+    /** @param array<string, mixed> $options */
     public function muteFollow(CanInteract $actor, Followable $subject, array $options = []): Follow
     {
         $this->assertModels($actor, $subject, Followable::class);
@@ -198,6 +201,7 @@ final readonly class ManageFollowsAction
         });
     }
 
+    /** @param array<string, mixed> $options */
     public function unmuteFollow(CanInteract $actor, Followable $subject, array $options = []): Follow
     {
         $this->assertModels($actor, $subject, Followable::class);

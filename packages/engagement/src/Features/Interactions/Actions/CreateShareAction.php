@@ -24,6 +24,7 @@ final readonly class CreateShareAction
         private ShareUrlGenerator $shareUrlGenerator,
     ) {}
 
+    /** @param array<string, mixed> $options */
     public function share(CanInteract $actor, Shareable $subject, array $options = []): Share
     {
         $this->assertModels($actor, $subject, Shareable::class);

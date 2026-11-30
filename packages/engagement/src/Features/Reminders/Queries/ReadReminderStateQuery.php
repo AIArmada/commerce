@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
 
 final readonly class ReadReminderStateQuery implements ReadsReminderState
 {
+    /** @return array<int, array<string, mixed>> */
     public function remindersFor(mixed $recipient, mixed $subject): array
     {
         $recipient = EngagementModelGuard::identity(EngagementModelGuard::requireModel($recipient, 'recipient'), 'recipient');
