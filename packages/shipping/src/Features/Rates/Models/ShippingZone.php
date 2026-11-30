@@ -128,7 +128,7 @@ class ShippingZone extends Model implements Auditable
     }
 
     /**
-     * @return HasMany<ShippingRate, ShippingZone>
+     * @return HasMany<ShippingRate, $this>
      */
     public function rates(): HasMany
     {

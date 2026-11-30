@@ -104,7 +104,7 @@ final class OrderRefund extends Model implements Auditable
     }
 
     /**
-     * @return BelongsTo<Order, OrderRefund>
+     * @return BelongsTo<Order, $this>
      */
     public function order(): BelongsTo
     {
@@ -112,7 +112,7 @@ final class OrderRefund extends Model implements Auditable
     }
 
     /**
-     * @return BelongsTo<OrderPayment, OrderRefund>
+     * @return BelongsTo<OrderPayment, $this>
      */
     public function payment(): BelongsTo
     {

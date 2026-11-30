@@ -78,7 +78,7 @@ final class OrderNote extends Model
     }
 
     /**
-     * @return BelongsTo<Order, OrderNote>
+     * @return BelongsTo<Order, $this>
      */
     public function order(): BelongsTo
     {
@@ -86,7 +86,7 @@ final class OrderNote extends Model
     }
 
     /**
-     * @return BelongsTo<Model, OrderNote>
+     * @return BelongsTo<Model, $this>
      */
     public function user(): BelongsTo
     {

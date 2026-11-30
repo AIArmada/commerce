@@ -101,7 +101,7 @@ class OrderPayment extends Model implements Auditable
     }
 
     /**
-     * @return BelongsTo<Order, OrderPayment>
+     * @return BelongsTo<Order, $this>
      */
     public function order(): BelongsTo
     {

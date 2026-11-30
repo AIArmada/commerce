@@ -262,31 +262,31 @@ class CartSnapshot extends Model
         return CartMoney::majorFromMinor($this->savings, $this->currency);
     }
 
-    /** @return HasMany<CartSnapshotItem, CartSnapshot> */
+    /** @return HasMany<CartSnapshotItem, $this> */
     public function cartItems(): HasMany
     {
         return $this->hasMany(CartSnapshotItem::class, 'cart_id');
     }
 
-    /** @return HasMany<CartSnapshotItem, CartSnapshot> */
+    /** @return HasMany<CartSnapshotItem, $this> */
     public function items(): HasMany
     {
         return $this->cartItems();
     }
 
-    /** @return HasMany<CartSnapshotCondition, CartSnapshot> */
+    /** @return HasMany<CartSnapshotCondition, $this> */
     public function cartConditions(): HasMany
     {
         return $this->hasMany(CartSnapshotCondition::class, 'cart_id');
     }
 
-    /** @return HasMany<CartSnapshotCondition, CartSnapshot> */
+    /** @return HasMany<CartSnapshotCondition, $this> */
     public function cartLevelConditions(): HasMany
     {
         return $this->cartConditions()->cartLevel();
     }
 
-    /** @return HasMany<CartSnapshotCondition, CartSnapshot> */
+    /** @return HasMany<CartSnapshotCondition, $this> */
     public function itemLevelConditions(): HasMany
     {
         return $this->cartConditions()->itemLevel();

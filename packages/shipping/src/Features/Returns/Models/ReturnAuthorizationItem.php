@@ -73,7 +73,7 @@ class ReturnAuthorizationItem extends Model implements Auditable
     }
 
     /**
-     * @return BelongsTo<ReturnAuthorization, ReturnAuthorizationItem>
+     * @return BelongsTo<ReturnAuthorization, $this>
      */
     public function returnAuthorization(): BelongsTo
     {

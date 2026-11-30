@@ -117,7 +117,7 @@ class Shipment extends Model implements Auditable
     }
 
     /**
-     * @return HasMany<ShipmentItem, Shipment>
+     * @return HasMany<ShipmentItem, $this>
      */
     public function items(): HasMany
     {
@@ -125,7 +125,7 @@ class Shipment extends Model implements Auditable
     }
 
     /**
-     * @return HasMany<ShipmentEvent, Shipment>
+     * @return HasMany<ShipmentEvent, $this>
      */
     public function events(): HasMany
     {
@@ -133,7 +133,7 @@ class Shipment extends Model implements Auditable
     }
 
     /**
-     * @return HasMany<ShipmentLabel, Shipment>
+     * @return HasMany<ShipmentLabel, $this>
      */
     public function labels(): HasMany
     {

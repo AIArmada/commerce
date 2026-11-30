@@ -110,7 +110,7 @@ final class CartSnapshotCondition extends Model
     /**
      * Get the cart that owns this condition.
      *
-     * @return BelongsTo<CartSnapshot, CartSnapshotCondition>
+     * @return BelongsTo<CartSnapshot, $this>
      */
     public function cart(): BelongsTo
     {
@@ -120,7 +120,7 @@ final class CartSnapshotCondition extends Model
     /**
      * Get the cart item this condition applies to (if item-level).
      *
-     * @return BelongsTo<CartSnapshotItem, CartSnapshotCondition>
+     * @return BelongsTo<CartSnapshotItem, $this>
      */
     public function cartItem(): BelongsTo
     {

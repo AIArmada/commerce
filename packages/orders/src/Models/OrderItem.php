@@ -140,7 +140,7 @@ class OrderItem extends Model implements Auditable
     }
 
     /**
-     * @return BelongsTo<Order, OrderItem>
+     * @return BelongsTo<Order, $this>
      */
     public function order(): BelongsTo
     {

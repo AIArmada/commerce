@@ -57,7 +57,7 @@ class ShipmentEvent extends Model
     }
 
     /**
-     * @return BelongsTo<Shipment, ShipmentEvent>
+     * @return BelongsTo<Shipment, $this>
      */
     public function shipment(): BelongsTo
     {

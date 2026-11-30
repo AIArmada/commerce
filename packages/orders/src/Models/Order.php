@@ -190,7 +190,7 @@ class Order extends Model implements Auditable
     }
 
     /**
-     * @return HasMany<OrderItem, Order>
+     * @return HasMany<OrderItem, $this>
      */
     public function items(): HasMany
     {
@@ -198,7 +198,7 @@ class Order extends Model implements Auditable
     }
 
     /**
-     * @return HasMany<OrderPayment, Order>
+     * @return HasMany<OrderPayment, $this>
      */
     public function payments(): HasMany
     {
@@ -206,7 +206,7 @@ class Order extends Model implements Auditable
     }
 
     /**
-     * @return HasMany<OrderRefund, Order>
+     * @return HasMany<OrderRefund, $this>
      */
     public function refunds(): HasMany
     {
@@ -214,7 +214,7 @@ class Order extends Model implements Auditable
     }
 
     /**
-     * @return HasMany<OrderNote, Order>
+     * @return HasMany<OrderNote, $this>
      */
     public function orderNotes(): HasMany
     {

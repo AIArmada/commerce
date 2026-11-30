@@ -107,7 +107,7 @@ class ReturnAuthorization extends Model implements Auditable
     }
 
     /**
-     * @return HasMany<ReturnAuthorizationItem, ReturnAuthorization>
+     * @return HasMany<ReturnAuthorizationItem, $this>
      */
     public function items(): HasMany
     {

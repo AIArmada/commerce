@@ -124,7 +124,7 @@ class ShippingRate extends Model implements Auditable
     }
 
     /**
-     * @return BelongsTo<ShippingZone, ShippingRate>
+     * @return BelongsTo<ShippingZone, $this>
      */
     public function zone(): BelongsTo
     {
