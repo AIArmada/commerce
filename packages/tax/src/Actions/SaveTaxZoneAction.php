@@ -20,7 +20,7 @@ final readonly class SaveTaxZoneAction
      */
     public function execute(array $attributes, int | string | null $id = null): TaxZone
     {
-        $connection = TaxZone::query()->getConnection();
+        $connection = (new TaxZone)->getConnection();
 
         return $connection->transaction(function () use ($attributes, $id, $connection): TaxZone {
             TaxOwnerScope::resolve([]);
