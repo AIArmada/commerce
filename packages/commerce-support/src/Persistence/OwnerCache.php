@@ -173,6 +173,7 @@ final class OwnerCache
 
     /**
      * @template T
+     *
      * @param  callable(): T  $callback
      * @return T
      */

@@ -58,12 +58,34 @@ final class GenerateMerchantStatementsCommand extends Command
 
             $created = 0;
 
-            foreach ($groups->cursor() as $group) {
-                $statement = $generate->execute((string) $group->site_id, (string) $group->commission_currency, $periodStart, $periodEnd);
-                $created++;
+            $lastSiteId = null;
+            $lastCurrency = null;
 
-                if ((bool) $this->option('issue')) {
-                    $issue->execute((string) $statement->getKey());
+            while (true) {
+                $page = clone $groups;
+
+                if ($lastSiteId !== null) {
+                    $page->where(function ($query) use ($lastSiteId, $lastCurrency): void {
+                        $query->where('site_id', '>', $lastSiteId)
+                            ->orWhere(fn ($sameSite) => $sameSite->where('site_id', $lastSiteId)->where('commission_currency', '>', $lastCurrency));
+                    });
+                }
+
+                $batch = $page->limit(500)->get();
+
+                foreach ($batch as $group) {
+                    $lastSiteId = (string) $group->site_id;
+                    $lastCurrency = (string) $group->commission_currency;
+                    $statement = $generate->execute($lastSiteId, $lastCurrency, $periodStart, $periodEnd);
+                    $created++;
+
+                    if ((bool) $this->option('issue')) {
+                        $issue->execute((string) $statement->getKey());
+                    }
+                }
+
+                if ($batch->count() < 500) {
+                    break;
                 }
             }
 

@@ -39,6 +39,7 @@ final class GenerateMerchantStatement
                     ->whereBetween('occurred_at', [$periodStart, $periodEnd])
                     ->orderBy('id')
                     ->lockForUpdate()
+                    ->toBase()
                     ->get(['id', 'parent_leg_id', 'revenue_minor', 'commission_minor', 'fee_minor', 'payout_minor']);
 
                 $statement = MerchantStatement::create($ownerAttributes + [
@@ -58,7 +59,7 @@ final class GenerateMerchantStatement
                 foreach ($legs->chunk(500) as $chunk) {
                     NetworkConversionLeg::query()
                         ->withoutGlobalScopes()
-                        ->whereIn('id', $chunk->modelKeys())
+                        ->whereIn('id', $chunk->pluck('id')->all())
                         ->update(['statement_id' => $statement->getKey()]);
                 }
 
@@ -75,7 +76,13 @@ final class GenerateMerchantStatement
         $candidate = $base;
         $suffix = 1;
 
-        while (MerchantStatement::query()->withoutGlobalScopes()->where('statement_number', $candidate)->exists()) {
+        $used = MerchantStatement::query()
+            ->withoutGlobalScopes()
+            ->where(fn ($query) => $query->where('statement_number', $base)->orWhere('statement_number', 'like', $base . '-%'))
+            ->pluck('statement_number')
+            ->flip();
+
+        while ($used->has($candidate)) {
             $suffix++;
             $candidate = $base . '-' . $suffix;
         }
