@@ -72,10 +72,9 @@ final class SeatingDriver implements EventSeatingDriver
             heldById: $heldById,
         );
 
-        return $holds
+        return array_values($holds
             ->map(static fn (SeatHold $hold): string => (string) $hold->getKey())
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function allocateSeats(

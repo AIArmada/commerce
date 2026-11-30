@@ -45,7 +45,7 @@ final class ReadResponseMetricsQuery implements ReadsResponseMetrics
     {
         $query = FeedbackAnswer::query();
 
-        return AnswerQuestionFilter::apply($query, $formId, types: ['short_text', 'long_text'])
+        return array_values(AnswerQuestionFilter::apply($query, $formId, types: ['short_text', 'long_text'])
             ->whereNotNull('text_value')
             ->where('text_value', '!=', '')
             ->orderByDesc('created_at')
@@ -56,7 +56,7 @@ final class ReadResponseMetricsQuery implements ReadsResponseMetrics
                 'id' => $answer->id,
                 'text_value' => (string) $answer->text_value,
             ])
-            ->all();
+            ->all());
     }
 
     public function summary(?string $formId = null): FeedbackAnalyticsData

@@ -12,8 +12,8 @@ final class TaxDocumentQuery
     /** @return list<TaxDocumentRecord> */
     public function forAffiliate(string $affiliateId, int $limit): array
     {
-        return AffiliateTaxDocument::query()->where('affiliate_id', $affiliateId)->orderByDesc('tax_year')->limit(max(1, min(100, $limit)))->get()
-            ->map(self::record(...))->values()->all();
+        return array_values(AffiliateTaxDocument::query()->where('affiliate_id', $affiliateId)->orderByDesc('tax_year')->limit(max(1, min(100, $limit)))->get()
+            ->map(self::record(...))->all());
     }
 
     public static function record(AffiliateTaxDocument $document): TaxDocumentRecord

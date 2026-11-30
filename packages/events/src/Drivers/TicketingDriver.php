@@ -73,10 +73,9 @@ final class TicketingDriver implements EventTicketingDriver
             sessionId: $issuance->sessionId,
         ));
 
-        return $passes
+        return array_values($passes
             ->map(static fn (Pass $pass): string => (string) $pass->getKey())
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function revokePasses(string $registrationType, string $registrationId, ?string $reason = null): int

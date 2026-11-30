@@ -11,7 +11,7 @@ final readonly class ReadSubjectFormsQuery implements ReadsSubjectForms
 {
     public function ids(string $type, string $id): array
     {
-        return FeedbackForm::query()->where('subject_type', $type)->where('subject_id', $id)
-            ->orderBy('id')->pluck('id')->all();
+        return array_values(FeedbackForm::query()->where('subject_type', $type)->where('subject_id', $id)
+            ->orderBy('id')->pluck('id')->map(static fn (mixed $id): string => (string) $id)->all());
     }
 }

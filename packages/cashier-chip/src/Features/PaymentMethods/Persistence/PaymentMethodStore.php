@@ -23,10 +23,10 @@ final class PaymentMethodStore implements PaymentMethodStoreInterface
     /** @return list<StoredPaymentMethodData> */
     public function allForBillable(RecordReference $billable): array
     {
-        return $this->queryForBillable($this->resolveBillable($billable))
+        return array_values($this->queryForBillable($this->resolveBillable($billable))
             ->orderByDesc('is_default')
             ->orderByDesc('created_at')
-            ->get()->map(fn (StoredPaymentMethod $method): StoredPaymentMethodData => $this->toData($method))->values()->all();
+            ->get()->map(fn (StoredPaymentMethod $method): StoredPaymentMethodData => $this->toData($method))->all());
     }
 
     public function findForBillable(RecordReference $billable, string $recurringToken): ?StoredPaymentMethodData

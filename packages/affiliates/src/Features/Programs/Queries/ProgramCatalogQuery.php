@@ -41,19 +41,19 @@ final readonly class ProgramCatalogQuery implements MerchantCatalog
 
     public function mirrorableProgramIds(int $limit = 100): array
     {
-        return AffiliateProgram::query()
+        return array_values(AffiliateProgram::query()
             ->active()
             ->public()
             ->orderBy('id')
             ->limit(max(1, $limit))
             ->pluck('id')
             ->map(fn (mixed $id): string => (string) $id)
-            ->all();
+            ->all());
     }
 
     public function availablePrograms(): array
     {
-        return AffiliateProgram::query()
+        return array_values(AffiliateProgram::query()
             ->active()
             ->public()
             ->orderBy('id')
@@ -65,7 +65,7 @@ final readonly class ProgramCatalogQuery implements MerchantCatalog
                 'status' => $program->status->value,
                 'currency' => (string) ($program->getAttribute('currency') ?? config('affiliates.currency.default', 'MYR')),
                 'cookie_days' => $program->cookie_lifetime_days,
-            ])->all();
+            ])->all());
     }
 
     private function buildSnapshot(AffiliateProgram $program): ProgramSnapshot
