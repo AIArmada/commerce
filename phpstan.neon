@@ -34,9 +34,6 @@ parameters:
         - identifier: 'missingType.generics'
         - identifier: 'missingType.iterableValue'
         - identifier: 'argument.type'
-        -
-            identifier: 'return.type'
-            message: '#should return.*Builder.*<.*>.*but returns.*Builder.*<.*>.#i'
 
     excludePaths:
         analyseAndScan:
