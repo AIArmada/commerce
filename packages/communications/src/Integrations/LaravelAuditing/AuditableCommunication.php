@@ -13,7 +13,7 @@ trait AuditableCommunication
 {
     public function initializeAuditableCommunication(): void
     {
-        if (! class_exists(Auditable::class)) {
+        if (! trait_exists(Auditable::class)) {
             return;
         }
 
@@ -24,7 +24,7 @@ trait AuditableCommunication
 
     public function shouldAudit(): bool
     {
-        if (! class_exists(Auditable::class)) {
+        if (! trait_exists(Auditable::class)) {
             return false;
         }
 

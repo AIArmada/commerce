@@ -40,9 +40,6 @@ trait AuditsRelatedStateChanges
             return;
         }
 
-        /** @var Model&object{recordCustomAuditDifferences(string, array<string, mixed>, array<string, mixed>): void} $auditable */
-        $auditable = $record;
-
-        $auditable->recordCustomAuditDifferences($event, $this->relatedAuditSnapshot, $this->getRelatedAuditSnapshot($record));
+        $record->recordCustomAuditDifferences($event, $this->relatedAuditSnapshot, $this->getRelatedAuditSnapshot($record));
     }
 }

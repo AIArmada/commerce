@@ -272,14 +272,8 @@ trait ManagesGateway
      *
      * @param  array<string, mixed>  $options
      */
-    public function gatewayBillingPortalUrl(string $returnUrl, ?string $gateway = null, array $options = []): ?string
+    public function gatewayBillingPortalUrl(string $returnUrl, ?string $gateway = null, array $options = []): string
     {
-        $gatewayInstance = $this->gateway($gateway);
-
-        if (method_exists($gatewayInstance, 'customerPortalUrl')) {
-            return $gatewayInstance->customerPortalUrl($this, $returnUrl, $options);
-        }
-
-        return null;
+        return $this->gateway($gateway)->customerPortalUrl($this, $returnUrl, $options);
     }
 }

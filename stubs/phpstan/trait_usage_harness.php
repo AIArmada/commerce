@@ -9,6 +9,7 @@ use AIArmada\Authz\Features\Authorization\Models\AuthzScope;
 use AIArmada\CashierChip\Billing\Billable;
 use AIArmada\CashierChip\Billing\BillableModel;
 use AIArmada\Cashier\Concerns\Billable as UnifiedBillable;
+use AIArmada\Cashier\Contracts\BillableContract;
 use AIArmada\CommerceSupport\Features\Reporting\Concerns\HasReports;
 use AIArmada\CommerceSupport\Features\UserPreferences\Concerns\HasNotificationPreferences;
 use AIArmada\CommerceSupport\Features\UserPreferences\Concerns\HasSavedSearches;
@@ -152,8 +153,9 @@ abstract class CashierChipBillableHarness extends Authenticatable implements Bil
 
 /**
  * @property string|null $preferred_gateway
+ * @property \Carbon\CarbonInterface|string|null $trial_ends_at
  */
-abstract class UnifiedCashierBillableHarness extends Authenticatable
+abstract class UnifiedCashierBillableHarness extends Authenticatable implements BillableContract
 {
     use UnifiedBillable;
 }

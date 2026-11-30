@@ -53,7 +53,7 @@ trait HasBlocks
      */
     public function scopeWhereNotBlocked(Builder $query): Builder
     {
-        return $query->whereDoesntHave('blocks', function (Builder $q): void {
+        return $query->whereDoesntHave('blocks', /** @param Builder<Block> $q */ function (Builder $q): void {
             $q->active();
         });
     }
