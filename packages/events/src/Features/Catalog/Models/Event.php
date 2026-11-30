@@ -114,7 +114,7 @@ class Event extends Model implements HasMedia, TicketableInterface
     }
     use ParsesPostgresTimestamps;
 
-    protected static string $ownerScopeConfigKey = 'events.features.owner';
+    protected static string $ownerScopeConfigKey = 'events.owner';
 
     public const DRAFT = 'draft';
 

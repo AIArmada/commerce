@@ -76,7 +76,7 @@ final class SocialProfile extends Model
         'metadata',
     ];
 
-    protected static string $ownerScopeConfigKey = 'contacting.features.owner';
+    protected static string $ownerScopeConfigKey = 'contacting.owner';
 
     public function getTable(): string
     {

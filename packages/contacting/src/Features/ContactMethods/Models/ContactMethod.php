@@ -77,7 +77,7 @@ final class ContactMethod extends Model
         'primary_owner_unique_hash',
     ];
 
-    protected static string $ownerScopeConfigKey = 'contacting.features.owner';
+    protected static string $ownerScopeConfigKey = 'contacting.owner';
 
     public function getTable(): string
     {

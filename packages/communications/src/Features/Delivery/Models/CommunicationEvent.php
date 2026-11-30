@@ -71,7 +71,7 @@ final class CommunicationEvent extends Model
         'metadata',
     ];
 
-    protected static string $ownerScopeConfigKey = 'communications.features.owner';
+    protected static string $ownerScopeConfigKey = 'communications.owner';
 
     public function getTable(): string
     {
