@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Orders\EntryPoints\Listeners\CreateInvoiceForPaidOrder;
 use AIArmada\Orders\EntryPoints\Listeners\SendPaymentConfirmation;
 use AIArmada\Orders\Events\OrderPaid;
+use AIArmada\Orders\Events\OrderPaymentSideEffectsRequired;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\Notifications\PaymentConfirmationNotification;
 use AIArmada\Orders\OrdersServiceProvider;
@@ -47,7 +48,11 @@ describe('OrdersServiceProvider', function (): void {
 
         Event::shouldReceive('listen')
             ->once()
-            ->with(OrderPaid::class, SendPaymentConfirmation::class);
+            ->with(OrderPaid::class, Mockery::type(Closure::class));
+
+        Event::shouldReceive('listen')
+            ->once()
+            ->with(OrderPaymentSideEffectsRequired::class, SendPaymentConfirmation::class);
 
         $provider = new OrdersServiceProvider(app());
 
@@ -62,11 +67,15 @@ describe('OrdersServiceProvider', function (): void {
 
         Event::shouldReceive('listen')
             ->once()
-            ->with(OrderPaid::class, CreateInvoiceForPaidOrder::class);
+            ->with(OrderPaid::class, Mockery::type(Closure::class));
 
         Event::shouldReceive('listen')
             ->once()
-            ->with(OrderPaid::class, SendPaymentConfirmation::class);
+            ->with(OrderPaymentSideEffectsRequired::class, CreateInvoiceForPaidOrder::class);
+
+        Event::shouldReceive('listen')
+            ->once()
+            ->with(OrderPaymentSideEffectsRequired::class, SendPaymentConfirmation::class);
 
         $provider = new OrdersServiceProvider(app());
 
@@ -86,7 +95,11 @@ describe('OrdersServiceProvider', function (): void {
 
         Event::shouldReceive('listen')
             ->once()
-            ->with(OrderPaid::class, SendPaymentConfirmation::class);
+            ->with(OrderPaid::class, Mockery::type(Closure::class));
+
+        Event::shouldReceive('listen')
+            ->once()
+            ->with(OrderPaymentSideEffectsRequired::class, SendPaymentConfirmation::class);
 
         Event::shouldReceive('dispatch')
             ->zeroOrMoreTimes()
@@ -123,7 +136,7 @@ describe('OrdersServiceProvider', function (): void {
             return $order;
         });
 
-        app(SendPaymentConfirmation::class)->handle(new OrderPaid($order, 'txn_123', 'chip', (int) $order->grand_total));
+        app(SendPaymentConfirmation::class)->handle(new OrderPaymentSideEffectsRequired(new OrderPaid($order, 'txn_123', 'chip', (int) $order->grand_total)));
 
         Notification::assertSentOnDemand(
             PaymentConfirmationNotification::class,
@@ -141,7 +154,7 @@ it('does not dispatch payment notifications when disabled at handling time', fun
     config()->set('orders.notifications.payment_confirmation.enabled', false);
 
     $order = Order::factory()->create();
-    app(SendPaymentConfirmation::class)->handle(new OrderPaid($order, 'txn_disabled', 'chip', 100));
+    app(SendPaymentConfirmation::class)->handle(new OrderPaymentSideEffectsRequired(new OrderPaid($order, 'txn_disabled', 'chip', 100)));
 
     Notification::assertNothingSent();
 });

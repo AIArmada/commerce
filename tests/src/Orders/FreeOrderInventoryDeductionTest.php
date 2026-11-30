@@ -247,7 +247,7 @@ it('schedules the processing-started dispatch after commit', function (): void {
 
     Event::assertDispatched(
         OrderProcessingStarted::class,
-        fn (OrderProcessingStarted $event): bool => $event->order->is($order) && $event->gateway === 'free'
+        fn (OrderProcessingStarted $event): bool => $event->orderId === (string) $order->getKey() && $event->gateway === 'free'
     );
     Event::assertDispatched(
         OrderFulfillmentRequired::class,

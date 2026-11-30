@@ -11,6 +11,7 @@ use AIArmada\Docs\States\Paid;
 use AIArmada\Orders\Contracts\OrderDocuments;
 use AIArmada\Orders\EntryPoints\Listeners\CreateInvoiceForPaidOrder;
 use AIArmada\Orders\Events\OrderPaid;
+use AIArmada\Orders\Events\OrderPaymentSideEffectsRequired;
 use AIArmada\Orders\Features\Lifecycle\Actions\CreateOrder;
 use AIArmada\Orders\Features\Payments\Actions\RegisterOrderPayment;
 use AIArmada\Orders\Models\Order;
@@ -191,7 +192,7 @@ it('does not issue an invoice when the event order no longer matches its owner t
     $documents = Mockery::mock(OrderDocuments::class);
     $documents->shouldNotReceive('issue');
 
-    (new CreateInvoiceForPaidOrder($documents))->handle($event);
+    (new CreateInvoiceForPaidOrder($documents))->handle(new OrderPaymentSideEffectsRequired($event));
 });
 
 it('does not issue an invoice for an order deleted after the event was created', function (): void {
@@ -205,5 +206,5 @@ it('does not issue an invoice for an order deleted after the event was created',
     $documents = Mockery::mock(OrderDocuments::class);
     $documents->shouldNotReceive('issue');
 
-    (new CreateInvoiceForPaidOrder($documents))->handle($event);
+    (new CreateInvoiceForPaidOrder($documents))->handle(new OrderPaymentSideEffectsRequired($event));
 });
