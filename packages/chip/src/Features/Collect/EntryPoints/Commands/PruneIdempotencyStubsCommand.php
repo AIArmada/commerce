@@ -7,6 +7,7 @@ namespace AIArmada\Chip\Features\Collect\EntryPoints\Commands;
 use AIArmada\Chip\Features\Collect\Models\Purchase;
 use AIArmada\Chip\Features\Collect\Persistence\PurchaseIdempotencyLedger;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleColumns;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleParser;
 use Illuminate\Console\Command;
@@ -35,7 +36,7 @@ final class PruneIdempotencyStubsCommand extends Command
                 return self::FAILURE;
             }
 
-            if ((bool) config('chip.owner.enabled', false) && OwnerContext::resolve() === null && ! OwnerContext::isExplicitGlobal()) {
+            if (OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled && OwnerContext::resolve() === null && ! OwnerContext::isExplicitGlobal()) {
                 $this->error('Release requires an explicit owner context.');
 
                 return self::FAILURE;
@@ -52,7 +53,7 @@ final class PruneIdempotencyStubsCommand extends Command
             return self::SUCCESS;
         }
 
-        if (! (bool) config('chip.owner.enabled', false) || OwnerContext::resolve() !== null) {
+        if (! OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled || OwnerContext::resolve() !== null) {
             $count = $ledger->countExpiredReservations($limit);
 
             $this->report($count);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Docs\Features\Approvals\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Docs\Contracts\DocumentWorkflows;
 use AIArmada\Docs\Data\DocType;
@@ -84,7 +85,7 @@ final readonly class ManageDocWorkflows implements DocumentWorkflows
 
     private function lockWorkflow(string $workflowId): DocWorkflow
     {
-        if (config('docs.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {
             OwnerWriteGuard::findOrFailForOwner(DocWorkflow::class, $workflowId);
         }
 

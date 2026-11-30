@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Docs\Features\Lifecycle\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Docs\Contracts\DocumentEInvoiceSubmissions;
 use AIArmada\Docs\Enums\DocEInvoiceSubmissionStatus;
@@ -77,7 +78,7 @@ final readonly class ManageDocEInvoiceSubmissions implements DocumentEInvoiceSub
 
     private function lockDocument(string $docId): Doc
     {
-        if (config('docs.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {
             OwnerWriteGuard::findOrFailForOwner(Doc::class, $docId);
         }
 

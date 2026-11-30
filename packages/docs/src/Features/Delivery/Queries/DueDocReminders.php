@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Docs\Features\Delivery\Queries;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleColumns;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleParser;
 use AIArmada\CommerceSupport\Support\OwnerTuple\ParsedOwnerTuple;
@@ -121,13 +122,13 @@ final class DueDocReminders
     {
         $query = Doc::query();
 
-        if (! config('docs.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {
             return $query;
         }
 
         return $query->forOwner(
             OwnerContext::resolve(),
-            $includeGlobal ?? (bool) config('docs.owner.include_global', false),
+            $includeGlobal ?? OwnerScopeConfigFactory::fromConfig('docs.owner')->includeGlobal,
         );
     }
 

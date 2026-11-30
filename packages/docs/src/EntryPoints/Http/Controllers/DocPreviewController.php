@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Docs\EntryPoints\Http\Controllers;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Docs\Enums\RenderAudience;
 use AIArmada\Docs\Models\Doc;
@@ -17,7 +18,7 @@ final class DocPreviewController
 {
     public function __invoke(Doc | string $doc, DocumentRendering $renderer): Response
     {
-        $ownerEnabled = (bool) config('docs.owner.enabled', false);
+        $ownerEnabled = OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled;
 
         if ($doc instanceof Doc) {
             if ($ownerEnabled) {
@@ -27,7 +28,7 @@ final class DocPreviewController
                         Doc::class,
                         (string) $doc->getKey(),
                         OwnerContext::CURRENT,
-                        (bool) config('docs.owner.include_global', false),
+                        OwnerScopeConfigFactory::fromConfig('docs.owner')->includeGlobal,
                     );
                 } catch (AuthorizationException) {
                     throw new NotFoundHttpException('Document not found.');
@@ -43,7 +44,7 @@ final class DocPreviewController
                         Doc::class,
                         $doc,
                         OwnerContext::CURRENT,
-                        (bool) config('docs.owner.include_global', false),
+                        OwnerScopeConfigFactory::fromConfig('docs.owner')->includeGlobal,
                     );
                 } catch (AuthorizationException) {
                     throw new NotFoundHttpException('Document not found.');

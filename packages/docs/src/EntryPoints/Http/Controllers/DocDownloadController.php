@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Docs\EntryPoints\Http\Controllers;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Docs\Contracts\DocumentPdfPublisher;
 use AIArmada\Docs\Models\Doc;
@@ -18,8 +19,8 @@ final class DocDownloadController
 {
     public function __invoke(Doc | string $doc, DocumentPdfPublisher $storePdf): StreamedResponse
     {
-        $ownerEnabled = (bool) config('docs.owner.enabled', false);
-        $includeGlobal = (bool) config('docs.owner.include_global', false);
+        $ownerEnabled = OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled;
+        $includeGlobal = OwnerScopeConfigFactory::fromConfig('docs.owner')->includeGlobal;
 
         if ($ownerEnabled) {
             try {

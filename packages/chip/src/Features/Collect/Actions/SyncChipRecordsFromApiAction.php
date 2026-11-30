@@ -8,6 +8,7 @@ use AIArmada\Chip\Facades\Chip;
 use AIArmada\Chip\Features\Collect\Api\PurchaseMirror;
 use AIArmada\Chip\Features\Collect\Models\Purchase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Database\Eloquent\Model;
 use Throwable;
 use UnexpectedValueException;
@@ -37,7 +38,7 @@ final readonly class SyncChipRecordsFromApiAction
             return OwnerContext::withOwner($owner, $execute);
         }
 
-        if ((bool) config('chip.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled) {
             OwnerContext::assertResolvedOrExplicitGlobal(OwnerContext::resolve());
         }
 

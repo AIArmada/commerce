@@ -6,6 +6,7 @@ namespace AIArmada\Chip\Features\WebhookDelivery\Support;
 
 use AIArmada\Chip\Features\WebhookDelivery\Models\Webhook;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleColumns;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleParser;
 use Illuminate\Database\Eloquent\Model;
@@ -18,7 +19,7 @@ final class WebhookOwnerBatchRunner
      */
     public function run(callable $callback, int $limit = 0): array
     {
-        if (! (bool) config('chip.owner.enabled', false) || OwnerContext::resolve() !== null) {
+        if (! OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled || OwnerContext::resolve() !== null) {
             return $callback(OwnerContext::resolve());
         }
 

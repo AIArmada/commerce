@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Docs\Features\Lifecycle\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Docs\Contracts\DocumentLifecycle;
 use AIArmada\Docs\Models\Doc;
@@ -149,7 +150,7 @@ final readonly class ManageDocuments implements DocumentLifecycle
             return $doc;
         }
 
-        if (config('docs.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {
             OwnerWriteGuard::findOrFailForOwner(Doc::class, $docId);
         }
 
@@ -179,7 +180,7 @@ final readonly class ManageDocuments implements DocumentLifecycle
             $doc = $docs->get($docId);
 
             if (! $doc instanceof Doc) {
-                if (config('docs.owner.enabled', false)) {
+                if (OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {
                     OwnerWriteGuard::findOrFailForOwner(Doc::class, $docId);
                 }
 
@@ -194,7 +195,7 @@ final readonly class ManageDocuments implements DocumentLifecycle
 
     private function withDocumentOwner(Doc $doc, callable $callback): mixed
     {
-        if (! config('docs.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {
             return $callback();
         }
 

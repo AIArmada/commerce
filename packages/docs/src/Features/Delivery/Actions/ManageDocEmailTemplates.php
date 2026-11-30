@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Docs\Features\Delivery\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Docs\Contracts\DocumentEmailTemplates;
 use AIArmada\Docs\Features\Delivery\Models\DocEmailTemplate;
@@ -65,7 +66,7 @@ final readonly class ManageDocEmailTemplates implements DocumentEmailTemplates
 
     private function lockTemplate(string $templateId): DocEmailTemplate
     {
-        if (config('docs.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {
             OwnerWriteGuard::findOrFailForOwner(DocEmailTemplate::class, $templateId);
         }
 

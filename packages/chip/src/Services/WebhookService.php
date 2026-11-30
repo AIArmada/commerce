@@ -10,6 +10,7 @@ use AIArmada\Chip\Features\WebhookDelivery\Api\PublicKeyCache;
 use AIArmada\Chip\Support\ChipWebhookOwnerResolver;
 use AIArmada\Chip\Webhooks\ChipWebhookPayload;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use Closure;
 use Illuminate\Http\Request;
@@ -251,7 +252,7 @@ class WebhookService
      */
     private function resolveBrandVerificationKeys(Request $request): ?array
     {
-        if (! (bool) config('chip.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled) {
             return null;
         }
 

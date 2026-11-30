@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Docs\Features\Payments\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Docs\Contracts\DocumentLifecycle;
 use AIArmada\Docs\Contracts\DocumentPaymentRecorder;
@@ -33,7 +34,7 @@ final readonly class RecordDocPayment implements DocumentPaymentRecorder
     public function record(string $docId, array $paymentData): string
     {
         return (new Doc)->getConnection()->transaction(function () use ($docId, $paymentData): string {
-            if (config('docs.owner.enabled', false)) {
+            if (OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {
                 OwnerWriteGuard::findOrFailForOwner(
                     Doc::class,
                     $docId,

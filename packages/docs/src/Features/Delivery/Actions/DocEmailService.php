@@ -6,6 +6,7 @@ namespace AIArmada\Docs\Features\Delivery\Actions;
 
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Docs\Contracts\DocumentEmailSender;
 use AIArmada\Docs\Enums\EmailStatus;
@@ -33,7 +34,7 @@ final class DocEmailService implements DocumentEmailSender
         ?string $body = null,
         array $metadata = [],
     ): string {
-        $doc = config('docs.owner.enabled', false)
+        $doc = OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled
             ? OwnerWriteGuard::findOrFailForOwner(Doc::class, $docId)
             : Doc::query()->findOrFail($docId);
 
@@ -142,7 +143,7 @@ final class DocEmailService implements DocumentEmailSender
         $recipientName = $recipientName === null ? null : mb_trim($recipientName);
         $this->assertValidRecipient($recipientEmail, $recipientName);
 
-        if (config('docs.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {
             $doc = OwnerWriteGuard::findOrFailForOwner(
                 Doc::class,
                 (string) $doc->getKey(),
@@ -210,7 +211,7 @@ final class DocEmailService implements DocumentEmailSender
             ->where('trigger', $trigger)
             ->where('is_active', true);
 
-        if (config('docs.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {
             $query->orderByRaw('CASE WHEN owner_id IS NULL THEN 1 ELSE 0 END');
         }
 
@@ -244,11 +245,11 @@ final class DocEmailService implements DocumentEmailSender
     {
         $query = DocEmailTemplate::query();
 
-        if (! config('docs.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {
             return $query;
         }
 
-        return $query->forOwner(OwnerContext::fromTypeAndIdOrFail($doc->owner_type, $doc->owner_id), (bool) config('docs.owner.include_global', false));
+        return $query->forOwner(OwnerContext::fromTypeAndIdOrFail($doc->owner_type, $doc->owner_id), OwnerScopeConfigFactory::fromConfig('docs.owner')->includeGlobal);
     }
 
     /**

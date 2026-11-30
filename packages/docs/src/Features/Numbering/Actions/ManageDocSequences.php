@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Docs\Features\Numbering\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Docs\Contracts\DocumentSequenceSettings;
 use AIArmada\Docs\Data\DocType;
@@ -79,14 +80,14 @@ final readonly class ManageDocSequences implements DocumentSequenceSettings
      */
     private function serialize(Closure $callback): mixed
     {
-        $owner = config('docs.owner.enabled', false) ? OwnerContext::resolve() : null;
+        $owner = OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled ? OwnerContext::resolve() : null;
 
         return Cache::lock(SequenceWriteLock::key($owner), 60)->block(5, fn () => (new DocSequence)->getConnection()->transaction($callback));
     }
 
     private function lockSequence(string $sequenceId): DocSequence
     {
-        if (config('docs.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {
             OwnerWriteGuard::findOrFailForOwner(DocSequence::class, $sequenceId);
         }
 

@@ -7,6 +7,7 @@ namespace AIArmada\Chip\EntryPoints\Listeners;
 use AIArmada\Chip\Events\WebhookReceived;
 use AIArmada\Chip\Features\Collect\Api\PurchaseMirror;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Support\Facades\Log;
 
 final readonly class StoreWebhookData
@@ -19,7 +20,7 @@ final readonly class StoreWebhookData
             return;
         }
 
-        if ((bool) config('chip.owner.enabled', false) && OwnerContext::resolve() === null) {
+        if (OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled && OwnerContext::resolve() === null) {
             Log::channel(config('chip.logging.channel', 'stack'))
                 ->warning('CHIP webhook store_webhooks skipped because owner context is missing while owner scoping is enabled', [
                     'event_type' => $event->eventType,

@@ -8,6 +8,7 @@ use AIArmada\Chip\Models\Concerns\AutoAssignOwnerOnCreate;
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use Akaunting\Money\Money;
@@ -64,7 +65,7 @@ abstract class ChipModel extends Model implements Auditable
      */
     final public function scopeForOwner(Builder $query, Model | string | null $owner = OwnerContext::CURRENT, ?bool $includeGlobal = null): Builder
     {
-        if (! (bool) config('chip.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled) {
             return $query;
         }
 
@@ -77,7 +78,7 @@ abstract class ChipModel extends Model implements Auditable
             );
         }
 
-        $includeGlobal ??= (bool) config('chip.owner.include_global', false);
+        $includeGlobal ??= OwnerScopeConfigFactory::fromConfig('chip.owner')->includeGlobal;
 
         return $this->scopeForOwnerUsingTrait($query, $owner, $includeGlobal);
     }

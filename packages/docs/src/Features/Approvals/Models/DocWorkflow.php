@@ -6,6 +6,7 @@ namespace AIArmada\Docs\Features\Approvals\Models;
 
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Docs\Data\DocType;
@@ -73,12 +74,12 @@ final class DocWorkflow extends Model implements Auditable
      */
     public function appliesTo(Doc $doc): bool
     {
-        if (config('docs.owner.enabled', false) && ! WorkflowConditions::matchesOwner(
+        if (OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled && ! WorkflowConditions::matchesOwner(
             $this->owner_type,
             $this->owner_id,
             $doc->owner_type,
             $doc->owner_id,
-            (bool) config('docs.owner.include_global', false),
+            OwnerScopeConfigFactory::fromConfig('docs.owner')->includeGlobal,
         )) {
             return false;
         }

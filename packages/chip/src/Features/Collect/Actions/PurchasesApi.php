@@ -15,6 +15,7 @@ use AIArmada\Chip\Features\Collect\Persistence\PurchaseIdempotencyLedger;
 use AIArmada\Chip\Support\CollectApi;
 use AIArmada\Chip\Support\TaxPercent;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
@@ -254,14 +255,14 @@ final class PurchasesApi extends CollectApi implements PurchaseOperations
     private function ownerScopeKey(): string
     {
         $owner = OwnerContext::resolve();
-        if ((bool) config('chip.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled) {
             OwnerContext::assertResolvedOrExplicitGlobal(
                 $owner,
                 'Purchase idempotency requires an owner context or explicit global context.'
             );
         }
 
-        return (bool) config('chip.owner.enabled', false)
+        return OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled
             ? OwnerScopeKey::forOwner($owner)
             : OwnerScopeKey::GLOBAL;
     }

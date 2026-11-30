@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Docs\Features\Payments\Actions;
 
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Docs\Contracts\DocumentPaymentEditor;
 use AIArmada\Docs\Models\Doc;
@@ -17,7 +18,7 @@ final readonly class EditDocPayment implements DocumentPaymentEditor
     public function edit(string $docId, string $paymentId, array $data): void
     {
         (new Doc)->getConnection()->transaction(function () use ($docId, $paymentId, $data): void {
-            if (config('docs.owner.enabled', false)) {
+            if (OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {
                 OwnerWriteGuard::findOrFailForOwner(Doc::class, $docId);
             }
 

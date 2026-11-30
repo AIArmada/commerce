@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Docs\Features\Lifecycle\Actions;
 
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Docs\Contracts\DocServiceInterface;
 use AIArmada\Docs\Data\DocData;
@@ -50,8 +51,8 @@ final readonly class DocumentOperations implements DocServiceInterface
 
     private function resolveDocument(string $docId): Doc
     {
-        return config('docs.owner.enabled', false)
-            ? OwnerWriteGuard::findOrFailForOwner(Doc::class, $docId, includeGlobal: (bool) config('docs.owner.include_global', false))
+        return OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled
+            ? OwnerWriteGuard::findOrFailForOwner(Doc::class, $docId, includeGlobal: OwnerScopeConfigFactory::fromConfig('docs.owner')->includeGlobal)
             : Doc::query()->findOrFail($docId);
     }
 }

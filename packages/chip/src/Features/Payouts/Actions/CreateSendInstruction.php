@@ -9,6 +9,7 @@ use AIArmada\Chip\Features\Payouts\Models\BankAccount;
 use AIArmada\Chip\Features\Payouts\Models\SendInstruction;
 use AIArmada\Chip\Services\ChipSendService;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 
 final readonly class CreateSendInstruction
 {
@@ -19,7 +20,7 @@ final readonly class CreateSendInstruction
         $minor = $this->minorUnits($amount);
         $owner = null;
 
-        if ((bool) config('chip.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled) {
             $owner = OwnerContext::resolve();
             OwnerContext::assertResolvedOrExplicitGlobal($owner);
         }

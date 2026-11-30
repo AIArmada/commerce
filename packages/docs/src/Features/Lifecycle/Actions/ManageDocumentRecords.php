@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Docs\Features\Lifecycle\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Docs\Contracts\DocumentLifecycle;
@@ -312,7 +313,7 @@ final readonly class ManageDocumentRecords implements DocumentRecords
      */
     public function update(Doc $doc, array $data, string $summary = 'Document updated'): Doc
     {
-        if (config('docs.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {
             OwnerWriteGuard::findOrFailForOwner(
                 Doc::class,
                 (string) $doc->getKey(),
@@ -499,7 +500,7 @@ final readonly class ManageDocumentRecords implements DocumentRecords
      */
     private function resolveCopySource(Doc $source, ?Model $owner): array
     {
-        if (! config('docs.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {
             return [$source->newQuery()->whereKey($source->getKey())->firstOrFail(), $owner];
         }
 
@@ -526,14 +527,14 @@ final readonly class ManageDocumentRecords implements DocumentRecords
             return app(DocumentPdfPublisher::class)->execute($id);
         }
 
-        if (! config('docs.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {
             return app(DocumentRendering::class)->renderPdf(Doc::query()->findOrFail($id));
         }
 
         $record = OwnerWriteGuard::findOrFailForOwner(
             Doc::class,
             $id,
-            includeGlobal: (bool) config('docs.owner.include_global', false),
+            includeGlobal: OwnerScopeConfigFactory::fromConfig('docs.owner')->includeGlobal,
         );
 
         return OwnerContext::withOwner(
@@ -862,12 +863,12 @@ final readonly class ManageDocumentRecords implements DocumentRecords
         $query = $this->getTemplateQuery()->where('doc_type', $docType);
 
         if ($templateId !== null && $templateId !== '') {
-            $template = config('docs.owner.enabled', false)
+            $template = OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled
                 ? OwnerWriteGuard::findOrFailForOwner(
                     app(TemplateRelationModel::class)->template(),
                     $templateId,
                     owner: $this->resolveOwner(),
-                    includeGlobal: (bool) config('docs.owner.include_global', false),
+                    includeGlobal: OwnerScopeConfigFactory::fromConfig('docs.owner')->includeGlobal,
                     message: 'Document template is not available in the current owner scope.',
                 )
                 : $query->find($templateId);
@@ -903,7 +904,7 @@ final readonly class ManageDocumentRecords implements DocumentRecords
      */
     private function resolveOwner(): ?Model
     {
-        if (! config('docs.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {
             return null;
         }
 
@@ -919,12 +920,12 @@ final readonly class ManageDocumentRecords implements DocumentRecords
     {
         $query = app(TemplateRelationModel::class)->template()::query();
 
-        if (! config('docs.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {
             return $query;
         }
 
         $owner = $this->resolveOwner();
-        $includeGlobal = (bool) config('docs.owner.include_global', false);
+        $includeGlobal = OwnerScopeConfigFactory::fromConfig('docs.owner')->includeGlobal;
 
         return $query->forOwner($owner, $includeGlobal);
     }

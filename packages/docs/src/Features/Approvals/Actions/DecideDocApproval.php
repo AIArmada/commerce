@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Docs\Features\Approvals\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Docs\Contracts\DocumentApprovals;
 use AIArmada\Docs\Enums\DocApprovalStatus;
@@ -27,7 +28,7 @@ final readonly class DecideDocApproval implements DocumentApprovals
         }
 
         (new Doc)->getConnection()->transaction(function () use ($docId, $approvalId, $actorId, $approve, $comments, $canDecideUnassigned): void {
-            if (config('docs.owner.enabled', false)) {
+            if (OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {
                 OwnerWriteGuard::findOrFailForOwner(Doc::class, $docId);
             }
 
