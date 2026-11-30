@@ -160,6 +160,21 @@ it('defaults to excluding global rows for models without explicit config', funct
     expect($scopedWithGlobal)->toBe(['global', 'owner-a']);
 });
 
+it('resolves default, custom-column and live model owner scope configurations', function (): void {
+    $default = OwnerScopeConfigFactory::forModelClass(OwnerScopedNoConfigFixture::class);
+    $custom = OwnerScopeConfigFactory::forModelClass(CustomColFixture::class);
+
+    expect($default)->toEqual(new OwnerScopeConfig(enabled: true))
+        ->and($custom->ownerTypeColumn)->toBe('tenant_type')
+        ->and($custom->ownerIdColumn)->toBe('tenant_id');
+
+    config()->set('dynamic_owner_scope_test.enabled', false);
+    expect(OwnerScopeConfigFactory::forModelClass(OwnerScopedDynamicFixture::class)->enabled)->toBeFalse();
+
+    config()->set('dynamic_owner_scope_test.enabled', true);
+    expect(OwnerScopeConfigFactory::forModelClass(OwnerScopedDynamicFixture::class)->enabled)->toBeTrue();
+});
+
 it('fails fast when owner scope is used without an owner or explicit global context', function (): void {
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver(null));
 
@@ -312,10 +327,6 @@ final class OwnerScopedNoConfigFixture extends Model
     }
 }
 
-// ---------------------------------------------------------------------------
-// Custom owner column tests
-// ---------------------------------------------------------------------------
-
 it('instance helpers honour custom owner column names', function (): void {
     Schema::dropIfExists('custom_col_fixtures');
     Schema::create('custom_col_fixtures', function (Blueprint $table): void {
@@ -331,7 +342,6 @@ it('instance helpers honour custom owner column names', function (): void {
         'password' => 'secret',
     ]);
 
-    // assignOwner on a new (unsaved) model uses custom columns
     $unsaved = new CustomColFixture(['label' => 'new']);
     $unsaved->assignOwner($owner);
 
@@ -339,18 +349,15 @@ it('instance helpers honour custom owner column names', function (): void {
         ->and($unsaved->isGlobal())->toBeFalse()
         ->and($unsaved->belongsToOwner($owner))->toBeTrue();
 
-    // Persist via normal owner-context creation path
     $model = OwnerContext::withOwner($owner, fn () => CustomColFixture::query()->create(['label' => 'owned']));
 
     expect($model->hasOwner())->toBeTrue()
         ->and($model->isGlobal())->toBeFalse()
         ->and($model->belongsToOwner($owner))->toBeTrue();
 
-    // removeOwner on a persisted owned record must throw — strict immutability
     expect(fn () => $model->removeOwner())
         ->toThrow(InvalidArgumentException::class, 'Owner cannot be removed from a persisted');
 
-    // removeOwner on an unsaved model is still allowed
     $unsaved2 = new CustomColFixture(['label' => 'new2']);
     $unsaved2->assignOwner($owner);
     $unsaved2->removeOwner();
@@ -406,10 +413,6 @@ final class CustomColFixture extends Model
     }
 }
 
-// ---------------------------------------------------------------------------
-// Dynamic config resolution
-// ---------------------------------------------------------------------------
-
 it('resolves the owner scope config dynamically instead of freezing it at boot', function (): void {
     $ownerA = User::query()->create([
         'name' => 'Dynamic Owner A',
@@ -422,12 +425,10 @@ it('resolves the owner scope config dynamically instead of freezing it at boot',
         ['label' => 'dynamic-global', 'owner_type' => null, 'owner_id' => null],
     ]);
 
-    // Boot the model with scoping disabled...
     config()->set('dynamic_owner_scope_test.enabled', false);
 
     expect(OwnerScopedDynamicFixture::query()->count())->toBe(2);
 
-    // ...then enable it at runtime: the scope must honour the live config.
     config()->set('dynamic_owner_scope_test.enabled', true);
 
     expect(OwnerContext::withOwner($ownerA, fn (): int => OwnerScopedDynamicFixture::query()->count()))->toBe(1);
