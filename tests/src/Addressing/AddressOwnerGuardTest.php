@@ -13,7 +13,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Str;
 
 beforeEach(function (): void {
-    config()->set('events.features.owner.enabled', true);
+    config()->set('events.owner.enabled', true);
     config()->set('events.integrations.addressing_enabled', true);
 });
 

@@ -592,7 +592,7 @@ it('normalizes malformed chart metrics before building results output', function
 });
 
 it('resolves readable global experiment tracked properties on the results page from tenant context', function (): void {
-    config()->set('growth.features.owner.include_global', true);
+    config()->set('growth.owner.include_global', true);
     config()->set('signals.owner.include_global', false);
 
     $owner = filamentGrowthOwner();
@@ -613,7 +613,7 @@ it('resolves readable global experiment tracked properties on the results page f
 });
 
 it('resolves owned tracked properties on the results page when only signals owner scoping is enabled', function (): void {
-    config()->set('growth.features.owner.enabled', false);
+    config()->set('growth.owner.enabled', false);
     config()->set('signals.owner.enabled', true);
 
     $owner = filamentGrowthOwner();
@@ -676,7 +676,7 @@ it('does not show dashboard experiment data for foreign tracked properties when 
 });
 
 it('excludes drifted experiment rows from dashboard stats and winner snapshots', function (): void {
-    config()->set('growth.features.owner.enabled', true);
+    config()->set('growth.owner.enabled', true);
     config()->set('signals.owner.enabled', true);
 
     $ownerA = filamentGrowthOwner();

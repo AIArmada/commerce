@@ -100,7 +100,7 @@ it('rejects historical transitions and requires explicit CLI confirmation', func
 });
 
 it('does not schedule global or sibling owner rates in an owned scope', function (): void {
-    config(['tax.features.owner.enabled' => true, 'tax.features.owner.include_global' => true]);
+    config(['tax.owner.enabled' => true, 'tax.owner.include_global' => true]);
     $owner = User::factory()->create();
     $globalRate = OwnerContext::withOwner(null, fn () => unscheduleThaiRate());
 
@@ -145,10 +145,10 @@ it('schedules a confirmed rate transition through Artisan', function (): void {
 });
 
 it('schedules existing owned records when owner scoping is disabled', function (): void {
-    config(['tax.features.owner.enabled' => true]);
+    config(['tax.owner.enabled' => true]);
     $owner = User::factory()->create();
     $old = OwnerContext::withOwner($owner, fn () => unscheduleThaiRate());
-    config(['tax.features.owner.enabled' => false]);
+    config(['tax.owner.enabled' => false]);
 
     $id = app(ScheduleCountryTaxRateAction::class)->execute('TH', 'TH', 'standard', $old->id, 700, 1000, new DateTimeImmutable('2027-09-30T17:00:00Z'));
 

@@ -92,9 +92,9 @@ function engagementPostgresSetup(): array
         'engagement.owner.include_global' => false,
         'engagement.owner.auto_assign_on_create' => true,
         'communications.database.json_column_type' => 'jsonb',
-        'communications.features.owner.enabled' => true,
-        'communications.features.owner.include_global' => false,
-        'communications.features.owner.auto_assign_on_create' => true,
+        'communications.owner.enabled' => true,
+        'communications.owner.include_global' => false,
+        'communications.owner.auto_assign_on_create' => true,
     ]);
 
     DB::purge('engagement_pg_first');

@@ -75,9 +75,9 @@ function filamentCashierChip_createOwnedSubscription(Model $owner): Subscription
 }
 
 it('scopes SubscriptionResource queries to the current owner', function (): void {
-    config()->set('cashier-chip.features.owner.enabled', true);
-    config()->set('cashier-chip.features.owner.include_global', false);
-    config()->set('cashier-chip.features.owner.auto_assign_on_create', true);
+    config()->set('cashier-chip.owner.enabled', true);
+    config()->set('cashier-chip.owner.include_global', false);
+    config()->set('cashier-chip.owner.auto_assign_on_create', true);
 
     $ownerA = User::query()->create([
         'name' => 'Owner A',
@@ -100,8 +100,8 @@ it('scopes SubscriptionResource queries to the current owner', function (): void
 });
 
 it('scopes InvoiceResource queries even if chip owner scoping is disabled', function (): void {
-    config()->set('cashier-chip.features.owner.enabled', true);
-    config()->set('cashier-chip.features.owner.include_global', false);
+    config()->set('cashier-chip.owner.enabled', true);
+    config()->set('cashier-chip.owner.include_global', false);
     config()->set('chip.owner.enabled', false);
 
     $ownerA = User::query()->create([
@@ -151,8 +151,8 @@ it('scopes InvoiceResource queries even if chip owner scoping is disabled', func
 });
 
 it('fails closed when owner scoping is enabled but no owner can be resolved', function (): void {
-    config()->set('cashier-chip.features.owner.enabled', true);
-    config()->set('cashier-chip.features.owner.include_global', false);
+    config()->set('cashier-chip.owner.enabled', true);
+    config()->set('cashier-chip.owner.include_global', false);
 
     $owner = User::query()->create([
         'name' => 'Owner',

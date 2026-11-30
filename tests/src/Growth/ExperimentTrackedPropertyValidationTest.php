@@ -85,7 +85,7 @@ it('rejects saving an experiment with a tracked property from another owner scop
 });
 
 it('rejects saving an experiment with a missing tracked property when owner scoping is disabled', function (): void {
-    config()->set('growth.features.owner.enabled', false);
+    config()->set('growth.owner.enabled', false);
     config()->set('signals.owner.enabled', false);
 
     $owner = growthTrackedPropertyOwner('Disabled');
@@ -98,7 +98,7 @@ it('rejects saving an experiment with a missing tracked property when owner scop
 });
 
 it('rejects saving an experiment with a foreign tracked property when growth owner scoping is disabled but signals owner scoping remains enabled', function (): void {
-    config()->set('growth.features.owner.enabled', false);
+    config()->set('growth.owner.enabled', false);
 
     $ownerA = growthTrackedPropertyOwner('Signals Enabled A');
     $ownerB = growthTrackedPropertyOwner('Signals Enabled B');
@@ -162,7 +162,7 @@ it('rejects updating a persisted experiment after its tracked property drifts ou
 });
 
 it('persists an owner-context uniqueness scope for ownerless experiments when growth owner scoping is disabled', function (): void {
-    config()->set('growth.features.owner.enabled', false);
+    config()->set('growth.owner.enabled', false);
 
     $owner = growthTrackedPropertyOwner('Global Scope');
     $trackedProperty = growthOwnedTrackedProperty($owner, 'Global Scope');
@@ -184,7 +184,7 @@ it('persists an owner-context uniqueness scope for ownerless experiments when gr
 });
 
 it('allows duplicate experiment slugs across different tracked property owners when growth owner scoping is disabled', function (): void {
-    config()->set('growth.features.owner.enabled', false);
+    config()->set('growth.owner.enabled', false);
 
     $ownerA = growthTrackedPropertyOwner('Duplicate Slug A');
     $ownerB = growthTrackedPropertyOwner('Duplicate Slug B');

@@ -166,7 +166,7 @@ describe('AddressPolicy', function (): void {
 
             expect($this->policy->view($this->permitted, $address))->toBeFalse();
 
-            config()->set('addressing.features.owner.include_global', true);
+            config()->set('addressing.owner.include_global', true);
 
             expect($this->policy->view($this->permitted, $address))->toBeTrue()
                 ->and($this->policy->update($this->permitted, $address))->toBeFalse();

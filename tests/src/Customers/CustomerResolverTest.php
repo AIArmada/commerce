@@ -360,8 +360,8 @@ describe('CustomerResolver', function (): void {
     });
 
     it('isolates the same guest email between owners', function (): void {
-        config()->set('customers.features.owner.enabled', true);
-        config()->set('customers.features.owner.include_global', false);
+        config()->set('customers.owner.enabled', true);
+        config()->set('customers.owner.include_global', false);
 
         $resolver = new CustomerResolver(new CreateCustomer, new UpdateCustomerProfile);
         $ownerA = CustomersTestOwner::query()->create(['name' => 'Owner A']);
@@ -406,8 +406,8 @@ describe('CustomerResolver', function (): void {
     });
 
     it('rejects duplicate customer emails within one owner scope', function (): void {
-        config()->set('customers.features.owner.enabled', true);
-        config()->set('customers.features.owner.include_global', false);
+        config()->set('customers.owner.enabled', true);
+        config()->set('customers.owner.include_global', false);
 
         $owner = CustomersTestOwner::query()->create(['name' => 'Owner']);
         $email = 'duplicate-' . uniqid() . '@example.com';

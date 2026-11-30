@@ -533,7 +533,7 @@ it('duplicates composite membership without copying publication state', function
 });
 
 it('does not let tenant-visible global packages be modified or published by a tenant', function (): void {
-    config()->set('products.features.owner.include_global', true);
+    config()->set('products.owner.include_global', true);
     $owner = User::query()->create(['name' => 'Global Package Reader', 'email' => 'global-package-reader@example.com', 'password' => 'secret']);
 
     $parent = OwnerContext::withOwner(null, function (): Product {
@@ -602,9 +602,9 @@ it('blocks generic activation of a composite with an unpublished nested componen
 
 it('resolves frozen inventory components within the active owner scope override', function (): void {
     config([
-        'products.features.owner.enabled' => true,
-        'products.features.owner.auto_assign_on_create' => true,
-        'products.features.owner.include_global' => true,
+        'products.owner.enabled' => true,
+        'products.owner.auto_assign_on_create' => true,
+        'products.owner.include_global' => true,
     ]);
 
     $owner = User::query()->create([

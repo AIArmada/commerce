@@ -276,8 +276,8 @@ it('keeps policy authorization owner-aware for direct gate checks', function ():
 });
 
 it('denies bulk mutations when the resolved owner can only read global growth records', function (): void {
-    config()->set('growth.features.owner.enabled', true);
-    config()->set('growth.features.owner.include_global', true);
+    config()->set('growth.owner.enabled', true);
+    config()->set('growth.owner.include_global', true);
 
     $owner = filamentGrowthPolicyUser();
     $actor = filamentGrowthPolicyUser();
@@ -297,7 +297,7 @@ it('denies bulk mutations when the resolved owner can only read global growth re
 });
 
 it('denies growth policy access cleanly when only Signals ownership is enabled without an owner', function (): void {
-    config()->set('growth.features.owner.enabled', false);
+    config()->set('growth.owner.enabled', false);
     config()->set('signals.owner.enabled', true);
 
     $actor = filamentGrowthPolicyUser();

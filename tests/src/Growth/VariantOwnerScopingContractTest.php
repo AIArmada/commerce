@@ -206,7 +206,7 @@ describe('VariantOwnerScopingContract', function () use ($createOwner, $createEx
     });
 
     it('foreign tracked property experiment is rejected when growth owner scoping is disabled', function () use ($createOwner, $createExperiment): void {
-        config()->set('growth.features.owner.enabled', false);
+        config()->set('growth.owner.enabled', false);
 
         $ownerA = $createOwner();
         $ownerB = $createOwner();

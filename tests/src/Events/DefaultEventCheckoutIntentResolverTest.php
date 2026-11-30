@@ -17,10 +17,10 @@ use Illuminate\Support\Facades\Queue;
 
 beforeEach(function (): void {
     Queue::fake();
-    config()->set('events.features.owner.enabled', false);
+    config()->set('events.owner.enabled', false);
     config()->set('checkout.owner.enabled', false);
     config()->set('orders.owner.enabled', false);
-    config()->set('customers.features.owner.enabled', false);
+    config()->set('customers.owner.enabled', false);
 });
 
 it('preserves the full participant payload when resolving an event checkout intent', function (): void {

@@ -48,7 +48,7 @@ function archiveScopeExperiment(User $owner, TrackedProperty $property): Experim
 
 describe('Archive experiment writable eligibility', function (): void {
     beforeEach(function (): void {
-        config()->set('growth.features.owner.enabled', true);
+        config()->set('growth.owner.enabled', true);
         config()->set('signals.owner.enabled', true);
 
         app()->instance(OwnerResolverInterface::class, new NullOwnerResolver);

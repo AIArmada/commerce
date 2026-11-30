@@ -24,7 +24,7 @@ use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use AIArmada\Ticketing\Features\TicketTypes\Queries\MapTicketTypeData;
 
 beforeEach(function (): void {
-    config()->set('events.features.owner.enabled', false);
+    config()->set('events.owner.enabled', false);
     config()->set('checkout.owner.enabled', false);
     config()->set('orders.owner.enabled', false);
     config()->set('inventory.owner.enabled', false);

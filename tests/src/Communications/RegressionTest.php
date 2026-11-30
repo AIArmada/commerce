@@ -449,8 +449,8 @@ test('duplicate idempotency keys are rejected atomically', function (): void {
 });
 
 test('managed idempotency keys are isolated by tenant and global scope', function (): void {
-    Config::set('communications.features.owner.enabled', true);
-    Config::set('communications.features.owner.auto_assign_on_create', true);
+    Config::set('communications.owner.enabled', true);
+    Config::set('communications.owner.auto_assign_on_create', true);
     Config::set('communications.cache.idempotency_store', 'array');
 
     $firstOwner = User::create(['name' => 'First owner', 'email' => 'idempotency-first@example.com', 'password' => 'secret']);
@@ -753,8 +753,8 @@ test('concurrent thread resolution returns a single thread', function (): void {
 });
 
 test('thread external ids stay isolated per owner and global partition', function (): void {
-    Config::set('communications.features.owner.enabled', true);
-    Config::set('communications.features.owner.include_global', true);
+    Config::set('communications.owner.enabled', true);
+    Config::set('communications.owner.include_global', true);
 
     $firstOwner = User::create(['name' => 'First Thread Owner', 'email' => 'thread-first-' . uniqid() . '@example.com', 'password' => 'secret']);
     $secondOwner = User::create(['name' => 'Second Thread Owner', 'email' => 'thread-second-' . uniqid() . '@example.com', 'password' => 'secret']);
@@ -790,8 +790,8 @@ test('thread external ids stay isolated per owner and global partition', functio
 });
 
 test('thread subject lookups stay inside the persisted owner partition', function (): void {
-    Config::set('communications.features.owner.enabled', true);
-    Config::set('communications.features.owner.include_global', true);
+    Config::set('communications.owner.enabled', true);
+    Config::set('communications.owner.include_global', true);
 
     $owner = User::create(['name' => 'Subject Thread Owner', 'email' => 'thread-subject-' . uniqid() . '@example.com', 'password' => 'secret']);
     $subjectId = (string) Str::uuid();
@@ -820,13 +820,13 @@ test('thread resolution writes the global partition when owner scoping is disabl
     $externalThreadId = 'thread-disabled-' . Str::uuid();
     $action = app(ResolveCommunicationThreadAction::class);
 
-    Config::set('communications.features.owner.enabled', true);
+    Config::set('communications.owner.enabled', true);
     $owned = OwnerContext::withOwner($owner, fn (): CommunicationThread => $action->handle(
         channel: 'mail',
         externalThreadId: $externalThreadId,
     ));
 
-    Config::set('communications.features.owner.enabled', false);
+    Config::set('communications.owner.enabled', false);
     $global = OwnerContext::withOwner($owner, fn (): CommunicationThread => $action->handle(
         channel: 'mail',
         externalThreadId: $externalThreadId,
@@ -848,14 +848,14 @@ test('thread resolution never mutates a global thread from an owned context when
     $externalThreadId = 'thread-auto-' . Str::uuid();
     $action = app(ResolveCommunicationThreadAction::class);
 
-    Config::set('communications.features.owner.enabled', true);
-    Config::set('communications.features.owner.auto_assign_on_create', true);
+    Config::set('communications.owner.enabled', true);
+    Config::set('communications.owner.auto_assign_on_create', true);
     $owned = OwnerContext::withOwner($owner, fn (): CommunicationThread => $action->handle(
         channel: 'mail',
         externalThreadId: $externalThreadId,
     ));
 
-    Config::set('communications.features.owner.auto_assign_on_create', false);
+    Config::set('communications.owner.auto_assign_on_create', false);
     $global = OwnerContext::withOwner($owner, fn (): CommunicationThread => $action->handle(
         channel: 'mail',
         externalThreadId: $externalThreadId,
@@ -1146,7 +1146,7 @@ test('create communication rejects foreign references and requires references to
         new CommunicationContextData(purpose: 'foreign-parent', parentId: $foreignParent->id),
     )))->toThrow(AuthorizationException::class);
 
-    Config::set('communications.features.owner.enabled', false);
+    Config::set('communications.owner.enabled', false);
 
     expect(fn (): string => $action->handle(
         new CommunicationContextData(purpose: 'missing-parent', parentId: (string) Str::uuid()),

@@ -13,7 +13,7 @@ use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 
 beforeEach(function (): void {
-    config()->set('events.features.owner.enabled', false);
+    config()->set('events.owner.enabled', false);
 });
 
 it('exposes session-scoped relations for inherited event features', function (): void {

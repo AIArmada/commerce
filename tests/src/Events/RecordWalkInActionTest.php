@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Event as EventFacade;
 
 beforeEach(function (): void {
     config()->set('events.features.free_only.open_door_mode', 'walk_in');
-    config()->set('events.features.owner.enabled', true);
+    config()->set('events.owner.enabled', true);
 });
 
 it('records a walk-in for an open-door event', function (): void {

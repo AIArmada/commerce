@@ -71,8 +71,8 @@ function bindCustomerScopeOwner(?Model $owner): void
 }
 
 it('hides other tenants customers from the list', function (): void {
-    config()->set('cashier-chip.features.owner.enabled', true);
-    config()->set('cashier-chip.features.owner.include_global', false);
+    config()->set('cashier-chip.owner.enabled', true);
+    config()->set('cashier-chip.owner.include_global', false);
 
     $ownerA = User::query()->create([
         'name' => 'Owner A',
@@ -91,8 +91,8 @@ it('hides other tenants customers from the list', function (): void {
 });
 
 it('shows all customers in explicit global context', function (): void {
-    config()->set('cashier-chip.features.owner.enabled', true);
-    config()->set('cashier-chip.features.owner.include_global', false);
+    config()->set('cashier-chip.owner.enabled', true);
+    config()->set('cashier-chip.owner.include_global', false);
 
     $ownerA = User::query()->create([
         'name' => 'Global A',
@@ -113,8 +113,8 @@ it('shows all customers in explicit global context', function (): void {
 });
 
 it('denies record access for cross-tenant customers', function (): void {
-    config()->set('cashier-chip.features.owner.enabled', true);
-    config()->set('cashier-chip.features.owner.include_global', false);
+    config()->set('cashier-chip.owner.enabled', true);
+    config()->set('cashier-chip.owner.include_global', false);
 
     $ownerA = User::query()->create([
         'name' => 'Access A',
@@ -135,8 +135,8 @@ it('denies record access for cross-tenant customers', function (): void {
 });
 
 it('scopes customers through owned chip links when owner differs', function (): void {
-    config()->set('cashier-chip.features.owner.enabled', true);
-    config()->set('cashier-chip.features.owner.include_global', false);
+    config()->set('cashier-chip.owner.enabled', true);
+    config()->set('cashier-chip.owner.include_global', false);
 
     $org = CustomerScopeTestOrg::create(['name' => 'Org A']);
 
@@ -172,8 +172,8 @@ it('scopes customers through owned chip links when owner differs', function (): 
 });
 
 it('allows actions for owner-scoped billables without links or subscriptions', function (): void {
-    config()->set('cashier-chip.features.owner.enabled', true);
-    config()->set('cashier-chip.features.owner.include_global', false);
+    config()->set('cashier-chip.owner.enabled', true);
+    config()->set('cashier-chip.owner.include_global', false);
 
     Cashier::useCustomerModel(OwnedBillableCustomer::class);
 
@@ -218,8 +218,8 @@ it('allows actions for owner-scoped billables without links or subscriptions', f
 });
 
 it('limits explicit global context to global rows on owner-scoped billables', function (): void {
-    config()->set('cashier-chip.features.owner.enabled', true);
-    config()->set('cashier-chip.features.owner.include_global', false);
+    config()->set('cashier-chip.owner.enabled', true);
+    config()->set('cashier-chip.owner.include_global', false);
 
     Cashier::useCustomerModel(OwnedBillableCustomer::class);
 
@@ -269,7 +269,7 @@ final class OwnedBillableCustomer extends Model implements BillableModel
     use HasOwnerScopeConfig;
     use HasUuids;
 
-    protected static string $ownerScopeConfigKey = 'cashier-chip.features.owner';
+    protected static string $ownerScopeConfigKey = 'cashier-chip.owner';
 
     protected $table = 'owned_billable_customers';
 

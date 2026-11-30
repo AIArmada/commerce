@@ -48,7 +48,7 @@ describe('TaxRate', function (): void {
     });
 
     it('rejects missing zones when owner scoping is disabled', function (): void {
-        config(['tax.features.owner.enabled' => false]);
+        config(['tax.owner.enabled' => false]);
 
         expect(fn () => TaxRate::create([
             'zone_id' => (string) Str::uuid(),

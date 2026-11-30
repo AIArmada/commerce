@@ -197,7 +197,7 @@ it('scopes CHIP subscriptions through the billable morph when native owner mode 
 
     config()->set('cashier.models.billable', OwnerScopedBillableUser::class);
     config()->set('cashier.tests.owner.enabled', true);
-    config()->set('cashier-chip.features.owner.enabled', false);
+    config()->set('cashier-chip.owner.enabled', false);
     config()->set('commerce-support.owner.enabled', false);
 
     $billable = OwnerContext::withOwner($owner, fn () => OwnerScopedBillableUser::query()->create([
@@ -405,7 +405,7 @@ it('applies both native and billable ownership when both scopes are enforced', f
 
     config()->set('cashier.models.billable', OwnerScopedBillableUser::class);
     config()->set('cashier.tests.owner.enabled', true);
-    config()->set('cashier-chip.features.owner.enabled', true);
+    config()->set('cashier-chip.owner.enabled', true);
     config()->set('commerce-support.owner.enabled', false);
 
     $ownerBillable = OwnerContext::withOwner($owner, fn () => OwnerScopedBillableUser::query()->create([

@@ -11,8 +11,8 @@ use AIArmada\Promotions\Models\Promotion;
 use Illuminate\Auth\Access\AuthorizationException;
 
 beforeEach(function (): void {
-    config()->set('promotions.features.owner.enabled', true);
-    config()->set('promotions.features.owner.include_global', false);
+    config()->set('promotions.owner.enabled', true);
+    config()->set('promotions.owner.include_global', false);
 });
 
 it('rejects cross-owner promotions for destructive actions', function (): void {

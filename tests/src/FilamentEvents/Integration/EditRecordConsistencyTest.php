@@ -43,7 +43,7 @@ final class TermMetadataExtension implements TermFormExtension
 }
 
 beforeEach(function (): void {
-    config()->set('events.features.owner.enabled', false);
+    config()->set('events.owner.enabled', false);
     Gate::before(static fn (): bool => true);
     $this->actingAs(User::factory()->create());
 

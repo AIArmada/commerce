@@ -69,8 +69,8 @@ it('builds pricing stats with correct counts', function (): void {
 
 it('uses the promotions feature owner settings and excludes global rows by default', function (): void {
     config([
-        'promotions.features.owner.enabled' => true,
-        'promotions.features.owner.include_global' => false,
+        'promotions.owner.enabled' => true,
+        'promotions.owner.include_global' => false,
         'promotions.owner.enabled' => false,
     ]);
 

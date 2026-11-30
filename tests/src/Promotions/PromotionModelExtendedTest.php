@@ -372,7 +372,7 @@ describe('Promotion Model - Extended Tests', function (): void {
 
     describe('forOwner scope', function (): void {
         it('returns all records when owner feature is disabled', function (): void {
-            config(['promotions.features.owner.enabled' => false]);
+            config(['promotions.owner.enabled' => false]);
 
             $prefix = uniqid();
 
@@ -396,7 +396,7 @@ describe('Promotion Model - Extended Tests', function (): void {
         });
 
         it('returns global records when no owner provided and feature enabled', function (): void {
-            config(['promotions.features.owner.enabled' => true]);
+            config(['promotions.owner.enabled' => true]);
 
             $prefix = uniqid();
 
@@ -432,8 +432,8 @@ describe('Promotion Model - Extended Tests', function (): void {
         });
 
         it('returns owned and global records when owner provided with includeGlobal true', function (): void {
-            config(['promotions.features.owner.enabled' => true]);
-            config(['promotions.features.owner.include_global' => true]);
+            config(['promotions.owner.enabled' => true]);
+            config(['promotions.owner.include_global' => true]);
 
             $prefix = uniqid();
             $ownerId = 'owner-' . uniqid();
@@ -487,7 +487,7 @@ describe('Promotion Model - Extended Tests', function (): void {
         });
 
         it('returns only owned records when includeGlobal is false', function (): void {
-            config(['promotions.features.owner.enabled' => true]);
+            config(['promotions.owner.enabled' => true]);
 
             $prefix = uniqid();
             $ownerId = 'owner-' . uniqid();
@@ -525,7 +525,7 @@ describe('Promotion Model - Extended Tests', function (): void {
         });
 
         it('returns only global records when no owner provided and includeGlobal false', function (): void {
-            config(['promotions.features.owner.enabled' => true]);
+            config(['promotions.owner.enabled' => true]);
 
             $prefix = uniqid();
 

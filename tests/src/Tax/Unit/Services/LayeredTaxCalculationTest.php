@@ -94,7 +94,7 @@ it('applies zone-specific exemptions without waiving the other tax layers', func
 });
 
 it('does not expose sibling jurisdiction rates and avoids duplicate global layers', function (): void {
-    config(['tax.features.owner.enabled' => true, 'tax.features.owner.include_global' => true]);
+    config(['tax.owner.enabled' => true, 'tax.owner.include_global' => true]);
     $owner = User::factory()->create();
     $other = User::factory()->create();
 
@@ -146,7 +146,7 @@ it('reports the actually selected additive zone when the policy excludes the bas
 });
 
 it('uses the explicit calculation owner when verifying a matching base jurisdiction', function (): void {
-    config(['tax.features.owner.enabled' => true, 'tax.features.owner.include_global' => false]);
+    config(['tax.owner.enabled' => true, 'tax.owner.include_global' => false]);
     $owner = User::factory()->create();
     $other = User::factory()->create();
     $base = OwnerContext::withOwner($owner, fn () => layeredTaxZone('AUDIT-BASE', 500));

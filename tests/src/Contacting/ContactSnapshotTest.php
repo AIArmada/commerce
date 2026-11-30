@@ -91,7 +91,7 @@ test('snapshot payloads exclude loaded relations', function (): void {
 test('snapshots an unscoped target under the verified ambient owner', function (): void {
     $owner = User::factory()->create();
 
-    config()->set('customers.features.owner.enabled', false);
+    config()->set('customers.owner.enabled', false);
 
     OwnerContext::withOwner($owner, function () use ($owner): void {
         $target = Customer::create([

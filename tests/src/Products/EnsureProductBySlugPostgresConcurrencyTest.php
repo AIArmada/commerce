@@ -26,7 +26,7 @@ it('provisions one product under concurrent PostgreSQL writes', function (): voi
 
     config([
         'database.connections.products_pg' => $connection,
-        'products.features.owner.enabled' => false,
+        'products.owner.enabled' => false,
         'activitylog.enabled' => false,
         'audit.enabled' => false,
     ]);

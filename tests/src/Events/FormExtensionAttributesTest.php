@@ -45,7 +45,7 @@ final class FormExtensionOccurrence extends EventOccurrence
 }
 
 beforeEach(function (): void {
-    config()->set('events.features.owner.enabled', false);
+    config()->set('events.owner.enabled', false);
 
     Schema::table((new FormExtensionEvent)->getTable(), function (Blueprint $table): void {
         $table->string('host_note')->nullable();
@@ -60,7 +60,7 @@ beforeEach(function (): void {
 });
 
 it('persists supported event extension attributes without exposing owner or lifecycle fields', function (): void {
-    config()->set('events.features.owner.enabled', true);
+    config()->set('events.owner.enabled', true);
     $owner = User::factory()->create();
     $outsider = User::factory()->create();
 

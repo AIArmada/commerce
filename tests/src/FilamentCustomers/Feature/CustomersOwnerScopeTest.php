@@ -22,7 +22,7 @@ if (! function_exists('filamentCustomers_makeOwner')) {
 }
 
 beforeEach(function (): void {
-    config()->set('customers.features.owner.enabled', true);
+    config()->set('customers.owner.enabled', true);
 });
 
 it('resolveOwner fails closed when resolver is not bound and context is not explicit global', function (): void {
@@ -63,7 +63,7 @@ it('apply returns global-only rows in explicit global context when model has no 
     $noScopeModel = new class extends Model {};
     $noScopeModel->setTable($tableName);
 
-    $names = OwnerContext::withOwner(null, fn (): array => OwnerUiScope::apply($noScopeModel->newQuery(), configKey: 'customers.features.owner', includeGlobal: false)
+    $names = OwnerContext::withOwner(null, fn (): array => OwnerUiScope::apply($noScopeModel->newQuery(), configKey: 'customers.owner', includeGlobal: false)
         ->orderBy('first_name')
         ->pluck('first_name')
         ->all());
@@ -124,7 +124,7 @@ it('apply returns only owner rows when owner is resolved and model has no scopeF
     $noScopeModel = new class extends Model {};
     $noScopeModel->setTable($tableName);
 
-    $names = OwnerUiScope::apply($noScopeModel->newQuery(), configKey: 'customers.features.owner', includeGlobal: false)
+    $names = OwnerUiScope::apply($noScopeModel->newQuery(), configKey: 'customers.owner', includeGlobal: false)
         ->orderBy('first_name')
         ->pluck('first_name')
         ->all();

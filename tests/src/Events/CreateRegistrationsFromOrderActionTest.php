@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Str;
 
 beforeEach(function (): void {
-    config()->set('events.features.owner.enabled', true);
+    config()->set('events.owner.enabled', true);
 });
 
 it('creates registrations for an order item using the order model as the external order type', function (): void {

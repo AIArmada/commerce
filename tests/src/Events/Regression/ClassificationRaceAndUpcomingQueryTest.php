@@ -9,7 +9,7 @@ use AIArmada\Events\Features\Taxonomy\Actions\SyncEventClassificationsAction;
 use Illuminate\Support\Facades\DB;
 
 beforeEach(function (): void {
-    config()->set('events.features.owner.enabled', false);
+    config()->set('events.owner.enabled', false);
 });
 
 it('keeps the surrounding transaction usable when classification rows already exist', function (): void {

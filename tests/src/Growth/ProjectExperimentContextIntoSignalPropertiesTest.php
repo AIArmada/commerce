@@ -306,7 +306,7 @@ it('rejects enrichment when the tracked property is outside the current owner sc
 });
 
 it('rejects enrichment when growth owner scoping is disabled but the tracked property is outside the current signals owner scope', function (): void {
-    config()->set('growth.features.owner.enabled', false);
+    config()->set('growth.owner.enabled', false);
 
     $ownerA = growthProjectionOwner();
     $ownerB = growthProjectionOwner();
@@ -403,7 +403,7 @@ it('rejects enrichment from global tracked properties when include_global is dis
 });
 
 it('enriches signals from global tracked properties when include_global is enabled', function (): void {
-    config()->set('growth.features.owner.enabled', false);
+    config()->set('growth.owner.enabled', false);
     config()->set('signals.owner.include_global', true);
 
     $owner = growthProjectionOwner();

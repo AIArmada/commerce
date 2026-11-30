@@ -127,7 +127,7 @@ it('prevents ordinary edits from changing an approved exemption', function (): v
 });
 
 it('rejects nonexistent tax zones even without owner scoping', function (): void {
-    config(['tax.features.owner.enabled' => false]);
+    config(['tax.owner.enabled' => false]);
 
     expect(fn () => app(RequestTaxExemption::class)->execute([
         'exemptable_type' => 'App\\Models\\Customer',

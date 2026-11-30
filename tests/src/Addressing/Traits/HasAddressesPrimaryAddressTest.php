@@ -146,7 +146,7 @@ it('does not leak partially loaded addresses to explicit global context', functi
 });
 
 it('does not treat partially loaded tenant rows as global when include_global is enabled', function (): void {
-    config()->set('addressing.features.owner.include_global', true);
+    config()->set('addressing.owner.include_global', true);
 
     $ownerA = User::factory()->create();
     $ownerB = User::factory()->create();
@@ -187,7 +187,7 @@ it('serves legitimate global rows from cache only when visible', function (): vo
 
     expect(OwnerContext::withOwner($ownerB, fn (): ?Address => $this->host->primaryAddress('shipping')))->toBeNull();
 
-    config()->set('addressing.features.owner.include_global', true);
+    config()->set('addressing.owner.include_global', true);
 
     DB::enableQueryLog();
     DB::flushQueryLog();
@@ -201,7 +201,7 @@ it('serves legitimate global rows from cache only when visible', function (): vo
 });
 
 it('rejects cached rows when the pivot owner is not visible', function (): void {
-    config()->set('addressing.features.owner.include_global', true);
+    config()->set('addressing.owner.include_global', true);
 
     $ownerA = User::factory()->create();
     $ownerB = User::factory()->create();
@@ -244,13 +244,13 @@ it('ignores caller-mutated owner attributes on cached addresses', function (): v
 
     expect(OwnerContext::withOwner(null, fn (): ?Address => $this->host->primaryAddress('shipping')))->toBeNull();
 
-    config()->set('addressing.features.owner.include_global', true);
+    config()->set('addressing.owner.include_global', true);
 
     expect(OwnerContext::withOwner($ownerB, fn (): ?Address => $this->host->primaryAddress('shipping')))->toBeNull();
 });
 
 it('suppresses include_global for cached addresses when overridden', function (): void {
-    config()->set('addressing.features.owner.include_global', true);
+    config()->set('addressing.owner.include_global', true);
 
     $ownerB = User::factory()->create();
 

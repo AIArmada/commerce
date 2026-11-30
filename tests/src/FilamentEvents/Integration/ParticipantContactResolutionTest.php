@@ -38,7 +38,7 @@ it('resolves only valid participant contacts and prefers primary contacts withou
 ]);
 
 it('selects the primary participant for each registration and a deterministic fallback otherwise', function (): void {
-    config()->set('events.features.owner.enabled', false);
+    config()->set('events.owner.enabled', false);
 
     $event = Event::factory()->create();
     $registration = EventRegistration::factory()->create(['event_id' => $event->id]);

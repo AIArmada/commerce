@@ -88,7 +88,7 @@ describe('CreateShipment Action', function (): void {
     });
 
     it('requires owner context when owner scoping is enabled', function (): void {
-        config(['shipping.features.owner.enabled' => true]);
+        config(['shipping.owner.enabled' => true]);
 
         try {
             OwnerContext::setForRequest(null);
@@ -106,7 +106,7 @@ describe('CreateShipment Action', function (): void {
             expect(fn () => $action->handle(ShipmentData::from($data)))
                 ->toThrow(AuthorizationException::class);
         } finally {
-            config(['shipping.features.owner.enabled' => false]);
+            config(['shipping.owner.enabled' => false]);
         }
     });
 });

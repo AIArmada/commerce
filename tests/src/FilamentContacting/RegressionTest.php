@@ -121,7 +121,7 @@ function makeContactingTestOwner(): User
 
 function makeContactingTestCustomer(User $owner, string $prefix): Customer
 {
-    config()->set('customers.features.owner.enabled', true);
+    config()->set('customers.owner.enabled', true);
 
     return OwnerContext::withOwner($owner, fn (): Customer => Customer::query()->create([
         'first_name' => 'Owner',

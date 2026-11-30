@@ -13,7 +13,7 @@ use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use Illuminate\Auth\Access\AuthorizationException;
 
 it('rejects unauthorized operators for both administrative check-in paths before writing attendance', function (): void {
-    config(['events.features.owner.enabled' => true, 'events.features.owner.auto_assign_on_create' => true]);
+    config(['events.owner.enabled' => true, 'events.owner.auto_assign_on_create' => true]);
     $owner = User::factory()->create();
     $outsider = User::factory()->create();
 
@@ -36,7 +36,7 @@ it('rejects unauthorized operators for both administrative check-in paths before
 });
 
 it('preserves the pass session scope for administrative check-in', function (): void {
-    config(['events.features.owner.enabled' => true, 'events.features.owner.auto_assign_on_create' => true]);
+    config(['events.owner.enabled' => true, 'events.owner.auto_assign_on_create' => true]);
     $owner = User::factory()->create();
 
     OwnerContext::withOwner($owner, function () use ($owner): void {
@@ -66,8 +66,8 @@ it('preserves the pass session scope for administrative check-in', function (): 
 
 it('uses walk-in lifecycle eligibility for administrative walk-ins', function (): void {
     config([
-        'events.features.owner.enabled' => true,
-        'events.features.owner.auto_assign_on_create' => true,
+        'events.owner.enabled' => true,
+        'events.owner.auto_assign_on_create' => true,
         'events.lifecycle.occurrence.check_in_accepting_statuses' => ['live'],
         'events.lifecycle.occurrence.walk_in_accepting_statuses' => ['published'],
     ]);

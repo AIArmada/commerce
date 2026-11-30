@@ -29,7 +29,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 it('fails closed when an owner-protected child query has no owner context', function (): void {
-    config()->set('events.features.owner.enabled', true);
+    config()->set('events.owner.enabled', true);
     app()->instance(OwnerResolverInterface::class, new NullOwnerResolver);
 
     expect(fn (): int => EventOccurrence::query()->count())
@@ -131,8 +131,8 @@ it('isolates event-bound child reads and writes by owner', function (): void {
 });
 
 it('keeps ticketable event children owner guarded', function (): void {
-    config()->set('events.features.owner.enabled', true);
-    config()->set('ticketing.features.owner.enabled', true);
+    config()->set('events.owner.enabled', true);
+    config()->set('ticketing.owner.enabled', true);
 
     $ownerA = User::factory()->create();
     $ownerB = User::factory()->create();

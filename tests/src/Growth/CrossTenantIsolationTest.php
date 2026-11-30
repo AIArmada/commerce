@@ -102,7 +102,7 @@ it('prevents cross-tenant variant creation against another owners experiment', f
 });
 
 it('prevents tenant-scoped variant creation against a global experiment when include_global only enables reads', function (): void {
-    config()->set('growth.features.owner.include_global', true);
+    config()->set('growth.owner.include_global', true);
 
     $owner = growthIsolationOwner('GLOBAL');
     $globalExperiment = growthIsolationGlobalExperiment('Global Experiment');

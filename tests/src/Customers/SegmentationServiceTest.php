@@ -316,7 +316,7 @@ describe('SegmentationService', function (): void {
 });
 
 it('rejects membership writes for a segment deleted after it was loaded', function (): void {
-    config()->set('customers.features.owner.enabled', false);
+    config()->set('customers.owner.enabled', false);
     $customer = Customer::create(['first_name' => 'Stale', 'last_name' => 'Segment']);
     $segment = Segment::create(['name' => 'Deleted Segment', 'slug' => 'deleted-segment']);
     Segment::query()->whereKey($segment->id)->delete();

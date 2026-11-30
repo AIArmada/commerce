@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 beforeEach(function (): void {
-    config()->set('events.features.owner.enabled', true);
+    config()->set('events.owner.enabled', true);
 
     $this->owner = User::factory()->create();
     $this->other = User::factory()->create();
@@ -222,8 +222,8 @@ it('rejects session mismatch in explicit global context', function (): void {
 });
 
 it('rejects session mismatch when owner scope is disabled', function (): void {
-    $original = config('events.features.owner.enabled');
-    config()->set('events.features.owner.enabled', false);
+    $original = config('events.owner.enabled');
+    config()->set('events.owner.enabled', false);
 
     try {
         $eventA = Event::factory()->create();
@@ -249,7 +249,7 @@ it('rejects session mismatch when owner scope is disabled', function (): void {
             'event_session_id' => $sessionA->id,
         ]))->toThrow(InvalidArgumentException::class, 'must set event_id');
     } finally {
-        config()->set('events.features.owner.enabled', $original);
+        config()->set('events.owner.enabled', $original);
     }
 });
 

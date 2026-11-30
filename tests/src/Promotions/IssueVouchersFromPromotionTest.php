@@ -99,7 +99,7 @@ it('requires explicit global context before issuing vouchers from a global promo
 });
 
 it('issues vouchers from a global promotion in single-tenant mode without explicit global context', function (): void {
-    config()->set('promotions.features.owner.enabled', false);
+    config()->set('promotions.owner.enabled', false);
     config()->set('vouchers.owner.enabled', false);
 
     $promotion = Promotion::create([
@@ -162,7 +162,7 @@ it('rejects unbounded promotion voucher issuance before any writes', function ()
 });
 
 it('does not impersonate another promotion owner when promotion scoping is disabled', function (): void {
-    config()->set('promotions.features.owner.enabled', false);
+    config()->set('promotions.owner.enabled', false);
     config()->set('vouchers.owner.enabled', true);
 
     $owner = new class extends Model {};

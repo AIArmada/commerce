@@ -39,9 +39,9 @@ function taxPostgresSetup(): array
         'database.connections.tax_pg_first' => $config,
         'database.connections.tax_pg_second' => $config,
         'tax.database.json_column_type' => 'jsonb',
-        'tax.features.owner.enabled' => false,
-        'tax.features.owner.include_global' => false,
-        'tax.features.owner.auto_assign_on_create' => true,
+        'tax.owner.enabled' => false,
+        'tax.owner.include_global' => false,
+        'tax.owner.auto_assign_on_create' => true,
     ]);
 
     DB::purge('tax_pg_first');
@@ -336,8 +336,8 @@ it('leaves an owner class alone when a global class with the same slug is delete
     try {
         [$first] = $context;
 
-        config()->set('tax.features.owner.enabled', true);
-        config()->set('tax.features.owner.include_global', true);
+        config()->set('tax.owner.enabled', true);
+        config()->set('tax.owner.include_global', true);
 
         $first->getSchemaBuilder()->create('users', function (Blueprint $table): void {
             $table->uuid('id')->primary();

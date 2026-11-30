@@ -193,8 +193,8 @@ it('builds top promotions usage chart data and exposes analytics widgets on the 
 });
 
 it('keeps promotion analytics owner scoped', function (): void {
-    config()->set('promotions.features.owner.enabled', true);
-    config()->set('promotions.features.owner.include_global', false);
+    config()->set('promotions.owner.enabled', true);
+    config()->set('promotions.owner.include_global', false);
     config()->set('orders.owner.enabled', true);
     config()->set('orders.owner.include_global', false);
 

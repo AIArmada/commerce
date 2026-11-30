@@ -6,7 +6,7 @@ use AIArmada\Growth\GrowthServiceProvider;
 use Illuminate\Support\Facades\Blade;
 
 it('fails fast when growth and signals owner modes differ', function (): void {
-    config()->set('growth.features.owner.enabled', true);
+    config()->set('growth.owner.enabled', true);
     config()->set('signals.owner.enabled', false);
 
     /** @var GrowthServiceProvider $provider */

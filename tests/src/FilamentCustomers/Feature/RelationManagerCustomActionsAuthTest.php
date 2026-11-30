@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 it('custom relation manager actions require authentication (abort 403)', function (): void {
-    config()->set('customers.features.owner.enabled', true);
+    config()->set('customers.owner.enabled', true);
 
     $user = User::query()->create([
         'name' => 'RM Admin',

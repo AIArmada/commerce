@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Concurrency;
 
 describe('RateShoppingEngine', function (): void {
     beforeEach(function (): void {
-        config(['shipping.features.owner.enabled' => false]);
+        config(['shipping.owner.enabled' => false]);
     });
 
     it('can get all rates from multiple carriers', function (): void {
@@ -640,7 +640,7 @@ describe('RateShoppingEngine', function (): void {
 });
 
 it('partitions shipping rate cache keys by owner', function (): void {
-    config()->set('shipping.features.owner.enabled', true);
+    config()->set('shipping.owner.enabled', true);
 
     $ownerA = User::query()->create([
         'name' => 'Shipping Cache Owner A',
@@ -680,7 +680,7 @@ it('partitions shipping rate cache keys by owner', function (): void {
 });
 
 it('does not reuse a rate cache key for different shipment details', function (): void {
-    config()->set('shipping.features.owner.enabled', false);
+    config()->set('shipping.owner.enabled', false);
 
     $engine = new class(Mockery::mock(ShippingManager::class), []) extends RateShoppingEngine
     {
@@ -705,7 +705,7 @@ it('does not reuse a rate cache key for different shipment details', function ()
 });
 
 it('uses balanced strategy when configured rather than choosing the cheapest quote', function (): void {
-    config(['shipping.features.owner.enabled' => false]);
+    config(['shipping.owner.enabled' => false]);
     $manager = Mockery::mock(ShippingManager::class);
     $manager->shouldReceive('getAvailableDrivers')->once()->andReturn(['carrier']);
     Concurrency::shouldReceive('run')->once()->andReturn([

@@ -10,7 +10,7 @@ use AIArmada\FilamentEvents\Resources\EventOccurrenceResource\Pages\CreateEventO
 use AIArmada\FilamentEvents\Resources\EventSessionResource\Pages\CreateEventSession;
 
 beforeEach(function (): void {
-    config()->set('events.features.owner.enabled', false);
+    config()->set('events.owner.enabled', false);
     $this->actingAs(User::factory()->create());
 });
 

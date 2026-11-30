@@ -88,8 +88,8 @@ beforeEach(function (): void {
         $table->timestamps();
     });
 
-    config()->set('customers.features.owner.enabled', true);
-    config()->set('customers.features.owner.include_global', false);
+    config()->set('customers.owner.enabled', true);
+    config()->set('customers.owner.include_global', false);
 });
 
 describe('session customer owner scoping', function (): void {

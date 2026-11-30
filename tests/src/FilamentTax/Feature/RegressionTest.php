@@ -226,7 +226,7 @@ function roundTwoSettingsData(array $overrides = []): array
 }
 
 it('denies tax zone listing without the view permission', function (): void {
-    config()->set('tax.features.owner.enabled', false);
+    config()->set('tax.owner.enabled', false);
 
     test()->actingAs(roundTwoUser('r2-tax-denied@example.com'));
 
@@ -236,7 +236,7 @@ it('denies tax zone listing without the view permission', function (): void {
 });
 
 it('allows tax zone listing with the view permission', function (): void {
-    config()->set('tax.features.owner.enabled', false);
+    config()->set('tax.owner.enabled', false);
     roundTwoGrant('tax.zones.view', 'tax.zones.create');
 
     test()->actingAs(roundTwoUser('r2-tax-allowed@example.com'));
@@ -247,8 +247,8 @@ it('allows tax zone listing with the view permission', function (): void {
 });
 
 it('denies cross-owner zone updates through the policy', function (): void {
-    config()->set('tax.features.owner.enabled', true);
-    config()->set('tax.features.owner.include_global', false);
+    config()->set('tax.owner.enabled', true);
+    config()->set('tax.owner.include_global', false);
     roundTwoGrant('tax.zones.update');
 
     test()->actingAs(roundTwoUser('r2-tax-owner-user@example.com'));
@@ -271,7 +271,7 @@ it('denies cross-owner zone updates through the policy', function (): void {
 });
 
 it('hides every tax table action without permission', function (): void {
-    config()->set('tax.features.owner.enabled', false);
+    config()->set('tax.owner.enabled', false);
 
     test()->actingAs(roundTwoUser('r2-tax-actions@example.com'));
 
@@ -328,7 +328,7 @@ it('hides every tax table action without permission', function (): void {
 });
 
 it('gates every tax resource through policies', function (): void {
-    config()->set('tax.features.owner.enabled', false);
+    config()->set('tax.owner.enabled', false);
 
     test()->actingAs(roundTwoUser('r2-tax-resources@example.com'));
 
@@ -399,8 +399,8 @@ it('accepts valid settings state', function (): void {
 });
 
 it('scopes exemptable customer search to the current owner', function (): void {
-    config()->set('customers.features.owner.enabled', true);
-    config()->set('customers.features.owner.include_global', false);
+    config()->set('customers.owner.enabled', true);
+    config()->set('customers.owner.include_global', false);
 
     $ownerA = roundTwoUser('r2-exempt-owner-a@example.com');
     $ownerB = roundTwoUser('r2-exempt-owner-b@example.com');
@@ -427,8 +427,8 @@ it('scopes exemptable customer search to the current owner', function (): void {
 });
 
 it('scopes exemptable customer group search to the current owner', function (): void {
-    config()->set('customers.features.owner.enabled', true);
-    config()->set('customers.features.owner.include_global', false);
+    config()->set('customers.owner.enabled', true);
+    config()->set('customers.owner.include_global', false);
 
     $ownerA = roundTwoUser('r2-group-owner-a@example.com');
     $ownerB = roundTwoUser('r2-group-owner-b@example.com');
@@ -455,8 +455,8 @@ it('scopes exemptable customer group search to the current owner', function (): 
 });
 
 it('rejects duplicate certificate numbers within the same owner', function (): void {
-    config()->set('tax.features.owner.enabled', true);
-    config()->set('tax.features.owner.include_global', false);
+    config()->set('tax.owner.enabled', true);
+    config()->set('tax.owner.include_global', false);
 
     $ownerA = roundTwoUser('r2-cert-owner-a@example.com');
     roundTwoBindOwner($ownerA);
@@ -490,8 +490,8 @@ it('rejects duplicate certificate numbers within the same owner', function (): v
 });
 
 it('allows duplicate certificate numbers across owners', function (): void {
-    config()->set('tax.features.owner.enabled', true);
-    config()->set('tax.features.owner.include_global', false);
+    config()->set('tax.owner.enabled', true);
+    config()->set('tax.owner.include_global', false);
 
     $ownerA = roundTwoUser('r2-cert-xowner-a@example.com');
     $ownerB = roundTwoUser('r2-cert-xowner-b@example.com');
@@ -527,8 +527,8 @@ it('allows duplicate certificate numbers across owners', function (): void {
 });
 
 it('blocks cross-owner exemption approval from the row action', function (): void {
-    config()->set('tax.features.owner.enabled', true);
-    config()->set('tax.features.owner.include_global', false);
+    config()->set('tax.owner.enabled', true);
+    config()->set('tax.owner.include_global', false);
     roundTwoGrant('tax.exemptions.approve');
 
     test()->actingAs(roundTwoUser('r2-exempt-actor@example.com'));
@@ -562,8 +562,8 @@ it('blocks cross-owner exemption approval from the row action', function (): voi
 });
 
 it('approves an owned exemption from the row action', function (): void {
-    config()->set('tax.features.owner.enabled', true);
-    config()->set('tax.features.owner.include_global', false);
+    config()->set('tax.owner.enabled', true);
+    config()->set('tax.owner.include_global', false);
     roundTwoGrant('tax.exemptions.approve');
 
     test()->actingAs(roundTwoUser('r2-exempt-approver@example.com'));
@@ -588,8 +588,8 @@ it('approves an owned exemption from the row action', function (): void {
 });
 
 it('blocks cross-owner exemption renew and delete from row actions', function (): void {
-    config()->set('tax.features.owner.enabled', true);
-    config()->set('tax.features.owner.include_global', false);
+    config()->set('tax.owner.enabled', true);
+    config()->set('tax.owner.include_global', false);
     roundTwoGrant('tax.exemptions.renew', 'tax.exemptions.delete');
 
     test()->actingAs(roundTwoUser('r2-exempt-renewer@example.com'));
@@ -636,7 +636,7 @@ it('blocks cross-owner exemption renew and delete from row actions', function ()
 });
 
 it('eager loads exemption relations on the resource query', function (): void {
-    config()->set('tax.features.owner.enabled', false);
+    config()->set('tax.owner.enabled', false);
 
     $eagerLoads = TaxExemptionResource::getEloquentQuery()->getEagerLoads();
 
@@ -656,7 +656,7 @@ it('eager loads exemptable on the expiring widget query', function (): void {
 it('caches the expiring exemptions navigation badge', function (): void {
     config()->set('tax.features.exemptions.entities.' . TaxClass::class, ['label' => 'Tax class']);
 
-    config()->set('tax.features.owner.enabled', false);
+    config()->set('tax.owner.enabled', false);
 
     OwnerCache::forget(OwnerContext::resolve(), 'filament-tax.nav-badge.expiring-exemptions');
 
@@ -687,7 +687,7 @@ it('caches the expiring exemptions navigation badge', function (): void {
 });
 
 it('requires all three creation permissions before installing a country preset', function (): void {
-    config()->set('tax.features.owner.enabled', false);
+    config()->set('tax.owner.enabled', false);
     test()->actingAs(roundTwoUser('country-install-action@example.com'));
 
     $action = function (): Action {
@@ -722,7 +722,7 @@ it('requires all three creation permissions before installing a country preset',
 });
 
 it('requires both zone and rate view permissions for the country rate review', function (): void {
-    config()->set('tax.features.owner.enabled', false);
+    config()->set('tax.owner.enabled', false);
     test()->actingAs(roundTwoUser('country-review-action@example.com'));
 
     $zone = TaxZone::query()->create(['name' => 'Singapore', 'code' => 'SG', 'country_id' => TaxGeography::country('SG')->id]);
@@ -750,7 +750,7 @@ it('requires both zone and rate view permissions for the country rate review', f
 });
 
 it('requires rate creation and update permissions plus zone and rate view before scheduling', function (): void {
-    config()->set('tax.features.owner.enabled', false);
+    config()->set('tax.owner.enabled', false);
     test()->actingAs(roundTwoUser('country-schedule-action@example.com'));
     app(InstallCountryTaxAction::class)->execute('TH');
 
@@ -790,7 +790,7 @@ it('requires rate creation and update permissions plus zone and rate view before
 });
 
 it('does not authorize a global zone review from an owned scope even when global reads are enabled', function (): void {
-    config(['tax.features.owner.enabled' => true, 'tax.features.owner.include_global' => true]);
+    config(['tax.owner.enabled' => true, 'tax.owner.include_global' => true]);
     $user = roundTwoUser('global-country-review@example.com');
     test()->actingAs($user);
     roundTwoGrant('tax.zones.view', 'tax.rates.view');
@@ -819,7 +819,7 @@ it('does not authorize a global zone review from an owned scope even when global
 });
 
 it('hides scheduling choices when installed rates conflict or the zone differs from its preset', function (): void {
-    config(['tax.features.owner.enabled' => false]);
+    config(['tax.owner.enabled' => false]);
     test()->actingAs(roundTwoUser('country-schedule-conflict@example.com'));
     roundTwoGrant('tax.zones.view', 'tax.rates.view', 'tax.rates.update', 'tax.rates.create');
     app(InstallCountryTaxAction::class)->execute('TH');

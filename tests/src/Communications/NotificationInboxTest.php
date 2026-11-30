@@ -12,7 +12,7 @@ use AIArmada\Communications\Models\Communication;
 use Illuminate\Support\Facades\Auth;
 
 beforeEach(function (): void {
-    config()->set('communications.features.owner.enabled', false);
+    config()->set('communications.owner.enabled', false);
 
     $this->user = User::create([
         'name' => 'Inbox User',

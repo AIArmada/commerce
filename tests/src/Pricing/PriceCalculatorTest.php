@@ -712,7 +712,7 @@ describe('TestPriceableItem', function (): void {
 });
 
 it('does not expose customer-specific prices through explicit or default list selection', function (): void {
-    config(['pricing.features.owner.enabled' => false]);
+    config(['pricing.owner.enabled' => false]);
     $customerId = (string) Str::uuid();
     $item = new TestPriceableItem((string) Str::uuid(), 1000);
     $list = PriceList::create([
@@ -743,7 +743,7 @@ it('does not expose customer-specific prices through explicit or default list se
 });
 
 it('requires both customer and segment eligibility for a doubly targeted list', function (): void {
-    config(['pricing.features.owner.enabled' => false]);
+    config(['pricing.owner.enabled' => false]);
     $customerId = (string) Str::uuid();
     $segmentId = (string) Str::uuid();
     $item = new TestPriceableItem((string) Str::uuid(), 1000);
@@ -775,7 +775,7 @@ it('requires both customer and segment eligibility for a doubly targeted list', 
 });
 
 it('applies eligible default list tiers consistently to single and batch calculations', function (): void {
-    config(['pricing.features.owner.enabled' => false]);
+    config(['pricing.owner.enabled' => false]);
     $item = new TestPriceableItem((string) Str::uuid(), 1000);
     $list = PriceList::create([
         'name' => 'Default Tier List',

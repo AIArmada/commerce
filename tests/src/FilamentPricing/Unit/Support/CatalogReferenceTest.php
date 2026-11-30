@@ -13,8 +13,8 @@ use Illuminate\Validation\ValidationException;
 uses(TestCase::class);
 
 it('accepts catalog references that are visible in the current owner scope', function (): void {
-    config()->set('products.features.owner.enabled', true);
-    config()->set('products.features.owner.include_global', false);
+    config()->set('products.owner.enabled', true);
+    config()->set('products.owner.include_global', false);
 
     $owner = User::query()->create(['name' => 'Catalog', 'email' => 'catalog-ref@example.com', 'password' => 'secret']);
 
@@ -47,8 +47,8 @@ it('rejects non-catalog morph types', function (): void {
 });
 
 it('rejects missing or cross-owner catalog rows', function (): void {
-    config()->set('products.features.owner.enabled', true);
-    config()->set('products.features.owner.include_global', false);
+    config()->set('products.owner.enabled', true);
+    config()->set('products.owner.include_global', false);
 
     $ownerA = User::query()->create(['name' => 'A', 'email' => 'catalog-ref-a@example.com', 'password' => 'secret']);
     $ownerB = User::query()->create(['name' => 'B', 'email' => 'catalog-ref-b@example.com', 'password' => 'secret']);

@@ -28,7 +28,7 @@ function anonymousKeyOwner(): User
 
 describe('Anonymous subject key canonicalization', function (): void {
     beforeEach(function (): void {
-        config()->set('growth.features.owner.enabled', true);
+        config()->set('growth.owner.enabled', true);
         config()->set('signals.owner.enabled', true);
     });
 

@@ -17,7 +17,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 beforeEach(function (): void {
-    config(['pricing.features.owner.enabled' => false]);
+    config(['pricing.owner.enabled' => false]);
 });
 
 it('treats deactivated price lists and prices as inactive', function (): void {

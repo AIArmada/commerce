@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Event as EventFacade;
 use Spatie\ModelStates\Events\StateChanged;
 
 beforeEach(function (): void {
-    config()->set('events.features.owner.enabled', false);
+    config()->set('events.owner.enabled', false);
 });
 
 it('allows the requestor to cancel a pending assignment request', function (): void {

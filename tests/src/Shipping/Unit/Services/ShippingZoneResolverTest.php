@@ -482,8 +482,8 @@ describe('ShippingZoneResolver', function (): void {
     });
 
     it('blocks cross-tenant zone reads when owner scoping is enabled', function (): void {
-        config()->set('shipping.features.owner.enabled', true);
-        config()->set('shipping.features.owner.include_global', true);
+        config()->set('shipping.owner.enabled', true);
+        config()->set('shipping.owner.include_global', true);
 
         $ownerA = new class extends Model
         {
@@ -571,8 +571,8 @@ describe('ShippingZoneResolver', function (): void {
     });
 
     it('rejects an explicit owner tuple that differs from ambient context', function (): void {
-        config()->set('shipping.features.owner.enabled', true);
-        config()->set('shipping.features.owner.include_global', false);
+        config()->set('shipping.owner.enabled', true);
+        config()->set('shipping.owner.include_global', false);
 
         $ownerA = User::factory()->create();
         $ownerB = User::factory()->create();
@@ -608,8 +608,8 @@ describe('ShippingZoneResolver', function (): void {
     });
 
     it('isolates cached zone resolution when global rows are suppressed', function (): void {
-        config()->set('shipping.features.owner.enabled', true);
-        config()->set('shipping.features.owner.include_global', true);
+        config()->set('shipping.owner.enabled', true);
+        config()->set('shipping.owner.include_global', true);
 
         $owner = User::factory()->create();
 

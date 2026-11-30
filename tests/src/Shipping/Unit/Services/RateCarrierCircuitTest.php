@@ -29,7 +29,7 @@ function circuitTestAddresses(): array
 
 describe('Rate carrier circuit breaker and fan-out timeout', function (): void {
     beforeEach(function (): void {
-        config(['shipping.features.owner.enabled' => false]);
+        config(['shipping.owner.enabled' => false]);
     });
 
     it('skips carriers past the consecutive failure threshold', function (): void {

@@ -82,7 +82,7 @@ describe('CustomerGroup Model', function (): void {
         });
 
         it('rejects membership changes using models from another owner', function (): void {
-            config(['customers.features.owner.enabled' => true, 'customers.features.owner.include_global' => false]);
+            config(['customers.owner.enabled' => true, 'customers.owner.include_global' => false]);
 
             $ownerA = User::query()->create([
                 'name' => 'Group Owner A',

@@ -41,7 +41,7 @@ afterEach(function (): void {
 });
 
 it('accepts integer exemptable ids and persists the canonical morph alias', function (): void {
-    config()->set('customers.features.owner.enabled', false);
+    config()->set('customers.owner.enabled', false);
 
     Relation::morphMap(['customer' => Customer::class], false);
 
@@ -63,7 +63,7 @@ it('accepts integer exemptable ids and persists the canonical morph alias', func
 });
 
 it('resolves a morph alias supplied by an existing exemption form', function (): void {
-    config()->set('customers.features.owner.enabled', false);
+    config()->set('customers.owner.enabled', false);
 
     Relation::morphMap(['customer' => Customer::class], false);
 
@@ -79,7 +79,7 @@ it('resolves a morph alias supplied by an existing exemption form', function ():
 });
 
 it('rejects missing exemptable entities', function (): void {
-    config()->set('customers.features.owner.enabled', false);
+    config()->set('customers.owner.enabled', false);
 
     expect(fn () => app(ValidateExemptableEntityAction::class)->execute([
         'exemptable_type' => Customer::class,
@@ -95,8 +95,8 @@ it('rejects exemptable types outside the approved whitelist', function (): void 
 });
 
 it('rejects exemptable entities outside the current owner scope', function (): void {
-    config()->set('customers.features.owner.enabled', true);
-    config()->set('customers.features.owner.include_global', false);
+    config()->set('customers.owner.enabled', true);
+    config()->set('customers.owner.include_global', false);
 
     $ownerA = User::query()->create([
         'name' => 'Exemptable Owner A',

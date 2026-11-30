@@ -17,9 +17,9 @@ use Livewire\Livewire;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 beforeEach(function (): void {
-    config()->set('events.features.owner.enabled', true);
-    config()->set('events.features.owner.include_global', false);
-    config()->set('events.features.owner.auto_assign_on_create', true);
+    config()->set('events.owner.enabled', true);
+    config()->set('events.owner.include_global', false);
+    config()->set('events.owner.auto_assign_on_create', true);
 });
 
 function previewOwner(string $name): User

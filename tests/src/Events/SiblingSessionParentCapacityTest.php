@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\DB;
 
 beforeEach(function (): void {
     config()->set('events.features.free_only.auto_derive_pricing_from_ticket_types', true);
-    config()->set('events.features.owner.enabled', true);
+    config()->set('events.owner.enabled', true);
 });
 
 it('consumes the shared occurrence aggregate across sibling sessions', function (): void {

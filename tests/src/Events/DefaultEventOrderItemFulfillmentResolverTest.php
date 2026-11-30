@@ -15,9 +15,9 @@ use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use Illuminate\Support\Str;
 
 beforeEach(function (): void {
-    config()->set('events.features.owner.enabled', false);
+    config()->set('events.owner.enabled', false);
     config()->set('orders.owner.enabled', false);
-    config()->set('contacting.features.owner.enabled', false);
+    config()->set('contacting.owner.enabled', false);
 });
 
 it('resolves order item fulfillment payloads from the registration participants', function (): void {

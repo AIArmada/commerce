@@ -15,7 +15,7 @@ use AIArmada\Events\Features\Search\Queries\EventSearchDocumentBuilder;
 use AIArmada\Events\Features\Taxonomy\Models\EventClassification;
 
 beforeEach(function (): void {
-    config()->set('events.features.owner.enabled', false);
+    config()->set('events.owner.enabled', false);
     config()->set('events.sync.build_search_documents', true);
 });
 

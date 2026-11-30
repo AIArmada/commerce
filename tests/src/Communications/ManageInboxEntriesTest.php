@@ -14,7 +14,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 
 beforeEach(function (): void {
-    config()->set('communications.features.owner.enabled', false);
+    config()->set('communications.owner.enabled', false);
 
     $this->service = app(ManageInboxEntries::class);
 
@@ -199,7 +199,7 @@ test('prune removes archived entries older than the threshold', function (): voi
 });
 
 test('prune requires an explicit owner scope instead of crossing owners', function (): void {
-    config()->set('communications.features.owner.enabled', true);
+    config()->set('communications.owner.enabled', true);
     Model::clearBootedModels();
 
     $currentOwner = OwnerContext::resolve();

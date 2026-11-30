@@ -384,7 +384,7 @@ it('prunes assignments cross-owner without owner resolution when owner mode is d
 
     // Models booted while owner mode was enabled; flipping at runtime must
     // not let the stale booted scope hide cross-owner rows from cleanup.
-    config()->set('addressing.features.owner.enabled', false);
+    config()->set('addressing.owner.enabled', false);
 
     $state->delete();
 

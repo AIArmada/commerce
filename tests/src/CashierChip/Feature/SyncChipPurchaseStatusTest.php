@@ -43,8 +43,8 @@ function makeSyncPaidFixture(): array
     Cashier::fake(new FakeChipClient);
     app()->register(CashierChipServiceProvider::class);
 
-    config()->set('cashier-chip.features.owner.enabled', true);
-    config()->set('cashier-chip.features.owner.include_global', false);
+    config()->set('cashier-chip.owner.enabled', true);
+    config()->set('cashier-chip.owner.include_global', false);
 
     /** @var User $user */
     $user = User::query()->create([
@@ -312,8 +312,8 @@ describe('SyncChipPurchaseStatus', function (): void {
         Cashier::fake(new FakeChipClient);
         $this->app->register(CashierChipServiceProvider::class);
 
-        config()->set('cashier-chip.features.owner.enabled', true);
-        config()->set('cashier-chip.features.owner.include_global', false);
+        config()->set('cashier-chip.owner.enabled', true);
+        config()->set('cashier-chip.owner.include_global', false);
 
         /** @var User $user */
         $user = User::query()->create([

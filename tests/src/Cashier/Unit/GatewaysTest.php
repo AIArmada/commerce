@@ -152,7 +152,7 @@ describe('Gateways', function (): void {
 
             config([
                 'cashier.models.billable' => ChiplessBillableUser::class,
-                'cashier-chip.features.owner.enabled' => false,
+                'cashier-chip.owner.enabled' => false,
             ]);
 
             $directory = Mockery::mock(ChipCustomerDirectoryInterface::class);

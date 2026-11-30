@@ -38,7 +38,7 @@ it('counts only the current owners event administration records', function (): v
 });
 
 it('keeps orphan rows excluded when owner scoping is disabled', function (): void {
-    config(['events.features.owner.enabled' => false]);
+    config(['events.owner.enabled' => false]);
 
     $event = Event::factory()->create();
     EventOccurrence::factory()->create([

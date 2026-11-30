@@ -80,8 +80,8 @@ function zonePolicyZone(User $owner, string $code): ShippingZone
 
 describe('ShippingZonePolicy owner boundary', function (): void {
     beforeEach(function (): void {
-        config()->set('shipping.features.owner.enabled', true);
-        config()->set('shipping.features.owner.include_global', false);
+        config()->set('shipping.owner.enabled', true);
+        config()->set('shipping.owner.include_global', false);
     });
 
     it('denies viewing a zone owned by another owner', function (): void {
@@ -118,7 +118,7 @@ describe('ShippingZonePolicy owner boundary', function (): void {
     });
 
     it('allows global zones when include global is enabled', function (): void {
-        config()->set('shipping.features.owner.include_global', true);
+        config()->set('shipping.owner.include_global', true);
 
         $owner = zonePolicyOwner('Zone Owner');
         $globalZone = OwnerContext::withOwner(null, fn (): ShippingZone => ShippingZone::query()->create([
@@ -140,7 +140,7 @@ describe('ShippingZonePolicy owner boundary', function (): void {
 });
 
 it('keeps rate mutations within the source and destination owner boundaries', function (): void {
-    config(['shipping.features.owner.enabled' => true, 'shipping.features.owner.include_global' => false]);
+    config(['shipping.owner.enabled' => true, 'shipping.owner.include_global' => false]);
 
     $ownerA = zonePolicyOwner('Rate Owner A');
     $ownerB = zonePolicyOwner('Rate Owner B');

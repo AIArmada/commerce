@@ -74,7 +74,7 @@ function batchKeyExperiment(User $owner, ExperimentStatus $status = ExperimentSt
 
 describe('Growth owner batch commands', function (): void {
     beforeEach(function (): void {
-        config()->set('growth.features.owner.enabled', true);
+        config()->set('growth.owner.enabled', true);
         config()->set('signals.owner.enabled', true);
 
         // Console has no ambient web owner; without this the fixed test

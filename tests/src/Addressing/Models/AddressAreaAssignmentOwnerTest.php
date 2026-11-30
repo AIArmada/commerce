@@ -114,7 +114,7 @@ it('rejects assignments for unknown addresses', function (): void {
 });
 
 it('lifts assignment isolation when owner enforcement is disabled', function (): void {
-    config()->set('addressing.features.owner.enabled', false);
+    config()->set('addressing.owner.enabled', false);
 
     expect(OwnerContext::withOwner($this->ownerB, fn (): int => AddressAreaAssignment::query()->count()))
         ->toBe(1);
