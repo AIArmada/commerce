@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Products\Queries;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Products\Enums\ProductStatus;
 use AIArmada\Products\Models\Product;
 use BackedEnum;
@@ -35,11 +36,11 @@ final readonly class CatalogExport
 
         $owner = OwnerContext::resolve();
 
-        if (config('products.features.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
             OwnerContext::assertResolvedOrExplicitGlobal($owner);
         }
 
-        $query = Product::query()->forOwner($owner, (bool) config('products.features.owner.include_global', false))
+        $query = Product::query()->forOwner($owner, OwnerScopeConfigFactory::fromConfig('products.owner')->includeGlobal)
             ->select(array_values(array_unique(['id', ...$fields])));
 
         if ($status !== 'all') {

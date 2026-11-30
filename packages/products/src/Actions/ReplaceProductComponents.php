@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Products\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Products\Enums\ProductStatus;
 use AIArmada\Products\Enums\ProductType;
@@ -42,7 +43,7 @@ final readonly class ReplaceProductComponents
         return DB::transaction(function () use ($product, $components, $parentVariant): Collection {
             $query = Product::query();
 
-            if (config('products.features.owner.enabled', false)) {
+            if (OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
                 $owner = OwnerContext::resolve();
                 OwnerContext::assertResolvedOrExplicitGlobal($owner);
                 $query->forOwner($owner, false);
@@ -229,7 +230,7 @@ final readonly class ReplaceProductComponents
 
     private function resolveComponentProduct(string $id): Product
     {
-        if (! (bool) config('products.features.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
             $product = Product::query()->whereKey($id)->first();
 
             if (! $product instanceof Product) {
@@ -243,7 +244,7 @@ final readonly class ReplaceProductComponents
         $product = OwnerWriteGuard::findOrFailForOwner(
             Product::class,
             $id,
-            includeGlobal: (bool) config('products.features.owner.include_global', false),
+            includeGlobal: OwnerScopeConfigFactory::fromConfig('products.owner')->includeGlobal,
             message: 'Cross-tenant write blocked: component product is not accessible in the current owner context.',
         );
 
@@ -252,7 +253,7 @@ final readonly class ReplaceProductComponents
 
     private function resolveVariant(string $id): Variant
     {
-        if (! (bool) config('products.features.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
             $variant = Variant::query()->whereKey($id)->first();
 
             if (! $variant instanceof Variant) {
@@ -266,7 +267,7 @@ final readonly class ReplaceProductComponents
         $variant = OwnerWriteGuard::findOrFailForOwner(
             Variant::class,
             $id,
-            includeGlobal: (bool) config('products.features.owner.include_global', false),
+            includeGlobal: OwnerScopeConfigFactory::fromConfig('products.owner')->includeGlobal,
             message: 'Cross-tenant write blocked: component variant is not accessible in the current owner context.',
         );
 

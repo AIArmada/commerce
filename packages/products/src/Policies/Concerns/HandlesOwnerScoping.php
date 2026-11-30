@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace AIArmada\Products\Policies\Concerns;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Database\Eloquent\Model;
 
 trait HandlesOwnerScoping
 {
     private function canAccess(Model $model): bool
     {
-        if (! (bool) config('products.features.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
             return true;
         }
 
@@ -25,7 +26,7 @@ trait HandlesOwnerScoping
             return true;
         }
 
-        return (bool) config('products.features.owner.include_global', false)
+        return OwnerScopeConfigFactory::fromConfig('products.owner')->includeGlobal
             && $this->isGlobalModel($model);
     }
 

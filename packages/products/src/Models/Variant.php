@@ -10,6 +10,7 @@ use AIArmada\CommerceSupport\Contracts\Buyable;
 use AIArmada\CommerceSupport\Contracts\Priceable;
 use AIArmada\CommerceSupport\Support\BuyableLineData;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Inventory\Features\Stock\Services\InventoryService;
@@ -85,7 +86,7 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
     use InteractsWithMedia;
     use LogsCommerceActivity;
 
-    protected static string $ownerScopeConfigKey = 'products.features.owner';
+    protected static string $ownerScopeConfigKey = 'products.owner';
 
     /**
      * @return list<string>
@@ -165,7 +166,7 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
         $includeGlobalToScope = $includeGlobal;
 
         if (func_num_args() < 3) {
-            $includeGlobalToScope = (bool) config('products.features.owner.include_global', false);
+            $includeGlobalToScope = OwnerScopeConfigFactory::fromConfig('products.owner')->includeGlobal;
         }
 
         /** @var Builder<static> $scoped */
@@ -625,7 +626,7 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
     protected static function booted(): void
     {
         static::creating(function (Variant $variant): void {
-            if (! (bool) config('products.features.owner.enabled', false)) {
+            if (! OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
                 return;
             }
 
@@ -645,7 +646,7 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
             }
 
             if ($currentOwner !== null) {
-                $includeGlobal = (bool) config('products.features.owner.include_global', false);
+                $includeGlobal = OwnerScopeConfigFactory::fromConfig('products.owner')->includeGlobal;
 
                 if (! $product->belongsToOwner($currentOwner) && ! ($includeGlobal && $product->isGlobal())) {
                     throw new InvalidArgumentException('Cross-tenant write blocked: variant product does not belong to the current owner context.');
@@ -661,7 +662,7 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
                 throw new InvalidArgumentException('Cross-tenant write blocked: variant product and owner are immutable after creation.');
             }
 
-            if (! (bool) config('products.features.owner.enabled', false)) {
+            if (! OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
                 return;
             }
 

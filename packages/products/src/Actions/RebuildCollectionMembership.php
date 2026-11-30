@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Products\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Products\Models\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -15,7 +16,7 @@ final readonly class RebuildCollectionMembership
         DB::transaction(function () use ($collection): void {
             $query = Collection::query();
 
-            if (config('products.features.owner.enabled', false)) {
+            if (OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
                 $owner = OwnerContext::resolve();
                 OwnerContext::assertResolvedOrExplicitGlobal($owner);
                 $query->forOwner($owner, false);

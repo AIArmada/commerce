@@ -10,6 +10,7 @@ use AIArmada\CommerceSupport\Contracts\Buyable;
 use AIArmada\CommerceSupport\Contracts\Priceable;
 use AIArmada\CommerceSupport\Support\BuyableLineData;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Inventory\Features\Stock\Services\InventoryService;
@@ -114,7 +115,7 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
     use InteractsWithMedia;
     use LogsCommerceActivity;
 
-    protected static string $ownerScopeConfigKey = 'products.features.owner';
+    protected static string $ownerScopeConfigKey = 'products.owner';
 
     /**
      * @return list<string>
@@ -230,7 +231,7 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
         $includeGlobalToScope = $includeGlobal;
 
         if (func_num_args() < 3) {
-            $includeGlobalToScope = (bool) config('products.features.owner.include_global', false);
+            $includeGlobalToScope = OwnerScopeConfigFactory::fromConfig('products.owner')->includeGlobal;
         }
 
         /** @var Builder<static> $scoped */
@@ -937,7 +938,7 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
         static::creating(function (Product $product): void {
             $product->applyTypeDefaultsOnCreate();
 
-            if (! (bool) config('products.features.owner.enabled', false)) {
+            if (! OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
                 return;
             }
 
@@ -954,7 +955,7 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
                 throw new InvalidArgumentException('Cross-tenant write blocked: product owner does not match the current owner context.');
             }
 
-            if (! (bool) config('products.features.owner.auto_assign_on_create', true)) {
+            if (! OwnerScopeConfigFactory::fromConfig('products.owner')->autoAssignOnCreate) {
                 return;
             }
 
@@ -971,7 +972,7 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
         });
 
         static::updating(function (Product $product): void {
-            if (! (bool) config('products.features.owner.enabled', false)) {
+            if (! OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
                 return;
             }
 

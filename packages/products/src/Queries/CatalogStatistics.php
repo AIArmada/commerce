@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Products\Queries;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Products\Enums\ProductStatus;
 use AIArmada\Products\Models\Category;
 use AIArmada\Products\Models\Collection;
@@ -16,7 +17,7 @@ final readonly class CatalogStatistics
     /** @return array<string, int|float> */
     public function execute(): array
     {
-        if ((bool) config('products.features.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
             OwnerContext::assertResolvedOrExplicitGlobal(
                 OwnerContext::resolve(),
                 'Product statistics require an owner context or explicit global context.',

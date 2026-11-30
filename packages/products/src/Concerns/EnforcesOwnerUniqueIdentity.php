@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Products\Concerns;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Database\Eloquent\Builder;
 use InvalidArgumentException;
 
@@ -19,7 +20,7 @@ trait EnforcesOwnerUniqueIdentity
     {
         static::saving(
             function (self $model): void {
-                if (! (bool) config('products.features.owner.enabled', false)) {
+                if (! OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
                     return;
                 }
 

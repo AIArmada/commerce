@@ -7,6 +7,7 @@ namespace AIArmada\Products\Models;
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
@@ -52,7 +53,7 @@ class Option extends Model implements Auditable
     use IsCatalogEntity;
     use LogsCommerceActivity;
 
-    protected static string $ownerScopeConfigKey = 'products.features.owner';
+    protected static string $ownerScopeConfigKey = 'products.owner';
 
     protected $fillable = [
         'owner_type',
@@ -105,7 +106,7 @@ class Option extends Model implements Auditable
         $includeGlobalToScope = $includeGlobal;
 
         if (func_num_args() < 3) {
-            $includeGlobalToScope = (bool) config('products.features.owner.include_global', false);
+            $includeGlobalToScope = OwnerScopeConfigFactory::fromConfig('products.owner')->includeGlobal;
         }
 
         /** @var Builder<static> $scoped */
@@ -159,7 +160,7 @@ class Option extends Model implements Auditable
     protected static function booted(): void
     {
         static::creating(function (Option $option): void {
-            if (! (bool) config('products.features.owner.enabled', false)) {
+            if (! OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
                 if (! Product::query()->whereKey($option->product_id)->exists()) {
                     throw new InvalidArgumentException('Invalid product_id: product not found.');
                 }
@@ -167,7 +168,7 @@ class Option extends Model implements Auditable
                 return;
             }
 
-            $includeGlobal = (bool) config('products.features.owner.include_global', false);
+            $includeGlobal = OwnerScopeConfigFactory::fromConfig('products.owner')->includeGlobal;
 
             $product = OwnerWriteGuard::findOrFailForOwner(
                 Product::class,
@@ -185,7 +186,7 @@ class Option extends Model implements Auditable
                 throw new InvalidArgumentException('Cross-tenant write blocked: option product and owner are immutable after creation.');
             }
 
-            if (! (bool) config('products.features.owner.enabled', false)) {
+            if (! OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
                 return;
             }
 

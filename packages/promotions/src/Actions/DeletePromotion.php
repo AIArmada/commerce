@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Promotions\Actions;
 
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Promotions\Models\Promotion;
 use Illuminate\Database\Eloquent\Collection;
@@ -39,7 +40,7 @@ final readonly class DeletePromotion
 
     private function deleteLocked(string $promotionId): bool
     {
-        $locked = config('promotions.features.owner.enabled', false)
+        $locked = OwnerScopeConfigFactory::fromConfig('promotions.owner')->enabled
             ? OwnerWriteGuard::findOrFailForOwner(Promotion::class, $promotionId, lockForUpdate: true)
             : Promotion::query()->whereKey($promotionId)->lockForUpdate()->first();
 

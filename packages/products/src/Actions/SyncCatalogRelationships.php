@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Products\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Products\Models\Attribute;
 use AIArmada\Products\Models\AttributeGroup;
 use AIArmada\Products\Models\AttributeSet;
@@ -23,7 +24,7 @@ final readonly class SyncCatalogRelationships
         DB::transaction(function () use ($record, $ids): void {
             $owner = OwnerContext::resolve();
 
-            if (config('products.features.owner.enabled', false)) {
+            if (OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
                 OwnerContext::assertResolvedOrExplicitGlobal($owner);
             }
 
@@ -43,7 +44,7 @@ final readonly class SyncCatalogRelationships
         DB::transaction(function () use ($record, $ids): void {
             $owner = OwnerContext::resolve();
 
-            if (config('products.features.owner.enabled', false)) {
+            if (OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
                 OwnerContext::assertResolvedOrExplicitGlobal($owner);
             }
 
@@ -63,7 +64,7 @@ final readonly class SyncCatalogRelationships
         DB::transaction(function () use ($record, $ids): void {
             $owner = OwnerContext::resolve();
 
-            if (config('products.features.owner.enabled', false)) {
+            if (OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
                 OwnerContext::assertResolvedOrExplicitGlobal($owner);
             }
 
@@ -83,7 +84,7 @@ final readonly class SyncCatalogRelationships
         DB::transaction(function () use ($record, $ids): void {
             $owner = OwnerContext::resolve();
 
-            if (config('products.features.owner.enabled', false)) {
+            if (OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
                 OwnerContext::assertResolvedOrExplicitGlobal($owner);
             }
 
@@ -103,7 +104,7 @@ final readonly class SyncCatalogRelationships
         DB::transaction(function () use ($record, $ids): void {
             $owner = OwnerContext::resolve();
 
-            if (config('products.features.owner.enabled', false)) {
+            if (OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
                 OwnerContext::assertResolvedOrExplicitGlobal($owner);
             }
 
@@ -127,7 +128,7 @@ final readonly class SyncCatalogRelationships
         DB::transaction(function () use ($record, $ids, $add): void {
             $owner = OwnerContext::resolve();
 
-            if (config('products.features.owner.enabled', false)) {
+            if (OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
                 OwnerContext::assertResolvedOrExplicitGlobal($owner);
             }
 

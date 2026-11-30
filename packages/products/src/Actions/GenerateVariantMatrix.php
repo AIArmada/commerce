@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Products\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Products\Contracts\VariantGeneratorInterface;
 use AIArmada\Products\EntryPoints\Jobs\GenerateVariantsJob;
 use AIArmada\Products\Events\VariantsGenerated;
@@ -68,7 +69,7 @@ final readonly class GenerateVariantMatrix implements VariantGeneratorInterface
         [$product, $variants] = DB::transaction(function () use ($productId, $synchronous): array {
             $query = Product::query();
 
-            if (config('products.features.owner.enabled', false)) {
+            if (OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
                 $owner = OwnerContext::resolve();
                 OwnerContext::assertResolvedOrExplicitGlobal($owner);
                 $query->forOwner($owner, false);
@@ -99,7 +100,7 @@ final readonly class GenerateVariantMatrix implements VariantGeneratorInterface
                     productId: $locked->getKey(),
                     ownerType: $locked->owner_type,
                     ownerId: $locked->owner_id,
-                    ownerIsGlobal: (bool) config('products.features.owner.enabled', false)
+                    ownerIsGlobal: OwnerScopeConfigFactory::fromConfig('products.owner')->enabled
                         && $locked->owner_type === null
                         && $locked->owner_id === null,
                 )->afterCommit();

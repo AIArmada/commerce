@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Promotions\Actions;
 
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Promotions\Models\Promotion;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,7 +19,7 @@ final readonly class IncrementPromotionUsage
                     ->orWhereColumn('usage_count', '<', 'usage_limit');
             });
 
-        if (config('promotions.features.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('promotions.owner')->enabled) {
             $owned = OwnerWriteGuard::findOrFailForOwner(Promotion::class, $promotion->getKey());
             $query->where('owner_type', $owned->owner_type)
                 ->where('owner_id', $owned->owner_id);
