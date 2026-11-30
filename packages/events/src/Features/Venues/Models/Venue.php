@@ -139,7 +139,7 @@ class Venue extends Model implements HasMedia
     }
 
     /**
-     * @return BelongsTo<Model, $this>
+     * @return BelongsTo<Venue, $this>
      */
     public function parentVenue(): BelongsTo
     {
@@ -147,7 +147,7 @@ class Venue extends Model implements HasMedia
     }
 
     /**
-     * @return HasMany<Model, $this>
+     * @return HasMany<Venue, $this>
      */
     public function childVenues(): HasMany
     {

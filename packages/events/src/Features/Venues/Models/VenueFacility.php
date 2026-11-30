@@ -86,7 +86,7 @@ final class VenueFacility extends Model
     }
 
     /**
-     * @return BelongsTo<Model, $this>
+     * @return BelongsTo<Venue, $this>
      */
     public function venue(): BelongsTo
     {
@@ -94,7 +94,7 @@ final class VenueFacility extends Model
     }
 
     /**
-     * @return BelongsTo<Model, $this>
+     * @return BelongsTo<VenueSpace, $this>
      */
     public function venueSpace(): BelongsTo
     {

@@ -174,7 +174,10 @@ class EventSession extends Model implements HasMedia, InheritsOwnerScope
      */
     public function event(): BelongsTo
     {
-        return $this->belongsTo(ModelResolver::eventClass(), 'event_id');
+        /** @var class-string<Event> $eventClass */
+        $eventClass = ModelResolver::eventClass();
+
+        return $this->belongsTo($eventClass, 'event_id');
     }
 
     /**

@@ -18,8 +18,10 @@ use InvalidArgumentException;
 trait ReceivesEngagement
 {
     /**
-     * @param  class-string<Model>  $related
-     * @return MorphMany<Model, $this>
+     * @template TRelated of Model
+     *
+     * @param  class-string<TRelated>  $related
+     * @return MorphMany<TRelated, $this>
      */
     protected function engagementRelation(string $related, string $morphName): MorphMany
     {

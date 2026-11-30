@@ -33,6 +33,7 @@ final class FeatureModule implements FeatureModuleContract
     public function register(Application $app): void
     {
         $this->defaultModelConfig('registration', EventRegistration::class);
+        $app->instance('events.model-type.registration', EventRegistration::class);
         $this->defaultModelConfig('registration_question', EventRegistrationQuestion::class);
         $this->defaultModelConfig('registration_participant', EventRegistrationParticipant::class);
 

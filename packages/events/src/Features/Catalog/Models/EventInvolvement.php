@@ -95,7 +95,10 @@ class EventInvolvement extends Model
      */
     public function event(): BelongsTo
     {
-        return $this->belongsTo(ModelResolver::eventClass(), 'event_id');
+        /** @var class-string<TEvent> $eventClass */
+        $eventClass = ModelResolver::eventClass();
+
+        return $this->belongsTo($eventClass, 'event_id');
     }
 
     /**
