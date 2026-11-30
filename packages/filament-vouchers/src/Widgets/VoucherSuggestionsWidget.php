@@ -44,7 +44,11 @@ final class VoucherSuggestionsWidget extends Widget
 {
     public static function canView(): bool
     {
-        return FilamentPermission::hasAbility('voucher.apply') || Gate::getPolicyFor(Cart::class) !== null;
+        if (Gate::getPolicyFor(Cart::class) !== null) {
+            return Gate::allows('viewAny', Cart::class);
+        }
+
+        return FilamentPermission::hasAbility('voucher.apply');
     }
 
     use VerifiesRecordOwnerContext;

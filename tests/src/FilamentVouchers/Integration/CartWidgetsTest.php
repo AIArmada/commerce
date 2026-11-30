@@ -31,6 +31,7 @@ use AIArmada\Vouchers\Features\Lifecycle\Queries\VoucherSnapshot;
 use Filament\Schemas\Schema;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Gate;
 use Spatie\Permission\PermissionRegistrar;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -352,4 +353,31 @@ it('denies cart voucher mutations without the voucher apply permission', functio
         ->and(ApplyVoucherToCartAction::make()->isAuthorized())->toBeFalse()
         ->and(CartVoucherActions::applyVoucher()->isAuthorized())->toBeFalse()
         ->and(CartVoucherActions::removeVoucher('DENIED')->isAuthorized())->toBeFalse();
+});
+
+final class VoucherWidgetCartPolicy
+{
+    public function viewAny(User $user): bool
+    {
+        return $user->can('cart.view');
+    }
+}
+
+it('requires cart policy viewAny authorization for both voucher application widgets', function (): void {
+    Gate::policy(Cart::class, VoucherWidgetCartPolicy::class);
+
+    $this->actingAs(User::factory()->create());
+
+    expect(QuickApplyVoucherWidget::canView())->toBeFalse()
+        ->and(VoucherSuggestionsWidget::canView())->toBeFalse();
+
+    actingWithVoucherApply();
+
+    expect(QuickApplyVoucherWidget::canView())->toBeFalse()
+        ->and(VoucherSuggestionsWidget::canView())->toBeFalse();
+
+    Gate::define('cart.view', static fn (User $user): bool => true);
+
+    expect(QuickApplyVoucherWidget::canView())->toBeTrue()
+        ->and(VoucherSuggestionsWidget::canView())->toBeTrue();
 });

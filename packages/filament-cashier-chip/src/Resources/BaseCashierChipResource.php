@@ -35,6 +35,25 @@ abstract class BaseCashierChipResource extends Resource
             && parent::canView($record);
     }
 
+    public static function canCreate(): bool
+    {
+        return static::hasBillingPermission('create') && parent::canCreate();
+    }
+
+    public static function canEdit(Model $record): bool
+    {
+        return static::hasBillingPermission('update')
+            && static::getEloquentQuery()->whereKey($record->getKey())->exists()
+            && parent::canEdit($record);
+    }
+
+    public static function canDelete(Model $record): bool
+    {
+        return static::hasBillingPermission('delete')
+            && static::getEloquentQuery()->whereKey($record->getKey())->exists()
+            && parent::canDelete($record);
+    }
+
     protected static function hasBillingPermission(string $action): bool
     {
         return (! config('cashier-chip.features.owner.enabled', false) || OwnerContext::resolve() !== null)

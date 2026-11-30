@@ -5,10 +5,13 @@ declare(strict_types=1);
 use AIArmada\CashierChip\Enums\SubscriptionStatus;
 use AIArmada\CashierChip\Features\Subscriptions\Models\Subscription;
 use AIArmada\CashierChip\Features\Subscriptions\Models\SubscriptionItem;
+use AIArmada\Commerce\Tests\FilamentCashierChip\Fixtures\User;
 use AIArmada\Commerce\Tests\FilamentCashierChip\TestCase;
 use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentCashierChip\CustomerPortal\Pages\BillingDashboard;
+use AIArmada\FilamentCashierChip\Resources\CustomerResource;
+use AIArmada\FilamentCashierChip\Resources\SubscriptionResource;
 use AIArmada\FilamentCashierChip\Widgets\ActiveSubscribersWidget;
 use AIArmada\FilamentCashierChip\Widgets\AttentionRequiredWidget;
 use AIArmada\FilamentCashierChip\Widgets\ChurnRateWidget;
@@ -18,6 +21,7 @@ use AIArmada\FilamentCashierChip\Widgets\SubscriptionDistributionWidget;
 use AIArmada\FilamentCashierChip\Widgets\TrialConversionsWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
 uses(TestCase::class);
@@ -237,4 +241,22 @@ it('denies the billing dashboard and all widgets without billing permissions', f
             expect($widget::canView())->toBeFalse();
         }
     });
+});
+
+it('allows read-only billing operators to view but not mutate subscriptions or customers', function (): void {
+    $user = $this->createUser();
+    $this->actingAs($user);
+    $subscription = filamentCashierChip_createSubscriptionWithItem($user);
+
+    Gate::define('cashier-chip.subscriptions.view', static fn (User $user): bool => true);
+    Gate::define('cashier-chip.customers.view', static fn (User $user): bool => true);
+
+    expect(SubscriptionResource::canView($subscription))->toBeTrue()
+        ->and(SubscriptionResource::canCreate())->toBeFalse()
+        ->and(SubscriptionResource::canEdit($subscription))->toBeFalse()
+        ->and(SubscriptionResource::canDelete($subscription))->toBeFalse()
+        ->and(CustomerResource::canView($user))->toBeTrue()
+        ->and(CustomerResource::canCreate())->toBeFalse()
+        ->and(CustomerResource::canEdit($user))->toBeFalse()
+        ->and(CustomerResource::canDelete($user))->toBeFalse();
 });
