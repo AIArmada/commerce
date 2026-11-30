@@ -13,6 +13,7 @@ use Illuminate\Database\Query\Builder;
 use InvalidArgumentException;
 use JsonException;
 use RuntimeException;
+use stdClass;
 
 /** @internal */
 final class AddressingReferenceRecords
@@ -392,7 +393,7 @@ final class AddressingReferenceRecords
         return $value;
     }
 
-    /** @return Generator<object> */
+    /** @return Generator<stdClass> */
     private function chunked(Builder $query, string $idColumn): Generator
     {
         $query->addSelect($idColumn . ' as _export_id');
