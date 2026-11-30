@@ -26,9 +26,22 @@ final class ExportAddressingReferencesCommand extends Command
 
         $countries = $this->option('country');
         $revision = $this->option('seed-revision');
+        $countryCodes = [];
+
+        if (is_array($countries)) {
+            foreach ($countries as $country) {
+                if (! is_string($country)) {
+                    $this->components->error('Country codes must be strings.');
+
+                    return self::FAILURE;
+                }
+
+                $countryCodes[] = $country;
+            }
+        }
 
         try {
-            $result = $action->execute($output, is_array($countries) ? $countries : [], is_string($revision) && mb_trim($revision) !== '' ? $revision : null);
+            $result = $action->execute($output, $countryCodes, is_string($revision) && mb_trim($revision) !== '' ? $revision : null);
         } catch (Throwable $exception) {
             $this->components->error($exception->getMessage());
 

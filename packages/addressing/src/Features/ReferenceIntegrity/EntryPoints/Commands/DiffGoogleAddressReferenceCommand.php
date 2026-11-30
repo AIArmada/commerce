@@ -18,17 +18,18 @@ class DiffGoogleAddressReferenceCommand extends Command
 
     public function handle(DiffGoogleAddressReferenceAction $diff): int
     {
-        $country = $this->option('all') ? null : $this->argument('country');
+        $all = (bool) $this->option('all');
+        $country = $all ? null : $this->argument('country');
 
-        if (! $this->option('all') && (! is_string($country) || mb_trim($country) === '')) {
+        if (! $all && (! is_string($country) || mb_trim($country) === '')) {
             $this->error('Pass a country code (address:reference:google MY) or --all.');
 
             return self::FAILURE;
         }
 
-        $codes = $this->option('all')
-            ? array_keys(AddressValidationProfiles::all())
-            : [mb_strtoupper(mb_trim((string) $country))];
+        $codes = is_string($country)
+            ? [mb_strtoupper(mb_trim($country))]
+            : array_keys(AddressValidationProfiles::all());
 
         $rows = [];
         $silent = [];

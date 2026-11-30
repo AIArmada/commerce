@@ -76,9 +76,9 @@ class ImportAddressAreasCommand extends Command
             return new CsvAddressAreaSource($csvPath, $sourceKey);
         }
 
-        $sourceKey = (string) $this->argument('source');
+        $sourceKey = $this->argument('source');
 
-        if ($sourceKey === '') {
+        if (! is_string($sourceKey) || $sourceKey === '') {
             throw new InvalidArgumentException('Provide a registered source key or the --csv option.');
         }
 

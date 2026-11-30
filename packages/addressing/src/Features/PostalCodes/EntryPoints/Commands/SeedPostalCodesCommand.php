@@ -17,7 +17,15 @@ class SeedPostalCodesCommand extends Command
 
     public function handle(PostalCodeSeeder $action): int
     {
-        $result = $action->execute($this->argument('country'), ConsoleSeedProgress::for($this->output));
+        $country = $this->argument('country');
+
+        if ($country !== null && ! is_string($country)) {
+            $this->error('Country code must be a string.');
+
+            return self::FAILURE;
+        }
+
+        $result = $action->execute($country, ConsoleSeedProgress::for($this->output));
 
         if ($result['seeded'] === []) {
             $this->warn('No postcode datasets matched.');
