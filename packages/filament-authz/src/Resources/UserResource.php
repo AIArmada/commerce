@@ -29,6 +29,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
+use LogicException;
 use Spatie\Permission\PermissionRegistrar;
 
 class UserResource extends Resource
@@ -43,7 +44,7 @@ class UserResource extends Resource
 
         if (is_string($model) && $model !== '') {
             if (! is_subclass_of($model, Model::class)) {
-                throw new \LogicException('The configured user resource model must extend Eloquent Model.');
+                throw new LogicException('The configured user resource model must extend Eloquent Model.');
             }
 
             return $model;
@@ -55,7 +56,7 @@ class UserResource extends Resource
 
         if (is_string($configured) && $configured !== '') {
             if (! is_subclass_of($configured, Model::class)) {
-                throw new \LogicException('The configured authentication user model must extend Eloquent Model.');
+                throw new LogicException('The configured authentication user model must extend Eloquent Model.');
             }
 
             return $configured;
@@ -64,7 +65,7 @@ class UserResource extends Resource
         $default = mb_rtrim(app()->getNamespace(), '\\') . '\\Models\\User';
 
         if (! is_subclass_of($default, Model::class)) {
-            throw new \LogicException('No valid user resource model is configured.');
+            throw new LogicException('No valid user resource model is configured.');
         }
 
         return $default;

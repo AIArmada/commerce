@@ -41,7 +41,7 @@ use DateTimeInterface;
  * @method string phoneNumber()
  * @method mixed passthrough(mixed $value)
  * @method string postcode()
- * @method mixed randomElement(array $array = [])
+ * @method mixed randomElement(array<array-key, mixed> $array = [])
  * @method float randomFloat(int $nbMaxDecimals = 0, int|float $min = 0, int|float $max = 2147483647)
  * @method int randomNumber(?int $nbDigits = null, bool $strict = false)
  * @method string regexify(string $regex = '')

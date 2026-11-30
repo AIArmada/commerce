@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use LogicException;
 use Spatie\Permission\PermissionRegistrar;
 
 final class UserAuthzForm
@@ -259,7 +260,7 @@ final class UserAuthzForm
 
         $roleClass = $registrar->getRoleClass();
         if (! is_subclass_of($roleClass, Model::class)) {
-            throw new \LogicException('The configured role must extend Eloquent Model.');
+            throw new LogicException('The configured role must extend Eloquent Model.');
         }
 
         $role = new $roleClass;

@@ -14,6 +14,7 @@ use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 use Symfony\Component\HttpFoundation\Response;
 
 final class TrackAffiliateCookie
@@ -35,7 +36,7 @@ final class TrackAffiliateCookie
 
         $cookieName = (string) config('affiliates.cookies.name', 'affiliate_session');
         if ($cookieName === '') {
-            throw new \InvalidArgumentException('Affiliate cookie name must not be empty.');
+            throw new InvalidArgumentException('Affiliate cookie name must not be empty.');
         }
 
         $cookieValue = $request->cookie($cookieName);
