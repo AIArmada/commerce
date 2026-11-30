@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\FilamentCashierChip\Resources\InvoiceResource\Tables;
 
 use AIArmada\Chip\Features\Collect\Models\Purchase;
-use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
 use Filament\Support\Enums\FontWeight;
@@ -16,7 +15,6 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use RuntimeException;
 
 final class InvoiceTable
 {
@@ -135,20 +133,7 @@ final class InvoiceTable
                     ->label('High Value (≥ 1,000)')
                     ->toggle()
                     ->query(function (Builder $query): Builder {
-                        $driver = ConnectionDriver::name($query->getConnection());
-                        $amount = 100000; // 1000 in cents
-
-                        return match ($driver) {
-                            'pgsql' => $query->whereRaw(
-                                'COALESCE((purchase->>\'total\')::int, (purchase->\'total\'->>\'amount\')::int) >= ?',
-                                [$amount]
-                            ),
-                            'sqlite' => $query->whereRaw(
-                                "CAST(COALESCE(json_extract(purchase, '$.total'), json_extract(purchase, '$.total.amount')) AS INTEGER) >= ?",
-                                [$amount]
-                            ),
-                            default => throw new RuntimeException('Invoice filters support only PostgreSQL and SQLite.'),
-                        };
+                        return $query->where('total_minor', '>=', 100000);
                     }),
             ], layout: FiltersLayout::AboveContentCollapsible)
             ->actions([
