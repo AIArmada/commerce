@@ -29,10 +29,10 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property int|null $min_charge
  * @property int|null $max_charge
  * @property int|null $free_shipping_threshold
- * @property array|null $rate_table
+ * @property array<array{min_weight?: int, max_weight?: int, rate?: int}>|null $rate_table
  * @property int|null $estimated_days_min
  * @property int|null $estimated_days_max
- * @property array|null $conditions
+ * @property array<string, mixed>|null $conditions
  * @property bool $active
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at

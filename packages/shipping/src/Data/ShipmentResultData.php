@@ -8,6 +8,7 @@ final readonly class ShipmentResultData
 {
     /**
      * @param  array<string>  $errors
+     * @param  array<string, mixed>|null  $rawResponse
      */
     public function __construct(
         public bool $success,

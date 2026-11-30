@@ -318,6 +318,7 @@ class RateShoppingEngine implements ShopRates
 
     /**
      * @param  array<PackageData>  $packages
+     * @param  array<string, mixed>  $options
      */
     protected function getFallbackRate(AddressData $origin, AddressData $destination, array $packages, array $options): ?RateQuoteData
     {

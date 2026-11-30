@@ -26,9 +26,9 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property string $name
  * @property string $code
  * @property string $type
- * @property array|null $countries
- * @property array|null $states
- * @property array|null $postcode_ranges
+ * @property array<string>|null $countries
+ * @property array<string>|null $states
+ * @property array<array{from?: string, to?: string}>|null $postcode_ranges
  * @property float|null $center_lat
  * @property float|null $center_lng
  * @property int|null $radius_km

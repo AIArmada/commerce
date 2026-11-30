@@ -30,7 +30,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property int $declared_value
  * @property string|null $hs_code
  * @property string|null $origin_country
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  * @property-read Shipment $shipment

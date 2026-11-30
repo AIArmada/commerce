@@ -8,6 +8,7 @@ use DateTimeInterface;
 
 final readonly class TrackingEventData
 {
+    /** @param array<string, mixed>|null $raw */
     public function __construct(
         public string $code,
         public string $description,

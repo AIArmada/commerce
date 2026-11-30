@@ -9,6 +9,7 @@ use DateTimeInterface;
 
 final readonly class RateQuoteData
 {
+    /** @param array<array-key, mixed>|null $restrictions */
     public function __construct(
         public string $carrier,
         public string $service,

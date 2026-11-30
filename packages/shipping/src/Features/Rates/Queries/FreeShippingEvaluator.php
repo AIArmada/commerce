@@ -21,8 +21,13 @@ class FreeShippingEvaluator implements EvaluateFreeShipping
 {
     protected FreeShippingPolicyRegistry $registry;
 
+    /** @var array<string, mixed> */
     protected array $config = [];
 
+    /**
+     * @param  FreeShippingPolicyRegistry|array<string, mixed>  $registry
+     * @param  array<string, mixed>  $config
+     */
     public function __construct(
         FreeShippingPolicyRegistry | array $registry = [],
         array $config = [],
