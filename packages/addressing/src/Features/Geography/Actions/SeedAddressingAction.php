@@ -30,14 +30,11 @@ final readonly class SeedAddressingAction implements AddressingDatasetSeeder
      * then every bundled postcode dataset. This is the single entry point apps
      * should call.
      *
-     * @param  (callable(string, int, int, string|null=): void)|null  $progress
+     * @param  (callable(string, int, int, string=): void)|null  $progress
      * @return array{countries: array<string, mixed>, references: array<string, mixed>, states: array<string, mixed>, cities: array<string, mixed>, geographies: array<string, mixed>, postal_codes: array{seeded: list<string>, skipped: list<string>, codes: array<string, array{created: int, updated: int, skipped: int, links: int}>}}
      */
     public function execute(?callable $progress = null): array
     {
-        $progress = $progress === null ? null : static function (string $phase, int $done, int $total, ?string $label = null) use ($progress): void {
-            $progress($phase, $done, $total, $label);
-        };
         $countries = $this->seedCountries->execute($progress);
         $references = $this->seedCountryReferences->execute($progress);
         $states = $this->seedStates->execute(null, $progress);
