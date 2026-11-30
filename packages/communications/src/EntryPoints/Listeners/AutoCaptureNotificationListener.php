@@ -112,10 +112,10 @@ final class AutoCaptureNotificationListener
             return true;
         }
 
-        $family = method_exists($notification, 'notificationFamily')
+        $family = is_object($notification) && method_exists($notification, 'notificationFamily')
             ? $notification->notificationFamily()
             : null;
-        $trigger = method_exists($notification, 'notificationTrigger')
+        $trigger = is_object($notification) && method_exists($notification, 'notificationTrigger')
             ? $notification->notificationTrigger()
             : null;
 

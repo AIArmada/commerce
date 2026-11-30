@@ -41,10 +41,16 @@ final class DispatchDueCommunicationsCommand extends Command
             return null; // explicit global
         }
 
-        if (str_contains($owner, ':')) {
+        if (is_string($owner) && str_contains($owner, ':')) {
             [$type, $id] = explode(':', $owner, 2);
 
-            return OwnerContext::fromTypeAndId($type, $id);
+            $resolved = OwnerContext::fromTypeAndId($type, $id);
+
+            if ($resolved === null) {
+                throw new InvalidArgumentException('The specified owner does not exist.');
+            }
+
+            return $resolved;
         }
 
         throw new InvalidArgumentException('Invalid --owner format. Use "TypeClass:id" (e.g. "App\Models\Team:1").');
