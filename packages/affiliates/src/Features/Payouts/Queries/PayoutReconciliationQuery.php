@@ -214,9 +214,6 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
      * @param  Collection<int, AffiliatePayout>  $payouts
      * @param  Collection<int, AffiliatePayout>  $completed
      * @param  Collection<int, AffiliatePayout>  $failed
-     * @return array{total: int|null, completed: int|null, failed: int|null, pending: int|null, currency: string, converted: bool}
-     */
-    /**
      * @return array{total: int|null, completed: int|null, failed: int|null, pending: int|null, currency: string, converted: bool, conversion: array{currency: string, as_of: string, source: string}|null}
      */
     private function summarizeAmounts(Collection $payouts, Collection $completed, Collection $failed, ?DateTimeInterface $asOf = null): array
@@ -367,6 +364,7 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
     }
 
     /**
+     * @param  Collection<int, AffiliatePayout>  $payouts
      * @param  array<string, array{total_minor: int, currencies: list<string>, count: int}>  $conversionTotals
      * @return list<array<string, string>>
      */
@@ -391,6 +389,7 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
     }
 
     /**
+     * @param  Collection<int, AffiliatePayout>  $payouts
      * @param  array<string, array{total_minor: int, currencies: list<string>, count: int}>  $conversionTotals
      * @return list<array<string, int|string>>
      */

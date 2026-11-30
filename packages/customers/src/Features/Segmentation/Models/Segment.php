@@ -48,7 +48,9 @@ use OwenIt\Auditing\Contracts\Auditable;
 class Segment extends Model implements Auditable
 {
     use HasCommerceAudit;
+    /** @use HasFactory<SegmentFactory> */
     use HasFactory;
+
     use HasOwner;
     use HasOwnerScopeConfig;
     use HasOwnerScopeKey;
