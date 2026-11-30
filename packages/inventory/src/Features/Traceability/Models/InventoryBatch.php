@@ -92,8 +92,6 @@ final class InventoryBatch extends Model implements Auditable
     ];
 
     /**
-     * The attributes that are mass assignable.
-     *
      * @var list<string>
      */
     protected $fillable = [
@@ -121,17 +119,11 @@ final class InventoryBatch extends Model implements Auditable
         'metadata',
     ];
 
-    /**
-     * Get the table associated with the model.
-     */
     public function getTable(): string
     {
         return config('inventory.database.tables.batches', 'inventory_batches');
     }
 
-    /**
-     * Get the inventoryable model.
-     */
     public function inventoryable(): MorphTo
     {
         return $this->morphTo();
@@ -144,17 +136,11 @@ final class InventoryBatch extends Model implements Auditable
             || InventorySerial::query()->withoutGlobalScopes()->where('batch_id', $this->getKey())->exists();
     }
 
-    /**
-     * Get available quantity.
-     */
     public function getAvailableAttribute(): int
     {
         return max(0, $this->quantity_on_hand - $this->quantity_reserved);
     }
 
-    /**
-     * Check if batch is expired.
-     */
     public function getIsExpiredAttribute(): bool
     {
         if ($this->expires_at === null) {
@@ -164,9 +150,6 @@ final class InventoryBatch extends Model implements Auditable
         return $this->expires_at->lte(CarbonImmutable::now());
     }
 
-    /**
-     * Get days until expiry.
-     */
     public function getDaysUntilExpiryAttribute(): ?int
     {
         if ($this->expires_at === null) {
@@ -192,17 +175,11 @@ final class InventoryBatch extends Model implements Auditable
         return $this->days_until_expiry;
     }
 
-    /**
-     * Get the batch status as enum.
-     */
     public function getStatusEnum(): BatchStatus
     {
         return BatchStatus::from($this->status);
     }
 
-    /**
-     * Check if batch can be allocated.
-     */
     public function canAllocate(): bool
     {
         return $this->getStatusEnum()->isAllocatable()
@@ -210,9 +187,6 @@ final class InventoryBatch extends Model implements Auditable
             && $this->available > 0;
     }
 
-    /**
-     * Check if batch is expiring soon.
-     */
     public function isExpiringSoon(int $days = 30): bool
     {
         if ($this->expires_at === null) {
@@ -225,8 +199,6 @@ final class InventoryBatch extends Model implements Auditable
     }
 
     /**
-     * Scope to filter by status.
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -236,8 +208,6 @@ final class InventoryBatch extends Model implements Auditable
     }
 
     /**
-     * Scope to filter active batches only.
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -247,8 +217,6 @@ final class InventoryBatch extends Model implements Auditable
     }
 
     /**
-     * Scope to filter allocatable batches.
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -263,8 +231,6 @@ final class InventoryBatch extends Model implements Auditable
     }
 
     /**
-     * Scope to filter expiring batches.
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -276,8 +242,6 @@ final class InventoryBatch extends Model implements Auditable
     }
 
     /**
-     * Scope to filter expired batches.
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -288,8 +252,6 @@ final class InventoryBatch extends Model implements Auditable
     }
 
     /**
-     * Scope to order by FEFO (First Expired, First Out).
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -301,8 +263,6 @@ final class InventoryBatch extends Model implements Auditable
     }
 
     /**
-     * Scope to order by FIFO (First In, First Out).
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -312,8 +272,6 @@ final class InventoryBatch extends Model implements Auditable
     }
 
     /**
-     * Scope to filter by location.
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -322,9 +280,6 @@ final class InventoryBatch extends Model implements Auditable
         return $query->where('location_id', $locationId);
     }
 
-    /**
-     * Handle model lifecycle events.
-     */
     protected static function booted(): void
     {
         static::saving(function (InventoryBatch $batch): void {
@@ -355,17 +310,12 @@ final class InventoryBatch extends Model implements Auditable
         });
     }
 
-    /**
-     * Create a new factory instance for the model.
-     */
     protected static function newFactory(): InventoryBatchFactory
     {
         return InventoryBatchFactory::new();
     }
 
     /**
-     * Get the attributes that should be cast.
-     *
      * @return array<string, string>
      */
     protected function casts(): array

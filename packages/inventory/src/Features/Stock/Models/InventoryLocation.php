@@ -96,8 +96,6 @@ final class InventoryLocation extends Model implements Auditable
     public const DEFAULT_LOCATION_CODE = 'DEFAULT';
 
     /**
-     * The attributes that are mass assignable.
-     *
      * @var list<string>
      */
     protected $fillable = [
@@ -125,17 +123,12 @@ final class InventoryLocation extends Model implements Auditable
         'metadata',
     ];
 
-    /**
-     * Get the table associated with the model.
-     */
     public function getTable(): string
     {
         return config('inventory.database.tables.locations', 'inventory_locations');
     }
 
     /**
-     * Get all inventory levels at this location.
-     *
      * @return HasMany<InventoryLevel, $this>
      */
     public function inventoryLevels(): HasMany
@@ -144,8 +137,6 @@ final class InventoryLocation extends Model implements Auditable
     }
 
     /**
-     * Get movements originating from this location.
-     *
      * @return HasMany<InventoryMovement, $this>
      */
     public function movementsFrom(): HasMany
@@ -154,8 +145,6 @@ final class InventoryLocation extends Model implements Auditable
     }
 
     /**
-     * Get movements arriving at this location.
-     *
      * @return HasMany<InventoryMovement, $this>
      */
     public function movementsTo(): HasMany
@@ -185,8 +174,6 @@ final class InventoryLocation extends Model implements Auditable
     }
 
     /**
-     * Scope to only active locations.
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -196,8 +183,6 @@ final class InventoryLocation extends Model implements Auditable
     }
 
     /**
-     * Scope to order by priority (highest first).
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -206,17 +191,11 @@ final class InventoryLocation extends Model implements Auditable
         return $query->orderByDesc('priority');
     }
 
-    /**
-     * Check if this is the default location.
-     */
     public function isDefault(): bool
     {
         return $this->code === self::DEFAULT_LOCATION_CODE;
     }
 
-    /**
-     * Get the temperature zone as enum.
-     */
     public function getTemperatureZoneEnum(): ?TemperatureZone
     {
         if ($this->temperature_zone === null) {
@@ -226,9 +205,6 @@ final class InventoryLocation extends Model implements Auditable
         return TemperatureZone::from($this->temperature_zone);
     }
 
-    /**
-     * Check if this location can store items requiring a specific temperature zone.
-     */
     public function canStoreTemperatureZone(TemperatureZone $required): bool
     {
         $current = $this->getTemperatureZoneEnum();
@@ -241,17 +217,12 @@ final class InventoryLocation extends Model implements Auditable
         return $current->isCompatibleWith($required);
     }
 
-    /**
-     * Check if this location can store hazardous materials.
-     */
     public function canStoreHazmat(): bool
     {
         return $this->is_hazmat_certified;
     }
 
     /**
-     * Get coordinates as array.
-     *
      * @return array{x: float|null, y: float|null, z: float|null}
      */
     public function getCoordinates(): array
@@ -263,9 +234,6 @@ final class InventoryLocation extends Model implements Auditable
         ];
     }
 
-    /**
-     * Set coordinates.
-     */
     public function setCoordinates(?float $x, ?float $y, ?float $z = null): self
     {
         $this->coordinate_x = $x;
@@ -275,9 +243,6 @@ final class InventoryLocation extends Model implements Auditable
         return $this;
     }
 
-    /**
-     * Calculate distance to another location.
-     */
     public function distanceTo(self $other): ?float
     {
         if ($this->coordinate_x === null || $other->coordinate_x === null) {
@@ -291,9 +256,6 @@ final class InventoryLocation extends Model implements Auditable
         return sqrt($dx * $dx + $dy * $dy + $dz * $dz);
     }
 
-    /**
-     * Get the capacity utilization percentage.
-     */
     public function getUtilizationPercentage(): ?float
     {
         if ($this->capacity === null || $this->capacity === 0) {
@@ -303,9 +265,6 @@ final class InventoryLocation extends Model implements Auditable
         return ($this->current_utilization / $this->capacity) * 100;
     }
 
-    /**
-     * Check if location has available capacity.
-     */
     public function hasAvailableCapacity(int $required = 1): bool
     {
         if ($this->capacity === null) {
@@ -316,8 +275,6 @@ final class InventoryLocation extends Model implements Auditable
     }
 
     /**
-     * Scope to filter by temperature zone.
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -327,8 +284,6 @@ final class InventoryLocation extends Model implements Auditable
     }
 
     /**
-     * Scope to filter hazmat certified locations.
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -338,8 +293,6 @@ final class InventoryLocation extends Model implements Auditable
     }
 
     /**
-     * Scope to filter by available capacity.
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -352,8 +305,6 @@ final class InventoryLocation extends Model implements Auditable
     }
 
     /**
-     * Scope to order by pick sequence.
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -362,9 +313,6 @@ final class InventoryLocation extends Model implements Auditable
         return $query->orderBy('pick_sequence');
     }
 
-    /**
-     * Handle model lifecycle events.
-     */
     protected static function booted(): void
     {
         static::creating(function (InventoryLocation $location): void {
@@ -485,9 +433,6 @@ final class InventoryLocation extends Model implements Auditable
 
     public ?int $previousDepthForRebuild = null;
 
-    /**
-     * Update path and depth from the current parent.
-     */
     protected function updatePathAndDepth(): void
     {
         if ($this->parent_id === null) {
@@ -528,9 +473,6 @@ final class InventoryLocation extends Model implements Auditable
         $this->depth = $depth;
     }
 
-    /**
-     * Walk the ancestor chain to reject self-parenting and cycles.
-     */
     private function assertNoHierarchyCycle(InventoryLocation $parent): void
     {
         $seen = [$this->getKey()];
@@ -568,17 +510,12 @@ final class InventoryLocation extends Model implements Auditable
         $this->previousDepthForRebuild = is_int($previousDepth) ? $previousDepth : null;
     }
 
-    /**
-     * Create a new factory instance for the model.
-     */
     protected static function newFactory(): InventoryLocationFactory
     {
         return InventoryLocationFactory::new();
     }
 
     /**
-     * Get the attributes that should be cast.
-     *
      * @return array<string, string>
      */
     protected function casts(): array
