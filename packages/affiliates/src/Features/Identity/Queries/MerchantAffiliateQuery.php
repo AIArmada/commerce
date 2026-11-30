@@ -12,6 +12,7 @@ use AIArmada\CommerceSupport\Data\OwnerTableReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScope;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -50,7 +51,7 @@ final class MerchantAffiliateQuery implements MerchantIdentity
             return null;
         }
 
-        if (! config('affiliates.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             return $this->find($id);
         }
 

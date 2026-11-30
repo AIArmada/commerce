@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Features\Conversions\Api\PayoutConversionSelection;
 use AIArmada\Affiliates\Features\Conversions\Api\PayoutSelectionRecord;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -30,7 +31,7 @@ final readonly class SelectPayoutConversions implements PayoutConversionSelectio
             }
         }
 
-        $query = AffiliateConversion::query()->forOwner(includeGlobal: ! OwnerScopeOverride::suppressIncludeGlobal() && (bool) config('affiliates.owner.include_global', false))
+        $query = AffiliateConversion::query()->forOwner(includeGlobal: ! OwnerScopeOverride::suppressIncludeGlobal() && OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal)
             ->whereIn('id', $conversionIds)
             ->where(static fn ($query) => $query->where('commission_minor', '>', 0)->orWhere(static fn ($adjustments) => $adjustments->where('conversion_type', 'adjustment')->where('commission_minor', '<', 0)))
             ->where('status', ApprovedConversion::value())
@@ -93,7 +94,7 @@ final readonly class SelectPayoutConversions implements PayoutConversionSelectio
             return new PayoutAllocation([], 0);
         }
 
-        $query = AffiliateConversion::query()->forOwner(includeGlobal: ! OwnerScopeOverride::suppressIncludeGlobal() && (bool) config('affiliates.owner.include_global', false))
+        $query = AffiliateConversion::query()->forOwner(includeGlobal: ! OwnerScopeOverride::suppressIncludeGlobal() && OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal)
             ->where('affiliate_id', $affiliateId)
             ->where('status', ApprovedConversion::value())
             ->whereNull('affiliate_payout_id')

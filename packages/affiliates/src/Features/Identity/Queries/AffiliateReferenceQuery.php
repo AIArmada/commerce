@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReference;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateReferenceReader;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\CommerceSupport\Support\LikeSearch;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Str;
@@ -24,13 +25,13 @@ final readonly class AffiliateReferenceQuery implements AffiliateReferenceReader
             return false;
         }
 
-        if (! config('affiliates.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             return Affiliate::query()->whereKey($id)->exists();
         }
 
         try {
             return Affiliate::query()->forOwner(
-                includeGlobal: ! OwnerScopeOverride::suppressIncludeGlobal() && (bool) config('affiliates.owner.include_global', false),
+                includeGlobal: ! OwnerScopeOverride::suppressIncludeGlobal() && OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal,
             )->whereKey($id)->exists();
         } catch (AuthorizationException | InvalidArgumentException | RuntimeException) {
             return false;
@@ -79,7 +80,7 @@ final readonly class AffiliateReferenceQuery implements AffiliateReferenceReader
     /** @return array<string, string> */
     public function options(string $search = '', int $limit = 50): array
     {
-        $query = Affiliate::query()->forOwner(includeGlobal: ! OwnerScopeOverride::suppressIncludeGlobal() && (bool) config('affiliates.owner.include_global', false));
+        $query = Affiliate::query()->forOwner(includeGlobal: ! OwnerScopeOverride::suppressIncludeGlobal() && OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal);
         $search = mb_trim($search);
 
         if ($search !== '') {
@@ -101,7 +102,7 @@ final readonly class AffiliateReferenceQuery implements AffiliateReferenceReader
             return null;
         }
 
-        $name = Affiliate::query()->forOwner(includeGlobal: ! OwnerScopeOverride::suppressIncludeGlobal() && (bool) config('affiliates.owner.include_global', false))->whereKey($id)->value('name');
+        $name = Affiliate::query()->forOwner(includeGlobal: ! OwnerScopeOverride::suppressIncludeGlobal() && OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal)->whereKey($id)->value('name');
 
         return is_string($name) ? $name : null;
     }

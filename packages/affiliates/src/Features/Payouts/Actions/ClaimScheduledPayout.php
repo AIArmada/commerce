@@ -16,6 +16,7 @@ use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutOperation;
 use AIArmada\Affiliates\Features\Payouts\States\PendingPayout;
 use AIArmada\Affiliates\Features\Payouts\States\ProcessingPayout;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use Carbon\CarbonImmutable;
 use LogicException;
@@ -37,7 +38,7 @@ final class ClaimScheduledPayout
         $affiliate = app(AffiliateProfileReader::class)->find(
             $affiliateId,
             $connectionIdentity,
-            includeGlobal: ! OwnerScopeOverride::suppressIncludeGlobal() && (bool) config('affiliates.owner.include_global', false),
+            includeGlobal: ! OwnerScopeOverride::suppressIncludeGlobal() && OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal,
         );
         $currency = mb_strtoupper($currency ?? $affiliate->currency ?? (string) config('affiliates.currency.default', 'MYR'));
 
@@ -90,7 +91,7 @@ final class ClaimScheduledPayout
             $preview = app(AffiliateProfileReader::class)->find(
                 $affiliateId,
                 $connectionIdentity,
-                includeGlobal: ! OwnerScopeOverride::suppressIncludeGlobal() && (bool) config('affiliates.owner.include_global', false),
+                includeGlobal: ! OwnerScopeOverride::suppressIncludeGlobal() && OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal,
             );
 
             if ($preview === null) {

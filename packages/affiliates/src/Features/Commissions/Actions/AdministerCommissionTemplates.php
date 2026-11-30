@@ -11,6 +11,7 @@ use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionTemplate;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAdministration;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramAdministration;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
@@ -26,7 +27,7 @@ final readonly class AdministerCommissionTemplates implements CommissionTemplate
     {
         return (new AffiliateCommissionTemplate)->getConnection()->transaction(function () use ($attributes): string {
             $template = new AffiliateCommissionTemplate($this->attributes($attributes));
-            if (config('affiliates.owner.enabled', false)) {
+            if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
                 $owner = OwnerContext::resolveConfigured(AffiliateCommissionTemplate::ownerScopeConfig());
                 OwnerContext::assertResolvedOrExplicitGlobal($owner, 'Template creation requires an owner context or explicit global context.');
                 if ($owner !== null) {
@@ -184,7 +185,7 @@ final readonly class AdministerCommissionTemplates implements CommissionTemplate
 
     private function lockTemplate(string $templateId): AffiliateCommissionTemplate
     {
-        if (config('affiliates.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             OwnerWriteGuard::findOrFailForOwner(AffiliateCommissionTemplate::class, $templateId);
         }
 
@@ -198,7 +199,7 @@ final readonly class AdministerCommissionTemplates implements CommissionTemplate
             if ($template->exists) {
                 $query->whereKeyNot($template->getKey());
             }
-            if (config('affiliates.owner.enabled', false)) {
+            if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
                 $query->where('owner_type', $template->owner_type)->where('owner_id', $template->owner_id);
             }
             $query->update(['is_default' => false, 'default_owner_key' => null]);

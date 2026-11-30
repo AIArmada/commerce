@@ -8,6 +8,7 @@ use AIArmada\Affiliates\Features\Attribution\Api\AttributionConversionReader;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionConversionRecord;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionEvidence;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -53,7 +54,7 @@ final readonly class ReadAttributionConversions implements AttributionConversion
         $this->assertConnection($connectionIdentity);
         $this->assertId($id);
 
-        $row = (bool) config('affiliates.owner.enabled', false)
+        $row = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
             ? OwnerWriteGuard::findOrFailForOwner(AffiliateAttribution::class, $id)
             : AffiliateAttribution::query()->findOrFail($id);
 
@@ -70,7 +71,7 @@ final readonly class ReadAttributionConversions implements AttributionConversion
 
         $query = AffiliateAttribution::query()->whereKey($id);
 
-        if ((bool) config('affiliates.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             $query->where('owner_type', $ownerType)->where('owner_id', $ownerId);
         }
 

@@ -10,6 +10,7 @@ use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Identity\Queries\GenerateAffiliateCode;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Contacting\Data\ContactMethodData;
 use Carbon\CarbonImmutable;
@@ -178,7 +179,7 @@ final readonly class CreateAffiliate
             throw new InvalidArgumentException('Parent affiliate id is invalid.');
         }
 
-        if (config('affiliates.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             OwnerWriteGuard::findOrFailForOwner(
                 Affiliate::class,
                 $parentId,

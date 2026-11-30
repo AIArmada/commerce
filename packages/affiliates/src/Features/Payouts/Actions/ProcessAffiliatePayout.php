@@ -21,6 +21,7 @@ use AIArmada\Affiliates\Features\Payouts\States\FailedPayout;
 use AIArmada\Affiliates\Features\Payouts\States\PendingPayout;
 use AIArmada\Affiliates\Features\Payouts\States\ProcessingPayout;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Carbon\CarbonImmutable;
@@ -49,11 +50,11 @@ final readonly class ProcessAffiliatePayout
             throw new LogicException('Payout processing requires a shared database connection.');
         }
 
-        if ((bool) config('affiliates.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             OwnerWriteGuard::findOrFailForOwner(
                 AffiliatePayout::class,
                 $payout->getKey(),
-                includeGlobal: (bool) config('affiliates.owner.include_global', false) && ! OwnerScopeOverride::suppressIncludeGlobal(),
+                includeGlobal: OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal && ! OwnerScopeOverride::suppressIncludeGlobal(),
             );
         }
 
@@ -62,8 +63,8 @@ final readonly class ProcessAffiliatePayout
             $claim = $connection->transaction(function () use ($payout): array {
                 $lockedQuery = AffiliatePayout::query();
 
-                if ((bool) config('affiliates.owner.enabled', false)) {
-                    $lockedQuery->forOwner(includeGlobal: (bool) config('affiliates.owner.include_global', false) && ! OwnerScopeOverride::suppressIncludeGlobal());
+                if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
+                    $lockedQuery->forOwner(includeGlobal: OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal && ! OwnerScopeOverride::suppressIncludeGlobal());
                 }
 
                 $locked = $lockedQuery->lockForUpdate()->find($payout->getKey());
@@ -265,8 +266,8 @@ final readonly class ProcessAffiliatePayout
         $connection->transaction(function () use ($payout, $result, $notes, $leaseExpiresAt, $knownReference): bool {
             $lockedQuery = AffiliatePayout::query();
 
-            if ((bool) config('affiliates.owner.enabled', false)) {
-                $lockedQuery->forOwner(includeGlobal: (bool) config('affiliates.owner.include_global', false) && ! OwnerScopeOverride::suppressIncludeGlobal());
+            if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
+                $lockedQuery->forOwner(includeGlobal: OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal && ! OwnerScopeOverride::suppressIncludeGlobal());
             }
 
             $locked = $lockedQuery->lockForUpdate()->find($payout->getKey());

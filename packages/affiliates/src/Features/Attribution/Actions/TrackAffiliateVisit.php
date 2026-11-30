@@ -15,6 +15,7 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use AIArmada\Affiliates\Support\IpHasher;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -201,7 +202,7 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
 
     private function applyOwnerScope(Builder $query): Builder
     {
-        if (! config('affiliates.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             return $query;
         }
 
@@ -213,7 +214,7 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
 
     private function resolveOwner(): ?Model
     {
-        if (! config('affiliates.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             return null;
         }
 

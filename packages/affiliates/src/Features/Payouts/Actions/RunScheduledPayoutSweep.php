@@ -8,6 +8,7 @@ use AIArmada\Affiliates\Contracts\MerchantIdentity;
 use AIArmada\Affiliates\Features\Conversions\Api\BalanceReader;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\Affiliates\Features\Payouts\Api\ScheduledPayoutSweep;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Closure;
 use Throwable;
 
@@ -19,7 +20,7 @@ final readonly class RunScheduledPayoutSweep implements ScheduledPayoutSweep
     {
         $affiliateId = $affiliateId !== null && mb_trim($affiliateId) !== '' ? mb_trim($affiliateId) : null;
 
-        if ($affiliateId !== null && (bool) config('affiliates.owner.enabled', false)) {
+        if ($affiliateId !== null && OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             app(AffiliateAccessGuard::class)->assertCanWrite($affiliateId, app(MerchantIdentity::class)->ownerTable()->connectionIdentity);
         }
 

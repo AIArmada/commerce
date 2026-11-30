@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Identity\Queries;
 
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Str;
@@ -81,7 +82,7 @@ final class ValidateAffiliateParentAssignment
             $parentAffiliate = OwnerWriteGuard::findOrFailForOwner(
                 Affiliate::class,
                 $parentAffiliateId,
-                includeGlobal: (bool) config('affiliates.owner.include_global', false),
+                includeGlobal: OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal,
                 message: 'Selected parent affiliate is not accessible in the current owner scope.',
             );
 

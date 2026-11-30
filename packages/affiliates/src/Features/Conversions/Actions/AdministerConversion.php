@@ -8,6 +8,7 @@ use AIArmada\Affiliates\Enums\ConversionStatus as Status;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionAdministration;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
@@ -94,7 +95,7 @@ final readonly class AdministerConversion implements ConversionAdministration
 
     private function lockConversion(string $conversionId): AffiliateConversion
     {
-        if ((bool) config('affiliates.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             OwnerWriteGuard::findOrFailForOwner(AffiliateConversion::class, $conversionId);
         }
 

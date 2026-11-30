@@ -18,6 +18,7 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use AIArmada\Affiliates\Support\PayoutMinimums;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
@@ -51,7 +52,7 @@ final readonly class ApplyConversionAccounting
                     throw new LogicException('Conversion accounting requires an accessible affiliate.');
                 }
 
-                if (config('affiliates.owner.enabled', false)
+                if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
                     && ($lockedAffiliate->reference->ownerType !== $ownerType
                         || ($lockedAffiliate->reference->ownerId === null ? null : (string) $lockedAffiliate->reference->ownerId) !== $ownerId)) {
                     throw new LogicException('Conversion accounting owner does not match the affiliate.');

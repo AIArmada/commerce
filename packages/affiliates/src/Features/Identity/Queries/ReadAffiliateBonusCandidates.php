@@ -8,6 +8,7 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateBonusCandidate;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateBonusReader;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\States\Active;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
@@ -45,7 +46,7 @@ final readonly class ReadAffiliateBonusCandidates implements AffiliateBonusReade
                 ->where('status', Active::$name)
                 ->whereCommercialPurpose();
 
-            if (config('affiliates.owner.enabled', false)) {
+            if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
                 foreach (['owner_type', 'owner_id'] as $column) {
                     $left = $query->getModel()->qualifyColumn($column);
                     $right = $parentTable . '.' . $column;

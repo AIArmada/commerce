@@ -14,6 +14,7 @@ use AIArmada\Affiliates\States\Active;
 use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\JoinClause;
@@ -123,14 +124,14 @@ final readonly class QueryPerformanceBonuses implements PerformanceBonusQueries
             ->orderBy("{$affiliatesTable}.id")
             ->limit($limit);
 
-        if ((bool) config('affiliates.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             $owner = OwnerContext::resolve();
             OwnerContext::assertResolvedOrExplicitGlobal(
                 $owner,
                 'Performance bonus queries require an owner context or explicit global context.',
             );
 
-            $includeGlobal = (bool) config('affiliates.owner.include_global', false) && ! OwnerScopeOverride::suppressIncludeGlobal();
+            $includeGlobal = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal && ! OwnerScopeOverride::suppressIncludeGlobal();
 
             OwnerQuery::applyToQueryBuilder(
                 $query,
