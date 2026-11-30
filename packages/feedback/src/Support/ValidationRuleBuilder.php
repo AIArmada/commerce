@@ -8,10 +8,11 @@ use AIArmada\Feedback\Enums\FeedbackQuestionType;
 use AIArmada\Feedback\Features\Forms\Api\QuestionDefinition;
 use Closure;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\In;
 
 final class ValidationRuleBuilder
 {
-    /** @return list<string|Closure|\Illuminate\Validation\Rules\In> */
+    /** @return list<string|Closure|In> */
     public function build(QuestionDefinition $question): array
     {
         $rules = [];
@@ -44,9 +45,9 @@ final class ValidationRuleBuilder
     }
 
     /**
-     * @param  list<string|Closure|\Illuminate\Validation\Rules\In>  $rules
+     * @param  list<string|Closure|In>  $rules
      * @param  array<string, mixed>  $settings
-     * @return list<string|Closure|\Illuminate\Validation\Rules\In>
+     * @return list<string|Closure|In>
      */
     private function inputRules(FeedbackQuestionType $type, QuestionDefinition $question, array $rules, array $settings): array
     {
@@ -85,8 +86,8 @@ final class ValidationRuleBuilder
     }
 
     /**
-     * @param  list<string|Closure|\Illuminate\Validation\Rules\In>  $rules
-     * @return list<string|Closure|\Illuminate\Validation\Rules\In>
+     * @param  list<string|Closure|In>  $rules
+     * @return list<string|Closure|In>
      */
     private function choiceRules(FeedbackQuestionType $type, QuestionDefinition $question, array $rules): array
     {
@@ -125,9 +126,9 @@ final class ValidationRuleBuilder
     }
 
     /**
-     * @param  list<string|Closure|\Illuminate\Validation\Rules\In>  $rules
+     * @param  list<string|Closure|In>  $rules
      * @param  array<string, mixed>  $settings
-     * @return list<string|Closure|\Illuminate\Validation\Rules\In>
+     * @return list<string|Closure|In>
      */
     private function scoredRules(FeedbackQuestionType $type, QuestionDefinition $question, array $rules, array $settings): array
     {

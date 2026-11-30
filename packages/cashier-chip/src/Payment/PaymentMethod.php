@@ -32,6 +32,7 @@ class PaymentMethod implements Arrayable, Jsonable, JsonSerializable
 
     /**
      * @param  array<string, mixed>|StoredPaymentMethodData  $recurringToken
+     *
      * @phpstan-param Model&BillableModel $owner
      */
     public function __construct(Model $owner, array | StoredPaymentMethodData $recurringToken)

@@ -29,12 +29,6 @@ class SubscriptionBuilder
     use InteractsWithPaymentBehavior;
     use Prorates;
 
-    /**
-     * The model that is subscribing.
-     */
-    /**
-     * @phpstan-var Model&BillableModel
-     */
     /** @var Model&BillableModel */
     protected Model $owner;
 
@@ -61,6 +55,7 @@ class SubscriptionBuilder
 
     /**
      * @param  string|array<array-key, string|array<string, mixed>>  $prices
+     *
      * @phpstan-param Model&BillableModel $owner
      */
     public function __construct(Model $owner, string $type, string | array $prices = [])
