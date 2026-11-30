@@ -43,10 +43,4 @@ return new class extends Migration
             $table->index('address_area_id');
         });
     }
-
-    public function down(): void
-    {
-        Schema::dropIfExists((string) config('tax.database.tables.tax_zone_areas', 'tax_zone_areas'));
-        Schema::dropIfExists((string) config('tax.database.tables.tax_zones', 'tax_zones'));
-    }
 };
