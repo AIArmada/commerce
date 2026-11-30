@@ -135,7 +135,7 @@ final class OwnerCache
             return self::unwrap($cached);
         }
 
-        if (! self::supportsLocks($repository)) {
+        if (self::supportsLocks($repository) === false) {
             return self::rememberWithoutLock($repository, $key, $ttl, $callback);
         }
 
@@ -247,7 +247,7 @@ final class OwnerCache
 
     private static function repositoryForOwnerKey(string $ownerKey): mixed
     {
-        if (! self::supportsTagging()) {
+        if (self::supportsTagging() === false) {
             return Cache::store();
         }
 

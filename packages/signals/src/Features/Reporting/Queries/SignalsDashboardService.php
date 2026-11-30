@@ -90,62 +90,58 @@ final class SignalsDashboardService implements DashboardRead
 
             [$startAt, $endAt] = $this->resolvePeriod($startAt, $endAt);
 
-            $countQuery = SignalDailyMetric::query()
-                ->whereBetween('date', [$startAt->toDateString(), $endAt->toDateString()])
-                ->selectRaw('date as period')
-                ->selectRaw('SUM(events) as events')
-                ->selectRaw('SUM(conversions) as conversions')
-                ->groupBy('date')
-                ->orderBy('date');
-
-            $revenueQuery = SignalDailyMetric::query()
+            $query = SignalDailyMetric::query()
                 ->whereBetween('date', [$startAt->toDateString(), $endAt->toDateString()])
                 ->selectRaw('date as period')
                 ->selectRaw('UPPER(currency) as currency')
+                ->selectRaw('SUM(events) as events')
+                ->selectRaw('SUM(conversions) as conversions')
                 ->selectRaw('COALESCE(SUM(revenue_minor), 0) as revenue_minor')
                 ->groupBy('date')
                 ->groupByRaw('UPPER(currency)')
                 ->orderBy('date');
 
             if ($trackedPropertyId !== null) {
-                $countQuery->where('tracked_property_id', $trackedPropertyId);
-                $revenueQuery->where('tracked_property_id', $trackedPropertyId);
+                $query->where('tracked_property_id', $trackedPropertyId);
             }
 
-            $revenueByPeriod = [];
+            $baseQuery = $query->toBase();
+            $rows = OwnerCache::rememberQuery(
+                OwnerContext::resolve(),
+                'signals.dashboard.trend',
+                60,
+                $baseQuery,
+                fn (): array => $baseQuery->get()->all(),
+            );
 
-            foreach ($revenueQuery->get() as $row) {
-                $period = (string) $row->getAttribute('period');
-                $currency = SignalCurrency::normalize($row->getAttribute('currency'));
+            $periods = [];
 
-                if ($currency === null) {
-                    continue;
+            foreach ($rows as $row) {
+                $period = (string) $row->period;
+                $periods[$period] ??= ['events' => 0, 'conversions' => 0, 'revenue' => []];
+                $periods[$period]['events'] += (int) $row->events;
+                $periods[$period]['conversions'] += (int) $row->conversions;
+                $currency = SignalCurrency::normalize($row->currency);
+
+                if ($currency !== null) {
+                    $periods[$period]['revenue'][$currency] = ($periods[$period]['revenue'][$currency] ?? 0)
+                        + (int) $row->revenue_minor;
                 }
-
-                $revenueByPeriod[$period][$currency] = ($revenueByPeriod[$period][$currency] ?? 0)
-                    + (int) $row->getAttribute('revenue_minor');
             }
 
-            foreach ($revenueByPeriod as &$currencyTotals) {
-                ksort($currencyTotals);
+            $result = [];
+
+            foreach ($periods as $period => $totals) {
+                ksort($totals['revenue']);
+                $result[] = [
+                    'date' => $period,
+                    'events' => $totals['events'],
+                    'conversions' => $totals['conversions'],
+                    ...SignalReportRevenue::shape($trackedPropertyId, $totals['revenue'], $propertyCurrency),
+                ];
             }
 
-            unset($currencyTotals);
-
-            return $countQuery
-                ->get()
-                ->map(static function ($row) use ($revenueByPeriod, $trackedPropertyId, $propertyCurrency): array {
-                    $period = (string) $row->getAttribute('period');
-
-                    return [
-                        'date' => $period,
-                        'events' => (int) $row->getAttribute('events'),
-                        'conversions' => (int) $row->getAttribute('conversions'),
-                        ...SignalReportRevenue::shape($trackedPropertyId, $revenueByPeriod[$period] ?? [], $propertyCurrency),
-                    ];
-                })
-                ->values()
-                ->all();
+            return $result;
         });
     }
 

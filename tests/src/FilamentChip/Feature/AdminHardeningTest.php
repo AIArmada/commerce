@@ -99,13 +99,13 @@ it('clamps tampered analytics periods to the default range', function (): void {
     expect((int) $recording->seenStart->diffInDays($recording->seenEnd))->toBe(30);
 
     $page->period = '7';
-    $page->loadMetrics();
+    OwnerContext::withOwner(null, fn () => $page->loadMetrics());
 
     expect($page->period)->toBe('7');
     expect((int) $recording->seenStart->diffInDays($recording->seenEnd))->toBe(7);
 
     $page->period = '-5';
-    $page->loadMetrics();
+    OwnerContext::withOwner(null, fn () => $page->loadMetrics());
 
     expect($page->period)->toBe('30');
 });
