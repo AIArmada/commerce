@@ -54,6 +54,8 @@ abstract class CashierTestCase extends Orchestra
 
     protected function defineEnvironment($app): void
     {
+        $app['config']->set('cashier.tests.owner.enabled', true);
+
         $app['config']->set('app.key', 'base64:' . base64_encode(random_bytes(32)));
         $app['config']->set('app.env', 'testing');
         $app['config']->set('database.default', 'testing');

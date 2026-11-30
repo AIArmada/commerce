@@ -30,8 +30,6 @@ final class OwnerScopedBillableUser extends Authenticatable implements BillableC
 
     protected static string $ownerScopeConfigKey = 'cashier.tests.owner';
 
-    protected static bool $ownerScopeEnabled = true;
-
     protected $guarded = [];
 
     protected $table = 'users';

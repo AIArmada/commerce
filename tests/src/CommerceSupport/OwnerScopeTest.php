@@ -126,6 +126,8 @@ it('scopes query builder owner columns with optional include-global', function (
 });
 
 it('defaults to excluding global rows for models without explicit config', function (): void {
+    config()->set('commerce-support.owner.enabled', true);
+
     $ownerA = User::query()->create([
         'name' => 'Owner A',
         'email' => 'owner-a-default-include-global@example.com',

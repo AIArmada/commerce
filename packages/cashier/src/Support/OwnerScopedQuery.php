@@ -7,7 +7,6 @@ namespace AIArmada\Cashier\Support;
 use AIArmada\CommerceSupport\Data\OwnerScopeConfig;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScope;
-use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -40,7 +39,7 @@ final class OwnerScopedQuery
         $targetIsBillable = $billableModel !== null && is_a($target::class, $billableModel, true);
 
         if ($billableConfig === null && $targetEffective === null) {
-            return OwnerScopeConfigFactory::fromGlobal()->enabled
+            return BillingOwnerScope::ownerModeEnabled()
                 ? self::empty($query)
                 : $query;
         }

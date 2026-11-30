@@ -381,6 +381,13 @@ abstract class TestCase extends Orchestra
         // Ownership defaults — enable owner mode in tests for packages
         // that had their config default changed to false.
         // Individual test files can override as needed.
+        $app['config']->set('addressing.owner.enabled', true);
+        $app['config']->set('contacting.owner.enabled', true);
+        $app['config']->set('feedback.owner.enabled', true);
+        $app['config']->set('membership.owner.enabled', true);
+        $app['config']->set('references.owner.enabled', true);
+        $app['config']->set('referrals.owner.enabled', true);
+        $app['config']->set('ticketing.owner.enabled', true);
         $app['config']->set('orders.owner.enabled', true);
         $app['config']->set('orders.owner.include_global', false);
         $app['config']->set('products.owner.enabled', true);
