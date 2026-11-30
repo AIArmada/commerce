@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentJnt\Widgets;
 
+use AIArmada\FilamentJnt\Resources\JntOrderResource;
 use AIArmada\Jnt\Features\Orders\Api\DashboardStats;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
@@ -13,7 +14,7 @@ final class JntStatsWidget extends BaseWidget
 {
     public static function canView(): bool
     {
-        return \AIArmada\FilamentJnt\Resources\JntOrderResource::canViewAny();
+        return JntOrderResource::canViewAny();
     }
 
     protected function getStats(): array

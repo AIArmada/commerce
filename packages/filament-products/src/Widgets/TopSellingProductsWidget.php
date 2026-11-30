@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentProducts\Widgets;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\FilamentProducts\Resources\ProductResource;
 use AIArmada\Products\Enums\ProductStatus;
 use AIArmada\Products\Models\Product;
 use Filament\Tables;
@@ -16,7 +17,7 @@ final class TopSellingProductsWidget extends BaseWidget
 {
     public static function canView(): bool
     {
-        return \AIArmada\FilamentProducts\Resources\ProductResource::canViewAny();
+        return ProductResource::canViewAny();
     }
 
     protected static ?int $sort = 3;

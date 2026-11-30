@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentProducts\Widgets;
 
 use AIArmada\FilamentProducts\Queries\ProductStatsAggregator;
+use AIArmada\FilamentProducts\Resources\ProductResource;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
@@ -12,7 +13,7 @@ final class ProductStatsWidget extends BaseWidget
 {
     public static function canView(): bool
     {
-        return \AIArmada\FilamentProducts\Resources\ProductResource::canViewAny();
+        return ProductResource::canViewAny();
     }
 
     protected ?string $pollingInterval = '30s';

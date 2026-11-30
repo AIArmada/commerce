@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentInventory\Widgets;
 
 use AIArmada\FilamentInventory\Queries\InventoryStatsAggregator;
+use AIArmada\FilamentInventory\Resources\InventoryLevelResource;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
@@ -22,7 +23,7 @@ final class LowInventoryAlertsWidget extends TableWidget
     public static function canView(): bool
     {
         return config('filament-inventory.features.low_stock_widget', true)
-            && \AIArmada\FilamentInventory\Resources\InventoryLevelResource::canViewAny();
+            && InventoryLevelResource::canViewAny();
     }
 
     public function table(Table $table): Table

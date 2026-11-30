@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentPricing\Widgets;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\FilamentPricing\Resources\PriceListResource;
 use AIArmada\Pricing\Models\PriceList;
 use AIArmada\Promotions\Models\Promotion;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
@@ -14,7 +15,7 @@ final class PricingStatsWidget extends BaseWidget
 {
     public static function canView(): bool
     {
-        return \AIArmada\FilamentPricing\Resources\PriceListResource::canViewAny();
+        return PriceListResource::canViewAny();
     }
 
     protected ?string $pollingInterval = '30s';

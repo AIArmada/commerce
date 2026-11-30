@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentProducts\Widgets;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\FilamentProducts\Resources\ProductResource;
 use AIArmada\Products\Enums\ProductStatus;
 use AIArmada\Products\Enums\ProductType;
 use AIArmada\Products\Models\Product;
@@ -18,7 +19,7 @@ final class ProductTypeDistributionWidget extends BaseWidget
 {
     public static function canView(): bool
     {
-        return \AIArmada\FilamentProducts\Resources\ProductResource::canViewAny();
+        return ProductResource::canViewAny();
     }
 
     protected static ?int $sort = 2;
