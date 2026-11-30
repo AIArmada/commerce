@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentEngagement\Features\Interactions\EntryPoints\Filament\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\JsonDisplay;
 use AIArmada\Engagement\Contracts\CanInteract;
 use AIArmada\Engagement\Contracts\Reactable;
@@ -21,11 +22,42 @@ use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class ReactionResource extends Resource
 {
     protected static ?string $model = Reaction::class;
+
+    public static function canViewAny(): bool
+    {
+        return FilamentPermission::hasAbility('reaction.viewAny') && OwnerUiScope::canCreate(Reaction::class) && parent::canViewAny();
+    }
+
+    public static function canView(Model $record): bool
+    {
+        return $record instanceof Reaction && FilamentPermission::hasAbility('reaction.view') && OwnerUiScope::canAccessRecord($record, includeGlobal: false) && parent::canView($record);
+    }
+
+    public static function canEdit(Model $record): bool
+    {
+        return $record instanceof Reaction && FilamentPermission::hasAbility('reaction.update') && OwnerUiScope::canMutateRecord($record) && parent::canEdit($record);
+    }
+
+    public static function canCreate(): bool
+    {
+        return false;
+    }
+
+    public static function canDelete(Model $record): bool
+    {
+        return false;
+    }
+
+    public static function canDeleteAny(): bool
+    {
+        return false;
+    }
 
     public static function getNavigationGroup(): string | UnitEnum | null
     {
@@ -76,6 +108,7 @@ final class ReactionResource extends Resource
             ])
             ->actions([
                 Action::make('remove')
+                    ->authorize(fn (Reaction $record): bool => static::canEdit($record))
                     ->visible(fn (Reaction $record): bool => $record->isActive())
                     ->action(function (Reaction $record): void {
                         $record = ActionRecordResolver::resolve($record);
@@ -83,6 +116,7 @@ final class ReactionResource extends Resource
                     })
                     ->requiresConfirmation(),
                 Action::make('restore')
+                    ->authorize(fn (Reaction $record): bool => static::canEdit($record))
                     ->visible(fn (Reaction $record): bool => $record->isRemoved())
                     ->action(function (Reaction $record): Reaction {
                         $record = ActionRecordResolver::resolve($record);

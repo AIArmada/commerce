@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentEngagement\Features\Reminders\EntryPoints\Filament\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\JsonDisplay;
 use AIArmada\Engagement\Enums\ReminderStatus;
 use AIArmada\Engagement\Features\Reminders\Actions\ManageRemindersAction;
@@ -20,11 +21,42 @@ use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class ReminderResource extends Resource
 {
     protected static ?string $model = Reminder::class;
+
+    public static function canViewAny(): bool
+    {
+        return FilamentPermission::hasAbility('reminder.viewAny') && OwnerUiScope::canCreate(Reminder::class) && parent::canViewAny();
+    }
+
+    public static function canView(Model $record): bool
+    {
+        return $record instanceof Reminder && FilamentPermission::hasAbility('reminder.view') && OwnerUiScope::canAccessRecord($record, includeGlobal: false) && parent::canView($record);
+    }
+
+    public static function canEdit(Model $record): bool
+    {
+        return $record instanceof Reminder && FilamentPermission::hasAbility('reminder.update') && OwnerUiScope::canMutateRecord($record) && parent::canEdit($record);
+    }
+
+    public static function canCreate(): bool
+    {
+        return false;
+    }
+
+    public static function canDelete(Model $record): bool
+    {
+        return false;
+    }
+
+    public static function canDeleteAny(): bool
+    {
+        return false;
+    }
 
     public static function getNavigationGroup(): string | UnitEnum | null
     {
@@ -84,6 +116,7 @@ final class ReminderResource extends Resource
             ])
             ->actions([
                 Action::make('cancel')
+                    ->authorize(fn (Reminder $record): bool => static::canEdit($record))
                     ->visible(fn (Reminder $record): bool => in_array(
                         $record->status,
                         [ReminderStatus::Pending, ReminderStatus::Scheduled],
@@ -95,6 +128,7 @@ final class ReminderResource extends Resource
                     })
                     ->requiresConfirmation(),
                 Action::make('mark sent')
+                    ->authorize(fn (Reminder $record): bool => static::canEdit($record))
                     ->label('Mark Sent')
                     ->visible(fn (Reminder $record): bool => in_array($record->status, [ReminderStatus::Pending, ReminderStatus::Scheduled], true))
                     ->action(function (Reminder $record): void {
