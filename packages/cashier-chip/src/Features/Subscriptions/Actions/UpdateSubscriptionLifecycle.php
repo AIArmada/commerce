@@ -40,9 +40,6 @@ final readonly class UpdateSubscriptionLifecycle
 
     public function cancel(Subscription $subscription): Subscription
     {
-        // If the user was on trial, we will set the grace period to end when the trial
-        // would have ended. Otherwise, we'll use the next billing date as the end of
-        // the grace period for this current user.
         if ($subscription->onTrial()) {
             $subscription->ends_at = $subscription->trial_ends_at;
         } else {
@@ -85,9 +82,6 @@ final readonly class UpdateSubscriptionLifecycle
             throw new LogicException('Unable to resume subscription that is not within grace period.');
         }
 
-        // Finally, we will remove the ending timestamp from the user's record in the
-        // local database to indicate that the subscription is active again and is
-        // no longer "canceled". Then we shall save this record in the database.
         $subscription->forceFill([
             'chip_status' => SubscriptionStatus::Active,
             'ends_at' => null,
