@@ -442,7 +442,7 @@ final class CountryAddressProfileResolver
      * (districts own mukim and locality rows there) but stay state-gated
      * in KL (no districts exist), so district-less states keep working.
      *
-     * @param  (callable(string, string, string|null): bool)|null  $hasStructuralLinks
+     * @param  (callable(string, string, ?string): bool)|null  $hasStructuralLinks
      */
     public function effectiveParentLevel(mixed $country, string $role, mixed $stateId, ?callable $hasStructuralLinks = null): ?AddressLevelDefinition
     {
@@ -507,7 +507,7 @@ final class CountryAddressProfileResolver
      * never mixes differently-scoped selectors. Apps override with
      * addressing.fields.group_subdivision_locality.
      *
-     * @param  (callable(string, string, string|null): bool)|null  $hasStructuralLinks
+     * @param  (callable(string, string, ?string): bool)|null  $hasStructuralLinks
      */
     public function shouldGroupSubdivisionLocality(mixed $country, mixed $stateId, ?callable $hasStructuralLinks = null): bool
     {

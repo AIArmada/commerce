@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Inventory\Features\Replenishment\Persistence;
 
+use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\Inventory\Enums\ReorderSuggestionStatus;
 use AIArmada\Inventory\Enums\ReorderUrgency;
 use AIArmada\Inventory\Features\Replenishment\Actions\AdvanceReorderSuggestion;
@@ -303,11 +304,10 @@ final class ReplenishmentService
 
         $totalValue = (clone $suggestionsQuery)
             ->leftJoin($leadtimeTable, $leadtimeTable . '.id', '=', $suggestionTable . '.supplier_leadtime_id')
-            ->sum(DB::raw(sprintf(
-                '(%s.suggested_quantity * COALESCE(%s.unit_cost_minor, 0))',
-                $suggestionTable,
-                $leadtimeTable,
-            )));
+            ->sum(new IdentifierExpression('(%s * COALESCE(%s, 0))', [
+                $suggestionTable . '.suggested_quantity',
+                $leadtimeTable . '.unit_cost_minor',
+            ]));
 
         return [
             'pending' => (int) ($counts->pending ?? 0),

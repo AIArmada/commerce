@@ -6,6 +6,7 @@ namespace AIArmada\FilamentPersons\Resources\PersonResource\RelationManagers;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\CommerceSupport\Support\ConnectionDriver;
+use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScope;
@@ -58,15 +59,12 @@ class AffiliationsRelationManager extends RelationManager
         $trimmedSearch = $search !== null ? mb_trim($search) : '';
 
         if ($trimmedSearch !== '') {
-            $grammar = $query->getQuery()->getGrammar();
             $operator = ConnectionDriver::name($query->getConnection()) === 'pgsql' ? 'ILIKE' : 'LIKE';
             $pattern = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $trimmedSearch) . '%';
 
-            $query->where(static function (Builder $builder) use ($grammar, $model, $operator, $pattern, $searchColumns): void {
+            $query->where(static function (Builder $builder) use ($model, $operator, $pattern, $searchColumns): void {
                 foreach ($searchColumns as $index => $column) {
-                    $method = $index === 0 ? 'whereRaw' : 'orWhereRaw';
-                    $wrapped = $grammar->wrap($model->qualifyColumn($column));
-                    $builder->{$method}($wrapped . ' ' . $operator . " ? ESCAPE '!'", [$pattern]);
+                    $builder->whereRaw(new IdentifierExpression("%s {$operator} ? ESCAPE '!'", [$model->qualifyColumn($column)]), [$pattern], $index === 0 ? 'and' : 'or');
                 }
             });
         }

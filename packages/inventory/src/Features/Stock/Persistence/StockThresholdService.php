@@ -104,7 +104,7 @@ final class StockThresholdService
     public function getSuggestedReorderQuantity(InventoryLevel $level): int
     {
         $targetStock = $level->max_stock
-            ?? ($level->reorder_point ?? config('inventory.default_reorder_point', 10)) * 2;
+            ?? ($level->reorder_point ?? (int) config('inventory.default_reorder_point', 10)) * 2;
 
         $currentStock = $level->quantity_on_hand;
 

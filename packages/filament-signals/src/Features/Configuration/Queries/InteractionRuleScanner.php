@@ -9,10 +9,10 @@ use DOMDocument;
 use DOMElement;
 use DOMNodeList;
 use DOMXPath;
-use LogicException;
 use FilesystemIterator;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Route;
+use LogicException;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 

@@ -15,7 +15,8 @@ final class RatingDistributionCalculator
         $answerTable = (new FeedbackAnswer)->getTable();
 
         $results = $this->baseQuery($formId, $questionKey)
-            ->selectRaw("{$answerTable}.number_value as rating, COUNT(*) as count")
+            ->select("{$answerTable}.number_value as rating")
+            ->selectRaw('COUNT(*) as count')
             ->groupBy("{$answerTable}.number_value")
             ->orderBy("{$answerTable}.number_value")
             ->pluck('count', 'rating')

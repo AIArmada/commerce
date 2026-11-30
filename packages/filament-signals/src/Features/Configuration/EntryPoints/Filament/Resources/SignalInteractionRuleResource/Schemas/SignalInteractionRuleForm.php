@@ -12,6 +12,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Unique;
 
@@ -41,7 +42,7 @@ final class SignalInteractionRuleForm
                         // without false collisions.
                         ->unique(ignoreRecord: true, modifyRuleUsing: static function (Unique $rule, Forms\Components\TextInput $field): Unique {
                             $record = $field->getRecord();
-                            $scopeKey = $record?->getAttribute('owner_scope');
+                            $scopeKey = $record instanceof Model ? $record->getAttribute('owner_scope') : ($record['owner_scope'] ?? null);
 
                             if (! is_string($scopeKey) || $scopeKey === '') {
                                 $owner = OwnerContext::resolve();
