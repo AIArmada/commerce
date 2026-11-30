@@ -207,7 +207,7 @@ final class CreateEventSessionAction
             return $occurrence->visibility;
         }
 
-        if (! blank($occurrence->event?->visibility ?? null)) {
+        if (! blank($occurrence->event->visibility ?? null)) {
             return $occurrence->event->visibility;
         }
 

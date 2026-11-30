@@ -178,7 +178,7 @@ final readonly class NearestLocationStrategy
                     $location?->coordinate_y !== null ? (float) $location->coordinate_y : null,
                     $location?->coordinate_z !== null ? (float) $location->coordinate_z : null,
                 )
-                : ($location?->pick_sequence ?? 0);
+                : ($location->pick_sequence ?? 0);
 
             return [$rank, $distance, $level->id];
         })->values();

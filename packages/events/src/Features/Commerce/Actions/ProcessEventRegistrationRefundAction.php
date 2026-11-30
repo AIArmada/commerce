@@ -106,10 +106,10 @@ final readonly class ProcessEventRegistrationRefundAction
         }
 
         $amount = $refundId !== null
-            ? (int) ($this->orders->refundState($refundId)?->amount ?? $summary->totalAmount)
+            ? (int) ($this->orders->refundState($refundId)->amount ?? $summary->totalAmount)
             : $summary->totalAmount;
         $refundReason = $refundId !== null
-            ? ($this->orders->refundState($refundId)?->reason ?? $this->normalizeReason($reason, $mode))
+            ? ($this->orders->refundState($refundId)->reason ?? $this->normalizeReason($reason, $mode))
             : $this->normalizeReason($reason, $mode);
 
         if ($refundId === null) {

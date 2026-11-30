@@ -42,10 +42,10 @@ final readonly class MovementAnalysisReport
         $movements = $query->toBase()->get()->keyBy('type');
 
         return [
-            'receipts' => (int) ($movements->get(MovementType::Receipt->value)?->total ?? 0),
-            'shipments' => (int) ($movements->get(MovementType::Shipment->value)?->total ?? 0),
-            'transfers' => (int) ($movements->get(MovementType::Transfer->value)?->total ?? 0),
-            'adjustments' => (int) ($movements->get(MovementType::Adjustment->value)?->total ?? 0),
+            'receipts' => (int) ($movements->get(MovementType::Receipt->value)->total ?? 0),
+            'shipments' => (int) ($movements->get(MovementType::Shipment->value)->total ?? 0),
+            'transfers' => (int) ($movements->get(MovementType::Transfer->value)->total ?? 0),
+            'adjustments' => (int) ($movements->get(MovementType::Adjustment->value)->total ?? 0),
             'total' => (int) $movements->sum('movement_count'),
         ];
     }

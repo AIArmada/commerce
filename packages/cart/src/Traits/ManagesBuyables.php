@@ -69,7 +69,7 @@ trait ManagesBuyables
             if ($existingItem instanceof CartItem) {
                 $this->assertBuyableMatchesLine($buyable, $existingItem, $purchaseContext);
             }
-            $lineQuantity = ($existingItem?->quantity ?? 0) + $quantity;
+            $lineQuantity = ($existingItem->quantity ?? 0) + $quantity;
             $accumulatedQuantity = $this->accumulatedBuyableQuantity($cartItems, $buyable) + $quantity;
 
             $this->validateBuyable($buyable, $accumulatedQuantity);

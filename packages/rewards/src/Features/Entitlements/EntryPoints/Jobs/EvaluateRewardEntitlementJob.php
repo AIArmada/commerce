@@ -65,7 +65,7 @@ final class EvaluateRewardEntitlementJob implements ShouldBeUniqueUntilProcessin
         return ':' . implode('|', [
             $this->onlyRecipientType ?? '',
             $this->onlyRecipientId ?? '',
-            $this->onlyRole?->value ?? '',
+            $this->onlyRole->value ?? '',
             $this->onlyFamilyKey ?? '',
         ]);
     }

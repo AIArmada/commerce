@@ -24,7 +24,7 @@ class ChipCustomer implements CustomerContract
 
     public function id(): string
     {
-        return $this->client?->id ?? $this->resolveBillableChipId() ?? '';
+        return $this->client->id ?? $this->resolveBillableChipId() ?? '';
     }
 
     public function gateway(): string
@@ -34,17 +34,17 @@ class ChipCustomer implements CustomerContract
 
     public function email(): ?string
     {
-        return $this->client?->email ?? $this->billable->customerEmail();
+        return $this->client->email ?? $this->billable->customerEmail();
     }
 
     public function name(): ?string
     {
-        return $this->client?->full_name ?? $this->client?->legal_name ?? $this->billable->customerName();
+        return $this->client->full_name ?? $this->client->legal_name ?? $this->billable->customerName();
     }
 
     public function phone(): ?string
     {
-        return $this->client?->phone ?? $this->billable->customerPhone();
+        return $this->client->phone ?? $this->billable->customerPhone();
     }
 
     /**

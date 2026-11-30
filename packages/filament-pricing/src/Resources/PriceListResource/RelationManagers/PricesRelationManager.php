@@ -76,7 +76,7 @@ final class PricesRelationManager extends RelationManager
                                 })
                                 ->limit(50)
                                 ->get()
-                                ->mapWithKeys(fn ($v): array => [$v->id => ($v->product?->name ?? 'Variant') . ' - ' . $v->sku])
+                                ->mapWithKeys(fn ($v): array => [$v->id => ($v->product->name ?? 'Variant') . ' - ' . $v->sku])
                                 ->toArray();
                         }
 
@@ -111,7 +111,7 @@ final class PricesRelationManager extends RelationManager
                         if ($record instanceof Variant) {
                             $record->loadMissing('product');
 
-                            return ($record->product?->name ?? 'Variant') . ' - ' . $record->sku;
+                            return ($record->product->name ?? 'Variant') . ' - ' . $record->sku;
                         }
 
                         return (string) ($record->name ?? $record->sku ?? $record->getKey());

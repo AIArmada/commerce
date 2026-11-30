@@ -117,14 +117,14 @@ final class WalletEntriesTable
 
                 IconColumn::make('is_expired')
                     ->label('Expired?')
-                    ->state(fn (VoucherWallet $record, HasTable $livewire): bool => $stateFor($record, $livewire)?->expired ?? false)
+                    ->state(fn (VoucherWallet $record, HasTable $livewire): bool => $stateFor($record, $livewire)->expired ?? false)
                     ->boolean()
                     ->trueIcon(Heroicon::OutlinedXCircle)
                     ->falseIcon(Heroicon::OutlinedCheckCircle)
                     ->trueColor('danger')
                     ->falseColor('success')
                     ->tooltip(
-                        fn (VoucherWallet $record, HasTable $livewire): string => ($stateFor($record, $livewire)?->expired ?? false)
+                        fn (VoucherWallet $record, HasTable $livewire): string => ($stateFor($record, $livewire)->expired ?? false)
                         ? 'This voucher has expired'
                         : 'This voucher is still valid'
                     )

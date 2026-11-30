@@ -238,7 +238,7 @@ final class AffiliateLinkResource extends Resource
 
     private static function canEditDestination(?AffiliateLink $record): bool
     {
-        return $record === null || (app(AffiliateProfileReader::class)->find($record->affiliate_id, spl_object_id($record->getConnection()))?->commercial ?? false);
+        return $record === null || (app(AffiliateProfileReader::class)->find($record->affiliate_id, spl_object_id($record->getConnection()))->commercial ?? false);
     }
 
     public static function getRelations(): array

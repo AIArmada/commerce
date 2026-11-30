@@ -73,7 +73,7 @@ class AddressFormSchema
                 $level = app(CountryAddressProfileResolver::class)
                     ->stateLevel(self::nullableString($get($prefix . 'country_code')));
 
-                return $level?->label ?? 'State / Province';
+                return $level->label ?? 'State / Province';
             })
             ->options(function (callable $get) use ($prefix): array {
                 $countryCode = self::nullableString($get($prefix . 'country_code'));

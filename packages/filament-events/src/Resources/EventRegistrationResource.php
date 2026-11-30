@@ -89,7 +89,7 @@ final class EventRegistrationResource extends Resource
                             return mb_trim(($registrant->first_name ?? '') . ' ' . ($registrant->last_name ?? ''));
                         }
 
-                        return $record->displayParticipant?->name ?? '';
+                        return $record->displayParticipant->name ?? '';
                     })
                     ->searchable(query: function (Builder $query, string $search): Builder {
                         $pattern = LikeSearch::contains($search);

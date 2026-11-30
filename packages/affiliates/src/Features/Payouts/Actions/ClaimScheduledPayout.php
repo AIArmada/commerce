@@ -39,7 +39,7 @@ final class ClaimScheduledPayout
             $connectionIdentity,
             includeGlobal: ! OwnerScopeOverride::suppressIncludeGlobal() && (bool) config('affiliates.owner.include_global', false),
         );
-        $currency = mb_strtoupper($currency ?? $affiliate?->currency ?? (string) config('affiliates.currency.default', 'MYR'));
+        $currency = mb_strtoupper($currency ?? $affiliate->currency ?? (string) config('affiliates.currency.default', 'MYR'));
 
         if ($affiliate === null || ! $affiliate->commercial || ! $affiliate->canReceivePayout) {
             return false;
@@ -101,7 +101,7 @@ final class ClaimScheduledPayout
 
             return OwnerContext::withOwner($owner, function () use ($affiliateId, $minimumAmountMinor, $currency, $connectionIdentity, $owner): ?AffiliatePayoutOperation {
                 $affiliate = app(AffiliateProfileReader::class)->lock($affiliateId, $connectionIdentity, includeGlobal: $owner === null);
-                $currency = mb_strtoupper($currency ?? $affiliate?->currency ?? (string) config('affiliates.currency.default', 'MYR'));
+                $currency = mb_strtoupper($currency ?? $affiliate->currency ?? (string) config('affiliates.currency.default', 'MYR'));
 
                 if ($affiliate === null || ! $affiliate->commercial || ! $affiliate->canReceivePayout) {
                     return null;

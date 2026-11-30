@@ -277,7 +277,7 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
             $attempt++;
 
             $snapshot = $this->getSnapshot($identifier, $instance);
-            $metadata = $snapshot?->metadata ?? [];
+            $metadata = $snapshot->metadata ?? [];
 
             $newValue = $compute($metadata[$key] ?? null);
 
@@ -330,7 +330,7 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
 
             $snapshot = $this->getSnapshot($identifier, $instance);
 
-            $merged = array_merge($snapshot?->metadata ?? [], $metadata);
+            $merged = array_merge($snapshot->metadata ?? [], $metadata);
 
             // Filter out null values and convert empty metadata to null
             $merged = array_filter($merged, fn ($value) => $value !== null);

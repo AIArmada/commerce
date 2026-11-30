@@ -83,7 +83,7 @@ final class TiersRelationManager extends RelationManager
                                         })
                                         ->limit(50)
                                         ->get()
-                                        ->mapWithKeys(fn ($v): array => [$v->id => ($v->product?->name ?? 'Variant') . ' - ' . $v->sku])
+                                        ->mapWithKeys(fn ($v): array => [$v->id => ($v->product->name ?? 'Variant') . ' - ' . $v->sku])
                                         ->toArray();
                                 }
 
@@ -112,7 +112,7 @@ final class TiersRelationManager extends RelationManager
                                 if ($record instanceof Variant) {
                                     $record->loadMissing('product');
 
-                                    return ($record->product?->name ?? 'Variant') . ' - ' . $record->sku;
+                                    return ($record->product->name ?? 'Variant') . ' - ' . $record->sku;
                                 }
 
                                 return (string) ($record->name ?? $record->sku ?? $record->getKey());
@@ -200,10 +200,10 @@ final class TiersRelationManager extends RelationManager
                         if ($record->tierable_type === Variant::class) {
                             $record->tierable?->loadMissing('product');
 
-                            return ($record->tierable?->product?->name ?? 'Variant') . ' - ' . ($record->tierable?->sku ?? $record->tierable_id);
+                            return ($record->tierable?->product->name ?? 'Variant') . ' - ' . ($record->tierable->sku ?? $record->tierable_id);
                         }
 
-                        return (string) ($record->tierable?->name ?? $record->tierable_id);
+                        return (string) ($record->tierable->name ?? $record->tierable_id);
                     })
                     ->wrap(),
 

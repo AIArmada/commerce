@@ -347,7 +347,7 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
             ->whereHas('payout', static fn (Builder $query): Builder => $query->whereIn('status', [PendingPayout::value(), ProcessingPayout::value()]))
             ->sum('amount_minor');
         $expectedAvailable = $approvedCommissions + $completedPayoutConversions - $paidOut - $pendingPayouts - $directPaidClawbacks;
-        $actualAvailable = $this->balances->find($affiliateId, $currency)?->availableMinor ?? 0;
+        $actualAvailable = $this->balances->find($affiliateId, $currency)->availableMinor ?? 0;
         $discrepancy = $expectedAvailable - $actualAvailable;
 
         return [

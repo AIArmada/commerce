@@ -90,7 +90,7 @@ final class VoucherUsageExporter extends Exporter
 
             ExportColumn::make('voucher_code')
                 ->label('Voucher Code')
-                ->state(fn (VoucherUsage $record): string => (string) ($record->voucher?->code ?? '')),
+                ->state(fn (VoucherUsage $record): string => (string) ($record->voucher->code ?? '')),
 
             ExportColumn::make('channel')
                 ->label('Channel'),

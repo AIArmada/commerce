@@ -67,7 +67,7 @@ final readonly class ReassignDeletedTaxClassRatesAction
             ->whereIn('tax_class', $targetSlugs)
             ->where('owner_type', $first->owner_type)
             ->where('owner_id', $first->owner_id)
-            ->update(['tax_class' => $replacement?->slug ?? TaxClass::DEFAULT_SLUG]);
+            ->update(['tax_class' => $replacement->slug ?? TaxClass::DEFAULT_SLUG]);
     }
 
     /**
@@ -84,7 +84,7 @@ final readonly class ReassignDeletedTaxClassRatesAction
             ->whereIn('tax_class', $targetSlugs)
             ->whereNull('owner_type')
             ->whereNull('owner_id')
-            ->update(['tax_class' => $replacement?->slug ?? TaxClass::DEFAULT_SLUG]);
+            ->update(['tax_class' => $replacement->slug ?? TaxClass::DEFAULT_SLUG]);
 
         $conflictingOwners = TaxClass::query()
             ->withoutOwnerScope()

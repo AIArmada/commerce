@@ -124,7 +124,7 @@ class PaymentMethod implements Arrayable, Jsonable, JsonSerializable
 
     public function type(): string
     {
-        $type = $this->storedPaymentMethod?->type ?? ($this->recurringToken['payment_method'] ?? null);
+        $type = $this->storedPaymentMethod->type ?? ($this->recurringToken['payment_method'] ?? null);
 
         return is_string($type) ? $type : '';
     }

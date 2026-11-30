@@ -33,7 +33,7 @@ final readonly class ValuationExportRowsQuery implements ValuationExportRows
             yield [
                 $snapshot->snapshot_date->format('Y-m-d'),
                 $snapshot->costing_method->label(),
-                $snapshot->location_id === null ? 'All Locations' : ($snapshot->location?->name ?? 'Unknown'),
+                $snapshot->location_id === null ? 'All Locations' : ($snapshot->location->name ?? 'Unknown'),
                 $snapshot->sku_count,
                 $snapshot->total_quantity,
                 $snapshot->total_value_minor / 100,

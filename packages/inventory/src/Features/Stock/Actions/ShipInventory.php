@@ -73,7 +73,7 @@ final class ShipInventory implements ShipOrderStock
 
             $level = $levelQuery->lockForUpdate()->first();
 
-            $available = $level?->available ?? 0;
+            $available = $level->available ?? 0;
 
             if ($level === null || $available < $quantity) {
                 throw InsufficientInventoryException::forLocation($locationId, $quantity, $available);

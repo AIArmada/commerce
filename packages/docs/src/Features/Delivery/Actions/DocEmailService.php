@@ -152,7 +152,7 @@ final class DocEmailService implements DocumentEmailSender
             $doc = $doc->newQuery()->findOrFail($doc->getKey());
         }
 
-        $trigger = $trigger ?? $template?->trigger ?? 'send';
+        $trigger = $trigger ?? $template->trigger ?? 'send';
         $template = $template ?? $this->findTemplate($doc, $trigger);
 
         // Build variables for template

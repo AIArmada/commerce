@@ -1172,10 +1172,6 @@ class Subscription extends Model implements SubscriptionRecord
     }
 
     /**
-     * @param  array<string, mixed>  $attributes
-     */
-
-    /**
      * @return Factory
      */
     protected static function newFactory()
@@ -1205,20 +1201,10 @@ class Subscription extends Model implements SubscriptionRecord
         ];
     }
 
-    /**
-     * Validate that a coupon can be applied to the subscription.
-     *
-     * @throws InvalidCoupon
-     */
-
     protected function retrieveCoupon(string $couponId): ?Coupon
     {
         return app(UpdateSubscriptionDiscount::class)->retrieveCoupon($couponId);
     }
-
-    /**
-     * Record coupon usage.
-     */
 
     /**
      * Calculate when the discount ends based on duration.
@@ -1238,8 +1224,4 @@ class Subscription extends Model implements SubscriptionRecord
             default => null,
         };
     }
-
-    /**
-     * Calculate the current status based on subscription state.
-     */
 }

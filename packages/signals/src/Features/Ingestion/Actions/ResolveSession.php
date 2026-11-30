@@ -153,7 +153,7 @@ final readonly class ResolveSession
         bool $storeRaw,
     ): void {
         $session->fill([
-            'signal_identity_id' => $identity?->id ?? $session->signal_identity_id,
+            'signal_identity_id' => $identity->id ?? $session->signal_identity_id,
             'entry_path' => $session->entry_path ?? ($payload['path'] ?? null),
             'country_code' => $session->country_code ?? $this->resolveCountryCode($request, $payload),
             'country_source' => $session->country_source ?? $this->resolveCountrySource($request, $payload),

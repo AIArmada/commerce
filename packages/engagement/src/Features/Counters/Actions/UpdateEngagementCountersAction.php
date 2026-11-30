@@ -54,7 +54,7 @@ final readonly class UpdateEngagementCountersAction implements ReadsEngagementCo
             ->where('counter_key', $counterKey)
             ->first();
 
-        return $counter?->count_value ?? 0;
+        return $counter->count_value ?? 0;
     }
 
     public function countFollowers(mixed $subject): int

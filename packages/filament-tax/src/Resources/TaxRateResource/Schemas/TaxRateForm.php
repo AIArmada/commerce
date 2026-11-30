@@ -135,7 +135,7 @@ final class TaxRateForm
                                             return number_format($percentage, abs($percentage * 100 - round($percentage * 100)) < 0.00000001 ? 2 : 3) . '%';
                                         }
 
-                                        $storedRate = (float) ($record?->rate ?? 0);
+                                        $storedRate = (float) ($record->rate ?? 0);
 
                                         return number_format($storedRate / 100, floor($storedRate) === $storedRate ? 2 : 3) . '%';
                                     }),

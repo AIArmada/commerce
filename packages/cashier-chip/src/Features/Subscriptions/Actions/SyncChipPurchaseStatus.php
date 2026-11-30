@@ -173,7 +173,7 @@ final class SyncChipPurchaseStatus
                         })
                         ->orderByDesc('created_at')
                         ->first();
-                $expectedAmount = $expectedAttempt?->amount_minor ?? $locked->renewalAmount();
+                $expectedAmount = $expectedAttempt->amount_minor ?? $locked->renewalAmount();
                 $expectedCurrency = mb_strtoupper($billable->preferredCurrency());
 
                 if ($actualAmount !== $expectedAmount || $actualCurrency !== $expectedCurrency) {

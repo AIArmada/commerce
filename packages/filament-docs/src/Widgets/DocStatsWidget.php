@@ -91,13 +91,13 @@ final class DocStatsWidget extends BaseWidget
             ->first();
 
         return [
-            'total' => (int) ($row?->total_count ?? 0),
-            'draft' => (int) ($row?->draft_count ?? 0),
-            'pending' => (int) ($row?->pending_count ?? 0),
-            'paid' => (int) ($row?->paid_count ?? 0),
-            'overdue' => (int) ($row?->overdue_count ?? 0),
-            'revenue' => (int) ($row?->paid_revenue ?? 0),
-            'outstanding' => (int) ($row?->overdue_revenue ?? 0),
+            'total' => (int) ($row->total_count ?? 0),
+            'draft' => (int) ($row->draft_count ?? 0),
+            'pending' => (int) ($row->pending_count ?? 0),
+            'paid' => (int) ($row->paid_count ?? 0),
+            'overdue' => (int) ($row->overdue_count ?? 0),
+            'revenue' => (int) ($row->paid_revenue ?? 0),
+            'outstanding' => (int) ($row->overdue_revenue ?? 0),
         ];
     }
 

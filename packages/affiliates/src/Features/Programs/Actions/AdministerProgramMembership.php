@@ -127,7 +127,7 @@ final readonly class AdministerProgramMembership implements MembershipAdministra
     private function persist(AffiliateProgramMembership $membership, AffiliateProfile $affiliate, AffiliateProgram $program, array $data, bool $creating): void
     {
         $previous = $creating ? null : $membership->status;
-        $data['status'] = ($data['status'] ?? null) instanceof MembershipStatus ? $data['status']->value : ($data['status'] ?? $previous?->value ?? MembershipStatus::Pending->value);
+        $data['status'] = ($data['status'] ?? null) instanceof MembershipStatus ? $data['status']->value : ($data['status'] ?? $previous->value ?? MembershipStatus::Pending->value);
         $attributes = Validator::make($data, [
             'tier_id' => ['sometimes', 'nullable', 'uuid'],
             'status' => ['required', Rule::enum(MembershipStatus::class)],

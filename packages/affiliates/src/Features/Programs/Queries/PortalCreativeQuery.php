@@ -75,7 +75,7 @@ final readonly class PortalCreativeQuery implements PortalCreativeReader
     {
         $metadata = $creative->metadata ?? [];
         $media = $creative->getFirstMedia('creative_asset');
-        $campaign = $creative->program?->name ?? $metadata['campaign'] ?? 'General';
+        $campaign = $creative->program->name ?? $metadata['campaign'] ?? 'General';
         $defaultCategory = match ($creative->type) {
             'banner' => 'Banners',
             'image' => 'Images',
@@ -89,8 +89,8 @@ final readonly class PortalCreativeQuery implements PortalCreativeReader
             'title' => $creative->name,
             'description' => $creative->description ?? '',
             'type' => $creative->type,
-            'program' => $creative->program?->name ?? 'General',
-            'format' => $metadata['format'] ?? mb_strtoupper(pathinfo($media?->file_name ?? '', PATHINFO_EXTENSION) ?: $creative->type),
+            'program' => $creative->program->name ?? 'General',
+            'format' => $metadata['format'] ?? mb_strtoupper(pathinfo($media->file_name ?? '', PATHINFO_EXTENSION) ?: $creative->type),
             'category' => $metadata['category'] ?? $defaultCategory,
             'campaign' => $campaign,
             'platforms' => $metadata['platforms'] ?? [],

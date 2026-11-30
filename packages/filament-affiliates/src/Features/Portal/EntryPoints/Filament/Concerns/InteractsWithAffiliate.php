@@ -268,7 +268,7 @@ trait InteractsWithAffiliate
     public function formatAmount(int $amount, ?string $currency = null): string
     {
         $affiliate = $this->getAffiliate();
-        $currency = $currency ?? $affiliate?->currency ?? config('affiliates.currency.default', 'MYR');
+        $currency = $currency ?? $affiliate->currency ?? config('affiliates.currency.default', 'MYR');
 
         // Determine decimal places based on currency (most use 2, some use 0)
         $zeroDecimalCurrencies = ['JPY', 'KRW', 'VND', 'IDR', 'CLP', 'PYG', 'UGX', 'RWF'];

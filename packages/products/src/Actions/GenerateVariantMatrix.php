@@ -573,7 +573,7 @@ final readonly class GenerateVariantMatrix implements VariantGeneratorInterface
         bool $usesDefaultPattern,
     ): string {
         $optionCodes = collect($optionValues)
-            ->sortBy(fn (OptionValue $value): int => (int) ($value->option?->position ?? 0))
+            ->sortBy(fn (OptionValue $value): int => (int) ($value->option->position ?? 0))
             ->map(fn (OptionValue $value): string => $codes[(string) $value->getKey()]
                 ?? mb_strtoupper(mb_substr((string) $value->name, 0, 2)))
             ->implode('-');

@@ -148,7 +148,7 @@ final readonly class StockLevelReport
         $stockByLocation = $query->get()
             ->map(fn ($row): array => [
                 'location_id' => (string) $row->location_id,
-                'location_name' => (string) ($row->location?->name ?? 'Unknown'),
+                'location_name' => (string) ($row->location->name ?? 'Unknown'),
                 'sku_count' => (int) $row->sku_count,
                 'total_quantity' => (int) $row->total_quantity,
                 'total_value' => $values[$row->location_id] ?? 0,

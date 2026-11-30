@@ -140,8 +140,8 @@ trait ResolvesFrozenBillable
         $modelConfig = method_exists($model, 'ownerScopeConfig')
             ? $model->ownerScopeConfig()
             : null;
-        $typeColumn = $modelConfig?->ownerTypeColumn ?? 'owner_type';
-        $idColumn = $modelConfig?->ownerIdColumn ?? 'owner_id';
+        $typeColumn = $modelConfig->ownerTypeColumn ?? 'owner_type';
+        $idColumn = $modelConfig->ownerIdColumn ?? 'owner_id';
 
         return $this->ownerTuple(
             $session->getAttribute('owner_type'),
