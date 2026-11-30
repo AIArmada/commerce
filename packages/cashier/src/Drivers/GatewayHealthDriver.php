@@ -7,7 +7,6 @@ namespace AIArmada\Cashier\Drivers;
 use AIArmada\Cashier\Contracts\GatewayHealthProbe;
 use AIArmada\Chip\Services\ChipCollectService;
 use Laravel\Cashier\Cashier;
-use Stripe\Service\AccountService;
 use Stripe\StripeClient;
 
 final class GatewayHealthDriver implements GatewayHealthProbe
@@ -42,7 +41,7 @@ final class GatewayHealthDriver implements GatewayHealthProbe
             return 'sdk_missing';
         }
 
-        (new AccountService(Cashier::stripe()))->retrieve();
+        Cashier::stripe()->accounts->retrieve();
 
         return 'healthy';
     }

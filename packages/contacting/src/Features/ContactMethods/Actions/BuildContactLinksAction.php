@@ -26,7 +26,7 @@ final class BuildContactLinksAction
 
         $contactMethods = call_user_func([$contactable, 'contactMethods']);
 
-        if (! $contactMethods instanceof MorphMany) {
+        if (! $contactMethods instanceof MorphMany || ! $contactMethods->getRelated() instanceof ContactMethod) {
             return $this->execute([]);
         }
 
@@ -34,7 +34,10 @@ final class BuildContactLinksAction
             $contactMethods = $contactMethods->limit($limit);
         }
 
-        return $this->execute($contactMethods->get());
+        /** @var iterable<ContactMethod> $records */
+        $records = $contactMethods->get();
+
+        return $this->execute($records);
     }
 
     /**

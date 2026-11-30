@@ -91,6 +91,7 @@ final class ListSubscriptions extends ListRecords
         SubscriptionResource::getEloquentQuery()
             ->where('chip_status', $from->value)
             ->chunkById(100, function (Collection $subscriptions) use ($transition, &$succeeded, &$failed): void {
+                /** @var Collection<int, Subscription> $subscriptions */
                 foreach ($subscriptions as $subscription) {
                     try {
                         $transition($subscription);

@@ -16,6 +16,10 @@ namespace Stripe {
 
     final class StripeClient
     {
+        public \Stripe\Service\AccountService $accounts;
+
+        public \Stripe\Service\EventService $events;
+
         public mixed $checkout;
 
         public mixed $charges;

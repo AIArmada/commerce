@@ -220,8 +220,8 @@ trait ManagesSubscriptions
     {
         $this->loadMissing('subscriptions.items', 'subscriptions.billable');
 
-        return ! is_null($this->subscriptions->first(function (SubscriptionRecord $subscription) use ($product) {
-            return $subscription->valid() && $subscription->hasProduct($product);
+        return ! is_null($this->subscriptions->first(function (Model $subscription) use ($product) {
+            return $subscription instanceof SubscriptionRecord && $subscription->valid() && $subscription->hasProduct($product);
         }));
     }
 
@@ -229,8 +229,8 @@ trait ManagesSubscriptions
     {
         $this->loadMissing('subscriptions.items', 'subscriptions.billable');
 
-        return ! is_null($this->subscriptions->first(function (SubscriptionRecord $subscription) use ($price) {
-            return $subscription->valid() && $subscription->hasPrice($price);
+        return ! is_null($this->subscriptions->first(function (Model $subscription) use ($price) {
+            return $subscription instanceof SubscriptionRecord && $subscription->valid() && $subscription->hasPrice($price);
         }));
     }
 

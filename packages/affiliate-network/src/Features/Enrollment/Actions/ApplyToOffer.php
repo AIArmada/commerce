@@ -16,6 +16,7 @@ use AIArmada\AffiliateNetwork\Exceptions\ApplicationAlreadySubmittedException;
 use AIArmada\AffiliateNetwork\Exceptions\RestrictionViolatedException;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\OfferRecord;
+use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferApplication;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferInvitation;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SiteRecord;
@@ -58,7 +59,7 @@ final class ApplyToOffer
 
         if (! $offer instanceof OfferRecord) {
             throw (new ModelNotFoundException)->setModel(
-                (string) config('affiliate-network.models.offer', 'offer'),
+                AffiliateOffer::class,
                 [$offerId],
             );
         }

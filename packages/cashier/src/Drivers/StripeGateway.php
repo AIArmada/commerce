@@ -46,7 +46,6 @@ use RuntimeException;
 use SensitiveParameter;
 use Stripe\Exception\ApiErrorException;
 use Stripe\Exception\InvalidRequestException;
-use Stripe\Service\EventService;
 use Stripe\StripeClient;
 use Stripe\Webhook;
 use Symfony\Component\HttpFoundation\HeaderBag;
@@ -810,7 +809,7 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
     private function fetchWebhookEvent(string $eventId): array
     {
         try {
-            $event = (new EventService($this->client()))->retrieve($eventId);
+            $event = $this->client()->events->retrieve($eventId);
         } catch (ApiErrorException $e) {
             throw GatewayRetrievalException::create('stripe', 'webhook event', $eventId, $e);
         }
