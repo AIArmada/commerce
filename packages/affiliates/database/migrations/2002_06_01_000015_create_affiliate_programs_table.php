@@ -39,7 +39,6 @@ return new class extends Migration
             $table->timestampsTz();
 
             $table->index('status');
-            // Slugs are unique per owner so tenants can reuse names.
             $table->unique(['owner_type', 'owner_id', 'slug'], 'affiliate_programs_owner_slug_unique');
         });
     }

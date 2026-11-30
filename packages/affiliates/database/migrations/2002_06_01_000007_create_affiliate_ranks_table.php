@@ -32,8 +32,6 @@ return new class extends Migration
 
             $table->timestampsTz();
 
-            // Ranks are per-owner ladders: slugs and levels are unique within
-            // an owner scope, not globally.
             $table->unique(['owner_type', 'owner_id', 'slug'], 'affiliate_ranks_owner_slug_unique');
             $table->unique(['owner_type', 'owner_id', 'level'], 'affiliate_ranks_owner_level_unique');
         });
