@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use InvalidArgumentException;
 use Throwable;
 
 class WebhookRetryManager
@@ -94,7 +95,13 @@ class WebhookRetryManager
 
             try {
                 $payload = is_array($webhook->payload) ? $webhook->payload : [];
-                $result = $this->dispatchAction->execute($webhook->event_type, $payload, $retryOwner ?? null);
+                $eventType = $webhook->event_type;
+
+                if ($eventType === null || $eventType === '') {
+                    throw new InvalidArgumentException('Webhook event type is missing.');
+                }
+
+                $result = $this->dispatchAction->execute($eventType, $payload, $retryOwner ?? null);
 
                 $elapsed = (hrtime(true) - $startedAt) / 1_000_000;
                 $message = Str::limit($result->message ?? 'Webhook dispatch failed.', 2000);

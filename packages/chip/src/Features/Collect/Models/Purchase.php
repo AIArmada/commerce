@@ -104,7 +104,7 @@ class Purchase extends ChipModel
     public function amount(): Attribute
     {
         return Attribute::get(function (): ?int {
-            $amount = Arr::get($this->purchase, 'total');
+            $amount = Arr::get($this->purchase ?? [], 'total');
 
             return is_numeric($amount) ? (int) $amount : null;
         });
@@ -113,7 +113,7 @@ class Purchase extends ChipModel
     public function currency(): Attribute
     {
         return Attribute::get(function (): ?string {
-            $currency = Arr::get($this->purchase, 'currency');
+            $currency = Arr::get($this->purchase ?? [], 'currency');
 
             return is_string($currency) ? $currency : null;
         });
@@ -141,14 +141,14 @@ class Purchase extends ChipModel
 
     public function clientEmail(): Attribute
     {
-        return Attribute::get(fn (): ?string => Arr::get($this->client, 'email'));
+        return Attribute::get(fn (): ?string => Arr::get($this->client ?? [], 'email'));
     }
 
     public function totalMoney(): Attribute
     {
         return Attribute::get(function (): ?Money {
-            $currency = Arr::get($this->purchase, 'currency');
-            $total = Arr::get($this->purchase, 'total');
+            $currency = Arr::get($this->purchase ?? [], 'currency');
+            $total = Arr::get($this->purchase ?? [], 'total');
 
             if (! is_string($currency) || $currency === '' || ! is_numeric($total)) {
                 return null;

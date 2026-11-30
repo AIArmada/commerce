@@ -247,8 +247,13 @@ readonly class CartContext
                 continue;
             }
 
-            /** @var class-string<Model> $class */
-            $class = $group->first()::class;
+            $first = $group->first();
+
+            if (! $first instanceof Model) {
+                continue;
+            }
+
+            $class = $first::class;
 
             $loaded = $class::query()->whereKey($keys->all())->with('categories')->get()
                 ->keyBy(fn (Model $model): int | string => $model->getKey());

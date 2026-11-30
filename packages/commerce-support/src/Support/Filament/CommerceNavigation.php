@@ -145,6 +145,10 @@ final class CommerceNavigation
             return [];
         }
 
+        if ($panel === null) {
+            return [];
+        }
+
         $components = [];
 
         $add = static function (mixed $component) use (&$components): void {
@@ -215,6 +219,11 @@ final class CommerceNavigation
         }
 
         $panel = Filament::getCurrentOrDefaultPanel();
+
+        if ($panel === null) {
+            return new NavigationBuilder;
+        }
+
         $registeredGroups = [
             ...$panel->getNavigationGroups(),
             ...self::groups(),

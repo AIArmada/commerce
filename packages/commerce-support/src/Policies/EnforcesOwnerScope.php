@@ -63,7 +63,7 @@ trait EnforcesOwnerScope
             return OwnerContext::isExplicitGlobal() && $ownerType === null;
         }
 
-        if ($ownerType !== null && $this->matchesOwner($owner, $ownerType, $ownerId)) {
+        if ($ownerType !== null && $ownerId !== null && $this->matchesOwner($owner, $ownerType, $ownerId)) {
             return true;
         }
 
@@ -92,7 +92,7 @@ trait EnforcesOwnerScope
             return OwnerContext::isExplicitGlobal() && $ownerType === null;
         }
 
-        return $ownerType !== null && $this->matchesOwner($owner, $ownerType, $ownerId);
+        return $ownerType !== null && $ownerId !== null && $this->matchesOwner($owner, $ownerType, $ownerId);
     }
 
     /**
