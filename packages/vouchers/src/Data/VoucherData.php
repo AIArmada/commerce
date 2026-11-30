@@ -73,6 +73,10 @@ final readonly class VoucherData implements JsonSerializable
     }
 
     /**
+     * `value` is in minor units (cents) for fixed amounts and basis points
+     * for percentages (1000 = 10%). `min_cart_value` and `max_discount`
+     * are in minor units (cents).
+     *
      * @param  array<string, mixed>  $data
      *
      * @throws InvalidArgumentException If float values are passed where integers are expected

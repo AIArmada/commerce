@@ -19,9 +19,6 @@ providers:
   - AIArmada\Vouchers\VoucherServiceProvider
   - AIArmada\Shipping\ShippingServiceProvider
   - AIArmada\Customers\CustomersServiceProvider
-  - AIArmada\Communications\CommunicationsServiceProvider
-  - AIArmada\Events\EventsServiceProvider
-  - AIArmada\Seating\SeatingServiceProvider
   - AIArmada\FilamentAffiliates\FilamentAffiliatesServiceProvider
   - AIArmada\FilamentAuthz\FilamentAuthzServiceProvider
   - AIArmada\FilamentCart\FilamentCartServiceProvider

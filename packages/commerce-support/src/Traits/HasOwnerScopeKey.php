@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\CommerceSupport\Traits;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use Illuminate\Database\Eloquent\Model;
 
@@ -29,12 +30,12 @@ trait HasOwnerScopeKey
 
     protected static function ownerTypeColumnName(): string
     {
-        return static::resolveOwnerScopeConfig()->ownerTypeColumn;
+        return OwnerScopeConfigFactory::forModelClass(static::class)->ownerTypeColumn;
     }
 
     protected static function ownerIdColumnName(): string
     {
-        return static::resolveOwnerScopeConfig()->ownerIdColumn;
+        return OwnerScopeConfigFactory::forModelClass(static::class)->ownerIdColumn;
     }
 
     protected static function readOwnerScopeKeyAttribute(Model $model, string $column): int | string | null
@@ -57,8 +58,10 @@ trait HasOwnerScopeKey
         // a new record relies on the ambient owner here. Existing records and
         // models that never auto-assign must keep their real (often global)
         // tuple instead of being stamped with ambient state.
-        if ($ownerType === null && $ownerId === null && ! $model->exists && ! OwnerContext::isExplicitGlobal()) {
-            $config = static::resolveOwnerScopeConfig();
+        if ($ownerType === null && $ownerId === null && ! $model->exists
+            && in_array(HasOwner::class, class_uses_recursive($model), true)
+            && ! OwnerContext::isExplicitGlobal()) {
+            $config = OwnerScopeConfigFactory::forModelClass(static::class);
 
             if ($config->enabled && $config->autoAssignOnCreate) {
                 $owner = OwnerContext::resolveConfigured($config);

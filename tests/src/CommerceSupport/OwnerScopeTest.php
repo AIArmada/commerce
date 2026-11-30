@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Data\OwnerScopeConfig;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeKey;
@@ -498,5 +499,83 @@ final class NonAutoAssignOwnerKeyFixture extends Model implements OwnerScopeConf
     public static function ownerScopeConfig(): OwnerScopeConfig
     {
         return new OwnerScopeConfig(enabled: true, includeGlobal: false, autoAssignOnCreate: false);
+    }
+}
+
+it('derives a standalone scope key from the persisted owner tuple', function (): void {
+    $owner = User::query()->create([
+        'name' => 'Standalone Key Owner',
+        'email' => 'standalone-key-owner@example.com',
+        'password' => 'secret',
+    ]);
+
+    $global = OwnerContext::withOwner($owner, fn () => StandaloneOwnerKeyFixture::query()->create([
+        'label' => 'global-key',
+    ]));
+    $owned = OwnerContext::withOwner($owner, fn () => StandaloneOwnerKeyFixture::query()->create([
+        'label' => 'owned-key',
+        'owner_type' => $owner->getMorphClass(),
+        'owner_id' => $owner->getKey(),
+    ]));
+
+    expect($global->getAttribute('owner_type'))->toBeNull()
+        ->and($global->getAttribute('owner_id'))->toBeNull()
+        ->and($global->getAttribute('owner_scope'))->toBe(OwnerScopeKey::GLOBAL)
+        ->and($owned->getAttribute('owner_scope'))->toBe(OwnerScopeKey::forOwner($owner));
+});
+
+it('uses custom owner columns on a standalone scope key model', function (): void {
+    Schema::table('owner_scope_fixtures', function (Blueprint $table): void {
+        $table->nullableMorphs('tenant');
+    });
+
+    $owner = User::query()->create([
+        'name' => 'Standalone Custom Key Owner',
+        'email' => 'standalone-custom-key-owner@example.com',
+        'password' => 'secret',
+    ]);
+
+    $record = OwnerContext::withOwner($owner, fn () => StandaloneCustomOwnerKeyFixture::query()->create([
+        'label' => 'custom-key',
+        'tenant_type' => $owner->getMorphClass(),
+        'tenant_id' => $owner->getKey(),
+    ]));
+
+    expect($record->getAttribute('owner_type'))->toBeNull()
+        ->and($record->getAttribute('owner_id'))->toBeNull()
+        ->and($record->getAttribute('owner_scope'))->toBe(OwnerScopeKey::forOwner($owner));
+});
+
+final class StandaloneOwnerKeyFixture extends Model
+{
+    use HasOwnerScopeKey;
+
+    protected $guarded = [];
+
+    public function getTable(): string
+    {
+        return 'owner_scope_fixtures';
+    }
+}
+
+final class StandaloneCustomOwnerKeyFixture extends Model implements OwnerScopeConfigurable
+{
+    use HasOwnerScopeKey;
+
+    protected $guarded = [];
+
+    public function getTable(): string
+    {
+        return 'owner_scope_fixtures';
+    }
+
+    public static function ownerScopeConfig(): OwnerScopeConfig
+    {
+        return new OwnerScopeConfig(
+            enabled: true,
+            ownerTypeColumn: 'tenant_type',
+            ownerIdColumn: 'tenant_id',
+            autoAssignOnCreate: false,
+        );
     }
 }

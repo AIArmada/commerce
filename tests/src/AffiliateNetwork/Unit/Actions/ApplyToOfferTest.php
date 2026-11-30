@@ -9,8 +9,10 @@ use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\ApplyToOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferApplication;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Str;
 
 describe('ApplyToOffer', function (): void {
     beforeEach(function (): void {
@@ -212,4 +214,27 @@ test('submission listener failure rolls back automatic approval', function (): v
     expect(fn () => app(ApplyToOffer::class)->execute($offer->id, $affiliate->id))->toThrow(RuntimeException::class, 'Submission listener failed');
     expect(AffiliateOfferApplication::query()->where('offer_id', $offer->id)->where('affiliate_id', $affiliate->id)->exists())->toBeFalse();
     Event::assertNotDispatched(ApplicationApproved::class);
+});
+
+test('missing offers preserve Eloquent model and id metadata', function (): void {
+    $affiliate = createTestAffiliate();
+    $offerId = (string) Str::uuid();
+
+    try {
+        app(ApplyToOffer::class)->execute($offerId, (string) $affiliate->getKey());
+    } catch (ModelNotFoundException $exception) {
+        expect($exception->getModel())->toBe(AffiliateOffer::class)
+            ->and($exception->getIds())->toBe([$offerId]);
+
+        return;
+    }
+
+    $this->fail('Expected a missing offer exception.');
+});
+
+test('missing affiliate identities retain the not-found exception', function (): void {
+    $affiliateId = (string) Str::uuid();
+
+    expect(fn () => app(ApplyToOffer::class)->execute((string) Str::uuid(), $affiliateId))
+        ->toThrow(ModelNotFoundException::class, sprintf('Affiliate [%s] not found.', $affiliateId));
 });
