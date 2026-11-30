@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Tax\Queries;
 
-use AIArmada\CommerceSupport\Data\OwnerScopeConfig;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScope;
@@ -78,8 +78,7 @@ final class ExemptableEntityQuery
             return $query;
         }
 
-        /** @var OwnerScopeConfig $config */
-        $config = method_exists($class, 'ownerScopeConfig') ? $class::ownerScopeConfig() : new OwnerScopeConfig(enabled: true);
+        $config = OwnerScopeConfigFactory::forModelClass($class);
 
         if (! $config->enabled) {
             return $query;

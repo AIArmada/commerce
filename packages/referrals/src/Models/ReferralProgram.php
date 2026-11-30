@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Referrals\Models;
 
-use AIArmada\CommerceSupport\Data\OwnerScopeConfig;
-use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Referrals\Database\Factories\ReferralProgramFactory;
@@ -46,20 +44,6 @@ class ReferralProgram extends Model
     use HasUuids;
 
     protected static string $ownerScopeConfigKey = 'referrals.owner';
-
-    protected static bool $ownerScopeEnabledByDefault = true;
-
-    public static function ownerScopeConfig(): OwnerScopeConfig
-    {
-        return OwnerScopeConfigFactory::fromConfig(
-            'referrals.owner',
-            enabledDefault: true,
-            includeGlobalDefault: false,
-            ownerTypeColumn: (string) config('referrals.owner.owner_type_column', 'owner_type'),
-            ownerIdColumn: (string) config('referrals.owner.owner_id_column', 'owner_id'),
-            autoAssignOnCreateDefault: true,
-        );
-    }
 
     protected $fillable = [
         'name',

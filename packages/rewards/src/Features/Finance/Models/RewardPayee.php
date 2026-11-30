@@ -51,8 +51,6 @@ class RewardPayee extends Model
 
     protected static string $ownerScopeConfigKey = 'rewards.owner';
 
-    protected static bool $ownerScopeEnabledByDefault = true;
-
     public function getTable(): string
     {
         return config('rewards.database.tables.payees', 'reward_payees');

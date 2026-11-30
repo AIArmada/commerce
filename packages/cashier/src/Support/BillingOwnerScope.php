@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Cashier\Support;
 
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Cashier\Contracts\BillableContract;
 use AIArmada\CommerceSupport\Data\OwnerScopeConfig;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -61,7 +62,7 @@ final class BillingOwnerScope
         }
 
         if (in_array(HasOwner::class, class_uses_recursive($modelClass), true)) {
-            return new OwnerScopeConfig(enabled: true);
+            return OwnerScopeConfigFactory::forModelClass($modelClass);
         }
 
         return null;
@@ -75,7 +76,7 @@ final class BillingOwnerScope
             return null;
         }
 
-        $globalEnabled = (bool) config('commerce-support.owner.enabled', false);
+        $globalEnabled = OwnerScopeConfigFactory::fromGlobal()->enabled;
 
         if (! $native->enabled && ! $globalEnabled) {
             return null;
@@ -103,7 +104,7 @@ final class BillingOwnerScope
             return null;
         }
 
-        $globalEnabled = (bool) config('commerce-support.owner.enabled', false);
+        $globalEnabled = OwnerScopeConfigFactory::fromGlobal()->enabled;
         $overrideModel = self::normalizeModelClass($override);
         $native = $overrideModel === null ? self::modelOwnerConfig($model) : self::modelOwnerConfig($overrideModel);
         $configuredModel = self::configuredBillableModel();
@@ -137,7 +138,7 @@ final class BillingOwnerScope
 
     public static function ownerModeEnabled(?string $override = null): bool
     {
-        if ((bool) config('commerce-support.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromGlobal()->enabled) {
             return true;
         }
 

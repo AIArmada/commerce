@@ -49,8 +49,6 @@ class MembershipApplication extends Model
 
     protected static string $ownerScopeConfigKey = 'membership.owner';
 
-    protected static bool $ownerScopeEnabledByDefault = true;
-
     protected static function booted(): void
     {
         static::creating(function (self $application): void {
