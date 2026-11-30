@@ -7,6 +7,7 @@ namespace AIArmada\Signals\Features\Ingestion\Extensions;
 use AIArmada\Signals\Contracts\ReportInterface;
 use AIArmada\Signals\Features\Ingestion\Api\ContentPerformanceReportRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Queries\SignalSegmentReportFilter;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
 use AIArmada\Signals\Support\SavedSignalReportDefinition;
@@ -36,20 +37,45 @@ final class ContentPerformanceReportService implements ContentPerformanceReportR
      */
     public function summary(?string $trackedPropertyId = null, ?string $from = null, ?string $until = null, ?string $signalSegmentId = null, ?string $savedReportId = null): array
     {
-        $rows = $this->rows($trackedPropertyId, $from, $until, $signalSegmentId, $savedReportId);
+        $grouped = $this->getTableQuery($trackedPropertyId, $from, $until, $signalSegmentId, $savedReportId)->toBase();
+
+        $totals = $grouped->getConnection()->query()
+            ->fromSub($grouped, 'content_groups')
+            ->select('tracked_property_id')
+            ->selectRaw('COUNT(*) as paths')
+            ->selectRaw('SUM(views) as views')
+            ->selectRaw('SUM(conversions) as conversions')
+            ->selectRaw('SUM(revenue_minor) as revenue_minor')
+            ->selectRaw('SUM(COALESCE(ROUND(100.0 * conversions / NULLIF(views, 0), 2), 0)) as rate_sum')
+            ->groupBy('tracked_property_id')
+            ->get();
+
+        $currencies = TrackedProperty::query()
+            ->whereKey($totals->pluck('tracked_property_id')->all())
+            ->pluck('currency', 'id');
+
+        $paths = 0;
+        $views = 0;
+        $conversions = 0;
+        $rateSum = 0.0;
         $revenue = [];
 
-        foreach ($rows as $row) {
-            $revenue[$row['currency']] = ($revenue[$row['currency']] ?? 0) + $row['revenue_minor'];
+        foreach ($totals as $total) {
+            $paths += (int) $total->paths;
+            $views += (int) $total->views;
+            $conversions += (int) $total->conversions;
+            $rateSum += (float) $total->rate_sum;
+            $currency = SignalCurrency::code($currencies[$total->tracked_property_id] ?? null);
+            $revenue[$currency] = ($revenue[$currency] ?? 0) + (int) $total->revenue_minor;
         }
 
         ksort($revenue);
 
         return [
-            'paths' => count($rows),
-            'views' => array_sum(array_column($rows, 'views')),
-            'conversions' => array_sum(array_column($rows, 'conversions')),
-            'avg_conversion_rate' => round(count($rows) > 0 ? array_sum(array_column($rows, 'conversion_rate')) / count($rows) : 0, 2),
+            'paths' => $paths,
+            'views' => $views,
+            'conversions' => $conversions,
+            'avg_conversion_rate' => round($paths > 0 ? $rateSum / $paths : 0, 2),
             ...SignalReportRevenue::shape($this->resolvePropertyId($trackedPropertyId, $savedReportId), $revenue),
         ];
     }
@@ -83,9 +109,12 @@ final class ContentPerformanceReportService implements ContentPerformanceReportR
     /**
      * @return list<array{tracked_property_id:string,content_path:string,views:int,conversions:int,revenue_minor:int,currency:string,visitors:int,conversion_rate:float}>
      */
-    public function rows(?string $trackedPropertyId = null, ?string $from = null, ?string $until = null, ?string $signalSegmentId = null, ?string $savedReportId = null): array
+    public function rows(?string $trackedPropertyId = null, ?string $from = null, ?string $until = null, ?string $signalSegmentId = null, ?string $savedReportId = null, int $limit = 1000): array
     {
         return $this->getTableQuery($trackedPropertyId, $from, $until, $signalSegmentId, $savedReportId)
+            ->orderByDesc('views')
+            ->orderBy('id')
+            ->limit(max(1, min(1000, $limit)))
             ->get()
             ->map(function (SignalEvent $row): array {
                 $views = (int) ($row->views ?? 0);
@@ -102,7 +131,6 @@ final class ContentPerformanceReportService implements ContentPerformanceReportR
                     'conversion_rate' => $views > 0 ? round(($conversions / $views) * 100, 2) : 0.0,
                 ];
             })
-            ->sortByDesc('views')
             ->values()
             ->all();
     }

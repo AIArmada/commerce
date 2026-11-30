@@ -42,11 +42,14 @@ final readonly class DeleteAttributions implements AttributionRemoval
             throw new LogicException('Attribution removal requires a shared database connection.');
         }
 
-        $connection->transaction(function () use ($query): void {
-            (clone $query)->lockForUpdate()->chunkById(100, function ($attributions): void {
+        $connection->transaction(function () use ($query, $connection): void {
+            (clone $query)->lockForUpdate()->chunkById(100, function ($attributions) use ($connection): void {
+                $ids = $attributions->map(fn (AffiliateAttribution $attribution): string => (string) $attribution->getKey())->values()->all();
+
+                AffiliateTouchpoint::query()->whereIn('affiliate_attribution_id', $ids)->delete();
+                $this->conversions->detachAttributions($ids, spl_object_id($connection));
+
                 foreach ($attributions as $attribution) {
-                    AffiliateTouchpoint::query()->where('affiliate_attribution_id', $attribution->getKey())->delete();
-                    $this->conversions->detachAttribution((string) $attribution->getKey(), spl_object_id($attribution->getConnection()));
 
                     if (! $attribution->delete()) {
                         throw new LogicException('The affiliate attribution could not be deleted.');
