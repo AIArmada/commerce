@@ -16,7 +16,7 @@ final class TaxCountryRegistry
     /** @var array<string, CountryTaxSystemInterface> */
     private array $systems = [];
 
-    /** @var array<string, array{coverage: string, reviewed_on: string, sources: list<string>}>|null */
+    /** @var array<string, array{coverage: string, reviewed_on: ?string, sources: list<string>}>|null */
     private ?array $bundledReviews = null;
 
     /** @var array<string, array{name: string, type: string, currency: string, tax_id_label: string, prices_include_tax: bool, shipping_taxable: bool, tax_id_pattern?: string, rates: array<string, int>, regions?: array<string, array{name: string, state_code: string, rates: array<string, int>}>, rate_windows?: array<string, list<array{rate: int, effective_from?: string, effective_until?: string}>>, rate_changes?: array<string, array{previous_rate: int, effective_from: string}>, temporary_rates?: array<string, array{rate: int, effective_from: ?string, effective_until: string}>, eu?: bool}> */
@@ -101,7 +101,7 @@ final class TaxCountryRegistry
     /**
      * Describes the shipped baseline, not an application's configured override.
      *
-     * @return array{coverage: string, reviewed_on: string, sources: list<string>}|null
+     * @return array{coverage: string, reviewed_on: ?string, sources: list<string>}|null
      */
     public function bundledReview(string $countryCode): ?array
     {

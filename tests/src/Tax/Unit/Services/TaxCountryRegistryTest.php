@@ -174,13 +174,21 @@ it('checks documented international tax registration formats', function (string 
     ['ZA', '4123456789', '123456789'],
 ]);
 
-it('publishes a source and coverage review for each bundled country', function (): void {
+it('publishes source and review status for each bundled country', function (): void {
     $registry = app(TaxCountryRegistry::class);
 
     foreach ($registry->availableCodes() as $code) {
         $review = $registry->bundledReview($code);
-        expect($review)->not->toBeNull()
-            ->and($review['reviewed_on'] ?? null)->toMatch('/^\d{4}-\d{2}-\d{2}$/D')
+        expect($review)->not->toBeNull();
+
+        if (($review['coverage'] ?? null) === 'configuration-required') {
+            expect($review['reviewed_on'])->toBeNull()
+                ->and($review['sources'])->toBeEmpty();
+
+            continue;
+        }
+
+        expect($review['reviewed_on'] ?? null)->toMatch('/^\d{4}-\d{2}-\d{2}$/D')
             ->and($review['sources'] ?? [])->not->toBeEmpty();
 
         foreach ($review['sources'] ?? [] as $source) {
@@ -252,7 +260,7 @@ it('keeps every bundled preset structurally consistent with its source catalog a
     $codes = $registry->availableCodes();
     $catalog = require dirname(__DIR__, 5) . '/packages/tax/resources/country-reviews.php';
 
-    expect($codes)->toHaveCount(216)
+    expect($codes)->toHaveCount(249)
         ->and(array_diff($codes, array_keys($catalog)))->toBeEmpty()
         ->and(array_diff(array_keys($catalog), $codes))->toBeEmpty();
 
@@ -473,19 +481,25 @@ it('registers expanded national consumption tax baselines', function (string $co
     ['ST', 'STN', 1500],
     ['SX', 'XCG', 500],
     ['FK', 'FKP', 0],
+    ['SD', 'SDG', 1700],
+    ['TM', 'TMT', 1500],
+    ['TV', 'AUD', 700],
+    ['VG', 'USD', 0],
+    ['YE', 'YER', 500],
 ]);
 
-it('reports all seeded Addressing countries without equating unreviewed with no VAT', function (): void {
+it('reports all seeded Addressing countries without equating incomplete coverage with no VAT', function (): void {
     $registry = app(TaxCountryRegistry::class);
     $coverage = collect($registry->geographicCoverage())->keyBy('code');
 
     expect($coverage)->toHaveCount(249)
         ->and($coverage['BN']['coverage'])->toBe('no-general-consumption-tax')
-        ->and($coverage['AF']['coverage'])->toBe('unreviewed')
-        ->and($coverage['AF']['reviewed_on'])->toBeNull()
+        ->and($coverage['AQ']['coverage'])->toBe('configuration-required')
+        ->and($coverage['AQ']['reviewed_on'])->toBeNull()
+        ->and($coverage['AF']['coverage'])->toBe('manual-configuration')
         ->and($coverage['US']['coverage'])->toBe('zones-only')
-        ->and($registry->forCountry('AF')->hasPreset())->toBeFalse()
-        ->and($registry->forCountry('AF')->type())->toBe(TaxSystemType::Unspecified)
+        ->and($registry->forCountry('AQ')->hasPreset())->toBeTrue()
+        ->and($registry->forCountry('AQ')->type())->toBe(TaxSystemType::Unspecified)
         ->and($registry->forCountry('BN')->type())->toBe(TaxSystemType::None)
         ->and($registry->forCountry('BN')->validateTaxId('123456'))->toBeFalse();
 });
@@ -494,7 +508,8 @@ it('requires every bundled tax country to exist in the canonical Addressing cata
     $registry = app(TaxCountryRegistry::class);
     $canonical = array_column($registry->geographicCoverage(), 'code');
 
-    expect(array_diff($registry->availableCodes(), $canonical))->toBeEmpty();
+    expect(array_diff($registry->availableCodes(), $canonical))->toBeEmpty()
+        ->and(array_diff($canonical, $registry->availableCodes()))->toBeEmpty();
 });
 
 it('represents Pakistan federal goods separately from unconfigured provincial services', function (): void {
@@ -543,4 +558,45 @@ it('publishes complex jurisdictions without inventing a default rate', function 
     'BV',
     'MS',
     'TC',
+    'AF',
+    'KM',
+    'ER',
+    'MH',
+    'FM',
+    'SO',
+]);
+
+it('registers unresolved jurisdictions without claiming a tax review or a zero rate', function (string $code): void {
+    $registry = app(TaxCountryRegistry::class);
+    $system = $registry->forCountry($code);
+    $review = $registry->bundledReview($code);
+
+    expect($system->type())->toBe(TaxSystemType::Unspecified)
+        ->and($system->preset()?->rates)->toBe([])
+        ->and($review['coverage'] ?? null)->toBe('configuration-required')
+        ->and($review['reviewed_on'])->toBeNull()
+        ->and($review['sources'])->toBeEmpty();
+})->with([
+    'AS',
+    'AQ',
+    'IO',
+    'CU',
+    'TF',
+    'HM',
+    'IR',
+    'KP',
+    'MP',
+    'PN',
+    'SH',
+    'PM',
+    'BL',
+    'MF',
+    'GS',
+    'SS',
+    'SY',
+    'TK',
+    'UM',
+    'VA',
+    'WF',
+    'EH',
 ]);

@@ -1554,4 +1554,192 @@ return [
             'https://www.visittci.com/life-and-business/investing/taxes',
         ],
     ],
+    'AF' => [
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.mauritiustrade.mu/en/market-intelligence/explore-markets/afghanistan/business-environment',
+        ],
+    ],
+    'AS' => [
+        'coverage' => 'configuration-required',
+        'reviewed_on' => null,
+        'sources' => [],
+    ],
+    'AQ' => [
+        'coverage' => 'configuration-required',
+        'reviewed_on' => null,
+        'sources' => [],
+    ],
+    'IO' => [
+        'coverage' => 'configuration-required',
+        'reviewed_on' => null,
+        'sources' => [],
+    ],
+    'KM' => [
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.elibrary.imf.org/view/journals/002/2026/047/article-A001-en.xml',
+        ],
+    ],
+    'CU' => [
+        'coverage' => 'configuration-required',
+        'reviewed_on' => null,
+        'sources' => [],
+    ],
+    'ER' => [
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.pwc.co.za/en/publications/vat-in-africa/eritrea-overview.html',
+        ],
+    ],
+    'TF' => [
+        'coverage' => 'configuration-required',
+        'reviewed_on' => null,
+        'sources' => [],
+    ],
+    'HM' => [
+        'coverage' => 'configuration-required',
+        'reviewed_on' => null,
+        'sources' => [],
+    ],
+    'IR' => [
+        'coverage' => 'configuration-required',
+        'reviewed_on' => null,
+        'sources' => [],
+    ],
+    'MH' => [
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.elibrary.imf.org/view/journals/002/2025/321/article-A001-en.xml',
+        ],
+    ],
+    'FM' => [
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.elibrary.imf.org/view/journals/002/2026/090/article-A001-en.xml',
+        ],
+    ],
+    'KP' => [
+        'coverage' => 'configuration-required',
+        'reviewed_on' => null,
+        'sources' => [],
+    ],
+    'MP' => [
+        'coverage' => 'configuration-required',
+        'reviewed_on' => null,
+        'sources' => [],
+    ],
+    'PN' => [
+        'coverage' => 'configuration-required',
+        'reviewed_on' => null,
+        'sources' => [],
+    ],
+    'SH' => [
+        'coverage' => 'configuration-required',
+        'reviewed_on' => null,
+        'sources' => [],
+    ],
+    'PM' => [
+        'coverage' => 'configuration-required',
+        'reviewed_on' => null,
+        'sources' => [],
+    ],
+    'BL' => [
+        'coverage' => 'configuration-required',
+        'reviewed_on' => null,
+        'sources' => [],
+    ],
+    'MF' => [
+        'coverage' => 'configuration-required',
+        'reviewed_on' => null,
+        'sources' => [],
+    ],
+    'SO' => [
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.elibrary.imf.org/view/journals/002/2025/335/article-A001-en.xml',
+        ],
+    ],
+    'GS' => [
+        'coverage' => 'configuration-required',
+        'reviewed_on' => null,
+        'sources' => [],
+    ],
+    'SS' => [
+        'coverage' => 'configuration-required',
+        'reviewed_on' => null,
+        'sources' => [],
+    ],
+    'SD' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://tax.gov.sd/en/value-added-tax-vat/',
+            'https://ifs.org.uk/system/files/2026-10/IFS%20Report%20A%20survey%20of%20the%20Ethiopian%20tax%20system%20%282025-26%29_0.pdf',
+        ],
+    ],
+    'SY' => [
+        'coverage' => 'configuration-required',
+        'reviewed_on' => null,
+        'sources' => [],
+    ],
+    'TK' => [
+        'coverage' => 'configuration-required',
+        'reviewed_on' => null,
+        'sources' => [],
+    ],
+    'TM' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://legacy.export.gov/article?id=Turkmenistan-Pricing',
+        ],
+    ],
+    'TV' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://finance.gov.tv/wp-content/uploads/2022/07/Registration-Form_SoleTraderPartnership.pdf',
+        ],
+    ],
+    'UM' => [
+        'coverage' => 'configuration-required',
+        'reviewed_on' => null,
+        'sources' => [],
+    ],
+    'VA' => [
+        'coverage' => 'configuration-required',
+        'reviewed_on' => null,
+        'sources' => [],
+    ],
+    'VG' => [
+        'coverage' => 'no-general-consumption-tax',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.dawgen.global/wp-content/uploads/tax-guides-2026/Dawgen_Global_Tax_Guide_British_Virgin_Islands_2026.pdf',
+        ],
+    ],
+    'WF' => [
+        'coverage' => 'configuration-required',
+        'reviewed_on' => null,
+        'sources' => [],
+    ],
+    'EH' => [
+        'coverage' => 'configuration-required',
+        'reviewed_on' => null,
+        'sources' => [],
+    ],
+    'YE' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.grantthornton.global/en/insights/indirect-tax-guide/indirect-tax---Yemen/',
+        ],
+    ],
 ];

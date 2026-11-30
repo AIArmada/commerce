@@ -56,7 +56,7 @@ class DataCountryTaxSystem extends BaseCountryTaxSystem
 
     public function validateTaxId(string $taxId): bool
     {
-        if ($this->type() === TaxSystemType::None) {
+        if (in_array($this->type(), [TaxSystemType::None, TaxSystemType::Unspecified], true)) {
             return false;
         }
 
