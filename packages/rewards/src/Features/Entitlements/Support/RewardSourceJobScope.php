@@ -36,7 +36,13 @@ final class RewardSourceJobScope
 
     public static function run(OwnerJobContext $context, callable $callback): void
     {
-        OwnerContext::withOwner(OwnerJobContextMapper::resolve($context), $callback);
+        $owner = OwnerJobContextMapper::resolve($context);
+
+        if ($owner === null && ! $context->isExplicitGlobal()) {
+            throw new InvalidArgumentException('Reward jobs require a persisted owner or explicit global context.');
+        }
+
+        OwnerContext::withOwner($owner, $callback);
     }
 
     public static function assertScope(bool $systemEnumeration): void
