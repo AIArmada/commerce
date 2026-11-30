@@ -27,9 +27,9 @@ use Illuminate\Support\Carbon;
  * @property string $recurrence_type
  * @property string $frequency
  * @property int $interval
- * @property array|null $days_of_week
- * @property array|null $days_of_month
- * @property array|null $months_of_year
+ * @property array<array-key, mixed>|null $days_of_week
+ * @property array<array-key, mixed>|null $days_of_month
+ * @property array<array-key, mixed>|null $months_of_year
  * @property CarbonImmutable|null $starts_on
  * @property CarbonImmutable|null $ends_on
  * @property int|null $max_occurrences
@@ -49,7 +49,7 @@ use Illuminate\Support\Carbon;
  * @property CarbonImmutable|null $last_generated_at
  * @property CarbonImmutable|null $disabled_at
  * @property CarbonImmutable|null $archived_at
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Event|null $event

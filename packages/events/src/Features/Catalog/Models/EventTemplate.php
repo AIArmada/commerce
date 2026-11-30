@@ -30,13 +30,13 @@ use Illuminate\Support\Carbon;
  * @property string $template_type
  * @property string $status
  * @property string $visibility
- * @property array $payload
- * @property array|null $default_scope
+ * @property array<string, mixed> $payload
+ * @property array<string, mixed>|null $default_scope
  * @property string|null $created_by_type
  * @property string|null $created_by_id
  * @property CarbonImmutable|null $published_at
  * @property CarbonImmutable|null $archived_at
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Model|Eloquent $owner

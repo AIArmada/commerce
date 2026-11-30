@@ -62,7 +62,7 @@ use Spatie\ModelStates\HasStates;
  * @property string|null $registration_mode
  * @property bool|null $issue_passes_for_free
  * @property string|null $status_reason
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Event $event

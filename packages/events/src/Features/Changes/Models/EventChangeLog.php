@@ -37,7 +37,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $changed_by_type
  * @property string|null $changed_by_id
  * @property CarbonImmutable $changed_at
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon $created_at
  * @property-read Model $event
  * @property-read Model|null $occurrence

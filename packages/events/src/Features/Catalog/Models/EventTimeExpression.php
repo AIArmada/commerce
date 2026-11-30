@@ -32,7 +32,7 @@ use Illuminate\Support\Carbon;
  * @property CarbonImmutable|null $resolved_starts_at
  * @property CarbonImmutable|null $resolved_ends_at
  * @property CarbonImmutable|null $resolved_at
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */

@@ -26,8 +26,8 @@ use Illuminate\Support\Carbon;
  * @property string|null $assigned_by_type
  * @property string|null $assigned_by_id
  * @property string $role
- * @property array|null $permissions
- * @property array|null $metadata
+ * @property array<array-key, mixed>|null $permissions
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Model|null $event

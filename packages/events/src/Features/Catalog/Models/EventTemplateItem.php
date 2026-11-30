@@ -17,10 +17,10 @@ use Illuminate\Support\Carbon;
  * @property string $event_template_id
  * @property string $item_type
  * @property string|null $item_key
- * @property array $payload
+ * @property array<string, mixed> $payload
  * @property int $sort_order
  * @property string $status
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read EventTemplate $template
