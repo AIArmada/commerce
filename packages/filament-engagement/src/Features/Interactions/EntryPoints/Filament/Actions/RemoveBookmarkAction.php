@@ -21,7 +21,7 @@ final class RemoveBookmarkAction
             ->requiresConfirmation()
             ->action(function ($livewire, $record): void {
                 $record = ActionRecordResolver::resolveOrFail($record);
-                $actor = AuthenticatedUser::resolve();
+                $actor = AuthenticatedUser::resolveActor();
                 $record = ActionRecordResolver::requireCapability($record, Bookmarkable::class);
                 app(ManageInteractionsAction::class)->removeBookmark($actor, $record);
             });

@@ -26,7 +26,7 @@ final class SetReminderAction
             ])
             ->action(function (array $data, $record): void {
                 $record = ActionRecordResolver::resolveOrFail($record);
-                $actor = AuthenticatedUser::resolve();
+                $actor = AuthenticatedUser::resolveActor();
                 $record = ActionRecordResolver::requireCapability($record, Remindable::class);
                 app(ManageRemindersAction::class)->setReminder($actor, $record, $data['reminder_type'], $data);
             });

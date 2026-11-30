@@ -19,7 +19,7 @@ final class SubscribeAction
             ->icon('heroicon-o-bell')
             ->action(function ($livewire, $record): void {
                 $record = ActionRecordResolver::resolveOrFail($record);
-                $actor = AuthenticatedUser::resolve();
+                $actor = AuthenticatedUser::resolveActor();
                 $record = ActionRecordResolver::requireCapability($record, Subscribable::class);
                 app(ManageSubscriptionsAction::class)->subscribe($actor, $record);
             });

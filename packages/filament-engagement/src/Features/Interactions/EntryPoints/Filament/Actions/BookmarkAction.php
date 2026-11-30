@@ -19,7 +19,7 @@ final class BookmarkAction
             ->icon('heroicon-o-bookmark')
             ->action(function ($livewire, $record): void {
                 $record = ActionRecordResolver::resolveOrFail($record);
-                $actor = AuthenticatedUser::resolve();
+                $actor = AuthenticatedUser::resolveActor();
                 $record = ActionRecordResolver::requireCapability($record, Bookmarkable::class);
                 app(ManageInteractionsAction::class)->bookmark($actor, $record);
             });

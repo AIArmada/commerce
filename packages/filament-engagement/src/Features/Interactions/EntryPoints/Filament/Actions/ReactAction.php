@@ -25,7 +25,7 @@ final class ReactAction
             ])
             ->action(function (array $data, $record): void {
                 $record = ActionRecordResolver::resolveOrFail($record);
-                $actor = AuthenticatedUser::resolve();
+                $actor = AuthenticatedUser::resolveActor();
                 $record = ActionRecordResolver::requireCapability($record, Reactable::class);
                 app(ManageInteractionsAction::class)->react($actor, $record, $data['reaction_type']);
             });

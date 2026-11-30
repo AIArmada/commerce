@@ -25,7 +25,7 @@ final class RespondAction
             ])
             ->action(function (array $data, $record): void {
                 $record = ActionRecordResolver::resolveOrFail($record);
-                $actor = AuthenticatedUser::resolve();
+                $actor = AuthenticatedUser::resolveActor();
                 $record = ActionRecordResolver::requireCapability($record, Respondable::class);
                 app(ManageInteractionsAction::class)->respond($actor, $record, $data['response_type']);
             });

@@ -92,13 +92,37 @@ it('resolves the signed-in user for action callers', function (): void {
     $this->actingAs($user);
 
     expect(AuthenticatedUser::resolve())->toBe($user)
+        ->and(AuthenticatedUser::resolveActor())->toBe($user)
         ->and(ActionRecordResolver::requireCapability($user, CanInteract::class))->toBe($user);
 });
 
-it('rejects authenticated users without the engagement actor contract', function (): void {
-    $this->actingAs(new User);
+it('authenticates non-interacting panel users without granting personal actor capability', function (): void {
+    $user = new User;
+    $this->actingAs($user);
 
-    expect(fn () => AuthenticatedUser::resolve())->toThrow(AuthorizationException::class);
+    expect(AuthenticatedUser::resolve())->toBe($user)
+        ->and(fn () => AuthenticatedUser::resolveActor())->toThrow(AuthorizationException::class);
+});
+
+it('rejects personal actions by signed-in users without actor capability', function (): void {
+    $actor = User::query()->create([
+        'name' => 'Non-Interacting Admin',
+        'email' => 'engagement-non-interacting-admin@example.com',
+        'password' => 'secret',
+    ]);
+    $subject = User::query()->create([
+        'name' => 'Non-Interacting Subject',
+        'email' => 'engagement-non-interacting-subject@example.com',
+        'password' => 'secret',
+    ]);
+    $record = engagementGuards_createFollow($actor, $subject);
+    $this->actingAs($actor);
+
+    OwnerContext::withOwner($actor, function () use ($record): void {
+        $callback = FollowAction::make()->getActionFunction();
+
+        expect(fn () => $callback(null, $record))->toThrow(AuthorizationException::class);
+    });
 });
 
 it('rejects missing or unsupported engagement participants', function (): void {
