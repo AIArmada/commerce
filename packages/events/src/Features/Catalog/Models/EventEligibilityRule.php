@@ -23,7 +23,7 @@ use Illuminate\Support\Carbon;
  * @property mixed|null $value_json
  * @property string|null $effect
  * @property string|null $message
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */

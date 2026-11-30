@@ -21,7 +21,7 @@ use Illuminate\Support\Carbon;
  * @property string $usage_type
  * @property bool $is_primary
  * @property int $sort_order
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */

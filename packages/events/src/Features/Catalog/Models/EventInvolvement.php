@@ -40,7 +40,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $replacement_reason
  * @property string|null $notes
  * @property int $sort_order
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read TEvent $event

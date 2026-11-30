@@ -23,7 +23,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $performed_by_id
  * @property CarbonImmutable $occurred_at
  * @property string|null $notes
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon $created_at
  */
 final class EventAttendanceLog extends Model

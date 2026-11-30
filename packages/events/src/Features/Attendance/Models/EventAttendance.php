@@ -37,7 +37,7 @@ use Illuminate\Support\Carbon;
  * @property CarbonImmutable|null $cancelled_at
  * @property CarbonImmutable|null $corrected_at
  * @property string|null $notes
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Collection<int, EventAttendanceLog> $logs
