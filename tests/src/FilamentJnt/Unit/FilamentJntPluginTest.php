@@ -9,7 +9,6 @@ use AIArmada\FilamentJnt\Resources\JntTrackingEventResource;
 use AIArmada\FilamentJnt\Resources\JntWebhookLogResource;
 use AIArmada\FilamentJnt\Widgets\JntStatsWidget;
 use Filament\Panel;
-use Mockery\MockInterface;
 
 uses(TestCase::class);
 
@@ -25,27 +24,16 @@ it('registers JNT resources and widgets when all features enabled', function ():
         'widgets' => true,
     ]);
 
-    /** @var Panel&MockInterface $panel */
-    $panel = Mockery::mock(Panel::class);
+    $panel = Panel::make();
 
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('resources')
-        ->once()
-        ->with([
-            JntOrderResource::class,
-            JntTrackingEventResource::class,
-            JntWebhookLogResource::class,
-        ])
-        ->andReturnSelf();
-
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('widgets')
-        ->once()
-        ->with([JntStatsWidget::class])
-        ->andReturnSelf();
-
-    // @phpstan-ignore argument.type
     FilamentJntPlugin::make()->register($panel);
+
+    expect($panel->getResources())->toBe([
+        JntOrderResource::class,
+        JntTrackingEventResource::class,
+        JntWebhookLogResource::class,
+    ])
+        ->and($panel->getWidgets())->toBe([JntStatsWidget::class]);
 });
 
 it('can disable individual resources via config', function (): void {
@@ -56,23 +44,12 @@ it('can disable individual resources via config', function (): void {
         'widgets' => false,
     ]);
 
-    /** @var Panel&MockInterface $panel */
-    $panel = Mockery::mock(Panel::class);
+    $panel = Panel::make();
 
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('resources')
-        ->once()
-        ->with([JntOrderResource::class])
-        ->andReturnSelf();
-
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('widgets')
-        ->once()
-        ->with([])
-        ->andReturnSelf();
-
-    // @phpstan-ignore argument.type
     FilamentJntPlugin::make()->register($panel);
+
+    expect($panel->getResources())->toBe([JntOrderResource::class])
+        ->and($panel->getWidgets())->toBe([]);
 });
 
 it('can disable features via fluent methods', function (): void {
@@ -83,25 +60,14 @@ it('can disable features via fluent methods', function (): void {
         'widgets' => true,
     ]);
 
-    /** @var Panel&MockInterface $panel */
-    $panel = Mockery::mock(Panel::class);
+    $panel = Panel::make();
 
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('resources')
-        ->once()
-        ->with([JntOrderResource::class])
-        ->andReturnSelf();
-
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('widgets')
-        ->once()
-        ->with([])
-        ->andReturnSelf();
-
-    // @phpstan-ignore argument.type
     FilamentJntPlugin::make()
         ->trackingEvents(false)
         ->webhookLogs(false)
         ->widgets(false)
         ->register($panel);
+
+    expect($panel->getResources())->toBe([JntOrderResource::class])
+        ->and($panel->getWidgets())->toBe([]);
 });

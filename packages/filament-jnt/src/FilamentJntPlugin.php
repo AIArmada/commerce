@@ -110,6 +110,5 @@ final class FilamentJntPlugin implements Plugin
 
     public function boot(Panel $panel): void
     {
-        //
     }
 }
