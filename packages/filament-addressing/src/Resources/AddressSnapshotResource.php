@@ -40,7 +40,7 @@ final class AddressSnapshotResource extends Resource
         return (bool) config('filament-addressing.navigation.enabled', true);
     }
 
-    public static function getNavigationSort(): ?int
+    public static function getNavigationSort(): int
     {
         return config('filament-addressing.navigation.sort', 80) + 3;
     }
