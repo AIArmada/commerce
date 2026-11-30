@@ -31,7 +31,14 @@ final readonly class ScheduleCountryTaxRateAction
 
         return $connection->transaction(function () use ($owner, $country, $zoneCode, $taxClass, $rateId, $expectedRate, $expectedNewRate, $boundary): string {
             ['current' => $current, 'zone' => $zone, 'next' => $next] = $this->transition->execute(
-                $country, $zoneCode, $taxClass, $rateId, $expectedRate, $expectedNewRate, $boundary, lock: true,
+                $country,
+                $zoneCode,
+                $taxClass,
+                $rateId,
+                $expectedRate,
+                $expectedNewRate,
+                $boundary,
+                lock: true,
             );
 
             $current->effective_until = $boundary;

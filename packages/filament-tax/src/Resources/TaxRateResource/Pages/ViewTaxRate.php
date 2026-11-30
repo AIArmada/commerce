@@ -180,11 +180,17 @@ class ViewTaxRate extends ViewRecord
 
         $zone ??= $this->scheduleZone($record);
 
-        if ($zone === null || ! $zone->is_active || count($zone->countries ?? []) !== 1) {
+        if ($zone === null || ! $zone->is_active) {
             return [];
         }
 
-        $preset = app(TaxCountryRegistry::class)->forCountry(array_values($zone->countries ?? [])[0])->preset();
+        $countries = array_values($zone->countries ?? []);
+
+        if (count($countries) !== 1) {
+            return [];
+        }
+
+        $preset = app(TaxCountryRegistry::class)->forCountry($countries[0])->preset();
 
         if ($preset === null) {
             return [];
@@ -224,8 +230,13 @@ class ViewTaxRate extends ViewRecord
 
                 try {
                     app(ResolveCountryTaxTransition::class)->execute(
-                        array_values($zone->countries ?? [])[0], $zone->code, $record->tax_class, $record->id,
-                        $predecessor['rate'], $successor['rate'], $boundary,
+                        $countries[0],
+                        $zone->code,
+                        $record->tax_class,
+                        $record->id,
+                        $predecessor['rate'],
+                        $successor['rate'],
+                        $boundary,
                     );
                 } catch (InvalidArgumentException) {
                     continue;
