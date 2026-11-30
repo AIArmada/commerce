@@ -30,6 +30,10 @@ final readonly class ValidateContributorIdentity
             throw new InvalidArgumentException('Reference contributor type must identify a concrete Eloquent model.');
         }
 
+        if (! is_subclass_of($class, Model::class)) {
+            throw new InvalidArgumentException('Reference contributor type must identify a constructible Eloquent model.');
+        }
+
         $reflection = new ReflectionClass($class);
 
         if (! $reflection->isSubclassOf(Model::class) || ! $reflection->isInstantiable()) {

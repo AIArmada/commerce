@@ -28,7 +28,7 @@ final readonly class ManageDocShareLinks implements DocumentSharing
 
     public function issue(string $docId, ShareLinkData $data): IssuedShareLink
     {
-        $actions = $data->allowedActionValues();
+        $actions = array_values($data->allowedActionValues());
         $plainToken = Str::random(48);
 
         $issued = (new Doc)->getConnection()->transaction(function () use ($docId, $data, $actions, $plainToken): array {
