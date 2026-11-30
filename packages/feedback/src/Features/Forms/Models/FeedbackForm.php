@@ -109,6 +109,7 @@ final class FeedbackForm extends Model
         return $this->hasMany(FeedbackSection::class, 'feedback_form_id');
     }
 
+    /** @return HasMany<FeedbackQuestion, $this> */
     public function questions(): HasMany
     {
         return $this->hasMany(FeedbackQuestion::class, 'feedback_form_id');

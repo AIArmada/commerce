@@ -997,7 +997,7 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
      * only behavioral difference is the query count. Rows are grouped by
      * column shape so omitted columns keep their database defaults.
      *
-     * @param  HasMany<EventRegistrationAnswer|EventRegistrationItem, EventRegistration|EventRegistrationParticipant>  $relation
+     * @param  HasMany<covariant EventRegistrationAnswer|EventRegistrationItem, covariant EventRegistration|EventRegistrationParticipant>  $relation
      * @param  array<int, array<string, mixed>>  $rows
      */
     private function bulkInsertChildren(HasMany $relation, array $rows): void

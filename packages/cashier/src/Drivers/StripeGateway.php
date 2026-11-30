@@ -30,6 +30,7 @@ use AIArmada\Cashier\Support\VerifiedWebhookHandler;
 use AIArmada\Cashier\Support\WebhookHeaders;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
@@ -751,6 +752,7 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
         $billable = $this->resolveBillableByGatewayId($customerId);
 
         if (! $billable instanceof BillableContract
+            || ! $billable instanceof Model
             || ! BillingOwnerScope::billableMatchesOwner($billable, $owner, $ownerScopeConfig)) {
             throw new AuthorizationException('Stripe webhook event is not accessible in the current owner scope.');
         }

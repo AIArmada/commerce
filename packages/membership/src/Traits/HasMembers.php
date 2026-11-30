@@ -90,6 +90,7 @@ trait HasMembers
         return $this->morphMany(MembershipApplication::class, 'subject');
     }
 
+    /** @return MorphMany<MembershipInvitation, $this> */
     public function invitations(): MorphMany
     {
         return $this->morphMany(MembershipInvitation::class, 'subject');

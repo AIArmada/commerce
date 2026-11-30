@@ -291,7 +291,7 @@ final class VouchersTable
                                 abort_unless(VoucherResource::canDelete($record), 403);
                             }
 
-                            app(VoucherDeletion::class)->handleMany($records->map(static fn (Voucher $record): string => (string) $record->getKey())->values()->all());
+                            app(VoucherDeletion::class)->handleMany($records->map(static fn ($record): string => (string) $record->getKey())->values()->all());
                         })
                         ->label('Delete selected')
                         ->icon(Heroicon::OutlinedTrash)

@@ -96,8 +96,9 @@ final class VenueExporter extends Exporter
         }
 
         $now = CarbonImmutable::now();
-        $contact = $contacts->first(static function (ContactMethod $contact) use ($type, $now): bool {
-            return $contact->type === $type
+        $contact = $contacts->first(static function ($contact) use ($type, $now): bool {
+            return $contact instanceof ContactMethod
+                && $contact->type === $type
                 && $contact->is_primary
                 && $contact->normalized_value !== null
                 && ($contact->valid_from === null || $contact->valid_from->lessThanOrEqualTo($now))

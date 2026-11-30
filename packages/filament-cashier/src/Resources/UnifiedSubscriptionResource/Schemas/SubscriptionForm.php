@@ -150,7 +150,7 @@ final class SubscriptionForm
 
         $billable = app(BillableOptionsQuery::class)->find(auth()->user(), $billableId);
 
-        if ($billable === null) {
+        if (! $billable instanceof Model) {
             return [];
         }
 

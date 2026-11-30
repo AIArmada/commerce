@@ -34,7 +34,7 @@ final readonly class MatchSubscriptionsAction
         );
 
         $processed = (int) $runner->forEachAcrossOwners(function () use ($modelClass, $subjectId, $trigger, &$found): int {
-            /** @var Model|null $model */
+            /** @var (Model&Subscribable)|null $model */
             $model = $modelClass::query()->find($subjectId);
 
             if (! $model instanceof Model) {

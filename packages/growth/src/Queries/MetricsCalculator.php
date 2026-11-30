@@ -18,7 +18,7 @@ final class MetricsCalculator
 {
     /**
      * @param  Collection<int, Variant>  $variants
-     * @param  Collection<string, Collection<int, Assignment>>  $assignments
+     * @param  Collection<covariant int|string, covariant Collection<int, Assignment>>  $assignments
      * @param  Collection<int, SignalEvent>  $events
      *                                                Revenue without currency conversion only sums experiment-currency events;
      *                                                other-currency (and unstamped) revenue is reported separately as
@@ -136,7 +136,7 @@ final class MetricsCalculator
     }
 
     /**
-     * @param  Collection<string, Collection<int, Assignment>>  $assignments
+     * @param  Collection<covariant int|string, covariant Collection<int, Assignment>>  $assignments
      * @param  Collection<string, Collection<int, array{event: SignalEvent, context: array{experiment_id: string, variant_id: string, assignment_id?: string}}>>  $events
      * @return array<string, float|int|string|null>
      */

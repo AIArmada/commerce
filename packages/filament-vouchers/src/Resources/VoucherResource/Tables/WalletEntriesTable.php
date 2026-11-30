@@ -233,14 +233,14 @@ final class WalletEntriesTable
                     ->color('success')
                     ->requiresConfirmation()
                     ->action(function (Collection $records): void {
-                        app(WalletTimestampTransition::class)->handleMany($records->map(static fn (VoucherWallet $record): string => (string) $record->getKey())->values()->all(), true);
+                        app(WalletTimestampTransition::class)->handleMany($records->map(static fn ($record): string => (string) $record->getKey())->values()->all(), true);
                     }),
 
                 DeleteBulkAction::make()
                     ->label('Remove from Wallets')
                     ->authorize(fn (): bool => FilamentPermission::hasAbility('voucher.delete'))
                     ->action(function (Collection $records): void {
-                        app(WalletEntryDeletion::class)->handleMany($records->map(static fn (VoucherWallet $record): string => (string) $record->getKey())->values()->all());
+                        app(WalletEntryDeletion::class)->handleMany($records->map(static fn ($record): string => (string) $record->getKey())->values()->all());
                     }),
             ])
             ->recordUrl(null);

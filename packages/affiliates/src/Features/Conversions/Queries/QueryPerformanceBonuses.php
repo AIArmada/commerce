@@ -34,7 +34,7 @@ final readonly class QueryPerformanceBonuses implements PerformanceBonusQueries
         $bonuses = [];
 
         foreach (CommissionRuleType::performanceBonusCases() as $type) {
-            $ruleBonuses = $this->commissionRules->calculatePerformanceBonuses($type, $from, $to);
+            $ruleBonuses = $this->commissionRules->calculatePerformanceBonuses($type->value, $from, $to);
 
             foreach ($ruleBonuses as $bonus) {
                 $bonuses[$bonus['affiliate_id'] . '_' . $bonus['bonus_type']] = $bonus;

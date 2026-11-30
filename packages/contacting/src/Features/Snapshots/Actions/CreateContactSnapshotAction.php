@@ -157,7 +157,7 @@ final readonly class CreateContactSnapshotAction
             return null;
         }
 
-        $config = call_user_func([$model::class, 'ownerScopeConfig']);
+        $config = $model::ownerScopeConfig();
 
         return $config instanceof OwnerScopeConfig ? $config : null;
     }
