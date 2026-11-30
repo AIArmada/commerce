@@ -109,7 +109,7 @@ final class MerchantDashboardPage extends Page
     }
 
     /**
-     * @return Collection<int, AffiliateOfferApplication>
+     * @return SupportCollection<int, RecentApplication>
      */
     public function getRecentApplications(): SupportCollection
     {
