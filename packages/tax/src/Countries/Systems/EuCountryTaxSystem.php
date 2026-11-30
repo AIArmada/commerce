@@ -32,7 +32,7 @@ final class EuCountryTaxSystem extends DataCountryTaxSystem
         $seller = mb_strtoupper(mb_trim($seller));
 
         if ($seller === $buyer || ! in_array($seller, self::MEMBERS, true) || ! $this->validateTaxId($taxId)
-            || ($zone->countries !== [] && ! in_array($buyer, array_map('mb_strtoupper', $zone->countries), true))) {
+            || ($zone->countryCode !== null && $zone->countryCode !== $buyer)) {
             return $rates;
         }
 

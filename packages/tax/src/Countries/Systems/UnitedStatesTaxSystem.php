@@ -31,10 +31,9 @@ final class UnitedStatesTaxSystem extends DataCountryTaxSystem
             $zones[] = [
                 'code' => 'US-' . $state,
                 'name' => 'United States — ' . $state,
-                'type' => 'state',
                 'jurisdiction_level' => 'state',
-                'countries' => ['US'],
-                'states' => [$state],
+                'country_code' => 'US',
+                'state_code' => $state,
                 'priority' => 20,
             ];
         }

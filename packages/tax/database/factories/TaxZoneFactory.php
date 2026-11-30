@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Tax\Database\Factories;
 
+use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Tax\Models\TaxZone;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -23,10 +24,8 @@ class TaxZoneFactory extends Factory
             'name' => $this->faker->country(),
             'code' => $this->faker->unique()->countryCode(),
             'description' => $this->faker->optional()->sentence(),
-            'type' => 'country',
-            'countries' => [$this->faker->countryCode()],
-            'states' => null,
-            'postcodes' => null,
+            'country_id' => null,
+            'state_id' => null,
             'priority' => 0,
             'is_default' => false,
             'is_active' => true,
@@ -54,8 +53,7 @@ class TaxZoneFactory extends Factory
         return $this->state(fn (array $attributes) => [
             'name' => 'Malaysia',
             'code' => 'MY',
-            'countries' => ['MY'],
-            'type' => 'country',
+            'country_id' => AddressCountry::query()->firstOrCreate(['iso2' => 'MY'], ['name' => 'Malaysia'])->id,
         ]);
     }
 
@@ -64,30 +62,7 @@ class TaxZoneFactory extends Factory
         return $this->state(fn (array $attributes) => [
             'name' => 'Singapore',
             'code' => 'SG',
-            'countries' => ['SG'],
-            'type' => 'country',
-        ]);
-    }
-
-    /**
-     * @param  array<string>  $states
-     */
-    public function withStates(array $states): static
-    {
-        return $this->state(fn (array $attributes) => [
-            'type' => 'state',
-            'states' => $states,
-        ]);
-    }
-
-    /**
-     * @param  array<string>  $postcodes
-     */
-    public function withPostcodes(array $postcodes): static
-    {
-        return $this->state(fn (array $attributes) => [
-            'type' => 'postcode',
-            'postcodes' => $postcodes,
+            'country_id' => AddressCountry::query()->firstOrCreate(['iso2' => 'SG'], ['name' => 'Singapore'])->id,
         ]);
     }
 

@@ -35,12 +35,12 @@ class ViewTaxZone extends ViewRecord
                 ->visible(function (): bool {
                     $zone = $this->getRecord();
 
-                    $countries = $zone instanceof TaxZone ? array_values($zone->countries ?? []) : [];
+                    $country = $zone instanceof TaxZone ? $zone->country?->iso2 : null;
 
                     return $zone instanceof TaxZone
                         && OwnerUiScope::canAccessRecord($zone, includeGlobal: false)
-                        && count($countries) === 1
-                        && app(TaxCountryRegistry::class)->forCountry($countries[0])->hasPreset();
+                        && $country !== null
+                        && app(TaxCountryRegistry::class)->forCountry($country)->hasPreset();
                 })
                 ->modalHeading('Country preset rate review')
                 ->modalSubmitAction(false)
@@ -56,8 +56,7 @@ class ViewTaxZone extends ViewRecord
                     $gate->authorize('view', $zone);
                     $gate->authorize('viewAny', TaxRate::class);
 
-                    $countries = array_values($zone->countries ?? []);
-                    $country = count($countries) === 1 ? $countries[0] : null;
+                    $country = $zone->country?->iso2;
                     $registry = app(TaxCountryRegistry::class);
 
                     return view('filament-tax::country-rate-review', [

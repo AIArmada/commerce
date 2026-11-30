@@ -12,7 +12,7 @@ use InvalidArgumentException;
 
 final readonly class ReviewCountryTaxRates
 {
-    public function __construct(private TaxCountryRegistry $registry) {}
+    public function __construct(private TaxCountryRegistry $registry, private ResolvePresetGeography $geography) {}
 
     /**
      * @return list<array{zone: string, tax_class: string, installed: string, baseline: string, status: string, rate_ids: string}>
@@ -35,7 +35,8 @@ final readonly class ReviewCountryTaxRates
         $zones = TaxOwnerScope::applyStrict(TaxZone::query())
             ->whereIn('code', array_column($definitions, 'code'))
             ->when($zoneId !== null, fn ($query) => $query->whereKey($zoneId))
-            ->get(['id', 'code', 'type', 'countries', 'states', 'postcodes', 'priority', 'is_active', 'is_additive', 'jurisdiction_level', 'requires_jurisdiction_confirmation'])
+            ->with(['areas', 'country', 'state'])
+            ->get(['id', 'code', 'country_id', 'state_id', 'priority', 'is_active', 'is_additive', 'jurisdiction_level', 'requires_jurisdiction_confirmation'])
             ->groupBy('code');
         $rates = $zones->isEmpty() ? collect() : TaxOwnerScope::applyStrict(TaxRate::query())
             ->whereIn('zone_id', $zones->flatten(1)->pluck('id')->all())
@@ -65,21 +66,20 @@ final readonly class ReviewCountryTaxRates
             }
 
             $installedGeography = $this->geography(
-                $zone->type->value,
-                $zone->countries ?? [],
-                $zone->states ?? [],
-                $zone->postcodes ?? [],
+                $zone->country_id,
+                $zone->state_id,
+                $zone->areas->modelKeys(),
                 $zone->priority,
                 $zone->is_active,
                 $zone->is_additive,
                 $zone->jurisdiction_level,
                 $zone->requires_jurisdiction_confirmation,
             );
+            $coverage = $this->geography->execute($definition);
             $expectedGeography = $this->geography(
-                $definition['type'],
-                $definition['countries'],
-                $definition['states'] ?? [],
-                $definition['postcodes'] ?? [],
+                $coverage['country_id'],
+                $coverage['state_id'],
+                $coverage['area_ids'],
                 $definition['priority'] ?? 0,
                 true,
                 $definition['is_additive'] ?? false,
@@ -159,26 +159,16 @@ final readonly class ReviewCountryTaxRates
         return $rows;
     }
 
-    /**
-     * @param  list<string>  $countries
-     * @param  list<string>  $states
-     * @param  list<string>  $postcodes
-     */
-    private function geography(string $type, array $countries, array $states, array $postcodes, int $priority, bool $active, bool $additive, string $level, bool $confirmation): string
+    /** @param list<string> $areas */
+    private function geography(?string $countryId, ?string $stateId, array $areas, int $priority, bool $active, bool $additive, string $level, bool $confirmation): string
     {
-        $countries = TaxZone::normalizeGeography($countries) ?? [];
-        $states = TaxZone::normalizeGeography($states) ?? [];
-        $postcodes = TaxZone::normalizeGeography($postcodes) ?? [];
-        sort($countries);
-        sort($states);
-        sort($postcodes);
+        sort($areas);
 
         return sprintf(
-            '%s | countries: %s | states: %s | postcodes: %s | priority: %d | %s | %s | %s | confirmation: %s',
-            $type,
-            implode(', ', $countries),
-            implode(', ', $states),
-            implode(', ', $postcodes),
+            'country: %s | state: %s | areas: %s | priority: %d | %s | %s | %s | confirmation: %s',
+            $countryId ?? 'global',
+            $stateId ?? 'all',
+            implode(', ', $areas),
             $priority,
             $active ? 'active' : 'inactive',
             $additive ? 'additive' : 'exclusive',

@@ -19,6 +19,7 @@ use AIArmada\Tax\Models\TaxExemption;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
 use AIArmada\Tax\Queries\ResolveAdditiveTaxZones;
+use AIArmada\Tax\Queries\ResolveTaxGeography;
 use AIArmada\Tax\Queries\TaxOwnerScope;
 use AIArmada\Tax\Services\RateApplier\TaxRateApplierInterface;
 use AIArmada\Tax\Services\ZoneResolver\TaxZoneResolverInterface;
@@ -240,9 +241,9 @@ class TaxCalculator implements TaxCalculatorInterface
             new CountryTaxZoneData(
                 $zone->id,
                 $zone->code,
-                array_values($zone->countries ?? []),
-                array_values($zone->states ?? []),
-                array_values($zone->postcodes ?? []),
+                $zone->country?->iso2,
+                $zone->state_id,
+                $zone->areas()->pluck('address_area_id')->all(),
             ),
             $context,
         );
@@ -450,17 +451,7 @@ class TaxCalculator implements TaxCalculatorInterface
     private function resolveCountrySystem(TaxZone $zone, array $context): CountryTaxSystemInterface
     {
         $registry = $this->countryRegistry ?? app(TaxCountryRegistry::class);
-        $countries = array_map(static fn (string $country): string => mb_strtoupper(mb_trim($country)), $zone->countries ?? []);
-
-        if (count($countries) === 1) {
-            return $registry->forCountry($countries[0]);
-        }
-
-        $country = TaxAddressNormalizer::fromContext($context)['country'] ?? null;
-
-        if ($countries !== [] && ! in_array($country, $countries, true)) {
-            return $registry->forCountry(null);
-        }
+        $country = $zone->country?->iso2 ?? app(ResolveTaxGeography::class)->execute($context)?->countryCode;
 
         return $registry->forCountry($country);
     }

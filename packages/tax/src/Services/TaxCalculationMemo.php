@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Tax\Services;
 
+use AIArmada\Addressing\Data\ResolvedAddressGeographyData;
 use AIArmada\Tax\Models\TaxExemption;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
@@ -29,6 +30,9 @@ final class TaxCalculationMemo
 
     /** @var array<string, list<TaxZone>> */
     private array $jurisdictions = [];
+
+    /** @var array<string, ResolvedAddressGeographyData> */
+    private array $geographies = [];
 
     public function effectiveAt(): CarbonImmutable
     {
@@ -80,9 +84,24 @@ final class TaxCalculationMemo
 
         if (count($this->jurisdictions) >= self::MAX_ENTRIES) {
             $this->jurisdictions = [];
+        $this->geographies = [];
         }
 
         return $this->jurisdictions[$key] = $resolver();
+    }
+
+    /** @param Closure(): ResolvedAddressGeographyData $resolver */
+    public function geography(string $key, Closure $resolver): ResolvedAddressGeographyData
+    {
+        if (isset($this->geographies[$key])) {
+            return $this->geographies[$key];
+        }
+
+        if (count($this->geographies) >= self::MAX_ENTRIES) {
+            $this->geographies = [];
+        }
+
+        return $this->geographies[$key] = $resolver();
     }
 
     public function flush(): void

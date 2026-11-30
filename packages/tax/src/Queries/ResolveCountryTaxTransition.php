@@ -14,7 +14,7 @@ use InvalidArgumentException;
 
 final readonly class ResolveCountryTaxTransition
 {
-    public function __construct(private TaxCountryRegistry $registry) {}
+    public function __construct(private TaxCountryRegistry $registry, private ResolvePresetGeography $geography) {}
 
     /**
      * @return array{current: TaxRate, zone: TaxZone, next: array{zone_code: string, tax_class: string, name: string, rate: int|float, is_compound?: bool, is_shipping?: bool, priority?: int, description?: string, effective_from?: string, effective_until?: string}}
@@ -91,10 +91,11 @@ final readonly class ResolveCountryTaxTransition
 
         $zone = $zone->count() === 1 ? $zone->first() : null;
 
-        if ($zone === null || ! $zone->is_active || $zone->type->value !== $definition['type']
-            || ! $this->sameGeography($zone->countries ?? [], $definition['countries'])
-            || ! $this->sameGeography($zone->states ?? [], $definition['states'] ?? [])
-            || ! $this->sameGeography($zone->postcodes ?? [], $definition['postcodes'] ?? [])
+        $coverage = $this->geography->execute($definition);
+
+        if ($zone === null || ! $zone->is_active || $zone->country_id !== $coverage['country_id']
+            || $zone->state_id !== $coverage['state_id']
+            || ! $this->sameAreas($zone->areas()->pluck('address_area_id')->all(), $coverage['area_ids'])
             || $zone->priority !== ($definition['priority'] ?? 0)
             || $zone->is_additive !== ($definition['is_additive'] ?? false)
             || $zone->jurisdiction_level !== ($definition['jurisdiction_level'] ?? 'national')
@@ -156,10 +157,8 @@ final readonly class ResolveCountryTaxTransition
      * @param  list<string>  $installed
      * @param  list<string>  $preset
      */
-    private function sameGeography(array $installed, array $preset): bool
+    private function sameAreas(array $installed, array $preset): bool
     {
-        $installed = TaxZone::normalizeGeography($installed) ?? [];
-        $preset = TaxZone::normalizeGeography($preset) ?? [];
         sort($installed);
         sort($preset);
 

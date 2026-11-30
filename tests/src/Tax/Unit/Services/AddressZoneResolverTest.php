@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Fixtures\TaxGeography;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Tax\Models\TaxZone;
 use AIArmada\Tax\Services\ZoneResolver\AddressZoneResolver;
@@ -52,8 +53,8 @@ describe('AddressZoneResolver', function (): void {
         $zone = TaxZone::create([
             'name' => 'Selangor',
             'code' => 'MY-SELANGOR-CACHE',
-            'countries' => ['MY'],
-            'states' => ['Selangor'],
+            'country_id' => TaxGeography::country('MY')->id,
+            'state_id' => TaxGeography::state('MY', '10')->id,
             'is_active' => true,
         ]);
 
@@ -92,7 +93,7 @@ describe('AddressZoneResolver', function (): void {
         $country = TaxZone::create([
             'name' => 'Malaysia',
             'code' => 'MY-COUNTRY-FALLBACK',
-            'countries' => ['MY'],
+            'country_id' => TaxGeography::country('MY')->id,
             'priority' => 1,
             'is_active' => true,
         ]);
@@ -100,37 +101,24 @@ describe('AddressZoneResolver', function (): void {
         $state = TaxZone::create([
             'name' => 'Selangor',
             'code' => 'MY-STATE-RESTRICTED',
-            'countries' => ['MY'],
-            'states' => ['Selangor'],
+            'country_id' => TaxGeography::country('MY')->id,
+            'state_id' => TaxGeography::state('MY', '10')->id,
             'priority' => 10,
-            'is_active' => true,
-        ]);
-
-        $postcode = TaxZone::create([
-            'name' => 'Kajang',
-            'code' => 'MY-POSTCODE-RESTRICTED',
-            'countries' => ['MY'],
-            'states' => ['Selangor'],
-            'postcodes' => ['43000'],
-            'priority' => 20,
             'is_active' => true,
         ]);
 
         $resolver = app(TaxZoneResolverInterface::class);
 
-        expect($state->matchesAddress('MY'))->toBeFalse()
-            ->and($state->matchesAddress('MY', ''))->toBeFalse()
-            ->and($state->matchesAddress('MY', '   '))->toBeFalse()
-            ->and($resolver->resolve(null, ['address' => ['country' => 'MY']])?->is($country))->toBeTrue()
+        expect($resolver->resolve(null, ['address' => ['country' => 'MY']])?->is($country))->toBeTrue()
             ->and($resolver->resolve(null, ['address' => ['country' => 'MY', 'state' => 'Selangor']])?->is($state))->toBeTrue()
-            ->and($resolver->resolve(null, ['address' => ['country' => 'MY', 'state' => 'Selangor', 'postcode' => '43000']])?->is($postcode))->toBeTrue();
+            ->and($resolver->resolve(null, ['address' => ['country' => 'MY', 'state' => 'Selangor', 'postcode' => '43000']])?->is($state))->toBeTrue();
     });
 
     it('does not infer a country from an incomplete address', function (): void {
         TaxZone::create([
             'name' => 'Malaysia',
             'code' => 'MY-INCOMPLETE',
-            'countries' => ['MY'],
+            'country_id' => TaxGeography::country('MY')->id,
             'is_active' => true,
         ]);
 
@@ -159,14 +147,14 @@ describe('AddressZoneResolver', function (): void {
         $zoneA = OwnerContext::withOwner($ownerA, fn (): TaxZone => TaxZone::create([
             'name' => 'Owner A Malaysia',
             'code' => 'MY-CACHE-A',
-            'countries' => ['MY'],
+            'country_id' => TaxGeography::country('MY')->id,
             'is_active' => true,
         ]));
 
         $zoneB = OwnerContext::withOwner($ownerB, fn (): TaxZone => TaxZone::create([
             'name' => 'Owner B Malaysia',
             'code' => 'MY-CACHE-B',
-            'countries' => ['MY'],
+            'country_id' => TaxGeography::country('MY')->id,
             'is_active' => true,
         ]));
 

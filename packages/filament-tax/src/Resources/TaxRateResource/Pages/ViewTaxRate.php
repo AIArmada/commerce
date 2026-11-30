@@ -78,9 +78,9 @@ class ViewTaxRate extends ViewRecord
 
                     $gate->authorize('view', $zone);
 
-                    $countries = array_values($zone->countries ?? []);
+                    $country = $zone->country?->iso2;
 
-                    if (count($countries) !== 1 || $record->tax_class === null) {
+                    if ($country === null || $record->tax_class === null) {
                         throw ValidationException::withMessages(['transition' => 'A single-country zone is required.']);
                     }
 
@@ -94,7 +94,7 @@ class ViewTaxRate extends ViewRecord
 
                     try {
                         app(ScheduleCountryTaxRateAction::class)->execute(
-                            $countries[0],
+                            $country,
                             $zone->code,
                             $record->tax_class,
                             $record->id,
@@ -184,13 +184,13 @@ class ViewTaxRate extends ViewRecord
             return [];
         }
 
-        $countries = array_values($zone->countries ?? []);
+        $country = $zone->country?->iso2;
 
-        if (count($countries) !== 1) {
+        if ($country === null) {
             return [];
         }
 
-        $preset = app(TaxCountryRegistry::class)->forCountry($countries[0])->preset();
+        $preset = app(TaxCountryRegistry::class)->forCountry($country)->preset();
 
         if ($preset === null) {
             return [];
@@ -230,7 +230,7 @@ class ViewTaxRate extends ViewRecord
 
                 try {
                     app(ResolveCountryTaxTransition::class)->execute(
-                        $countries[0],
+                        $country,
                         $zone->code,
                         $record->tax_class,
                         $record->id,

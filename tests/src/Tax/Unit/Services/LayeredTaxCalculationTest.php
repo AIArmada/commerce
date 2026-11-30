@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Fixtures\TaxGeography;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Tax\Contracts\TaxJurisdictionPolicyInterface;
 use AIArmada\Tax\Models\TaxExemption;
@@ -17,9 +18,8 @@ function layeredTaxZone(string $code, int $rate, array $attributes = [], array $
     $zone = TaxZone::query()->create(array_replace([
         'name' => $code,
         'code' => $code,
-        'countries' => ['US'],
-        'states' => ['CA'],
-        'type' => 'state',
+        'country_id' => TaxGeography::country('US')->id,
+        'state_id' => TaxGeography::state('US', 'CA')->id,
         'jurisdiction_level' => 'state',
         'prices_include_tax' => false,
         'shipping_taxable' => true,
@@ -53,10 +53,10 @@ it('stacks independently confirmed county city and district rates over a state b
 });
 
 it('applies exclusive regional replacement plus independently effective additive components', function (): void {
-    layeredTaxZone('TEST-NATIONAL', 100, ['type' => 'country', 'states' => null, 'priority' => 10]);
+    layeredTaxZone('TEST-NATIONAL', 100, ['state_id' => null, 'priority' => 10]);
     layeredTaxZone('TEST-STATE', 500);
     layeredTaxZone('TEST-LOCAL', 100, ['is_additive' => true, 'shipping_taxable' => false], ['effective_until' => '2027-01-01T00:00:00Z']);
-    layeredTaxZone('OTHER-STATE', 900, ['states' => ['TX']]);
+    layeredTaxZone('OTHER-STATE', 900, ['state_id' => TaxGeography::state('US', 'TX')->id]);
     $context = ['address' => ['country' => 'US', 'state' => 'TX'], 'tax_address' => ['country' => 'US', 'state' => 'CA'], '_tax_memo' => new TaxCalculationMemo];
     $calculator = app(TaxCalculator::class);
 

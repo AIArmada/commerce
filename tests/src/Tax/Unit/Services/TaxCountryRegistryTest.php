@@ -266,7 +266,7 @@ it('keeps every bundled preset structurally consistent with its source catalog a
             ->and($zones)->toContain($code);
 
         foreach ($preset->zones as $zone) {
-            expect($zone['countries'])->toContain($code);
+            expect($zone['country_code'])->toBe($code);
         }
 
         $groups = [];
@@ -310,7 +310,7 @@ it('registers region-only tax classes and reuses immutable country presets', fun
         'shipping_taxable' => true,
         'rates' => ['standard' => 1000],
         'regions' => [
-            'ZZ-A' => ['name' => 'Example region', 'states' => ['A'], 'rates' => ['regional-only' => 500]],
+            'ZZ-A' => ['name' => 'Example region', 'state_code' => 'A', 'rates' => ['regional-only' => 500]],
         ],
     ]);
 

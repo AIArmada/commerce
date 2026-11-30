@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\Tax\Queries;
 
 use AIArmada\Tax\Models\TaxZone;
-use AIArmada\Tax\Services\TaxAddressNormalizer;
 use AIArmada\Tax\Services\TaxCalculationMemo;
 use Closure;
 use InvalidArgumentException;
@@ -23,20 +22,19 @@ final class ResolveAdditiveTaxZones
             return [];
         }
 
-        $address = TaxAddressNormalizer::fromContext($context);
+        $address = app(ResolveTaxGeography::class)->execute($context, $memo);
 
         if ($address === null) {
             return [];
         }
 
-        ['country' => $country, 'state' => $state, 'postcode' => $postcode] = $address;
         $owner = TaxOwnerScope::resolve($context);
 
         $key = serialize([$address, config('tax.features.owner.enabled', false), $owner?->getMorphClass(), $owner?->getKey(), TaxOwnerScope::includesGlobal()]);
 
         /** @var Closure(): list<TaxZone> $load */
-        $load = static function () use ($country, $state, $postcode, $context, $owner): array {
-            $query = TaxOwnerScope::apply(TaxZone::forAddress($country, $state, $postcode), $context)
+        $load = static function () use ($address, $context, $owner): array {
+            $query = TaxOwnerScope::apply(TaxZone::forGeography($address), $context)
                 ->where('is_additive', true)
                 ->reorder();
 
@@ -48,11 +46,7 @@ final class ResolveAdditiveTaxZones
             $seen = [];
 
             foreach ($query->orderByDesc('priority')->orderBy('id')->cursor() as $zone) {
-                if (! $zone->matchesAddress($country, $state, $postcode)) {
-                    continue;
-                }
-
-                if (count($zone->countries ?? []) !== 1) {
+                if ($zone->country_id !== $address->countryId) {
                     throw new InvalidArgumentException('An additive jurisdiction must belong to exactly one country.');
                 }
 
@@ -78,7 +72,7 @@ final class ResolveAdditiveTaxZones
 
         $zones = $memo === null ? $load() : $memo->jurisdictions($key, $load);
 
-        if ($zones !== [] && ($base === null || ! $base->matchesAddress($country, $state, $postcode))) {
+        if ($zones !== [] && ($base === null || ($base->country_id !== null && $base->country_id !== $address->countryId))) {
             throw new InvalidArgumentException('Additive jurisdictions require a matching base tax zone.');
         }
 

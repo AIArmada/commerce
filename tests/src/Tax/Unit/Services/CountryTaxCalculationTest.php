@@ -29,20 +29,14 @@ it('uses explicit flags before zone and country defaults', function (): void {
         ->and($calculator->calculateShippingTax(10000, $zone->id, ['shipping_taxable' => true])->taxAmount)->toBe(900);
 });
 
-it('resolves Malaysia designated areas and normalized address aliases', function (): void {
+it('resolves Malaysian designated areas from canonical state identity, not postcode guesses', function (): void {
     app(InstallCountryTaxAction::class)->execute('MY');
     $calculator = app(TaxCalculator::class);
 
-    foreach (['07000', '07007', '07009', '07100', '87000', '26800', '86800'] as $postcode) {
-        $context = ['address' => ['country_code' => 'my', 'postal_code' => $postcode]];
-        $result = $calculator->calculateTax(10000, context: $context);
-
-        expect($result->taxAmount)->toBe(800)
-            ->and($result->zoneName)->toBe('Malaysia Designated Area')
-            ->and($calculator->calculateTax(10000, context: $context + ['designated_area_exempt' => true])->taxAmount)->toBe(0);
-    }
-
-    expect($calculator->calculateTax(10000, context: ['address' => ['country' => 'MY', 'zip' => '50000']])->taxAmount)->toBe(800);
+    $context = ['address' => ['country_code' => 'MY', 'state' => '15', 'postal_code' => '87000']];
+    expect($calculator->calculateTax(10000, context: $context)->zoneName)->toBe('Malaysia Designated Area')
+        ->and($calculator->calculateTax(10000, context: $context + ['designated_area_exempt' => true])->taxAmount)->toBe(0)
+        ->and($calculator->calculateTax(10000, context: ['address' => ['country' => 'MY', 'postcode' => '87000'], 'designated_area_exempt' => true])->taxAmount)->toBe(800);
 });
 
 it('selects effective windows without sharing incompatible memo entries', function (): void {
@@ -152,7 +146,7 @@ it('calculates inclusive Singapore and exclusive US sales in the same applicatio
         'currency' => 'SGD',
     ]);
     $us = $calculator->calculateTax(10000, context: [
-        'address' => ['countryCode' => 'us', 'state' => 'ca', 'region' => ['name' => 'California'], 'zip' => 90210],
+        'address' => ['countryCode' => 'us', 'state' => 'ca', 'zip' => 90210],
         'currency' => 'USD',
     ]);
 

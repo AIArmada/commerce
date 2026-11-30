@@ -12,7 +12,7 @@ class DataCountryTaxSystem extends BaseCountryTaxSystem
     private ?CountryTaxPresetData $cachedPreset = null;
 
     /**
-     * @param  array{name: string, type: string, currency: string, tax_id_label: string, prices_include_tax: bool, shipping_taxable: bool, tax_id_pattern?: string, rates: array<string, int>, regions?: array<string, array{name: string, states: list<string>, rates: array<string, int>}>, rate_windows?: array<string, list<array{rate: int, effective_from?: string, effective_until?: string}>>, rate_changes?: array<string, array{previous_rate: int, effective_from: string}>, temporary_rates?: array<string, array{rate: int, effective_from: ?string, effective_until: string}>, eu?: bool}  $definition
+     * @param  array{name: string, type: string, currency: string, tax_id_label: string, prices_include_tax: bool, shipping_taxable: bool, tax_id_pattern?: string, rates: array<string, int>, regions?: array<string, array{name: string, state_code: string, rates: array<string, int>}>, rate_windows?: array<string, list<array{rate: int, effective_from?: string, effective_until?: string}>>, rate_changes?: array<string, array{previous_rate: int, effective_from: string}>, temporary_rates?: array<string, array{rate: int, effective_from: ?string, effective_until: string}>, eu?: bool}  $definition
      */
     public function __construct(
         private readonly string $code,
@@ -132,8 +132,7 @@ class DataCountryTaxSystem extends BaseCountryTaxSystem
         $zones = [[
             'code' => $this->code,
             'name' => $this->name(),
-            'type' => 'country',
-            'countries' => [$this->code],
+            'country_code' => $this->code,
             'priority' => 10,
         ]];
 
@@ -141,10 +140,9 @@ class DataCountryTaxSystem extends BaseCountryTaxSystem
             $zones[] = [
                 'code' => $code,
                 'name' => $region['name'],
-                'type' => 'state',
                 'jurisdiction_level' => 'state',
-                'countries' => [$this->code],
-                'states' => $region['states'],
+                'country_code' => $this->code,
+                'state_code' => $region['state_code'],
                 'priority' => 20,
             ];
 

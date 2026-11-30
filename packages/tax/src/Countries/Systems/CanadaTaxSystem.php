@@ -50,10 +50,9 @@ final class CanadaTaxSystem extends DataCountryTaxSystem
             $zones[] = [
                 'code' => $code,
                 'name' => 'Canada — ' . $province,
-                'type' => 'state',
                 'jurisdiction_level' => 'state',
-                'countries' => ['CA'],
-                'states' => [$province],
+                'country_code' => 'CA',
+                'state_code' => $province,
                 'priority' => 20,
             ];
 

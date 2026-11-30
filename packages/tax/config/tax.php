@@ -15,9 +15,9 @@ return [
     |--------------------------------------------------------------------------
     */
     'database' => [
-        'json_column_type' => env('TAX_JSON_COLUMN_TYPE', 'jsonb'),
         'tables' => [
             'tax_zones' => $tablePrefix . 'tax_zones',
+            'tax_zone_areas' => $tablePrefix . 'tax_zone_areas',
             'tax_rates' => $tablePrefix . 'tax_rates',
             'tax_classes' => $tablePrefix . 'tax_classes',
             'tax_exemptions' => $tablePrefix . 'tax_exemptions',

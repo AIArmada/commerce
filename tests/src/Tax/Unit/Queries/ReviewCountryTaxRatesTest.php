@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Fixtures\TaxGeography;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Tax\Actions\InstallCountryTaxAction;
 use AIArmada\Tax\Models\TaxRate;
@@ -80,13 +81,13 @@ it('compares every scheduled window and detects disabled rates', function (): vo
 it('flags changed zone geography and priority rather than treating matching rates as sufficient', function (): void {
     app(InstallCountryTaxAction::class)->execute('SG');
     $zone = TaxZone::query()->where('code', 'SG')->firstOrFail();
-    $zone->update(['countries' => ['MY'], 'priority' => 99]);
+    $zone->update(['country_id' => TaxGeography::country('MY')->id, 'priority' => 99]);
 
     $rows = collect(app(ReviewCountryTaxRates::class)->execute('SG'));
     $difference = $rows->firstWhere('status', 'zone-different');
 
-    expect($difference['installed'])->toContain('countries: MY')
-        ->and($difference['baseline'])->toContain('countries: SG')
+    expect($difference['installed'])->toContain(TaxGeography::country('MY')->id)
+        ->and($difference['baseline'])->toContain(TaxGeography::country('SG')->id)
         ->and($zone->refresh()->priority)->toBe(99);
 });
 

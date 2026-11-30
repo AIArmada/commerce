@@ -64,57 +64,6 @@ describe('Zone resolver cache', function (): void {
     });
 });
 
-describe('Postcode matching', function (): void {
-    it('rejects alphanumeric input against numeric ranges', function (): void {
-        $zone = TaxZone::query()->create([
-            'name' => 'Numeric Range',
-            'code' => 'NUM-RANGE-REJECT',
-            'countries' => ['MY'],
-            'postcodes' => ['10-20'],
-            'is_active' => true,
-        ]);
-
-        expect($zone->matchesAddress('MY', null, 'AB12'))->toBeFalse()
-            ->and($zone->matchesAddress('MY', null, '15'))->toBeTrue();
-    });
-
-    it('resolves zones with wildcard and range postcode patterns', function (): void {
-        TaxZone::query()->create([
-            'name' => 'Wildcard Postcode Zone',
-            'code' => 'WILD-POST-RESOLVE',
-            'countries' => ['MY'],
-            'postcodes' => ['50*'],
-            'is_active' => true,
-        ]);
-
-        TaxZone::query()->create([
-            'name' => 'Range Postcode Zone',
-            'code' => 'RANGE-POST-RESOLVE',
-            'countries' => ['GB'],
-            'postcodes' => ['40000-40999'],
-            'is_active' => true,
-        ]);
-
-        $resolver = app(TaxZoneResolverInterface::class);
-
-        $wildcard = $resolver->resolve(null, [
-            'shipping_address' => ['country' => 'MY', 'postcode' => '50123'],
-        ]);
-
-        $range = $resolver->resolve(null, [
-            'shipping_address' => ['country' => 'GB', 'postcode' => '40500'],
-        ]);
-
-        $miss = $resolver->resolve(null, [
-            'shipping_address' => ['country' => 'GB', 'postcode' => '99999'],
-        ]);
-
-        expect($wildcard?->code)->toBe('WILD-POST-RESOLVE')
-            ->and($range?->code)->toBe('RANGE-POST-RESOLVE')
-            ->and($miss)->toBeNull();
-    });
-});
-
 describe('Owner mass assignment', function (): void {
     it('ignores owner fields passed to mass assignment', function (): void {
         $zone = TaxZone::query()->create([

@@ -261,12 +261,12 @@ return [
         'regions' => [
             'PT-20' => [
                 'name' => 'Azores VAT',
-                'states' => ['20', 'PT-20', 'AZORES', 'AÇORES'],
+                'state_code' => '20',
                 'rates' => ['standard' => 1600, 'reduced' => 400, 'reduced-13' => 900, 'zero' => 0, 'exempt' => 0],
             ],
             'PT-30' => [
                 'name' => 'Madeira VAT',
-                'states' => ['30', 'PT-30', 'MADEIRA'],
+                'state_code' => '30',
                 'rates' => ['standard' => 2200, 'reduced' => 400, 'reduced-13' => 1200, 'zero' => 0, 'exempt' => 0],
             ],
         ],

@@ -30,7 +30,7 @@
                                         </x-filament::badge>
                                     @endif
                                     <x-filament::badge color="gray" size="sm">
-                                        {{ $zone['type'] }}
+                                        {{ $zone['jurisdiction_level'] }}
                                     </x-filament::badge>
                                 </div>
                                 <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
@@ -38,12 +38,14 @@
                                 </p>
                             </div>
                             <div class="text-right text-sm text-gray-600 dark:text-gray-400">
-                                @if(!empty($zone['countries']))
-                                    <span class="font-medium">Countries:</span>
-                                    {{ implode(', ', array_slice($zone['countries'], 0, 5)) }}
-                                    @if(count($zone['countries']) > 5)
-                                        <span class="text-gray-400">+{{ count($zone['countries']) - 5 }} more</span>
-                                    @endif
+                                @if($zone['country'])
+                                    {{ $zone['country'] }}
+                                @endif
+                                @if($zone['state'])
+                                    / {{ $zone['state'] }}
+                                @endif
+                                @if($zone['areas'] !== [])
+                                    <p>{{ implode(', ', array_slice($zone['areas'], 0, 5)) }}</p>
                                 @endif
                             </div>
                         </div>
