@@ -124,7 +124,6 @@ final class OwnerFilesystem
 
     /**
      * Get the temporary URL for an owner-scoped file (if driver supports it).
-     *
      */
     public static function temporaryUrl(Model | OwnerScopeIdentifiable | null $owner, string $relativePath, DateTimeInterface $expiration): ?string
     {

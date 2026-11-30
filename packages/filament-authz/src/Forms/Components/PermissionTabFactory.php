@@ -594,6 +594,7 @@ final class PermissionTabFactory
      * Group items by their package namespace.
      *
      * @template T of array<string, mixed>
+     *
      * @param  Collection<int, T>  $items
      * @return Collection<string, Collection<int, T>>
      */
