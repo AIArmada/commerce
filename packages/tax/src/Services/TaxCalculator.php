@@ -10,6 +10,7 @@ use AIArmada\Tax\Contracts\TaxCalculatorInterface;
 use AIArmada\Tax\Contracts\TaxJurisdictionPolicyInterface;
 use AIArmada\Tax\Data\CountryTaxRateData;
 use AIArmada\Tax\Data\CountryTaxZoneData;
+use AIArmada\Tax\Data\TaxJurisdictionData;
 use AIArmada\Tax\Data\TaxResultData;
 use AIArmada\Tax\Events\TaxCalculated;
 use AIArmada\Tax\Events\TaxExemptionApplied;
@@ -79,7 +80,14 @@ class TaxCalculator implements TaxCalculatorInterface
 
         $candidates = [$zone, ...$additive];
         $context['calculated_at'] ??= $memo?->effectiveAt() ?? CarbonImmutable::now('UTC');
-        $selected = app(TaxJurisdictionPolicyInterface::class)->select($candidates, $taxClass, $context);
+        $jurisdictions = array_map(static fn (TaxZone $candidate): TaxJurisdictionData => new TaxJurisdictionData(
+            $candidate->id,
+            $candidate->code,
+            $candidate->jurisdiction_level,
+            $candidate->requires_jurisdiction_confirmation,
+            $candidate->is_additive,
+        ), $candidates);
+        $selected = app(TaxJurisdictionPolicyInterface::class)->select($jurisdictions, $taxClass, $context);
         $knownIds = array_map(static fn (TaxZone $candidate): string => $candidate->id, $candidates);
 
         foreach ($selected as $id) {

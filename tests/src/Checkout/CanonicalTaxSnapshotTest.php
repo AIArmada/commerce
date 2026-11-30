@@ -15,6 +15,8 @@ use AIArmada\Orders\Data\OrderIntakeData;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Tax\Contracts\TaxCalculatorInterface;
 use AIArmada\Tax\Contracts\TaxJurisdictionPolicyInterface;
+use AIArmada\Tax\Data\TaxJurisdictionData;
+use AIArmada\Tax\Services\ConfiguredTaxJurisdictionPolicy;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
 use AIArmada\Tax\Services\RateApplier\StandardRateApplier;
@@ -208,6 +210,7 @@ it('memoizes rates and exemptions across a multi-line tax calculation', function
         'is_active' => true,
     ]);
 
+    app()->instance(TaxJurisdictionPolicyInterface::class, new ConfiguredTaxJurisdictionPolicy);
     app()->instance(TaxCalculatorInterface::class, new TaxCalculator(
         new AddressZoneResolver(enabled: true, addressPriority: 'shipping'),
         new StandardRateApplier,
@@ -270,9 +273,14 @@ it('preserves layered jurisdiction components in checkout totals and breakdowns'
     {
         public function select(array $candidates, string $taxClass, array $context): array
         {
-            return array_map(static fn (TaxZone $zone): string => $zone->id, $candidates);
+            return array_map(static fn (TaxJurisdictionData $zone): string => $zone->id, $candidates);
         }
     });
+
+    app()->instance(TaxCalculatorInterface::class, new TaxCalculator(
+        new AddressZoneResolver(enabled: true, addressPriority: 'shipping'),
+        new StandardRateApplier,
+    ));
 
     $session = canonicalCheckoutSession(['currency' => 'USD', 'shipping_data' => ['country' => 'US', 'state' => 'CA'], 'shipping_total' => 1000]);
     $result = (new TaxAdapter)->calculateTax($session);

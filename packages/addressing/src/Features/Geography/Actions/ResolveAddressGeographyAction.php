@@ -14,6 +14,7 @@ use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\Addressing\Support\ModelResolver;
+use AIArmada\Addressing\Support\SpatialLocation;
 use Illuminate\Validation\ValidationException;
 
 final readonly class ResolveAddressGeographyAction implements AddressGeographyResolver
@@ -53,6 +54,18 @@ final readonly class ResolveAddressGeographyAction implements AddressGeographyRe
 
         if ($stateAreaId !== null) {
             $areaIds[] = $stateAreaId;
+        }
+
+        if ($address->latitude !== null && $address->longitude !== null && config('addressing.features.spatial.postgis') === true) {
+            SpatialLocation::validateCoordinates($address->latitude, $address->longitude);
+            $covered = ModelResolver::areaClass()::query()
+                ->where('country_id', $country->id)
+                ->where('is_active', true)
+                ->coveringPoint($address->latitude, $address->longitude)
+                ->get(['id'])
+                ->map(static fn (AddressArea $area): string => $area->id)
+                ->all();
+            $areaIds = array_merge($areaIds, $covered);
         }
 
         // Postcodes are deliberately not promoted to confirmed areas: one
@@ -102,7 +115,9 @@ final readonly class ResolveAddressGeographyAction implements AddressGeographyRe
             $query->whereKey($address->stateId);
         } elseif ($address->state !== null && mb_trim($address->state) !== '') {
             $value = mb_strtolower(mb_trim($address->state));
-            $query->where(static fn ($query) => $query->whereRaw('LOWER(code) = ?', [$value])->orWhereRaw('LOWER(name) = ?', [$value]));
+            $countryPrefix = mb_strtolower($country->iso2) . '-';
+            $stateCode = str_starts_with($value, $countryPrefix) ? mb_substr($value, mb_strlen($countryPrefix)) : $value;
+            $query->where(static fn ($query) => $query->whereRaw('LOWER(code) = ?', [$stateCode])->orWhereRaw('LOWER(name) = ?', [$value]));
         } else {
             return null;
         }
