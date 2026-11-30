@@ -17,6 +17,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 final class AcquisitionReportService implements AcquisitionReportRead, ReportInterface
 {
+    private const array DIMENSIONS = ['source', 'medium', 'campaign', 'content', 'term', 'referrer'];
+
     public function type(): string
     {
         return 'acquisition';
@@ -46,7 +48,7 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
             $context['attribution_model'],
             $context['conversion_event_name'],
         );
-        $campaignExpression = $this->dimensionExpression($query, 'campaign', $context['attribution_model'], $context['conversion_event_name']);
+        $campaignExpression = $this->dimensionExpression('campaign', $context['attribution_model']);
 
         $totals = (clone $query)->toBase()
             ->selectRaw('COUNT(*) as attributed_events')
@@ -71,7 +73,7 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
     public function applyCampaignSearch(Builder $query, string $search, ?string $attributionModel = null, ?string $savedReportId = null): Builder
     {
         $context = $this->resolveReportContext(null, null, null, null, $attributionModel, $savedReportId);
-        $expression = $this->dimensionExpression($query, 'campaign', $context['attribution_model'], $context['conversion_event_name']);
+        $expression = $this->dimensionExpression('campaign', $context['attribution_model']);
         $operator = ConnectionDriver::name($query->getConnection()) === 'pgsql' ? 'ILIKE' : 'LIKE';
 
         return $query->whereRaw(
@@ -94,12 +96,12 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
             $context['attribution_model'],
             $context['conversion_event_name'],
         );
-        $sourceExpression = $this->dimensionExpression($query, 'source', $context['attribution_model'], $context['conversion_event_name']);
-        $mediumExpression = $this->dimensionExpression($query, 'medium', $context['attribution_model'], $context['conversion_event_name']);
-        $campaignExpression = $this->dimensionExpression($query, 'campaign', $context['attribution_model'], $context['conversion_event_name']);
-        $contentExpression = $this->dimensionExpression($query, 'content', $context['attribution_model'], $context['conversion_event_name']);
-        $termExpression = $this->dimensionExpression($query, 'term', $context['attribution_model'], $context['conversion_event_name']);
-        $referrerExpression = $this->dimensionExpression($query, 'referrer', $context['attribution_model'], $context['conversion_event_name']);
+        $sourceExpression = $this->dimensionExpression('source', $context['attribution_model']);
+        $mediumExpression = $this->dimensionExpression('medium', $context['attribution_model']);
+        $campaignExpression = $this->dimensionExpression('campaign', $context['attribution_model']);
+        $contentExpression = $this->dimensionExpression('content', $context['attribution_model']);
+        $termExpression = $this->dimensionExpression('term', $context['attribution_model']);
+        $referrerExpression = $this->dimensionExpression('referrer', $context['attribution_model']);
 
         return $query
             ->select('tracked_property_id')
@@ -130,7 +132,13 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
      */
     private function baseQuery(?string $trackedPropertyId, ?string $from, ?string $until, ?string $signalSegmentId, string $attributionModel, string $conversionEventName): Builder
     {
-        return $this->segmentReportFilter->applyToEventQuery(SignalEvent::query(), $signalSegmentId)
+        $query = SignalEvent::query();
+
+        if ($attributionModel !== SavedSignalReportDefinition::ATTRIBUTION_MODEL_EVENT) {
+            $query = $this->withAttributionDimensions($query, $trackedPropertyId, $until, $attributionModel);
+        }
+
+        return $this->segmentReportFilter->applyToEventQuery($query, $signalSegmentId)
             ->when(
                 $attributionModel !== SavedSignalReportDefinition::ATTRIBUTION_MODEL_EVENT,
                 fn (Builder $query): Builder => $query->where('event_name', $conversionEventName)
@@ -159,32 +167,46 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
             );
     }
 
-    private function dimensionExpression(Builder $query, string $field, string $attributionModel, string $conversionEventName): string
+    /**
+     * @param  Builder<SignalEvent>  $query
+     * @return Builder<SignalEvent>
+     */
+    private function withAttributionDimensions(Builder $query, ?string $trackedPropertyId, ?string $until, string $attributionModel): Builder
     {
-        if ($attributionModel === SavedSignalReportDefinition::ATTRIBUTION_MODEL_EVENT) {
-            return $field;
+        $table = $query->getModel()->getTable();
+        $partition = 'tracked_property_id, owner_type, owner_id, COALESCE(signal_identity_id, signal_session_id, id)';
+        $history = SignalEvent::query()
+            ->when(filled($trackedPropertyId), fn (Builder $history): Builder => $history->where('tracked_property_id', $trackedPropertyId))
+            ->when(filled($until), fn (Builder $history): Builder => $history->whereDate('occurred_at', '<=', (string) $until))
+            ->select($table . '.*')
+            ->toBase();
+
+        if ($attributionModel === SavedSignalReportDefinition::ATTRIBUTION_MODEL_FIRST_TOUCH) {
+            foreach (self::DIMENSIONS as $field) {
+                $history->selectRaw("CASE WHEN MIN(CASE WHEN {$field} IS NOT NULL THEN occurred_at END) OVER (PARTITION BY {$partition}) <= occurred_at THEN FIRST_VALUE({$field}) OVER (PARTITION BY {$partition} ORDER BY CASE WHEN {$field} IS NULL THEN 1 ELSE 0 END, occurred_at, id) END AS attributed_{$field}");
+            }
+
+            return $query->fromSub($history, $table);
         }
 
-        $table = $query->getModel()->getTable();
-        $subqueryTable = $table . ' as attribution_events';
-        $direction = $attributionModel === SavedSignalReportDefinition::ATTRIBUTION_MODEL_FIRST_TOUCH ? 'asc' : 'desc';
-        $outerActorExpression = $this->actorExpression($table);
-        $innerActorExpression = $this->actorExpression('attribution_events');
+        foreach (self::DIMENSIONS as $field) {
+            $history->selectRaw("COUNT({$field}) OVER (PARTITION BY {$partition} ORDER BY occurred_at RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS touch_group_{$field}");
+        }
 
-        return sprintf(
-            '(select attribution_events.%1$s from %2$s where attribution_events.tracked_property_id = %3$s.tracked_property_id and %4$s = %5$s and (attribution_events.owner_type = %3$s.owner_type or (attribution_events.owner_type is null and %3$s.owner_type is null)) and (attribution_events.owner_id = %3$s.owner_id or (attribution_events.owner_id is null and %3$s.owner_id is null)) and attribution_events.occurred_at <= %3$s.occurred_at and attribution_events.%1$s is not null order by attribution_events.occurred_at %6$s, attribution_events.id %6$s limit 1)',
-            $field,
-            $subqueryTable,
-            $table,
-            $innerActorExpression,
-            $outerActorExpression,
-            $direction,
-        );
+        $attributed = $history->newQuery()->fromSub($history, 'attribution_history')->select('attribution_history.*');
+
+        foreach (self::DIMENSIONS as $field) {
+            $attributed->selectRaw("FIRST_VALUE({$field}) OVER (PARTITION BY {$partition}, touch_group_{$field} ORDER BY CASE WHEN {$field} IS NULL THEN 1 ELSE 0 END, occurred_at DESC, id DESC) AS attributed_{$field}");
+        }
+
+        return $query->fromSub($attributed, $table);
     }
 
-    private function actorExpression(string $table): string
+    private function dimensionExpression(string $field, string $attributionModel): string
     {
-        return sprintf('COALESCE(%1$s.signal_identity_id, %1$s.signal_session_id, %1$s.id)', $table);
+        return $attributionModel === SavedSignalReportDefinition::ATTRIBUTION_MODEL_EVENT
+            ? $field
+            : 'attributed_' . $field;
     }
 
     /**

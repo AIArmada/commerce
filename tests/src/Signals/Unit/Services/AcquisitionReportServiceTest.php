@@ -404,3 +404,40 @@ it('searches the attributed campaign for first and last touch models', function 
         ->and($lastTouch)->toHaveCount(1)
         ->and($lastTouch->first()?->acquisition_campaign)->toBe('last-campaign');
 });
+
+it('retains independent historical touch dimensions and excludes later touches', function (): void {
+    $property = TrackedProperty::query()->create([
+        'name' => 'Historical Touch Property',
+        'slug' => 'historical-touch-property',
+        'write_key' => 'historical-touch-key',
+    ]);
+    $identity = SignalIdentity::query()->create([
+        'tracked_property_id' => $property->id,
+        'external_id' => 'historical-touch-visitor',
+    ]);
+
+    foreach ([
+        ['occurred_at' => '2026-03-09 08:00:00', 'event_name' => 'page_view', 'source' => 'first-source'],
+        ['occurred_at' => '2026-03-09 09:00:00', 'event_name' => 'page_view', 'campaign' => 'first-campaign'],
+        ['occurred_at' => '2026-03-10 08:00:00', 'event_name' => 'page_view', 'source' => 'last-source'],
+        ['occurred_at' => '2026-03-10 09:00:00', 'event_name' => 'conversion.completed', 'medium' => 'conversion-medium'],
+        ['occurred_at' => '2026-03-10 10:00:00', 'event_name' => 'page_view', 'campaign' => 'future-campaign'],
+    ] as $attributes) {
+        SignalEvent::query()->create($attributes + [
+            'tracked_property_id' => $property->id,
+            'signal_identity_id' => $identity->id,
+            'event_category' => $attributes['event_name'] === 'conversion.completed' ? 'conversion' : 'page_view',
+        ]);
+    }
+
+    $service = app(AcquisitionReportService::class);
+    $first = $service->getTableQuery($property->id, '2026-03-10', '2026-03-10', attributionModel: SavedSignalReportDefinition::ATTRIBUTION_MODEL_FIRST_TOUCH)->firstOrFail();
+    $last = $service->getTableQuery($property->id, '2026-03-10', '2026-03-10', attributionModel: SavedSignalReportDefinition::ATTRIBUTION_MODEL_LAST_TOUCH)->firstOrFail();
+
+    expect($first->acquisition_source)->toBe('first-source')
+        ->and($first->acquisition_campaign)->toBe('first-campaign')
+        ->and($first->acquisition_medium)->toBe('conversion-medium')
+        ->and($last->acquisition_source)->toBe('last-source')
+        ->and($last->acquisition_campaign)->toBe('first-campaign')
+        ->and($last->acquisition_medium)->toBe('conversion-medium');
+});
