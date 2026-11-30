@@ -168,31 +168,29 @@ final readonly class CalculatePerformanceBonuses implements PerformanceBonusCalc
         $minWeeks = $config['min_weeks'] ?? 4;
         $minConversionsPerWeek = $config['min_conversions_per_week'] ?? 1;
 
-        $affiliates = app(AffiliateBonusReader::class)->candidates($includeGlobal);
+        $windows = [];
+        $currentWeek = $from->startOfWeek();
 
-        foreach ($affiliates as $affiliate) {
-            $weeksWithSales = 0;
-            $currentWeek = $from->copy()->startOfWeek();
+        while ($currentWeek->lte($to)) {
+            $windows[] = [
+                'from' => max($currentWeek, $from),
+                'until' => min($currentWeek->endOfWeek(), $to),
+            ];
+            $currentWeek = $currentWeek->addWeek();
+        }
 
-            while ($currentWeek->lte($to)) {
-                $weekEnd = $currentWeek->copy()->endOfWeek();
+        $qualifying = $minConversionsPerWeek > 0
+            ? $this->statistics->qualifyingWindowCounts(
+                $windows,
+                (int) $minConversionsPerWeek,
+                app(MerchantIdentity::class)->ownerTable()->connectionIdentity,
+                [ConversionStatus::Approved->value],
+                $includeGlobal,
+            )
+            : [];
 
-                $conversionsThisWeek = $this->statistics->count(
-                    [$affiliate->id],
-                    app(MerchantIdentity::class)->ownerTable()->connectionIdentity,
-                    max($currentWeek, $from),
-                    min($weekEnd, $to),
-                    [ConversionStatus::Approved->value],
-                    $includeGlobal,
-                    inclusiveUntil: true,
-                );
-
-                if ($conversionsThisWeek >= $minConversionsPerWeek) {
-                    $weeksWithSales++;
-                }
-
-                $currentWeek = $currentWeek->addWeek();
-            }
+        foreach (app(AffiliateBonusReader::class)->candidates($includeGlobal) as $affiliate) {
+            $weeksWithSales = $minConversionsPerWeek > 0 ? ($qualifying[$affiliate->id] ?? 0) : count($windows);
 
             if ($weeksWithSales < $minWeeks) {
                 continue;

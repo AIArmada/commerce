@@ -26,6 +26,13 @@ interface ConversionStatisticsReader
     public function count(array $affiliateIds, int $connectionIdentity, ?DateTimeInterface $from = null, ?DateTimeInterface $until = null, ?array $statuses = null, bool $includeGlobal = true, bool $inclusiveUntil = false): int;
 
     /**
+     * @param list<array{from: DateTimeInterface, until: DateTimeInterface}> $windows
+     * @param list<string> $statuses
+     * @return array<string, int> Number of qualifying windows per affiliate.
+     */
+    public function qualifyingWindowCounts(array $windows, int $minimumCount, int $connectionIdentity, array $statuses, bool $includeGlobal): array;
+
+    /**
      * @param  list<string>|null  $statuses
      * @return list<ConversionCurrencyTotals>
      */
