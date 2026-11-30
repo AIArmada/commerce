@@ -153,7 +153,7 @@ final class ShippingAdapter implements CheckoutShippingProvider
 
     /**
      * @param  array<string, mixed>  $cartSnapshot
-     * @return array<PackageData>
+     * @return list<PackageData>
      */
     private function buildPackages(array $cartSnapshot): array
     {

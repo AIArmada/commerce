@@ -314,7 +314,7 @@ final class PaymentCallbackController extends Controller
 
     private function redirectToOrderSuccess(CheckoutSession $session): RedirectResponse
     {
-        $url = config('checkout.redirects.success', '/orders/{order_id}');
+        $url = (string) config('checkout.redirects.success', '/orders/{order_id}');
         $url = str_replace('{order_id}', $session->order_id ?? '', $url);
         $url = str_replace('{session_id}', $session->id, $url);
 

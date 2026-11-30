@@ -18,7 +18,7 @@ final class CheckoutStepRegistry implements CheckoutStepRegistryInterface, Mutab
     /** @var array<string, Closure(): CheckoutStepInterface> */
     private array $lazyFactories = [];
 
-    /** @var array<string> */
+    /** @var list<string> */
     private array $order = [];
 
     /** @var array<string, bool> */
@@ -122,7 +122,7 @@ final class CheckoutStepRegistry implements CheckoutStepRegistryInterface, Mutab
     {
         $this->assertNotFrozen();
 
-        $this->order = $order;
+        $this->order = array_values($order);
     }
 
     public function enable(string $identifier): void
