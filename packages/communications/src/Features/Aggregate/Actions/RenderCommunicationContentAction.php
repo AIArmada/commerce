@@ -13,6 +13,7 @@ final class RenderCommunicationContentAction
         private readonly ContentRenderer $renderer,
     ) {}
 
+    /** @param array<string, mixed> $variables */
     public function handle(
         string $templateId,
         string $channel,

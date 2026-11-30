@@ -27,6 +27,7 @@ final class ManageInboxEntries
         private readonly PayloadRedactor $redactor,
     ) {}
 
+    /** @param array<string, mixed>|null $data */
     public function create(
         MorphMany | Model $recipient,
         Communication $communication,
@@ -61,6 +62,7 @@ final class ManageInboxEntries
      * retaining model events and observers for every entry.
      *
      * @param  iterable<int, MorphMany|Model>  $recipients
+     * @param  array<string, mixed>|null  $data
      * @return Collection<int, NotificationInbox>
      */
     public function createMany(
@@ -199,6 +201,7 @@ final class ManageInboxEntries
             : $recipient->morphMany(NotificationInbox::class, 'recipient');
     }
 
+    /** @param array<string, mixed>|null $data */
     private function persist(
         Model $recipient,
         Communication $communication,

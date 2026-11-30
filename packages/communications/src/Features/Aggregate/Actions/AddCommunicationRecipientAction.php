@@ -16,6 +16,7 @@ final class AddCommunicationRecipientAction
         private readonly PayloadRedactor $redactor,
     ) {}
 
+    /** @param array<string, mixed>|null $snapshot */
     public function handle(
         string $communicationId,
         string $recipientType,

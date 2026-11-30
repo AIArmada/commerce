@@ -17,6 +17,7 @@ final class StartDeliveryAttemptAction
         private readonly PayloadRedactor $redactor,
     ) {}
 
+    /** @param array<array-key, mixed> $requestPayload */
     public function handle(string $deliveryId, array $requestPayload = []): CommunicationAttempt
     {
         $probe = CommunicationDelivery::query()->findOrFail($deliveryId);

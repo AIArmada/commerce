@@ -82,6 +82,7 @@ final class AttachCommunicationReferenceAction implements CommunicationReference
             ->first();
     }
 
+    /** @param array<string, mixed>|null $metadata */
     private function applyMetadata(CommunicationReference $reference, ?array $metadata): CommunicationReference
     {
         if ($metadata === null) {

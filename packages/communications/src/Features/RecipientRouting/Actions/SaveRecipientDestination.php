@@ -76,7 +76,10 @@ final readonly class SaveRecipientDestination
 
     }
 
-    /** @param array<string, mixed> $attributes @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     */
     private function attributes(array $attributes): array
     {
         return array_intersect_key($attributes, array_flip(['channel', 'address', 'external_id', 'is_primary', 'verified_at', 'metadata', 'platform', 'app_version', 'device_label', 'locale', 'timezone', 'last_seen_at']));

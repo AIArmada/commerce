@@ -51,6 +51,7 @@ final class WebhookController extends Controller
         return response()->json(['status' => 'accepted'], 202);
     }
 
+    /** @param array<array-key, mixed> $payload */
     private function payloadExceedsDepth(array $payload, int $maxDepth): bool
     {
         $stack = [[$payload, 0]];

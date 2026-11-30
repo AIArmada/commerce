@@ -15,6 +15,7 @@ final class CompleteDeliveryAttemptAction
         private readonly PayloadRedactor $redactor,
     ) {}
 
+    /** @param array<array-key, mixed> $responsePayload */
     public function handle(
         string $attemptId,
         ?string $providerMessageId = null,

@@ -27,6 +27,7 @@ final class ReceiveInboundCommunicationAction
         private readonly PayloadRedactor $redactor,
     ) {}
 
+    /** @param array<string, mixed>|null $metadata */
     public function handle(
         string $fromType,
         string $fromId,
