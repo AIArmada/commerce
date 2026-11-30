@@ -380,7 +380,7 @@ final readonly class CalculatePerformanceBonuses implements PerformanceBonusCalc
             return [$right['total_revenue'], $left['affiliate_id']] <=> [$left['total_revenue'], $right['affiliate_id']];
         });
 
-        return collect(array_slice($entries, 0, $limit))
+        return array_values(collect(array_slice($entries, 0, $limit))
             ->map(fn (array $entry, int $index): array => [
                 'rank' => $index + 1,
                 'affiliate_id' => $entry['affiliate_id'],
@@ -391,6 +391,6 @@ final readonly class CalculatePerformanceBonuses implements PerformanceBonusCalc
                 'revenue_converted' => $entry['revenue_converted'],
                 'revenue_by_currency' => $entry['by_currency'],
             ])
-            ->all();
+            ->all());
     }
 }

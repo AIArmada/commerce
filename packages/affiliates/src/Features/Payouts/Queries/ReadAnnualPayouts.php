@@ -48,7 +48,7 @@ final class ReadAnnualPayouts implements AnnualPayoutReader
             OwnerQuery::applyToQueryBuilder($query, $owner, $config->includeGlobal && ! OwnerScopeOverride::suppressIncludeGlobal(), $config->ownerTypeColumn, $config->ownerIdColumn);
         }
 
-        return $query->orderBy($reference->keyColumn)->pluck($reference->keyColumn)->map(static fn ($id): string => (string) $id)->values()->all();
+        return array_values($query->orderBy($reference->keyColumn)->pluck($reference->keyColumn)->map(static fn ($id): string => (string) $id)->all());
     }
 
     public function total(string $affiliateId, int $year, string $currency): int
@@ -66,9 +66,9 @@ final class ReadAnnualPayouts implements AnnualPayoutReader
             return [];
         }
 
-        return $this->annualQuery($year)->where('payee_id', $affiliateId)->whereRaw('UPPER(currency) != ?', [mb_strtoupper($currency)])
+        return array_values($this->annualQuery($year)->where('payee_id', $affiliateId)->whereRaw('UPPER(currency) != ?', [mb_strtoupper($currency)])
             ->orderBy('paid_at')->orderBy('id')->get(['reference', 'currency', 'total_minor'])
-            ->map(static fn (AffiliatePayout $payout): array => ['reference' => $payout->reference, 'currency' => mb_strtoupper($payout->currency), 'amount_minor' => $payout->total_minor])->values()->all();
+            ->map(static fn (AffiliatePayout $payout): array => ['reference' => $payout->reference, 'currency' => mb_strtoupper($payout->currency), 'amount_minor' => $payout->total_minor])->all());
     }
 
     /** @return Builder<AffiliatePayout> */

@@ -258,7 +258,7 @@ final readonly class ReadConversionReporting implements ConversionReportingReade
      */
     private function project(Collection $rows): array
     {
-        return $rows->map(static fn (stdClass $row): ConversionReportRow => new ConversionReportRow(
+        return array_values($rows->map(static fn (stdClass $row): ConversionReportRow => new ConversionReportRow(
             currency: isset($row->currency) ? (string) $row->currency : null,
             conversions: (int) $row->conversions,
             revenueMinor: (int) $row->revenue_minor,
@@ -270,6 +270,6 @@ final readonly class ReadConversionReporting implements ConversionReportingReade
             subjectType: isset($row->subject_type) ? (string) $row->subject_type : null,
             subjectKey: isset($row->subject_key) ? (string) $row->subject_key : null,
             subjectTitleSnapshot: isset($row->subject_title_snapshot) ? (string) $row->subject_title_snapshot : null,
-        ))->values()->all();
+        ))->all());
     }
 }

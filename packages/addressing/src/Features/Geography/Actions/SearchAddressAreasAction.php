@@ -101,7 +101,7 @@ final class SearchAddressAreasAction implements AddressAreaSearch
 
         $this->logGapOnMiss($query, $countryCode, $role, $type, $parentId, $hierarchyType, $postalCode, $results);
 
-        return $results->map(static fn (AddressArea $area): AddressAreaMatchData => new AddressAreaMatchData(
+        return array_values($results->map(static fn (AddressArea $area): AddressAreaMatchData => new AddressAreaMatchData(
             id: (string) $area->getKey(),
             countryId: $area->country_id,
             countryCode: $area->country_code,
@@ -116,7 +116,7 @@ final class SearchAddressAreasAction implements AddressAreaSearch
             sourceId: $area->source_id,
             latitude: $area->latitude === null ? null : (float) $area->latitude,
             longitude: $area->longitude === null ? null : (float) $area->longitude,
-        ))->all();
+        ))->all());
     }
 
     /**

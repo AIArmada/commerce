@@ -151,7 +151,7 @@ final readonly class QueryPerformanceBonuses implements PerformanceBonusQueries
             );
         }
 
-        return $query
+        return array_values($query
             ->get()
             ->map(function ($row, $index) {
                 return [
@@ -164,6 +164,6 @@ final readonly class QueryPerformanceBonuses implements PerformanceBonusQueries
                     'total_commissions' => (int) $row->total_commissions,
                     'avg_order_value' => round((float) $row->avg_order_value, 2),
                 ];
-            })->all();
+            })->all());
     }
 }

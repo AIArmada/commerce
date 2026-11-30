@@ -31,9 +31,9 @@ final readonly class ReadBalances implements BalanceReader
 
     public function forAffiliate(string $affiliateId): array
     {
-        return $this->forId($affiliateId)->orderBy('currency')->get()->map(
+        return array_values($this->forId($affiliateId)->orderBy('currency')->get()->map(
             static fn (AffiliateBalance $balance): BalanceSnapshot => $balance->toSnapshot(),
-        )->values()->all();
+        )->all());
     }
 
     public function hasRecords(string $affiliateId): bool

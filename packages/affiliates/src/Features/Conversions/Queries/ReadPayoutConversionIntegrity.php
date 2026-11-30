@@ -90,13 +90,12 @@ final readonly class ReadPayoutConversionIntegrity implements PayoutConversionIn
 
     public function currencies(string $payoutId, int $connectionIdentity): array
     {
-        return $this->linked($payoutId, $connectionIdentity)
+        return array_values($this->linked($payoutId, $connectionIdentity)
             ->distinct()
             ->pluck('commission_currency')
             ->map(static fn (mixed $currency): string => mb_strtoupper((string) $currency))
             ->unique()
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function affiliateIds(string $payoutId, int $connectionIdentity, ?string $exceptConversionId = null): array
@@ -107,10 +106,9 @@ final readonly class ReadPayoutConversionIntegrity implements PayoutConversionIn
             $query->whereKeyNot($exceptConversionId);
         }
 
-        return $query->distinct()->pluck('affiliate_id')
+        return array_values($query->distinct()->pluck('affiliate_id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function summary(string $payoutId, ?string $ownerType, ?string $ownerId, int $connectionIdentity): PayoutConversionSummary
