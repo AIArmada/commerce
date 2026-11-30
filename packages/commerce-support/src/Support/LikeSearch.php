@@ -27,6 +27,7 @@ final class LikeSearch
      * predicates; SQL Server-compatible paths keep the same escape fragment.
      *
      * @param  EloquentBuilder<*>|QueryBuilder|ConnectionInterface  $source
+     * @return literal-string
      */
     public static function escapeClause(EloquentBuilder | QueryBuilder | ConnectionInterface $source): string
     {

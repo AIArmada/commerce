@@ -6,7 +6,9 @@ namespace AIArmada\Authz\Features\Authorization\Actions;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
+use LogicException;
 use Spatie\Permission\PermissionRegistrar;
 
 final readonly class EnsurePermissions
@@ -24,6 +26,10 @@ final readonly class EnsurePermissions
 
         $permissionClass = $this->registrar->getPermissionClass();
         $permissionModel = new $permissionClass;
+        if (! $permissionModel instanceof Model) {
+            throw new LogicException('The configured permission must be an Eloquent model.');
+        }
+
         $connection = $permissionModel->getConnection();
         $table = $permissionModel->getTable();
         $keyName = $permissionModel->getKeyName();

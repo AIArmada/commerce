@@ -47,7 +47,7 @@ final readonly class RoleAdministration implements RoleAdministrationApi
 
     public function permissionNames(string $guard): array
     {
-        return Permission::query()->where('guard_name', $guard)->pluck('name')->all();
+        return array_values(Permission::query()->where('guard_name', $guard)->pluck('name')->map(static fn (mixed $name): string => (string) $name)->all());
     }
 
     public function ensurePermissions(string $guard, array $permissions): void
