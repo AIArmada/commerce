@@ -8,6 +8,7 @@ use AIArmada\CashierChip\Billing\Cashier;
 use AIArmada\CashierChip\Enums\SubscriptionStatus;
 use AIArmada\CashierChip\Features\Subscriptions\Models\RenewalAttempt;
 use AIArmada\CashierChip\Features\Subscriptions\Models\Subscription;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -23,11 +24,11 @@ final class ClaimRenewalAttempt
     {
         try {
             return DB::transaction(function () use ($subscriptionId): ?RenewalAttempt {
-                if ((bool) config('cashier-chip.features.owner.enabled', false)) {
+                if (OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->enabled) {
                     OwnerWriteGuard::findOrFailForOwner(
                         Subscription::class,
                         $subscriptionId,
-                        includeGlobal: (bool) config('cashier-chip.features.owner.include_global', false),
+                        includeGlobal: OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->includeGlobal,
                         message: 'Subscription is not accessible in the current owner scope.',
                     );
                 }

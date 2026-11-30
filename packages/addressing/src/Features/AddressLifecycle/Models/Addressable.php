@@ -37,7 +37,7 @@ class Addressable extends MorphPivot
     use HasOwnerScopeConfig;
     use HasUuids;
 
-    protected static string $ownerScopeConfigKey = 'addressing.features.owner';
+    protected static string $ownerScopeConfigKey = 'addressing.owner';
 
     protected $fillable = [
         'id',

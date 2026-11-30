@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Model;
  * such as the CHIP customer link and subscriptions.
  *
  * The default implementation is used unless
- * `cashier-chip.features.owner.customer_resolver` points to a custom class.
+ * `cashier-chip.owner.customer_resolver` points to a custom class.
  */
 interface CustomerOwnerResolver
 {

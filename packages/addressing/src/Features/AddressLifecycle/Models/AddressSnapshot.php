@@ -48,7 +48,7 @@ class AddressSnapshot extends Model
     use HasOwnerScopeConfig;
     use HasUuids;
 
-    protected static string $ownerScopeConfigKey = 'addressing.features.owner';
+    protected static string $ownerScopeConfigKey = 'addressing.owner';
 
     /** @return class-string<AddressSnapshot> */
     public static function configuredClass(): string
