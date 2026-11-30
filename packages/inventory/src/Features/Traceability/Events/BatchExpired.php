@@ -20,17 +20,11 @@ final class BatchExpired implements ShouldDispatchAfterCommit
         public Model $inventoryable
     ) {}
 
-    /**
-     * Get the batch number.
-     */
     public function getBatchNumber(): string
     {
         return $this->batch->batch_number;
     }
 
-    /**
-     * Get the remaining quantity.
-     */
     public function getRemainingQuantity(): int
     {
         return $this->batch->quantity_on_hand;

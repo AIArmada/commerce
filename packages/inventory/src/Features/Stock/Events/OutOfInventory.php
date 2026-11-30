@@ -20,9 +20,6 @@ final class OutOfInventory implements ShouldDispatchAfterCommit
         public InventoryLevel $level
     ) {}
 
-    /**
-     * Get the location where inventory ran out.
-     */
     public function getLocationId(): string
     {
         return $this->level->location_id;

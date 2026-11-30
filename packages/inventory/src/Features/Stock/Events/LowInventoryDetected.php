@@ -20,17 +20,11 @@ final class LowInventoryDetected implements ShouldDispatchAfterCommit
         public InventoryLevel $level
     ) {}
 
-    /**
-     * Get the current available quantity.
-     */
     public function getAvailable(): int
     {
         return $this->level->available;
     }
 
-    /**
-     * Get the reorder point threshold.
-     */
     public function getReorderPoint(): int
     {
         return $this->level->reorder_point ?? config('inventory.default_reorder_point', 10);
