@@ -33,15 +33,9 @@ final readonly class ResolveTaxGeography
                 continue;
             }
 
-            $assignments = is_array($raw) ? ($raw['area_assignments'] ?? []) : [];
+            $resolve = fn (): ResolvedAddressGeographyData => $this->geography->resolve($address);
 
-            if (! is_array($assignments)) {
-                throw new InvalidArgumentException('Address area assignments must be a role-to-ID map.');
-            }
-
-            $resolve = fn (): ResolvedAddressGeographyData => $this->geography->resolve($address, $assignments);
-
-            return $memo === null ? $resolve() : $memo->geography(serialize([$address, $assignments]), $resolve);
+            return $memo === null ? $resolve() : $memo->geography(serialize($address), $resolve);
         }
 
         if ($explicit) {

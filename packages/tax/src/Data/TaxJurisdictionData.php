@@ -10,7 +10,7 @@ final readonly class TaxJurisdictionData
         public string $id,
         public string $code,
         public string $level,
-        public bool $requires_jurisdiction_confirmation,
+        public bool $requiresConfirmation,
         public bool $isAdditive,
     ) {}
 }

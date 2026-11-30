@@ -11,8 +11,6 @@ interface AddressGeographyResolver
 {
     /**
      * Resolve canonical geographic identities for an address.
-     *
-     * @param  array<string, string|null>  $assignments  Validated address area roles
      */
-    public function resolve(AddressData $address, array $assignments = []): ResolvedAddressGeographyData;
+    public function resolve(AddressData $address): ResolvedAddressGeographyData;
 }

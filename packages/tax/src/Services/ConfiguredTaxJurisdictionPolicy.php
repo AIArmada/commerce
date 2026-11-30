@@ -24,7 +24,7 @@ final class ConfiguredTaxJurisdictionPolicy implements TaxJurisdictionPolicyInte
         }
 
         foreach ($confirmed ?? [] as $code) {
-            if (! is_string($code) || ! isset($byCode[$code]) || ! $byCode[$code]->requires_jurisdiction_confirmation) {
+            if (! is_string($code) || ! isset($byCode[$code]) || ! $byCode[$code]->requiresConfirmation) {
                 throw new InvalidArgumentException('A confirmed tax jurisdiction does not match the applicable confirmation-required zones.');
             }
         }
@@ -32,11 +32,11 @@ final class ConfiguredTaxJurisdictionPolicy implements TaxJurisdictionPolicyInte
         $selected = [];
 
         foreach ($candidates as $zone) {
-            if ($zone->requires_jurisdiction_confirmation && $confirmed === null) {
+            if ($zone->requiresConfirmation && $confirmed === null) {
                 throw new InvalidArgumentException('Tax jurisdiction applicability must be confirmed by a trusted collection and sourcing policy.');
             }
 
-            if (! $zone->requires_jurisdiction_confirmation || in_array($zone->code, $confirmed ?? [], true)) {
+            if (! $zone->requiresConfirmation || in_array($zone->code, $confirmed ?? [], true)) {
                 $selected[] = $zone->id;
             }
         }

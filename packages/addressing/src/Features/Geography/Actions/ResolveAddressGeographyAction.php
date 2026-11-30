@@ -25,7 +25,7 @@ final readonly class ResolveAddressGeographyAction implements AddressGeographyRe
         private AreaReferenceReader $references,
     ) {}
 
-    public function resolve(AddressData $address, array $assignments = []): ResolvedAddressGeographyData
+    public function resolve(AddressData $address): ResolvedAddressGeographyData
     {
         $code = $address->countryCode ?? $address->country;
         $code = $code === null ? null : mb_strtoupper(mb_trim($code));
@@ -48,7 +48,7 @@ final readonly class ResolveAddressGeographyAction implements AddressGeographyRe
         }
 
         $state = $this->resolveState($address, $country);
-        $validated = $this->validator->validate($country->iso2, $state?->id, $assignments);
+        $validated = $this->validator->validate($country->iso2, $state?->id, $address->areaAssignments);
         $areaIds = array_values($validated);
         $stateAreaId = $this->stateLookup->areaIdForState($state?->id);
 

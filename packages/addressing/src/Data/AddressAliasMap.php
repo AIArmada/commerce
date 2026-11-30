@@ -25,6 +25,7 @@ final readonly class AddressAliasMap
         'state_id' => 'stateId',
         'cityId' => 'cityId',
         'city_id' => 'cityId',
+        'area_assignments' => 'areaAssignments',
         'formatted_address' => 'formatted',
         'formattedAddress' => 'formatted',
         'google_maps_url' => 'googleMapsUrl',

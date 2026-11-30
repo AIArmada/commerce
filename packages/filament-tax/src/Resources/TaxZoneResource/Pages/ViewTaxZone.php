@@ -23,6 +23,17 @@ class ViewTaxZone extends ViewRecord
 {
     protected static string $resource = TaxZoneResource::class;
 
+    protected function mutateFormDataBeforeFill(array $data): array
+    {
+        $record = $this->getRecord();
+
+        if ($record instanceof TaxZone) {
+            $data['area_ids'] = $record->areas()->pluck('address_area_id')->all();
+        }
+
+        return $data;
+    }
+
     protected function getHeaderActions(): array
     {
         return [
