@@ -33,7 +33,7 @@ final class SocialProfileResource extends Resource
         return config('filament-contacting.navigation.icons.social_profiles', parent::getNavigationIcon());
     }
 
-    public static function getNavigationSort(): ?int
+    public static function getNavigationSort(): int
     {
         return (int) config('filament-contacting.navigation.sort', 70) + 1;
     }

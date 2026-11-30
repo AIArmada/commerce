@@ -31,7 +31,7 @@ final class ContactSnapshotResource extends Resource
         return config('filament-contacting.navigation.icons.contact_snapshots', parent::getNavigationIcon());
     }
 
-    public static function getNavigationSort(): ?int
+    public static function getNavigationSort(): int
     {
         return (int) config('filament-contacting.navigation.sort', 70) + 2;
     }

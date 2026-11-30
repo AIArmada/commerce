@@ -31,7 +31,7 @@ final class CommunicationThreadResource extends Resource
         return config('filament-communications.navigation.group');
     }
 
-    public static function getNavigationSort(): ?int
+    public static function getNavigationSort(): int
     {
         return config('filament-communications.navigation.sort')
             + (int) config('filament-communications.navigation.offsets.threads', 0);
