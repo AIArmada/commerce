@@ -85,7 +85,7 @@ final class ContentPerformanceReportService implements ContentPerformanceReportR
      */
     public function rows(?string $trackedPropertyId = null, ?string $from = null, ?string $until = null, ?string $signalSegmentId = null, ?string $savedReportId = null): array
     {
-        return $this->getTableQuery($trackedPropertyId, $from, $until, $signalSegmentId, $savedReportId)
+        return array_values($this->getTableQuery($trackedPropertyId, $from, $until, $signalSegmentId, $savedReportId)
             ->get()
             ->map(function (SignalEvent $row): array {
                 $views = (int) ($row->views ?? 0);
@@ -103,8 +103,7 @@ final class ContentPerformanceReportService implements ContentPerformanceReportR
                 ];
             })
             ->sortByDesc('views')
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function getBreakdownLabel(?string $savedReportId = null): string
