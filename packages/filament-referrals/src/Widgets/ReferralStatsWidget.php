@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\FilamentReferrals\Widgets;
 
 use AIArmada\FilamentReferrals\Persistence\ReferralFilamentScope;
+use AIArmada\FilamentReferrals\Resources\ReferralInviteResource\ReferralInviteResource;
+use AIArmada\FilamentReferrals\Resources\ReferralRewardResource\ReferralRewardResource;
 use AIArmada\Referrals\Enums\ReferralInviteStatus;
 use AIArmada\Referrals\Enums\ReferralRewardStatus;
 use AIArmada\Referrals\Models\ReferralInvite;
@@ -16,8 +18,8 @@ class ReferralStatsWidget extends BaseWidget
 {
     public static function canView(): bool
     {
-        return \AIArmada\FilamentReferrals\Resources\ReferralInviteResource\ReferralInviteResource::canViewAny()
-            && \AIArmada\FilamentReferrals\Resources\ReferralRewardResource\ReferralRewardResource::canViewAny();
+        return ReferralInviteResource::canViewAny()
+            && ReferralRewardResource::canViewAny();
     }
 
     protected static bool $isLazy = false;

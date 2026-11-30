@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentPromotions\Widgets;
 
+use AIArmada\FilamentPromotions\Resources\PromotionResource;
 use AIArmada\FilamentPromotions\Support\CachedPromotionInsights;
 use Filament\Widgets\ChartWidget;
 
@@ -11,7 +12,7 @@ final class TopPromotionsUsageChart extends ChartWidget
 {
     public static function canView(): bool
     {
-        return \AIArmada\FilamentPromotions\Resources\PromotionResource::canViewAny();
+        return PromotionResource::canViewAny();
     }
 
     protected static ?int $sort = 11;

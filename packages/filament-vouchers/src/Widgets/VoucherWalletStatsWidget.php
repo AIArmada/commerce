@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
+use AIArmada\FilamentVouchers\Resources\VoucherWalletResource;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use AIArmada\Vouchers\Features\Wallet\Models\VoucherWallet;
 use Carbon\CarbonImmutable;
@@ -21,7 +22,7 @@ final class VoucherWalletStatsWidget extends BaseWidget
 {
     public static function canView(): bool
     {
-        return \AIArmada\FilamentVouchers\Resources\VoucherWalletResource::canViewAny();
+        return VoucherWalletResource::canViewAny();
     }
 
     protected function getStats(): array

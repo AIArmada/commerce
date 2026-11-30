@@ -8,6 +8,7 @@ use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
 use AIArmada\Cart\Runtime\CartInstanceManager;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRecordOwnerContext;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\FilamentVouchers\Resources\VoucherResource;
 use AIArmada\FilamentVouchers\Support\CartSnapshotAccess;
 use AIArmada\Vouchers\Exceptions\VoucherException;
 use AIArmada\Vouchers\Features\CartIntegration\Api\CartVoucherApplicator;
@@ -36,7 +37,7 @@ final class QuickApplyVoucherWidget extends Widget implements HasForms
 {
     public static function canView(): bool
     {
-        return \AIArmada\FilamentVouchers\Resources\VoucherResource::canViewAny() && FilamentPermission::hasAbility('voucher.update');
+        return VoucherResource::canViewAny() && FilamentPermission::hasAbility('voucher.update');
     }
 
     use InteractsWithForms;

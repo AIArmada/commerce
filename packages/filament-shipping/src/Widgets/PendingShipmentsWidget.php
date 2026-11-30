@@ -18,7 +18,7 @@ class PendingShipmentsWidget extends BaseWidget
 {
     public static function canView(): bool
     {
-        return \AIArmada\FilamentShipping\Resources\ShipmentResource::canViewAny();
+        return ShipmentResource::canViewAny();
     }
 
     protected int | string | array $columnSpan = 'full';

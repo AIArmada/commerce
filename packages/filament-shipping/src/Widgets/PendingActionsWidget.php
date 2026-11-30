@@ -17,7 +17,7 @@ class PendingActionsWidget extends StatsOverviewWidget
 {
     public static function canView(): bool
     {
-        return \AIArmada\FilamentShipping\Resources\ShipmentResource::canViewAny() && ReturnAuthorizationResource::canViewAny();
+        return ShipmentResource::canViewAny() && ReturnAuthorizationResource::canViewAny();
     }
 
     protected ?string $pollingInterval = '30s';

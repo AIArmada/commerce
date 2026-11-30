@@ -7,6 +7,7 @@ namespace AIArmada\FilamentVouchers\Widgets;
 use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
+use AIArmada\FilamentVouchers\Resources\VoucherUsageResource;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
 use Carbon\CarbonImmutable;
@@ -18,7 +19,7 @@ final class RedemptionTrendChart extends ChartWidget
 {
     public static function canView(): bool
     {
-        return \AIArmada\FilamentVouchers\Resources\VoucherUsageResource::canViewAny();
+        return VoucherUsageResource::canViewAny();
     }
 
     public ?string $filter = '30';

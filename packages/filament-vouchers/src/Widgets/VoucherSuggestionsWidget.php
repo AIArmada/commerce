@@ -10,6 +10,7 @@ use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRecordOwnerContext;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
+use AIArmada\FilamentVouchers\Resources\VoucherResource;
 use AIArmada\FilamentVouchers\Support\CartSnapshotAccess;
 use AIArmada\FilamentVouchers\Support\MoneyHelper;
 use AIArmada\Vouchers\Conditions\VoucherCondition;
@@ -43,7 +44,7 @@ final class VoucherSuggestionsWidget extends Widget
 {
     public static function canView(): bool
     {
-        return \AIArmada\FilamentVouchers\Resources\VoucherResource::canViewAny()
+        return VoucherResource::canViewAny()
             && FilamentPermission::hasAbility('voucher.update');
     }
 
