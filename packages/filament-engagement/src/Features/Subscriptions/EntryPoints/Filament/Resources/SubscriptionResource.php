@@ -6,6 +6,8 @@ namespace AIArmada\FilamentEngagement\Features\Subscriptions\EntryPoints\Filamen
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\JsonDisplay;
+use AIArmada\Engagement\Contracts\CanInteract;
+use AIArmada\Engagement\Contracts\Subscribable;
 use AIArmada\Engagement\Features\Subscriptions\Actions\ManageSubscriptionsAction;
 use AIArmada\Engagement\Features\Subscriptions\Models\Subscription;
 use AIArmada\FilamentEngagement\Support\ActionRecordResolver;
@@ -94,8 +96,8 @@ final class SubscriptionResource extends Resource
                     ->action(function (Subscription $record): void {
                         $record = ActionRecordResolver::resolve($record);
                         app(ManageSubscriptionsAction::class)->unsubscribe(
-                            $record->subscriber,
-                            $record->subscribable,
+                            ActionRecordResolver::requireCapability($record->subscriber, CanInteract::class),
+                            $record->subscribable === null ? null : ActionRecordResolver::requireCapability($record->subscribable, Subscribable::class),
                             $record->subscription_type,
                             $record->criteria ?? [],
                         );

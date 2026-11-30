@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEngagement\Features\Interactions\EntryPoints\Filament\Actions;
 
+use AIArmada\Engagement\Contracts\Bookmarkable;
 use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use AIArmada\FilamentEngagement\Support\ActionRecordResolver;
 use AIArmada\FilamentEngagement\Support\AuthenticatedUser;
@@ -19,7 +20,7 @@ final class RemoveBookmarkAction
             ->color('danger')
             ->requiresConfirmation()
             ->action(function ($livewire, $record): void {
-                $record = ActionRecordResolver::resolveOrFail($record);
+                $record = ActionRecordResolver::requireCapability(ActionRecordResolver::resolveOrFail($record), Bookmarkable::class);
                 app(ManageInteractionsAction::class)->removeBookmark(AuthenticatedUser::resolve(), $record);
             });
     }

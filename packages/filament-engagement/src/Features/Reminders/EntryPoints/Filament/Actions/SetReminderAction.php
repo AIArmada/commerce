@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEngagement\Features\Reminders\EntryPoints\Filament\Actions;
 
+use AIArmada\Engagement\Contracts\Remindable;
 use AIArmada\Engagement\Features\Reminders\Actions\ManageRemindersAction;
 use AIArmada\FilamentEngagement\Support\ActionRecordResolver;
 use AIArmada\FilamentEngagement\Support\AuthenticatedUser;
@@ -24,7 +25,7 @@ final class SetReminderAction
                 Forms\Components\DateTimePicker::make('remind_at')->label('Remind At'),
             ])
             ->action(function (array $data, $record): void {
-                $record = ActionRecordResolver::resolveOrFail($record);
+                $record = ActionRecordResolver::requireCapability(ActionRecordResolver::resolveOrFail($record), Remindable::class);
                 app(ManageRemindersAction::class)->setReminder(AuthenticatedUser::resolve(), $record, $data['reminder_type'], $data);
             });
     }

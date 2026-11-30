@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEngagement\Features\Subscriptions\EntryPoints\Filament\Actions;
 
+use AIArmada\Engagement\Contracts\Subscribable;
 use AIArmada\Engagement\Features\Subscriptions\Actions\ManageSubscriptionsAction;
 use AIArmada\FilamentEngagement\Support\ActionRecordResolver;
 use AIArmada\FilamentEngagement\Support\AuthenticatedUser;
@@ -17,7 +18,7 @@ final class SubscribeAction
             ->label('Subscribe')
             ->icon('heroicon-o-bell')
             ->action(function ($livewire, $record): void {
-                $record = ActionRecordResolver::resolveOrFail($record);
+                $record = ActionRecordResolver::requireCapability(ActionRecordResolver::resolveOrFail($record), Subscribable::class);
                 app(ManageSubscriptionsAction::class)->subscribe(AuthenticatedUser::resolve(), $record);
             });
     }

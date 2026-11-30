@@ -305,7 +305,8 @@ trait HasAddresses
     {
         $now = CarbonImmutable::now();
 
-        $query->where(function (Builder $q) use ($now): void {
+        $query
+            ->where(function (Builder $q) use ($now): void {
                 $pivotTable = AddressingTableResolver::resolve('addressables');
                 $q->whereNull("{$pivotTable}.valid_from")
                     ->orWhere("{$pivotTable}.valid_from", '<=', $now);
