@@ -106,10 +106,6 @@ class ReturnAuthorization extends Model implements Auditable
         return config('shipping.database.tables.return_authorizations', 'return_authorizations');
     }
 
-    // ─────────────────────────────────────────────────────────────
-    // RELATIONSHIPS
-    // ─────────────────────────────────────────────────────────────
-
     /**
      * @return HasMany<ReturnAuthorizationItem, ReturnAuthorization>
      */
@@ -117,10 +113,6 @@ class ReturnAuthorization extends Model implements Auditable
     {
         return $this->hasMany(ReturnAuthorizationItem::class);
     }
-
-    // ─────────────────────────────────────────────────────────────
-    // STATUS HELPERS
-    // ─────────────────────────────────────────────────────────────
 
     public function isPending(): bool
     {

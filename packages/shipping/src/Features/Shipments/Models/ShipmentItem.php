@@ -103,9 +103,6 @@ class ShipmentItem extends Model implements Auditable
         return $this->belongsTo(Shipment::class);
     }
 
-    /**
-     * Polymorphic relationship to the original item.
-     */
     public function shippableItem(): MorphTo
     {
         return $this->morphTo();

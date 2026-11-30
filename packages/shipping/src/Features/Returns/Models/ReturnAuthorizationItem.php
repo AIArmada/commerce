@@ -80,9 +80,6 @@ class ReturnAuthorizationItem extends Model implements Auditable
         return $this->belongsTo(ReturnAuthorization::class);
     }
 
-    /**
-     * Polymorphic relationship to the original item.
-     */
     public function originalItem(): MorphTo
     {
         return $this->morphTo();

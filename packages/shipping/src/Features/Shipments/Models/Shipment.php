@@ -116,10 +116,6 @@ class Shipment extends Model implements Auditable
         return config('shipping.database.tables.shipments', 'shipments');
     }
 
-    // ─────────────────────────────────────────────────────────────
-    // RELATIONSHIPS
-    // ─────────────────────────────────────────────────────────────
-
     /**
      * @return HasMany<ShipmentItem, Shipment>
      */
@@ -155,17 +151,10 @@ class Shipment extends Model implements Auditable
         return $this->labels()->latest('generated_at')->first();
     }
 
-    /**
-     * Polymorphic relationship to the "shippable" (order, cart, etc.)
-     */
     public function shippable(): MorphTo
     {
         return $this->morphTo();
     }
-
-    // ─────────────────────────────────────────────────────────────
-    // STATUS HELPERS
-    // ─────────────────────────────────────────────────────────────
 
     public function isPending(): bool
     {
@@ -206,10 +195,6 @@ class Shipment extends Model implements Auditable
     {
         return $this->cod_amount !== null && $this->cod_amount > 0;
     }
-
-    // ─────────────────────────────────────────────────────────────
-    // ACCESSORS
-    // ─────────────────────────────────────────────────────────────
 
     public function getFormattedShippingCost(): string
     {

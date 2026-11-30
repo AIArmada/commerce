@@ -620,37 +620,4 @@ final class OrderFulfillmentHandler implements FulfillmentHandler
             'email' => $origin['email'] ?? null,
         ]);
     }
-
-    private function calculateTotalWeight(Order $order): int
-    {
-        $total = 0;
-
-        foreach ($order->items as $item) {
-            $metadata = is_array($item->metadata) ? $item->metadata : [];
-            if (($metadata['requires_shipping'] ?? true) === false) {
-                continue;
-            }
-
-            $components = ComponentLines::expand(
-                ComponentLines::fromOrderItemMetadata($metadata),
-                (int) $item->quantity,
-            );
-
-            if ($components !== []) {
-                foreach ($components as $component) {
-                    if (! $component['requires_shipping']) {
-                        continue;
-                    }
-
-                    $total += (int) ($component['weight'] ?? 0) * (int) $component['quantity'];
-                }
-
-                continue;
-            }
-
-            $total += (int) ($metadata['weight'] ?? 100) * (int) $item->quantity;
-        }
-
-        return $total;
-    }
 }

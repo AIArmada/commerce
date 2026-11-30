@@ -127,10 +127,6 @@ class ShippingZone extends Model implements Auditable
         }
     }
 
-    // ─────────────────────────────────────────────────────────────
-    // RELATIONSHIPS
-    // ─────────────────────────────────────────────────────────────
-
     /**
      * @return HasMany<ShippingRate, ShippingZone>
      */
@@ -138,10 +134,6 @@ class ShippingZone extends Model implements Auditable
     {
         return $this->hasMany(ShippingRate::class, 'zone_id');
     }
-
-    // ─────────────────────────────────────────────────────────────
-    // SCOPES
-    // ─────────────────────────────────────────────────────────────
 
     /**
      * @param  Builder<ShippingZone>  $query
@@ -161,13 +153,6 @@ class ShippingZone extends Model implements Auditable
         return $query->orderByDesc('priority');
     }
 
-    // ─────────────────────────────────────────────────────────────
-    // MATCHING LOGIC
-    // ─────────────────────────────────────────────────────────────
-
-    /**
-     * Check if an address matches this zone.
-     */
     public function matchesAddress(AddressData $address): bool
     {
         return $this->toCandidate()->matchesAddress($address);

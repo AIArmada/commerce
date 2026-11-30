@@ -123,10 +123,6 @@ class ShippingRate extends Model implements Auditable
         return config('shipping.database.tables.shipping_rates', 'shipping_rates');
     }
 
-    // ─────────────────────────────────────────────────────────────
-    // RELATIONSHIPS
-    // ─────────────────────────────────────────────────────────────
-
     /**
      * @return BelongsTo<ShippingZone, ShippingRate>
      */
@@ -134,10 +130,6 @@ class ShippingRate extends Model implements Auditable
     {
         return $this->belongsTo(ShippingZone::class, 'zone_id');
     }
-
-    // ─────────────────────────────────────────────────────────────
-    // SCOPES
-    // ─────────────────────────────────────────────────────────────
 
     /**
      * @param  Builder<ShippingRate>  $query
@@ -160,13 +152,7 @@ class ShippingRate extends Model implements Auditable
         });
     }
 
-    // ─────────────────────────────────────────────────────────────
-    // CONDITION EVALUATION
-    // ─────────────────────────────────────────────────────────────
-
     /**
-     * Check if this rate's conditions are met for the given context.
-     *
      * @param  array<PackageData>  $packages
      */
     public function meetsConditions(array $packages, int $cartTotal = 0, int $itemCount = 0): bool
@@ -201,18 +187,11 @@ class ShippingRate extends Model implements Auditable
         return true;
     }
 
-    // ─────────────────────────────────────────────────────────────
-    // RATE CALCULATION
-    // ─────────────────────────────────────────────────────────────
-
     /**
-     * Calculate rate for given packages.
-     *
      * @param  array<PackageData>  $packages
      */
     public function calculateRate(array $packages, int $cartTotal = 0): int
     {
-        // Check free shipping threshold
         if ($this->free_shipping_threshold !== null && $cartTotal >= $this->free_shipping_threshold) {
             return 0;
         }
@@ -229,7 +208,6 @@ class ShippingRate extends Model implements Auditable
             default => $this->base_rate,
         };
 
-        // Apply min/max constraints
         if ($this->min_charge !== null) {
             $rate = max($rate, $this->min_charge);
         }
@@ -310,7 +288,6 @@ class ShippingRate extends Model implements Auditable
             }
         }
 
-        // Return last tier rate for weights exceeding all tiers
         return $this->rate_table[count($this->rate_table) - 1]['rate'] ?? $this->base_rate;
     }
 
