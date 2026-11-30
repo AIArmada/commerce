@@ -6,6 +6,7 @@ namespace AIArmada\Feedback\Data;
 
 final readonly class CsatResultData
 {
+    /** @param array<int|string, int> $distribution */
     public function __construct(
         public ?float $score,
         public int $satisfiedCount,

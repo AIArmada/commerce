@@ -16,6 +16,7 @@ final class DuplicateFeedbackFormAction
         private readonly SaveFeedbackFormStructureAction $saveStructure,
     ) {}
 
+    /** @param array<string, mixed> $overrides */
     public function execute(FeedbackForm $source, array $overrides = []): FeedbackForm
     {
         return $source->getConnection()->transaction(function () use ($source, $overrides): FeedbackForm {

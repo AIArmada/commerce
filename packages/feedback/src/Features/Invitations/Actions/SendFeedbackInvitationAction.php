@@ -23,6 +23,7 @@ final class SendFeedbackInvitationAction
         private readonly ReadsOwnedFormIdentity $forms,
     ) {}
 
+    /** @return array{invitation: FeedbackInvitation, url: string} */
     public function execute(
         string $formId,
         ?Model $recipient = null,

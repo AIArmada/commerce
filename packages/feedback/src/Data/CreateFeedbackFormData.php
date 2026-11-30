@@ -6,6 +6,10 @@ namespace AIArmada\Feedback\Data;
 
 final readonly class CreateFeedbackFormData
 {
+    /**
+     * @param  array<string, mixed>  $settings
+     * @param  array<string, mixed>  $metadata
+     */
     public function __construct(
         public string $name,
         public ?string $slug = null,

@@ -13,6 +13,7 @@ final class NormalizeFeedbackAnswerAction
         private readonly AnswerNormalizer $normalizer,
     ) {}
 
+    /** @return array{value: mixed, number_value?: float|null, text_value?: mixed, date_value?: string|null, datetime_value?: \Carbon\CarbonImmutable|null, boolean_value?: bool|null} */
     public function execute(QuestionDefinition $question, mixed $value): array
     {
         return $this->normalizer->normalize($question->type, $value);

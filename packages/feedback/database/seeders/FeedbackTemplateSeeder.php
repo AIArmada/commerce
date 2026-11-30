@@ -25,6 +25,7 @@ final class FeedbackTemplateSeeder extends Seeder
         });
     }
 
+    /** @return list<array<string, mixed>> */
     private function defaultTemplates(): array
     {
         return [

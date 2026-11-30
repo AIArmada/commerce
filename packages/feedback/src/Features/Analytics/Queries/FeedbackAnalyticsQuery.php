@@ -46,11 +46,13 @@ final class FeedbackAnalyticsQuery
         return $this->responseMetrics->average($formId, $questionKey);
     }
 
+    /** @return array<int|string, int> */
     public function distributionForQuestion(string $formId, string $questionKey): array
     {
         return $this->responseMetrics->distribution($formId, $questionKey);
     }
 
+    /** @return list<array{id: string, text_value: string}> */
     public function latestComments(string $formId, int $limit = 10): array
     {
         return $this->responseMetrics->latestComments($formId, $limit);

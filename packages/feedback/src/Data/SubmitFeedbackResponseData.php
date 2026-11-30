@@ -10,6 +10,7 @@ final readonly class SubmitFeedbackResponseData
 {
     /**
      * @param  list<SubmittedAnswerData>  $answers
+     * @param  array<string, mixed>  $metadata
      */
     public function __construct(
         public string $formId,

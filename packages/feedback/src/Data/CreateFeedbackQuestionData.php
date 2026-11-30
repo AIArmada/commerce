@@ -6,6 +6,13 @@ namespace AIArmada\Feedback\Data;
 
 final readonly class CreateFeedbackQuestionData
 {
+    /**
+     * @param  array<array-key, mixed>  $validationRules
+     * @param  array<array-key, mixed>  $visibilityRules
+     * @param  array<array-key, mixed>  $scoringRules
+     * @param  array<string, mixed>  $settings
+     * @param  array<string, mixed>  $metadata
+     */
     public function __construct(
         public string $key,
         public string $type,
