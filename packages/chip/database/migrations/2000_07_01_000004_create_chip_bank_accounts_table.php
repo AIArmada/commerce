@@ -16,7 +16,6 @@ return new class extends Migration
             // Core API fields - Bank Account structure from CHIP Send API
             $table->integer('id')->primary(); // API uses integer IDs, not UUIDs
 
-            // Account identification
             $table->string('account_number'); // Account number (length varies by bank)
             $table->string('bank_code', 10)
                 ->comment('Expected CHIP bank codes such as MBBEMYKL, HLBBMYKL, etc.');
@@ -29,7 +28,6 @@ return new class extends Migration
             $table->integer('group_id')->nullable(); // Account grouping
             $table->string('reference'); // Unique submission reference
 
-            // Account capabilities
             $table->boolean('is_debiting_account')->default(false);
             $table->boolean('is_crediting_account')->default(false);
 
@@ -38,13 +36,10 @@ return new class extends Migration
             $table->timestampTz('updated_at'); // Object update time
             $table->timestampTz('deleted_at')->nullable(); // Soft deletion
 
-            // Rejection details
             $table->text('rejection_reason')->nullable(); // Why account was rejected
 
-            // Owner scoping
             $table->nullableMorphs('owner');
 
-            // Indexes for optimal query performance
             $table->index(['bank_code', 'account_number']);
             $table->index(['status', 'created_at']);
             $table->index('group_id');

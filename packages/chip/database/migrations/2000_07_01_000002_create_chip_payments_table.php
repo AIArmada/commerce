@@ -17,7 +17,6 @@ return new class extends Migration
             $table->uuid('id')->primary();
             $table->uuid('purchase_id'); // Reference to purchases table
 
-            // Payment type and direction
             $table->string('payment_type', 16)
                 ->default('purchase')
                 ->comment('Backed by CHIP payment type values: purchase, refund, payout.');
@@ -39,13 +38,10 @@ return new class extends Migration
             $table->bigInteger('created_on'); // When payment was created
             $table->bigInteger('updated_on'); // When payment was last updated
 
-            // Owner scoping
             $table->nullableMorphs('owner');
 
-            // Laravel timestamps for internal use
             $table->timestampsTz();
 
-            // Indexes for optimal query performance
             $table->index(['purchase_id', 'payment_type']);
             $table->index(['created_on', 'payment_type']);
             $table->index('paid_on');

@@ -13,11 +13,9 @@ return new class extends Migration
         $tablePrefix = config('chip.database.table_prefix', 'chip_');
 
         Schema::create($tablePrefix . 'company_statements', function (Blueprint $table): void {
-            // CHIP Collect statement identifiers
             $table->uuid('id')->primary();
             $table->string('type', 32);
 
-            // Core configuration
             $table->string('format', 32);
             $table->string('timezone', 64);
             $table->boolean('is_test')->default(false);
@@ -32,13 +30,10 @@ return new class extends Migration
             $table->bigInteger('created_on');
             $table->bigInteger('updated_on');
 
-            // Owner scoping
             $table->nullableMorphs('owner');
 
-            // Laravel timestamps for internal bookkeeping
             $table->timestampsTz();
 
-            // Useful indexes for reporting
             $table->index(['status', 'is_test']);
             $table->index('company_uid');
             $table->index('created_on');

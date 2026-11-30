@@ -17,7 +17,6 @@ return new class extends Migration
             $table->integer('id')->primary(); // API uses integer IDs, not UUIDs
             $table->integer('bank_account_id'); // Reference to bank account (integer)
 
-            // Amount and transaction details
             $table->string('amount'); // Floating point string with max 2 decimals
             $table->string('email'); // Email address
             $table->text('description'); // Description
@@ -37,10 +36,8 @@ return new class extends Migration
             $table->timestampTz('created_at'); // API: created_at
             $table->timestampTz('updated_at'); // API: updated_at
 
-            // Owner scoping
             $table->nullableMorphs('owner');
 
-            // Indexes for optimal query performance
             $table->index(['state', 'created_at']);
             $table->index('bank_account_id');
             $table->index('reference');
