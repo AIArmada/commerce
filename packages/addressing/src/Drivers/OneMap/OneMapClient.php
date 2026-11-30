@@ -15,6 +15,7 @@ use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Throwable;
 
 /**
  * Minimal client for SLA's OneMap API (search + token auth).
@@ -115,7 +116,7 @@ class OneMapClient implements PostalAddressLookup
                         $attempt - 1,
                         $exception instanceof RequestException ? $exception->response->header('Retry-After') : null,
                     ) * 1000),
-                    static fn (Exception $exception): bool => $exception instanceof ConnectionException
+                    static fn (Throwable $exception): bool => $exception instanceof ConnectionException
                         || ($exception instanceof RequestException && ($exception->response->status() === 429 || $exception->response->serverError())),
                     throw: false,
                 )

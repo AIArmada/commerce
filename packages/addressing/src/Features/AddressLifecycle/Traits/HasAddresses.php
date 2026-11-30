@@ -297,15 +297,15 @@ trait HasAddresses
     }
 
     /**
-     * @param  Builder<Address>|MorphToMany<Address, $this>  $query
-     * @return Builder<Address>|MorphToMany<Address, $this>
+     * @template TQuery of Builder<Address>|MorphToMany<Address, *>
+     * @param  TQuery  $query
+     * @return TQuery
      */
     private function validAddressQuery(Builder | MorphToMany $query): Builder | MorphToMany
     {
         $now = CarbonImmutable::now();
 
-        return $query
-            ->where(function (Builder $q) use ($now): void {
+        $query->where(function (Builder $q) use ($now): void {
                 $pivotTable = AddressingTableResolver::resolve('addressables');
                 $q->whereNull("{$pivotTable}.valid_from")
                     ->orWhere("{$pivotTable}.valid_from", '<=', $now);
@@ -315,5 +315,7 @@ trait HasAddresses
                 $q->whereNull("{$pivotTable}.valid_until")
                     ->orWhere("{$pivotTable}.valid_until", '>=', $now);
             });
+
+        return $query;
     }
 }

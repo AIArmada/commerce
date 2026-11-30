@@ -14,7 +14,7 @@ trait EnforcesOwnerScope
 {
     protected function ownerScopeConfigFor(Model $record): OwnerScopeConfig
     {
-        if (! method_exists($record, 'ownerScopeConfig')) {
+        if (! method_exists($record, 'ownerScopeConfig') || ! is_callable([$record::class, 'ownerScopeConfig'])) {
             throw new InvalidArgumentException(sprintf('%s does not expose owner scoping configuration.', $record::class));
         }
 
@@ -29,7 +29,7 @@ trait EnforcesOwnerScope
 
     protected function ownerScopeConfigForModel(string $modelClass): OwnerScopeConfig
     {
-        if (! is_a($modelClass, Model::class, true) || ! method_exists($modelClass, 'ownerScopeConfig')) {
+        if (! is_a($modelClass, Model::class, true) || ! method_exists($modelClass, 'ownerScopeConfig') || ! is_callable([$modelClass, 'ownerScopeConfig'])) {
             throw new InvalidArgumentException(sprintf('%s does not expose owner scoping configuration.', $modelClass));
         }
 

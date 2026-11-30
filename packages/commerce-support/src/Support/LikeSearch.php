@@ -6,7 +6,6 @@ namespace AIArmada\CommerceSupport\Support;
 
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use RuntimeException;
 
@@ -27,7 +26,7 @@ final class LikeSearch
      * `ESCAPE '\\'` explicitly. PostgreSQL uses ILIKE for case-insensitive
      * predicates; SQL Server-compatible paths keep the same escape fragment.
      *
-     * @param  EloquentBuilder<Model>|QueryBuilder|ConnectionInterface  $source
+     * @param  EloquentBuilder<*>|QueryBuilder|ConnectionInterface  $source
      */
     public static function escapeClause(EloquentBuilder | QueryBuilder | ConnectionInterface $source): string
     {
@@ -64,8 +63,9 @@ final class LikeSearch
     }
 
     /**
-     * @param  EloquentBuilder<Model>|QueryBuilder  $query
-     * @return EloquentBuilder<Model>|QueryBuilder
+     * @template TBuilder of EloquentBuilder<*>|QueryBuilder
+     * @param  TBuilder  $query
+     * @return TBuilder
      */
     public static function whereLike(EloquentBuilder | QueryBuilder $query, string $column, string $pattern, string $boolean = 'and'): EloquentBuilder | QueryBuilder
     {
@@ -76,12 +76,15 @@ final class LikeSearch
         $wrapped = $query->getGrammar()->wrap($column);
         $escape = self::escapeClause($query);
 
-        return $query->whereRaw("{$wrapped} {$operator} ? {$escape}", [$pattern], $boolean);
+        $query->whereRaw("{$wrapped} {$operator} ? {$escape}", [$pattern], $boolean);
+
+        return $query;
     }
 
     /**
-     * @param  EloquentBuilder<Model>|QueryBuilder  $query
-     * @return EloquentBuilder<Model>|QueryBuilder
+     * @template TBuilder of EloquentBuilder<*>|QueryBuilder
+     * @param  TBuilder  $query
+     * @return TBuilder
      */
     public static function orWhereLike(EloquentBuilder | QueryBuilder $query, string $column, string $pattern): EloquentBuilder | QueryBuilder
     {
