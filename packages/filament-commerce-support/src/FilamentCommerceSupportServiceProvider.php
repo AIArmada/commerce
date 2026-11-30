@@ -27,7 +27,7 @@ class FilamentCommerceSupportServiceProvider extends PackageServiceProvider
         $this->app->singleton(FilamentCommerceSupportPlugin::class);
 
         $this->registerSettingsMigrationPath();
-        $this->app['events']->listen(SettingsSaved::class, static function (SettingsSaved $event): void {
+        $this->app->make('events')->listen(SettingsSaved::class, static function (SettingsSaved $event): void {
             if ($event->settings instanceof CommerceNavigationSettings) {
                 NavigationConfigurator::restoreGenuineDefaults();
                 NavigationConfigurator::apply();
@@ -35,7 +35,7 @@ class FilamentCommerceSupportServiceProvider extends PackageServiceProvider
         });
 
         if (class_exists(RequestReceived::class)) {
-            $this->app['events']->listen(RequestReceived::class, static function (): void {
+            $this->app->make('events')->listen(RequestReceived::class, static function (): void {
                 NavigationConfigurator::refreshForRequest();
             });
         }

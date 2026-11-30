@@ -134,7 +134,7 @@ final class CashierChipServiceProvider extends PackageServiceProvider
             return;
         }
 
-        $this->app['events']->listen(RequestReceived::class, static function (): void {
+        $this->app->make('events')->listen(RequestReceived::class, static function (): void {
             Cashier::restoreOctaneDefaults();
         });
     }

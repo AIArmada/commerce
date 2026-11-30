@@ -31,7 +31,7 @@ final class FeatureModule implements FeatureModuleContract
             FeedbackResponseRejected::class,
             FeedbackResponseMarkedSpam::class,
         ] as $eventClass) {
-            $app['events']->listen($eventClass, QueueFeedbackAnalyticsRecalculation::class);
+            $app->make('events')->listen($eventClass, QueueFeedbackAnalyticsRecalculation::class);
         }
     }
 }

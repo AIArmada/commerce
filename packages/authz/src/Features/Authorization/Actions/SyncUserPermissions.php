@@ -56,8 +56,11 @@ final readonly class SyncUserPermissions
             }
 
             $eligible = $permissionModel->newQuery()->where('guard_name', $guard);
-            if ($permissionIds !== [] && (clone $eligible)->whereKey($permissionIds)->orderBy($permissionModel->getKeyName())->lockForUpdate()->get([$permissionModel->getKeyName()])->count() !== count($permissionIds)) {
-                throw new AuthorizationException('One or more selected permissions are invalid for the current guard.');
+            if ($permissionIds !== []) {
+                $lockedIds = (clone $eligible)->whereKey($permissionIds)->orderBy($permissionModel->getKeyName())->lockForUpdate()->pluck($permissionModel->getKeyName())->all();
+                if (count($lockedIds) !== count($permissionIds)) {
+                    throw new AuthorizationException('One or more selected permissions are invalid for the current guard.');
+                }
             }
 
             $pivotKey = $this->registrar->pivotPermission;

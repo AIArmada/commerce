@@ -254,7 +254,7 @@ final class AuthzServiceProvider extends PackageServiceProvider
             return;
         }
 
-        $this->app['events']->listen(
+        $this->app->make('events')->listen(
             RequestReceived::class,
             static function (): void {
                 app(PermissionRegistrar::class)->clearPermissionsCollection();
@@ -266,7 +266,7 @@ final class AuthzServiceProvider extends PackageServiceProvider
 
     private function registerCacheBoundaryListeners(): void
     {
-        $this->app['events']->listen(
+        $this->app->make('events')->listen(
             TransactionRolledBack::class,
             static function (): void {
                 app(PermissionRegistrar::class)->forgetCachedPermissions();
@@ -276,7 +276,7 @@ final class AuthzServiceProvider extends PackageServiceProvider
         );
 
         if (class_exists(JobProcessing::class)) {
-            $this->app['events']->listen(
+            $this->app->make('events')->listen(
                 JobProcessing::class,
                 static function (): void {
                     UserRoleChecker::flushGlobalRoleCache();
@@ -302,7 +302,7 @@ final class AuthzServiceProvider extends PackageServiceProvider
             );
 
             $guard->setCookieJar($app['cookie']);
-            $guard->setDispatcher($app['events']);
+            $guard->setDispatcher($app->make('events'));
             $guard->setRequest($app->refresh('request', $guard, 'setRequest'));
 
             if (isset($config['remember'])) {
