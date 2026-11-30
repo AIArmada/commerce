@@ -100,6 +100,7 @@ final class ChipCustomerDirectory implements ChipCustomerDirectoryInterface
         return $this->toData($this->linkSubject($this->resolveSubject($subject), $chipCustomerId, $metadata));
     }
 
+    /** @param array<string, mixed> $metadata */
     private function linkSubject(Model $subject, string $chipCustomerId, array $metadata): ChipCustomerLink
     {
         $link = $this->findSubjectModel($subject);

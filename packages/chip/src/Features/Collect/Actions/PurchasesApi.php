@@ -237,6 +237,7 @@ final class PurchasesApi extends CollectApi implements PurchaseOperations
             . hash('sha256', $brandId . '|' . $idempotencyKey);
     }
 
+    /** @param array<string, mixed> $payload */
     private function mutationCacheKey(string $operation, string $purchaseId, array $payload): string
     {
         return (string) config('chip.cache.prefix', 'chip:')
@@ -1071,6 +1072,7 @@ final class PurchasesApi extends CollectApi implements PurchaseOperations
         }
     }
 
+    /** @param array<string, mixed> $data */
     private function assertCappedLength(array $data, string $key, int $max, string $field): void
     {
         if (array_key_exists($key, $data) && $data[$key] !== null) {

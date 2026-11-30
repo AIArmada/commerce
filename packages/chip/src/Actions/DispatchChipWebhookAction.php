@@ -17,6 +17,7 @@ class DispatchChipWebhookAction
         private readonly WebhookRouter $router,
     ) {}
 
+    /** @param array<string, mixed> $payload */
     public function execute(string $event, array $payload, ?Model $owner = null): WebhookResult
     {
         $resolvedOwner = $owner ?? OwnerContext::resolve();
