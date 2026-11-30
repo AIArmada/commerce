@@ -25,13 +25,13 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property string $followable_id
  * @property string $status
  * @property string|null $notification_level
- * @property array|null $notification_preferences
+ * @property array<string, mixed>|null $notification_preferences
  * @property CarbonImmutable|null $followed_at
  * @property CarbonImmutable|null $muted_at
  * @property CarbonImmutable|null $unfollowed_at
  * @property CarbonImmutable|null $blocked_at
  * @property string|null $source
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */

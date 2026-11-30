@@ -34,7 +34,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property CarbonInterface|null $expired_at
  * @property CarbonInterface|null $failed_at
  * @property string|null $failure_reason
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property CarbonInterface $created_at
  * @property CarbonInterface $updated_at
  */

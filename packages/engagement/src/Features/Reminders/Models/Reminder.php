@@ -41,7 +41,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property CarbonImmutable|null $claimed_at
  * @property CarbonImmutable|null $claim_expires_at
  * @property int $attempts
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
