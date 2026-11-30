@@ -15,24 +15,19 @@ return new class extends Migration
 
             $table->foreignUuid('serial_id');
 
-            // What happened
             $table->string('event_type');
             $table->string('previous_status')->nullable();
             $table->string('new_status')->nullable();
 
-            // Location tracking
             $table->foreignUuid('from_location_id')->nullable();
             $table->foreignUuid('to_location_id')->nullable();
 
-            // Related entities
             $table->nullableUuidMorphs('related_to');
             $table->string('reference')->nullable();
 
-            // Actor
             $table->foreignUuid('user_id')->nullable();
             $table->string('actor_name')->nullable();
 
-            // Details
             $table->text('notes')->nullable();
             $jsonType = commerce_json_column_type('inventory', 'jsonb');
             $table->{$jsonType}('metadata')->nullable();

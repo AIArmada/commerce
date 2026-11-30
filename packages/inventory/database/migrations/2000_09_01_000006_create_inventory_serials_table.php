@@ -14,39 +14,31 @@ return new class extends Migration
             $table->uuid('id')->primary();
             $table->string('owner_scope')->default('global');
 
-            // The inventoryable item this serial belongs to
             $table->uuidMorphs('inventoryable');
 
-            // Serial identification
             $table->string('serial_number');
             $table->string('sku')->nullable()->index();
 
-            // Current location and batch
             $table->foreignUuid('location_id')->nullable();
             $table->foreignUuid('batch_id')->nullable();
 
             $table->string('status')->default('available');
             $table->string('condition')->default('new');
 
-            // Cost
             $table->unsignedBigInteger('unit_cost_minor')->nullable();
             $table->string('currency', 3)->default('USD');
 
-            // Warranty and support
             $table->date('warranty_expires_at')->nullable();
             $table->date('manufactured_at')->nullable();
             $table->date('received_at')->nullable();
 
-            // Sales tracking
             $table->foreignUuid('order_id')->nullable();
             $table->timestampTz('sold_at')->nullable();
             $table->foreignUuid('customer_id')->nullable();
 
-            // Supplier info
             $table->foreignUuid('supplier_id')->nullable();
             $table->string('purchase_order_number')->nullable();
 
-            // Notes and metadata
             $table->text('notes')->nullable();
             $jsonType = commerce_json_column_type('inventory', 'jsonb');
             $table->{$jsonType}('metadata')->nullable();
