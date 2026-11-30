@@ -85,7 +85,7 @@ final class AffiliatePayoutsTable
 
                         $payout = (bool) config('affiliates.owner.enabled', false)
                             ? OwnerWriteGuard::findOrFailForOwner(AffiliatePayout::class, $record->getKey())
-                            : AffiliatePayout::findOrFail($record->getKey());
+                            : AffiliatePayout::query()->whereKey($record->getKey())->firstOrFail();
 
                         app(PayoutAdministration::class)->updateStatus((string) $payout->getKey(), ProcessingPayout::value());
                     }),
@@ -101,7 +101,7 @@ final class AffiliatePayoutsTable
 
                         $payout = (bool) config('affiliates.owner.enabled', false)
                             ? OwnerWriteGuard::findOrFailForOwner(AffiliatePayout::class, $record->getKey())
-                            : AffiliatePayout::findOrFail($record->getKey());
+                            : AffiliatePayout::query()->whereKey($record->getKey())->firstOrFail();
 
                         app(PayoutAdministration::class)->updateStatus((string) $payout->getKey(), FailedPayout::value());
                     }),
@@ -115,7 +115,7 @@ final class AffiliatePayoutsTable
 
                         $payout = (bool) config('affiliates.owner.enabled', false)
             ? OwnerWriteGuard::findOrFailForOwner(AffiliatePayout::class, $record->getKey())
-            : AffiliatePayout::findOrFail($record->getKey());
+            : AffiliatePayout::query()->whereKey($record->getKey())->firstOrFail();
 
                         return app(PayoutExportService::class)->downloadCsv($payout);
                     }),
@@ -135,7 +135,7 @@ final class AffiliatePayoutsTable
 
         $payout = (bool) config('affiliates.owner.enabled', false)
             ? OwnerWriteGuard::findOrFailForOwner(AffiliatePayout::class, $record->getKey())
-            : AffiliatePayout::findOrFail($record->getKey());
+            : AffiliatePayout::query()->whereKey($record->getKey())->firstOrFail();
 
         try {
             app(PayoutAdministration::class)->updateStatus((string) $payout->getKey(), CompletedPayout::value());

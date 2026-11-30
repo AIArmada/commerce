@@ -36,6 +36,10 @@ final readonly class SyncUserPermissions
         $permissionIds = array_values(array_unique($permissionIds));
         $permissionClass = $this->registrar->getPermissionClass();
         $permissionModel = new $permissionClass;
+        if (! $permissionModel instanceof Model) {
+            throw new AuthorizationException('The configured permission must be an Eloquent model.');
+        }
+
         if ($permissionModel instanceof Permission) {
             foreach ($permissionIds as $id) {
                 if (! Str::isUuid($id)) {
