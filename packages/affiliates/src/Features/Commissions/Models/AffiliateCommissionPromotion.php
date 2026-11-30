@@ -98,10 +98,6 @@ class AffiliateCommissionPromotion extends Model implements Auditable
         return in_array($affiliateId, $this->affiliate_ids, true);
     }
 
-    /**
-     * @param  Builder<static>  $query
-     * @return Builder<static>
-     */
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('starts_at', '<=', CarbonImmutable::now())

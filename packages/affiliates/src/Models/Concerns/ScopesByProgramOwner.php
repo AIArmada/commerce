@@ -58,10 +58,6 @@ trait ScopesByProgramOwner
         });
     }
 
-    /**
-     * @param  Builder<static>  $query
-     * @return Builder<static>
-     */
     public function scopeForGlobalProgramConfiguration(Builder $query): Builder
     {
         if (! (bool) config('affiliates.owner.enabled', false)) {

@@ -40,9 +40,7 @@ use LogicException;
  */
 class ResolutionGap extends Model
 {
-    /** @use HasFactory<ResolutionGapFactory> */
     use HasFactory;
-
     use HasOwner;
     use HasOwnerScopeConfig;
     use HasUuids;

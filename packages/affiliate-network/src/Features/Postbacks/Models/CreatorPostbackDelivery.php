@@ -31,9 +31,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class CreatorPostbackDelivery extends Model
 {
-    /** @use HasFactory<CreatorPostbackDeliveryFactory> */
     use HasFactory;
-
     use HasUuids;
 
     protected static function newFactory(): CreatorPostbackDeliveryFactory

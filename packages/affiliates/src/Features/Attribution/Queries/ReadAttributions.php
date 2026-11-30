@@ -78,7 +78,6 @@ final readonly class ReadAttributions implements AttributionLookup
         return $query->first();
     }
 
-    /** @param Builder<AffiliateAttribution> $query */
     private function applyOwnerScope(Builder $query): void
     {
         if (! config('affiliates.owner.enabled', false)) {

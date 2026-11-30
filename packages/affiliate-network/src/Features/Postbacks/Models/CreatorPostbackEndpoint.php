@@ -27,9 +27,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class CreatorPostbackEndpoint extends Model
 {
-    /** @use HasFactory<CreatorPostbackEndpointFactory> */
     use HasFactory;
-
     use HasUuids;
 
     protected static function newFactory(): CreatorPostbackEndpointFactory

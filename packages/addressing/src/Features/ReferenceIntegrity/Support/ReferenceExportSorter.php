@@ -16,10 +16,7 @@ final class ReferenceExportSorter
 
     private const MERGE_FAN_IN = 64;
 
-    /**
-     * @param  iterable<array<string, mixed>>  $records
-     * @return Generator<int, array<string, mixed>, mixed, void>
-     */
+    /** @param iterable<array<string, mixed>> $records @return Generator<array<string, mixed>> */
     public function sort(iterable $records, string $temporaryDirectory): Generator
     {
         $buffer = [];
@@ -146,10 +143,7 @@ final class ReferenceExportSorter
         return $path;
     }
 
-    /**
-     * @param  list<string>  $runs
-     * @return Generator<int, array<string, mixed>, mixed, void>
-     */
+    /** @param list<string> $runs @return Generator<array<string, mixed>> */
     private function merge(array $runs): Generator
     {
         if ($runs === []) {

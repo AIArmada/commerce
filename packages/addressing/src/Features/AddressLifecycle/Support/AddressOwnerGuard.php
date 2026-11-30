@@ -13,20 +13,12 @@ use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\MorphPivot;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use InvalidArgumentException;
 
 final class AddressOwnerGuard
 {
-    /**
-     * @template TDeclaring of Model
-     * @template TPivot of MorphPivot
-     *
-     * @param  MorphToMany<Address, TDeclaring, TPivot>  $relation
-     * @return MorphToMany<Address, TDeclaring, TPivot>
-     */
     public static function applyToRelation(MorphToMany $relation): MorphToMany
     {
         $config = ModelResolver::addressableClass()::ownerScopeConfig();

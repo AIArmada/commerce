@@ -23,9 +23,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  */
 class PostalCode extends TransactionalDeletionModel
 {
-    /** @use HasFactory<PostalCodeFactory> */
     use HasFactory;
-
     use HasUuids;
 
     protected static function booted(): void

@@ -153,10 +153,6 @@ class AffiliateAttribution extends Model
         return config('affiliates.database.tables.attributions', parent::getTable());
     }
 
-    /**
-     * @param  Builder<static>  $query
-     * @return Builder<static>
-     */
     public function scopeActive(Builder $query): Builder
     {
         return $query->where(function (Builder $builder): void {
@@ -166,10 +162,6 @@ class AffiliateAttribution extends Model
         });
     }
 
-    /**
-     * @param  Builder<static>  $query
-     * @return Builder<static>
-     */
     public function scopeForOwner(Builder $query, Model | string | null $owner = OwnerContext::CURRENT, bool $includeGlobal = false): Builder
     {
         if (! config('affiliates.owner.enabled', false)) {

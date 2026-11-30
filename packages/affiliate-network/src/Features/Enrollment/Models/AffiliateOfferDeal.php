@@ -33,10 +33,7 @@ use OwenIt\Auditing\Contracts\Auditable;
 class AffiliateOfferDeal extends Model implements Auditable
 {
     use HasCommerceAudit;
-
-    /** @use HasFactory<AffiliateOfferDealFactory> */
     use HasFactory;
-
     use HasUuids;
     use LogsCommerceActivity;
     use ScopesByBelongsToOwner;

@@ -48,7 +48,7 @@ final class AddressingReferenceRecords
 
     /**
      * @param  list<string>  $countries
-     * @return Generator<int, array<string, mixed>, mixed, void>
+     * @return Generator<array<string, mixed>>
      */
     public function records(array $countries): Generator
     {
@@ -65,7 +65,7 @@ final class AddressingReferenceRecords
         }
     }
 
-    /** @return Generator<int, array{key: array<string, mixed>, data: array<string, mixed>}, mixed, void> */
+    /** @return Generator<array{key: array<string, mixed>, data: array<string, mixed>}> */
     private function rows(string $type): Generator
     {
         switch ($type) {
@@ -392,7 +392,7 @@ final class AddressingReferenceRecords
         return $value;
     }
 
-    /** @return Generator<int, object, mixed, void> */
+    /** @return Generator<object> */
     private function chunked(Builder $query, string $idColumn): Generator
     {
         $query->addSelect($idColumn . ' as _export_id');

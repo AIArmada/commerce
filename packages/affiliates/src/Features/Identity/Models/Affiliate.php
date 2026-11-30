@@ -260,10 +260,6 @@ class Affiliate extends Model implements Auditable
         return $this->paused_at !== null;
     }
 
-    /**
-     * @param  Builder<static>  $query
-     * @return Builder<static>
-     */
     public function scopeForOwner(Builder $query, Model | string | null $owner = OwnerContext::CURRENT, bool $includeGlobal = false): Builder
     {
         if (! config('affiliates.owner.enabled', false)) {
@@ -284,9 +280,6 @@ class Affiliate extends Model implements Auditable
      * reward-recipient, system — are excluded from bonuses, ranks, uplines,
      * downlines, sweeps, and unfiltered payout queues. The package never
      * interprets host purpose values beyond this test.
-     *
-     * @param  Builder<static>  $query
-     * @return Builder<static>
      */
     public function scopeWhereCommercialPurpose(Builder $query): Builder
     {

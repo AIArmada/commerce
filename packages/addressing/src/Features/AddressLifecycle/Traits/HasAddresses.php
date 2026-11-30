@@ -30,7 +30,7 @@ trait HasAddresses
     }
 
     /**
-     * @return MorphToMany<Address, $this, Addressable>
+     * @return MorphToMany<Address, $this>
      */
     public function addresses(): MorphToMany
     {
@@ -297,7 +297,7 @@ trait HasAddresses
     }
 
     /**
-     * @template TQuery of Builder<Address>|MorphToMany<Address, *, Addressable>
+     * @template TQuery of Builder<Address>|MorphToMany<Address, *>
      *
      * @param  TQuery  $query
      * @return TQuery

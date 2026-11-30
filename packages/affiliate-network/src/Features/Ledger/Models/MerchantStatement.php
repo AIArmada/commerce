@@ -45,10 +45,7 @@ use OwenIt\Auditing\Contracts\Auditable;
 class MerchantStatement extends Model implements Auditable
 {
     use HasCommerceAudit;
-
-    /** @use HasFactory<MerchantStatementFactory> */
     use HasFactory;
-
     use HasOwner;
     use HasOwnerScopeConfig;
     use HasUuids;
