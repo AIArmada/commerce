@@ -48,6 +48,10 @@ final class ManualPayoutProcessor implements PayoutProcessorInterface
         return 0;
     }
 
+    /**
+     * @param  array<string, mixed>  $details
+     * @return array<string, string>
+     */
     public function validateDetails(array $details): array
     {
         return [];

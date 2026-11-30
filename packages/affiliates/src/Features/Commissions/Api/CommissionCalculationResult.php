@@ -6,6 +6,10 @@ namespace AIArmada\Affiliates\Features\Commissions\Api;
 
 final readonly class CommissionCalculationResult
 {
+    /**
+     * @param  array<int, string>  $appliedRules
+     * @param  array<string, mixed>  $metadata
+     */
     public function __construct(
         public int $baseCommissionMinor,
         public int $volumeBonusMinor,
@@ -25,6 +29,7 @@ final readonly class CommissionCalculationResult
         return $this->getTotalBonusMinor() > 0;
     }
 
+    /** @return array{base_commission_minor: int, volume_bonus_minor: int, promotion_bonus_minor: int, final_commission_minor: int, applied_rules: array<int, string>, metadata: array<string, mixed>} */
     public function toArray(): array
     {
         return [

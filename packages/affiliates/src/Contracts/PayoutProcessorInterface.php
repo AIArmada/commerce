@@ -37,7 +37,8 @@ interface PayoutProcessorInterface
     public function getFees(int $amountMinor, string $currency): int;
 
     /**
-     * Validate payout method details.
+     * @param  array<string, mixed>  $details
+     * @return array<string, string>
      */
     public function validateDetails(array $details): array;
 

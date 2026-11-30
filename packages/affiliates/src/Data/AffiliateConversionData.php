@@ -60,6 +60,7 @@ final readonly class AffiliateConversionData
     public ?array $metadata;
 
     /**
+     * @param  list<array<string, mixed>>|null  $uplineLevels
      * @param  array<string, mixed>|null  $metadata
      */
     public function __construct(

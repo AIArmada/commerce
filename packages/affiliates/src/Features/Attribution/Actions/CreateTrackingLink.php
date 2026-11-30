@@ -23,6 +23,7 @@ final readonly class CreateTrackingLink
 {
     public function __construct(private TrackingProgramGuard $programs) {}
 
+    /** @param array<string, mixed> $attributes */
     public function handle(string $affiliateId, string $destinationUrl, array $attributes = []): AffiliateLink
     {
         $programId = Arr::get($attributes, 'program_id');
@@ -117,7 +118,10 @@ final readonly class CreateTrackingLink
         });
     }
 
-    /** @param array<string, mixed> $metadata */
+    /**
+     * @param  array<string, mixed>  $metadata
+     * @return array<string, mixed>|null
+     */
     private function sanitizeSubjectMetadata(array $metadata): ?array
     {
         $promotedKeys = [

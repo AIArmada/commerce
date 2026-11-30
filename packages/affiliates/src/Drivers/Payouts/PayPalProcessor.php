@@ -162,6 +162,10 @@ final class PayPalProcessor implements PayoutProcessorInterface
         return min(intdiv(($amountMinor * 2) + 99, 100), 100);
     }
 
+    /**
+     * @param  array<string, mixed>  $details
+     * @return array<string, string>
+     */
     public function validateDetails(array $details): array
     {
         $email = $details['email'] ?? null;

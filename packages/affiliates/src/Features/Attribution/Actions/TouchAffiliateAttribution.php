@@ -60,6 +60,10 @@ final readonly class TouchAffiliateAttribution implements AttributionActivity
         }, attempts: 3);
     }
 
+    /**
+     * @param  array<string, mixed>  $context
+     * @return array<string, mixed>
+     */
     private function buildTouchPayload(AffiliateAttribution $attribution, array $context): array
     {
         $ttl = (int) config('affiliates.tracking.attribution_ttl_days', 30);
@@ -87,6 +91,7 @@ final readonly class TouchAffiliateAttribution implements AttributionActivity
         return $payload;
     }
 
+    /** @param array<string, mixed> $payload */
     private function fillAttribution(AffiliateAttribution $attribution, array $payload): void
     {
         $nullableKeys = ['expires_at'];
