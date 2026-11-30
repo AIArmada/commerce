@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace AIArmada\Addressing\Features\AddressLifecycle\Actions;
 
 use AIArmada\Addressing\Contracts\AddressAssignmentWriter;
+use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressOwnerGuard;
 use AIArmada\Addressing\Features\Geography\Api\AreaAssignmentValidator;
 use AIArmada\Addressing\Support\ModelResolver;
+use InvalidArgumentException;
 use RuntimeException;
 
 final readonly class SyncAddressAreaAssignmentsAction implements AddressAssignmentWriter
@@ -29,6 +31,10 @@ final readonly class SyncAddressAreaAssignmentsAction implements AddressAssignme
         ?string $addressModelClass = null,
     ): void {
         $addressClass = $addressModelClass ?? ModelResolver::addressClass();
+
+        if (! is_a($addressClass, Address::class, true)) {
+            throw new InvalidArgumentException('Address assignment model must extend Address.');
+        }
 
         (new $addressClass)->getConnection()->transaction(function () use ($addressId, $assignments, $stateId, $metadata, $addressClass): void {
             $address = AddressOwnerGuard::lockAddressForWrite($addressId, $addressClass);

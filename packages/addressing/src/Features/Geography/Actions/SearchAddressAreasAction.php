@@ -208,7 +208,7 @@ final class SearchAddressAreasAction implements AddressAreaSearch
                 continue;
             }
 
-            return $provider instanceof CountryPostalCodeNormalizer ? $providerClass : null;
+            return $provider instanceof CountryPostalCodeNormalizer ? $provider::class : null;
         }
 
         return null;

@@ -100,7 +100,7 @@ final readonly class ResolveAddressGeographyAction implements AddressGeographyRe
 
             $pending = [];
 
-            foreach ($this->references->activeContainmentParents($frontier) as $parent) {
+            foreach ($this->references->activeContainmentParents(array_values($frontier)) as $parent) {
                 if (! isset($visited[$parent['parent_id']])) {
                     $pending[$parent['parent_id']] = $parent['parent_id'];
                 }

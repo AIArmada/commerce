@@ -106,7 +106,7 @@ final class GooglePlaceGeographyMatcher
             return null;
         }
 
-        $areaIds = $this->scopedAreaQuery($countryId, $parentId, $types, $levels)->pluck('id')->all();
+        $areaIds = array_values($this->scopedAreaQuery($countryId, $parentId, $types, $levels)->get(['id'])->map(static fn (AddressArea $area): string => $area->id)->all());
 
         if ($areaIds === []) {
             return null;
@@ -154,7 +154,7 @@ final class GooglePlaceGeographyMatcher
             return null;
         }
 
-        $areaIds = $areas->map(static fn (AddressArea $area): string => (string) $area->getKey())->all();
+        $areaIds = array_values($areas->map(static fn (AddressArea $area): string => (string) $area->getKey())->all());
         $matchedIds = $areas
             ->filter(fn (AddressArea $area): bool => $this->placeNameContainsAreaName($placeName, $area->name, $countryCode))
             ->map(static fn (AddressArea $area): string => (string) $area->getKey())
