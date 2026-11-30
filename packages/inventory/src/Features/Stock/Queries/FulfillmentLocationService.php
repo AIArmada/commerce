@@ -296,7 +296,7 @@ final readonly class FulfillmentLocationService
 
         $availability = [];
 
-        foreach ($this->stock->forAllocation($items) as $row) {
+        foreach ($this->stock->forAllocation(array_values($items)) as $row) {
             $key = $row['type'] . ':' . $row['id'];
             $availability[$row['location_id']][$key] = $row['available'];
         }

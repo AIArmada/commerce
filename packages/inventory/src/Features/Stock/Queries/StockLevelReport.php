@@ -327,7 +327,7 @@ final readonly class StockLevelReport
         $values = app(InventoryValues::class)->byItemsAtLocations(
             $method->value,
             (string) config('inventory.defaults.currency', 'MYR'),
-            $items,
+            array_values($items),
         );
 
         /** @var Collection<int, array{inventoryable_type: string, inventoryable_id: string, quantity: int, value: int|null, location_id: string, days_stagnant: int}> $deadStock */

@@ -40,7 +40,7 @@ final class VoucherWalletsTable
                     ->label('Voucher Code')
                     ->copyable()
                     ->searchable(query: static fn (Builder $query, string $search): Builder => self::searchVoucher($query, 'code', $search))
-                    ->sortable(query: static fn (Builder $query, string $direction): Builder => $query->orderBy('voucher_code', $direction))
+                    ->sortable(query: static fn (Builder $query, string $direction): Builder => $query->orderBy('voucher_code', mb_strtolower($direction) === 'desc' ? 'desc' : 'asc'))
                     ->icon(Heroicon::Ticket),
 
                 TextColumn::make('voucher_name')

@@ -72,7 +72,7 @@ final readonly class InventoryValuesQuery implements InventoryValues
             return $this->rankStandardItems($currency, $limit);
         }
 
-        return $this->layers($method, $currency)
+        return array_values($this->layers($method, $currency)
             ->toBase()
             ->select('inventoryable_type', 'inventoryable_id')
             ->selectRaw('SUM(remaining_quantity * unit_cost_minor) AS total_value')
@@ -90,8 +90,7 @@ final readonly class InventoryValuesQuery implements InventoryValues
                 'total_value' => CostArithmetic::fromDatabase($row->total_value),
                 'overall_value' => CostArithmetic::fromDatabase($row->overall_value),
             ])
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function byItemsAtLocations(string $method, string $currency, array $items): array

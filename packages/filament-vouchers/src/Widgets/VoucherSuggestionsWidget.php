@@ -225,7 +225,7 @@ final class VoucherSuggestionsWidget extends Widget
 
             $appliedVouchers = array_map(static fn (VoucherCondition $condition) => $condition->getVoucher(), (new CartWithVouchers($cartInstance))->getAppliedVouchers());
 
-            return collect($appliedVouchers)->pluck('code')->filter()->values()->all();
+            return array_values(array_filter(collect($appliedVouchers)->pluck('code')->all(), static fn (mixed $code): bool => is_string($code) && $code !== ''));
         } catch (Throwable) {
             // If we can't check, assume nothing is applied.
             return [];

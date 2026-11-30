@@ -333,7 +333,7 @@ final class BackorderService
         $totals = [];
         $locations = [];
 
-        foreach (app(StockAvailability::class)->byItem($items) as $row) {
+        foreach (app(StockAvailability::class)->byItem(array_values($items)) as $row) {
             $key = serialize([$row['type'], $row['id']]);
             $totals[$key] = ($totals[$key] ?? 0) + $row['available'];
             $locations[$key][$row['location_id']] = $row['available'];
