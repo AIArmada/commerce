@@ -317,7 +317,7 @@ class ProductComponent extends Model implements Auditable
 
             $componentProduct = $isBuyable ? null : OwnerWriteGuard::findOrFailForOwner(
                 Product::class,
-                $component->component_product_id,
+                $component->component_product_id ?? throw new InvalidArgumentException('Product component requires a product ID.'),
                 includeGlobal: $includeGlobal,
                 message: 'Cross-tenant write blocked: component product is not accessible in the current owner context.',
             );

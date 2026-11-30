@@ -391,7 +391,7 @@ final readonly class StockLevelReport
                 : 100.0,
             'total_variance_units' => (int) $totalVariance,
             'total_variance_value' => $totalVariance === 0 ? 0 : null,
-            'avg_variance_percentage' => $totalCounts === 0 ? 0.0 : ((int) ($aggregate->undefined_variance_counts ?? 0) > 0 ? null : round((float) $aggregate->avg_variance_percentage, 2)),
+            'avg_variance_percentage' => $totalCounts === 0 ? 0.0 : ((int) ($aggregate->undefined_variance_counts ?? 0) > 0 ? null : round((float) ($aggregate->avg_variance_percentage ?? 0), 2)),
         ];
     }
 }

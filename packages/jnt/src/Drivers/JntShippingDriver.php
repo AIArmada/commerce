@@ -152,7 +152,7 @@ class JntShippingDriver implements ShippingDriverInterface
                 orderId: $data->reference,
                 additionalData: array_filter([
                     'codInfo' => $data->isCashOnDelivery()
-                        ? ['codValue' => TypeTransformer::forMoney($data->codAmount)]
+                        ? ['codValue' => TypeTransformer::forMoney($data->codAmount ?? throw new InvalidArgumentException('Cash on delivery requires a COD amount.'))]
                         : null,
                     'remark' => $data->instructions ?? '',
                 ], static fn (mixed $value): bool => $value !== null),

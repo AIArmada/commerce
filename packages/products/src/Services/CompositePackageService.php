@@ -505,7 +505,7 @@ final class CompositePackageService
                 'inventoryable_id' => (string) $inventoryable->getKey(),
                 'quantity' => $quantity,
                 'sku' => (string) ($variant->sku ?? $sellable->sku),
-                'name' => (string) (($variant->name ?? '') !== '' ? $variant->name : $sellable->name),
+                'name' => (string) ($variant !== null && ($variant->name ?? '') !== '' ? $variant->name : $sellable->name),
                 'weight' => ProductShipping::weightGrams($variant->weight ?? $sellable->weight, $sellable->weight_unit),
                 'dimensions' => ProductShipping::dimensionsCm(
                     $variant->length ?? $sellable->length,

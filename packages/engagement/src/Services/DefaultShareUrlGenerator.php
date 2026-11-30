@@ -16,7 +16,7 @@ final class DefaultShareUrlGenerator implements ShareUrlGenerator
         $token = $options['token'] ?? Str::random(32);
 
         [$url, $fragment] = array_pad(explode('#', $base, 2), 2, null);
-        [$path, $query] = array_pad(explode('?', $url, 2), 2, '');
+        [$path, $query] = array_pad(explode('?', $url ?? '', 2), 2, '');
         $parameters = [];
 
         foreach (explode('&', $query) as $parameter) {

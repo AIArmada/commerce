@@ -8,7 +8,7 @@ final readonly class CompositeAvailability
 {
     /**
      * @param  list<array{
-     *     product_id: string,
+     *     product_id: string|null,
      *     variant_id: string|null,
      *     sku: string,
      *     quantity: int,

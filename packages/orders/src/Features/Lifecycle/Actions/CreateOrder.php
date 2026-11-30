@@ -68,7 +68,7 @@ final readonly class CreateOrder
             if ($existing !== null) {
                 $this->validateIntakeMatch($existing, $orderData);
 
-                return $existing->fresh(['items', 'addresses']);
+                return $existing->fresh(['items', 'addresses']) ?? throw new RuntimeException('Existing intake order no longer exists.');
             }
 
             $lock = Cache::lock($this->intakeLockKey($intakeSource, $intakeId), 60);
@@ -81,7 +81,7 @@ final readonly class CreateOrder
                     $this->validateIntakeMatch($existing, $orderData);
                     $lock->release();
 
-                    return $existing->fresh(['items', 'addresses']);
+                    return $existing->fresh(['items', 'addresses']) ?? throw new RuntimeException('Existing intake order no longer exists.');
                 }
 
                 $order = $this->createAfterValidation($orderData, $items, $billingAddress, $shippingAddress, $intakeSource, $intakeId);
