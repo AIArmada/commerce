@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Docs\Enums;
 
-/**
- * Status values for document emails.
- */
 enum EmailStatus: string
 {
     case Queued = 'queued';
