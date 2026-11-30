@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Cart\Traits;
 
-use AIArmada\Cart\Collections\CartConditionCollection;
 use AIArmada\Cart\Cart;
+use AIArmada\Cart\Collections\CartConditionCollection;
 use AIArmada\Cart\Conditions\CartCondition;
 use AIArmada\Cart\Conditions\ConditionFilter;
 use AIArmada\Cart\Conditions\ConditionSelector;

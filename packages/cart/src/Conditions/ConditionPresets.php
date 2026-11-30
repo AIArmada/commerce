@@ -666,7 +666,7 @@ final class ConditionPresets
     /**
      * Set custom rules factory (for testing or custom implementations).
      *
-     * @param RulesFactoryInterface<Cart, CartItem> $factory
+     * @param  RulesFactoryInterface<Cart, CartItem>  $factory
      */
     public static function setRulesFactory(RulesFactoryInterface $factory): void
     {

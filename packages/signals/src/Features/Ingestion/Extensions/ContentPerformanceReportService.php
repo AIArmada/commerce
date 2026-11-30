@@ -67,7 +67,7 @@ final class ContentPerformanceReportService implements ContentPerformanceReportR
             ->selectRaw('MIN(CAST(id AS text)) as id')
             ->selectRaw('MIN(path) as content_path')
             ->selectRaw('MAX(url) as content_url')
-            ->selectRaw("'{$this->escapeSqlLiteral($this->getBreakdownLabel($savedReportId))}' as content_breakdown_label")
+            ->selectRaw('? as content_breakdown_label', [$this->getBreakdownLabel($savedReportId)])
             ->selectRaw($this->breakdownValueExpression($dimension) . ' as content_breakdown_value')
             ->selectRaw("SUM(CASE WHEN event_category = 'page_view' THEN 1 ELSE 0 END) as views")
             ->selectRaw("SUM(CASE WHEN event_category = 'conversion' THEN 1 ELSE 0 END) as conversions")
@@ -162,6 +162,7 @@ final class ContentPerformanceReportService implements ContentPerformanceReportR
         return $this->configuration->savedReport('content_performance', $savedReportId)?->trackedPropertyId;
     }
 
+    /** @return literal-string */
     private function breakdownValueExpression(string $dimension): string
     {
         return match ($dimension) {
@@ -173,6 +174,7 @@ final class ContentPerformanceReportService implements ContentPerformanceReportR
         };
     }
 
+    /** @return literal-string */
     private function groupByExpression(string $dimension): string
     {
         return match ($dimension) {
@@ -182,10 +184,5 @@ final class ContentPerformanceReportService implements ContentPerformanceReportR
             'referrer' => 'referrer',
             default => 'path',
         };
-    }
-
-    private function escapeSqlLiteral(string $value): string
-    {
-        return str_replace("'", "''", $value);
     }
 }

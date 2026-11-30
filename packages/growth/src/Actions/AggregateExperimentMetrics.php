@@ -304,7 +304,7 @@ final class AggregateExperimentMetrics
                 $propertyEvents = $eventsByTrackedProperty->get($trackedPropertyId, collect());
                 $groupedEventsByTrackedProperty[$trackedPropertyId] = $this->metricsCalculator->indexEventsByVariantForExperiments(
                     $propertyEvents,
-                    $experimentIdsByTrackedProperty->get($trackedPropertyId, []),
+                    array_values($experimentIdsByTrackedProperty->get($trackedPropertyId, [])),
                 );
             }
 
@@ -749,7 +749,7 @@ final class AggregateExperimentMetrics
      * PostgreSQL needs explicit casts for UNION column typing; SQLite is
      * dynamically typed so a bare NULL is valid.
      *
-     * @return array{uuid: string, timestamptz: string, bigint: string, json: string}
+     * @return array{uuid: literal-string, timestamptz: literal-string, bigint: literal-string, json: literal-string}
      */
     private function unionNullCasts(?string $driver = null): array
     {
@@ -762,7 +762,11 @@ final class AggregateExperimentMetrics
                 'uuid' => 'CAST(NULL AS uuid)',
                 'timestamptz' => 'CAST(NULL AS timestamptz)',
                 'bigint' => 'CAST(NULL AS bigint)',
-                'json' => "CAST(NULL AS {$jsonType})",
+                'json' => match ($jsonType) {
+                    'json' => 'CAST(NULL AS json)',
+                    'jsonb' => 'CAST(NULL AS jsonb)',
+                    default => throw new RuntimeException("Unsupported JSON column type [{$jsonType}] for experiment metric aggregation."),
+                },
             ];
         }
 

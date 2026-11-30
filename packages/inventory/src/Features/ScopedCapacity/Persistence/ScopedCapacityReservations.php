@@ -41,9 +41,9 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
                 $existing = $this->referenceHolds($reference);
 
                 if ($existing->isNotEmpty()) {
-                    $this->lockPools($existing->pluck('pool_id')->all());
+                    $this->lockPools(array_values($existing->pluck('pool_id')->map(static fn (mixed $id): string => (string) $id)->all()));
                     $existing = $this->referenceHolds($reference);
-                    $this->expireHolds($existing->pluck('pool_id')->all());
+                    $this->expireHolds(array_values($existing->pluck('pool_id')->map(static fn (mixed $id): string => (string) $id)->all()));
                     $existing = $this->referenceHolds($reference);
                     $recorded = [];
 
@@ -188,8 +188,8 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
         return $this->withReferenceLock($reference, function () use ($reference): ScopedCapacityOutcome {
             return DB::transaction(function () use ($reference): ScopedCapacityOutcome {
                 $holds = $this->referenceHolds($reference);
-                $this->lockPools($holds->pluck('pool_id')->all());
-                $this->expireHolds($holds->pluck('pool_id')->all());
+                $this->lockPools(array_values($holds->pluck('pool_id')->map(static fn (mixed $id): string => (string) $id)->all()));
+                $this->expireHolds(array_values($holds->pluck('pool_id')->map(static fn (mixed $id): string => (string) $id)->all()));
 
                 return $this->outcome($reference, $this->referenceHolds($reference));
             });
@@ -219,7 +219,7 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
             throw new InvalidArgumentException('Capacity must have a resource key and a non-negative quantity.');
         }
 
-        Cache::lock('capacity-pool:' . hash('sha256', json_encode([$this->owner(), $resourceKey, $scopeKey])), 15)
+        Cache::lock('capacity-pool:' . hash('sha256', json_encode([$this->owner(), $resourceKey, $scopeKey], JSON_THROW_ON_ERROR)), 15)
             ->block(5, function () use ($resourceKey, $scopeKey, $capacity): void {
                 DB::transaction(function () use ($resourceKey, $scopeKey, $capacity): void {
                     $pool = $this->poolQuery($resourceKey, $scopeKey)->lockForUpdate()->first();
@@ -263,8 +263,8 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
                     throw new RuntimeException('Capacity reservation reference not found.');
                 }
 
-                $pools = $this->lockPools($holds->pluck('pool_id')->all());
-                $this->expireHolds($holds->pluck('pool_id')->all());
+                $pools = $this->lockPools(array_values($holds->pluck('pool_id')->map(static fn (mixed $id): string => (string) $id)->all()));
+                $this->expireHolds(array_values($holds->pluck('pool_id')->map(static fn (mixed $id): string => (string) $id)->all()));
                 $holds = $this->referenceHolds($reference);
                 foreach ($pools as $pool) {
                     $pool->refresh();
@@ -473,7 +473,7 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
 
     private function withReferenceLock(string $reference, callable $callback): mixed
     {
-        return Cache::lock('capacity-ref:' . hash('sha256', json_encode([$this->owner(), $reference])), 15)
+        return Cache::lock('capacity-ref:' . hash('sha256', json_encode([$this->owner(), $reference], JSON_THROW_ON_ERROR)), 15)
             ->block(5, $callback);
     }
 }
