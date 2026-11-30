@@ -59,7 +59,7 @@ final class RetentionReportService implements ReportInterface, RetentionReportRe
 
         return [
             'summary' => $this->summarize($cohorts, $context['retention_windows']),
-            'rows' => $cohorts->values()->all(),
+            'rows' => array_values($cohorts->all()),
         ];
     }
 
