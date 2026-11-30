@@ -92,12 +92,12 @@ final class EventAvailabilityBlock extends Model
         return $this->belongsTo(Event::class);
     }
 
-    protected static function eventOwnerMorphRelation(): ?string
+    protected static function eventOwnerMorphRelation(): string
     {
         return 'blockable';
     }
 
-    protected static function eventOwnerEventIdColumn(): ?string
+    protected static function eventOwnerEventIdColumn(): string
     {
         return 'event_id';
     }

@@ -73,12 +73,12 @@ final class EventManagementAssignmentRequest extends Model
         return $this->morphTo();
     }
 
-    protected static function eventOwnerRelation(): ?string
+    protected static function eventOwnerRelation(): null
     {
         return null;
     }
 
-    protected static function eventOwnerMorphRelation(): ?string
+    protected static function eventOwnerMorphRelation(): string
     {
         return 'manageable';
     }

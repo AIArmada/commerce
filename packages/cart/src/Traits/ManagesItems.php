@@ -298,7 +298,7 @@ trait ManagesItems
         $addedItem = null;
         $isFirstItem = false;
 
-        $this->mutateItems(function (CartCollection $cartItems) use ($id, $name, $price, $quantity, $attributes, $conditions, $associatedModel, &$addedItem, &$isFirstItem): ?CartCollection {
+        $this->mutateItems(function (CartCollection $cartItems) use ($id, $name, $price, $quantity, $attributes, $conditions, $associatedModel, &$addedItem, &$isFirstItem): CartCollection {
             $limits = CartLimits::fromConfig();
             if (! $cartItems->has((string) $id) && $cartItems->count() >= $limits->maxItems) {
                 throw new InvalidCartItemException("Cart cannot contain more than {$limits->maxItems} items");
@@ -407,7 +407,7 @@ trait ManagesItems
         $added = null;
         $isFirstItem = false;
 
-        $this->mutateItems(function (CartCollection $cartItems) use ($rows, &$added, &$isFirstItem): ?CartCollection {
+        $this->mutateItems(function (CartCollection $cartItems) use ($rows, &$added, &$isFirstItem): CartCollection {
             $isFirstItem = $cartItems->isEmpty();
 
             $limits = CartLimits::fromConfig();

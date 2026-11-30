@@ -57,7 +57,7 @@ trait ManagesBuyables
         $addedItem = null;
         $isFirstItem = false;
 
-        $this->mutateItems(function (CartCollection $cartItems) use ($buyable, $line, $quantity, $lineId, $purchaseContext, &$addedItem, &$isFirstItem): ?CartCollection {
+        $this->mutateItems(function (CartCollection $cartItems) use ($buyable, $line, $quantity, $lineId, $purchaseContext, &$addedItem, &$isFirstItem): CartCollection {
             $addedItem = null;
             $isFirstItem = false;
 

@@ -11,13 +11,12 @@ use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\Support\DocPdfPath;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Storage;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 final class DocDownloadController
 {
-    public function __invoke(Doc | string $doc, DocumentPdfPublisher $storePdf): BinaryFileResponse | StreamedResponse
+    public function __invoke(Doc | string $doc, DocumentPdfPublisher $storePdf): StreamedResponse
     {
         $ownerEnabled = (bool) config('docs.owner.enabled', false);
         $includeGlobal = (bool) config('docs.owner.include_global', false);

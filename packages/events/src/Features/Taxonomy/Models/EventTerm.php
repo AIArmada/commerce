@@ -55,7 +55,7 @@ final class EventTerm extends Model
         ];
     }
 
-    public function delete(): ?bool
+    public function delete(): bool
     {
         if (! $this->exists) {
             return false;

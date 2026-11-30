@@ -135,12 +135,12 @@ final class EventRecurrenceRule extends Model
         return $this->morphTo(__FUNCTION__, 'recurrence_target_type', 'recurrence_target_id');
     }
 
-    protected static function eventOwnerMorphRelation(): ?string
+    protected static function eventOwnerMorphRelation(): string
     {
         return 'recurrenceTarget';
     }
 
-    protected static function eventOwnerEventIdColumn(): ?string
+    protected static function eventOwnerEventIdColumn(): string
     {
         return 'event_id';
     }

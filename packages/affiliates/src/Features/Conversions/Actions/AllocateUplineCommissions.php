@@ -104,7 +104,7 @@ final readonly class AllocateUplineCommissions
                                 $current->reference->ownerId === null ? null : (string) $current->reference->ownerId,
                             );
 
-                            $uplineData = OwnerContext::withOwner($uplineOwner, function () use ($current, $conversionData, $attributionId, $autoApprove, $statusEnum, $depth, $levelConfig, $portion): ?AffiliateConversionData {
+                            $uplineData = OwnerContext::withOwner($uplineOwner, function () use ($current, $conversionData, $attributionId, $autoApprove, $statusEnum, $depth, $levelConfig, $portion): AffiliateConversionData {
                                 $model = new AffiliateConversion([
                                     'affiliate_id' => $current->reference->id,
                                     'affiliate_code' => $current->code,

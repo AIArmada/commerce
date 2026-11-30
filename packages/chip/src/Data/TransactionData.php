@@ -11,7 +11,7 @@ final readonly class TransactionData
         /** @var array<string, mixed> */
         public array $extra,
         public ?string $country,
-        /** @var array<string, mixed> */
+        /** @var array<array-key, mixed> */
         public array $attempts,
     ) {}
 

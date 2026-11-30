@@ -150,7 +150,7 @@ final class PayPalProcessor implements PayoutProcessorInterface
         return false;
     }
 
-    public function getEstimatedArrival(PayoutRequest $payout): ?DateTimeInterface
+    public function getEstimatedArrival(PayoutRequest $payout): DateTimeInterface
     {
         return CarbonImmutable::now()->addDays(1);
     }

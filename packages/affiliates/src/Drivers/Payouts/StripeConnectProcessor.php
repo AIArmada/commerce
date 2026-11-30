@@ -162,7 +162,7 @@ final class StripeConnectProcessor implements PayoutProcessorInterface
         }
     }
 
-    public function getEstimatedArrival(PayoutRequest $payout): ?DateTimeInterface
+    public function getEstimatedArrival(PayoutRequest $payout): DateTimeInterface
     {
         return CarbonImmutable::now()->addDays(2);
     }

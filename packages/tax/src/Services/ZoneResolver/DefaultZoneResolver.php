@@ -97,7 +97,7 @@ final class DefaultZoneResolver implements TaxZoneResolverCacheInterface, TaxZon
         $this->resolvedZones = [];
     }
 
-    public function handleUnknown(): ?TaxZone
+    public function handleUnknown(): null
     {
         return match ($this->getUnknownBehavior()) {
             'error' => throw new TaxZoneNotFoundException('No tax zone could be resolved'),
