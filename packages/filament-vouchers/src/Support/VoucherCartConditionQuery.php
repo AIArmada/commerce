@@ -49,7 +49,7 @@ final class VoucherCartConditionQuery
             'sqlite' => $query
                 ->whereNotNull($column)
                 ->whereRaw(
-                    new IdentifierExpression("EXISTS (SELECT 1 FROM json_each(%s) AS voucher_condition "
+                    new IdentifierExpression('EXISTS (SELECT 1 FROM json_each(%s) AS voucher_condition '
                     . "WHERE voucher_condition.type = 'object' "
                     . "AND json_extract(voucher_condition.value, '$.type') = ? "
                     . "AND json_extract(voucher_condition.value, '$.attributes.voucher_code') = ?)", [$column]),

@@ -114,12 +114,10 @@ final class GrowthStatsAggregator
      * @param  \Illuminate\Database\Eloquent\Collection<int, Experiment>  $experiments
      * @return array{results: array<string, array<string, mixed>>, variant_count: int, assignment_count: int}|null
      */
-    private static function safeAggregateExperimentMetricsBatch(object $aggregator, Collection $experiments): ?array
+    private static function safeAggregateExperimentMetricsBatch(AggregateExperimentMetrics $aggregator, Collection $experiments): ?array
     {
         try {
-            $batch = $aggregator->handleMany($experiments);
-
-            return is_array($batch) ? $batch : null;
+            return $aggregator->handleMany($experiments);
         } catch (Throwable) {
             return null;
         }

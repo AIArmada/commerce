@@ -486,11 +486,13 @@ final class OrdersDriver implements EventOrderDriver
 
     private function customerContact(Model $customer, string $method): ?string
     {
-        if (! method_exists($customer, $method)) {
+        $callback = [$customer, $method];
+
+        if (! is_callable($callback)) {
             return null;
         }
 
-        $value = call_user_func([$customer, $method]);
+        $value = $callback();
 
         if (! is_scalar($value)) {
             return null;

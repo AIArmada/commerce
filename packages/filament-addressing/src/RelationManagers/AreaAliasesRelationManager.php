@@ -53,7 +53,7 @@ final class AreaAliasesRelationManager extends RelationManager
 
                         $this->assertOwnerCanEdit($owner);
 
-                        app(AddressAreaAliasWriter::class)->handle((string) $owner->getKey(), $data);
+                        app(AddressAreaAliasWriter::class)->handle((string) $owner->getKey(), ['name' => $data['name'], ...$data]);
 
                         Notification::make()->title('Alias added')->success()->send();
                     }),
@@ -77,7 +77,7 @@ final class AreaAliasesRelationManager extends RelationManager
 
                         $this->assertOwnerCanEdit($owner);
 
-                        app(AddressAreaAliasWriter::class)->handle((string) $owner->getKey(), $data, (string) $record->getKey());
+                        app(AddressAreaAliasWriter::class)->handle((string) $owner->getKey(), ['name' => $data['name'], ...$data], (string) $record->getKey());
 
                         Notification::make()->title('Alias updated')->success()->send();
                     }),
