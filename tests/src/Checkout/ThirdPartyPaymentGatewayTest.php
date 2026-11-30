@@ -3,17 +3,22 @@
 declare(strict_types=1);
 
 use AIArmada\Checkout\Actions\ProcessCheckoutPaymentNotification;
+use AIArmada\Checkout\CheckoutServiceProvider;
 use AIArmada\Checkout\Data\PaymentAttemptClaim;
 use AIArmada\Checkout\Data\PaymentClaimStatus;
 use AIArmada\Checkout\Data\PaymentRequest;
 use AIArmada\Checkout\Data\PaymentStatus as CheckoutPaymentStatus;
+use AIArmada\Checkout\Drivers\Payment\CheckoutSessionCheckoutable;
 use AIArmada\Checkout\Drivers\Payment\PaymentGatewayAdapter;
 use AIArmada\Checkout\EntryPoints\Webhooks\CheckoutSpatieSignatureValidator;
+use AIArmada\Checkout\EntryPoints\Webhooks\CheckoutWebhookProfile;
+use AIArmada\Checkout\EntryPoints\Webhooks\ProcessCheckoutWebhook;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Runtime\CheckoutServiceInterface;
 use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
 use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
 use AIArmada\Checkout\Runtime\ResolvesProviderCustomerInterface;
+use AIArmada\Checkout\Services\CheckoutStepRegistry;
 use AIArmada\Checkout\Services\PaymentGatewayResolver;
 use AIArmada\Checkout\States\AwaitingPayment;
 use AIArmada\Checkout\Support\CheckoutPaymentReference;
@@ -32,11 +37,13 @@ use AIArmada\CommerceSupport\Data\WebhookRequestData;
 use Akaunting\Money\Currency;
 use Akaunting\Money\Money;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
+use Spatie\WebhookClient\Models\WebhookCall;
 use Spatie\WebhookClient\WebhookConfig;
+use Spatie\WebhookClient\WebhookConfigRepository;
 
 use function Pest\Laravel\mock;
 
@@ -334,8 +341,68 @@ describe('Third-party payment gateway native support', function (): void {
             ->and($resolver->resolve('toyyibpay'))->toBeInstanceOf(PaymentGatewayAdapter::class);
     });
 
+    it('boots with only a third-party gateway and accepts its signed webhook on the parameterized route', function (): void {
+        Queue::fake();
+
+        foreach (['chip', 'cashier', 'cashier-chip'] as $identifier) {
+            config()->set("checkout.payment.gateways.{$identifier}.enabled", false);
+        }
+
+        config()->set('checkout.webhooks.verify_signature', true);
+        $gateway = makeFakeThirdPartyGateway('toyyibpay');
+        $binding = get_class($gateway) . '.toyyibpay-only';
+        app()->instance($binding, $gateway);
+        app()->tag($binding, RegisterTaggedPaymentProcessors::GATEWAY_TAG);
+
+        // Resolve Spatie before the checkout boot callback refreshes its configs.
+        app(WebhookConfigRepository::class);
+        app()->forgetInstance(PaymentGatewayResolver::class);
+        app()->forgetInstance(CheckoutWebhookRegistry::class);
+        app()->forgetInstance(CheckoutStepRegistry::class);
+
+        (new CheckoutServiceProvider(app()))->bootingPackage();
+
+        $resolver = app(PaymentGatewayResolverInterface::class);
+        expect(array_keys($resolver->getAvailable()))->toBe(['toyyibpay'])
+            ->and($resolver->getDefaultGateway())->toBe('toyyibpay')
+            ->and(app(WebhookConfigRepository::class)->getConfig('checkout.webhook.toyyibpay')->name)->toBe('checkout.webhook.toyyibpay');
+
+        $payload = json_encode([
+            'event' => 'bill.paid',
+            'billcode' => 'tb_boot_001',
+            'status_id' => '1',
+            'order_id' => 'chk_' . Str::uuid(),
+        ], JSON_THROW_ON_ERROR);
+
+        $response = $this->call('POST', route('checkout.webhook.gateway', ['gateway' => 'toyyibpay']), [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_TOYYIB_SIGNATURE' => hash_hmac('sha256', $payload, 'toyyib-secret'),
+        ], $payload);
+
+        $response->assertOk();
+        expect(WebhookCall::query()->where('name', 'checkout.webhook.toyyibpay')->exists())->toBeTrue();
+    });
+
+    it('exposes a reconciled net settlement line even when checkout has shipping, tax and discounts', function (): void {
+        $session = new CheckoutSession;
+        $session->setAttribute('id', (string) Str::uuid());
+        $session->subtotal = 10000;
+        $session->discount_total = 1000;
+        $session->tax_total = 600;
+
+        $checkoutable = new CheckoutSessionCheckoutable($session, new PaymentRequest(amount: 10100, currency: 'MYR'));
+        $items = iterator_to_array($checkoutable->getCheckoutLineItems(), false);
+
+        expect($items)->toHaveCount(1)
+            ->and((int) $items[0]->getLineItemPrice()->getAmount())->toBe(10100)
+            ->and((int) $checkoutable->getCheckoutSubtotal()->getAmount())->toBe(10100)
+            ->and((int) $checkoutable->getCheckoutDiscount()->getAmount())->toBe(0)
+            ->and((int) $checkoutable->getCheckoutTax()->getAmount())->toBe(0)
+            ->and((int) $checkoutable->getCheckoutTotal()->getAmount())->toBe(10100);
+    });
+
     it('freezes the third-party processor customer identifier into the request', function (): void {
-        $billable = new class extends Model {};
+        $billable = new CheckoutSession;
         $billable->setAttribute('id', (string) Str::uuid());
         $session = new CheckoutSession;
         $session->setAttribute('id', (string) Str::uuid());
@@ -446,9 +513,9 @@ describe('Third-party payment gateway native support', function (): void {
             'signing_secret' => '',
             'signature_header_name' => 'x-toyyib-signature',
             'signature_validator' => CheckoutSpatieSignatureValidator::class,
-            'webhook_profile' => \AIArmada\Checkout\EntryPoints\Webhooks\CheckoutWebhookProfile::class,
-            'webhook_model' => \Spatie\WebhookClient\Models\WebhookCall::class,
-            'process_webhook_job' => \AIArmada\Checkout\EntryPoints\Webhooks\ProcessCheckoutWebhook::class,
+            'webhook_profile' => CheckoutWebhookProfile::class,
+            'webhook_model' => WebhookCall::class,
+            'process_webhook_job' => ProcessCheckoutWebhook::class,
         ]);
 
         $validator = new CheckoutSpatieSignatureValidator($registry);

@@ -15,6 +15,8 @@ use Akaunting\Money\Money;
 /**
  * Adapts a CheckoutSession + frozen PaymentRequest into commerce-support's
  * universal CheckoutableInterface so any PaymentGatewayInterface can charge it.
+ * The gateway receives one net settlement line, not an itemized tax invoice.
+ * Its price and the exposed breakdown must reconcile to the frozen amount.
  */
 final readonly class CheckoutSessionCheckoutable implements CheckoutableInterface
 {
@@ -33,17 +35,17 @@ final readonly class CheckoutSessionCheckoutable implements CheckoutableInterfac
 
     public function getCheckoutSubtotal(): Money
     {
-        return $this->money((int) $this->session->subtotal);
+        return $this->getCheckoutTotal();
     }
 
     public function getCheckoutDiscount(): Money
     {
-        return $this->money((int) $this->session->discount_total);
+        return $this->money(0);
     }
 
     public function getCheckoutTax(): Money
     {
-        return $this->money((int) $this->session->tax_total);
+        return $this->money(0);
     }
 
     public function getCheckoutTotal(): Money
