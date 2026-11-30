@@ -31,9 +31,20 @@ final readonly class DeleteAbandonedCarts implements AbandonedCartCleanup
 
         $columns = OwnerTupleColumns::forModelClass(CartModel::class);
 
-        return DB::table($table)
-            ->select([$columns->ownerTypeColumn, $columns->ownerIdColumn])
-            ->distinct()->get()->map(fn (object $row): array => (array) $row)->values()->all();
+        $owners = [];
+
+        foreach (DB::table($table)->select([$columns->ownerTypeColumn, $columns->ownerIdColumn])->distinct()->get() as $row) {
+            $type = $row->{$columns->ownerTypeColumn};
+            $id = $row->{$columns->ownerIdColumn};
+
+            if (($type !== null && ! is_string($type)) || ($id !== null && ! is_string($id) && ! is_int($id))) {
+                throw new InvalidArgumentException('Invalid stored cart owner tuple.');
+            }
+
+            $owners[] = [$columns->ownerTypeColumn => $type, $columns->ownerIdColumn => $id];
+        }
+
+        return $owners;
     }
 
     public function count(

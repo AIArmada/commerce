@@ -704,7 +704,7 @@ class Condition extends Model implements Auditable
     }
 
     /**
-     * @return array<callable>|null
+     * @return list<callable(Cart, CartItem|null): bool>|null
      */
     protected function buildRuleCallables(): ?array
     {

@@ -43,7 +43,7 @@ class VoucherCondition implements Arrayable, CartConditionConvertible
 
     private int $order;
 
-    /** @var ?array<callable> */
+    /** @var list<callable(Cart, CartItem|null): bool>|null */
     private ?array $rules;
 
     private VoucherData $voucher;
