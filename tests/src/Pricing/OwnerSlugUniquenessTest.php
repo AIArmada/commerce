@@ -44,7 +44,7 @@ it('allows the same slug under different owners on the canonical schema', functi
 
     Schema::dropIfExists('slug_price_lists');
 
-    $migration = require __DIR__ . '/../../../packages/pricing/database/migrations/2000_12_01_000001_create_price_lists_table.php';
+    $migration = require __DIR__ . '/../../../packages/pricing/database/migrations/2000_11_01_000001_create_price_lists_table.php';
     $migration->up();
 
     try {
@@ -128,7 +128,7 @@ it('enforces unique global slugs while allowing a tenant to reuse them', functio
     config()->set('pricing.database.tables.price_lists', 'global_slug_price_lists');
 
     Schema::dropIfExists('global_slug_price_lists');
-    $migration = require __DIR__ . '/../../../packages/pricing/database/migrations/2000_12_01_000001_create_price_lists_table.php';
+    $migration = require __DIR__ . '/../../../packages/pricing/database/migrations/2000_11_01_000001_create_price_lists_table.php';
     $migration->up();
 
     try {
@@ -154,7 +154,7 @@ it('ensures lists within the exact owner even when global lists are visible', fu
     config()->set('pricing.database.tables.price_lists', 'ensure_scoped_price_lists');
 
     Schema::dropIfExists('ensure_scoped_price_lists');
-    $migration = require __DIR__ . '/../../../packages/pricing/database/migrations/2000_12_01_000001_create_price_lists_table.php';
+    $migration = require __DIR__ . '/../../../packages/pricing/database/migrations/2000_11_01_000001_create_price_lists_table.php';
     $migration->up();
 
     try {
@@ -184,7 +184,7 @@ it('ensures global price lists without mutating same-slug owned records when own
     config()->set('pricing.database.tables.price_lists', 'ensure_unscoped_price_lists');
 
     Schema::dropIfExists('ensure_unscoped_price_lists');
-    $migration = require __DIR__ . '/../../../packages/pricing/database/migrations/2000_12_01_000001_create_price_lists_table.php';
+    $migration = require __DIR__ . '/../../../packages/pricing/database/migrations/2000_11_01_000001_create_price_lists_table.php';
     $migration->up();
 
     try {

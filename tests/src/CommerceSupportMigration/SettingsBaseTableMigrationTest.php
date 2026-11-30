@@ -190,7 +190,7 @@ it('resolves free, paid, and mixed ticket and event pricing modes', function ():
 
 function settingsBaseMigrationPath(): string
 {
-    return realpath(__DIR__ . '/../../../packages/commerce-support/database/migrations/1970_01_01_000000_create_settings_table.php') ?: '';
+    return realpath(__DIR__ . '/../../../packages/commerce-support/database/migrations/1970_01_01_000001_create_settings_table.php') ?: '';
 }
 
 function settingsMigrationIsRegistered(): bool

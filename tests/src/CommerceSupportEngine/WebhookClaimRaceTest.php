@@ -66,7 +66,7 @@ it('atomically deduplicates concurrent PostgreSQL webhook claims and supersedes 
         DB::setDefaultConnection('webhook_race');
         Schema::clearResolvedInstance('db.schema');
 
-        (require dirname(__DIR__, 3) . '/packages/commerce-support/database/migrations/1970_01_01_000003_create_webhook_calls_table.php.stub')->up();
+        (require dirname(__DIR__, 3) . '/packages/commerce-support/database/migrations/1970_01_01_000004_create_webhook_calls_table.php.stub')->up();
 
         foreach ([null, 'failed', 'processing'] as $holderStatus) {
             $payload = [
