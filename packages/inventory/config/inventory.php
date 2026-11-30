@@ -66,9 +66,9 @@ return [
     |
     */
     'owner' => [
-        'enabled' => false,
-        'include_global' => false,
-        'auto_assign_on_create' => true,
+        'enabled' => env('INVENTORY_OWNER_ENABLED'),
+        'include_global' => env('INVENTORY_OWNER_INCLUDE_GLOBAL'),
+        'auto_assign_on_create' => env('INVENTORY_OWNER_AUTO_ASSIGN_ON_CREATE'),
     ],
 
     /*
