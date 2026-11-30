@@ -124,3 +124,19 @@ it('supports grammar-quoted identifiers in aggregate selections', function (): v
 
     expect((int) $count)->toBe(5);
 });
+
+it('composes nested expressions and quotes table aliases with connection prefixes', function (): void {
+    $connection = new PostgresConnection(new PDO('sqlite::memory:'), '', 'tenant_', ['driver' => 'pgsql']);
+    $builder = new QueryBuilder($connection);
+    $inner = new IdentifierExpression(
+        '(SELECT COUNT(*) FROM %s WHERE %s = %s)',
+        ['entries as related', 'related.id', 'parents.id'],
+        [0],
+    );
+    $query = $builder->from('parents')
+        ->select(new IdentifierExpression('COALESCE(%s, 0) AS total', [$inner]));
+
+    expect($query->toSql())->toContain('FROM "tenant_entries" as "tenant_related"')
+        ->and($query->toSql())->toContain('"tenant_related"."id" = "tenant_parents"."id"')
+        ->and($query->getBindings())->toBe([]);
+});

@@ -109,7 +109,6 @@ final class PermissionTabFactory
         $sections = [];
 
         foreach ($grouped as $packageName => $resources) {
-            $permissionCount = $resources->sum(fn (array $r): int => count($r['permissions']));
             $resourceCount = $resources->count();
             $searchableLabels = $resources->map(fn (array $r): string => Str::lower(static::normalizeLabel($r['label'])))->values()->all();
             $searchTerms = static::escapeForVisibleJs(implode('|', $searchableLabels));
@@ -177,6 +176,7 @@ final class PermissionTabFactory
 
     protected static function getPagesTab(): Tab
     {
+        /** @var Collection<int, array{class: class-string, permission: string, label: string}> $pages */
         $pages = FilamentAuthz::getPages();
         $plugin = static::getPlugin();
 
@@ -248,6 +248,7 @@ final class PermissionTabFactory
 
     protected static function getWidgetsTab(): Tab
     {
+        /** @var Collection<int, array{class: class-string, permission: string, label: string}> $widgets */
         $widgets = FilamentAuthz::getWidgets();
         $plugin = static::getPlugin();
 

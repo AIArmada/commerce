@@ -7,8 +7,8 @@ namespace AIArmada\Persons\Features\Titles\Actions;
 use AIArmada\Persons\Enums\TitleUsagePosition;
 use AIArmada\Persons\Features\Titles\Models\Title;
 use AIArmada\Persons\Features\Titles\Models\TitleCategory;
+use AIArmada\Persons\Features\Titles\Support\TitleSortOrderExpression;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Database\Query\Expression;
 use Illuminate\Validation\ValidationException;
 use LogicException;
 use RuntimeException;
@@ -227,18 +227,12 @@ final class ReorderTitleAction
             return;
         }
 
-        $quotedCases = [];
         $connection = (new Title)->getConnection();
-
-        foreach ($orders as $id => $order) {
-            $quotedId = $connection->getPdo()->quote($id);
-            $quotedCases[] = "WHEN {$quotedId} THEN " . (int) $order;
-        }
 
         Title::query()
             ->whereIn('id', array_keys($orders))
             ->update([
-                'sort_order' => new Expression('CASE id ' . implode(' ', $quotedCases) . ' ELSE sort_order END'),
+                'sort_order' => new TitleSortOrderExpression($connection->getPdo(), $orders),
             ]);
     }
 

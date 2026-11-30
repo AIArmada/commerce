@@ -446,6 +446,11 @@ final class CountryAddressProfileResolver
      */
     public function effectiveParentLevel(mixed $country, string $role, mixed $stateId, ?callable $hasStructuralLinks = null): ?AddressLevelDefinition
     {
+        return $this->resolveEffectiveParentLevel($country, $role, $stateId, $hasStructuralLinks);
+    }
+
+    private function resolveEffectiveParentLevel(mixed $country, string $role, mixed $stateId, ?callable $hasStructuralLinks): ?AddressLevelDefinition
+    {
         $definition = $this->definitionForRole($country, $role);
 
         if ($definition === null) {
@@ -515,11 +520,8 @@ final class CountryAddressProfileResolver
             return false;
         }
 
-        $check = $hasStructuralLinks === null
-            ? null
-            : static fn (string $role, string $ancestor, ?string $state): bool => $hasStructuralLinks($role, $ancestor, $state);
-        $subdivisionGate = $this->effectiveParentLevel($country, 'administrative_subdivision', $stateId, $check);
-        $localityGate = $this->effectiveParentLevel($country, 'postal_locality', $stateId, $check);
+        $subdivisionGate = $this->resolveEffectiveParentLevel($country, 'administrative_subdivision', $stateId, $hasStructuralLinks);
+        $localityGate = $this->resolveEffectiveParentLevel($country, 'postal_locality', $stateId, $hasStructuralLinks);
 
         return $subdivisionGate !== null
             && $localityGate !== null
