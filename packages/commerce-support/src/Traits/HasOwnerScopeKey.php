@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\CommerceSupport\Traits;
 
-use AIArmada\CommerceSupport\Data\OwnerScopeConfig;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use Illuminate\Database\Eloquent\Model;
@@ -59,9 +58,9 @@ trait HasOwnerScopeKey
         // models that never auto-assign must keep their real (often global)
         // tuple instead of being stamped with ambient state.
         if ($ownerType === null && $ownerId === null && ! $model->exists && ! OwnerContext::isExplicitGlobal()) {
-            $config = static::ownerScopeConfigSafely();
+            $config = static::resolveOwnerScopeConfig();
 
-            if ($config !== null && $config->enabled && $config->autoAssignOnCreate) {
+            if ($config->enabled && $config->autoAssignOnCreate) {
                 $owner = OwnerContext::resolveConfigured($config);
 
                 if ($owner !== null) {
@@ -74,17 +73,5 @@ trait HasOwnerScopeKey
             is_string($ownerType) ? $ownerType : null,
             $ownerId,
         );
-    }
-
-    protected static function ownerScopeConfigSafely(): ?OwnerScopeConfig
-    {
-        if (! method_exists(static::class, 'resolveOwnerScopeConfig')) {
-            return null;
-        }
-
-        /** @var OwnerScopeConfig $config */
-        $config = static::resolveOwnerScopeConfig();
-
-        return $config;
     }
 }

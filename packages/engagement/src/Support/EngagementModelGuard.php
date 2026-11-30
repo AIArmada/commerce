@@ -23,8 +23,6 @@ final class EngagementModelGuard
             ));
         }
 
-        assert(is_a($value, Model::class));
-
         return $value;
     }
 

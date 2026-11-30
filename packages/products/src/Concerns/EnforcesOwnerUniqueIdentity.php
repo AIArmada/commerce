@@ -10,15 +10,16 @@ use InvalidArgumentException;
 
 trait EnforcesOwnerUniqueIdentity
 {
+    /**
+     * @return list<string>
+     */
+    abstract protected function uniqueIdentityColumns(): array;
+
     protected static function bootEnforcesOwnerUniqueIdentity(): void
     {
         static::saving(
             function (self $model): void {
                 if (! (bool) config('products.features.owner.enabled', false)) {
-                    return;
-                }
-
-                if (! method_exists($model, 'uniqueIdentityColumns')) {
                     return;
                 }
 

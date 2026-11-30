@@ -890,9 +890,6 @@ class ManageCommerceNavigation extends Page
         $settings = $this->resolveSettings();
 
         foreach ($settings->groups as $key => $config) {
-            if (! is_string($key) && ! is_int($key)) {
-                continue;
-            }
             $label = is_array($config) ? ($config['label'] ?? $key) : $key;
             $keys[$key] = is_string($label) ? $label : (string) $key;
         }

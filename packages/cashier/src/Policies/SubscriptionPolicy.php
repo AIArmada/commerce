@@ -114,7 +114,7 @@ class SubscriptionPolicy
 
     private function isSameRecord(Model $user, Model $record): bool
     {
-        if (method_exists($record, 'getMorphClass') && $user->getMorphClass() !== $record->getMorphClass()) {
+        if ($user->getMorphClass() !== $record->getMorphClass()) {
             return false;
         }
 

@@ -360,7 +360,7 @@ trait ManagesPaymentMethods
 
         $token = Cashier::chip()->getClientRecurringToken($this->chipId(), $paymentMethodId);
 
-        if (! is_array($token) || $token === []) {
+        if ($token === []) {
             return null;
         }
 
