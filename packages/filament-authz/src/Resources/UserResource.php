@@ -42,6 +42,10 @@ class UserResource extends Resource
         $model = config('filament-authz.user_resource.model');
 
         if (is_string($model) && $model !== '') {
+            if (! is_subclass_of($model, Model::class)) {
+                throw new \LogicException('The configured user resource model must extend Eloquent Model.');
+            }
+
             return $model;
         }
 
@@ -50,10 +54,20 @@ class UserResource extends Resource
         $configured = config("auth.providers.{$provider}.model");
 
         if (is_string($configured) && $configured !== '') {
+            if (! is_subclass_of($configured, Model::class)) {
+                throw new \LogicException('The configured authentication user model must extend Eloquent Model.');
+            }
+
             return $configured;
         }
 
-        return mb_rtrim(app()->getNamespace(), '\\') . '\\Models\\User';
+        $default = mb_rtrim(app()->getNamespace(), '\\') . '\\Models\\User';
+
+        if (! is_subclass_of($default, Model::class)) {
+            throw new \LogicException('No valid user resource model is configured.');
+        }
+
+        return $default;
     }
 
     public static function getEloquentQuery(): Builder

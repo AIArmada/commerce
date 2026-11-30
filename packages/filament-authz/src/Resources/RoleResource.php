@@ -334,7 +334,7 @@ class RoleResource extends Resource
     {
         $cluster = config('filament-authz.navigation.cluster');
 
-        return is_string($cluster) ? $cluster : null;
+        return is_string($cluster) && is_a($cluster, \Filament\Clusters\Cluster::class, true) ? $cluster : null;
     }
 
     public static function shouldRegisterNavigation(): bool

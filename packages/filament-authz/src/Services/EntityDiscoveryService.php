@@ -118,6 +118,8 @@ class EntityDiscoveryService
         $prefix = config('filament-authz.widgets.prefix', 'widget');
 
         return collect($panel->getWidgets())
+            ->map(static fn ($widget): string => is_string($widget) ? $widget : $widget->widget)
+            ->unique()
             ->filter(fn (string $widget): bool => ! in_array($widget, $excludedWidgets, true))
             ->map(function (string $widget) use ($prefix): array {
                 /** @var class-string<Widget> $widget */

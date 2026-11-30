@@ -258,6 +258,10 @@ final class UserAuthzForm
         $teamsKey = (string) $registrar->teamsKey;
 
         $roleClass = $registrar->getRoleClass();
+        if (! is_subclass_of($roleClass, Model::class)) {
+            throw new \LogicException('The configured role must extend Eloquent Model.');
+        }
+
         $role = new $roleClass;
         $roleTable = $role->getTable();
         $guards = (array) config('authz.guards', ['web']);
@@ -276,12 +280,11 @@ final class UserAuthzForm
             $query->where('assignments.' . $teamsKey, getPermissionsTeamId());
         }
 
-        return $query
+        return array_values($query
             ->pluck('assignments.' . $rolePivotKey)
             ->map(static fn (mixed $roleId): string => (string) $roleId)
             ->unique()
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
