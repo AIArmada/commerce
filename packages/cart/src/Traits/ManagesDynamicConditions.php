@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Cart\Traits;
 
+use AIArmada\Cart\Cart;
 use AIArmada\Cart\Collections\CartConditionCollection;
 use AIArmada\Cart\Conditions\CartCondition;
 use AIArmada\Cart\Conditions\ConditionFilter;
@@ -30,6 +31,8 @@ trait ManagesDynamicConditions
 
     /**
      * Rules factory for reconstructing dynamic conditions from metadata.
+     *
+     * @var RulesFactoryInterface<Cart, CartItem>|null
      */
     protected ?RulesFactoryInterface $rulesFactory = null;
 
@@ -58,7 +61,7 @@ trait ManagesDynamicConditions
     /**
      * Set rules factory for dynamic condition persistence.
      *
-     * @param  RulesFactoryInterface  $factory  Factory to create rule closures
+     * @param  RulesFactoryInterface<Cart, CartItem>  $factory  Factory to create rule closures
      */
     public function setRulesFactory(RulesFactoryInterface $factory): static
     {
@@ -73,6 +76,8 @@ trait ManagesDynamicConditions
 
     /**
      * Get the current rules factory.
+     *
+     * @return RulesFactoryInterface<Cart, CartItem>|null
      */
     public function getRulesFactory(): ?RulesFactoryInterface
     {
@@ -89,7 +94,7 @@ trait ManagesDynamicConditions
      * - Closure that returns rules (evaluated automatically)
      *
      * @param  CartCondition|array<string, mixed>  $condition  The dynamic condition or condition data
-     * @param  array<callable>|string|array<string>|Closure|null  $rules  Rules as array, factory key(s), or closure
+     * @param  array<string|callable(Cart, CartItem|null): bool>|string|Closure|null  $rules  Rules as array, factory key(s), or closure
      * @param  string|array<string>|null  $ruleFactoryKey  Optional explicit key(s) for persistence
      * @param  array<string, mixed>  $metadata  Additional metadata to persist alongside the condition
      *
@@ -375,13 +380,13 @@ trait ManagesDynamicConditions
     /**
      * Evaluate a mixed array of factory keys and direct closures.
      *
-     * @param  array<string|callable>  $rules  Mixed array of factory keys and closures
+     * @param  array<string|callable(Cart, CartItem|null): bool>  $rules  Mixed array of factory keys and closures
      * @param  string|array<string>|null  $ruleFactoryKey  Reference to store factory keys for persistence
      *
      * @param-out list<string>|null  $ruleFactoryKey
      *
      * @param  array<mixed>  $metadata  Additional metadata for rule evaluation
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     protected function evaluateMixedRules(array $rules, string | array | null &$ruleFactoryKey, array $metadata = []): array
     {
@@ -423,27 +428,29 @@ trait ManagesDynamicConditions
      *
      * @param  string|array<string>  $ruleFactoryKey  Single key or array of keys
      * @param  array<string, mixed>  $metadata  Condition metadata
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     protected function restoreRulesFromFactoryKey(string | array $ruleFactoryKey, array $metadata): array
     {
+        $factory = $this->rulesFactory ?? throw new InvalidArgumentException('Cannot restore rules without a rules factory.');
+
         // Single factory key
         if (is_string($ruleFactoryKey)) {
-            if (! $this->rulesFactory->canCreateRules($ruleFactoryKey)) {
+            if (! $factory->canCreateRules($ruleFactoryKey)) {
                 throw new InvalidArgumentException("Cannot restore: Unknown factory key '{$ruleFactoryKey}'");
             }
 
-            return $this->rulesFactory->createRules($ruleFactoryKey, $metadata);
+            return $factory->createRules($ruleFactoryKey, $metadata);
         }
 
         // Array of factory keys
         $combinedRules = [];
         foreach ($ruleFactoryKey as $key) {
-            if (! $this->rulesFactory->canCreateRules($key)) {
+            if (! $factory->canCreateRules($key)) {
                 throw new InvalidArgumentException("Cannot restore: Unknown factory key '{$key}'");
             }
 
-            $rules = $this->rulesFactory->createRules($key, $metadata);
+            $rules = $factory->createRules($key, $metadata);
             $combinedRules = array_merge($combinedRules, $rules);
         }
 
@@ -454,7 +461,7 @@ trait ManagesDynamicConditions
      * Smart helper to create condition from array data with intelligent rule handling.
      *
      * @param  array<string, mixed>  $data  Condition data (requires `target_definition`)
-     * @param  array<callable>|string|array<string>|Closure|null  $rules  Rules in any format
+     * @param  array<string|callable(Cart, CartItem|null): bool>|string|Closure|null  $rules  Rules in any format
      * @param  string|array<string>|null  $ruleFactoryKey  Optional factory key(s)
      *
      * @param-out string|array<string>|null  $ruleFactoryKey
@@ -493,13 +500,13 @@ trait ManagesDynamicConditions
     /**
      * Evaluate rules intelligently based on input type (like Filament's evaluate()).
      *
-     * @param  array<callable>|string|array<string>|Closure|null  $rules  Rules in various formats
+     * @param  array<string|callable(Cart, CartItem|null): bool>|string|Closure|null  $rules  Rules in various formats
      * @param  string|array<string>|null  $ruleFactoryKey  Will be set if string/array key is provided
      *
      * @param-out string|array<string>|null  $ruleFactoryKey
      *
      * @param  array<mixed>  $metadata  Additional metadata for rule evaluation
-     * @return array<callable> Evaluated rules
+     * @return list<callable(Cart, CartItem|null): bool> Evaluated rules
      */
     protected function evaluateRules(
         array | string | Closure | null $rules,
@@ -511,26 +518,28 @@ trait ManagesDynamicConditions
             : ['context' => $metadata];
         // Case 1: Already an array → check contents
         if (is_array($rules)) {
-            // Check if ALL elements are strings (factory keys only)
-            $allStrings = ! empty($rules) && array_reduce(
-                $rules,
-                fn ($carry, $item) => $carry && is_string($item),
-                true
-            );
+            $factoryKeys = [];
+            $directRules = [];
 
-            if ($allStrings) {
-                return $this->evaluateFactoryKeyArray($rules, $ruleFactoryKey, $factoryMetadata);
+            foreach ($rules as $rule) {
+                if (is_string($rule)) {
+                    $factoryKeys[] = $rule;
+                } elseif (is_callable($rule)) {
+                    $directRules[] = $rule;
+                } else {
+                    throw new InvalidArgumentException('Mixed rules must be strings (factory keys) or callables');
+                }
             }
 
-            // Check for mixed array (strings + callables)
-            $hasStrings = ! empty(array_filter($rules, fn ($item) => is_string($item)));
-
-            if ($hasStrings) {
-                return $this->evaluateMixedRules($rules, $ruleFactoryKey, $factoryMetadata);
+            if ($factoryKeys === []) {
+                return $directRules;
             }
 
-            // Otherwise, pure array of callables
-            return $rules;
+            if ($directRules === []) {
+                return $this->evaluateFactoryKeyArray($factoryKeys, $ruleFactoryKey, $factoryMetadata);
+            }
+
+            return $this->evaluateMixedRules($rules, $ruleFactoryKey, $factoryMetadata);
         }
 
         // Case 2: String → treat as factory key
@@ -544,11 +553,21 @@ trait ManagesDynamicConditions
 
             // If closure returns an array, treat as rules
             if (is_array($result)) {
-                return $result;
+                $evaluated = [];
+
+                foreach ($result as $rule) {
+                    if (! is_callable($rule)) {
+                        throw new InvalidArgumentException('A rules closure must return callable rules.');
+                    }
+
+                    $evaluated[] = static fn (Cart $cart, ?CartItem $item): bool => (bool) $rule($cart, $item);
+                }
+
+                return $evaluated;
             }
 
             // Otherwise, wrap the closure itself as a rule
-            return [$rules];
+            return [static fn (Cart $cart, ?CartItem $item): bool => (bool) $rules($cart, $item)];
         }
 
         throw new InvalidArgumentException('Rules must be an array, string factory key, array of factory keys, or Closure');
@@ -563,7 +582,7 @@ trait ManagesDynamicConditions
      * @param-out string  $ruleFactoryKey
      *
      * @param  array<mixed>  $metadata  Additional metadata for rule evaluation
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     protected function evaluateFactoryKey(string $factoryKey, string | array | null &$ruleFactoryKey, array $metadata = []): array
     {
@@ -591,7 +610,7 @@ trait ManagesDynamicConditions
      * @param-out array<string>  $ruleFactoryKey
      *
      * @param  array<mixed>  $metadata  Additional metadata for rule evaluation
-     * @return array<callable>
+     * @return list<callable(Cart, CartItem|null): bool>
      */
     protected function evaluateFactoryKeyArray(array $factoryKeys, string | array | null &$ruleFactoryKey, array $metadata = []): array
     {

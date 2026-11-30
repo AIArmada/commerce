@@ -16,6 +16,9 @@ use InvalidArgumentException;
  * - Time-based conditions
  * - Cart value thresholds
  * - Product/category restrictions
+ *
+ * @template TCart of object
+ * @template TItem of object
  */
 interface RulesFactoryInterface
 {
@@ -24,7 +27,7 @@ interface RulesFactoryInterface
      *
      * @param  string  $key  The rule factory key that identifies which rules to create
      * @param  array<string, mixed>  $metadata  Additional condition metadata that may be needed for rule creation
-     * @return array<callable> Array of rule closures
+     * @return list<callable(TCart, TItem|null): bool> Array of rule closures
      *
      * @throws InvalidArgumentException When the factory key is not supported
      */

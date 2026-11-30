@@ -17,6 +17,7 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use InvalidArgumentException;
 use Throwable;
 
 final class AddToMyWalletAction
@@ -80,7 +81,7 @@ final class AddToMyWalletAction
 
                 try {
                     $metadata = ! empty($data['notes']) ? ['notes' => $data['notes']] : null;
-                    $walletEntry = app(WalletClaim::class)->handle($record->code, EloquentRecordReference::fromModel($user), $metadata, (string) $record->getKey());
+                    $walletEntry = app(WalletClaim::class)->handle($record->code, EloquentRecordReference::fromModel($user) ?? throw new InvalidArgumentException('Wallet holder must be persisted.'), $metadata, (string) $record->getKey());
 
                     if (! $walletEntry->created) {
                         Notification::make()

@@ -12,11 +12,11 @@ final class DefaultShareUrlGenerator implements ShareUrlGenerator
     /** @param array<string, mixed> $options */
     public function generateShareUrl(mixed $shareable, array $options = []): string
     {
-        $base = method_exists($shareable, 'shareUrl') ? $shareable->shareUrl() : url('/');
+        $base = is_object($shareable) && method_exists($shareable, 'shareUrl') ? $shareable->shareUrl() : url('/');
         $token = $options['token'] ?? Str::random(32);
 
         [$url, $fragment] = array_pad(explode('#', $base, 2), 2, null);
-        [$path, $query] = array_pad(explode('?', $url, 2), 2, '');
+        [$path, $query] = array_pad(explode('?', $url ?? '', 2), 2, '');
         $parameters = [];
 
         foreach (explode('&', $query) as $parameter) {

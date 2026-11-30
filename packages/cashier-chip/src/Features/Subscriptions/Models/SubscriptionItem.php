@@ -215,12 +215,12 @@ class SubscriptionItem extends Model
 
     public function onTrial(): bool
     {
-        return $this->subscription->onTrial();
+        return $this->subscription?->onTrial() ?? false;
     }
 
     public function onGracePeriod(): bool
     {
-        return $this->subscription->onGracePeriod();
+        return $this->subscription?->onGracePeriod() ?? false;
     }
 
     /**

@@ -134,12 +134,12 @@ final readonly class ReserveRewardPointsAction
                     throw $exception;
                 }
 
-                $winner = RewardPointMovement::query()
+                $winner = array_values(RewardPointMovement::query()
                     ->where('aggregate_operation_key', $aggregate)
                     ->where('kind', RewardPointMovementKind::Reserve)
                     ->orderBy('operation_key')
                     ->get()
-                    ->all();
+                    ->all());
 
                 if ($winner === []) {
                     throw $exception;
@@ -196,12 +196,12 @@ final readonly class ReserveRewardPointsAction
         );
 
         if (! $operation->wasRecentlyCreated) {
-            $existing = RewardPointMovement::query()
+            $existing = array_values(RewardPointMovement::query()
                 ->where('aggregate_operation_key', $aggregate)
                 ->where('kind', RewardPointMovementKind::Reserve)
                 ->orderBy('operation_key')
                 ->get()
-                ->all();
+                ->all());
 
             if ($existing === []) {
                 throw new InvalidArgumentException('Reservation claim is incoherent; refusing to reallocate.');

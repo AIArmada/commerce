@@ -22,7 +22,7 @@ final class ReorderFeaturedPersonsAction
         }
 
         DB::transaction(function () use ($model, $order, $afterReordering): void {
-            $before = $model::query()->featured()->ordered()->orderBy('id')->lockForUpdate()->pluck('id')->all();
+            $before = array_values(array_map(static fn (mixed $id): string => (string) $id, $model::query()->featured()->ordered()->orderBy('id')->lockForUpdate()->pluck('id')->all()));
             if (count(array_unique($order)) !== count($order) || array_diff($order, $before) !== []) {
                 throw ValidationException::withMessages(['order' => 'Only distinct featured people may be reordered.']);
             }

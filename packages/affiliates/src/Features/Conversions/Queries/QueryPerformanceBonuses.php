@@ -11,6 +11,7 @@ use AIArmada\Affiliates\Features\Conversions\Api\PerformanceBonusQueries;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\States\Active;
+use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
@@ -89,10 +90,6 @@ final readonly class QueryPerformanceBonuses implements PerformanceBonusQueries
         $affiliatesTable = $reference->table;
         $grammar = $connection->getQueryGrammar();
         $purposeColumn = $grammar->wrap("{$affiliatesTable}.purpose");
-        $valueColumn = $grammar->wrap("{$conversionsTable}.value_minor");
-        $parentColumn = $grammar->wrap("{$conversionsTable}.parent_conversion_id");
-        $commissionColumn = $grammar->wrap("{$conversionsTable}.commission_minor");
-        $revenueExpression = "COALESCE({$valueColumn}, 0)";
 
         $query = $connection->table($conversionsTable)
             ->join($affiliatesTable, static function (JoinClause $join) use ($conversionsTable, $affiliatesTable): void {
@@ -109,10 +106,10 @@ final readonly class QueryPerformanceBonuses implements PerformanceBonusQueries
                 "{$affiliatesTable}.id as affiliate_id",
                 "{$affiliatesTable}.name as affiliate_name",
                 "{$affiliatesTable}.code as affiliate_code",
-                $connection->raw("SUM({$revenueExpression}) as total_revenue"),
-                $connection->raw("COUNT(CASE WHEN {$parentColumn} IS NULL THEN 1 END) as total_conversions"),
-                $connection->raw("SUM({$commissionColumn}) as total_commissions"),
-                $connection->raw("COALESCE(1.0 * SUM({$revenueExpression}) / NULLIF(COUNT(CASE WHEN {$parentColumn} IS NULL THEN 1 END), 0), 0) as avg_order_value"),
+                new IdentifierExpression('SUM(COALESCE(%s, 0)) as total_revenue', ["{$conversionsTable}.value_minor"]),
+                new IdentifierExpression('COUNT(CASE WHEN %s IS NULL THEN 1 END) as total_conversions', ["{$conversionsTable}.parent_conversion_id"]),
+                new IdentifierExpression('SUM(%s) as total_commissions', ["{$conversionsTable}.commission_minor"]),
+                new IdentifierExpression('COALESCE(1.0 * SUM(COALESCE(%s, 0)) / NULLIF(COUNT(CASE WHEN %s IS NULL THEN 1 END), 0), 0) as avg_order_value', ["{$conversionsTable}.value_minor", "{$conversionsTable}.parent_conversion_id"]),
             ])
             ->whereBetween("{$conversionsTable}.occurred_at", [$from, $to])
             ->where("{$conversionsTable}.status", ApprovedConversion::value())
@@ -151,7 +148,7 @@ final readonly class QueryPerformanceBonuses implements PerformanceBonusQueries
             );
         }
 
-        return $query
+        return array_values($query
             ->get()
             ->map(function ($row, $index) {
                 return [
@@ -164,6 +161,6 @@ final readonly class QueryPerformanceBonuses implements PerformanceBonusQueries
                     'total_commissions' => (int) $row->total_commissions,
                     'avg_order_value' => round((float) $row->avg_order_value, 2),
                 ];
-            })->all();
+            })->all());
     }
 }

@@ -15,14 +15,14 @@ final readonly class ReadTouchpoints implements TouchpointReader
 {
     public function distributionTouches(string $attributionId): array
     {
-        return AffiliateTouchpoint::query()->forOwner()
+        return array_values(AffiliateTouchpoint::query()->forOwner()
             ->where('affiliate_attribution_id', $attributionId)
             ->orderBy('touched_at')->orderBy('id')
             ->get(['affiliate_id', 'touched_at'])
             ->map(static fn (AffiliateTouchpoint $touch): AttributionTouch => new AttributionTouch(
                 $touch->affiliate_id,
                 $touch->touched_at?->toImmutable(),
-            ))->values()->all();
+            ))->all());
     }
 
     public function fingerprintCount(string $affiliateId, string $fingerprint, CarbonImmutable $since): int
@@ -88,7 +88,7 @@ final readonly class ReadTouchpoints implements TouchpointReader
 
     public function subjectVisits(DateTimeInterface $start, DateTimeInterface $end): array
     {
-        return AffiliateTouchpoint::query()->forOwner()
+        return array_values(AffiliateTouchpoint::query()->forOwner()
             ->whereBetween('touched_at', [$start, $end])
             ->whereNotNull('subject_type')->whereNotNull('subject_key')
             ->toBase()
@@ -99,7 +99,7 @@ final readonly class ReadTouchpoints implements TouchpointReader
                 'subject_key' => (string) $row->subject_key,
                 'subject_title_snapshot' => $row->subject_title_snapshot === null ? null : (string) $row->subject_title_snapshot,
                 'visits' => (int) $row->visits,
-            ])->values()->all();
+            ])->all());
     }
 
     public function existsForAffiliate(string $touchpointId, string $affiliateId): bool

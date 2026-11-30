@@ -57,11 +57,10 @@ final class EloquentRegistrationsApi implements RegistrationsApi
             ->when($registrationIds !== null, fn (Builder $query): Builder => $query->whereIn('id', $registrationIds))
             ->get();
 
-        return $registrations
+        return array_values($registrations
             ->filter(static fn (Model $registration): bool => $registration instanceof EventRegistration)
             ->map(fn (EventRegistration $registration): RegistrationSummary => $this->summary($registration))
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function registrationIdsForOrderItem(
@@ -76,7 +75,7 @@ final class EloquentRegistrationsApi implements RegistrationsApi
 
         $this->applyScopeColumns($query, $occurrenceId, $sessionId);
 
-        return $query
+        return array_values($query
             ->whereHas('items', function (Builder $items) use ($orderItemId, $orderItemType): void {
                 $items
                     ->where('external_order_item_id', $orderItemId)
@@ -84,7 +83,7 @@ final class EloquentRegistrationsApi implements RegistrationsApi
             })
             ->pluck('id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->all();
+            ->all());
     }
 
     public function registrationIdsWithOrderLink(string $scopeType, string $scopeId): array
@@ -92,13 +91,13 @@ final class EloquentRegistrationsApi implements RegistrationsApi
         $column = $this->scopeColumn($scopeType);
         $registrationClass = ModelResolver::registrationClass();
 
-        return $registrationClass::query()
+        return array_values($registrationClass::query()
             ->where($column, $scopeId)
             ->whereNotNull('external_order_id')
             ->orderBy('id')
             ->pluck('id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->all();
+            ->all());
     }
 
     public function registrationIdsForOrderWithTicketTypes(
@@ -112,7 +111,7 @@ final class EloquentRegistrationsApi implements RegistrationsApi
 
         $registrationClass = ModelResolver::registrationClass();
 
-        return $registrationClass::query()
+        return array_values($registrationClass::query()
             ->where('external_order_id', $orderId)
             ->where('external_order_type', $orderType)
             ->whereHas('items', function (Builder $items) use ($ticketTypeIds): void {
@@ -121,16 +120,16 @@ final class EloquentRegistrationsApi implements RegistrationsApi
             ->orderBy('id')
             ->pluck('id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->all();
+            ->all());
     }
 
     public function orderItemsForRegistration(string $registrationId): array
     {
-        return EventRegistrationItem::query()
+        return array_values(EventRegistrationItem::query()
             ->where('event_registration_id', $registrationId)
             ->get()
             ->map(fn (EventRegistrationItem $item): EventRegistrationOrderItemRef => $this->orderItemRef($item))
-            ->all();
+            ->all());
     }
 
     public function findOrderItem(string $registrationItemId): ?EventRegistrationOrderItemRef
@@ -145,15 +144,14 @@ final class EloquentRegistrationsApi implements RegistrationsApi
     {
         $participantClass = ModelResolver::registrationParticipantClass();
 
-        return $participantClass::query()
+        return array_values($participantClass::query()
             ->where('event_registration_id', $registrationId)
             ->orderByDesc('is_primary')
             ->orderBy('created_at')
             ->get()
             ->filter(static fn (Model $participant): bool => $participant instanceof EventRegistrationParticipant)
             ->map(fn (EventRegistrationParticipant $participant): EventRegistrationParticipantData => $this->participantData($participant))
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function findParticipant(string $participantId): ?EventRegistrationParticipantData
@@ -173,10 +171,10 @@ final class EloquentRegistrationsApi implements RegistrationsApi
             return [];
         }
 
-        return $registration->passes()
+        return array_values($registration->passes()
             ->pluck('id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->all();
+            ->all());
     }
 
     public function lock(string $registrationId): void

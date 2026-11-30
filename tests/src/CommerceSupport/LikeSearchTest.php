@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use Illuminate\Database\MySqlConnection;
 use Illuminate\Database\PostgresConnection;
@@ -106,4 +107,36 @@ it('emits a double-backslash escape literal for mysql and mariadb', function ():
 
 it('exposes the driver-aware escape clause for expression predicates', function (): void {
     expect(LikeSearch::escapeClause(DB::connection()))->toBe("ESCAPE '\\'");
+});
+
+it('quotes qualified identifiers without interpolating bound values', function (): void {
+    $query = DB::table('like_search_probe')
+        ->whereRaw(new IdentifierExpression('%s = ?', ['like_search_probe.name']), ['100% cotton']);
+
+    expect($query->getBindings())->toBe(['100% cotton'])
+        ->and($query->pluck('name')->all())->toBe(['100% cotton']);
+});
+
+it('supports grammar-quoted identifiers in aggregate selections', function (): void {
+    $count = DB::table('like_search_probe')
+        ->select(new IdentifierExpression('COUNT(%s) AS total', ['like_search_probe.id']))
+        ->value('total');
+
+    expect((int) $count)->toBe(5);
+});
+
+it('composes nested expressions and quotes table aliases with connection prefixes', function (): void {
+    $connection = new PostgresConnection(new PDO('sqlite::memory:'), '', 'tenant_', ['driver' => 'pgsql']);
+    $builder = new QueryBuilder($connection);
+    $inner = new IdentifierExpression(
+        '(SELECT COUNT(*) FROM %s WHERE %s = %s)',
+        ['entries as related', 'related.id', 'parents.id'],
+        [0],
+    );
+    $query = $builder->from('parents')
+        ->select(new IdentifierExpression('COALESCE(%s, 0) AS total', [$inner]));
+
+    expect($query->toSql())->toContain('FROM "tenant_entries" as "tenant_related"')
+        ->and($query->toSql())->toContain('"tenant_related"."id" = "tenant_parents"."id"')
+        ->and($query->getBindings())->toBe([]);
 });

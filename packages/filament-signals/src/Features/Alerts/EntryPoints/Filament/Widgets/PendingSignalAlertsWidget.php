@@ -71,7 +71,7 @@ final class PendingSignalAlertsWidget extends BaseWidget
                     ->label('Mark as Read')
                     ->icon('heroicon-o-check')
                     ->authorize(fn (): bool => FilamentPermission::hasAbility('signal-alert-log.update'))
-                    ->action(fn (Collection $records) => app(AlertReadState::class)->set($records->modelKeys(), true)),
+                    ->action(fn (Collection $records) => app(AlertReadState::class)->set(array_values(array_map('strval', $records->modelKeys())), true)),
             ])
             ->emptyStateHeading('No pending alerts')
             ->emptyStateDescription('All Signals alerts are currently acknowledged.')

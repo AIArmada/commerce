@@ -191,7 +191,7 @@ class PostalCodeImporter extends Importer
                     metadata: array_key_exists('metadata', $this->data)
                         ? (is_array($this->data['metadata']) ? $this->data['metadata'] : null)
                         : $record->metadata,
-                    coverage: $coverage,
+                    coverage: array_values($coverage),
                 );
                 $postalClass = self::getModel();
                 $this->record = $postalClass::query()->with('areas')->findOrFail($id);

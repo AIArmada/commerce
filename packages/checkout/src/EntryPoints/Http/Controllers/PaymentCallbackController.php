@@ -11,10 +11,12 @@ use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
 use AIArmada\Checkout\Services\PaymentAttemptManager;
 use AIArmada\Checkout\Support\CheckoutCallbackTokenPolicy;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use Illuminate\Contracts\View\Factory as ViewFactory;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Routing\Redirector;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -43,7 +45,7 @@ final class PaymentCallbackController extends Controller
 
         $session = $outcome->session;
 
-        if ($outcome->sessionNotFound) {
+        if ($outcome->sessionNotFound || $session === null) {
             return $this->respondFailure('Checkout session not found');
         }
 
@@ -75,7 +77,7 @@ final class PaymentCallbackController extends Controller
 
         $session = $outcome->session;
 
-        if ($outcome->sessionNotFound) {
+        if ($outcome->sessionNotFound || $session === null) {
             return $this->respondFailure('Checkout session not found');
         }
 
@@ -103,7 +105,7 @@ final class PaymentCallbackController extends Controller
 
         $session = $outcome->session;
 
-        if ($outcome->sessionNotFound) {
+        if ($outcome->sessionNotFound || $session === null) {
             return $this->respondFailure('Checkout session not found');
         }
 
@@ -255,7 +257,7 @@ final class PaymentCallbackController extends Controller
         if ($this->shouldRenderView()) {
             $viewName = config('checkout.views.routes.success', 'checkout::success');
 
-            return view($viewName, $this->buildAuthorizedViewData($session));
+            return app(ViewFactory::class)->make($viewName, $this->buildAuthorizedViewData($session));
         }
 
         return $this->redirectToOrderSuccess($session);
@@ -268,7 +270,7 @@ final class PaymentCallbackController extends Controller
             $viewData = $session ? $this->buildAuthorizedViewData($session) : [];
             $viewData['error'] = $message;
 
-            return view($viewName, $viewData);
+            return app(ViewFactory::class)->make($viewName, $viewData);
         }
 
         return $this->redirectToFailure($message, $session);
@@ -281,7 +283,7 @@ final class PaymentCallbackController extends Controller
             $viewData = $session ? $this->buildAuthorizedViewData($session) : [];
             $viewData['message'] = 'Payment was cancelled';
 
-            return view($viewName, $viewData);
+            return app(ViewFactory::class)->make($viewName, $viewData);
         }
 
         $url = config('checkout.redirects.cancel', '/checkout/cancelled');
@@ -291,7 +293,7 @@ final class PaymentCallbackController extends Controller
             $url = str_replace('{session_id}', $session->id, $url);
         }
 
-        return redirect($url)
+        return app(Redirector::class)->to($url)
             ->with('checkout_session_id', $session?->id)
             ->with('message', 'Payment was cancelled');
     }
@@ -312,11 +314,11 @@ final class PaymentCallbackController extends Controller
 
     private function redirectToOrderSuccess(CheckoutSession $session): RedirectResponse
     {
-        $url = config('checkout.redirects.success', '/orders/{order_id}');
+        $url = (string) config('checkout.redirects.success', '/orders/{order_id}');
         $url = str_replace('{order_id}', $session->order_id ?? '', $url);
         $url = str_replace('{session_id}', $session->id, $url);
 
-        return redirect($url);
+        return app(Redirector::class)->to($url);
     }
 
     private function redirectToFailure(string $message, ?CheckoutSession $session = null): RedirectResponse
@@ -328,7 +330,7 @@ final class PaymentCallbackController extends Controller
             $url = str_replace('{session_id}', $session->id, $url);
         }
 
-        $redirect = redirect($url)->with('error', $message);
+        $redirect = app(Redirector::class)->to($url)->with('error', $message);
 
         if ($session !== null) {
             $redirect->with('checkout_session_id', $session->id);

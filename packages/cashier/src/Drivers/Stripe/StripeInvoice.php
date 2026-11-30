@@ -12,6 +12,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Laravel\Cashier\Invoice;
 use Stripe\Invoice as StripeInvoiceObject;
+use UnexpectedValueException;
 
 /**
  * Wrapper for Stripe invoice.
@@ -54,7 +55,7 @@ class StripeInvoice implements InvoiceContract
 
     public function status(): string
     {
-        return $this->getStripeInvoice()->status;
+        return $this->getStripeInvoice()->status ?? throw new UnexpectedValueException('Stripe invoice has no status.');
     }
 
     /**
@@ -213,7 +214,7 @@ class StripeInvoice implements InvoiceContract
 
     public function toJson($options = 0): string
     {
-        return json_encode($this->toArray(), $options);
+        return json_encode($this->toArray(), $options | JSON_THROW_ON_ERROR);
     }
 
     protected function getStripeInvoice(): StripeInvoiceObject

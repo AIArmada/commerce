@@ -79,7 +79,7 @@ final class ContactMethodFormSchema
                                 ->rule('alpha')
                                 ->placeholder('MY')
                                 ->formatStateUsing(fn (?string $state): ?string => $state === null ? null : mb_strtoupper($state))
-                                ->visible($includeCountryCode),
+                                ->visible($includeCountryCode ?? false),
 
                             Toggle::make('is_primary')
                                 ->label('Primary'),

@@ -29,13 +29,13 @@ final readonly class ProgramMembershipQuery implements ProgramMembershipReader
 
     public function programIds(string $affiliateId): array
     {
-        return AffiliateProgramMembership::query()
+        return array_values(AffiliateProgramMembership::query()
             ->where('affiliate_id', $affiliateId)
             ->whereIn('program_id', AffiliateProgram::query()->select('id'))
             ->orderBy('program_id')
             ->pluck('program_id')
             ->map(fn (mixed $id): string => (string) $id)
-            ->all();
+            ->all());
     }
 
     public function project(AffiliateProgramMembership $membership, bool $created = false): MembershipRecord

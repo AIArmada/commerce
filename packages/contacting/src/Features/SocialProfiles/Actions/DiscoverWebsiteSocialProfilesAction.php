@@ -152,10 +152,9 @@ class DiscoverWebsiteSocialProfilesAction
      */
     private function uniqueProfiles(array $profiles): array
     {
-        return collect($profiles)
+        return array_values(collect($profiles)
             ->unique(static fn (array $profile): string => $profile['platform'] . '|' . $profile['handle'])
-            ->values()
-            ->all();
+            ->all());
     }
 
     private function isAbsoluteHttpUrl(string $url): bool

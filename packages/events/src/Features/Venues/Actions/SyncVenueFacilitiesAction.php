@@ -63,7 +63,7 @@ final class SyncVenueFacilitiesAction
             $incomingIds = [];
 
             foreach ($facilities as $facility) {
-                $type = $types[$facility['code']];
+                $type = $types->get($facility['code']) ?? throw new InvalidArgumentException('Unknown facility code: ' . $facility['code']);
 
                 VenueFacility::query()->updateOrCreate(
                     [

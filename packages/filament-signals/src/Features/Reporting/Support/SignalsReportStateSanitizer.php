@@ -61,7 +61,7 @@ final class SignalsReportStateSanitizer
             return null;
         }
 
-        return $parsed->format('Y-m-d') === $value ? $value : null;
+        return $parsed?->format('Y-m-d') === $value ? $value : null;
     }
 
     public function sanitizeTrackedPropertyId(?string $trackedPropertyId): string

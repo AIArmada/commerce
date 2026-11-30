@@ -215,7 +215,7 @@ final readonly class ValidateAreaAssignmentsAction implements AreaAssignmentVali
             }
         }
 
-        $parents = $this->loadAncestorRelationships($areas->keys()->all());
+        $parents = $this->loadAncestorRelationships(array_values($areas->keys()->all()));
         $ancestorIds = [];
 
         foreach (array_unique(array_filter(array_map(

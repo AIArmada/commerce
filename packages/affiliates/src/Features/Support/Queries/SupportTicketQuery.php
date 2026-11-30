@@ -12,7 +12,7 @@ final class SupportTicketQuery
     /** @return list<array<string, mixed>> */
     public function forAffiliate(string $affiliateId): array
     {
-        return AffiliateSupportTicket::query()
+        return array_values(AffiliateSupportTicket::query()
             ->where('affiliate_id', $affiliateId)
             ->with('messages')
             ->latest('created_at')
@@ -30,6 +30,6 @@ final class SupportTicketQuery
                     'is_staff_reply' => $message->is_staff_reply,
                     'created_at' => $message->created_at?->toDateTimeString(),
                 ])->all(),
-            ])->values()->all();
+            ])->all());
     }
 }

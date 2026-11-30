@@ -99,7 +99,7 @@ final class GoogleMapsUrlParser
     }
 
     /**
-     * @param  array<string, mixed>  $queryParams
+     * @param  array<array-key, mixed>  $queryParams
      */
     private function needsRedirectResolution(?string $host, array $queryParams): bool
     {

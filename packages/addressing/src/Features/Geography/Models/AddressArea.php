@@ -14,6 +14,7 @@ use AIArmada\Addressing\Support\AddressingTableResolver;
 use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\Addressing\Support\SpatialLocation;
 use AIArmada\Addressing\Traits\HasSpatialLocation;
+use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -62,8 +63,7 @@ class AddressArea extends TransactionalDeletionModel
         SpatialLocation::requireEnabled($query->getModel()->getConnection(), 'postgis');
         SpatialLocation::validateCoordinates($latitude, $longitude);
 
-        $boundary = SpatialLocation::column($query, 'boundary');
-        $query->whereRaw("ST_Covers({$boundary}, ST_SetSRID(ST_MakePoint(?, ?), 4326))", [$longitude, $latitude]);
+        $query->whereRaw(new IdentifierExpression('ST_Covers(%s, ST_SetSRID(ST_MakePoint(?, ?), 4326))', [$query->qualifyColumn('boundary')]), [$longitude, $latitude]);
     }
 
     protected static function booted(): void

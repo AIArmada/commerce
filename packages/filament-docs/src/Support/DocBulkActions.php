@@ -72,7 +72,7 @@ final class DocBulkActions
             DocsOwnerScope::assertCanMutateRecord($record, 'Document not found.');
         }
 
-        $result = app(DocumentLifecycle::class)->markSent(array_map('strval', $records->modelKeys()));
+        $result = app(DocumentLifecycle::class)->markSent(array_values(array_map('strval', $records->modelKeys())));
 
         Notification::make()
             ->title($result['marked'] . ' documents marked as sent')

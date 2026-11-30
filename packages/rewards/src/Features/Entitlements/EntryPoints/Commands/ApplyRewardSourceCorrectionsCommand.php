@@ -18,7 +18,14 @@ final class ApplyRewardSourceCorrectionsCommand extends Command
 
     public function handle(ApplyRewardSourceCorrectionsAction $sweep): int
     {
-        $role = (string) $this->option('actor-role');
+        $role = $this->option('actor-role');
+
+        if (! is_string($role) || ! in_array($role, ['staff', 'admin', 'system'], true)) {
+            $this->error('Actor role must be staff, admin or system.');
+
+            return self::INVALID;
+        }
+
         $actor = $this->option('actor');
 
         if ($role === 'system') {

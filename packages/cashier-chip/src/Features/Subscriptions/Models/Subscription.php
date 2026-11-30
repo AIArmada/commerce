@@ -829,7 +829,9 @@ class Subscription extends Model implements SubscriptionRecord
             return null;
         }
 
-        if (! $this->next_billing_at) {
+        $nextBilling = $this->next_billing_at;
+
+        if ($nextBilling === null) {
             return null;
         }
 
@@ -868,7 +870,7 @@ class Subscription extends Model implements SubscriptionRecord
             'brand_id' => config('chip.collect.brand_id', ''),
             'status' => 'created',
             'reference' => "Subscription {$this->type}",
-            'due' => $this->next_billing_at->timestamp,
+            'due' => $nextBilling->timestamp,
         ]);
 
         return new Invoice($billable, $purchase);
@@ -1222,7 +1224,7 @@ class Subscription extends Model implements SubscriptionRecord
             'once' => $this->next_billing_at,
             'forever' => null,
             'repeating' => $this->coupon_applied_at->copy()->addMonths(
-                $this->retrieveCoupon($this->coupon_id)?->durationInMonths() ?? 1
+                ($this->coupon_id === null ? null : $this->retrieveCoupon($this->coupon_id)?->durationInMonths()) ?? 1
             ),
             default => null,
         };

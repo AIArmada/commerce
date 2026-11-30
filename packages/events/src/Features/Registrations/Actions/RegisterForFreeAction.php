@@ -235,9 +235,9 @@ final class RegisterForFreeAction
             throw new RuntimeException('The idempotency key is already associated with an incomplete registration batch.');
         }
 
-        return $existing
+        return array_values($existing
             ->map(static fn (EventRegistration $registration): string => (string) $registration->getKey())
-            ->all();
+            ->all());
     }
 
     private function checkCapacity(EventRegistrationScopeData $scope, int $participantCount): void

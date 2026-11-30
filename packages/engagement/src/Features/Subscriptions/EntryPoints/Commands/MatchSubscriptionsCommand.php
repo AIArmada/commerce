@@ -27,8 +27,17 @@ final class MatchSubscriptionsCommand extends Command
             return self::FAILURE;
         }
 
+        $subjectType = $this->argument('subjectType');
+        $subjectId = $this->argument('subjectId');
+
+        if (! is_string($subjectType) || ! is_string($subjectId)) {
+            $this->error('Subject type and ID must be strings.');
+
+            return self::INVALID;
+        }
+
         try {
-            $processed = $action->execute((string) $this->argument('subjectType'), (string) $this->argument('subjectId'), $trigger);
+            $processed = $action->execute($subjectType, $subjectId, $trigger);
         } catch (InvalidArgumentException $exception) {
             $this->error($exception->getMessage());
 

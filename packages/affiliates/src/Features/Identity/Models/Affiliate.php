@@ -22,6 +22,7 @@ use AIArmada\Affiliates\States\AffiliateStatus;
 use AIArmada\Affiliates\States\Pending;
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
+use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\PublicHandle;
 use AIArmada\CommerceSupport\Traits\HasOwner;
@@ -284,10 +285,9 @@ class Affiliate extends Model implements Auditable
     public function scopeWhereCommercialPurpose(Builder $query): Builder
     {
         $column = $query->getModel()->qualifyColumn('purpose');
-        $wrappedColumn = $query->getQuery()->getGrammar()->wrap($column);
 
-        return $query->where(static function (Builder $nested) use ($column, $wrappedColumn): void {
-            $nested->whereNull($column)->orWhereRaw("LOWER(TRIM({$wrappedColumn})) = ?", [self::PURPOSE_GENERAL]);
+        return $query->where(static function (Builder $nested) use ($column): void {
+            $nested->whereNull($column)->whereRaw(new IdentifierExpression('LOWER(TRIM(%s)) = ?', [$column]), [self::PURPOSE_GENERAL], 'or');
         });
     }
 

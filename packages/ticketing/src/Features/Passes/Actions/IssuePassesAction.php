@@ -10,6 +10,7 @@ use AIArmada\Ticketing\Features\Passes\Models\Pass;
 use AIArmada\Ticketing\Features\Passes\Models\PassHolder;
 use AIArmada\Ticketing\Support\HolderAttributesValidator;
 use Illuminate\Database\Eloquent\Collection;
+use InvalidArgumentException;
 use RuntimeException;
 
 final readonly class IssuePassesAction
@@ -27,7 +28,7 @@ final readonly class IssuePassesAction
                 throw new RuntimeException('Pass issuer returned an invalid issuance batch.');
             }
 
-            $passes = new Collection(array_map(static fn (string $id): Pass => $byId->get($id), $ids));
+            $passes = new Collection(array_map(static fn (string $id): Pass => $byId->get($id) ?? throw new RuntimeException('Issued pass no longer exists.'), $ids));
 
             foreach ($passes->values() as $index => $pass) {
                 $holderAttributes = $this->resolveHolderAttributesForPass($context->holderAttributes, $index);
@@ -57,7 +58,17 @@ final readonly class IssuePassesAction
             return is_array($attributes) ? $attributes : [];
         }
 
-        return $holderAttributes;
+        $attributes = [];
+
+        foreach ($holderAttributes as $key => $value) {
+            if (! is_string($key)) {
+                throw new InvalidArgumentException('Holder attribute names must be strings.');
+            }
+
+            $attributes[$key] = $value;
+        }
+
+        return $attributes;
     }
 
     /** @param array<string, mixed> $holderAttributes */
@@ -77,7 +88,7 @@ final readonly class IssuePassesAction
         }
 
         $holder->owner_type = $pass->owner_type;
-        $holder->owner_id = $pass->owner_id;
+        $holder->owner_id = $pass->owner_id === null ? null : (string) $pass->owner_id;
         $holder->is_current = true;
         $holder->save();
 

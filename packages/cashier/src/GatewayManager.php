@@ -55,7 +55,7 @@ class GatewayManager extends Manager
      */
     public function supportedGateways(): array
     {
-        $gateways = array_keys($this->config->get('cashier.gateways', []));
+        $gateways = array_filter(array_keys($this->config->get('cashier.gateways', [])), 'is_string');
 
         return array_values(array_filter(
             $gateways,

@@ -234,7 +234,7 @@ final class AffiliatesServiceProvider extends PackageServiceProvider
         }
 
         /** @var Router $router */
-        $router = $this->app['router'];
+        $router = $this->app->make('router');
         $router->aliasMiddleware('affiliates.cookie', TrackAffiliateCookie::class);
 
         if (config('affiliates.cookies.auto_register_middleware', true) && $this->app->bound(Kernel::class)) {
@@ -271,7 +271,7 @@ final class AffiliatesServiceProvider extends PackageServiceProvider
 
         if ($this->app->bound('router')) {
             /** @var Router $router */
-            $router = $this->app['router'];
+            $router = $this->app->make('router');
             $router->aliasMiddleware('affiliates.public_context', HydratePublicAffiliateReferralContext::class);
             $router->aliasMiddleware('affiliates.referral_path', CaptureAffiliateReferralFromPath::class);
 

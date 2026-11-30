@@ -115,7 +115,7 @@ final class CustomerTable
                             return $query;
                         }
 
-                        return $query->orderBy('trial_ends_at', $direction);
+                        return $query->orderBy('trial_ends_at', mb_strtolower($direction) === 'desc' ? 'desc' : 'asc');
                     })
                     ->placeholder('—')
                     ->toggleable(isToggledHiddenByDefault: true),

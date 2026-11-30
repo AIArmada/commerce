@@ -247,12 +247,12 @@ final class CheckoutServiceProvider extends PackageServiceProvider
             return;
         }
 
-        $this->app['events']->listen(RequestReceived::class, function (): void {
+        $this->app->make('events')->listen(RequestReceived::class, function (): void {
             $this->app->make(CheckoutProcessGuard::class)->flushState();
         });
 
         if (class_exists(RequestTerminated::class)) {
-            $this->app['events']->listen(RequestTerminated::class, function (): void {
+            $this->app->make('events')->listen(RequestTerminated::class, function (): void {
                 $this->app->make(CheckoutProcessGuard::class)->flushState();
             });
         }

@@ -64,7 +64,7 @@ final class OwnerScopedQuery
 
         $relationApplied = false;
 
-        if ($billableConfig !== null && ! $targetIsBillable) {
+        if ($billableModel !== null && $billableConfig !== null && ! $targetIsBillable) {
             $relation = self::billableRelation($target, $billableModel);
 
             if ($relation !== null) {
@@ -124,6 +124,7 @@ final class OwnerScopedQuery
     }
 
     /**
+     * @param  class-string<Model>  $billableModel
      * @return array{relation: BelongsTo, config: OwnerScopeConfig}|null
      */
     private static function billableRelation(Model $target, string $billableModel): ?array
@@ -188,6 +189,7 @@ final class OwnerScopedQuery
         return null;
     }
 
+    /** @param class-string<Model> $billableModel */
     private static function relationMatchesBillable(
         Model $target,
         BelongsTo $relation,

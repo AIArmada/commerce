@@ -23,7 +23,7 @@ use Illuminate\Support\Carbon;
  * @property string $communication_id
  * @property string|null $recipient_id
  * @property string $channel
- * @property string $locale
+ * @property string|null $locale
  * @property string|null $template_id
  * @property string|null $template_version_id
  * @property string|null $subject

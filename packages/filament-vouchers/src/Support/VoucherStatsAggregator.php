@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentVouchers\Support;
 
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
+use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
@@ -38,10 +39,6 @@ final class VoucherStatsAggregator
                 $now = CarbonImmutable::now();
                 $voucherQuery = $this->vouchers();
                 $voucherTable = $voucherQuery->getModel()->getTable();
-                $grammar = $voucherQuery->getQuery()->getGrammar();
-                $wrappedStatus = $grammar->wrap($voucherTable . '.status');
-                $wrappedStartsAt = $grammar->wrap($voucherTable . '.starts_at');
-                $wrappedExpiresAt = $grammar->wrap($voucherTable . '.expires_at');
                 $live = $voucherQuery->getModel()->livePredicate($voucherQuery, $now);
 
                 $expiredStatus = VoucherStatus::normalize(Expired::class);
@@ -49,13 +46,11 @@ final class VoucherStatsAggregator
 
                 /** @var object{total: int|string, active: int|string, upcoming: int|string, expired: int|string} $counts */
                 $counts = $voucherQuery
-                    ->selectRaw(
-                        'COUNT(*) as total, ' .
-                        "COALESCE(SUM(CASE WHEN {$live['sql']} THEN 1 ELSE 0 END), 0) as active, " .
-                        "COALESCE(SUM(CASE WHEN {$wrappedStartsAt} > ? THEN 1 ELSE 0 END), 0) as upcoming, " .
-                        "COALESCE(SUM(CASE WHEN {$wrappedStatus} = ? OR ({$wrappedStatus} NOT IN (?, ?) AND {$wrappedExpiresAt} IS NOT NULL AND {$wrappedExpiresAt} <= ?) THEN 1 ELSE 0 END), 0) as expired",
-                        [...$live['bindings'], $now, $expiredStatus, $expiredStatus, $depletedStatus, $now],
-                    )
+                    ->addSelect(new IdentifierExpression(
+                        'COUNT(*) as total, COALESCE(SUM(CASE WHEN %1$s THEN 1 ELSE 0 END), 0) as active, COALESCE(SUM(CASE WHEN %2$s > ? THEN 1 ELSE 0 END), 0) as upcoming, COALESCE(SUM(CASE WHEN %3$s = ? OR (%3$s NOT IN (?, ?) AND %4$s IS NOT NULL AND %4$s <= ?) THEN 1 ELSE 0 END), 0) as expired',
+                        [$live['sql'], $voucherTable . '.starts_at', $voucherTable . '.status', $voucherTable . '.expires_at'],
+                    ))
+                    ->addBinding([...$live['bindings'], $now, $expiredStatus, $expiredStatus, $depletedStatus, $now], 'select')
                     ->first();
 
                 /** @var object{manual_redemptions: int|string, total_discount_minor: int|string} $usageCounts */

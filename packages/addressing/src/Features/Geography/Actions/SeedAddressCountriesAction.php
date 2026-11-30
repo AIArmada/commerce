@@ -11,7 +11,7 @@ use RuntimeException;
 final readonly class SeedAddressCountriesAction implements CountryDatasetSeeder
 {
     /**
-     * @param  ?callable(string, int, int, ?string=): void  $progress
+     * @param  (callable(string, int, int, string=): void)|null  $progress
      */
     public function execute(?callable $progress = null): array
     {
@@ -19,14 +19,20 @@ final readonly class SeedAddressCountriesAction implements CountryDatasetSeeder
     }
 
     /**
-     * @param  ?callable(string, int, int, ?string=): void  $progress
+     * @param  (callable(string, int, int, string=): void)|null  $progress
      * @return array{created: int, updated: int, skipped: int}
      */
     private function seed(?callable $progress): array
     {
         $path = __DIR__ . '/../../../../resources/data/countries.json';
 
-        $raw = json_decode(file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
+        $contents = file_get_contents($path);
+
+        if ($contents === false) {
+            throw new RuntimeException('Country data file could not be read.');
+        }
+
+        $raw = json_decode($contents, true, 512, JSON_THROW_ON_ERROR);
 
         if (! is_array($raw)) {
             throw new RuntimeException('Country data file must contain a JSON array.');

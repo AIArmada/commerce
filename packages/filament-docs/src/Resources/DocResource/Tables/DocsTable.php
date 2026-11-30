@@ -242,7 +242,7 @@ final class DocsTable
                     ->action(function (Collection $records): void {
                         /** @var Collection<int|string, Doc> $records */
                         $records->each(fn (Doc $record) => DocsOwnerScope::assertCanMutateRecord($record, 'Document not found.'));
-                        app(DocumentLifecycle::class)->delete(array_map('strval', $records->modelKeys()));
+                        app(DocumentLifecycle::class)->delete(array_values(array_map('strval', $records->modelKeys())));
                     })
                     ->deselectRecordsAfterCompletion(),
             ])

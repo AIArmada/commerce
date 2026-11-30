@@ -486,7 +486,7 @@ final class AffiliateOfferForm
 
         $offers = AffiliateOffer::withoutGlobalScope(ScopesByBelongsToOwner::class)
             ->where('status', OfferStatus::Published)
-            ->when($record !== null, fn (Builder $query): Builder => $query->whereKeyNot($record->getKey()))
+            ->when($record !== null, fn (Builder $query): Builder => $query->whereKeyNot($record?->getKey()))
             ->orderBy('name')
             ->get(['id', 'name']);
 

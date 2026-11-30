@@ -147,10 +147,10 @@ final class GatewayManagement extends Page
             },
             'message' => match ($status) {
                 'healthy' => null,
-                'error' => __('filament-cashier::gateway.health.connection_error'),
-                'not_configured' => __('filament-cashier::gateway.health.not_configured'),
-                'sdk_missing' => __('filament-cashier::gateway.health.sdk_missing'),
-                default => __('filament-cashier::gateway.health.unknown'),
+                'error' => (string) __('filament-cashier::gateway.health.connection_error'),
+                'not_configured' => (string) __('filament-cashier::gateway.health.not_configured'),
+                'sdk_missing' => (string) __('filament-cashier::gateway.health.sdk_missing'),
+                default => (string) __('filament-cashier::gateway.health.unknown'),
             },
         ];
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Services;
 
+use AIArmada\Cart\Cart;
 use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\Checkout\Actions\CheckoutFinalizer;
 use AIArmada\Checkout\Contracts\PaymentCompensationInterface;
@@ -386,7 +387,7 @@ final class CheckoutService implements CheckoutServiceInterface
 
             $this->events->dispatch(new CheckoutCancelled($session));
 
-            return $session->fresh();
+            return $session->refresh();
         });
     }
 
@@ -523,7 +524,7 @@ final class CheckoutService implements CheckoutServiceInterface
         });
     }
 
-    private function resolveCart(string $cartId): mixed
+    private function resolveCart(string $cartId): ?Cart
     {
         if (! app()->bound(CartManagerInterface::class)) {
             return null;
@@ -592,10 +593,10 @@ final class CheckoutService implements CheckoutServiceInterface
     /**
      * @return array<string, mixed>
      */
-    private function createCartSnapshot(mixed $cart): array
+    private function createCartSnapshot(Cart $cart): array
     {
-        $metadata = method_exists($cart, 'getAllMetadata') ? $cart->getAllMetadata() : [];
-        $conditions = method_exists($cart, 'getConditions') ? $cart->getConditions()->toArray() : [];
+        $metadata = $cart->getAllMetadata();
+        $conditions = $cart->getConditions()->toArray();
 
         $subtotal = $cart->subtotal()->getAmount();
         $total = $cart->total()->getAmount();

@@ -18,9 +18,10 @@ class DiffCldrSubdivisionsCommand extends Command
 
     public function handle(DiffCldrSubdivisionsAction $diff): int
     {
-        $country = $this->option('all') ? null : $this->argument('country');
+        $all = (bool) $this->option('all');
+        $country = $all ? null : $this->argument('country');
 
-        if (! $this->option('all') && (! is_string($country) || mb_trim($country) === '')) {
+        if (! $all && (! is_string($country) || mb_trim($country) === '')) {
             $this->error('Pass a country code (address:reference:cldr MY) or --all.');
 
             return self::FAILURE;
@@ -29,7 +30,7 @@ class DiffCldrSubdivisionsCommand extends Command
         $cldr = $this->option('cldr');
 
         $result = $diff->execute(
-            $this->option('all') ? null : (string) $country,
+            is_string($country) ? $country : null,
             is_string($cldr) && mb_trim($cldr) !== '' ? mb_trim($cldr) : null,
         );
 

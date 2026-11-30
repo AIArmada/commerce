@@ -28,7 +28,7 @@ final readonly class DeleteSelectedVariants
         }
 
         $this->saveVariant->deleteMany(
-            $records->map(static fn (Variant $record): string => (string) $record->getKey())->values()->all(),
+            array_values($records->map(static fn (Variant $record): string => (string) $record->getKey())->all()),
         );
     }
 }

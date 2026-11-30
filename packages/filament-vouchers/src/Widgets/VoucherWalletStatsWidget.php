@@ -141,6 +141,7 @@ final class VoucherWalletStatsWidget extends BaseWidget
         return $data;
     }
 
+    /** @return literal-string */
     private function holderConcatExpression(Builder $wallets): string
     {
         $driver = ConnectionDriver::name($wallets->getConnection());

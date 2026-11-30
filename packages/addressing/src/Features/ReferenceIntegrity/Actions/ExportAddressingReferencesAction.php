@@ -102,7 +102,7 @@ final readonly class ExportAddressingReferencesAction
                 $countryQuery->whereIn('iso2', $requestedCountries);
             }
 
-            $countries = $countryQuery->pluck('iso2')->map(static fn (mixed $code): string => (string) $code)->all();
+            $countries = array_values($countryQuery->pluck('iso2')->map(static fn (mixed $code): string => (string) $code)->all());
 
             if ($requestedCountries !== [] && count($countries) !== count($requestedCountries)) {
                 $missing = array_values(array_diff($requestedCountries, $countries));

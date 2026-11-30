@@ -328,12 +328,16 @@ final class AddressFormatRenderer
     }
 
     /**
-     * @param  list<string|array<string, mixed>>  $fields
+     * @param  array<mixed, mixed>  $fields
      * @param  array<string, mixed>  $definition
      */
     private static function allPresent(array $fields, AddressData $address, array $definition, string $code): bool
     {
         foreach ($fields as $field) {
+            if (! is_string($field) && ! is_array($field)) {
+                throw new InvalidArgumentException("Invalid address format field for [{$code}].");
+            }
+
             if (self::resolve($field, $address, $definition, $code) === null) {
                 return false;
             }
@@ -343,12 +347,16 @@ final class AddressFormatRenderer
     }
 
     /**
-     * @param  list<string|array<string, mixed>>  $fields
+     * @param  array<mixed, mixed>  $fields
      * @param  array<string, mixed>  $definition
      */
     private static function anyPresent(array $fields, AddressData $address, array $definition, string $code): bool
     {
         foreach ($fields as $field) {
+            if (! is_string($field) && ! is_array($field)) {
+                throw new InvalidArgumentException("Invalid address format field for [{$code}].");
+            }
+
             if (self::resolve($field, $address, $definition, $code) !== null) {
                 return true;
             }
@@ -361,12 +369,23 @@ final class AddressFormatRenderer
     private static function definitions(): array
     {
         if (self::$definitions === null) {
-            self::$definitions = json_decode(
-                file_get_contents(__DIR__ . '/../../resources/data/address-formats.json'),
+            $contents = file_get_contents(__DIR__ . '/../../resources/data/address-formats.json');
+            if ($contents === false) {
+                throw new InvalidArgumentException('Unable to read address format definitions.');
+            }
+
+            $definitions = json_decode(
+                $contents,
                 true,
                 512,
                 JSON_THROW_ON_ERROR,
             );
+
+            if (! is_array($definitions)) {
+                throw new InvalidArgumentException('Invalid address format definitions.');
+            }
+
+            self::$definitions = $definitions;
         }
 
         return self::$definitions;

@@ -79,7 +79,7 @@ final class TaxServiceProvider extends PackageServiceProvider
             }
         };
 
-        $events = $this->app['events'];
+        $events = $this->app->make('events');
 
         foreach ([JobProcessed::class, JobFailed::class, JobExceptionOccurred::class] as $event) {
             $events->listen($event, $clear);

@@ -75,7 +75,7 @@ final class ApplyProviderEventAction implements ProviderEventProcessor
     private function apply(ProviderEventData $eventData, string $eventType): CommunicationDelivery
     {
         return (new CommunicationDelivery)->getConnection()->transaction(function () use ($eventData, $eventType): CommunicationDelivery {
-            $probe = $this->findDelivery($eventData->deliveryId);
+            $probe = $this->findDelivery($eventData->deliveryId ?? throw new RuntimeException('Provider event requires a delivery ID.'));
 
             if ($eventData->communicationId !== null && $eventData->communicationId !== $probe->communication_id) {
                 throw new RuntimeException('Provider event references a different communication.');

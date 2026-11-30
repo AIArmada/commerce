@@ -98,10 +98,10 @@ final class FeedbackQuestion extends Model
             settings: $this->settings ?? [],
             visibilityRules: $this->visibility_rules ?? [],
             scoringRules: $this->scoring_rules ?? [],
-            options: $this->options->map(static fn (FeedbackQuestionOption $option): array => [
+            options: array_values($this->options->map(static fn (FeedbackQuestionOption $option): array => [
                 'value' => $option->value,
                 'score' => $option->score !== null ? (float) $option->score : null,
-            ])->values()->all(),
+            ])->all()),
         );
     }
 

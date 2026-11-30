@@ -30,7 +30,7 @@ final readonly class DeleteEventTaxonomyAction
                 ->map(static fn (mixed $id): string => (string) $id)
                 ->all();
 
-            $this->references->assertUnreferenced((string) $taxonomy->getKey(), $termIds, 'taxonomy_id');
+            $this->references->assertUnreferenced((string) $taxonomy->getKey(), array_values($termIds), 'taxonomy_id');
 
             if ($termIds !== []) {
                 EventTermPolicy::query()->whereIn('event_term_id', $termIds)->delete();

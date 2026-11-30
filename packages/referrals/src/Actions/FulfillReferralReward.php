@@ -124,11 +124,13 @@ final class FulfillReferralReward
             throw $failure;
         }
 
+        $reward = $outcome['reward']->fresh() ?? throw new LogicException('Referral reward no longer exists.');
+
         if ($outcome['fulfilled']) {
-            ReferralRewardFulfilled::dispatch($outcome['reward']->fresh());
+            ReferralRewardFulfilled::dispatch($reward);
         }
 
-        return $outcome['reward']->fresh();
+        return $reward;
     }
 
     private function markFailed(ReferralReward $reward, string $reason): void

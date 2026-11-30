@@ -92,7 +92,7 @@ final class ContactMethodImporter extends Importer
                 throw new RowImportFailedException('A persisted contact target is required.');
             }
 
-            $data = $this->record->getAttributes();
+            $data = $this->record?->getAttributes() ?? throw new RowImportFailedException('No contact method record to import.');
             unset($data['contactable_type'], $data['contactable_id']);
 
             $this->record = app(CreateContactMethodAction::class)->execute($target, $data);

@@ -49,7 +49,7 @@ final class CommunicationDestinationResolver implements DestinationResolver
         return $this->buildResult($address, $channel);
     }
 
-    private function resolveFromNotifiable(mixed $notifiable, string $channel): ?string
+    private function resolveFromNotifiable(object $notifiable, string $channel): ?string
     {
         $destination = null;
 

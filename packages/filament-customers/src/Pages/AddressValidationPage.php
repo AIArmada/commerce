@@ -62,7 +62,7 @@ class AddressValidationPage extends Page
     }
 
     /**
-     * @return array<int, array{id: string, customer_name: string, full_address: string, country: string, violations: array<string, string>}>
+     * @return array<int, array{id: string, customer_name: string, full_address: string, country: string|null, violations: array<string, string>}>
      */
     public function getInvalidAddresses(): array
     {

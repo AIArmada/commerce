@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\Cart\Testing;
 
+use AIArmada\Cart\Cart;
 use AIArmada\Cart\Contracts\RulesFactoryInterface;
+use AIArmada\Cart\Models\CartItem;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 
@@ -13,6 +15,8 @@ use InvalidArgumentException;
  *
  * This factory provides common rule patterns that can be used in tests
  * and as a reference for building custom rule factories.
+ *
+ * @implements RulesFactoryInterface<Cart, CartItem>
  */
 final class ExampleRulesFactory implements RulesFactoryInterface
 {
@@ -33,17 +37,17 @@ final class ExampleRulesFactory implements RulesFactoryInterface
     {
         return match ($key) {
             'min_order_discount' => [
-                fn ($cart) => $cart->subtotalWithoutConditions()->getAmount() >=
+                fn (Cart $cart): bool => $cart->subtotalWithoutConditions()->getAmount() >=
                            ($metadata['min_amount'] ?? 100),
             ],
 
             'bulk_quantity_discount' => [
-                fn ($cart) => $cart->getTotalQuantity() >=
+                fn (Cart $cart): bool => $cart->getTotalQuantity() >=
                            ($metadata['min_quantity'] ?? 10),
             ],
 
             'user_role_discount' => [
-                function ($cart) use ($metadata) {
+                function (Cart $cart) use ($metadata): bool {
                     $requiredRole = $metadata['required_role'] ?? 'premium';
 
                     return $requiredRole === 'premium';
@@ -51,7 +55,7 @@ final class ExampleRulesFactory implements RulesFactoryInterface
             ],
 
             'time_based_discount' => [
-                function ($cart) use ($metadata) {
+                function (Cart $cart) use ($metadata): bool {
                     $startTime = $metadata['start_time'] ?? '09:00';
                     $endTime = $metadata['end_time'] ?? '17:00';
 
@@ -61,7 +65,7 @@ final class ExampleRulesFactory implements RulesFactoryInterface
             ],
 
             'category_discount' => [
-                function ($cart) use ($metadata) {
+                function (Cart $cart) use ($metadata): bool {
                     $targetCategory = $metadata['category'] ?? 'electronics';
 
                     return $cart->getItems()->some(
@@ -71,11 +75,11 @@ final class ExampleRulesFactory implements RulesFactoryInterface
             ],
 
             'first_time_customer' => [
-                fn ($cart) => true,
+                fn (Cart $cart): bool => true,
             ],
 
             'day_of_week_discount' => [
-                function ($cart) use ($metadata) {
+                function (Cart $cart) use ($metadata): bool {
                     $targetDay = $metadata['day_of_week'] ?? 'Monday';
 
                     return CarbonImmutable::now()->format('l') === $targetDay;
@@ -83,7 +87,7 @@ final class ExampleRulesFactory implements RulesFactoryInterface
             ],
 
             'seasonal_discount' => [
-                function ($cart) use ($metadata) {
+                function (Cart $cart) use ($metadata): bool {
                     $season = $metadata['season'] ?? 'winter';
                     $currentMonth = (int) CarbonImmutable::now()->format('n');
 
@@ -98,12 +102,12 @@ final class ExampleRulesFactory implements RulesFactoryInterface
             ],
 
             'voucher_min_order' => [
-                fn ($cart) => $cart->subtotalWithoutConditions()->getAmount() >=
+                fn (Cart $cart): bool => $cart->subtotalWithoutConditions()->getAmount() >=
                            ($metadata['min_amount'] ?? 50),
             ],
 
             'free_shipping_threshold' => [
-                fn ($cart) => $cart->subtotalWithoutConditions()->getAmount() >=
+                fn (Cart $cart): bool => $cart->subtotalWithoutConditions()->getAmount() >=
                            ($metadata['free_shipping_threshold'] ?? 75),
             ],
 

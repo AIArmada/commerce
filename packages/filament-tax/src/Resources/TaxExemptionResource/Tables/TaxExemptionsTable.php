@@ -41,7 +41,7 @@ final class TaxExemptionsTable
                     ->label('Entity')
                     ->state(fn (TaxExemption $record): ?string => $record->exemptable === null ? null : ExemptableEntityQuery::label($record->exemptable))
                     ->placeholder('N/A')
-                    ->description(fn (TaxExemption $record): ?string => ExemptableEntityQuery::types()[$record->exemptable_type] ?? null),
+                    ->description(fn (TaxExemption $record): ?string => $record->exemptable_type === null ? null : (ExemptableEntityQuery::types()[$record->exemptable_type] ?? null)),
 
                 TextColumn::make('certificate_number')
                     ->label('Certificate #')

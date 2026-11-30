@@ -211,7 +211,7 @@ final class CartServiceProvider extends PackageServiceProvider
             ConditionPresets::restoreOctaneDefaults();
             RulePresets::restoreOctaneDefaults();
         };
-        $this->app['events']->listen(Looping::class, $restorePresets);
+        $this->app->make('events')->listen(Looping::class, $restorePresets);
 
         $resetCartScope = static function (object $event) use ($restorePresets): void {
             $application = $event->sandbox ?? app();
@@ -224,27 +224,27 @@ final class CartServiceProvider extends PackageServiceProvider
         };
 
         if (class_exists(RequestReceived::class)) {
-            $this->app['events']->listen(RequestReceived::class, $resetCartScope);
+            $this->app->make('events')->listen(RequestReceived::class, $resetCartScope);
         }
 
         if (class_exists(TaskReceived::class)) {
-            $this->app['events']->listen(TaskReceived::class, $resetCartScope);
+            $this->app->make('events')->listen(TaskReceived::class, $resetCartScope);
         }
 
         if (class_exists(TickReceived::class)) {
-            $this->app['events']->listen(TickReceived::class, $resetCartScope);
+            $this->app->make('events')->listen(TickReceived::class, $resetCartScope);
         }
 
         if (class_exists(RequestTerminated::class)) {
-            $this->app['events']->listen(RequestTerminated::class, $restorePresets);
+            $this->app->make('events')->listen(RequestTerminated::class, $restorePresets);
         }
 
         if (class_exists(TaskTerminated::class)) {
-            $this->app['events']->listen(TaskTerminated::class, $restorePresets);
+            $this->app->make('events')->listen(TaskTerminated::class, $restorePresets);
         }
 
         if (class_exists(TickTerminated::class)) {
-            $this->app['events']->listen(TickTerminated::class, $restorePresets);
+            $this->app->make('events')->listen(TickTerminated::class, $restorePresets);
         }
     }
 }

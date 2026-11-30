@@ -29,17 +29,18 @@ trait PreloadsRewardAdminLookups
     public function getTableRecords(): Collection | Paginator | CursorPaginator
     {
         $records = parent::getTableRecords();
+        $items = $records instanceof Collection ? $records : $records->items();
         $cache = app(RewardAdminLookupCache::class);
-        $cache->markListed($records);
+        $cache->markListed($items);
 
         match ($this->rewardLookupRecipientSource()) {
-            'record' => $cache->preloadRecipients($records),
-            'award' => $cache->preloadRecipientsViaAward($records),
+            'record' => $cache->preloadRecipients($items),
+            'award' => $cache->preloadRecipientsViaAward($items),
             default => null,
         };
 
         if ($this->rewardLookupIncludesFraud()) {
-            $cache->preloadFraudStatuses($records);
+            $cache->preloadFraudStatuses($items);
         }
 
         return $records;

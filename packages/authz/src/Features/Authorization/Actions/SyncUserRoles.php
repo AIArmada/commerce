@@ -43,6 +43,10 @@ final readonly class SyncUserRoles
         $roleIds = array_values(array_unique($roleIds));
         $roleClass = $this->registrar->getRoleClass();
         $roleModel = new $roleClass;
+        if (! $roleModel instanceof Model) {
+            throw new AuthorizationException('The configured role must be an Eloquent model.');
+        }
+
         if ($roleModel instanceof Role) {
             foreach ($roleIds as $id) {
                 if (! Str::isUuid($id)) {

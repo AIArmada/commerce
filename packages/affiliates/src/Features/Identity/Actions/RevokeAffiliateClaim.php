@@ -19,7 +19,7 @@ final class RevokeAffiliateClaim
     public function handle(AffiliateClaim $claim): void
     {
         $claim->getConnection()->transaction(function () use ($claim): void {
-            $locked = AffiliateClaim::query()->lockForUpdate()->findOrFail($claim->getKey());
+            $locked = AffiliateClaim::query()->lockForUpdate()->whereKey($claim->getKey())->firstOrFail();
 
             if (! $locked->isActive()) {
                 return;

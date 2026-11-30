@@ -324,7 +324,8 @@ final readonly class ManageDocumentRecords implements DocumentRecords
             $doc = $doc->newQuery()
                 ->forOwner()
                 ->lockForUpdate()
-                ->findOrFail($doc->getKey());
+                ->whereKey($doc->getKey())
+                ->firstOrFail();
 
             $attributes = $this->filterUpdatableAttributes($data);
             $this->guardFinancialChanges($doc, $attributes);
@@ -499,7 +500,7 @@ final readonly class ManageDocumentRecords implements DocumentRecords
     private function resolveCopySource(Doc $source, ?Model $owner): array
     {
         if (! config('docs.owner.enabled', false)) {
-            return [$source->newQuery()->findOrFail($source->getKey()), $owner];
+            return [$source->newQuery()->whereKey($source->getKey())->firstOrFail(), $owner];
         }
 
         $source = OwnerWriteGuard::findOrFailForOwner(Doc::class, (string) $source->getKey());

@@ -161,7 +161,7 @@ final class UpdateEventSessionAction
 
         return [
             'changes' => $changes,
-            'session' => $session->fresh(),
+            'session' => $session->fresh() ?? throw new InvalidArgumentException('Updated event session no longer exists.'),
         ];
     }
 

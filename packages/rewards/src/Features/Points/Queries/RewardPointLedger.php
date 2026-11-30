@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Rewards\Features\Points\Queries;
 
+use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\Rewards\Data\RewardPointBuckets;
 use AIArmada\Rewards\Enums\RewardPointLotStatus;
 use AIArmada\Rewards\Enums\RewardPointMovementKind;
@@ -38,12 +39,11 @@ final class RewardPointLedger
         $lotTable = (new RewardPointLot)->getTable();
         $movementTable = (new RewardPointMovement)->getTable();
 
-        $availableSql = 'COALESCE((SELECT SUM(CASE WHEN m.kind IN (?, ?, ?) THEN m.delta'
-            . ' WHEN m.kind IN (?, ?) THEN -m.delta ELSE 0 END)'
-            . ' FROM ' . $movementTable . ' m WHERE m.lot_id = ' . $lotTable . '.id), 0)'
-            . ' - COALESCE((SELECT SUM(r.delta) FROM ' . $movementTable . ' r'
-            . ' WHERE r.lot_id = ' . $lotTable . '.id AND r.kind = ?'
-            . ' AND NOT EXISTS (SELECT 1 FROM ' . $movementTable . ' x WHERE x.linked_movement_id = r.id)), 0) > 0';
+        $availableSql = new IdentifierExpression(
+            'COALESCE((SELECT SUM(CASE WHEN m.kind IN (?, ?, ?) THEN m.delta WHEN m.kind IN (?, ?) THEN -m.delta ELSE 0 END) FROM %1$s WHERE m.lot_id = %2$s), 0) - COALESCE((SELECT SUM(r.delta) FROM %3$s WHERE r.lot_id = %2$s AND r.kind = ? AND NOT EXISTS (SELECT 1 FROM %4$s WHERE x.linked_movement_id = r.id)), 0) > 0',
+            [$movementTable . ' as m', $lotTable . '.id', $movementTable . ' as r', $movementTable . ' as x'],
+            [0, 2, 3],
+        );
 
         return RewardPointLot::query()
             ->where('recipient_type', $recipientType)
@@ -230,9 +230,11 @@ final class RewardPointLedger
         $lotTable = (new RewardPointLot)->getTable();
         $movementTable = (new RewardPointMovement)->getTable();
 
-        $reservedSql = "(SELECT COALESCE(SUM(r.delta), 0) FROM {$movementTable} r"
-            . ' WHERE r.lot_id = l.id AND r.kind = ?'
-            . " AND NOT EXISTS (SELECT 1 FROM {$movementTable} x WHERE x.linked_movement_id = r.id))";
+        $reservedSql = new IdentifierExpression(
+            '(SELECT COALESCE(SUM(r.delta), 0) FROM %s WHERE r.lot_id = l.id AND r.kind = ? AND NOT EXISTS (SELECT 1 FROM %s WHERE x.linked_movement_id = r.id))',
+            [$movementTable . ' as r', $movementTable . ' as x'],
+            [0, 1],
+        );
 
         $rows = DB::table($lotTable . ' as l')
             ->leftJoin($movementTable . ' as m', 'm.lot_id', '=', 'l.id')
@@ -241,24 +243,25 @@ final class RewardPointLedger
             ->where('l.family_key', $familyKey)
             ->where('l.unit', $unit)
             ->groupBy('l.id', 'l.available_at', 'l.expires_at', 'l.program_id', 'l.award_id')
-            ->selectRaw(
+            ->addSelect(new IdentifierExpression(
                 'l.id, l.program_id, l.award_id, l.available_at, l.expires_at,'
                 . ' COALESCE(SUM(CASE WHEN m.kind IN (?, ?, ?) THEN m.delta'
                 . ' WHEN m.kind IN (?, ?) THEN -m.delta ELSE 0 END), 0) AS residual_excluding_reserve,'
                 . ' COALESCE(SUM(CASE WHEN m.kind = ? THEN m.delta ELSE 0 END), 0) AS spent_sum,'
                 . ' COALESCE(SUM(CASE WHEN m.kind = ? THEN m.delta ELSE 0 END), 0) AS expired_sum,'
-                . ' ' . $reservedSql . ' AS reserved',
-                [
-                    RewardPointMovementKind::Credit->value,
-                    RewardPointMovementKind::Refund->value,
-                    RewardPointMovementKind::Adjust->value,
-                    RewardPointMovementKind::Debit->value,
-                    RewardPointMovementKind::Expire->value,
-                    RewardPointMovementKind::Debit->value,
-                    RewardPointMovementKind::Expire->value,
-                    RewardPointMovementKind::Reserve->value,
-                ],
-            )
+                . ' %s AS reserved',
+                [$reservedSql],
+            ))
+            ->addBinding([
+                RewardPointMovementKind::Credit->value,
+                RewardPointMovementKind::Refund->value,
+                RewardPointMovementKind::Adjust->value,
+                RewardPointMovementKind::Debit->value,
+                RewardPointMovementKind::Expire->value,
+                RewardPointMovementKind::Debit->value,
+                RewardPointMovementKind::Expire->value,
+                RewardPointMovementKind::Reserve->value,
+            ], 'select')
             ->get();
 
         if ($rows->isEmpty()) {
@@ -266,8 +269,8 @@ final class RewardPointLedger
         }
 
         RewardPointLotScope::assertScopeIds(
-            $rows->pluck('award_id')->filter()->unique()->values()->all(),
-            $rows->pluck('program_id')->filter()->unique()->values()->all(),
+            array_values($rows->pluck('award_id')->filter()->map(static fn (mixed $id): string => (string) $id)->unique()->all()),
+            array_values($rows->pluck('program_id')->filter()->map(static fn (mixed $id): string => (string) $id)->unique()->all()),
         );
 
         $buckets = ['pending' => 0, 'available' => 0, 'reserved' => 0, 'spent' => 0, 'expired' => 0];

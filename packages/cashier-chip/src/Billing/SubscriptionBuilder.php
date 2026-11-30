@@ -117,7 +117,7 @@ class SubscriptionBuilder
                 throw new InvalidArgumentException('Price is required when creating subscriptions with multiple prices.');
             }
 
-            $price = Arr::first($this->items)['price'];
+            $price = Arr::first($this->items)['price'] ?? throw new InvalidArgumentException('No price specified for quantity update.');
         }
 
         $item = $this->items[$price] ?? ['price' => $price];

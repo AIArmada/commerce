@@ -38,7 +38,8 @@ final readonly class TouchAffiliateAttribution implements AttributionActivity
                 ->where('cookie_value', $attribution->cookie_value)
                 ->active()
                 ->lockForUpdate()
-                ->find($attribution->getKey());
+                ->whereKey($attribution->getKey())
+                ->first();
 
             if ($locked === null || $locked->affiliate_id !== $affiliate->reference->id
                 || $locked->owner_type !== $affiliate->reference->ownerType

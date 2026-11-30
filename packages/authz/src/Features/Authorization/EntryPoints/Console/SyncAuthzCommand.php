@@ -27,7 +27,7 @@ class SyncAuthzCommand extends Command
         $config = (array) config('authz.sync');
         $permissions = (array) ($config['permissions'] ?? []);
         $roles = (array) ($config['roles'] ?? []);
-        $guards = $this->validateGuards((array) config('authz.guards', ['web']));
+        $guards = $this->validateGuards(array_values(array_filter((array) config('authz.guards', ['web']), 'is_string')));
 
         if ($guards === []) {
             $this->error('No valid guards configured.');
@@ -45,7 +45,7 @@ class SyncAuthzCommand extends Command
             return self::FAILURE;
         }
 
-        [$permissionCount, $roleCount] = $sync->execute($permissions, $roles, $guards);
+        [$permissionCount, $roleCount] = $sync->execute(array_values(array_filter($permissions, 'is_string')), $roles, $guards);
 
         if ($this->option('flush-cache')) {
             app(PermissionRegistrar::class)->forgetCachedPermissions();

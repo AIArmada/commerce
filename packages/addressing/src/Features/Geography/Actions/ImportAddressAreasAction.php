@@ -42,7 +42,7 @@ final readonly class ImportAddressAreasAction implements AddressAreaImporter
             $countryIds = ModelResolver::countryClass()::query()->pluck('id', 'iso2')->all();
             $now = CarbonImmutable::now();
 
-            $rows = $source->areas()->all();
+            $rows = array_values($source->areas()->all());
 
             if ($providerKey !== null && $rows === [] && ModelResolver::areaClass()::query()
                 ->where('source', $source->key())

@@ -22,6 +22,7 @@ final class BillingOwnerScope
         return self::billableModel();
     }
 
+    /** @return class-string<Model>|null */
     public static function billableModel(?string $override = null): ?string
     {
         foreach ([$override, config('cashier.models.billable')] as $candidate) {
@@ -35,6 +36,7 @@ final class BillingOwnerScope
         return self::normalizeModelClass(config('auth.providers.users.model'));
     }
 
+    /** @return class-string<Model> */
     public static function requireBillableModel(?string $override = null): string
     {
         $model = self::billableModel($override);

@@ -129,13 +129,13 @@ class PortalRegistration extends FilamentRegister
     public function getSubheading(): ?string
     {
         if (! $this->registrationEnabled) {
-            return __('Registration is currently closed.');
+            return (string) __('Registration is currently closed.');
         }
 
         return match ($this->approvalMode) {
             'auto' => null,
-            'open' => __('Your account will be created with pending status and activated automatically after your first qualifying conversion.'),
-            'admin' => __('Your application will be reviewed by an administrator.'),
+            'open' => (string) __('Your account will be created with pending status and activated automatically after your first qualifying conversion.'),
+            'admin' => (string) __('Your application will be reviewed by an administrator.'),
             default => null,
         };
     }

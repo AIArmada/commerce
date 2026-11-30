@@ -95,7 +95,7 @@ final class ListInvoices extends ListRecords
 
     /**
      * @param  array<string, mixed>  $filters
-     * @param  array{0: string|null, 1: string|null}  $sort
+     * @param  array<array-key, mixed>  $sort
      * @return array<int, UnifiedInvoiceRecord>
      */
     protected function recordsForTable(array $filters, ?string $search, array $sort): array

@@ -83,10 +83,12 @@ final class ReverseReferralReward
             return ['reward' => $lockedReward, 'reversed' => true];
         });
 
+        $reward = $reversed['reward']->fresh() ?? throw new LogicException('Referral reward no longer exists.');
+
         if ($reversed['reversed']) {
-            ReferralRewardReversed::dispatch($reversed['reward']->fresh());
+            ReferralRewardReversed::dispatch($reward);
         }
 
-        return $reversed['reward']->fresh();
+        return $reward;
     }
 }

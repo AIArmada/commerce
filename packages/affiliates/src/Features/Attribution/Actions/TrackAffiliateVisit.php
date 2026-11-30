@@ -90,7 +90,8 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
             ->where('cookie_value', $candidate->cookie_value)
             ->active()
             ->lockForUpdate()
-            ->find($candidate->getKey());
+            ->whereKey($candidate->getKey())
+            ->first();
 
         if ($candidate !== null && ($attribution === null
             || $attribution->owner_type !== $affiliate->reference->ownerType

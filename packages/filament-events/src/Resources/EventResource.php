@@ -358,7 +358,7 @@ class EventResource extends Resource
     }
 
     /**
-     * @return array<int, class-string>
+     * @return array<int, class-string<RelationManager>>
      */
     protected static function getDefaultRelationManagers(): array
     {
@@ -410,7 +410,7 @@ class EventResource extends Resource
         $modelClass = static::getModel();
         $statusCast = app($modelClass)->getCasts()['status'] ?? null;
 
-        if ($statusCast === null) {
+        if (! is_string($statusCast) || ! class_exists($statusCast)) {
             return [];
         }
 

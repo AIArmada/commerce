@@ -49,7 +49,7 @@ final class LocationSlugSegments
                 continue;
             }
 
-            if (($segments[array_key_last($segments)] ?? null) === $segment) {
+            if ($segments !== [] && end($segments) === $segment) {
                 continue;
             }
 

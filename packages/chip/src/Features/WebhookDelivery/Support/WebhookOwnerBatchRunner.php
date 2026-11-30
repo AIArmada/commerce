@@ -47,7 +47,7 @@ final class WebhookOwnerBatchRunner
                 break;
             }
 
-            $remainingLimit = $limit > 0 ? $limit - $totals['processed'] : 0;
+            $remainingLimit = $limit > 0 ? (int) ($limit - $totals['processed']) : 0;
             $owner = OwnerTupleParser::fromRow($row, OwnerTupleColumns::forModelClass(Webhook::class))->toOwnerModel();
 
             $result = OwnerContext::withOwner($owner, fn () => $callback($owner, $remainingLimit > 0 ? $remainingLimit : null));

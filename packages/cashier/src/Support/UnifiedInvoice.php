@@ -30,21 +30,41 @@ final readonly class UnifiedInvoice
 
     public static function fromStripe(object $invoice, string $userId): self
     {
-        $invoiceDate = $invoice->date();
-        $dueDate = $invoice->dueDate();
+        $date = [$invoice, 'date'];
+        $due = [$invoice, 'dueDate'];
+        $total = [$invoice, 'rawTotal'];
+        $stripe = [$invoice, 'asStripeInvoice'];
+
+        if (! is_callable($date) || ! is_callable($due) || ! is_callable($total) || ! is_callable($stripe)) {
+            throw new InvalidArgumentException('Invalid Stripe invoice.');
+        }
+
+        $invoiceDate = $date();
+        $dueDate = $due();
+        $original = $stripe();
+
+        if (! is_object($original)) {
+            throw new InvalidArgumentException('Invalid underlying Stripe invoice.');
+        }
+
+        $id = $original->id ?? $invoice->id ?? null;
+
+        if (! is_string($id) || $id === '') {
+            throw new InvalidArgumentException('Invalid Stripe invoice identifier.');
+        }
 
         return new self(
-            id: $invoice->id,
+            id: $id,
             gateway: 'stripe',
             userId: $userId,
-            number: $invoice->number ?? $invoice->id,
-            amount: (int) $invoice->rawTotal(),
+            number: $invoice->number ?? $id,
+            amount: (int) $total(),
             currency: mb_strtoupper($invoice->currency ?? config('cashier.currency', 'MYR')),
-            status: self::normalizeStripeStatus($invoice),
+            status: self::normalizeStripeStatus($invoice, $original),
             date: $invoiceDate instanceof CarbonImmutable ? $invoiceDate : CarbonImmutable::parse($invoiceDate),
             dueDate: $dueDate instanceof CarbonImmutable ? $dueDate : ($dueDate ? CarbonImmutable::parse($dueDate) : null),
-            paidAt: self::resolveStripePaidAt($invoice),
-            pdfUrl: $invoice->asStripeInvoice()->invoice_pdf ?? null,
+            paidAt: self::resolveStripePaidAt($invoice, $original),
+            pdfUrl: $original->invoice_pdf ?? null,
             original: $invoice,
         );
     }
@@ -52,9 +72,14 @@ final readonly class UnifiedInvoice
     public static function fromChip(object $invoice, string $userId): self
     {
         $createdAt = $invoice->created_at ?? CarbonImmutable::now();
+        $id = $invoice->id ?? ($invoice instanceof Model ? $invoice->getKey() : null);
+
+        if (! is_string($id) && ! is_int($id)) {
+            throw new InvalidArgumentException('Invalid CHIP invoice identifier.');
+        }
 
         return new self(
-            id: (string) ($invoice->id ?? $invoice->getKey()),
+            id: (string) $id,
             gateway: 'chip',
             userId: $userId,
             number: $invoice->reference ?? $invoice->id ?? '',
@@ -127,13 +152,13 @@ final readonly class UnifiedInvoice
         };
     }
 
-    private static function normalizeStripeStatus(object $invoice): InvoiceStatus
+    private static function normalizeStripeStatus(object $invoice, object $original): InvoiceStatus
     {
-        if ($invoice->paid) {
+        if ($original->paid ?? $invoice->paid ?? false) {
             return InvoiceStatus::Paid;
         }
 
-        $status = $invoice->asStripeInvoice()->status ?? 'open';
+        $status = $original->status ?? 'open';
 
         return match ($status) {
             'paid' => InvoiceStatus::Paid,
@@ -169,13 +194,13 @@ final readonly class UnifiedInvoice
         };
     }
 
-    private static function resolveStripePaidAt(object $invoice): ?CarbonImmutable
+    private static function resolveStripePaidAt(object $invoice, object $original): ?CarbonImmutable
     {
-        if (! ($invoice->paid ?? false)) {
+        if (! ($original->paid ?? $invoice->paid ?? false)) {
             return null;
         }
 
-        $paidAt = $invoice->asStripeInvoice()->status_transitions->paid_at ?? null;
+        $paidAt = $original->status_transitions->paid_at ?? null;
 
         if (! is_numeric($paidAt)) {
             return null;

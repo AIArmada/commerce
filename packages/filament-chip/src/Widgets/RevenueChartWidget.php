@@ -128,12 +128,12 @@ final class RevenueChartWidget extends ChartWidget
             ->whereBetween('created_on', [$startDate->getTimestamp(), $endDate->getTimestamp()]);
 
         $windowStart = (int) $startDate->getTimestamp();
-        $offsetSql = 'FLOOR((created_on - ' . $windowStart . ') / 86400)';
+        $offsetSql = 'FLOOR((created_on - ?) / 86400)';
         $totalSql = PurchaseRevenueExpressions::totalMinor($query);
 
         $rows = $query
-            ->selectRaw("{$offsetSql} AS day_offset, SUM({$totalSql}) AS day_revenue")
-            ->groupByRaw($offsetSql)
+            ->selectRaw("{$offsetSql} AS day_offset, SUM({$totalSql}) AS day_revenue", [$windowStart])
+            ->groupByRaw('1')
             ->get();
 
         $amountsByOffset = [];

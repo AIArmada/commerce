@@ -26,7 +26,7 @@ final readonly class ManagePointsEntitlements implements RewardPointsEntitlement
 
     public function connectionName(): string
     {
-        return (new RewardAward)->getConnection()->getName();
+        return (new RewardAward)->getConnection()->getName() ?? throw new RuntimeException('Reward awards require a named connection.');
     }
 
     public function evaluatePoints(string $businessKey, string $recipientType, string $recipientId, string $role, ?string $familyKey, ?int $expectedPoints): void

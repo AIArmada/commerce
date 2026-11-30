@@ -77,7 +77,7 @@ final class SocialProfileImporter extends Importer
                 throw new RowImportFailedException('A persisted contact target is required.');
             }
 
-            $data = $this->record->getAttributes();
+            $data = $this->record?->getAttributes() ?? throw new RowImportFailedException('No social profile record to import.');
             unset($data['socialable_type'], $data['socialable_id']);
 
             $this->record = app(CreateSocialProfileAction::class)->execute($target, $data);

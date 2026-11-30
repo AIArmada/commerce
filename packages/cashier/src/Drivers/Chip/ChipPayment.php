@@ -384,6 +384,6 @@ class ChipPayment implements PaymentContract
 
     public function toJson($options = 0): string
     {
-        return json_encode($this->toArray(), $options);
+        return json_encode($this->toArray(), $options | JSON_THROW_ON_ERROR);
     }
 }

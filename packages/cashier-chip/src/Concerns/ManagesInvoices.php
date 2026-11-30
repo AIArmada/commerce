@@ -143,8 +143,10 @@ trait ManagesInvoices
             $builder->addProductCents($tab['name'], $tab['price'], $tab['quantity']);
         }
 
-        if ($this->hasChipId()) {
-            $builder->clientId($this->chipId());
+        $clientId = $this->chipId();
+
+        if ($clientId !== null) {
+            $builder->clientId($clientId);
         } else {
             $builder->customer(
                 email: $this->chipEmail() ?? '',

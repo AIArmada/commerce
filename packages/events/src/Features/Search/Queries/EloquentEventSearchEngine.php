@@ -81,9 +81,7 @@ final class EloquentEventSearchEngine implements EventSearchEngine
         $sortField = in_array($criteria['sort'] ?? null, self::SORTABLE_FIELDS, true)
             ? $criteria['sort']
             : 'created_at';
-        $sortDir = in_array(mb_strtolower((string) ($criteria['sort_dir'] ?? 'desc')), ['asc', 'desc'], true)
-            ? mb_strtolower((string) ($criteria['sort_dir'] ?? 'desc'))
-            : 'desc';
+        $sortDir = mb_strtolower((string) ($criteria['sort_dir'] ?? 'desc')) === 'asc' ? 'asc' : 'desc';
 
         $query->orderBy($sortField, $sortDir);
 

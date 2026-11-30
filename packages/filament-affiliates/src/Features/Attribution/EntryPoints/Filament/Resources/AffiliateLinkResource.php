@@ -154,7 +154,7 @@ final class AffiliateLinkResource extends Resource
                 Tables\Columns\TextColumn::make('affiliate_code')
                     ->label('Affiliate')
                     ->searchable(query: fn (Builder $query, string $search): Builder => AffiliateReferenceProjection::search($query, $search, byCode: true))
-                    ->sortable(query: fn (Builder $query, string $direction): Builder => $query->orderBy('affiliate_reference.affiliate_code', $direction)),
+                    ->sortable(query: fn (Builder $query, string $direction): Builder => $query->orderBy('affiliate_reference.affiliate_code', mb_strtolower($direction) === 'desc' ? 'desc' : 'asc')),
 
                 Tables\Columns\TextColumn::make('program_name')
                     ->label('Program')

@@ -38,6 +38,7 @@ use AIArmada\Chip\Events\PurchaseViewed;
 use AIArmada\Chip\Features\Collect\Api\RefundStateSynchronizer;
 use AIArmada\CommerceSupport\Events\PaymentRefunded as CommercePaymentRefunded;
 use Illuminate\Support\Facades\Log;
+use InvalidArgumentException;
 
 /**
  * Centralized webhook event dispatcher.
@@ -74,34 +75,34 @@ class WebhookEventDispatcher
 
         match ($type) {
             // Purchase lifecycle events
-            WebhookEventType::PurchaseCreated => PurchaseCreated::dispatch($this->extractPurchase($payload), $payload),
-            WebhookEventType::PurchasePaid => PurchasePaid::dispatch($this->extractPurchase($payload), $payload),
-            WebhookEventType::PurchasePaymentFailure => PurchasePaymentFailure::dispatch($this->extractPurchase($payload), $payload),
-            WebhookEventType::PurchaseRefundFailure => PurchaseRefundFailure::dispatch($this->extractPurchase($payload), $payload),
-            WebhookEventType::PurchaseCaptureFailure => PurchaseCaptureFailure::dispatch($this->extractPurchase($payload), $payload),
-            WebhookEventType::PurchaseReleaseFailure => PurchaseReleaseFailure::dispatch($this->extractPurchase($payload), $payload),
-            WebhookEventType::PurchaseCancelled => PurchaseCancelled::dispatch($this->extractPurchase($payload), $payload),
+            WebhookEventType::PurchaseCreated => PurchaseCreated::dispatch($this->extractPurchase($payload) ?? throw new InvalidArgumentException('Invalid CHIP purchase webhook payload.'), $payload),
+            WebhookEventType::PurchasePaid => PurchasePaid::dispatch($this->extractPurchase($payload) ?? throw new InvalidArgumentException('Invalid CHIP purchase webhook payload.'), $payload),
+            WebhookEventType::PurchasePaymentFailure => PurchasePaymentFailure::dispatch($this->extractPurchase($payload) ?? throw new InvalidArgumentException('Invalid CHIP purchase webhook payload.'), $payload),
+            WebhookEventType::PurchaseRefundFailure => PurchaseRefundFailure::dispatch($this->extractPurchase($payload) ?? throw new InvalidArgumentException('Invalid CHIP purchase webhook payload.'), $payload),
+            WebhookEventType::PurchaseCaptureFailure => PurchaseCaptureFailure::dispatch($this->extractPurchase($payload) ?? throw new InvalidArgumentException('Invalid CHIP purchase webhook payload.'), $payload),
+            WebhookEventType::PurchaseReleaseFailure => PurchaseReleaseFailure::dispatch($this->extractPurchase($payload) ?? throw new InvalidArgumentException('Invalid CHIP purchase webhook payload.'), $payload),
+            WebhookEventType::PurchaseCancelled => PurchaseCancelled::dispatch($this->extractPurchase($payload) ?? throw new InvalidArgumentException('Invalid CHIP purchase webhook payload.'), $payload),
 
             // Pending events
-            WebhookEventType::PurchasePendingExecute => PurchasePendingExecute::dispatch($this->extractPurchase($payload), $payload),
-            WebhookEventType::PurchasePendingCharge => PurchasePendingCharge::dispatch($this->extractPurchase($payload), $payload),
-            WebhookEventType::PurchasePendingCapture => PurchasePendingCapture::dispatch($this->extractPurchase($payload), $payload),
-            WebhookEventType::PurchasePendingRelease => PurchasePendingRelease::dispatch($this->extractPurchase($payload), $payload),
-            WebhookEventType::PurchasePendingRefund => PurchasePendingRefund::dispatch($this->extractPurchase($payload), $payload),
-            WebhookEventType::PurchasePendingRecurringTokenDelete => PurchasePendingRecurringTokenDelete::dispatch($this->extractPurchase($payload), $payload),
+            WebhookEventType::PurchasePendingExecute => PurchasePendingExecute::dispatch($this->extractPurchase($payload) ?? throw new InvalidArgumentException('Invalid CHIP purchase webhook payload.'), $payload),
+            WebhookEventType::PurchasePendingCharge => PurchasePendingCharge::dispatch($this->extractPurchase($payload) ?? throw new InvalidArgumentException('Invalid CHIP purchase webhook payload.'), $payload),
+            WebhookEventType::PurchasePendingCapture => PurchasePendingCapture::dispatch($this->extractPurchase($payload) ?? throw new InvalidArgumentException('Invalid CHIP purchase webhook payload.'), $payload),
+            WebhookEventType::PurchasePendingRelease => PurchasePendingRelease::dispatch($this->extractPurchase($payload) ?? throw new InvalidArgumentException('Invalid CHIP purchase webhook payload.'), $payload),
+            WebhookEventType::PurchasePendingRefund => PurchasePendingRefund::dispatch($this->extractPurchase($payload) ?? throw new InvalidArgumentException('Invalid CHIP purchase webhook payload.'), $payload),
+            WebhookEventType::PurchasePendingRecurringTokenDelete => PurchasePendingRecurringTokenDelete::dispatch($this->extractPurchase($payload) ?? throw new InvalidArgumentException('Invalid CHIP purchase webhook payload.'), $payload),
 
             // Authorization/capture events
-            WebhookEventType::PurchaseHold => PurchaseHold::dispatch($this->extractPurchase($payload), $payload),
-            WebhookEventType::PurchaseCaptured => PurchaseCaptured::dispatch($this->extractPurchase($payload), $payload),
-            WebhookEventType::PurchaseReleased => PurchaseReleased::dispatch($this->extractPurchase($payload), $payload),
-            WebhookEventType::PurchasePreauthorized => PurchasePreauthorized::dispatch($this->extractPurchase($payload), $payload),
+            WebhookEventType::PurchaseHold => PurchaseHold::dispatch($this->extractPurchase($payload) ?? throw new InvalidArgumentException('Invalid CHIP purchase webhook payload.'), $payload),
+            WebhookEventType::PurchaseCaptured => PurchaseCaptured::dispatch($this->extractPurchase($payload) ?? throw new InvalidArgumentException('Invalid CHIP purchase webhook payload.'), $payload),
+            WebhookEventType::PurchaseReleased => PurchaseReleased::dispatch($this->extractPurchase($payload) ?? throw new InvalidArgumentException('Invalid CHIP purchase webhook payload.'), $payload),
+            WebhookEventType::PurchasePreauthorized => PurchasePreauthorized::dispatch($this->extractPurchase($payload) ?? throw new InvalidArgumentException('Invalid CHIP purchase webhook payload.'), $payload),
 
             // Recurring token events
-            WebhookEventType::PurchaseRecurringTokenDeleted => PurchaseRecurringTokenDeleted::dispatch($this->extractPurchase($payload), $payload),
+            WebhookEventType::PurchaseRecurringTokenDeleted => PurchaseRecurringTokenDeleted::dispatch($this->extractPurchase($payload) ?? throw new InvalidArgumentException('Invalid CHIP purchase webhook payload.'), $payload),
 
             // Additional purchase events
-            WebhookEventType::PurchaseViewed => PurchaseViewed::dispatch($this->extractPurchase($payload), $payload),
-            WebhookEventType::PurchaseSettled => PurchaseSettled::dispatch($this->extractPurchase($payload), $payload),
+            WebhookEventType::PurchaseViewed => PurchaseViewed::dispatch($this->extractPurchase($payload) ?? throw new InvalidArgumentException('Invalid CHIP purchase webhook payload.'), $payload),
+            WebhookEventType::PurchaseSettled => PurchaseSettled::dispatch($this->extractPurchase($payload) ?? throw new InvalidArgumentException('Invalid CHIP purchase webhook payload.'), $payload),
 
             // Refund events
             WebhookEventType::PaymentRefunded => $this->dispatchPaymentRefunded($payload),
@@ -109,10 +110,10 @@ class WebhookEventDispatcher
             WebhookEventType::PaymentChargebackReversed => PaymentChargebackReversed::dispatch($this->extractPayment($payload), $payload),
 
             // Payout events
-            WebhookEventType::PayoutCreated => PayoutCreated::dispatch($this->extractPayout($payload), $payload),
-            WebhookEventType::PayoutPending => PayoutPending::dispatch($this->extractPayout($payload), $payload),
-            WebhookEventType::PayoutFailed => PayoutFailed::dispatch($this->extractPayout($payload), $payload),
-            WebhookEventType::PayoutSuccess => PayoutSuccess::dispatch($this->extractPayout($payload), $payload),
+            WebhookEventType::PayoutCreated => PayoutCreated::dispatch($this->extractPayout($payload) ?? throw new InvalidArgumentException('Invalid CHIP payout webhook payload.'), $payload),
+            WebhookEventType::PayoutPending => PayoutPending::dispatch($this->extractPayout($payload) ?? throw new InvalidArgumentException('Invalid CHIP payout webhook payload.'), $payload),
+            WebhookEventType::PayoutFailed => PayoutFailed::dispatch($this->extractPayout($payload) ?? throw new InvalidArgumentException('Invalid CHIP payout webhook payload.'), $payload),
+            WebhookEventType::PayoutSuccess => PayoutSuccess::dispatch($this->extractPayout($payload) ?? throw new InvalidArgumentException('Invalid CHIP payout webhook payload.'), $payload),
         };
     }
 

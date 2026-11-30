@@ -405,7 +405,7 @@ final class Cart implements CheckoutableInterface
      * This method sets up the rules factory and automatically restores
      * any previously persisted dynamic conditions.
      *
-     * @param  RulesFactoryInterface  $factory  Factory to create rule closures
+     * @param  RulesFactoryInterface<Cart, CartItem>  $factory  Factory to create rule closures
      */
     public function withRulesFactory(RulesFactoryInterface $factory): static
     {

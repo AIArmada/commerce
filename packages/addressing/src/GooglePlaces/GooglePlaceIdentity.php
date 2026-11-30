@@ -272,7 +272,7 @@ final class GooglePlaceIdentity
         $decimal = '0';
 
         foreach (mb_str_split($hex) as $nibble) {
-            $carry = hexdec($nibble);
+            $carry = (int) hexdec($nibble);
 
             for ($index = mb_strlen($decimal) - 1; $index >= 0; $index--) {
                 $digitValue = ((int) $decimal[$index] * 16) + $carry;

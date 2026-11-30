@@ -54,7 +54,7 @@ final readonly class UpdatePayoutStatus
         $connection = $payout->getConnection();
 
         return $connection->transaction(function () use ($payout, $status, $notes, $metadata, $retainNote, $connection): AffiliatePayout {
-            $locked = AffiliatePayout::query()->lockForUpdate()->findOrFail($payout->getKey());
+            $locked = AffiliatePayout::query()->lockForUpdate()->whereKey($payout->getKey())->firstOrFail();
             $owner = OwnerContext::fromTypeAndIdOrFail($locked->owner_type, $locked->owner_id);
 
             return OwnerContext::withOwner($owner, function () use ($locked, $status, $notes, $metadata, $retainNote, $connection): AffiliatePayout {

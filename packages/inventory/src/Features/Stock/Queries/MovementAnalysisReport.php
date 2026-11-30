@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Inventory\Features\Stock\Queries;
 
+use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\Inventory\Enums\MovementType;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
@@ -241,7 +242,7 @@ final readonly class MovementAnalysisReport
             ->select([
                 "{$levelsTable}.inventoryable_type",
                 "{$levelsTable}.inventoryable_id",
-                DB::raw("SUM({$levelsTable}.quantity_on_hand) as current_quantity"),
+                new IdentifierExpression('SUM(%s) as current_quantity', [$levelsTable . '.quantity_on_hand']),
                 'sku_last_movement.last_occurred_at',
             ])
             ->where("{$levelsTable}.quantity_on_hand", '>', 0)

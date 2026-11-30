@@ -33,6 +33,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use InvalidArgumentException;
+use LogicException;
 use Throwable;
 
 class TaxCalculator implements TaxCalculatorInterface
@@ -202,7 +203,11 @@ class TaxCalculator implements TaxCalculatorInterface
         $ratePercentage = $primaryRate->requiredRate();
 
         if ($grossTaxBasis === true) {
-            $breakdown[0]['tax_base'] = 'gross';
+            if (! isset($breakdown[0])) {
+                throw new LogicException('Gross-base tax calculation must return a breakdown entry.');
+            }
+
+            $breakdown[0] = [...$breakdown[0], 'tax_base' => 'gross'];
         }
 
         if ($rates->count() > 1) {
@@ -217,6 +222,10 @@ class TaxCalculator implements TaxCalculatorInterface
 
         if ($additive !== []) {
             foreach ($rates as $index => $rate) {
+                if (! isset($breakdown[$index])) {
+                    throw new LogicException('Tax calculation must return a breakdown entry for each rate.');
+                }
+
                 $jurisdiction = $zoneById[$rate->zone_id];
                 $breakdown[$index] = array_merge($breakdown[$index], [
                     'rate_id' => $rate->id,
@@ -269,7 +278,7 @@ class TaxCalculator implements TaxCalculatorInterface
         }
 
         $filtered = $countrySystem->filterRates(
-            $rates->map(static fn (TaxRate $rate): CountryTaxRateData => new CountryTaxRateData(
+            array_values($rates->map(static fn (TaxRate $rate): CountryTaxRateData => new CountryTaxRateData(
                 $rate->id,
                 $rate->name,
                 $rate->tax_class ?? 'standard',
@@ -277,13 +286,13 @@ class TaxCalculator implements TaxCalculatorInterface
                 $rate->is_compound,
                 $rate->is_shipping,
                 $rate->priority,
-            ))->values()->all(),
+            ))->values()->all()),
             new CountryTaxZoneData(
                 $zone->id,
                 $zone->code,
                 $zone->country?->iso2,
                 $zone->state_id,
-                $zone->areas->pluck('id')->all(),
+                array_values(array_map(static fn (mixed $id): string => (string) $id, $zone->areas->pluck('id')->all())),
             ),
             $context,
         );

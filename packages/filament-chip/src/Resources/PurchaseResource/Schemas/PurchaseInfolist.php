@@ -117,7 +117,7 @@ final class PurchaseInfolist
                                 ->label('Total')
                                 ->formatStateUsing(fn (?int $state, Purchase $record): ?string => self::formatAmount(
                                     $state,
-                                    Arr::get($record->purchase, 'currency', 'MYR'),
+                                    Arr::get($record->purchase ?? [], 'currency', 'MYR'),
                                 ))
                                 ->icon(Heroicon::OutlinedBanknotes)
                                 ->weight(FontWeight::SemiBold),
@@ -125,7 +125,7 @@ final class PurchaseInfolist
                                 ->label('Discount')
                                 ->formatStateUsing(fn (?int $state, Purchase $record): ?string => self::formatAmount(
                                     $state,
-                                    Arr::get($record->purchase, 'currency', 'MYR'),
+                                    Arr::get($record->purchase ?? [], 'currency', 'MYR'),
                                 ))
                                 ->color('success')
                                 ->placeholder('—'),
@@ -133,7 +133,7 @@ final class PurchaseInfolist
                                 ->label('Taxes')
                                 ->formatStateUsing(fn (?int $state, Purchase $record): ?string => self::formatAmount(
                                     $state,
-                                    Arr::get($record->purchase, 'currency', 'MYR'),
+                                    Arr::get($record->purchase ?? [], 'currency', 'MYR'),
                                 ))
                                 ->placeholder('—')
                                 ->icon(Heroicon::OutlinedSparkles),
@@ -141,7 +141,7 @@ final class PurchaseInfolist
                                 ->label('Fee')
                                 ->formatStateUsing(fn (?int $state, Purchase $record): ?string => self::formatAmount(
                                     $state,
-                                    Arr::get($record->purchase, 'currency', 'MYR'),
+                                    Arr::get($record->purchase ?? [], 'currency', 'MYR'),
                                 ))
                                 ->color('danger')
                                 ->placeholder('—'),

@@ -153,7 +153,7 @@ final class AuthzServiceProvider extends PackageServiceProvider
 
         if (config('authz.wildcard_permissions', true)) {
             Gate::before(function ($user, string $ability) {
-                if (! method_exists($user, 'getAllPermissions')) {
+                if (! is_object($user) || ! method_exists($user, 'getAllPermissions')) {
                     return null;
                 }
 
@@ -254,7 +254,7 @@ final class AuthzServiceProvider extends PackageServiceProvider
             return;
         }
 
-        $this->app['events']->listen(
+        $this->app->make('events')->listen(
             RequestReceived::class,
             static function (): void {
                 app(PermissionRegistrar::class)->clearPermissionsCollection();
@@ -266,7 +266,7 @@ final class AuthzServiceProvider extends PackageServiceProvider
 
     private function registerCacheBoundaryListeners(): void
     {
-        $this->app['events']->listen(
+        $this->app->make('events')->listen(
             TransactionRolledBack::class,
             static function (): void {
                 app(PermissionRegistrar::class)->forgetCachedPermissions();
@@ -276,7 +276,7 @@ final class AuthzServiceProvider extends PackageServiceProvider
         );
 
         if (class_exists(JobProcessing::class)) {
-            $this->app['events']->listen(
+            $this->app->make('events')->listen(
                 JobProcessing::class,
                 static function (): void {
                     UserRoleChecker::flushGlobalRoleCache();
@@ -289,10 +289,11 @@ final class AuthzServiceProvider extends PackageServiceProvider
     private function registerAuthDriver(): void
     {
         /** @var AuthManager $auth */
-        $auth = $this->app['auth'];
+        $auth = $this->app->make('auth');
 
         $auth->extend('authz-session', function (Application $app, string $name, array $config) use ($auth) {
-            $provider = $auth->createUserProvider($config['provider'] ?? null);
+            $provider = $auth->createUserProvider($config['provider'] ?? null)
+                ?? throw new InvalidArgumentException('The authz-session guard requires a valid user provider.');
 
             $guard = new SessionGuard(
                 $name,
@@ -302,7 +303,7 @@ final class AuthzServiceProvider extends PackageServiceProvider
             );
 
             $guard->setCookieJar($app['cookie']);
-            $guard->setDispatcher($app['events']);
+            $guard->setDispatcher($app->make('events'));
             $guard->setRequest($app->refresh('request', $guard, 'setRequest'));
 
             if (isset($config['remember'])) {

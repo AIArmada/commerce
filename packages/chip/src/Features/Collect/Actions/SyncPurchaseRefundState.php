@@ -96,7 +96,7 @@ final readonly class SyncPurchaseRefundState implements RefundStateSynchronizer
 
     private function resolvePurchaseTotal(Purchase $purchase): int
     {
-        $total = Arr::get($purchase->purchase, 'total');
+        $total = Arr::get($purchase->purchase ?? [], 'total');
 
         return is_numeric($total) ? (int) $total : 0;
     }

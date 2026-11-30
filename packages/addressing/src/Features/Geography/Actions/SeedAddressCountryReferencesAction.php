@@ -20,7 +20,7 @@ final readonly class SeedAddressCountryReferencesAction implements CountryLinkSe
     ) {}
 
     /**
-     * @param  ?callable(string, int, int, ?string=): void  $progress
+     * @param  (callable(string, int, int, string=): void)|null  $progress
      * @return array{currency_links: int, timezone_links: int}
      */
     public function execute(?callable $progress = null): array
@@ -28,8 +28,13 @@ final readonly class SeedAddressCountryReferencesAction implements CountryLinkSe
         $this->referenceData->seedCurrencies();
         $this->referenceData->seedTimezones();
 
+        $contents = file_get_contents(__DIR__ . '/../../../../resources/data/countries.json');
+        if ($contents === false) {
+            throw new RuntimeException('Unable to read country data file.');
+        }
+
         $countries = json_decode(
-            file_get_contents(__DIR__ . '/../../../../resources/data/countries.json'),
+            $contents,
             true,
             512,
             JSON_THROW_ON_ERROR,
@@ -89,7 +94,7 @@ final readonly class SeedAddressCountryReferencesAction implements CountryLinkSe
 
     /**
      * @param  array<int, mixed>  $countries
-     * @param  ?callable(string, int, int, ?string=): void  $progress
+     * @param  (callable(string, int, int, string=): void)|null  $progress
      */
     private function syncCurrencies(array $countries, ?callable $progress = null, int $total = 0, int $offset = 0): int
     {
@@ -125,7 +130,7 @@ final readonly class SeedAddressCountryReferencesAction implements CountryLinkSe
 
     /**
      * @param  array<int, mixed>  $countries
-     * @param  ?callable(string, int, int, ?string=): void  $progress
+     * @param  (callable(string, int, int, string=): void)|null  $progress
      */
     private function syncTimezones(array $countries, ?callable $progress = null, int $total = 0, int $offset = 0): int
     {

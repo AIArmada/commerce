@@ -60,7 +60,9 @@ final readonly class ResolvePresetGeography
 
         if ($stateCodes !== []) {
             foreach (ModelResolver::stateClass()::query()->whereIn('country_id', array_values($stateCountries))->whereIn('code', array_values($stateCodes))->get(['id', 'country_id', 'code']) as $state) {
-                $states[$state->country_id][$state->code][] = $state->id;
+                if ($state->code !== null) {
+                    $states[$state->country_id][$state->code][] = $state->id;
+                }
             }
         }
 

@@ -102,7 +102,7 @@ final class PayoutQueueWidget extends BaseWidget
 
                         $payout = (bool) config('affiliates.owner.enabled', false)
                     ? OwnerWriteGuard::findOrFailForOwner(AffiliatePayout::class, $record->getKey())
-                    : AffiliatePayout::findOrFail($record->getKey());
+                    : AffiliatePayout::query()->whereKey($record->getKey())->firstOrFail();
 
                         $result = app(PayoutAdministration::class)->process((string) $payout->getKey());
 

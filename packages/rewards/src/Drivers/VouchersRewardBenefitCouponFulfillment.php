@@ -97,7 +97,7 @@ final class VouchersRewardBenefitCouponFulfillment implements RewardBenefitCoupo
 
         $this->assertMatchingVoucher($voucher, $grant, $value, (string) $config['currency']);
 
-        app($addToWalletClass)->handle($code, EloquentRecordReference::fromModel($holder), [
+        app($addToWalletClass)->handle($code, EloquentRecordReference::fromModel($holder) ?? throw new InvalidArgumentException('Wallet holder must be persisted.'), [
             'grant_key' => (string) $grant->grantKey,
             'benefit_key' => (string) $item->benefitKey,
         ]);

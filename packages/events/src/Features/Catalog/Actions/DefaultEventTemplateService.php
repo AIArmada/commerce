@@ -264,7 +264,7 @@ final class DefaultEventTemplateService implements EventTemplateService
 
         $occurrenceClass = ModelResolver::occurrenceClass();
 
-        /** @var EventOccurrence|null $occurrence */
+        /** @var EventOccurrence $occurrence */
         $occurrence = $occurrenceClass::query()->whereKey($occurrenceId)->firstOrFail();
         EventWriteGuard::findOrFail($occurrence->event_id);
 

@@ -112,7 +112,7 @@ final class TransitionDeliveryAction
         $targetStatus = $newStatus->value;
 
         if (! $force) {
-            $allowed = self::ALLOWED_TRANSITIONS[$currentStatus];
+            $allowed = self::ALLOWED_TRANSITIONS[$currentStatus] ?? [];
 
             if (! in_array($targetStatus, $allowed, true)) {
                 throw new RuntimeException(
@@ -121,9 +121,10 @@ final class TransitionDeliveryAction
             }
         }
 
-        $delivery->status = $newStatus;
+        $timestampColumn = self::STATUS_TIMESTAMP_MAP[$targetStatus]
+            ?? throw new RuntimeException("Delivery status {$targetStatus} has no transition timestamp.");
 
-        $timestampColumn = self::STATUS_TIMESTAMP_MAP[$targetStatus];
+        $delivery->status = $newStatus;
 
         if ($delivery->{$timestampColumn} === null) {
             $delivery->{$timestampColumn} = CarbonImmutable::now();
@@ -199,7 +200,8 @@ final class TransitionDeliveryAction
 
     private function stampIfMissing(CommunicationDelivery $delivery, DeliveryStatus $status): void
     {
-        $timestampColumn = self::STATUS_TIMESTAMP_MAP[$status->value];
+        $timestampColumn = self::STATUS_TIMESTAMP_MAP[$status->value]
+            ?? throw new RuntimeException("Delivery status {$status->value} has no transition timestamp.");
 
         if ($delivery->{$timestampColumn} !== null) {
             return;

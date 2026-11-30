@@ -138,6 +138,10 @@ final class CalculateShippingStep extends AbstractCheckoutStep
             $selectedMethod = $selectedRate['method_id'] ?? null;
         }
 
+        if ($selectedRate === null) {
+            return $this->failed('No shipping rates available', ['shipping' => 'No shipping methods available for your location']);
+        }
+
         $shippingTotal = $selectedRate['rate'] ?? 0;
 
         if ($this->hasCommittedFreeShippingVoucher($session)) {

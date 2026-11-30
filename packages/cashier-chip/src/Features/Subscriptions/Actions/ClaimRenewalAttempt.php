@@ -12,6 +12,7 @@ use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use LogicException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 final class ClaimRenewalAttempt
@@ -36,11 +37,11 @@ final class ClaimRenewalAttempt
                     ->lockForUpdate()
                     ->find($subscriptionId);
 
-                if (! $subscription instanceof Subscription) {
+                if (($subscription instanceof Subscription) === false) {
                     return null;
                 }
 
-                if (! self::canRenew($subscription)) {
+                if (self::canRenew($subscription) === false) {
                     return null;
                 }
 
@@ -80,16 +81,18 @@ final class ClaimRenewalAttempt
 
     public static function periodKeyFor(Subscription $subscription): string
     {
+        $nextBilling = $subscription->next_billing_at ?? throw new LogicException('Renewal requires a next billing date.');
+
         return ($subscription->billing_interval ?? 'month') === 'month'
-            ? $subscription->next_billing_at->format('Y-m')
-            : $subscription->next_billing_at->toIso8601String();
+            ? $nextBilling->format('Y-m')
+            : $nextBilling->toIso8601String();
     }
 
     public static function canRenew(Subscription $subscription): bool
     {
         return in_array($subscription->chip_status, [SubscriptionStatus::Active, SubscriptionStatus::Trialing], true)
             && $subscription->next_billing_at !== null
-            && ! $subscription->next_billing_at->isFuture()
+            && $subscription->next_billing_at->isFuture() === false
             && ($subscription->ends_at === null || ($subscription->ends_at->isFuture() && $subscription->next_billing_at->lt($subscription->ends_at)));
     }
 }

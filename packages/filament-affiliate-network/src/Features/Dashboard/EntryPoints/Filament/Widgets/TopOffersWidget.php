@@ -59,7 +59,7 @@ final class TopOffersWidget extends BaseWidget
                 ->map(fn (AffiliateOffer $offer): OfferRecord => $offer->toRecord())
                 ->all();
 
-            return app(OfferMetricsQuery::class)->batch($offers);
+            return app(OfferMetricsQuery::class)->batch(array_values($offers));
         });
 
         return $table

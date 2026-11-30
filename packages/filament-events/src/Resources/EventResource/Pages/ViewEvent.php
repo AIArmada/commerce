@@ -21,7 +21,7 @@ final class ViewEvent extends ViewRecord
             Action::make('publicPreview')
                 ->label('Public Preview')
                 ->icon('heroicon-o-eye')
-                ->url(fn () => EventPublicPreview::getUrl(['eventId' => $this->record->getKey()])),
+                ->url(fn () => EventPublicPreview::getUrl(['eventId' => $this->getRecord()->getKey()])),
         ];
     }
 }

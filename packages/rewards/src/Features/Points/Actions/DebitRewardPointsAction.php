@@ -121,12 +121,12 @@ final readonly class DebitRewardPointsAction
                     throw $exception;
                 }
 
-                $winner = RewardPointMovement::query()
+                $winner = array_values(RewardPointMovement::query()
                     ->where('aggregate_operation_key', $operationKey)
                     ->where('kind', RewardPointMovementKind::Debit)
                     ->orderBy('operation_key')
                     ->get()
-                    ->all();
+                    ->all());
 
                 if ($winner === []) {
                     throw $exception;
@@ -205,12 +205,12 @@ final readonly class DebitRewardPointsAction
         );
 
         if (! $operation->wasRecentlyCreated) {
-            $existing = RewardPointMovement::query()
+            $existing = array_values(RewardPointMovement::query()
                 ->where('aggregate_operation_key', $operationKey)
                 ->where('kind', RewardPointMovementKind::Debit)
                 ->orderBy('operation_key')
                 ->get()
-                ->all();
+                ->all());
 
             if ($existing === []) {
                 throw new InvalidArgumentException('Debit claim is incoherent; refusing to reallocate.');
@@ -306,12 +306,12 @@ final readonly class DebitRewardPointsAction
         );
 
         if (! $operation->wasRecentlyCreated) {
-            $replay = RewardPointMovement::query()
+            $replay = array_values(RewardPointMovement::query()
                 ->where('aggregate_operation_key', $operationKey)
                 ->where('kind', RewardPointMovementKind::Debit)
                 ->orderBy('operation_key')
                 ->get()
-                ->all();
+                ->all());
 
             if ($replay === []) {
                 throw new InvalidArgumentException('Debit claim is incoherent; refusing to reallocate.');
@@ -359,7 +359,7 @@ final readonly class DebitRewardPointsAction
             throw new InvalidArgumentException('Reservation is already resolved; capture requires an active reservation.');
         }
 
-        ReserveRewardPointsAction::assertReplayBinds($reserves->all(), $recipientType, $recipientId, $familyKey, $unit, $points, $reservationKey);
+        ReserveRewardPointsAction::assertReplayBinds(array_values($reserves->all()), $recipientType, $recipientId, $familyKey, $unit, $points, $reservationKey);
 
         $created = [];
 

@@ -145,7 +145,7 @@ final class CartSnapshotItem extends Model
      */
     public function getConditionsCountAttribute(): int
     {
-        return $this->hasConditions() ? count($this->conditions) : 0;
+        return count($this->conditions ?? []);
     }
 
     /**

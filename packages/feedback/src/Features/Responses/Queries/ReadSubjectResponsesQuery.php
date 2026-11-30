@@ -13,14 +13,14 @@ final readonly class ReadSubjectResponsesQuery implements ReadsSubjectResponses
 {
     public function subjectIds(string $type, string $id): array
     {
-        return FeedbackResponse::query()->where('subject_type', $type)->where('subject_id', $id)
-            ->orderBy('id')->pluck('id')->all();
+        return array_values(FeedbackResponse::query()->where('subject_type', $type)->where('subject_id', $id)
+            ->orderBy('id')->pluck('id')->map(static fn (mixed $id): string => (string) $id)->all());
     }
 
     public function respondentIds(string $type, string $id): array
     {
-        return FeedbackResponse::query()->where('respondent_type', $type)->where('respondent_id', $id)
-            ->orderBy('id')->pluck('id')->all();
+        return array_values(FeedbackResponse::query()->where('respondent_type', $type)->where('respondent_id', $id)
+            ->orderBy('id')->pluck('id')->map(static fn (mixed $id): string => (string) $id)->all());
     }
 
     public function hasSubmitted(string $respondentType, string $respondentId, string $subjectType, string $subjectId, ?string $formId = null): bool

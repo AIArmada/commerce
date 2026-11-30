@@ -65,14 +65,17 @@ trait AllowsCoupons
     {
         $discounts = [];
 
-        if ($this->couponId) {
-            $this->validateCouponForCheckout($this->couponId);
+        $couponId = $this->couponId;
+        $promotionCodeId = $this->promotionCodeId;
 
-            $discounts[] = ['coupon' => $this->couponId];
+        if ($couponId !== null && $couponId !== '') {
+            $this->validateCouponForCheckout($couponId);
+
+            $discounts[] = ['coupon' => $couponId];
         }
 
-        if ($this->promotionCodeId) {
-            $discounts[] = ['promotion_code' => $this->promotionCodeId];
+        if ($promotionCodeId !== null && $promotionCodeId !== '') {
+            $discounts[] = ['promotion_code' => $promotionCodeId];
         }
 
         return ! empty($discounts) ? $discounts : null;

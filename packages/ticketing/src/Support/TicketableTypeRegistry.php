@@ -12,7 +12,6 @@ final class TicketableTypeRegistry
     /** @var array<int, class-string> */
     private array $types = [];
 
-    /** @param class-string $class */
     public function register(string $class): void
     {
         if (! is_subclass_of($class, TicketableInterface::class)) {

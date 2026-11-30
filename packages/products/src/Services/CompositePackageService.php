@@ -345,8 +345,8 @@ final class CompositePackageService
     /**
      * @param  Collection<int, ProductComponent>|null  $components
      * @param  list<string>  $ancestors
-     * @param  list<array{product_id: string, component_id: string, quantity: int}>  $path
-     * @return list<array{product: Product|Buyable, component: ProductComponent, quantity: int, sellable: bool, path: list<array<string, mixed>>}>
+     * @param  list<array{product_id: string|null, component_id: string, quantity: int, buyable_type?: string, buyable_id?: string, variant_id?: string, unit_price?: int, metadata?: array<string, mixed>}>  $path
+     * @return list<array{product: Product|Buyable, component: ProductComponent, quantity: int, sellable: bool, path: list<array{product_id: string|null, component_id: string, quantity: int, buyable_type?: string, buyable_id?: string, variant_id?: string, unit_price?: int, metadata?: array<string, mixed>}>}>
      */
     private function flatten(Product $product, ?Collection $components, int $multiplier, array $ancestors, array $path, ?Variant $parentVariant = null, bool $ancestorsSellable = true, ?bool &$complete = null): array
     {
@@ -469,11 +469,11 @@ final class CompositePackageService
 
     /**
      * @return array{
-     *   product_id: string, variant_id: string|null, inventoryable_type: string,
+     *   product_id: string|null, variant_id: string|null, inventoryable_type: string,
      *   inventoryable_id: string, quantity: int, sku: string, name: string,
      *   weight: int|null, dimensions: array{length:int,width:int,height:int}|null,
      *   requires_shipping: bool, tracks_inventory: bool, unit_price?: int,
-     *   metadata?: array<string,mixed>
+     *   metadata?: array<string,mixed>, buyable_type?: string, buyable_id?: string
      * }
      */
     private function entryFor(Product | Buyable $sellable, ProductComponent $component, int $quantity): array
@@ -505,7 +505,7 @@ final class CompositePackageService
                 'inventoryable_id' => (string) $inventoryable->getKey(),
                 'quantity' => $quantity,
                 'sku' => (string) ($variant->sku ?? $sellable->sku),
-                'name' => (string) (($variant->name ?? '') !== '' ? $variant->name : $sellable->name),
+                'name' => (string) ($variant !== null && ($variant->name ?? '') !== '' ? $variant->name : $sellable->name),
                 'weight' => ProductShipping::weightGrams($variant->weight ?? $sellable->weight, $sellable->weight_unit),
                 'dimensions' => ProductShipping::dimensionsCm(
                     $variant->length ?? $sellable->length,

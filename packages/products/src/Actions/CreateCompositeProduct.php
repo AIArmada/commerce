@@ -25,12 +25,7 @@ final readonly class CreateCompositeProduct
 
     /**
      * @param  array<string, mixed>  $attributes
-     * @param  list<array{
-     *     component_product_id: string,
-     *     variant_id?: string|null,
-     *     quantity?: int,
-     *     position?: int
-     * }>  $components
+     * @param  list<array<string, mixed>>  $components
      */
     public function handle(array $attributes, array $components = []): Product
     {

@@ -42,7 +42,7 @@ final class BulkPayoutAction extends BulkAction
 
                 $payout = (bool) config('affiliates.owner.enabled', false)
                     ? OwnerWriteGuard::findOrFailForOwner(AffiliatePayout::class, $record->getKey())
-                    : AffiliatePayout::findOrFail($record->getKey());
+                    : AffiliatePayout::query()->whereKey($record->getKey())->firstOrFail();
 
                 if (! $payout->status->equals(PendingPayout::class)) {
                     continue;

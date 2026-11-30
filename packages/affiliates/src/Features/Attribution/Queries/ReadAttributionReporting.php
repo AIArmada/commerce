@@ -114,7 +114,7 @@ final readonly class ReadAttributionReporting implements AttributionReportingRea
 
     public function subjectCounts(DateTimeInterface $start, DateTimeInterface $end): array
     {
-        return $this->window($start, $end)->whereNotNull('subject_type')->whereNotNull('subject_key')
+        return array_values($this->window($start, $end)->whereNotNull('subject_type')->whereNotNull('subject_key')
             ->toBase()
             ->selectRaw('subject_type, subject_key, MAX(subject_title_snapshot) as subject_title_snapshot, COUNT(*) as attributions')
             ->groupBy('subject_type', 'subject_key')->get()
@@ -123,7 +123,7 @@ final readonly class ReadAttributionReporting implements AttributionReportingRea
                 'subject_key' => (string) $row->subject_key,
                 'subject_title_snapshot' => $row->subject_title_snapshot === null ? null : (string) $row->subject_title_snapshot,
                 'attributions' => (int) $row->attributions,
-            ])->values()->all();
+            ])->all());
     }
 
     public function assertSharedConnection(int $connectionIdentity): void

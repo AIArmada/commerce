@@ -30,7 +30,7 @@ final readonly class SeedCountryGeographiesAction implements CountryGeographySee
     ) {}
 
     /**
-     * @param  ?callable(string, int, int, ?string=): void  $progress
+     * @param  (callable(string, int, int, string=): void)|null  $progress
      * @return array{seeded: list<string>, skipped: list<string>, areas: array<string, array{created: int, updated: int, skipped: int}>}
      */
     public function execute(?string $countryCode = null, ?callable $progress = null): array
@@ -243,7 +243,7 @@ final readonly class SeedCountryGeographiesAction implements CountryGeographySee
 
     /**
      * @param  list<array<string, mixed>>  $desired
-     * @param  list<string>  $keyFields
+     * @param  list<non-empty-string>  $keyFields
      * @param  list<string>  $mutableFields
      */
     private function syncSourceRows(string $table, string $source, array $desired, array $keyFields, array $mutableFields, string $countryId, string $providerKey, string $scopeField): void
@@ -320,7 +320,7 @@ final readonly class SeedCountryGeographiesAction implements CountryGeographySee
     }
 
     /**
-     * @param  array<string, array{area_code: string, source: string, area_level: int, hierarchy_types?: list<string>}>  $mappings
+     * @param  array<int|string, array{area_code: string, source: string, area_level: int, hierarchy_types?: list<string>}>  $mappings
      */
     private function linkStateAreas(AddressCountry $country, array $mappings, string $providerKey, ?callable $progress = null): void
     {

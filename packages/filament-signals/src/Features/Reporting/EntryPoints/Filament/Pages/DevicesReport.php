@@ -63,6 +63,8 @@ final class DevicesReport extends ReportPage implements HasTable
 
     public function setTab(string $tab): void
     {
+        abort_unless(in_array($tab, ['brand_model', 'browser', 'device_type', 'os'], true), 422);
+
         $this->activeTab = $tab;
         $this->resetTable();
     }

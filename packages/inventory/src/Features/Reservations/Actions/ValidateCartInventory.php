@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Inventory\Features\Reservations\Actions;
 
+use AIArmada\Cart\Cart;
 use AIArmada\Cart\Events\ItemAdded;
 use AIArmada\Inventory\Exceptions\InsufficientInventoryException;
 use AIArmada\Inventory\Features\Reservations\Persistence\InventoryAllocationService;
@@ -184,7 +185,7 @@ final readonly class ValidateCartInventory
      *     sources: array<string, array{name: string, quantity: int}>
      * }>  $demand
      */
-    private function markAllocated(object $cart, array $demand): void
+    private function markAllocated(Cart $cart, array $demand): void
     {
         if (! (bool) config('inventory.cart.auto_allocate_on_add', false)) {
             return;
@@ -206,7 +207,7 @@ final readonly class ValidateCartInventory
     /**
      * @param  list<array{name: string, requested: int, available: int, backorder: int, sources: array<string, array{name: string, quantity: int}>}>  $deficits
      */
-    private function markBackorder(object $cart, array $deficits): void
+    private function markBackorder(Cart $cart, array $deficits): void
     {
         $metadataKey = config('inventory.cart.backorder_metadata_key', 'is_backorder');
 

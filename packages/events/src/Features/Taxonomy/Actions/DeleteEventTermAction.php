@@ -57,6 +57,6 @@ final readonly class DeleteEventTermAction
             $frontier = $children;
         }
 
-        return $termIds;
+        return array_values($termIds);
     }
 }

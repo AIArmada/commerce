@@ -10,7 +10,9 @@ use AIArmada\Addressing\Features\ResolutionGaps\Models\ResolutionGap;
 use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
+use InvalidArgumentException;
 
 /**
  * Short-TTL caches for table filter dropdowns over large reference tables.
@@ -162,6 +164,10 @@ final class AddressingFilterOptions
 
     private static function key(string $name, string $modelClass): string
     {
+        if (! is_subclass_of($modelClass, Model::class)) {
+            throw new InvalidArgumentException('Addressing filter model must be an Eloquent model.');
+        }
+
         $model = new $modelClass;
         $connection = $model->getConnection();
 

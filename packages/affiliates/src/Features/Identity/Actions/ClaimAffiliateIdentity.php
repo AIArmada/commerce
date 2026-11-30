@@ -51,7 +51,7 @@ final class ClaimAffiliateIdentity
             }
 
             $affiliate = Affiliate::query()->lockForUpdate()->findOrFail($capability->affiliate_id);
-            $capability = AffiliateOwnershipCapability::query()->lockForUpdate()->findOrFail($capability->getKey());
+            $capability = AffiliateOwnershipCapability::query()->lockForUpdate()->whereKey($capability->getKey())->firstOrFail();
 
             $existing = AffiliateClaim::query()
                 ->where('affiliate_id', $affiliate->getKey())

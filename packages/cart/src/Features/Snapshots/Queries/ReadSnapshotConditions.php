@@ -85,9 +85,7 @@ final readonly class ReadSnapshotConditions implements SnapshotConditionLookup
 
                 yield new SnapshotConditionMatch(
                     $snapshot->toSnapshotData(),
-                    $matched->map(fn (CartSnapshotCondition $condition): SnapshotConditionData => $this->conditionData($condition))
-                        ->values()
-                        ->all(),
+                    array_values($matched->map(fn (CartSnapshotCondition $condition): SnapshotConditionData => $this->conditionData($condition))->all()),
                 );
             }
         }

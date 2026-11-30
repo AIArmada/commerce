@@ -41,6 +41,8 @@ final class CartManager implements CartManagerInterface
 
     private CartIdentifierResolver $identifierResolver;
 
+    private CartFactory $cartFactory;
+
     /**
      * @param  (Closure(): StorageInterface)|null  $storageResolver  Re-resolves the ambient
      *                                                               storage for the current owner context on every
@@ -52,13 +54,13 @@ final class CartManager implements CartManagerInterface
         private ?Dispatcher $events = null,
         private bool $eventsEnabled = true,
         private ?CartConditionResolver $conditionResolver = null,
-        private ?CartFactory $cartFactory = null,
+        ?CartFactory $cartFactory = null,
         private ?Closure $storageResolver = null,
         ?CartIdentifierResolver $identifierResolver = null,
     ) {
         $this->identifierResolver = $identifierResolver ?? app(CartIdentifierResolver::class);
         $this->conditionResolver ??= app(CartConditionResolver::class);
-        $this->cartFactory ??= new CartFactory(
+        $this->cartFactory = $cartFactory ?? new CartFactory(
             storage: $this->storage,
             conditionResolver: $this->conditionResolver,
             events: $this->events,

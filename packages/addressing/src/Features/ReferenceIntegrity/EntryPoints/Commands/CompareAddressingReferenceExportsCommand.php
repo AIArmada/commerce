@@ -16,8 +16,17 @@ final class CompareAddressingReferenceExportsCommand extends Command
 
     public function handle(CompareAddressingReferenceExportsAction $action): int
     {
+        $before = $this->argument('before');
+        $after = $this->argument('after');
+
+        if (! is_string($before) || ! is_string($after)) {
+            $this->components->error('Both export paths must be strings.');
+
+            return self::FAILURE;
+        }
+
         try {
-            $result = $action->execute((string) $this->argument('before'), (string) $this->argument('after'));
+            $result = $action->execute($before, $after);
         } catch (Throwable $exception) {
             $this->components->error($exception->getMessage());
 

@@ -26,8 +26,10 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Validation\Rules\Unique;
+use InvalidArgumentException;
 
 final class VoucherForm
 {
@@ -411,7 +413,17 @@ final class VoucherForm
                                 ->helperText('Determines which vendor or store can manage this voucher')
                                 // Always save as morph map alias
                                 ->dehydrateStateUsing(
-                                    static fn (?string $state): ?string => $state !== null ? Relation::getMorphAlias($state) : null
+                                    static function (?string $state) use ($ownerRegistry): ?string {
+                                        if ($state === null) {
+                                            return null;
+                                        }
+
+                                        if (! is_a($state, Model::class, true) || $ownerRegistry->definitionFor($state) === null) {
+                                            throw new InvalidArgumentException('Invalid voucher owner type.');
+                                        }
+
+                                        return (string) Relation::getMorphAlias($state);
+                                    }
                                 )
                                 // Always load as full class name from morph map alias
                                 ->afterStateHydrated(static function (?string $state, Set $set): void {
@@ -427,7 +439,7 @@ final class VoucherForm
                                 ->getSearchResultsUsing(static function (Get $get, ?string $search) use ($ownerRegistry): array {
                                     $ownerType = $get('owner_type');
 
-                                    if (! is_string($ownerType)) {
+                                    if (! is_string($ownerType) || ! is_a($ownerType, Model::class, true)) {
                                         return [];
                                     }
 
@@ -436,7 +448,7 @@ final class VoucherForm
                                 ->getOptionLabelUsing(static function (Get $get, $value) use ($ownerRegistry): ?string {
                                     $ownerType = $get('owner_type');
 
-                                    if (! is_string($ownerType) || $value === null) {
+                                    if (! is_string($ownerType) || ! is_a($ownerType, Model::class, true) || $value === null) {
                                         return null;
                                     }
 
