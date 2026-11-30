@@ -6,13 +6,16 @@ namespace AIArmada\AffiliateNetwork\Features\Ledger\Actions;
 
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\RestrictionContext;
+use AIArmada\AffiliateNetwork\Exceptions\CapExceededException;
 use AIArmada\AffiliateNetwork\Exceptions\RestrictionViolatedException;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\OfferRecord;
+use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Api\DealRateOverride;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
+use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\AffiliateNetwork\Platform\AffiliateProfileGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
@@ -87,10 +90,6 @@ final class PostConversionLeg
         $fee = min($commission, (int) round($commission * $feeBp / 10000));
         $payout = $commission - $fee;
 
-        if ($status !== LegStatus::Provisional && $status !== LegStatus::Superseded && $commission > 0) {
-            $this->caps->check((string) ($offer->id ?? $offerId), $affiliateId, $payout, $occurredAt);
-        }
-
         [$effectiveStatus, $locksAt, $lockedAt] = $this->lockingWindow($status, $offer, $site?->defaultLockingDays, $occurredAt);
 
         $attributes = [
@@ -124,8 +123,35 @@ final class PostConversionLeg
 
         try {
             $connection = (new NetworkConversionLeg)->getConnection();
-            $leg = $connection->transaction(function () use ($attributes, $affiliateId, $connection): NetworkConversionLeg {
+            $leg = $connection->transaction(function () use ($attributes, $affiliateId, $connection, $offerId, $idempotencyKey, $effectiveStatus, $commission, $payout, $occurredAt): NetworkConversionLeg {
                 $this->affiliateProfileGuard->lockForWrite($affiliateId, spl_object_id($connection));
+
+                AffiliateOffer::query()->withoutGlobalScopes()->whereKey($offerId)->lockForUpdate()->first();
+
+                $siteId = $attributes['site_id'];
+                $lockedSite = $siteId === null ? null : AffiliateSite::query()
+                    ->withoutGlobalScopes()
+                    ->whereKey($siteId)
+                    ->lockForUpdate()
+                    ->first();
+
+                $existing = $this->findByIdempotencyKey($idempotencyKey);
+
+                if ($existing instanceof NetworkConversionLeg) {
+                    return $existing;
+                }
+
+                if (in_array($effectiveStatus, [LegStatus::Pending, LegStatus::Posted], true) && $commission > 0) {
+                    $this->caps->check($offerId, $affiliateId, $payout, $occurredAt);
+
+                    if ($lockedSite !== null && $lockedSite->prepaid_balance_minor !== null) {
+                        if ($lockedSite->prepaid_balance_minor < $commission) {
+                            throw CapExceededException::forOffer($offerId, 'site_prepaid_balance');
+                        }
+
+                        $this->sites->adjustPrepaidBalance((string) $lockedSite->getKey(), -$commission);
+                    }
+                }
 
                 return NetworkConversionLeg::create($attributes);
             }, attempts: 1);
@@ -141,14 +167,6 @@ final class PostConversionLeg
             }
 
             return $existing;
-        }
-
-        if ($leg->wasRecentlyCreated
-            && $site !== null
-            && $site->prepaidBalanceMinor !== null
-            && in_array($effectiveStatus, [LegStatus::Pending, LegStatus::Posted], true)
-            && $commission > 0) {
-            $this->sites->adjustPrepaidBalance((string) $site->id, -$commission);
         }
 
         return $leg;
