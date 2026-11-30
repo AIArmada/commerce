@@ -21,6 +21,13 @@ use Spatie\Permission\PermissionRegistrar;
 
 uses(TestCase::class);
 
+beforeEach(function (): void {
+    $user = User::factory()->create();
+    $user->givePermissionTo(Permission::findOrCreate('voucher.apply', 'web'));
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+    test()->actingAs($user);
+});
+
 function suggestionCart(): Cart
 {
     config()->set('vouchers.owner.enabled', false);
@@ -48,17 +55,6 @@ function suggestionVoucher(array $overrides = []): Voucher
 }
 
 it('applies suggestions by record key, resolving the code server-side', function (): void {
-    $user = User::query()->create([
-        'name' => 'Suggestion Operator',
-        'email' => 'suggestion-operator@example.com',
-        'password' => 'secret',
-    ]);
-    $user->givePermissionTo(Permission::findOrCreate('voucher.update', 'web'));
-    app(PermissionRegistrar::class)->forgetCachedPermissions();
-    $user->unsetRelation('permissions');
-    $user->can('voucher.update');
-    test()->actingAs($user);
-
     $cart = suggestionCart();
     $voucher = suggestionVoucher();
 

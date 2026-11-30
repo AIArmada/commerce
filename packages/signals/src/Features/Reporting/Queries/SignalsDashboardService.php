@@ -13,6 +13,7 @@ use AIArmada\Signals\Features\Reporting\Models\SignalDailyMetric;
 use AIArmada\Signals\Support\SignalCurrency;
 use AIArmada\Signals\Support\SignalReportRevenue;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Connection;
 
 final class SignalsDashboardService implements DashboardRead
 {
@@ -76,7 +77,7 @@ final class SignalsDashboardService implements DashboardRead
 
             $connection = $query->getConnection();
 
-            if ($connection->transactionLevel() > 0) {
+            if (! $connection instanceof Connection || $connection->transactionLevel() > 0) {
                 return $snapshot();
             }
 

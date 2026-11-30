@@ -120,7 +120,7 @@ it('covers cart-related widgets and voucher suggestions', function (): void {
 
     // Non-cart branch
     $quick->record = null;
-    $quick->applyVoucher();
+    expect(fn () => $quick->applyVoucher())->toThrow(HttpException::class);
 
     // Cart branch (VoucherException)
     $applicator = Mockery::mock(CartVoucherApplicator::class);

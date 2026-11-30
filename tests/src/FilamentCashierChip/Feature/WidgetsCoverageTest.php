@@ -8,6 +8,7 @@ use AIArmada\CashierChip\Features\Subscriptions\Models\SubscriptionItem;
 use AIArmada\Commerce\Tests\FilamentCashierChip\TestCase;
 use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\FilamentCashierChip\CustomerPortal\Pages\BillingDashboard;
 use AIArmada\FilamentCashierChip\Widgets\ActiveSubscribersWidget;
 use AIArmada\FilamentCashierChip\Widgets\AttentionRequiredWidget;
 use AIArmada\FilamentCashierChip\Widgets\ChurnRateWidget;
@@ -230,7 +231,7 @@ it('denies the billing dashboard and all widgets without billing permissions', f
     config(['cashier-chip.features.owner.enabled' => true]);
 
     OwnerContext::withOwner($user, function (): void {
-        expect(\AIArmada\FilamentCashierChip\CustomerPortal\Pages\BillingDashboard::canAccess())->toBeFalse();
+        expect(BillingDashboard::canAccess())->toBeFalse();
 
         foreach ([MRRWidget::class, ActiveSubscribersWidget::class, ChurnRateWidget::class, AttentionRequiredWidget::class, RevenueChartWidget::class, SubscriptionDistributionWidget::class, TrialConversionsWidget::class] as $widget) {
             expect($widget::canView())->toBeFalse();

@@ -156,10 +156,6 @@ final class VoucherSuggestionsWidget extends Widget
     {
         abort_unless($this->record instanceof Cart && CartSnapshotAccess::canApply($this->record), 403);
 
-        if (! $this->record instanceof Cart) {
-            return;
-        }
-
         if (! CartSnapshotAccess::allows($this->record)) {
             Notification::make()
                 ->warning()

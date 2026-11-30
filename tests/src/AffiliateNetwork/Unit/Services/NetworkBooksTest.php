@@ -7,6 +7,7 @@ use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\NetworkConversionDraft;
 use AIArmada\AffiliateNetwork\Data\NetworkPostedConversion;
 use AIArmada\AffiliateNetwork\Events\NetworkConversionRecorded;
+use AIArmada\AffiliateNetwork\Exceptions\CapExceededException;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ConfirmConversionLeg;
@@ -408,7 +409,7 @@ it('rejects projected payout and site spend above the hard cap', function (strin
     postBooksLeg($link, 9500000, 'MYR', 'CAP-FIRST');
 
     expect(fn () => postBooksLeg($link, 2000000, 'MYR', 'CAP-SECOND'))
-        ->toThrow(\AIArmada\AffiliateNetwork\Exceptions\CapExceededException::class)
+        ->toThrow(CapExceededException::class)
         ->and(NetworkConversionLeg::query()->count())->toBe(1);
 })->with(['monthly_payout_cap_minor', 'total_payout_cap_minor', 'site_monthly_spend_cap_minor']);
 

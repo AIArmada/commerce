@@ -81,16 +81,6 @@ final class QuickApplyVoucherWidget extends Widget implements HasForms
 
         $this->validate();
 
-        if (! $this->record instanceof Cart) {
-            Notification::make()
-                ->warning()
-                ->title('Invalid Cart')
-                ->body('Cannot apply voucher to this cart.')
-                ->send();
-
-            return;
-        }
-
         if (! CartSnapshotAccess::allows($this->record)) {
             Notification::make()
                 ->warning()
