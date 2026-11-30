@@ -117,7 +117,7 @@ enum AttributeType: string
             self::Text, self::Textarea, self::Select, self::Color, self::Media => (string) $value,
             self::Number => (string) $value,
             self::Boolean => $value ? '1' : '0',
-            self::Multiselect => json_encode($value),
+            self::Multiselect => json_encode($value, JSON_THROW_ON_ERROR),
             self::Date => $value instanceof DateTimeInterface
                 ? $value->format('Y-m-d')
                 : (string) $value,

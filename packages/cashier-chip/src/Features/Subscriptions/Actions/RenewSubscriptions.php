@@ -240,9 +240,8 @@ final readonly class RenewSubscriptions
     /**
      * Reconcile the latest 'unknown' renewal attempt before claiming a new one.
      *
-     * @return string|null The outcome when an unknown attempt was handled, null when none blocks this subscription.
+     * @return 'renewed'|'failed'|'unknown'|'skipped'|null The outcome when an unknown attempt was handled, null when none blocks this subscription.
      */
-    /** @return 'renewed'|'failed'|'unknown'|'skipped'|null */
     private function reconcileUnknownAttempt(string $subscriptionId): ?string
     {
         $unknown = RenewalAttempt::query()
@@ -322,9 +321,8 @@ final readonly class RenewSubscriptions
      * Recharging blindly here could double-charge; hosts reconcile
      * ambiguous gateway outcomes out of band.
      *
-     * @return string|null The outcome when an expired claim was handled, null when none blocks this subscription.
+     * @return 'failed'|'skipped'|null The outcome when an expired claim was handled, null when none blocks this subscription.
      */
-    /** @return 'failed'|'skipped'|null */
     private function failExpiredClaim(string $subscriptionId): ?string
     {
         $expired = RenewalAttempt::query()

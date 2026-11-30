@@ -37,7 +37,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property int $priority
  * @property bool $is_default
  * @property bool $is_active
- * @property Carbon|null $deactivated_at
+ * @property CarbonImmutable|null $deactivated_at
  * @property Carbon|null $starts_at
  * @property Carbon|null $ends_at
  */

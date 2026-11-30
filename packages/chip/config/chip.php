@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 $collectWebhookKeysEnv = env('CHIP_COLLECT_WEBHOOK_PUBLIC_KEYS');
 $collectWebhookKeys = [];
-if ($collectWebhookKeysEnv !== null) {
+if (is_string($collectWebhookKeysEnv)) {
     $decoded = json_decode($collectWebhookKeysEnv, true);
     if (is_array($decoded)) {
         $collectWebhookKeys = $decoded;
@@ -13,7 +13,7 @@ if ($collectWebhookKeysEnv !== null) {
 
 $sendWebhookKeysEnv = env('CHIP_SEND_WEBHOOK_PUBLIC_KEYS');
 $sendWebhookKeys = [];
-if ($sendWebhookKeysEnv !== null) {
+if (is_string($sendWebhookKeysEnv)) {
     $decoded = json_decode($sendWebhookKeysEnv, true);
     if (is_array($decoded)) {
         $sendWebhookKeys = $decoded;
