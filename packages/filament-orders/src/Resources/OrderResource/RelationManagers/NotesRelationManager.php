@@ -177,7 +177,7 @@ final class NotesRelationManager extends RelationManager
                         ->action(function (Collection $records): void {
                             $order = $this->getOrderRecordOrNull();
                             abort_unless($order instanceof Order, 404);
-                            app(OrderNotes::class)->remove((string) $order->getKey(), array_map('strval', $records->modelKeys()));
+                            app(OrderNotes::class)->remove((string) $order->getKey(), array_values(array_map('strval', $records->modelKeys())));
                         }),
                 ]),
             ])

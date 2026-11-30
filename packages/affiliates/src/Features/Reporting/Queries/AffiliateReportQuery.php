@@ -14,6 +14,7 @@ use AIArmada\Affiliates\Features\Reporting\Api\ReportingApi;
 use AIArmada\CommerceSupport\Support\CurrencyConverter;
 use DateTimeInterface;
 use Illuminate\Support\Collection;
+use LogicException;
 
 final readonly class AffiliateReportQuery implements ReportingApi
 {
@@ -48,7 +49,7 @@ final readonly class AffiliateReportQuery implements ReportingApi
     {
         $rows = collect($this->conversions->byAffiliate($startDate, $endDate));
 
-        $affiliateNamesById = app(AffiliateReportingReader::class)->names($rows->map(static fn (ConversionReportRow $row): string => (string) $row->affiliateId)->values()->all());
+        $affiliateNamesById = app(AffiliateReportingReader::class)->names(array_values($rows->map(static fn (ConversionReportRow $row): string => (string) $row->affiliateId)->all()));
 
         $default = $this->defaultCurrency();
 
@@ -180,6 +181,10 @@ final readonly class AffiliateReportQuery implements ReportingApi
         }
 
         foreach ($moneyBySubject as $key => $moneyRows) {
+            if (! isset($subjects[$key])) {
+                throw new LogicException('Conversion totals have no matching subject.');
+            }
+
             $totals = $this->summarizeMoney(collect($moneyRows), $endDate);
 
             $subjects[$key]['conversions'] = $totals['conversions'];
@@ -191,9 +196,7 @@ final readonly class AffiliateReportQuery implements ReportingApi
         }
 
         foreach ($subjects as $key => $subject) {
-            $subjects[$key]['currency'] ??= $this->defaultCurrency();
-            $subjects[$key]['converted'] ??= false;
-            $subjects[$key]['by_currency'] ??= [];
+            $subjects[$key] = [...$subject, 'currency' => $subject['currency'] ?? $this->defaultCurrency(), 'converted' => $subject['converted'] ?? false, 'by_currency' => $subject['by_currency'] ?? []];
         }
 
         $rows = array_values($subjects);

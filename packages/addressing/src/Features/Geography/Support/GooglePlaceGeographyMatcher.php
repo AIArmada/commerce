@@ -106,7 +106,7 @@ final class GooglePlaceGeographyMatcher
             return null;
         }
 
-        $areaIds = $this->scopedAreaQuery($countryId, $parentId, $types, $levels)->pluck('id')->all();
+        $areaIds = array_values($this->scopedAreaQuery($countryId, $parentId, $types, $levels)->get(['id'])->map(static fn (AddressArea $area): string => $area->id)->all());
 
         if ($areaIds === []) {
             return null;
@@ -154,7 +154,7 @@ final class GooglePlaceGeographyMatcher
             return null;
         }
 
-        $areaIds = $areas->map(static fn (AddressArea $area): string => (string) $area->getKey())->all();
+        $areaIds = array_values($areas->map(static fn (AddressArea $area): string => (string) $area->getKey())->all());
         $matchedIds = $areas
             ->filter(fn (AddressArea $area): bool => $this->placeNameContainsAreaName($placeName, $area->name, $countryCode))
             ->map(static fn (AddressArea $area): string => (string) $area->getKey())
@@ -227,7 +227,9 @@ final class GooglePlaceGeographyMatcher
             })
             ->values();
 
-        return $matches->count() === 1 ? (string) $matches->first()->getKey() : null;
+        $match = $matches->first();
+
+        return $matches->count() === 1 && $match !== null ? (string) $match->getKey() : null;
     }
 
     public function resolveCityId(?string $cityName, ?string $stateId, ?string $countryId, ?string $countryCode = null): ?string
@@ -252,7 +254,9 @@ final class GooglePlaceGeographyMatcher
             ->filter(fn (City $city): bool => $this->normalizeLocationName($city->name, $countryCode) === $this->normalizeLocationName($cityName, $countryCode))
             ->values();
 
-        return $matches->count() === 1 ? (string) $matches->first()->getKey() : null;
+        $match = $matches->first();
+
+        return $matches->count() === 1 && $match !== null ? (string) $match->getKey() : null;
     }
 
     private function placeNameContainsAreaName(?string $placeName, ?string $areaName, ?string $countryCode): bool

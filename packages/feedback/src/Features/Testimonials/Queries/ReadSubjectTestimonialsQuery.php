@@ -11,7 +11,7 @@ final readonly class ReadSubjectTestimonialsQuery implements ReadsSubjectTestimo
 {
     public function published(string $type, string $id): array
     {
-        return FeedbackTestimonial::query()->published()
+        return array_values(FeedbackTestimonial::query()->published()
             ->where('subject_type', $type)->where('subject_id', $id)
             ->orderByDesc('published_at')->orderByDesc('id')
             ->get(['id', 'quote', 'display_name', 'display_title', 'display_organization', 'rating'])
@@ -22,6 +22,6 @@ final readonly class ReadSubjectTestimonialsQuery implements ReadsSubjectTestimo
                 'display_title' => $record->display_title,
                 'display_organization' => $record->display_organization,
                 'rating' => $record->rating === null ? null : (float) $record->rating,
-            ])->values()->all();
+            ])->all());
     }
 }

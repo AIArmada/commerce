@@ -15,12 +15,14 @@ final class CompositeComponentsFormData
      *     component_product_id: string,
      *     component_variant_id: string|null,
      *     quantity: int,
-     *     position: int
+     *     position: int,
+     *     unit_price: int|null,
+     *     metadata_json: string|null
      * }>
      */
     public static function fromProduct(Product $product): array
     {
-        return ProductComponent::query()
+        return array_values(ProductComponent::query()
             ->where('product_id', $product->getKey())
             ->ordered()
             ->get()
@@ -34,7 +36,7 @@ final class CompositeComponentsFormData
                     ? json_encode($component->metadata, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT)
                     : null,
             ])
-            ->all();
+            ->all());
     }
 
     /**

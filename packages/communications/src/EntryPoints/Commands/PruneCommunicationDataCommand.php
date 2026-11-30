@@ -43,10 +43,11 @@ final class PruneCommunicationDataCommand extends Command
             return null;
         }
 
-        if (str_contains($owner, ':')) {
+        if (is_string($owner) && str_contains($owner, ':')) {
             [$type, $id] = explode(':', $owner, 2);
 
-            return OwnerContext::fromTypeAndId($type, $id);
+            return OwnerContext::fromTypeAndId($type, $id)
+                ?? throw new InvalidArgumentException('The specified owner could not be resolved.');
         }
 
         throw new InvalidArgumentException('Invalid --owner format. Use "TypeClass:id" (e.g. "App\Models\Team:1").');
@@ -57,8 +58,13 @@ final class PruneCommunicationDataCommand extends Command
         $retentionDays = config('communications.logging.payload_retention_days', 90);
 
         try {
-            $before = $this->option('before')
-                ? CarbonImmutable::parse($this->option('before'))
+            $beforeOption = $this->option('before');
+            if ($beforeOption !== null && ! is_string($beforeOption)) {
+                throw new InvalidArgumentException('Invalid --before date.');
+            }
+
+            $before = $beforeOption
+                ? CarbonImmutable::parse($beforeOption)
                 : CarbonImmutable::now()->subDays($retentionDays);
         } catch (Throwable) {
             $this->error('Invalid --before date. Use a parseable date such as "2026-01-01".');

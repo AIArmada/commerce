@@ -149,6 +149,7 @@ final class MigrateGuestCartToUserAction
         return $action;
     }
 
+    /** @return object{success: bool, itemsMerged: int, message: string} */
     public function executeForUser(Model | int | string $user, string $instance, ?string $sessionId): object
     {
         if ($sessionId === null || $sessionId === '') {

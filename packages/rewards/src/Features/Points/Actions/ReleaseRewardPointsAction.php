@@ -66,7 +66,7 @@ final readonly class ReleaseRewardPointsAction
                 throw $exception;
             }
 
-            $winner = RewardPointMovement::query()
+            $winner = array_values(RewardPointMovement::query()
                 ->where('reservation_key', $reservationKey)
                 ->whereIn('kind', [
                     RewardPointMovementKind::Release,
@@ -75,7 +75,7 @@ final readonly class ReleaseRewardPointsAction
                 ])
                 ->orderBy('operation_key')
                 ->get()
-                ->all();
+                ->all());
 
             if ($winner !== []) {
                 RewardPointLotScope::assertMovementLotsAccessible($winner);
@@ -125,14 +125,14 @@ final readonly class ReleaseRewardPointsAction
             throw new InvalidArgumentException('Reservation lot is missing.');
         }
 
-        RewardPointBucketLock::lockMany($previewLots->map(
+        RewardPointBucketLock::lockMany(array_values($previewLots->map(
             static fn (RewardPointLot $lot): array => [
                 'recipient_type' => (string) $lot->recipient_type,
                 'recipient_id' => (string) $lot->recipient_id,
                 'family_key' => (string) $lot->family_key,
                 'unit' => (string) $lot->unit,
             ]
-        )->values()->all());
+        )->all()));
 
         $lots = RewardPointLot::query()
             ->whereIn('id', $previewLotIds)
@@ -169,7 +169,7 @@ final readonly class ReleaseRewardPointsAction
         $pending = $reserves->reject(fn (RewardPointMovement $m): bool => in_array((string) $m->getKey(), $resolvedIds, true));
 
         if ($pending->isEmpty()) {
-            return $resolved->sortBy(fn (RewardPointMovement $m): string => $m->operation_key)->values()->all();
+            return array_values($resolved->sortBy(fn (RewardPointMovement $m): string => $m->operation_key)->all());
         }
 
         $created = [];

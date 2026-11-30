@@ -196,17 +196,18 @@ final readonly class UpdateSubscriptionItems
 
     public function updateItemQuantity(SubscriptionItem $item, int $quantity): SubscriptionItem
     {
-        $item->subscription->guardAgainstIncomplete();
+        $subscription = $item->subscription ?? throw new InvalidArgumentException('Subscription item has no parent subscription.');
+        $subscription->guardAgainstIncomplete();
 
         $quantity = max(1, $quantity);
 
-        return $item->getConnection()->transaction(function () use ($item, $quantity): SubscriptionItem {
+        return $item->getConnection()->transaction(function () use ($item, $quantity, $subscription): SubscriptionItem {
             $item->fill([
                 'quantity' => $quantity,
             ])->save();
 
-            if ($item->subscription->hasSinglePrice()) {
-                $item->subscription->fill([
+            if ($subscription->hasSinglePrice()) {
+                $subscription->fill([
                     'quantity' => $quantity,
                 ])->save();
             }
@@ -218,7 +219,8 @@ final readonly class UpdateSubscriptionItems
     /** @param array<string, mixed> $options */
     public function swapItem(SubscriptionItem $item, string $price, array $options = []): SubscriptionItem
     {
-        $item->subscription->guardAgainstIncomplete();
+        $subscription = $item->subscription ?? throw new InvalidArgumentException('Subscription item has no parent subscription.');
+        $subscription->guardAgainstIncomplete();
 
         $unitAmount = $options['unit_amount'] ?? $item->unit_amount;
 
@@ -226,15 +228,15 @@ final readonly class UpdateSubscriptionItems
             throw new InvalidArgumentException('Subscription item unit amount must be a non-negative integer.');
         }
 
-        return $item->getConnection()->transaction(function () use ($item, $price, $options): SubscriptionItem {
+        return $item->getConnection()->transaction(function () use ($item, $price, $options, $subscription): SubscriptionItem {
             $item->forceFill([
                 'chip_product' => $options['product'] ?? $item->chip_product,
                 'chip_price' => $price,
                 'unit_amount' => isset($options['unit_amount']) ? (int) $options['unit_amount'] : $item->unit_amount,
             ])->save();
 
-            if ($item->subscription->hasSinglePrice()) {
-                $item->subscription->fill([
+            if ($subscription->hasSinglePrice()) {
+                $subscription->fill([
                     'chip_price' => $price,
                 ])->save();
             }

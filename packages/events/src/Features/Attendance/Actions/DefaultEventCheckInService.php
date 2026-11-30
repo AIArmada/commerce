@@ -721,15 +721,16 @@ final class DefaultEventCheckInService implements EventCheckInService
         }
 
         $registrationType = $this->registrations->registrationMorphClass();
+        $registrationId = $registration?->id;
 
         $pass = Pass::query()
             ->whereKey($passId)
             ->with(['ticketable', 'registration', 'holder'])
             ->when(
-                $registration !== null,
+                $registrationId !== null,
                 fn ($query) => $query
                     ->where('registration_type', $registrationType)
-                    ->where('registration_id', $registration->id),
+                    ->where('registration_id', $registrationId),
             )
             ->first();
 

@@ -142,7 +142,7 @@ final class SyncChipPurchaseStatus
             : null;
 
         try {
-            /** @var array{mismatch: bool, expected_amount?: int, actual_amount?: int, expected_currency?: string, actual_currency?: string, period_key?: string|null}|null $outcome */
+            /** @var array{mismatch: false}|array{mismatch: true, expected_amount: int, actual_amount: int, expected_currency: string, actual_currency: string, period_key: string|null}|null $outcome */
             $outcome = DB::transaction(function () use ($billable, $subscription, $purchaseId, $actualAmount, $actualCurrency): ?array {
                 $locked = Subscription::query()->forOwner(includeGlobal: false)->lockForUpdate()->find($subscription->id);
 

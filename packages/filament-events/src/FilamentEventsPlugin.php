@@ -6,6 +6,7 @@ namespace AIArmada\FilamentEvents;
 
 use Filament\Contracts\Plugin;
 use Filament\Panel;
+use Filament\Widgets\Widget;
 use LogicException;
 
 final class FilamentEventsPlugin implements Plugin
@@ -97,7 +98,7 @@ final class FilamentEventsPlugin implements Plugin
         return $r;
     }
 
-    /** @return list<class-string> */
+    /** @return list<class-string<Widget>> */
     private function getWidgets(): array
     {
         return [

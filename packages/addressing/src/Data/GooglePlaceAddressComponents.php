@@ -23,7 +23,7 @@ final readonly class GooglePlaceAddressComponents
             return [];
         }
 
-        return collect($components)
+        return array_values(collect($components)
             ->map(function (mixed $component): ?array {
                 if (! is_array($component)) {
                     return null;
@@ -48,8 +48,7 @@ final readonly class GooglePlaceAddressComponents
                 ];
             })
             ->filter()
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

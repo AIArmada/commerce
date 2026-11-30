@@ -50,14 +50,14 @@ final readonly class RewardCouponTerms
             throw new InvalidArgumentException('Coupon fulfillment requires a positive quantity.');
         }
 
-        return (int) $this->fulfillmentConfig['voucher']['value'] * $quantity;
+        return (int) ($this->fulfillmentConfig['voucher']['value'] ?? throw new InvalidArgumentException('Missing voucher value.')) * $quantity;
     }
 
     public function voucherCurrency(): string
     {
         $this->assertValidVoucherTerms();
 
-        return (string) $this->fulfillmentConfig['voucher']['currency'];
+        return (string) ($this->fulfillmentConfig['voucher']['currency'] ?? throw new InvalidArgumentException('Missing voucher currency.'));
     }
 
     /**

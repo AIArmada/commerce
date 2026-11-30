@@ -14,6 +14,7 @@ use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 use Symfony\Component\HttpFoundation\Response;
 
 final class TrackAffiliateCookie
@@ -33,8 +34,13 @@ final class TrackAffiliateCookie
         /** @var Response $response */
         $response = $next($request);
 
-        $cookieName = config('affiliates.cookies.name', 'affiliate_session');
+        $cookieName = (string) config('affiliates.cookies.name', 'affiliate_session');
+        if ($cookieName === '') {
+            throw new InvalidArgumentException('Affiliate cookie name must not be empty.');
+        }
+
         $cookieValue = $request->cookie($cookieName);
+        $cookieValue = is_string($cookieValue) ? $cookieValue : null;
         $linkId = $request->query('aff_link');
         $link = is_string($linkId) && Str::isUuid($linkId) ? AffiliateLink::query()->withoutGlobalScope('affiliate_owner')
             ->whereKey($linkId)->whereNull('deactivated_at')->first() : null;

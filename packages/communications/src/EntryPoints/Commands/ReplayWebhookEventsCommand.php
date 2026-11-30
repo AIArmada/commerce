@@ -45,7 +45,7 @@ final class ReplayWebhookEventsCommand extends Command
             return null;
         }
 
-        if (str_contains($owner, ':')) {
+        if (is_string($owner) && str_contains($owner, ':')) {
             [$type, $id] = explode(':', $owner, 2);
 
             return OwnerContext::fromTypeAndId($type, $id);
@@ -54,13 +54,23 @@ final class ReplayWebhookEventsCommand extends Command
         throw new InvalidArgumentException('Invalid --owner format. Use "TypeClass:id" (e.g. "App\Models\Team:1").');
     }
 
+    private function stringOption(string $name): ?string
+    {
+        $value = $this->option($name);
+        if ($value !== null && ! is_string($value)) {
+            throw new InvalidArgumentException("Invalid --{$name} value.");
+        }
+
+        return $value;
+    }
+
     private function process(): int
     {
         $replay = app(WebhookReplay::class);
         $force = (bool) $this->option('force');
-        $provider = $this->option('provider');
-        $communicationId = $this->option('communication');
-        $deliveryId = $this->option('delivery');
+        $provider = $this->stringOption('provider');
+        $communicationId = $this->stringOption('communication');
+        $deliveryId = $this->stringOption('delivery');
         $count = $replay->count($force, $provider, $communicationId, $deliveryId);
 
         if ($count === 0) {

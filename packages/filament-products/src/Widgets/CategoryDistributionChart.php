@@ -44,7 +44,7 @@ final class CategoryDistributionChart extends ChartWidget
                 ->join($pivotTable, $categoriesTable . '.id', '=', $pivotTable . '.category_id')
                 ->join($productsTable, $productsTable . '.id', '=', $pivotTable . '.product_id')
                 ->whereIn($productsTable . '.id', $productsSubquery)
-                ->selectRaw('count(' . $productsTable . '.id) as products_count')
+                ->selectRaw('COUNT(*) as products_count')
                 ->groupBy($categoriesTable . '.id', $categoriesTable . '.name')
                 ->orderByDesc('products_count')
                 ->limit(10)

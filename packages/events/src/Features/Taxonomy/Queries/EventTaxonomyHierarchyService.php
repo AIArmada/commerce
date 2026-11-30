@@ -266,7 +266,7 @@ final class EventTaxonomyHierarchyService implements EventTaxonomyHierarchy
             $flat[] = $node;
 
             if (is_array($children)) {
-                $flat = [...$flat, ...$this->flatten($children)];
+                $flat = [...$flat, ...$this->flatten(array_values($children))];
             }
         }
 

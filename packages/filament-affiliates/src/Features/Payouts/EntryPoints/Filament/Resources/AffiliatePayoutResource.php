@@ -88,7 +88,9 @@ final class AffiliatePayoutResource extends Resource
                                 $query->forOwner();
                             }
 
-                            return $query->find($value)?->name;
+                            return is_string($value) || is_int($value)
+                                ? $query->whereKey($value)->first()?->name
+                                : null;
                         })
                         ->searchable()
                         ->live()

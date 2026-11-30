@@ -156,7 +156,7 @@ final class VouchersTable
                             if (! isset($programLabels[$records])) {
                                 $ids = [];
 
-                                foreach ($records as $voucher) {
+                                foreach ($records instanceof \Illuminate\Support\Collection ? $records : $records->items() as $voucher) {
                                     if ($voucher instanceof Voucher && $voucher->affiliate_program_id !== null) {
                                         $ids[] = $voucher->affiliate_program_id;
                                     }
@@ -291,7 +291,7 @@ final class VouchersTable
                                 abort_unless(VoucherResource::canDelete($record), 403);
                             }
 
-                            app(VoucherDeletion::class)->handleMany($records->map(static fn ($record): string => (string) $record->getKey())->values()->all());
+                            app(VoucherDeletion::class)->handleMany(array_values($records->map(static fn ($record): string => (string) $record->getKey())->all()));
                         })
                         ->label('Delete selected')
                         ->icon(Heroicon::OutlinedTrash)

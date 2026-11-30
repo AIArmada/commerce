@@ -36,7 +36,7 @@ final class WalletEntriesTable
             if (! isset($walletStates[$records])) {
                 $voucherIds = [];
 
-                foreach ($records as $wallet) {
+                foreach ($records instanceof \Illuminate\Support\Collection ? $records : $records->items() as $wallet) {
                     if ($wallet instanceof VoucherWallet) {
                         $voucherIds[] = $wallet->voucher_id;
                     }
@@ -233,14 +233,14 @@ final class WalletEntriesTable
                     ->color('success')
                     ->requiresConfirmation()
                     ->action(function (Collection $records): void {
-                        app(WalletTimestampTransition::class)->handleMany($records->map(static fn ($record): string => (string) $record->getKey())->values()->all(), true);
+                        app(WalletTimestampTransition::class)->handleMany(array_values($records->map(static fn ($record): string => (string) $record->getKey())->all()), true);
                     }),
 
                 DeleteBulkAction::make()
                     ->label('Remove from Wallets')
                     ->authorize(fn (): bool => FilamentPermission::hasAbility('voucher.delete'))
                     ->action(function (Collection $records): void {
-                        app(WalletEntryDeletion::class)->handleMany($records->map(static fn ($record): string => (string) $record->getKey())->values()->all());
+                        app(WalletEntryDeletion::class)->handleMany(array_values($records->map(static fn ($record): string => (string) $record->getKey())->all()));
                     }),
             ])
             ->recordUrl(null);

@@ -104,7 +104,7 @@ final class CommunicationDeliveryResource extends Resource
                                     $record->getKey(),
                                     includeGlobal: false,
                                 )
-                                : CommunicationDelivery::query()->findOrFail($record->getKey());
+                                : CommunicationDelivery::query()->whereKey($record->getKey())->firstOrFail();
 
                             $communication = Communication::ownerScopeConfig()->enabled
                                 ? OwnerWriteGuard::findOrFailForOwner(

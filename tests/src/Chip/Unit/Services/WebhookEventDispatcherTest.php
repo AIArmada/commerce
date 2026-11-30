@@ -194,6 +194,24 @@ describe('WebhookEventDispatcher::dispatch', function (): void {
         Event::assertNotDispatched(PaymentRefunded::class);
     });
 
+    it('rejects a purchase event with an incompatible payload before dispatch', function (): void {
+        $dispatcher = new WebhookEventDispatcher;
+        $payload = ['type' => 'payout', 'event_type' => 'purchase.paid'];
+
+        expect(fn () => $dispatcher->dispatch('purchase.paid', $payload))
+            ->toThrow(InvalidArgumentException::class, 'Invalid CHIP purchase webhook payload.');
+
+        Event::assertNotDispatched(PurchasePaid::class);
+    });
+
+    it('rejects a payout event with an incompatible payload before dispatch', function (): void {
+        $dispatcher = new WebhookEventDispatcher;
+        $payload = ['type' => 'purchase', 'event_type' => 'payout.success'];
+
+        expect(fn () => $dispatcher->dispatch('payout.success', $payload))
+            ->toThrow(InvalidArgumentException::class, 'Invalid CHIP payout webhook payload.');
+    });
+
     it('logs warning for unknown event type', function (): void {
         $dispatcher = new WebhookEventDispatcher;
         $payload = ['event_type' => 'unknown.event'];

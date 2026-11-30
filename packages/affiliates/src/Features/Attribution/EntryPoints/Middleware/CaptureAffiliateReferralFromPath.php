@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateDirectory;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use InvalidArgumentException;
 use Symfony\Component\HttpFoundation\Response;
 
 final class CaptureAffiliateReferralFromPath
@@ -50,7 +51,12 @@ final class CaptureAffiliateReferralFromPath
         }
 
         $cookieName = (string) config('affiliates.cookies.name', 'affiliate_session');
+        if ($cookieName === '') {
+            throw new InvalidArgumentException('Affiliate cookie name must not be empty.');
+        }
+
         $cookieValue = $request->cookie($cookieName);
+        $cookieValue = is_string($cookieValue) ? $cookieValue : null;
         $context = $this->buildContext($request);
         $attribution = $this->attributionTracking->track($affiliate->code, $context, $cookieValue);
 

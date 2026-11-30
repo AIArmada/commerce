@@ -60,7 +60,7 @@ final class ZoneCoverageWidget extends Widget
             $rates = $zone->rates
                 ->map(fn ($rate): array => [
                     'name' => $rate->name,
-                    'class' => ucfirst($rate->tax_class),
+                    'class' => ucfirst($rate->tax_class ?? ''),
                     'rate' => number_format($rate->rate / 100, 2) . '%',
                     'is_compound' => (bool) $rate->is_compound,
                 ])

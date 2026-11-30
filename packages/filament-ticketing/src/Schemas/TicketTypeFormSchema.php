@@ -23,6 +23,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\Rules\Unique;
+use InvalidArgumentException;
 
 /**
  * Shared ticket-type form, used by the resource and relation managers alike.
@@ -134,9 +135,15 @@ final class TicketTypeFormSchema
         return MorphToSelect::make('ticketable')
             ->types(
                 fn (TicketableTypeRegistry $registry) => collect($registry->all())->map(
-                    fn (string $class): MorphToSelect\Type => MorphToSelect\Type::make($class)
-                        ->titleAttribute(TicketablePickerColumns::titleAttributeFor($class))
-                        ->searchColumns(TicketablePickerColumns::searchColumnsFor($class))
+                    function (string $class): MorphToSelect\Type {
+                        if (! is_subclass_of($class, Model::class)) {
+                            throw new InvalidArgumentException('Ticketable type must be an Eloquent model.');
+                        }
+
+                        return MorphToSelect\Type::make($class)
+                            ->titleAttribute(TicketablePickerColumns::titleAttributeFor($class))
+                            ->searchColumns(TicketablePickerColumns::searchColumnsFor($class));
+                    }
                 )->toArray()
             )
             ->searchable()

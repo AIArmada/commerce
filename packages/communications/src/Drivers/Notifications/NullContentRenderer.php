@@ -26,14 +26,14 @@ class NullContentRenderer implements ContentRenderer
     ): RenderedContentData {
         $contentHtml = null;
 
-        if (method_exists($notification, 'toMail') && $channel === 'mail') {
+        if (is_object($notification) && method_exists($notification, 'toMail') && $channel === 'mail') {
             $mail = $notification->toMail($notifiable);
             $contentHtml = (string) $mail->render();
         }
 
         return new RenderedContentData(
             channel: $channel,
-            subject: method_exists($notification, 'toSubject') ? $notification->toSubject() : null,
+            subject: is_object($notification) && method_exists($notification, 'toSubject') ? $notification->toSubject() : null,
             contentHtml: $contentHtml,
         );
     }

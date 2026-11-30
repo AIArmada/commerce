@@ -25,7 +25,7 @@ final class UnifiedInvoiceResource extends Resource
 
         $userModel = config('auth.providers.users.model');
 
-        if (is_string($userModel)) {
+        if (is_string($userModel) && is_a($userModel, Model::class, true)) {
             return $userModel;
         }
 

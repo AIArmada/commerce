@@ -10,6 +10,7 @@ use AIArmada\FilamentTicketing\Resources\PassTransferResource;
 use AIArmada\FilamentTicketing\Resources\TicketTypeResource;
 use Filament\Contracts\Plugin;
 use Filament\Panel;
+use Filament\Widgets\Widget;
 
 final class FilamentTicketingPlugin implements Plugin
 {
@@ -63,7 +64,7 @@ final class FilamentTicketingPlugin implements Plugin
         return $r;
     }
 
-    /** @return list<class-string> */
+    /** @return list<class-string<Widget>> */
     private function getWidgets(): array
     {
         return [];

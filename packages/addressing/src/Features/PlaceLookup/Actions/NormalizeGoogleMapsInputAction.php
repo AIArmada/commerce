@@ -188,8 +188,8 @@ final readonly class NormalizeGoogleMapsInputAction implements GoogleMapsInputNo
 
         return match ($status) {
             self::ResolvedStatus => null,
-            self::PartialStatus => __('Google place ID could not be confirmed from this link. The normalized Google Maps URL will still be saved.'),
-            default => __('This Google Maps link could not be fully normalized. It will be saved as-is unless more location details are provided.'),
+            self::PartialStatus => (string) __('Google place ID could not be confirmed from this link. The normalized Google Maps URL will still be saved.'),
+            default => (string) __('This Google Maps link could not be fully normalized. It will be saved as-is unless more location details are provided.'),
         };
     }
 

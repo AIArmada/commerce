@@ -49,7 +49,7 @@ class SuperAdminCommand extends Command
         }
 
         $superAdminRole = (string) config('authz.super_admin_role', 'super_admin');
-        $guards = (array) config('authz.guards', ['web']);
+        $guards = array_values(array_filter((array) config('authz.guards', ['web']), 'is_string'));
         $guard = $this->resolveGuard($guards);
 
         if ($guard === null || ($this->option('create') && $this->option('user') !== null)) {

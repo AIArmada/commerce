@@ -44,8 +44,8 @@ class PortalPayouts extends PortalPage implements HasTable
             ->query(
                 AffiliatePayout::query()
                     ->when($affiliate, fn (Builder $query) => $query
-                        ->where('payee_type', $affiliate->getMorphClass())
-                        ->where('payee_id', $affiliate->getKey()))
+                        ->where('payee_type', $affiliate?->getMorphClass())
+                        ->where('payee_id', $affiliate?->getKey()))
                     ->when(! $affiliate, fn (Builder $query) => $query->whereRaw('1 = 0'))
             )
             ->columns([

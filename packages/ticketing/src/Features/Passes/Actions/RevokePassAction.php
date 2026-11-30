@@ -32,7 +32,7 @@ final readonly class RevokePassAction
 
             $locked->revoked_at ??= CarbonImmutable::now();
             $locked->status_reason = $reason;
-            $locked->status->transitionTo(Revoked::class);
+            $locked->requireState()->transitionTo(Revoked::class);
 
             $this->reservations->releaseAllocations(
                 allocToType: $locked->getMorphClass(),

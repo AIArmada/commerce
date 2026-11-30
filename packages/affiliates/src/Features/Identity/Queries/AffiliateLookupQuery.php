@@ -7,6 +7,7 @@ namespace AIArmada\Affiliates\Features\Identity\Queries;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionLookup;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\CommerceSupport\Support\ConnectionDriver;
+use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use Illuminate\Database\Connection;
@@ -92,10 +93,10 @@ final readonly class AffiliateLookupQuery
             ->when(
                 $driver === 'pgsql',
                 fn (Builder $builder) => $builder->whereRaw(
-                    $column . ' ILIKE ? ' . LikeSearch::escapeClause($builder),
+                    new IdentifierExpression('%s ILIKE ? ' . LikeSearch::escapeClause($builder), [$column]),
                     [LikeSearch::escape($normalized)]
                 ),
-                fn (Builder $builder) => $builder->whereRaw('LOWER(' . $column . ') = ?', [mb_strtolower($normalized)]),
+                fn (Builder $builder) => $builder->whereRaw(new IdentifierExpression('LOWER(%s) = ?', [$column]), [mb_strtolower($normalized)]),
             )
             ->limit(2)
             ->get();

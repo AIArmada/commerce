@@ -48,6 +48,6 @@ final class RevokeReferralInvite
             return $lockedInvite;
         });
 
-        return $revoked->fresh();
+        return $revoked->fresh() ?? throw new LogicException('Revoked referral invite no longer exists.');
     }
 }

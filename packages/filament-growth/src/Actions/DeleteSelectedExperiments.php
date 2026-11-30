@@ -28,7 +28,7 @@ final readonly class DeleteSelectedExperiments
         }
 
         $this->saveExperiment->deleteMany(
-            $records->map(static fn (Experiment $record): string => (string) $record->getKey())->values()->all(),
+            array_values($records->map(static fn (Experiment $record): string => (string) $record->getKey())->all()),
         );
     }
 }

@@ -39,7 +39,7 @@ use Illuminate\Support\Carbon;
  * @property CommunicationDirection $direction
  * @property CommunicationCategory $category
  * @property CommunicationPriority $priority
- * @property string $purpose
+ * @property string|null $purpose
  * @property CommunicationStatus $status
  * @property string|null $idempotency_key
  * @property string|null $locale

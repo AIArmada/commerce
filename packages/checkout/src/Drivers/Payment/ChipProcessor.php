@@ -163,7 +163,7 @@ final class ChipProcessor implements PaymentCompensationInterface, ResolvesProvi
                 status: $paymentStatus,
                 paymentId: $paymentId,
                 transactionId: $purchase->reference_generated,
-                amount: $purchase->purchase->total->getAmount(),
+                amount: $purchase->purchase->getTotalInCents(),
                 currency: $purchase->getCurrency(),
                 gatewayResponse: $gatewayResponse,
                 provider: 'chip',

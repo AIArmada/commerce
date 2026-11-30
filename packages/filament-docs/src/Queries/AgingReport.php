@@ -90,8 +90,7 @@ final readonly class AgingReport
             '90+' => ['from' => null, 'before' => $today->subDays(90)->toDateString()],
         ];
 
-        $selects = [];
-        $bindings = [];
+        $query = DB::query()->fromSub(self::query()->toBase(), 'documents');
 
         foreach ($buckets as $bucket => $range) {
             $condition = match ($bucket) {
@@ -99,10 +98,13 @@ final readonly class AgingReport
                 '90+' => 'due_date < ?',
                 default => 'due_date >= ? AND due_date < ?',
             };
-            $alias = 'bucket_' . preg_replace('/[^a-z0-9]+/', '_', $bucket);
-
-            $selects[] = "SUM(CASE WHEN {$condition} THEN 1 ELSE 0 END) as {$alias}_count";
-            $selects[] = "COALESCE(SUM(CASE WHEN {$condition} THEN {$outstanding} ELSE 0 END), 0) as {$alias}_amount";
+            $alias = match ($bucket) {
+                'current' => 'bucket_current',
+                '1-30' => 'bucket_1_30',
+                '31-60' => 'bucket_31_60',
+                '61-90' => 'bucket_61_90',
+                '90+' => 'bucket_90_',
+            };
 
             $rangeBindings = [];
 
@@ -114,13 +116,11 @@ final readonly class AgingReport
                 $rangeBindings[] = $range['before'];
             }
 
-            $bindings = [...$bindings, ...$rangeBindings, ...$rangeBindings];
+            $query->selectRaw("SUM(CASE WHEN {$condition} THEN 1 ELSE 0 END) as {$alias}_count", $rangeBindings)
+                ->selectRaw("COALESCE(SUM(CASE WHEN {$condition} THEN {$outstanding} ELSE 0 END), 0) as {$alias}_amount", $rangeBindings);
         }
 
-        $row = DB::query()
-            ->fromSub(self::query()->toBase(), 'documents')
-            ->selectRaw(implode(', ', $selects), $bindings)
-            ->first();
+        $row = $query->first();
 
         $summary = [];
 

@@ -7,6 +7,7 @@ namespace AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filamen
 use AIArmada\AffiliateNetwork\Features\Catalog\Actions\CreateOffer;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SiteRecord;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
+use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource;
 use AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\Schemas\AffiliateOfferForm;
@@ -25,10 +26,10 @@ final class CreateAffiliateOffer extends CreateRecord
         $site = app(SitesApi::class)->findByIdUnscoped($siteId);
 
         if (! $site instanceof SiteRecord) {
-            throw (new ModelNotFoundException)->setModel($siteId);
+            throw (new ModelNotFoundException)->setModel(AffiliateSite::class, [$siteId]);
         }
 
-        $owner = OwnerContext::fromTypeAndId($site->ownerType, $site->ownerId);
+        $owner = OwnerContext::fromTypeAndIdOrFail($site->ownerType, $site->ownerId);
 
         return OwnerContext::withOwner($owner, fn (): Model => app(CreateOffer::class)->execute($site, $data));
     }

@@ -327,7 +327,7 @@ final readonly class StockLevelReport
         $values = app(InventoryValues::class)->byItemsAtLocations(
             $method->value,
             (string) config('inventory.defaults.currency', 'MYR'),
-            $items,
+            array_values($items),
         );
 
         /** @var Collection<int, array{inventoryable_type: string, inventoryable_id: string, quantity: int, value: int|null, location_id: string, days_stagnant: int}> $deadStock */
@@ -391,7 +391,7 @@ final readonly class StockLevelReport
                 : 100.0,
             'total_variance_units' => (int) $totalVariance,
             'total_variance_value' => $totalVariance === 0 ? 0 : null,
-            'avg_variance_percentage' => $totalCounts === 0 ? 0.0 : ((int) ($aggregate->undefined_variance_counts ?? 0) > 0 ? null : round((float) $aggregate->avg_variance_percentage, 2)),
+            'avg_variance_percentage' => $totalCounts === 0 ? 0.0 : ((int) ($aggregate->undefined_variance_counts ?? 0) > 0 ? null : round((float) ($aggregate->avg_variance_percentage ?? 0), 2)),
         ];
     }
 }

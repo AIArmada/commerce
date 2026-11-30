@@ -8,6 +8,7 @@ use AIArmada\Cashier\Contracts\InvoiceLineItemContract;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use Stripe\InvoiceLineItem;
 use Stripe\Price;
+use UnexpectedValueException;
 
 /**
  * Wrapper for Stripe invoice line item.
@@ -20,12 +21,14 @@ class StripeInvoiceLineItem implements InvoiceLineItemContract
 
     public function id(): string
     {
-        return $this->item->id;
+        return $this->item->id ?? throw new UnexpectedValueException('Stripe invoice line item has no ID.');
     }
 
     public function description(): ?string
     {
-        return $this->item->description;
+        $description = $this->item->offsetGet('description');
+
+        return is_string($description) ? $description : null;
     }
 
     public function quantity(): int
@@ -38,7 +41,7 @@ class StripeInvoiceLineItem implements InvoiceLineItemContract
      */
     public function rawUnitAmount(): int
     {
-        return $this->item->unit_amount_excluding_tax ?? $this->item->amount;
+        return $this->item->unit_amount_excluding_tax ?? $this->rawTotal();
     }
 
     public function unitAmount(): string
@@ -51,7 +54,12 @@ class StripeInvoiceLineItem implements InvoiceLineItemContract
      */
     public function rawTotal(): int
     {
-        return $this->item->amount;
+        $amount = $this->item->offsetGet('amount');
+        if (! is_int($amount)) {
+            throw new UnexpectedValueException('Stripe invoice line item has no integer amount.');
+        }
+
+        return $amount;
     }
 
     public function total(): string
@@ -61,7 +69,12 @@ class StripeInvoiceLineItem implements InvoiceLineItemContract
 
     public function currency(): string
     {
-        return mb_strtoupper($this->item->currency);
+        $currency = $this->item->offsetGet('currency');
+        if (! is_string($currency) || $currency === '') {
+            throw new UnexpectedValueException('Stripe invoice line item has no currency.');
+        }
+
+        return mb_strtoupper($currency);
     }
 
     public function isProration(): bool

@@ -29,7 +29,7 @@ final readonly class ActivatePassAction
             }
 
             $locked->activated_at ??= CarbonImmutable::now();
-            $locked->status->transitionTo(Activated::class);
+            $locked->requireState()->transitionTo(Activated::class);
 
             return $locked;
         });

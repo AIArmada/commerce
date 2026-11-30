@@ -129,7 +129,7 @@ final class CreateFeedbackFormFromTemplateAction implements CreatesFormsFromTemp
                 }
             }
 
-            return $form->fresh();
+            return $form->fresh() ?? throw (new ModelNotFoundException)->setModel(FeedbackForm::class, [$form->getKey()]);
         });
     }
 }

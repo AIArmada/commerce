@@ -14,7 +14,7 @@ final readonly class SeedAddressStatesAction implements StateDatasetSeeder
 {
     /**
      * @param  array<int, mixed>|null  $states
-     * @param  ?callable(string, int, int, ?string=): void  $progress
+     * @param  (callable(string, int, int, string=): void)|null  $progress
      * @return array{created: int, updated: int, skipped: int}
      */
     public function execute(?array $states = null, ?callable $progress = null): array
@@ -24,7 +24,7 @@ final readonly class SeedAddressStatesAction implements StateDatasetSeeder
 
     /**
      * @param  array<int, mixed>|null  $states
-     * @param  ?callable(string, int, int, ?string=): void  $progress
+     * @param  (callable(string, int, int, string=): void)|null  $progress
      * @return array{created: int, updated: int, skipped: int}
      */
     private function seed(?array $states, ?callable $progress): array
@@ -32,7 +32,13 @@ final readonly class SeedAddressStatesAction implements StateDatasetSeeder
         if ($states === null) {
             $path = __DIR__ . '/../../../../resources/data/states.json';
 
-            $states = json_decode(file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
+            $contents = file_get_contents($path);
+
+            if ($contents === false) {
+                throw new RuntimeException('State data file could not be read.');
+            }
+
+            $states = json_decode($contents, true, 512, JSON_THROW_ON_ERROR);
         }
 
         if (! is_array($states)) {

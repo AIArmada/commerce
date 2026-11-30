@@ -14,6 +14,7 @@ use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateReportingReader;
 use AIArmada\Affiliates\States\Active;
+use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
@@ -68,10 +69,6 @@ final readonly class ReadConversionReporting implements ConversionReportingReade
         $affiliatesTable = $reference->table;
         $grammar = $connection->getQueryGrammar();
         $purposeColumn = $grammar->wrap("{$affiliatesTable}.purpose");
-        $valueColumn = $grammar->wrap("{$conversionsTable}.value_minor");
-        $idColumn = $grammar->wrap("{$conversionsTable}.id");
-        $parentColumn = $grammar->wrap("{$conversionsTable}.parent_conversion_id");
-        $revenueExpression = "COALESCE({$valueColumn}, 0)";
 
         $query = $connection->table($conversionsTable)
             ->join($affiliatesTable, static function (JoinClause $join) use ($conversionsTable, $affiliatesTable): void {
@@ -88,8 +85,8 @@ final readonly class ReadConversionReporting implements ConversionReportingReade
                 "{$affiliatesTable}.id as affiliate_id",
                 "{$affiliatesTable}.name as affiliate_name",
                 "{$conversionsTable}.commission_currency as currency",
-                $connection->raw("SUM({$revenueExpression}) as revenue_minor"),
-                $connection->raw("COUNT(CASE WHEN {$parentColumn} IS NULL THEN {$idColumn} END) as conversions"),
+                new IdentifierExpression('SUM(COALESCE(%s, 0)) as revenue_minor', ["{$conversionsTable}.value_minor"]),
+                new IdentifierExpression('COUNT(CASE WHEN %s IS NULL THEN %s END) as conversions', ["{$conversionsTable}.parent_conversion_id", "{$conversionsTable}.id"]),
                 $connection->raw('0 AS commission_minor'),
             ])
             ->whereBetween("{$conversionsTable}.occurred_at", [$start, $end])
@@ -167,7 +164,7 @@ final readonly class ReadConversionReporting implements ConversionReportingReade
                 }
             })
             ->toBase()
-            ->selectRaw("{$attributions}.source AS source, {$attributions}.campaign AS campaign, COUNT(CASE WHEN {$conversions}.parent_conversion_id IS NULL THEN 1 END) AS conversions")
+            ->select(new IdentifierExpression('%s AS source, %s AS campaign, COUNT(CASE WHEN %s IS NULL THEN 1 END) AS conversions', ["{$attributions}.source", "{$attributions}.campaign", "{$conversions}.parent_conversion_id"]))
             ->groupBy("{$attributions}.source", "{$attributions}.campaign")->get();
 
         $sources = [];
@@ -247,6 +244,7 @@ final readonly class ReadConversionReporting implements ConversionReportingReade
         return $query;
     }
 
+    /** @return literal-string */
     private function moneyExpression(): string
     {
         return 'commission_currency AS currency, COUNT(CASE WHEN parent_conversion_id IS NULL THEN 1 END) AS conversions, COALESCE(SUM(value_minor), 0) AS revenue_minor, COALESCE(SUM(commission_minor), 0) AS commission_minor';
@@ -258,7 +256,7 @@ final readonly class ReadConversionReporting implements ConversionReportingReade
      */
     private function project(Collection $rows): array
     {
-        return $rows->map(static fn (stdClass $row): ConversionReportRow => new ConversionReportRow(
+        return array_values($rows->map(static fn (stdClass $row): ConversionReportRow => new ConversionReportRow(
             currency: isset($row->currency) ? (string) $row->currency : null,
             conversions: (int) $row->conversions,
             revenueMinor: (int) $row->revenue_minor,
@@ -270,6 +268,6 @@ final readonly class ReadConversionReporting implements ConversionReportingReade
             subjectType: isset($row->subject_type) ? (string) $row->subject_type : null,
             subjectKey: isset($row->subject_key) ? (string) $row->subject_key : null,
             subjectTitleSnapshot: isset($row->subject_title_snapshot) ? (string) $row->subject_title_snapshot : null,
-        ))->values()->all();
+        ))->all());
     }
 }

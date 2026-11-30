@@ -172,8 +172,10 @@ trait ManagesPaymentMethods
             throw new AuthorizationException('Payment method is not accessible for the current owner context.');
         }
 
-        if ($this->hasChipId()) {
-            Cashier::chip()->deleteClientRecurringToken($this->chipId(), $paymentMethodId);
+        $clientId = $this->chipId();
+
+        if ($clientId !== null) {
+            Cashier::chip()->deleteClientRecurringToken($clientId, $paymentMethodId);
         }
 
         $store->deleteForBillable($subject, $paymentMethodId);
@@ -183,9 +185,11 @@ trait ManagesPaymentMethods
     {
         $tokens = Cashier::paymentMethodStore()->allForBillable($this->paymentMethodSubject());
 
-        if ($this->hasChipId()) {
+        $clientId = $this->chipId();
+
+        if ($clientId !== null) {
             foreach ($tokens as $token) {
-                Cashier::chip()->deleteClientRecurringToken($this->chipId(), $token->recurringToken());
+                Cashier::chip()->deleteClientRecurringToken($clientId, $token->recurringToken());
             }
         }
 
@@ -300,11 +304,13 @@ trait ManagesPaymentMethods
      */
     protected function chipRecurringTokens(): array
     {
-        if (! $this->hasChipId()) {
+        $clientId = $this->chipId();
+
+        if ($clientId === null) {
             return [];
         }
 
-        $response = Cashier::chip()->listClientRecurringTokens($this->chipId());
+        $response = Cashier::chip()->listClientRecurringTokens($clientId);
         $results = $response['results'] ?? [];
 
         return is_array($results) ? array_values(array_filter($results, 'is_array')) : [];
@@ -333,11 +339,13 @@ trait ManagesPaymentMethods
     {
         Cashier::paymentMethodStore()->assertBillableAccess($this->paymentMethodSubject());
 
-        if (! $this->hasChipId()) {
+        $clientId = $this->chipId();
+
+        if ($clientId === null) {
             return null;
         }
 
-        $token = Cashier::chip()->getClientRecurringToken($this->chipId(), $paymentMethodId);
+        $token = Cashier::chip()->getClientRecurringToken($clientId, $paymentMethodId);
 
         if ($token === []) {
             return null;

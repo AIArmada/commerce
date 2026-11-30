@@ -100,7 +100,7 @@ final readonly class ResolveAddressGeographyAction implements AddressGeographyRe
 
             $pending = [];
 
-            foreach ($this->references->activeContainmentParents($frontier) as $parent) {
+            foreach ($this->references->activeContainmentParents(array_values($frontier)) as $parent) {
                 if (! isset($visited[$parent['parent_id']])) {
                     $pending[$parent['parent_id']] = $parent['parent_id'];
                 }
@@ -137,6 +137,10 @@ final readonly class ResolveAddressGeographyAction implements AddressGeographyRe
         }
 
         $state = $states->first();
+
+        if (! $state instanceof State) {
+            throw ValidationException::withMessages(['state' => 'The address state is missing.']);
+        }
 
         if ($address->stateId !== null && $address->state !== null && mb_trim($address->state) !== ''
             && ! in_array(mb_strtolower(mb_trim($address->state)), [mb_strtolower($state->name), mb_strtolower($state->code ?? ''), mb_strtolower($country->iso2 . '-' . $state->code)], true)) {

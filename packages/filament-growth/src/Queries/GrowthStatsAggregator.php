@@ -46,8 +46,7 @@ final class GrowthStatsAggregator
 
         $totalExperiments = (int) ($experiments->first()?->getAttribute('total_experiments') ?? 0);
         $activeExperiments = (int) ($experiments->first()?->getAttribute('active_experiments') ?? 0);
-        $aggregator = app(AggregateExperimentMetrics::class);
-        $batch = self::safeAggregateExperimentMetricsBatch($aggregator, $experiments);
+        $batch = self::safeAggregateExperimentMetricsBatch($experiments);
         $metricsByExperiment = $batch['results'] ?? [];
 
         $summary = $experiments->reduce(function (array $carry, Experiment $experiment) use ($metricsByExperiment): array {
@@ -114,12 +113,10 @@ final class GrowthStatsAggregator
      * @param  \Illuminate\Database\Eloquent\Collection<int, Experiment>  $experiments
      * @return array{results: array<string, array<string, mixed>>, variant_count: int, assignment_count: int}|null
      */
-    private static function safeAggregateExperimentMetricsBatch(object $aggregator, Collection $experiments): ?array
+    private static function safeAggregateExperimentMetricsBatch(Collection $experiments): ?array
     {
         try {
-            $batch = $aggregator->handleMany($experiments);
-
-            return is_array($batch) ? $batch : null;
+            return app(AggregateExperimentMetrics::class)->handleMany($experiments);
         } catch (Throwable) {
             return null;
         }

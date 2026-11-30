@@ -39,7 +39,7 @@ final readonly class ReservationReconciliationQuery implements ReservationReconc
                 $references = $rows->map(static fn ($row): string => (string) $row->order_id)->values()->all();
                 $matches = [];
 
-                foreach ($this->movements->matching($references) as $movement) {
+                foreach ($this->movements->matching(array_values($references)) as $movement) {
                     $matches[$this->identity($movement['reference'], $movement['owner_type'], $movement['owner_id'], $ownerScoped)] = true;
                 }
 

@@ -28,7 +28,7 @@ final class ReadPayoutEventHistory implements PayoutEventHistory
             return [];
         }
 
-        return AffiliatePayoutEvent::query()
+        return array_values(AffiliatePayoutEvent::query()
             ->where('affiliate_payout_id', $payoutId)
             ->orderByDesc('created_at')
             ->orderByDesc('id')
@@ -41,8 +41,7 @@ final class ReadPayoutEventHistory implements PayoutEventHistory
                 $event->notes,
                 $event->created_at?->toIso8601String(),
             ))
-            ->values()
-            ->all();
+            ->all());
     }
 
     private function assertSharedConnection(): void

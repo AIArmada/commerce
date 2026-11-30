@@ -13,7 +13,7 @@ final class VolumeTierQuery implements VolumeTierReader
 {
     public function forProgram(string $programId): array
     {
-        return AffiliateVolumeTier::query()
+        return array_values(AffiliateVolumeTier::query()
             ->where(static fn (Builder $query) => $query->whereNull('program_id')->orWhere('program_id', $programId))
             ->orderBy('min_volume_minor')
             ->orderBy('id')
@@ -23,7 +23,6 @@ final class VolumeTierQuery implements VolumeTierReader
                 $tier->currencyCode(),
                 $tier->commission_rate_basis_points,
             ))
-            ->values()
-            ->all();
+            ->all());
     }
 }

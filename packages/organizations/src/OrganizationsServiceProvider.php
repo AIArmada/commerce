@@ -77,7 +77,7 @@ final class OrganizationsServiceProvider extends PackageServiceProvider
         $this->app->scoped(OwnerResolverInterface::class, OrganizationOwnerResolver::class);
 
         /** @var Router $router */
-        $router = $this->app['router'];
+        $router = $this->app->make('router');
         $router->aliasMiddleware('current.organization', CurrentOrganizationMiddleware::class);
     }
 }

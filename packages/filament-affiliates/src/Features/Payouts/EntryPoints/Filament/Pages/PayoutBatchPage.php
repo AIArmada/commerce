@@ -197,7 +197,7 @@ final class PayoutBatchPage extends Page implements HasForms, HasTable
 
                         $payout = (bool) config('affiliates.owner.enabled', false)
                             ? OwnerWriteGuard::findOrFailForOwner(AffiliatePayout::class, $record->getKey())
-                            : AffiliatePayout::findOrFail($record->getKey());
+                            : AffiliatePayout::query()->whereKey($record->getKey())->firstOrFail();
 
                         $result = app(PayoutAdministration::class)->process((string) $payout->getKey());
 
@@ -232,7 +232,7 @@ final class PayoutBatchPage extends Page implements HasForms, HasTable
 
                         $payout = (bool) config('affiliates.owner.enabled', false)
                             ? OwnerWriteGuard::findOrFailForOwner(AffiliatePayout::class, $record->getKey())
-                            : AffiliatePayout::findOrFail($record->getKey());
+                            : AffiliatePayout::query()->whereKey($record->getKey())->firstOrFail();
 
                         app(PayoutAdministration::class)->updateStatus(
                             (string) $payout->getKey(),

@@ -18,7 +18,7 @@ final readonly class ReadAreaReferencesAction implements AreaReferenceReader
             return [];
         }
 
-        return ModelResolver::areaNameClass()::query()
+        return array_values(ModelResolver::areaNameClass()::query()
             ->whereIn('address_area_id', $areaIds)
             ->when($source !== null, static fn ($query) => $query->where('source', $source))
             ->get(['address_area_id', 'name', 'name_type', 'is_preferred'])
@@ -28,8 +28,7 @@ final readonly class ReadAreaReferencesAction implements AreaReferenceReader
                 'name_type' => (string) $alias->getAttribute('name_type'),
                 'is_preferred' => (bool) $alias->getAttribute('is_preferred'),
             ])
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function activeContainmentParents(array $childIds): array
@@ -40,7 +39,7 @@ final readonly class ReadAreaReferencesAction implements AreaReferenceReader
 
         $today = CarbonImmutable::now();
 
-        return ModelResolver::areaRelationshipClass()::query()
+        return array_values(ModelResolver::areaRelationshipClass()::query()
             ->whereIn('child_address_area_id', $childIds)
             ->where('relationship_type', 'contains')
             ->whereHas('parent', static fn ($query) => $query->where('is_active', true))
@@ -52,8 +51,7 @@ final readonly class ReadAreaReferencesAction implements AreaReferenceReader
                 'child_id' => (string) $edge->getAttribute('child_address_area_id'),
                 'hierarchy_type' => $edge->getAttribute('hierarchy_type') === null ? null : (string) $edge->getAttribute('hierarchy_type'),
             ])
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function countryExists(string $countryCode): bool
@@ -63,8 +61,8 @@ final readonly class ReadAreaReferencesAction implements AreaReferenceReader
 
     public function countryCodes(): array
     {
-        return ModelResolver::countryClass()::query()->pluck('iso2')
-            ->map(static fn ($code): string => mb_strtoupper((string) $code))->values()->all();
+        return array_values(ModelResolver::countryClass()::query()->pluck('iso2')
+            ->map(static fn ($code): string => mb_strtoupper((string) $code))->all());
     }
 
     public function areaIdForSource(string $countryCode, string $source, string $sourceId): ?string

@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\Cart\Conditions;
 
+use AIArmada\Cart\Cart;
 use AIArmada\Cart\Conditions\Enums\ConditionPhase;
 use AIArmada\Cart\Contracts\RulesFactoryInterface;
+use AIArmada\Cart\Models\CartItem;
 use AIArmada\Cart\Services\BuiltInRulesFactory;
 
 /**
@@ -28,10 +30,12 @@ use AIArmada\Cart\Services\BuiltInRulesFactory;
  */
 final class ConditionPresets
 {
+    /** @var RulesFactoryInterface<Cart, CartItem>|null */
     private static ?RulesFactoryInterface $rulesFactory = null;
 
     private static bool $hasRememberedOctaneDefaults = false;
 
+    /** @var RulesFactoryInterface<Cart, CartItem>|null */
     private static ?RulesFactoryInterface $octaneRulesFactory = null;
 
     // =========================================================================
@@ -647,6 +651,8 @@ final class ConditionPresets
 
     /**
      * Get or create the rules factory instance.
+     *
+     * @return RulesFactoryInterface<Cart, CartItem>
      */
     private static function getRulesFactory(): RulesFactoryInterface
     {
@@ -659,6 +665,8 @@ final class ConditionPresets
 
     /**
      * Set custom rules factory (for testing or custom implementations).
+     *
+     * @param  RulesFactoryInterface<Cart, CartItem>  $factory
      */
     public static function setRulesFactory(RulesFactoryInterface $factory): void
     {

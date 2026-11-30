@@ -96,7 +96,7 @@ final class GoalsReportService implements GoalsReportRead, ReportInterface
      */
     public function rows(?string $trackedPropertyId = null, ?string $from = null, ?string $until = null, ?string $signalSegmentId = null): array
     {
-        return collect($this->configuration->goals($trackedPropertyId))
+        return array_values(collect($this->configuration->goals($trackedPropertyId))
             ->map(function (GoalDefinition $goal) use ($from, $until, $signalSegmentId): array {
                 $query = $this->goalEventQuery($goal, $from, $until, $signalSegmentId);
                 $ranked = $query->toBase()
@@ -134,8 +134,7 @@ final class GoalsReportService implements GoalsReportRead, ReportInterface
                     'last_hit_at' => $metrics->max('last_hit_at'),
                 ];
             })
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

@@ -173,6 +173,12 @@ final readonly class SaveFeedbackFormStructureAction
             $query->lockForUpdate();
         }
 
-        return $query->firstOrFail();
+        $record = $query->firstOrFail();
+
+        if (! $record instanceof $modelClass) {
+            throw new InvalidArgumentException('Unexpected feedback model type.');
+        }
+
+        return $record;
     }
 }

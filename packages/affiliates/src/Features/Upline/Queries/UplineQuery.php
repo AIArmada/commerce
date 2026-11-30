@@ -53,7 +53,7 @@ final readonly class UplineQuery
         )->when($depth !== null, static fn ($query) => $query->where('depth', $depth))
             ->orderBy('depth')->orderBy($target)->get();
 
-        $members = $this->identity->members($paths->pluck($target)->all(), $this->connectionIdentity());
+        $members = $this->identity->members(array_values($paths->pluck($target)->map(static fn (mixed $id): string => (string) $id)->all()), $this->connectionIdentity());
         $result = [];
 
         foreach ($paths as $path) {
@@ -73,7 +73,7 @@ final readonly class UplineQuery
         $affiliate = $this->identity->requireMember($affiliateId, $this->connectionIdentity());
 
         return $this->isEnabled() && $affiliate->commercial
-            ? $this->descendantPaths($affiliateId)->pluck('descendant_id')->all()
+            ? array_values($this->descendantPaths($affiliateId)->pluck('descendant_id')->map(static fn (mixed $id): string => (string) $id)->all())
             : [];
     }
 
@@ -92,7 +92,7 @@ final readonly class UplineQuery
             return 0;
         }
 
-        $descendantIds = $this->descendantPaths($affiliateId)->pluck('descendant_id')->all();
+        $descendantIds = array_values($this->descendantPaths($affiliateId)->pluck('descendant_id')->map(static fn (mixed $id): string => (string) $id)->all());
         $reference = $affiliate->currency !== null && mb_trim($affiliate->currency) !== ''
             ? mb_strtoupper(mb_trim($affiliate->currency))
             : RevenueVolume::default();
@@ -121,7 +121,7 @@ final readonly class UplineQuery
         $members = [];
 
         if ($this->isEnabled() && $root->commercial && $maxDepth > 0) {
-            $ids = $this->descendantPaths($affiliateId)->where('depth', '<=', $maxDepth)->pluck('descendant_id')->all();
+            $ids = array_values($this->descendantPaths($affiliateId)->where('depth', '<=', $maxDepth)->pluck('descendant_id')->map(static fn (mixed $id): string => (string) $id)->all());
             $members = $this->identity->members($ids, $this->connectionIdentity());
         }
 

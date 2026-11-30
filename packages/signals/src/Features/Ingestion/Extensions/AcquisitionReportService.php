@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Signals\Features\Ingestion\Extensions;
 
 use AIArmada\CommerceSupport\Support\ConnectionDriver;
+use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\Signals\Contracts\ReportInterface;
 use AIArmada\Signals\Features\Ingestion\Api\AcquisitionReportRead;
@@ -54,7 +55,7 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
             ->selectRaw('COUNT(*) as attributed_events')
             ->selectRaw('COUNT(DISTINCT COALESCE(signal_identity_id, signal_session_id, id)) as visitors')
             ->selectRaw("SUM(CASE WHEN event_category = 'conversion' THEN 1 ELSE 0 END) as conversions")
-            ->selectRaw("COUNT(DISTINCT {$campaignExpression}) as campaigns")
+            ->addSelect(new IdentifierExpression('COUNT(DISTINCT %s) as campaigns', [$campaignExpression]))
             ->first();
 
         return [
@@ -77,7 +78,7 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
         $operator = ConnectionDriver::name($query->getConnection()) === 'pgsql' ? 'ILIKE' : 'LIKE';
 
         return $query->whereRaw(
-            "({$expression}) {$operator} ? " . LikeSearch::escapeClause($query),
+            new IdentifierExpression("(%s) {$operator} ? " . LikeSearch::escapeClause($query), [$expression]),
             [LikeSearch::contains($search)],
         );
     }
@@ -106,25 +107,25 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
         return $query
             ->select('tracked_property_id')
             ->selectRaw('MIN(CAST(id AS text)) as id')
-            ->selectRaw("COALESCE({$sourceExpression}, 'direct') as acquisition_source")
-            ->selectRaw("COALESCE({$mediumExpression}, 'direct') as acquisition_medium")
-            ->selectRaw("COALESCE({$campaignExpression}, '(none)') as acquisition_campaign")
-            ->selectRaw("COALESCE({$contentExpression}, '(none)') as acquisition_content")
-            ->selectRaw("COALESCE({$termExpression}, '(none)') as acquisition_term")
-            ->selectRaw("COALESCE({$referrerExpression}, '(direct)') as acquisition_referrer")
+            ->addSelect(new IdentifierExpression("COALESCE(%s, 'direct') as acquisition_source", [$sourceExpression]))
+            ->addSelect(new IdentifierExpression("COALESCE(%s, 'direct') as acquisition_medium", [$mediumExpression]))
+            ->addSelect(new IdentifierExpression("COALESCE(%s, '(none)') as acquisition_campaign", [$campaignExpression]))
+            ->addSelect(new IdentifierExpression("COALESCE(%s, '(none)') as acquisition_content", [$contentExpression]))
+            ->addSelect(new IdentifierExpression("COALESCE(%s, '(none)') as acquisition_term", [$termExpression]))
+            ->addSelect(new IdentifierExpression("COALESCE(%s, '(direct)') as acquisition_referrer", [$referrerExpression]))
             ->selectRaw('COUNT(*) as events')
             ->selectRaw('COUNT(DISTINCT COALESCE(signal_identity_id, signal_session_id, id)) as visitors')
             ->selectRaw("SUM(CASE WHEN event_category = 'conversion' THEN 1 ELSE 0 END) as conversions")
-            ->selectRaw(SignalReportRevenue::conditionalRevenueExpression() . ' as revenue_minor')
+            ->addSelect(new IdentifierExpression('%s as revenue_minor', [SignalReportRevenue::conditionalRevenueExpression()]))
             ->selectRaw('MAX(occurred_at) as last_seen_at')
             ->with('trackedProperty')
             ->groupBy('tracked_property_id')
-            ->groupByRaw($sourceExpression)
-            ->groupByRaw($mediumExpression)
-            ->groupByRaw($campaignExpression)
-            ->groupByRaw($contentExpression)
-            ->groupByRaw($termExpression)
-            ->groupByRaw($referrerExpression);
+            ->groupBy($sourceExpression)
+            ->groupBy($mediumExpression)
+            ->groupBy($campaignExpression)
+            ->groupBy($contentExpression)
+            ->groupBy($termExpression)
+            ->groupBy($referrerExpression);
     }
 
     /**
@@ -183,20 +184,29 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
 
         if ($attributionModel === SavedSignalReportDefinition::ATTRIBUTION_MODEL_FIRST_TOUCH) {
             foreach (self::DIMENSIONS as $field) {
-                $history->selectRaw("CASE WHEN MIN(CASE WHEN {$field} IS NOT NULL THEN occurred_at END) OVER (PARTITION BY {$partition}) <= occurred_at THEN FIRST_VALUE({$field}) OVER (PARTITION BY {$partition} ORDER BY CASE WHEN {$field} IS NULL THEN 1 ELSE 0 END, occurred_at, id) END AS attributed_{$field}");
+                $history->addSelect(new IdentifierExpression(
+                    'CASE WHEN MIN(CASE WHEN %1$s IS NOT NULL THEN occurred_at END) OVER (PARTITION BY ' . $partition . ') <= occurred_at THEN FIRST_VALUE(%1$s) OVER (PARTITION BY ' . $partition . ' ORDER BY CASE WHEN %1$s IS NULL THEN 1 ELSE 0 END, occurred_at, id) END AS %2$s',
+                    [$field, 'attributed_' . $field],
+                ));
             }
 
             return $query->fromSub($history, $table);
         }
 
         foreach (self::DIMENSIONS as $field) {
-            $history->selectRaw("COUNT({$field}) OVER (PARTITION BY {$partition} ORDER BY occurred_at RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS touch_group_{$field}");
+            $history->addSelect(new IdentifierExpression(
+                'COUNT(%1$s) OVER (PARTITION BY ' . $partition . ' ORDER BY occurred_at RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS %2$s',
+                [$field, 'touch_group_' . $field],
+            ));
         }
 
         $attributed = $history->newQuery()->fromSub($history, 'attribution_history')->select('attribution_history.*');
 
         foreach (self::DIMENSIONS as $field) {
-            $attributed->selectRaw("FIRST_VALUE({$field}) OVER (PARTITION BY {$partition}, touch_group_{$field} ORDER BY CASE WHEN {$field} IS NULL THEN 1 ELSE 0 END, occurred_at DESC, id DESC) AS attributed_{$field}");
+            $attributed->addSelect(new IdentifierExpression(
+                'FIRST_VALUE(%1$s) OVER (PARTITION BY ' . $partition . ', %2$s ORDER BY CASE WHEN %1$s IS NULL THEN 1 ELSE 0 END, occurred_at DESC, id DESC) AS %3$s',
+                [$field, 'touch_group_' . $field, 'attributed_' . $field],
+            ));
         }
 
         return $query->fromSub($attributed, $table);

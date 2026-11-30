@@ -15,7 +15,7 @@ final readonly class RewardDecisionHistoryQuery implements RewardDecisionHistory
     {
         RewardAwardGuard::findAwardOrFail($awardId);
 
-        return RewardAwardEntry::query()
+        return array_values(RewardAwardEntry::query()
             ->where('award_id', $awardId)
             ->orderBy('seq')
             ->get(['from_status', 'to_status', 'reason', 'actor_role', 'decided_at'])
@@ -25,15 +25,14 @@ final readonly class RewardDecisionHistoryQuery implements RewardDecisionHistory
                 'decided_by' => $entry->actor_role,
                 'decided_at' => (string) $entry->decided_at,
             ])
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function appealHistory(string $appealId): array
     {
         RewardAwardGuard::findAppealOrFail($appealId);
 
-        return RewardAppealDecision::query()
+        return array_values(RewardAppealDecision::query()
             ->where('appeal_id', $appealId)
             ->orderBy('seq')
             ->get(['from_status', 'to_status', 'reason', 'actor_role', 'decided_at'])
@@ -43,7 +42,6 @@ final readonly class RewardDecisionHistoryQuery implements RewardDecisionHistory
                 'decided_by' => $decision->actor_role,
                 'decided_at' => (string) $decision->decided_at,
             ])
-            ->values()
-            ->all();
+            ->all());
     }
 }

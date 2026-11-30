@@ -70,6 +70,10 @@ final class UserWildcardPermissions
             $user->unsetRelation('roles');
         }
 
+        if (! method_exists($user, 'getAllPermissions')) {
+            return [];
+        }
+
         $wildcards = [];
 
         foreach ($user->getAllPermissions() as $permission) {

@@ -128,12 +128,12 @@ final readonly class RefundRewardPointsAction
                     'Refund operation key',
                 );
 
-                $winner = RewardPointMovement::query()
+                $winner = array_values(RewardPointMovement::query()
                     ->where('aggregate_operation_key', $refundOperationKey)
                     ->where('kind', RewardPointMovementKind::Refund)
                     ->orderBy('operation_key')
                     ->get()
-                    ->all();
+                    ->all());
 
                 if ($winner === []) {
                     throw $exception;
@@ -177,12 +177,12 @@ final readonly class RefundRewardPointsAction
         );
 
         if (! $operation->wasRecentlyCreated) {
-            $existing = RewardPointMovement::query()
+            $existing = array_values(RewardPointMovement::query()
                 ->where('aggregate_operation_key', $refundOperationKey)
                 ->where('kind', RewardPointMovementKind::Refund)
                 ->orderBy('operation_key')
                 ->get()
-                ->all();
+                ->all());
 
             if ($existing === []) {
                 throw new InvalidArgumentException('Refund claim is incoherent; refusing to reallocate.');

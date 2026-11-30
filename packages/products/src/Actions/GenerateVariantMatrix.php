@@ -51,10 +51,9 @@ final readonly class GenerateVariantMatrix implements VariantGeneratorInterface
      */
     public function generate(string $productId): array
     {
-        return $this->generateForProduct($productId, false)
+        return array_values($this->generateForProduct($productId, false)
             ->map(static fn (Variant $variant): string => (string) $variant->getKey())
-            ->values()
-            ->all();
+            ->all());
     }
 
     /** @return Collection<int, Variant> */

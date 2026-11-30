@@ -32,7 +32,7 @@ final readonly class VoidPassAction
 
             $locked->voided_at ??= CarbonImmutable::now();
             $locked->status_reason = $reason;
-            $locked->status->transitionTo(Voided::class);
+            $locked->requireState()->transitionTo(Voided::class);
 
             $this->reservations->releaseAllocations(
                 allocToType: $locked->getMorphClass(),

@@ -93,7 +93,7 @@ class SyncTrackingAction extends Action
                 }
 
                 $result = app(BulkShipmentOperations::class)->syncTracking(
-                    $trackableShipments->map(fn (Shipment $shipment): string => (string) $shipment->getKey())->values()->all(),
+                    array_values($trackableShipments->map(fn (Shipment $shipment): string => (string) $shipment->getKey())->all()),
                 );
                 $successCount = $result->succeeded;
                 $failCount = $result->failed;

@@ -10,7 +10,6 @@ use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use Filament\Actions\ViewAction;
 use Filament\Support\Enums\FontWeight;
 use Filament\Tables\Columns\Column;
-use Filament\Tables\Columns\ColumnGroup;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\Layout\Component;
 use Filament\Tables\Columns\Layout\Panel;
@@ -146,7 +145,7 @@ final class PurchaseTable
     }
 
     /**
-     * @param  array<int, Column|ColumnGroup|Component>  $components
+     * @param  array<int, Column|Component>  $components
      */
     private static function glowingSplit(array $components): Split
     {
@@ -156,7 +155,7 @@ final class PurchaseTable
     }
 
     /**
-     * @param  array<int, Column|ColumnGroup|Component>  $components
+     * @param  array<int, Column|Component>  $components
      */
     private static function softShadowPanel(array $components): Panel
     {
@@ -166,7 +165,7 @@ final class PurchaseTable
     }
 
     /**
-     * @param  array<int, Column|ColumnGroup|Component>  $components
+     * @param  array<int, Column|Component>  $components
      */
     private static function cardedStack(array $components): Stack
     {

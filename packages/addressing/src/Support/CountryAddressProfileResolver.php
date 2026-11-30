@@ -442,9 +442,14 @@ final class CountryAddressProfileResolver
      * (districts own mukim and locality rows there) but stay state-gated
      * in KL (no districts exist), so district-less states keep working.
      *
-     * @param  ?callable(string $role, string $ancestorRole, ?string $stateId): bool  $hasStructuralLinks
+     * @param  (callable(string, string, ?string): bool)|null  $hasStructuralLinks
      */
     public function effectiveParentLevel(mixed $country, string $role, mixed $stateId, ?callable $hasStructuralLinks = null): ?AddressLevelDefinition
+    {
+        return $this->resolveEffectiveParentLevel($country, $role, $stateId, $hasStructuralLinks);
+    }
+
+    private function resolveEffectiveParentLevel(mixed $country, string $role, mixed $stateId, ?callable $hasStructuralLinks): ?AddressLevelDefinition
     {
         $definition = $this->definitionForRole($country, $role);
 
@@ -507,7 +512,7 @@ final class CountryAddressProfileResolver
      * never mixes differently-scoped selectors. Apps override with
      * addressing.fields.group_subdivision_locality.
      *
-     * @param  ?callable(string $role, string $ancestorRole, ?string $stateId): bool  $hasStructuralLinks
+     * @param  (callable(string, string, ?string): bool)|null  $hasStructuralLinks
      */
     public function shouldGroupSubdivisionLocality(mixed $country, mixed $stateId, ?callable $hasStructuralLinks = null): bool
     {
@@ -515,8 +520,8 @@ final class CountryAddressProfileResolver
             return false;
         }
 
-        $subdivisionGate = $this->effectiveParentLevel($country, 'administrative_subdivision', $stateId, $hasStructuralLinks);
-        $localityGate = $this->effectiveParentLevel($country, 'postal_locality', $stateId, $hasStructuralLinks);
+        $subdivisionGate = $this->resolveEffectiveParentLevel($country, 'administrative_subdivision', $stateId, $hasStructuralLinks);
+        $localityGate = $this->resolveEffectiveParentLevel($country, 'postal_locality', $stateId, $hasStructuralLinks);
 
         return $subdivisionGate !== null
             && $localityGate !== null

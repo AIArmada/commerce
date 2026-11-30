@@ -36,6 +36,10 @@ final readonly class SyncUserPermissions
         $permissionIds = array_values(array_unique($permissionIds));
         $permissionClass = $this->registrar->getPermissionClass();
         $permissionModel = new $permissionClass;
+        if (! $permissionModel instanceof Model) {
+            throw new AuthorizationException('The configured permission must be an Eloquent model.');
+        }
+
         if ($permissionModel instanceof Permission) {
             foreach ($permissionIds as $id) {
                 if (! Str::isUuid($id)) {
@@ -52,8 +56,11 @@ final readonly class SyncUserPermissions
             }
 
             $eligible = $permissionModel->newQuery()->where('guard_name', $guard);
-            if ($permissionIds !== [] && (clone $eligible)->whereKey($permissionIds)->orderBy($permissionModel->getKeyName())->lockForUpdate()->get([$permissionModel->getKeyName()])->count() !== count($permissionIds)) {
-                throw new AuthorizationException('One or more selected permissions are invalid for the current guard.');
+            if ($permissionIds !== []) {
+                $lockedIds = (clone $eligible)->whereKey($permissionIds)->orderBy($permissionModel->getKeyName())->lockForUpdate()->pluck($permissionModel->getKeyName())->all();
+                if (count($lockedIds) !== count($permissionIds)) {
+                    throw new AuthorizationException('One or more selected permissions are invalid for the current guard.');
+                }
             }
 
             $pivotKey = $this->registrar->pivotPermission;

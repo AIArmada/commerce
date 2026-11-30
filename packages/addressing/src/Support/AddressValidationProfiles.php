@@ -60,12 +60,13 @@ final class AddressValidationProfiles
      */
     private static function load(string $path): array
     {
-        $decoded = json_decode(
-            file_get_contents($path),
-            true,
-            512,
-            JSON_THROW_ON_ERROR,
-        );
+        $contents = file_get_contents($path);
+
+        if ($contents === false) {
+            throw new RuntimeException('Address validation profiles could not be read.');
+        }
+
+        $decoded = json_decode($contents, true, 512, JSON_THROW_ON_ERROR);
 
         $profiles = [];
 

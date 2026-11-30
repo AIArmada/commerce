@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentVouchers\Support;
 
 use AIArmada\CommerceSupport\Support\ConnectionDriver;
+use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use JsonException;
@@ -25,13 +26,12 @@ final class VoucherCartConditionQuery
         $connection = $query->getConnection();
         $driver = ConnectionDriver::name($connection);
         $column = $query->getModel()->qualifyColumn('conditions');
-        $wrapped = $query->getQuery()->getGrammar()->wrap($column);
 
         return match ($driver) {
             'pgsql' => $query
                 ->whereNotNull($column)
                 ->whereRaw(
-                    "{$wrapped}::jsonb @> ?::jsonb",
+                    new IdentifierExpression('%s::jsonb @> ?::jsonb', [$column]),
                     [json_encode([[
                         'type' => 'voucher',
                         'attributes' => ['voucher_code' => $voucherCode],
@@ -40,7 +40,7 @@ final class VoucherCartConditionQuery
             'mysql', 'mariadb' => $query
                 ->whereNotNull($column)
                 ->whereRaw(
-                    "JSON_VALID({$wrapped}) = 1 AND JSON_CONTAINS({$wrapped}, ?)",
+                    new IdentifierExpression('JSON_VALID(%s) = 1 AND JSON_CONTAINS(%s, ?)', [$column, $column]),
                     [json_encode([
                         'type' => 'voucher',
                         'attributes' => ['voucher_code' => $voucherCode],
@@ -49,10 +49,10 @@ final class VoucherCartConditionQuery
             'sqlite' => $query
                 ->whereNotNull($column)
                 ->whereRaw(
-                    "EXISTS (SELECT 1 FROM json_each({$wrapped}) AS voucher_condition "
+                    new IdentifierExpression('EXISTS (SELECT 1 FROM json_each(%s) AS voucher_condition '
                     . "WHERE voucher_condition.type = 'object' "
                     . "AND json_extract(voucher_condition.value, '$.type') = ? "
-                    . "AND json_extract(voucher_condition.value, '$.attributes.voucher_code') = ?)",
+                    . "AND json_extract(voucher_condition.value, '$.attributes.voucher_code') = ?)", [$column]),
                     ['voucher', $voucherCode],
                 ),
             default => throw new RuntimeException("Unsupported database driver [{$driver}] for voucher cart condition queries."),

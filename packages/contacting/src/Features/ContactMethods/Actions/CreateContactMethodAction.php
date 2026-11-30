@@ -53,7 +53,7 @@ final class CreateContactMethodAction
             : $result['display_value'];
         $contactMethod->country_code = $countryCode;
         $contactMethod->is_primary = ! $data->isPrimary instanceof MissingValue && $data->isPrimary;
-        $contactMethod->is_public = $data->isPublic;
+        $contactMethod->is_public = $data->isPublic ?? false;
         $contactMethod->is_verified = ! $data->isVerified instanceof MissingValue && $data->isVerified;
         $contactMethod->verified_at = $data->verifiedAt instanceof MissingValue ? null : $data->verifiedAt;
         $contactMethod->valid_from = self::toImmutable($data->validFrom);

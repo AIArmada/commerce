@@ -275,7 +275,7 @@ class PermissionResource extends Resource
             })
             ->all();
 
-        return static::renderBulletedList($items, $total);
+        return static::renderBulletedList(array_values($items), $total);
     }
 
     protected static function renderDirectUsers(?Model $record): Htmlable | string
@@ -317,7 +317,7 @@ class PermissionResource extends Resource
             })
             ->all();
 
-        return static::renderBulletedList($items, $total);
+        return static::renderBulletedList(array_values($items), $total);
     }
 
     /**

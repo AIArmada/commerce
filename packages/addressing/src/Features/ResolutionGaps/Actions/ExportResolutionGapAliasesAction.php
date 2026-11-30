@@ -91,7 +91,7 @@ final readonly class ExportResolutionGapAliasesAction
             ->whereNotNull('matched_area_id')
             ->get();
 
-        $areaIds = $gaps->map(fn (ResolutionGap $gap): string => (string) $gap->matched_area_id)->unique()->values()->all();
+        $areaIds = array_values($gaps->map(fn (ResolutionGap $gap): string => (string) $gap->matched_area_id)->unique()->all());
         $areas = $this->references->areaMetadata($areaIds);
         $manualAliases = collect($this->references->aliases(
             $areaIds,

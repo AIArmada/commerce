@@ -125,12 +125,15 @@ final readonly class InventoryStockQuery
     /**
      * Per-level available quantity, mirroring InventoryLevel::available
      * (never negative) in portable SQL.
+     *
+     * @return literal-string
      */
     private function availablePerLevelExpression(): string
     {
         return 'CASE WHEN quantity_on_hand > quantity_reserved THEN quantity_on_hand - quantity_reserved ELSE 0 END';
     }
 
+    /** @return literal-string */
     private function availableAggregateExpression(): string
     {
         return 'SUM(' . $this->availablePerLevelExpression() . ')';

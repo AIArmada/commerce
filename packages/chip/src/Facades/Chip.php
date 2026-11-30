@@ -57,7 +57,7 @@ final class Chip extends Facade
     {
         $route = config('chip.webhooks.route', '/chip/webhooks');
 
-        return url($route);
+        return url()->to((string) $route);
     }
 
     protected static function getFacadeAccessor(): string

@@ -6,6 +6,7 @@ namespace AIArmada\Cart\Runtime\Conditions\Pipeline;
 
 use AIArmada\Cart\Collections\CartConditionCollection;
 use AIArmada\Cart\Conditions\Enums\ConditionPhase;
+use LogicException;
 
 /**
  * Lazy evaluation condition pipeline with memoization.
@@ -257,7 +258,12 @@ final class LazyConditionPipeline
         }
 
         $phases = $this->pipeline->phasesInOrder();
-        $lastPhase = $phases[array_key_last($phases)];
+        $lastPhase = end($phases);
+
+        if ($lastPhase === false) {
+            throw new LogicException('A condition pipeline must contain at least one phase.');
+        }
+
         $finalAmount = $this->evaluatePartially($lastPhase);
 
         $this->fullResult = new ConditionPipelineResult(

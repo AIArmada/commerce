@@ -12,6 +12,7 @@ use DOMXPath;
 use FilesystemIterator;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Route;
+use LogicException;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 
@@ -319,12 +320,18 @@ final class InteractionRuleScanner
 
     private function nodesForTriggerType(DOMXPath $xpath, string $triggerType): DOMNodeList
     {
-        return match ($triggerType) {
+        $nodes = match ($triggerType) {
             'accordion' => $xpath->query('//details/summary | //*[@aria-expanded]'),
             'media' => $xpath->query('//audio | //video'),
             'youtube' => $xpath->query('//iframe[contains(@src, "youtube.com") or contains(@src, "youtu.be")] | //*[@data-youtube]'),
             default => $xpath->query('//a[@href] | //button | //*[@role="button"] | //*[@onclick] | //input[@type="button" or @type="submit"]'),
         };
+
+        if ($nodes === false) {
+            throw new LogicException('Invalid interaction rule XPath expression.');
+        }
+
+        return $nodes;
     }
 
     private function pathPattern(string $pageUrl): string

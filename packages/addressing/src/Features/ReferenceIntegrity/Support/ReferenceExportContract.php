@@ -354,10 +354,11 @@ final class ReferenceExportContract
         $state = self::arrayField($data, $field);
         self::assertKeys($state, ['country', array_key_exists('code', $state) ? 'code' : 'name'], $field . ' state identity');
 
-        return [
-            'country' => self::stringField($state, 'country'),
-            (array_key_exists('code', $state) ? 'code' : 'name') => self::stringField($state, array_key_exists('code', $state) ? 'code' : 'name'),
-        ];
+        $country = self::stringField($state, 'country');
+
+        return array_key_exists('code', $state)
+            ? ['country' => $country, 'code' => self::stringField($state, 'code')]
+            : ['country' => $country, 'name' => self::stringField($state, 'name')];
     }
 
     /**

@@ -8,6 +8,7 @@ use AIArmada\Affiliates\Contracts\MerchantIdentity;
 use AIArmada\Affiliates\Features\Upline\Models\AffiliateUpline;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\Affiliates\States\AffiliateStatus;
+use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use LogicException;
@@ -32,14 +33,14 @@ final readonly class UplinePathQuery
         }
 
         $table = $identity->table;
-        $purpose = $connection->getQueryGrammar()->wrap($table . '.purpose');
+        $purpose = $table . '.purpose';
         $ownerEnabled = (bool) config('affiliates.owner.enabled', false);
 
         return $paths->whereExists(function (QueryBuilder $query) use ($identity, $table, $purpose, $model, $column, $active, $ownerEnabled): void {
             $query->from($table)->selectRaw('1')
                 ->whereColumn($table . '.' . $identity->keyColumn, $model->qualifyColumn($column))
                 ->where(function (QueryBuilder $query) use ($table, $purpose): void {
-                    $query->whereNull($table . '.purpose')->orWhereRaw('LOWER(TRIM(' . $purpose . ')) = ?', ['general']);
+                    $query->whereNull($table . '.purpose')->whereRaw(new IdentifierExpression('LOWER(TRIM(%s)) = ?', [$purpose]), ['general'], 'or');
                 });
 
             if ($ownerEnabled) {

@@ -40,10 +40,10 @@ final readonly class AllocationCandidatesQuery implements AllocationCandidates
             return $comparison ?: strcmp($left->id, $right->id);
         });
 
-        return $ordered->map(static fn (InventoryLevel $level): array => [
+        return array_values($ordered->map(static fn (InventoryLevel $level): array => [
             'id' => $level->id,
             'location_id' => $level->location_id,
             'available' => $level->available,
-        ])->values()->all();
+        ])->all());
     }
 }

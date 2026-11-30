@@ -32,7 +32,7 @@ final readonly class CancelPassAction
 
             $locked->cancelled_at ??= CarbonImmutable::now();
             $locked->status_reason = $reason;
-            $locked->status->transitionTo(Cancelled::class);
+            $locked->requireState()->transitionTo(Cancelled::class);
 
             $this->reservations->releaseAllocations(
                 allocToType: $locked->getMorphClass(),

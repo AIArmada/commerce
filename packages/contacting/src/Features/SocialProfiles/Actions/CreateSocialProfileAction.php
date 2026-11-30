@@ -50,7 +50,7 @@ final class CreateSocialProfileAction
         $profile->display_name = $data->displayName instanceof MissingValue ? null : $data->displayName;
         $profile->external_id = $data->externalId instanceof MissingValue ? null : $data->externalId;
         $profile->is_primary = ! $data->isPrimary instanceof MissingValue && $data->isPrimary;
-        $profile->is_public = $data->isPublic;
+        $profile->is_public = $data->isPublic ?? true;
         $profile->is_verified = ! $data->isVerified instanceof MissingValue && $data->isVerified;
         $profile->verified_at = $data->verifiedAt instanceof MissingValue ? null : $data->verifiedAt;
         $profile->valid_from = self::toImmutable($data->validFrom);

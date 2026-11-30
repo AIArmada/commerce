@@ -260,12 +260,11 @@ class Person extends Model implements Sortable
             $names = $this->names()->where('is_primary', true)->get();
         }
 
-        return $names
+        return array_values($names
             ->filter(static fn ($name): bool => $name->is_primary)
             ->map(static fn ($name): string => mb_trim($name->full_name))
             ->filter(static fn (string $name): bool => $name !== '')
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

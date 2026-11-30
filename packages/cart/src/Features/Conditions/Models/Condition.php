@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\Cart\Features\Conditions\Models;
 
+use AIArmada\Cart\Cart;
 use AIArmada\Cart\Conditions\CartCondition;
 use AIArmada\Cart\Conditions\ConditionTarget;
 use AIArmada\Cart\Contracts\RulesFactoryInterface;
 use AIArmada\Cart\Database\Factories\ConditionFactory;
+use AIArmada\Cart\Models\CartItem;
 use AIArmada\Cart\Support\CartMoney;
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
@@ -702,7 +704,7 @@ class Condition extends Model implements Auditable
     }
 
     /**
-     * @return array<callable>|null
+     * @return list<callable(Cart, CartItem|null): bool>|null
      */
     protected function buildRuleCallables(): ?array
     {
@@ -712,6 +714,7 @@ class Condition extends Model implements Auditable
             return null;
         }
 
+        /** @var RulesFactoryInterface<Cart, CartItem> $rulesFactory */
         $rulesFactory = app(RulesFactoryInterface::class);
         $context = $this->getRuleContext();
 

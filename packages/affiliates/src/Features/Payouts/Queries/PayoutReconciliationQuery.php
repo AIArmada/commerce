@@ -41,7 +41,7 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
     {
         $now = CarbonImmutable::now();
 
-        return AffiliatePayout::query()
+        return array_values(AffiliatePayout::query()
             ->whereIn('status', [ProcessingPayout::value(), PendingPayout::value()])
             ->where(static function ($query): void {
                 $query->whereIn('affiliate_payout_operation_id', AffiliatePayoutOperation::query()->whereIn('status', ['submitting', 'submitted', 'unknown'])->select('id'))
@@ -60,7 +60,7 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
             ->orderBy('id')
             ->pluck('id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()->all();
+            ->all());
     }
 
     public function settlementExport(?string $startDate = null, ?string $endDate = null): array

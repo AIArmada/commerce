@@ -258,7 +258,7 @@ final class ContactMethodRepeaterSchema
     }
 
     /**
-     * @param  array<string, mixed>  $contact
+     * @param  array<array-key, mixed>  $contact
      * @return array<string, mixed>
      */
     private static function normalizeRowForFill(array $contact): array
@@ -276,7 +276,7 @@ final class ContactMethodRepeaterSchema
     }
 
     /**
-     * @param  array<string, mixed>  $contact
+     * @param  array<array-key, mixed>  $contact
      * @return array<string, mixed>
      */
     private static function normalizeRowForSave(array $contact): array
@@ -311,7 +311,7 @@ final class ContactMethodRepeaterSchema
     }
 
     /**
-     * @param  array<string, mixed>  $contact
+     * @param  array<array-key, mixed>  $contact
      * @return array<string, mixed>
      */
     private static function normalizeRowForComparison(array $contact): array

@@ -304,6 +304,10 @@ final class ConditionTarget implements Arrayable, JsonSerializable
      */
     private static function splitOnce(string $value, string $delimiter): array
     {
+        if ($delimiter === '') {
+            throw new InvalidArgumentException('Target segment delimiter cannot be empty.');
+        }
+
         $parts = explode($delimiter, $value, 2);
 
         if (count($parts) !== 2) {

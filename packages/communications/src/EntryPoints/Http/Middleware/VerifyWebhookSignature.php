@@ -52,7 +52,7 @@ final class VerifyWebhookSignature
             300,
         ));
 
-        if (abs(CarbonImmutable::now()->timestamp - $timestamp) > $tolerance) {
+        if (abs(CarbonImmutable::now()->getTimestamp() - $timestamp) > $tolerance) {
             abort(401, 'Webhook timestamp is outside the allowed tolerance.');
         }
 

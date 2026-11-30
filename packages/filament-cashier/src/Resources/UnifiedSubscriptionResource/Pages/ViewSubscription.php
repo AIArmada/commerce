@@ -202,7 +202,9 @@ final class ViewSubscription extends Page
 
     protected function getHeaderActions(): array
     {
-        if ($this->subscription === null) {
+        $currentSubscription = $this->subscription;
+
+        if ($currentSubscription === null) {
             return [];
         }
 
@@ -211,10 +213,10 @@ final class ViewSubscription extends Page
                 ->label(__('filament-cashier::subscriptions.actions.cancel'))
                 ->icon('heroicon-o-x-circle')
                 ->color('danger')
-                ->visible($this->subscription->status->isCancelable())
+                ->visible($currentSubscription->status->isCancelable())
                 ->requiresConfirmation()
                 ->modalHeading(__('filament-cashier::subscriptions.actions.cancel_heading', [
-                    'gateway' => $this->subscription->gatewayConfig()['label'],
+                    'gateway' => $currentSubscription->gatewayConfig()['label'],
                 ]))
                 ->modalDescription(__('filament-cashier::subscriptions.actions.cancel_description'))
                 ->action(function (): void {
@@ -241,7 +243,7 @@ final class ViewSubscription extends Page
                 ->label(__('filament-cashier::subscriptions.actions.resume'))
                 ->icon('heroicon-o-play')
                 ->color('success')
-                ->visible($this->subscription->status->isResumable())
+                ->visible($currentSubscription->status->isResumable())
                 ->action(function (): void {
                     $user = auth()->user();
 
@@ -264,10 +266,10 @@ final class ViewSubscription extends Page
 
             Actions\Action::make('view_external')
                 ->label(__('filament-cashier::subscriptions.actions.view_external', [
-                    'gateway' => $this->subscription->gatewayConfig()['label'],
+                    'gateway' => $currentSubscription->gatewayConfig()['label'],
                 ]))
                 ->icon('heroicon-o-arrow-top-right-on-square')
-                ->url($this->subscription->externalDashboardUrl())
+                ->url($currentSubscription->externalDashboardUrl())
                 ->openUrlInNewTab(),
         ];
     }

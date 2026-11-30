@@ -87,6 +87,8 @@ final class AttachAffiliateFromVoucher
             return null;
         }
 
-        return request()->cookie(config('affiliates.cookies.name', 'affiliate_session'));
+        $value = request()->cookie(config('affiliates.cookies.name', 'affiliate_session'));
+
+        return is_string($value) ? $value : null;
     }
 }

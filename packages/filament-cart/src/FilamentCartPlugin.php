@@ -14,6 +14,7 @@ use AIArmada\FilamentCart\Widgets\CartStatsWidget;
 use AIArmada\FilamentCart\Widgets\RecentActivityWidget;
 use Filament\Contracts\Plugin;
 use Filament\Panel;
+use Filament\Widgets\Widget;
 
 final class FilamentCartPlugin implements Plugin
 {
@@ -78,7 +79,7 @@ final class FilamentCartPlugin implements Plugin
     }
 
     /**
-     * @return array<class-string>
+     * @return list<class-string<Widget>>
      */
     private function getWidgets(): array
     {

@@ -151,6 +151,7 @@ abstract class TestCase extends Orchestra
             $module->register($this->app);
         }
 
+        $this->app['view']->addNamespace('orders', __DIR__ . '/../../packages/orders/resources/views');
         $this->app->bind(OrderDocumentRenderer::class, SpatieOrderDocumentRenderer::class);
 
         // Enforce deterministic CHIP owner-scoping defaults for tests.

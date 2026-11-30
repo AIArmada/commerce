@@ -25,7 +25,7 @@ final class ModelResolver
     }
 
     /**
-     * @return class-string|null
+     * @return class-string<Model>|null
      */
     public static function countryClass(): ?string
     {
@@ -43,7 +43,7 @@ final class ModelResolver
     }
 
     /**
-     * @return class-string|null
+     * @return class-string<Model>|null
      */
     public static function institutionClass(): ?string
     {

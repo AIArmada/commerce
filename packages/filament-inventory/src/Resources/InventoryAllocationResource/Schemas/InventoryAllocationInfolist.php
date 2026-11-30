@@ -91,7 +91,7 @@ final class InventoryAllocationInfolist
                 ->schema([
                     TextEntry::make('metadata')
                         ->label('Metadata')
-                        ->formatStateUsing(fn ($state): string => $state ? json_encode($state, JSON_PRETTY_PRINT) : '—')
+                        ->formatStateUsing(fn ($state): string => $state ? json_encode($state, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) : '—')
                         ->prose()
                         ->markdown(),
                 ])

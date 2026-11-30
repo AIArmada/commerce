@@ -107,7 +107,7 @@ final class InvoiceInfolist
                                 ->label('Subtotal')
                                 ->formatStateUsing(fn (?int $state, Purchase $record): ?string => self::formatAmount(
                                     $state,
-                                    Arr::get($record->purchase, 'currency', 'MYR')
+                                    Arr::get($record->purchase ?? [], 'currency', 'MYR')
                                 ))
                                 ->placeholder('—'),
 
@@ -115,7 +115,7 @@ final class InvoiceInfolist
                                 ->label('Discount')
                                 ->formatStateUsing(
                                     fn (?int $state, Purchase $record): ?string => $state !== null
-                                    ? '-' . self::formatAmount($state, Arr::get($record->purchase, 'currency', 'MYR'))
+                                    ? '-' . self::formatAmount($state, Arr::get($record->purchase ?? [], 'currency', 'MYR'))
                                     : null
                                 )
                                 ->color('success')
@@ -125,7 +125,7 @@ final class InvoiceInfolist
                                 ->label('Tax')
                                 ->formatStateUsing(fn (?int $state, Purchase $record): ?string => self::formatAmount(
                                     $state,
-                                    Arr::get($record->purchase, 'currency', 'MYR')
+                                    Arr::get($record->purchase ?? [], 'currency', 'MYR')
                                 ))
                                 ->placeholder('—'),
 
@@ -133,7 +133,7 @@ final class InvoiceInfolist
                                 ->label('Total')
                                 ->formatStateUsing(fn (?int $state, Purchase $record): ?string => self::formatAmount(
                                     $state,
-                                    Arr::get($record->purchase, 'currency', 'MYR')
+                                    Arr::get($record->purchase ?? [], 'currency', 'MYR')
                                 ))
                                 ->weight(FontWeight::Bold),
                         ]),
@@ -200,7 +200,7 @@ final class InvoiceInfolist
                                 ->label('Processing Fee')
                                 ->formatStateUsing(fn (?int $state, Purchase $record): ?string => self::formatAmount(
                                     $state,
-                                    Arr::get($record->purchase, 'currency', 'MYR')
+                                    Arr::get($record->purchase ?? [], 'currency', 'MYR')
                                 ))
                                 ->color('danger')
                                 ->placeholder('—'),

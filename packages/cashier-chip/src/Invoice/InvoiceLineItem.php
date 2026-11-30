@@ -98,7 +98,7 @@ class InvoiceLineItem implements Arrayable, Jsonable, JsonSerializable
      */
     public function toJson($options = 0): string
     {
-        return json_encode($this->jsonSerialize(), $options);
+        return json_encode($this->jsonSerialize(), $options | JSON_THROW_ON_ERROR);
     }
 
     /**

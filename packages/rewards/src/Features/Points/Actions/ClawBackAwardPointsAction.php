@@ -86,7 +86,7 @@ final readonly class ClawBackAwardPointsAction
             app(RewardAwardLockApi::class)->lockScopedAward($awardId);
 
             RewardPointBucketLock::lockMany(
-                RewardPointLot::query()
+                array_values(RewardPointLot::query()
                     ->where('award_id', $awardId)
                     ->get(['recipient_type', 'recipient_id', 'family_key', 'unit'])
                     ->map(static fn (RewardPointLot $lot): array => [
@@ -95,8 +95,7 @@ final readonly class ClawBackAwardPointsAction
                         'family_key' => (string) $lot->family_key,
                         'unit' => (string) $lot->unit,
                     ])
-                    ->values()
-                    ->all()
+                    ->all())
             );
 
             $lots = RewardPointLot::query()

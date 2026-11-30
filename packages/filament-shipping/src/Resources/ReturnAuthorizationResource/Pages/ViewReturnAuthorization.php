@@ -58,12 +58,15 @@ class ViewReturnAuthorization extends ViewRecord
                 ])
                 ->action(function (ReturnAuthorization $record, array $data): void {
                     $inspection = array_map(function (array $result): array {
-                        $result['quantity'] = (int) $result['quantity'];
+                        $inspection = [
+                            'quantity' => (int) $result['quantity'],
+                            'condition' => (string) $result['condition'],
+                        ];
                         if (isset($result['restock_quantity'])) {
-                            $result['restock_quantity'] = (int) $result['restock_quantity'];
+                            $inspection['restock_quantity'] = (int) $result['restock_quantity'];
                         }
 
-                        return $result;
+                        return $inspection;
                     }, $data['inspection']);
                     $this->record = ReturnAuthorization::query()->findOrFail(app(PackageReturnWorkflow::class)->receive((string) $record->getKey(), $inspection, $data['location_id'] ?? null));
                 }),

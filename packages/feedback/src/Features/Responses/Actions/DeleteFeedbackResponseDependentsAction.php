@@ -19,7 +19,7 @@ final readonly class DeleteFeedbackResponseDependentsAction
         }
 
         $response->getConnection()->transaction(function () use ($response): void {
-            $answerIds = $response->answers()->pluck('id')->all();
+            $answerIds = array_values(array_map('strval', $response->answers()->pluck('id')->all()));
 
             $this->testimonials->deleteForResponses([$response->id], $answerIds);
 

@@ -75,8 +75,10 @@ final class ChargeChipCustomer
         $productName = $options['product_name'] ?? 'One-time charge';
         $builder->addProductCents($productName, $amount);
 
-        if ($billable->hasChipId()) {
-            $builder->clientId($billable->chipId());
+        $clientId = $billable->chipId();
+
+        if ($clientId !== null) {
+            $builder->clientId($clientId);
         } else {
             $builder->customer(
                 email: $billable->chipEmail() ?? '',

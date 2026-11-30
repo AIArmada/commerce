@@ -14,7 +14,7 @@ final class ConsoleSeedProgress
      * labelled phase. Returns null when no output is available so callers
      * can pass the result straight into seeding actions.
      *
-     * @return ?callable(string, int, int, ?string=): void
+     * @return (callable(string, int, int, string=): void)|null
      */
     public static function for(?OutputInterface $output): ?callable
     {
@@ -25,8 +25,8 @@ final class ConsoleSeedProgress
         $bars = [];
         $current = null;
 
-        return function (string $phase, int $done, int $total, ?string $label = null) use ($output, &$bars, &$current): void {
-            $key = $label ?? $phase;
+        return function (string $phase, int $done, int $total, string $label = '') use ($output, &$bars, &$current): void {
+            $key = $label === '' ? $phase : $label;
 
             if ($current !== null && $current !== $key && isset($bars[$current])) {
                 $bars[$current]->finish();

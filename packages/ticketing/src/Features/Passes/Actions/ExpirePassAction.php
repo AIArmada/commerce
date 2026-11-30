@@ -31,7 +31,7 @@ final readonly class ExpirePassAction
             }
 
             $locked->expired_at ??= CarbonImmutable::now();
-            $locked->status->transitionTo(Expired::class);
+            $locked->requireState()->transitionTo(Expired::class);
 
             $this->reservations->releaseAllocations(
                 allocToType: $locked->getMorphClass(),

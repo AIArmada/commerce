@@ -10,6 +10,7 @@ use AIArmada\FilamentSeating\Resources\SeatMapResource;
 use AIArmada\FilamentSeating\Widgets\SeatMapOverview;
 use Filament\Contracts\Plugin;
 use Filament\Panel;
+use Filament\Widgets\Widget;
 
 final class FilamentSeatingPlugin implements Plugin
 {
@@ -55,7 +56,7 @@ final class FilamentSeatingPlugin implements Plugin
         return $r;
     }
 
-    /** @return list<class-string> */
+    /** @return list<class-string<Widget>> */
     private function getWidgets(): array
     {
         return [

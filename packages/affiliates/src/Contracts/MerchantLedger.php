@@ -45,7 +45,7 @@ interface MerchantLedger
     public function findPosting(string $source, string $sourceRef, string $externalReference, string $eventType = 'purchase'): ?PostedConversion;
 
     /**
-     * @return array<int, array<string, mixed>> Active postings for reconciliation.
+     * @return array<int, array{commission_currency: string|null, value_minor: int, commission_minor: int, external_reference: string|null, conversion_type: string|null, event_type: string}> Active postings for reconciliation.
      */
     public function postingsForSourceRef(string $source, string $sourceRef): array;
 
@@ -55,7 +55,7 @@ interface MerchantLedger
      * Feeds the dual-reporting collision report: the same sale posted
      * by two origins (or two source refs) means two systems paid it.
      *
-     * @return array<int, array<string, mixed>>
+     * @return array<int, array{origin: string|null, source_ref: string|null, commission_currency: string|null, commission_minor: int, event_type: string}>
      */
     public function postingsForExternalReference(string $externalReference): array;
 }

@@ -60,7 +60,7 @@ final class FilamentCartServiceProvider extends PackageServiceProvider
         // Notifications are an adapter concern; snapshot state and lifecycle
         // events are owned by the core cart package.
         if ((bool) config('filament-cart.notifications.abandoned_cart.enabled', true)) {
-            $this->app['events']->listen(CartAbandoned::class, SendCartAbandonedNotification::class);
+            $this->app->make('events')->listen(CartAbandoned::class, SendCartAbandonedNotification::class);
         }
     }
 }

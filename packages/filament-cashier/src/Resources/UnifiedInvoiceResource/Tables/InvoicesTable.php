@@ -17,6 +17,7 @@ use Filament\Tables\Table;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class InvoicesTable
@@ -114,6 +115,10 @@ class InvoicesTable
 
                             return response()->streamDownload(function () use ($records): void {
                                 $output = fopen('php://output', 'w');
+                                if ($output === false) {
+                                    throw new RuntimeException('Unable to open the invoice export stream.');
+                                }
+
                                 fputcsv($output, ['Invoice #', 'Gateway', 'Amount', 'Status', 'Date', 'Paid At']);
 
                                 foreach ($records as $invoice) {

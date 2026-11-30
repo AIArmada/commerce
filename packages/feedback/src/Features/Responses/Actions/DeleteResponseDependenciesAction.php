@@ -29,16 +29,17 @@ final readonly class DeleteResponseDependenciesAction implements DeletesResponse
             FeedbackResponse::query()->where('feedback_form_id', $formId)
                 ->select('id')
                 ->chunkById(200, function ($records): void {
-                    $responseIds = $records->pluck('id')->all();
+                    $responseIds = array_values($records->pluck('id')->map(static fn (mixed $id): string => (string) $id)->all());
 
                     if ($responseIds === []) {
                         return;
                     }
 
-                    $answerIds = FeedbackAnswer::query()
+                    $answerIds = array_values(FeedbackAnswer::query()
                         ->whereIn('feedback_response_id', $responseIds)
                         ->pluck('id')
-                        ->all();
+                        ->map(static fn (mixed $id): string => (string) $id)
+                        ->all());
 
                     $this->testimonials->deleteForResponses($responseIds, $answerIds);
 
@@ -59,7 +60,7 @@ final readonly class DeleteResponseDependenciesAction implements DeletesResponse
         (new FeedbackAnswer)->getConnection()->transaction(function () use ($questionId): void {
             FeedbackAnswer::query()->where('feedback_question_id', $questionId)
                 ->chunkById(200, function ($answers): void {
-                    $ids = $answers->pluck('id')->all();
+                    $ids = array_values($answers->pluck('id')->map(static fn (mixed $id): string => (string) $id)->all());
                     $this->testimonials->detachForAnswers($ids);
                     FeedbackAnswer::query()->whereIn('id', $ids)->delete();
                 });

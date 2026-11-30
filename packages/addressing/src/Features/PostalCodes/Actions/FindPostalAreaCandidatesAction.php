@@ -32,9 +32,8 @@ final readonly class FindPostalAreaCandidatesAction implements PostalAreaLookup
             return $pivot !== null && (bool) $pivot->is_primary;
         });
 
-        return ($primary->isNotEmpty() ? $primary : $areas)
+        return array_values(($primary->isNotEmpty() ? $primary : $areas)
             ->map(static fn (Model $area): string => (string) $area->getKey())
-            ->values()
-            ->all();
+            ->all());
     }
 }

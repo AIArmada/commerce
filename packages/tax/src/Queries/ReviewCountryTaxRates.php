@@ -69,7 +69,7 @@ final readonly class ReviewCountryTaxRates
             $installedGeography = $this->geography(
                 $zone->country_id,
                 $zone->state_id,
-                $zone->areas->modelKeys(),
+                array_values(array_map(static fn (int | string $id): string => (string) $id, $zone->areas->modelKeys())),
                 $zone->priority,
                 $zone->is_active,
                 $zone->is_additive,
