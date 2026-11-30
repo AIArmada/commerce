@@ -28,7 +28,7 @@ final class DocsRichContentFileAttachmentProvider implements FileAttachmentProvi
         }
 
         $disk = (string) config('docs.storage.disk', 'local');
-        $visibility = $this->getDefaultFileAttachmentVisibility() ?? 'private';
+        $visibility = $this->getDefaultFileAttachmentVisibility();
         $storage = Storage::disk($disk);
 
         try {
