@@ -29,7 +29,7 @@ use InvalidArgumentException;
  * @property string|null $released_by_type
  * @property string|null $released_by_id
  * @property string $status
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  */
 class SeatAllocation extends Model
 {

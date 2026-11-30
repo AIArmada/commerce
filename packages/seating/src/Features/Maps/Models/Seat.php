@@ -27,7 +27,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property int $column_number
  * @property string|null $category
  * @property SeatStatus $status
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  */
 class Seat extends Model
 {

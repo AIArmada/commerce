@@ -23,7 +23,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property string|null $slug
  * @property int $version
  * @property string $status
- * @property array|null $layout_metadata
+ * @property array<string, mixed>|null $layout_metadata
  */
 class SeatMap extends Model
 {
