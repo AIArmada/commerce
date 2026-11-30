@@ -6,6 +6,7 @@ namespace AIArmada\Chip\EntryPoints\Http\Middleware;
 
 use AIArmada\Chip\Exceptions\WebhookVerificationException;
 use AIArmada\Chip\Services\WebhookService;
+use AIArmada\Chip\Support\SensitiveLogData;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -57,7 +58,7 @@ class VerifyWebhookSignature
                 Log::channel($loggingChannel)->info('CHIP webhook received', [
                     'event_type' => $request->input('event_type'),
                     'id' => $request->input('id'),
-                    'payload' => $this->maskSensitiveData($request->all()),
+                    'payload' => SensitiveLogData::mask($request->all()),
                 ]);
             }
 
@@ -74,48 +75,4 @@ class VerifyWebhookSignature
         }
     }
 
-    /**
-     * Mask sensitive data in webhook payload for logging.
-     *
-     * @param  array<string, mixed>  $data
-     * @return array<string, mixed>
-     */
-    protected function maskSensitiveData(array $data): array
-    {
-        if (! config('chip.logging.mask_sensitive_data', true)) {
-            return $data;
-        }
-
-        $sensitiveKeys = [
-            'email',
-            'phone',
-            'personal_code',
-            'card_number',
-            'account_number',
-            'bank_account',
-            'ip_address',
-        ];
-
-        return $this->maskRecursive($data, $sensitiveKeys);
-    }
-
-    /**
-     * Recursively mask sensitive data.
-     *
-     * @param  array<string, mixed>  $data
-     * @param  array<int, string>  $sensitiveKeys
-     * @return array<string, mixed>
-     */
-    protected function maskRecursive(array $data, array $sensitiveKeys): array
-    {
-        foreach ($data as $key => $value) {
-            if (is_array($value)) {
-                $data[$key] = $this->maskRecursive($value, $sensitiveKeys);
-            } elseif (is_string($value) && in_array(mb_strtolower((string) $key), $sensitiveKeys, true)) {
-                $data[$key] = str_repeat('*', min(mb_strlen($value), 8));
-            }
-        }
-
-        return $data;
-    }
 }

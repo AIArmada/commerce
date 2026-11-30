@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Tax\Services\RateApplier;
 
+use Brick\Math\BigRational;
+use Brick\Math\RoundingMode;
 use Illuminate\Database\Eloquent\Collection;
 
 final class StandardRateApplier implements TaxRateApplierInterface
@@ -19,34 +21,38 @@ final class StandardRateApplier implements TaxRateApplierInterface
     {
         $breakdown = [];
         $totalTax = 0;
-        $unroundedTax = 0.0;
+        $unroundedTax = BigRational::of(0);
 
         $nonCompoundRates = $rates->where('is_compound', false);
         $compoundRates = $rates->where('is_compound', true);
 
-        $netAmount = (float) $amountInCents;
+        $netAmount = BigRational::of($amountInCents);
 
         if ($pricesIncludeTax) {
-            $multiplier = 1 + $nonCompoundRates->sum('rate') / 10000;
+            $multiplier = BigRational::of(1);
 
-            foreach ($compoundRates as $rate) {
-                $multiplier *= 1 + $rate->getRateDecimal();
+            foreach ($nonCompoundRates as $rate) {
+                $multiplier = $multiplier->plus(BigRational::of((string) $rate->requiredRate())->dividedBy(10000));
             }
 
-            $netAmount /= $multiplier;
+            foreach ($compoundRates as $rate) {
+                $multiplier = $multiplier->multipliedBy(BigRational::of(1)->plus(BigRational::of((string) $rate->requiredRate())->dividedBy(10000)));
+            }
+
+            $netAmount = $netAmount->dividedBy($multiplier);
         }
 
         foreach ($nonCompoundRates->concat($compoundRates) as $rate) {
             $base = $rate->is_compound
-                ? $netAmount + ($this->roundPerRate && ! $pricesIncludeTax ? $totalTax : $unroundedTax)
+                ? $netAmount->plus($this->roundPerRate && ! $pricesIncludeTax ? $totalTax : $unroundedTax)
                 : $netAmount;
 
-            $rawTax = $base * $rate->getRateDecimal();
-            $unroundedTax += $rawTax;
+            $rawTax = $base->multipliedBy(BigRational::of((string) $rate->requiredRate())->dividedBy(10000));
+            $unroundedTax = $unroundedTax->plus($rawTax);
 
             $taxAmount = $this->roundPerRate
-                ? (int) round($rawTax)
-                : (int) round($unroundedTax) - $totalTax;
+                ? $rawTax->toScale(0, RoundingMode::HalfUp)->toInt()
+                : $unroundedTax->toScale(0, RoundingMode::HalfUp)->toInt() - $totalTax;
 
             if ($pricesIncludeTax) {
                 $remaining = $amountInCents - $totalTax;
