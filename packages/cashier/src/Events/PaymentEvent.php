@@ -21,9 +21,6 @@ abstract class PaymentEvent
     use Dispatchable;
     use SerializesModels;
 
-    /**
-     * Create a new event instance.
-     */
     public function __construct(
         public readonly PaymentContract $payment,
         public readonly string $gateway,
@@ -52,25 +49,16 @@ abstract class PaymentEvent
         $this->billable = $this->getRestoredPropertyValue($values['billable'] ?? null);
     }
 
-    /**
-     * Get the payment instance.
-     */
     final public function payment(): PaymentContract
     {
         return $this->payment;
     }
 
-    /**
-     * Get the gateway name.
-     */
     final public function gateway(): string
     {
         return $this->gateway;
     }
 
-    /**
-     * Get the billable model.
-     */
     final public function billable(): mixed
     {
         return $this->billable;

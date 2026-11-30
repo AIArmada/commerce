@@ -21,9 +21,6 @@ final class SettledPeriodPurchaseConflict
      */
     public string $purchaseId;
 
-    /**
-     * The billing-period key, when known.
-     */
     public ?string $periodKey;
 
     /**
@@ -46,9 +43,6 @@ final class SettledPeriodPurchaseConflict
      */
     public ?string $actualCurrency;
 
-    /**
-     * Create a new event instance.
-     */
     public function __construct(
         RecordReference $subscription,
         string $purchaseId,
