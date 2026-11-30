@@ -55,7 +55,7 @@ final class FilamentSeatingPlugin implements Plugin
         return $r;
     }
 
-    /** @return list<class-string> */
+    /** @return list<class-string<\Filament\Widgets\Widget>> */
     private function getWidgets(): array
     {
         return [

@@ -78,7 +78,7 @@ final class FilamentCartPlugin implements Plugin
     }
 
     /**
-     * @return array<class-string>
+     * @return list<class-string<\Filament\Widgets\Widget>>
      */
     private function getWidgets(): array
     {
