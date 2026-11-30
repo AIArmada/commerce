@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentOrders\EntryPoints\Http\Controllers;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\Runtime\OrderInvoiceDownload;
 use Filament\Facades\Filament;
@@ -16,12 +17,12 @@ final readonly class DownloadOrderInvoiceController
 {
     public function __invoke(string $order): Responsable | Response
     {
-        if ((bool) config('orders.owner.enabled', false) && OwnerContext::resolve() === null && ! OwnerContext::isExplicitGlobal()) {
+        if (OwnerScopeConfigFactory::fromConfig('orders.owner')->enabled && OwnerContext::resolve() === null && ! OwnerContext::isExplicitGlobal()) {
             abort(404);
         }
 
         $record = Order::query()
-            ->forOwner(includeGlobal: (bool) config('orders.owner.include_global', false))
+            ->forOwner(includeGlobal: OwnerScopeConfigFactory::fromConfig('orders.owner')->includeGlobal)
             ->findOrFail($order);
 
         $user = Filament::auth()->user();

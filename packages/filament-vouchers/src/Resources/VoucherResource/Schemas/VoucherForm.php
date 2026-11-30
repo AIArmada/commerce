@@ -6,6 +6,7 @@ namespace AIArmada\FilamentVouchers\Resources\VoucherResource\Schemas;
 
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateReferenceReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
 use AIArmada\FilamentVouchers\Support\ConditionTargetPreset;
 use AIArmada\FilamentVouchers\Support\MoneyHelper;
@@ -400,7 +401,7 @@ final class VoucherForm
                 ->collapsed();
         }
 
-        if ($ownerRegistry->hasDefinitions() && config('vouchers.owner.enabled', false)) {
+        if ($ownerRegistry->hasDefinitions() && OwnerScopeConfigFactory::fromConfig('vouchers.owner')->enabled) {
             $sections[] = Section::make('Ownership')
                 ->schema([
                     Grid::make(2)

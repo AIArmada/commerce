@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentVouchers\Resources\VoucherWalletResource\Pages\ListVoucherWallets;
 use AIArmada\FilamentVouchers\Resources\VoucherWalletResource\Tables\VoucherWalletsTable;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
@@ -81,7 +82,7 @@ final class VoucherWalletResource extends Resource
         /** @var Builder<VoucherWallet> $query */
         $query = parent::getEloquentQuery();
 
-        if (! config('vouchers.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('vouchers.owner')->enabled) {
             return $query;
         }
 
@@ -90,7 +91,7 @@ final class VoucherWalletResource extends Resource
         $voucherQuery = OwnerQuery::applyToEloquentBuilder(
             $voucherQuery,
             OwnerContext::resolve(),
-            (bool) config('vouchers.owner.include_global', false),
+            OwnerScopeConfigFactory::fromConfig('vouchers.owner')->includeGlobal,
         );
 
         return $query->forOwner(includeGlobal: false)->whereIn('voucher_id', $voucherQuery);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentOrders\Widgets;
 
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentOrders\Resources\OrderResource;
 use AIArmada\Orders\Models\Order;
 use Filament\Actions\Action;
@@ -31,7 +32,7 @@ final class RecentOrdersWidget extends BaseWidget
 
     public function table(Table $table): Table
     {
-        $includeGlobal = (bool) config('orders.owner.include_global', false);
+        $includeGlobal = OwnerScopeConfigFactory::fromConfig('orders.owner')->includeGlobal;
 
         return $table
             ->query(

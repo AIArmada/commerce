@@ -7,6 +7,7 @@ namespace AIArmada\FilamentVouchers\Actions;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Vouchers\Exceptions\VoucherException;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use AIArmada\Vouchers\Features\Wallet\Api\WalletClaim;
@@ -54,13 +55,13 @@ final class AddToMyWalletAction
                     return;
                 }
 
-                if (config('vouchers.owner.enabled', false)) {
+                if (OwnerScopeConfigFactory::fromConfig('vouchers.owner')->enabled) {
                     $voucherQuery = Voucher::query();
 
                     $voucherQuery = OwnerQuery::applyToEloquentBuilder(
                         $voucherQuery,
                         OwnerContext::resolve(),
-                        (bool) config('vouchers.owner.include_global', false),
+                        OwnerScopeConfigFactory::fromConfig('vouchers.owner')->includeGlobal,
                     );
 
                     $isVisible = $voucherQuery

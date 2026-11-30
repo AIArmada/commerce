@@ -7,6 +7,7 @@ namespace AIArmada\FilamentVouchers\Widgets;
 use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentVouchers\Resources\VoucherUsageResource;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
@@ -111,13 +112,13 @@ final class RedemptionTrendChart extends ChartWidget
             default => 'DATE(used_at)',
         };
 
-        if (config('vouchers.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('vouchers.owner')->enabled) {
             $voucherQuery = Voucher::query()->select('id');
 
             $voucherQuery = OwnerQuery::applyToEloquentBuilder(
                 $voucherQuery,
                 OwnerContext::resolve(),
-                (bool) config('vouchers.owner.include_global', false),
+                OwnerScopeConfigFactory::fromConfig('vouchers.owner')->includeGlobal,
             );
 
             $usageQuery->whereIn('voucher_id', $voucherQuery);

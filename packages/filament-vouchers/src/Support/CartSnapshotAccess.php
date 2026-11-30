@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -18,7 +19,7 @@ final class CartSnapshotAccess
 {
     private static function enabled(): bool
     {
-        return (bool) config('cart.owner.enabled', false) || (bool) config('vouchers.owner.enabled', false);
+        return OwnerScopeConfigFactory::fromConfig('cart.owner')->enabled || OwnerScopeConfigFactory::fromConfig('vouchers.owner')->enabled;
     }
 
     /**

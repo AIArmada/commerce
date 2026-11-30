@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentOrders\Widgets;
 
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentOrders\Persistence\FilamentOrdersCache;
 use AIArmada\Orders\Models\Order;
 use Filament\Facades\Filament;
@@ -40,7 +41,7 @@ final class OrderStatusDistributionWidget extends ChartWidget
             'payment_failed' => ['label' => 'Payment Failed', 'color' => '#ef4444'],
         ];
 
-        $includeGlobal = (bool) config('orders.owner.include_global', false);
+        $includeGlobal = OwnerScopeConfigFactory::fromConfig('orders.owner')->includeGlobal;
         $countsByStatus = FilamentOrdersCache::rememberStats($includeGlobal)['statusCounts'];
 
         $counts = [];

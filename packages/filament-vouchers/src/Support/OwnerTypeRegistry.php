@@ -6,6 +6,7 @@ namespace AIArmada\FilamentVouchers\Support;
 
 use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
@@ -83,7 +84,7 @@ final class OwnerTypeRegistry
             return [];
         }
 
-        if (config('vouchers.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('vouchers.owner')->enabled) {
             $owner = OwnerContext::resolve();
 
             if (! $owner instanceof Model) {
@@ -156,7 +157,7 @@ final class OwnerTypeRegistry
             return null;
         }
 
-        if (config('vouchers.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('vouchers.owner')->enabled) {
             $owner = OwnerContext::resolve();
 
             if (! $owner instanceof Model) {

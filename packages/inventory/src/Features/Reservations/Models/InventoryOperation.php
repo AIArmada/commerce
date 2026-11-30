@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Inventory\Features\Reservations\Models;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use Carbon\CarbonImmutable;
@@ -62,12 +63,12 @@ final class InventoryOperation extends Model
     protected static function booted(): void
     {
         static::saving(function (InventoryOperation $operation): void {
-            if (! config('inventory.owner.enabled', false)) {
+            if (! OwnerScopeConfigFactory::fromConfig('inventory.owner')->enabled) {
                 return;
             }
 
             $owner = OwnerContext::resolve();
-            $autoAssign = (bool) config('inventory.owner.auto_assign_on_create', true);
+            $autoAssign = OwnerScopeConfigFactory::fromConfig('inventory.owner')->autoAssignOnCreate;
 
             if ($owner === null) {
                 if ($operation->owner_type !== null || $operation->owner_id !== null) {

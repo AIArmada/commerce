@@ -6,6 +6,7 @@ namespace AIArmada\Inventory\Features\Stock\Models;
 
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeKey;
@@ -161,11 +162,11 @@ final class InventoryLocation extends Model implements Auditable
      */
     public function scopeForOwner(Builder $query, ?EloquentModel $owner, bool $includeGlobal = true): Builder
     {
-        if (! config('inventory.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('inventory.owner')->enabled) {
             return $query;
         }
 
-        $includeGlobal = $includeGlobal && (bool) config('inventory.owner.include_global', false);
+        $includeGlobal = $includeGlobal && OwnerScopeConfigFactory::fromConfig('inventory.owner')->includeGlobal;
 
         /** @var Builder<static> $scoped */
         $scoped = $this->baseScopeForOwner($query, $owner, $includeGlobal);
@@ -379,7 +380,7 @@ final class InventoryLocation extends Model implements Auditable
                 return;
             }
 
-            if (! (bool) config('inventory.owner.auto_assign_on_create', true)) {
+            if (! OwnerScopeConfigFactory::fromConfig('inventory.owner')->autoAssignOnCreate) {
                 return;
             }
 

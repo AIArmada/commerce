@@ -6,6 +6,7 @@ namespace AIArmada\FilamentVouchers\Actions;
 
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\FilamentVouchers\Support\MoneyHelper;
 use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherUsageRecorder;
@@ -56,7 +57,7 @@ final class ManualRedeemVoucherAction extends Action
         ]);
 
         $this->action(function (Voucher $record, array $data): void {
-            if (config('vouchers.owner.enabled', false)) {
+            if (OwnerScopeConfigFactory::fromConfig('vouchers.owner')->enabled) {
                 /** @var Voucher $record */
                 $record = OwnerWriteGuard::findOrFailForOwner(Voucher::class, $record->getKey());
             }

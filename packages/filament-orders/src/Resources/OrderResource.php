@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentOrders\Resources;
 
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentOrders\Persistence\FilamentOrdersCache;
 use AIArmada\FilamentOrders\Resources\OrderResource\Pages;
 use AIArmada\FilamentOrders\Resources\OrderResource\RelationManagers;
@@ -52,7 +53,7 @@ final class OrderResource extends Resource
      */
     public static function getEloquentQuery(): Builder
     {
-        $includeGlobal = (bool) config('orders.owner.include_global', false);
+        $includeGlobal = OwnerScopeConfigFactory::fromConfig('orders.owner')->includeGlobal;
 
         return Order::query()
             ->forOwner(includeGlobal: $includeGlobal)
@@ -61,7 +62,7 @@ final class OrderResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        $includeGlobal = (bool) config('orders.owner.include_global', false);
+        $includeGlobal = OwnerScopeConfigFactory::fromConfig('orders.owner')->includeGlobal;
         $count = FilamentOrdersCache::rememberStats($includeGlobal)['pendingOrders'];
 
         return $count > 0 ? (string) $count : null;

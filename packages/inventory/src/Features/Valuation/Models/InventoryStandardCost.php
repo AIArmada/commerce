@@ -6,6 +6,7 @@ namespace AIArmada\Inventory\Features\Valuation\Models;
 
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Inventory\Database\Factories\InventoryStandardCostFactory;
@@ -79,7 +80,7 @@ final class InventoryStandardCost extends Model implements Auditable
                 return;
             }
 
-            if (! (bool) config('inventory.owner.auto_assign_on_create', true)) {
+            if (! OwnerScopeConfigFactory::fromConfig('inventory.owner')->autoAssignOnCreate) {
                 InventoryOwnerWriteGuard::assertOwnerResolved($cost, 'Inventory standard cost');
 
                 return;
