@@ -83,12 +83,13 @@ class TaxCalculator implements TaxCalculatorInterface
         $knownIds = array_map(static fn (TaxZone $candidate): string => $candidate->id, $candidates);
 
         foreach ($selected as $id) {
-            if (! is_string($id) || ! in_array($id, $knownIds, true)) {
+            if (! in_array($id, $knownIds, true)) {
                 throw new InvalidArgumentException('Tax jurisdiction policy selected an inaccessible or unmatched zone.');
             }
         }
 
         $selectedIds = array_fill_keys($selected, true);
+        /** @var Collection<int, TaxRate> $rates */
         $rates = new Collection;
         $zoneById = [];
         $exemption = null;
@@ -152,7 +153,7 @@ class TaxCalculator implements TaxCalculatorInterface
             ['priority', 'desc'],
             ['id', 'asc'],
         ])->values();
-        $pricesIncludeTax ??= false;
+        $pricesIncludeTax = $pricesIncludeTax ?? false;
         $result = $this->rateApplier->apply($amountInCents, $rates, $pricesIncludeTax);
         $primaryRate = $result['primary_rate'];
 
@@ -239,8 +240,8 @@ class TaxCalculator implements TaxCalculatorInterface
         );
 
         $allowedIds = array_fill_keys(array_map(static fn (CountryTaxRateData $rate): string => $rate->id, $filtered), true);
-        return $rates->filter(static fn (TaxRate $rate): bool => isset($allowedIds[$rate->id]))->values();
 
+        return $rates->filter(static fn (TaxRate $rate): bool => isset($allowedIds[$rate->id]))->values();
     }
 
     /**

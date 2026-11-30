@@ -17,11 +17,6 @@ final class TaxCalculationMemo
 
     private ?CarbonImmutable $effectiveAt = null;
 
-    public function effectiveAt(): CarbonImmutable
-    {
-        return $this->effectiveAt ??= CarbonImmutable::now('UTC');
-    }
-
     /**
      * @var array<string, Collection<int, TaxRate>>
      */
@@ -31,6 +26,14 @@ final class TaxCalculationMemo
      * @var array<string, TaxExemption|null>
      */
     private array $exemptions = [];
+
+    /** @var array<string, list<TaxZone>> */
+    private array $jurisdictions = [];
+
+    public function effectiveAt(): CarbonImmutable
+    {
+        return $this->effectiveAt ??= CarbonImmutable::now('UTC');
+    }
 
     /**
      * @param  Closure(): Collection<int, TaxRate>  $resolver
@@ -64,9 +67,6 @@ final class TaxCalculationMemo
 
         return $this->exemptions[$key] = $resolver();
     }
-
-    /** @var array<string, list<TaxZone>> */
-    private array $jurisdictions = [];
 
     /**
      * @param  Closure(): list<TaxZone>  $resolver

@@ -32,6 +32,7 @@ final class UnitedStatesTaxSystem extends DataCountryTaxSystem
                 'code' => 'US-' . $state,
                 'name' => 'United States — ' . $state,
                 'type' => 'state',
+                'jurisdiction_level' => 'state',
                 'countries' => ['US'],
                 'states' => [$state],
                 'priority' => 20,

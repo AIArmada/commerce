@@ -51,6 +51,7 @@ final class CanadaTaxSystem extends DataCountryTaxSystem
                 'code' => $code,
                 'name' => 'Canada — ' . $province,
                 'type' => 'state',
+                'jurisdiction_level' => 'state',
                 'countries' => ['CA'],
                 'states' => [$province],
                 'priority' => 20,

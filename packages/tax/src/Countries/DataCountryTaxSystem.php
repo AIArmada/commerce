@@ -142,6 +142,7 @@ class DataCountryTaxSystem extends BaseCountryTaxSystem
                 'code' => $code,
                 'name' => $region['name'],
                 'type' => 'state',
+                'jurisdiction_level' => 'state',
                 'countries' => [$this->code],
                 'states' => $region['states'],
                 'priority' => 20,

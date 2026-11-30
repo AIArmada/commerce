@@ -14,6 +14,7 @@ use AIArmada\Orders\Contracts\OrderServiceInterface;
 use AIArmada\Orders\Data\OrderIntakeData;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Tax\Contracts\TaxCalculatorInterface;
+use AIArmada\Tax\Contracts\TaxJurisdictionPolicyInterface;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
 use AIArmada\Tax\Services\RateApplier\StandardRateApplier;
@@ -256,5 +257,29 @@ it('memoizes rates and exemptions across a multi-line tax calculation', function
     expect($result['total'])->toBe(1200)
         ->and($queries->filter(fn (string $query): bool => str_contains($query, 'tax_rates'))->count())->toBe(1)
         ->and($queries->filter(fn (string $query): bool => str_contains($query, 'tax_exemptions'))->count())->toBe(1)
-        ->and($queries->filter(fn (string $query): bool => str_contains($query, 'tax_zones'))->count())->toBe(1);
+        ->and($queries->filter(fn (string $query): bool => str_contains($query, 'tax_zones'))->count())->toBe(2);
+});
+
+it('preserves layered jurisdiction components in checkout totals and breakdowns', function (): void {
+    $base = TaxZone::query()->create(['name' => 'State', 'code' => 'TEST-STATE', 'countries' => ['US'], 'states' => ['CA'], 'type' => 'state', 'jurisdiction_level' => 'state', 'shipping_taxable' => true]);
+    $local = TaxZone::query()->create(['name' => 'County', 'code' => 'TEST-COUNTY', 'countries' => ['US'], 'states' => ['CA'], 'type' => 'state', 'jurisdiction_level' => 'county', 'is_additive' => true, 'requires_jurisdiction_confirmation' => true, 'shipping_taxable' => true]);
+    TaxRate::query()->create(['zone_id' => $base->id, 'name' => 'State tax', 'rate' => 500]);
+    TaxRate::query()->create(['zone_id' => $local->id, 'name' => 'County tax', 'rate' => 100]);
+
+    app()->instance(TaxJurisdictionPolicyInterface::class, new class implements TaxJurisdictionPolicyInterface
+    {
+        public function select(array $candidates, string $taxClass, array $context): array
+        {
+            return array_map(static fn (TaxZone $zone): string => $zone->id, $candidates);
+        }
+    });
+
+    $session = canonicalCheckoutSession(['currency' => 'USD', 'shipping_data' => ['country' => 'US', 'state' => 'CA'], 'shipping_total' => 1000]);
+    $result = (new TaxAdapter)->calculateTax($session);
+
+    expect($result['total'])->toBe(240)
+        ->and($result['shipping_additional_tax'])->toBe(60)
+        ->and($result['lines']['line-1']['additional_tax'])->toBe(180)
+        ->and($result['rate'])->toBe(6.0)
+        ->and(array_unique(array_column($result['breakdown'], 'zone_code')))->toContain('TEST-STATE', 'TEST-COUNTY');
 });

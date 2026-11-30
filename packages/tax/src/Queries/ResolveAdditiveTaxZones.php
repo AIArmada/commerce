@@ -7,6 +7,7 @@ namespace AIArmada\Tax\Queries;
 use AIArmada\Tax\Models\TaxZone;
 use AIArmada\Tax\Services\TaxAddressNormalizer;
 use AIArmada\Tax\Services\TaxCalculationMemo;
+use Closure;
 use InvalidArgumentException;
 
 final class ResolveAdditiveTaxZones
@@ -33,6 +34,7 @@ final class ResolveAdditiveTaxZones
 
         $key = serialize([$address, config('tax.features.owner.enabled', false), $owner?->getMorphClass(), $owner?->getKey(), TaxOwnerScope::includesGlobal()]);
 
+        /** @var Closure(): list<TaxZone> $load */
         $load = static function () use ($country, $state, $postcode, $context, $owner): array {
             $query = TaxOwnerScope::apply(TaxZone::forAddress($country, $state, $postcode), $context)
                 ->where('is_additive', true)
