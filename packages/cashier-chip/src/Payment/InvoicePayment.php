@@ -21,33 +21,18 @@ use JsonSerializable;
  */
 class InvoicePayment implements Arrayable, Jsonable, JsonSerializable
 {
-    /**
-     * Create a new InvoicePayment instance.
-     */
-    public function __construct(protected PurchaseData $purchase)
-    {
-        //
-    }
+    public function __construct(protected PurchaseData $purchase) {}
 
-    /**
-     * Dynamically get values from the Purchase object.
-     */
     public function __get(string $key): mixed
     {
         return $this->purchase->{$key};
     }
 
-    /**
-     * Get the payment ID.
-     */
     public function id(): string
     {
         return $this->purchase->id;
     }
 
-    /**
-     * Get the allocated amount as a formatted string.
-     */
     public function amount(): string
     {
         return MoneyFormatter::formatMinor($this->rawAmount(), $this->currency());
@@ -62,65 +47,42 @@ class InvoicePayment implements Arrayable, Jsonable, JsonSerializable
         return $this->purchase->payment?->getAmountInCents() ?? 0;
     }
 
-    /**
-     * Get the currency of the payment.
-     */
     public function currency(): string
     {
         return $this->purchase->payment?->getCurrency() ?? config('cashier-chip.currency', 'MYR');
     }
 
-    /**
-     * Get the payment status.
-     */
     public function status(): string
     {
         return $this->purchase->status;
     }
 
-    /**
-     * Determine if the payment is completed.
-     */
     public function isCompleted(): bool
     {
         return $this->purchase->isPaid();
     }
 
-    /**
-     * Determine if the payment is pending.
-     */
     public function isPending(): bool
     {
         return $this->purchase->isPending();
     }
 
-    /**
-     * Determine if the payment failed.
-     */
     public function isFailed(): bool
     {
         return $this->purchase->hasError() || $this->purchase->status === 'expired';
     }
 
-    /**
-     * Get the date when the payment was made.
-     */
     public function date(): ?CarbonImmutable
     {
         return $this->purchase->payment?->getPaidAt();
     }
 
-    /**
-     * Get the CHIP Purchase instance.
-     */
     public function asChipPurchase(): PurchaseData
     {
         return $this->purchase;
     }
 
     /**
-     * Get the instance as an array.
-     *
      * @return array<string, mixed>
      */
     public function toArray(): array
@@ -135,17 +97,12 @@ class InvoicePayment implements Arrayable, Jsonable, JsonSerializable
         ];
     }
 
-    /**
-     * Convert the object to its JSON representation.
-     */
     public function toJson($options = 0): string
     {
         return json_encode($this->jsonSerialize(), $options) ?: '';
     }
 
     /**
-     * Convert the object into something JSON serializable.
-     *
      * @return array<string, mixed>
      */
     public function jsonSerialize(): array

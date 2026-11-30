@@ -61,9 +61,6 @@ class DocsInvoiceRenderer implements InvoiceRenderer
         return $this->renderer->renderPdf($doc);
     }
 
-    /**
-     * Get the paper size for the invoice.
-     */
     public function paperSize(): string
     {
         return config('cashier-chip.invoices.paper', 'A4');
