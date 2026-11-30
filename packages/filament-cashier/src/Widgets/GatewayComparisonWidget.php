@@ -13,6 +13,11 @@ use Filament\Widgets\ChartWidget;
 
 final class GatewayComparisonWidget extends ChartWidget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentCashier\Resources\UnifiedSubscriptionResource::canViewAny();
+    }
+
     protected ?string $heading = null;
 
     protected ?string $pollingInterval = '120s';

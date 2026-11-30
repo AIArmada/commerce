@@ -11,6 +11,11 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 
 final class TotalSubscribersWidget extends StatsOverviewWidget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentCashier\Resources\UnifiedSubscriptionResource::canViewAny();
+    }
+
     protected ?string $pollingInterval = '60s';
 
     protected static ?int $sort = 2;

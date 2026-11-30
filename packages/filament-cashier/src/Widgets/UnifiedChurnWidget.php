@@ -10,6 +10,11 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 
 final class UnifiedChurnWidget extends StatsOverviewWidget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentCashier\Resources\UnifiedSubscriptionResource::canViewAny();
+    }
+
     protected ?string $pollingInterval = '120s';
 
     protected static ?int $sort = 5;

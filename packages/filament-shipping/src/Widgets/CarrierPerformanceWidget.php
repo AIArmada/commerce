@@ -10,6 +10,11 @@ use Illuminate\Support\Str;
 
 class CarrierPerformanceWidget extends ChartWidget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentShipping\Resources\ShipmentResource::canViewAny();
+    }
+
     protected static ?int $sort = 3;
 
     protected int | string | array $columnSpan = 'full';

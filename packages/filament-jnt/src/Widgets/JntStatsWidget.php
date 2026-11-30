@@ -11,6 +11,11 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 
 final class JntStatsWidget extends BaseWidget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentJnt\Resources\JntOrderResource::canViewAny();
+    }
+
     protected function getStats(): array
     {
         $stats = app(DashboardStats::class)->calculateOrderStats();
