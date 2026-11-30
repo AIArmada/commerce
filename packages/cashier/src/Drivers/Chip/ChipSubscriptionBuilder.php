@@ -53,6 +53,7 @@ class ChipSubscriptionBuilder implements SubscriptionBuilderContract
         return 'chip';
     }
 
+    /** @param string|array<array-key, mixed> $price */
     public function price(string | array $price, ?int $quantity = 1): self
     {
         $this->builder->price($price, $quantity);

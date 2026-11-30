@@ -74,6 +74,7 @@ interface BillableContract
      */
     public function chargeWithGateway(int $amount, string $paymentMethod, ?string $gateway = null, array $options = []): PaymentContract;
 
+    /** @param string|array<array-key, string|array<string, mixed>> $prices */
     public function newGatewaySubscription(string $type, string | array $prices = [], ?string $gateway = null): SubscriptionBuilderContract;
 
     public function checkoutWithGateway(?string $gateway = null): CheckoutBuilderContract;

@@ -72,6 +72,7 @@ class StripeSubscriptionBuilder implements SubscriptionBuilderContract
         return 'stripe';
     }
 
+    /** @param string|array<array-key, mixed> $price */
     public function price(string | array $price, ?int $quantity = 1): self
     {
         $priceId = is_array($price) ? ($price['price'] ?? $price[0]) : $price;

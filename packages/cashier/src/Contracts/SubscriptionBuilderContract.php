@@ -14,6 +14,7 @@ interface SubscriptionBuilderContract
 {
     public function gateway(): string;
 
+    /** @param string|array<array-key, mixed> $price */
     public function price(string | array $price, ?int $quantity = 1): self;
 
     public function quantity(?int $quantity, ?string $price = null): self;
