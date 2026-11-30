@@ -71,6 +71,7 @@ final class PermissionTabFactory
 
     protected static function getResourcesTab(): Tab
     {
+        /** @var Collection<int, array{class: class-string, permissions: array<string, string>, label: string}> $resources */
         $resources = FilamentAuthz::getResources();
         $count = $resources->sum(fn (array $r): int => count($r['permissions']));
         $plugin = static::getPlugin();
@@ -100,7 +101,7 @@ final class PermissionTabFactory
     }
 
     /**
-     * @param  Collection<string, Collection<int, array<string, mixed>>>  $grouped
+     * @param  Collection<string, Collection<int, array{class: class-string, permissions: array<string, string>, label: string}>>  $grouped
      * @return array<Section>
      */
     protected static function getGroupedResourceSections(Collection $grouped, ?FilamentAuthzPlugin $plugin): array
@@ -124,11 +125,7 @@ final class PermissionTabFactory
                         ->schema(
                             $resources
                                 ->sortBy('label')
-                                ->map(fn (array $resource): Section => static::getResourceSection([
-                                    'class' => $resource['class'],
-                                    'permissions' => $resource['permissions'],
-                                    'label' => $resource['label'],
-                                ]))
+                                ->map(fn (array $resource): Section => static::getResourceSection($resource))
                                 ->values()
                                 ->all()
                         )
@@ -595,7 +592,7 @@ final class PermissionTabFactory
     /**
      * Group items by their package namespace.
      *
-     * @template T of array{class: string, ...}
+     * @template T of array<string, mixed>
      * @param  Collection<int, T>  $items
      * @return Collection<string, Collection<int, T>>
      */
