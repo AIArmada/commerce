@@ -5,13 +5,11 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Actions;
 
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutAdministration;
-use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
 use AIArmada\Affiliates\Features\Payouts\States\PendingPayout;
-use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
+use AIArmada\FilamentAffiliates\Features\Payouts\Queries\AuthorizedPayoutSelection;
 use Filament\Actions\BulkAction;
 use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Facades\Gate;
 
 final class BulkPayoutAction extends BulkAction
 {
@@ -33,16 +31,7 @@ final class BulkPayoutAction extends BulkAction
             $processed = 0;
             $failed = 0;
 
-            foreach ($records as $record) {
-                if (! $record instanceof AffiliatePayout) {
-                    continue;
-                }
-
-                Gate::authorize('update', $record);
-
-                $payout = (bool) config('affiliates.owner.enabled', false)
-                    ? OwnerWriteGuard::findOrFailForOwner(AffiliatePayout::class, $record->getKey())
-                    : AffiliatePayout::findOrFail($record->getKey());
+            foreach (app(AuthorizedPayoutSelection::class)->resolve($records) as $payout) {
 
                 if (! $payout->status->equals(PendingPayout::class)) {
                     continue;

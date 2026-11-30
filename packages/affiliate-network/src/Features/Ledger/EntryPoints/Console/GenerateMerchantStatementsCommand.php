@@ -54,12 +54,12 @@ final class GenerateMerchantStatementsCommand extends Command
                 ->distinct()
                 ->orderBy('site_id')
                 ->orderBy('commission_currency')
-                ->get());
+                ->toBase());
 
             $created = 0;
 
-            foreach ($groups as $group) {
-                $statement = $generate->execute((string) $group->site_id, $group->commission_currency, $periodStart, $periodEnd);
+            foreach ($groups->cursor() as $group) {
+                $statement = $generate->execute((string) $group->site_id, (string) $group->commission_currency, $periodStart, $periodEnd);
                 $created++;
 
                 if ((bool) $this->option('issue')) {

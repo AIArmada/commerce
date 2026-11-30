@@ -13,6 +13,7 @@ use AIArmada\Affiliates\Features\Payouts\States\PendingPayout;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
+use AIArmada\FilamentAffiliates\Features\Payouts\Queries\AuthorizedPayoutSelection;
 use AIArmada\FilamentAffiliates\Features\Payouts\Queries\PayoutExportService;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -259,12 +260,7 @@ final class PayoutBatchPage extends Page implements HasForms, HasTable
                         $success = 0;
                         $failed = 0;
 
-                        foreach ($records as $record) {
-                            Gate::authorize('update', $record);
-
-                            $payout = (bool) config('affiliates.owner.enabled', false)
-                            ? OwnerWriteGuard::findOrFailForOwner(AffiliatePayout::class, $record->getKey())
-                            : AffiliatePayout::findOrFail($record->getKey());
+                        foreach (app(AuthorizedPayoutSelection::class)->resolve($records) as $payout) {
 
                             $result = app(PayoutAdministration::class)->process((string) $payout->getKey());
 
