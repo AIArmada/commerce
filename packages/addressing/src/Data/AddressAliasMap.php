@@ -57,6 +57,10 @@ final readonly class AddressAliasMap
 
         foreach ($data as $key => $value) {
             $targetKey = self::ALIASES[$key] ?? $key;
+            if ($targetKey === 'state' && $key !== 'state' && (isset($data['state']) || ! is_scalar($value))) {
+                continue;
+            }
+
             $mapped[$targetKey] = $value;
         }
 

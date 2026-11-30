@@ -45,7 +45,7 @@ final class ResolveAdditiveTaxZones
             $zones = [];
             $seen = [];
 
-            foreach ($query->orderByDesc('priority')->orderBy('id')->cursor() as $zone) {
+            foreach ($query->orderByDesc('priority')->orderBy('id')->with(['country', 'areas'])->get() as $zone) {
                 if ($zone->country_id !== $address->countryId) {
                     throw new InvalidArgumentException('An additive jurisdiction must belong to exactly one country.');
                 }
@@ -72,7 +72,7 @@ final class ResolveAdditiveTaxZones
 
         $zones = $memo === null ? $load() : $memo->jurisdictions($key, $load);
 
-        if ($zones !== [] && ($base === null || ($base->country_id !== null && $base->country_id !== $address->countryId))) {
+        if ($zones !== [] && ($base === null || ! TaxZone::forGeography($address)->whereKey($base->id)->exists())) {
             throw new InvalidArgumentException('Additive jurisdictions require a matching base tax zone.');
         }
 

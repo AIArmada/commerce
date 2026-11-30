@@ -66,6 +66,7 @@ final readonly class SaveTaxZoneAction
                 }
 
                 $record->areas()->sync($ids);
+                $record->unsetRelation('areas');
             }
 
             return $record;

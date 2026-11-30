@@ -84,7 +84,6 @@ final class TaxCalculationMemo
 
         if (count($this->jurisdictions) >= self::MAX_ENTRIES) {
             $this->jurisdictions = [];
-        $this->geographies = [];
         }
 
         return $this->jurisdictions[$key] = $resolver();
@@ -109,6 +108,7 @@ final class TaxCalculationMemo
         $this->rates = [];
         $this->exemptions = [];
         $this->jurisdictions = [];
+        $this->geographies = [];
         $this->effectiveAt = null;
     }
 }

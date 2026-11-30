@@ -68,6 +68,7 @@ final readonly class InstallCountryTaxAction
                 }
 
                 $coverage = $this->geography->execute($attributes);
+                unset($attributes['country_code'], $attributes['state_code'], $attributes['area_references']);
                 $zone = new TaxZone;
                 $this->persist($zone, array_replace($attributes, ['country_id' => $coverage['country_id'], 'state_id' => $coverage['state_id']]), $owner);
                 $zone->areas()->sync($coverage['area_ids']);

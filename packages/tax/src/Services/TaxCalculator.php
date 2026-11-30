@@ -57,14 +57,14 @@ class TaxCalculator implements TaxCalculatorInterface
             return $this->createZeroResult($zoneId, $context);
         }
 
-        $zone = $this->zoneResolver->resolve($zoneId, $context);
+        $memo = $memo instanceof TaxCalculationMemo ? $memo : null;
+        $zone = $this->zoneResolver->resolve($zoneId, $memo === null ? $context : [...$context, '_tax_memo' => $memo]);
         $context['zone_id'] = $zone?->id;
 
         if ($zone !== null) {
             TaxZoneResolved::dispatch($zone, $zoneId, $context);
         }
 
-        $memo = $memo instanceof TaxCalculationMemo ? $memo : null;
         $additive = app(ResolveAdditiveTaxZones::class)->execute($zone, $zoneId, $context, $memo);
 
         if ($zone === null) {
@@ -243,7 +243,7 @@ class TaxCalculator implements TaxCalculatorInterface
                 $zone->code,
                 $zone->country?->iso2,
                 $zone->state_id,
-                $zone->areas()->pluck('address_area_id')->all(),
+                $zone->areas->pluck('id')->all(),
             ),
             $context,
         );
