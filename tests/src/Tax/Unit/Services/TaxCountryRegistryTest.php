@@ -278,8 +278,8 @@ it('keeps every bundled preset structurally consistent with its source catalog a
                 ->and($classes)->toContain($rate['tax_class'])
                 ->and($rate['rate'])->toBeGreaterThanOrEqual(0)->toBeLessThanOrEqual(10000);
 
-            // Canada's provincial GST and PST/QST intentionally run in parallel.
-            $key = $rate['zone_code'] . '|' . $rate['tax_class'] . ($code === 'CA' ? '|' . $rate['name'] : '');
+            // Canadian and Indian component taxes intentionally run in parallel.
+            $key = $rate['zone_code'] . '|' . $rate['tax_class'] . (in_array($code, ['CA', 'IN'], true) ? '|' . $rate['name'] : '');
             $from = isset($rate['effective_from']) ? (new DateTimeImmutable($rate['effective_from']))->getTimestamp() : PHP_INT_MIN;
             $until = isset($rate['effective_until']) ? (new DateTimeImmutable($rate['effective_until']))->getTimestamp() : PHP_INT_MAX;
 
@@ -421,7 +421,6 @@ it('registers expanded national consumption tax baselines', function (string $co
     ['DZ', 'DZD', 1900],
     ['MV', 'MVR', 800],
     ['RU', 'RUB', 2200],
-    ['IN', 'INR', 1800],
     ['AG', 'XCD', 1700],
     ['BZ', 'BZD', 1250],
     ['BJ', 'XOF', 1800],
@@ -618,3 +617,15 @@ it('ships only region-sourced Tanzanian and Caribbean Netherlands rates', functi
     ['TZ', 31],
     ['BQ', 3],
 ]);
+
+it('replaces the combined India GST baseline with explicit component classes', function (): void {
+    $registry = app(TaxCountryRegistry::class);
+    $system = $registry->forCountry('IN');
+    $rates = collect($system->preset()->rates);
+
+    expect($registry->bundledReview('IN')['coverage'])->toBe('component-sourcing-preset')
+        ->and($rates->where('tax_class', 'standard'))->toBeEmpty()
+        ->and($rates->where('tax_class', 'intra-state-standard')->pluck('rate', 'name')->all())->toBe(['CGST' => 900, 'SGST' => 900])
+        ->and($rates->where('tax_class', 'intra-ut-reduced')->pluck('rate', 'name')->all())->toBe(['CGST' => 250, 'UTGST' => 250])
+        ->and($rates->where('tax_class', 'inter-state-demerit')->pluck('rate', 'name')->all())->toBe(['IGST' => 4000]);
+});

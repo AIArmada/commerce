@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Tax\Countries\Systems\CanadaTaxSystem;
+use AIArmada\Tax\Countries\Systems\IndiaTaxSystem;
 use AIArmada\Tax\Countries\Systems\MalaysiaTaxSystem;
 use AIArmada\Tax\Countries\Systems\UnitedStatesTaxSystem;
 
@@ -48,6 +49,7 @@ return [
         'systems' => [
             MalaysiaTaxSystem::class,
             CanadaTaxSystem::class,
+            IndiaTaxSystem::class,
             UnitedStatesTaxSystem::class,
         ],
     ],

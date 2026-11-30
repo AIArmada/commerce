@@ -53,9 +53,9 @@ final class TaxGeography
 
         self::$regionalStates ??= array_values(array_filter(
             json_decode((string) file_get_contents(__DIR__ . '/../../../packages/addressing/resources/data/states.json'), true, flags: JSON_THROW_ON_ERROR),
-            static fn (array $state): bool => in_array($state['country_code'], ['PK', 'TZ', 'BQ'], true),
+            static fn (array $state): bool => in_array($state['country_code'], ['PK', 'TZ', 'BQ', 'IN'], true),
         ));
-        foreach (['PK', 'TZ', 'BQ'] as $code) {
+        foreach (['PK', 'TZ', 'BQ', 'IN'] as $code) {
             $country = self::country($code);
             $existing = State::query()->where('country_id', $country->id)->pluck('code')->all();
             $states = [];

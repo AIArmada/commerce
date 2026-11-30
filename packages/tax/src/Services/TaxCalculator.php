@@ -134,7 +134,7 @@ class TaxCalculator implements TaxCalculatorInterface
                 $registry = $this->countryRegistry ?? app(TaxCountryRegistry::class);
                 $coverage = $registry->bundledReview($countrySystem->countryCode())['coverage'] ?? null;
 
-                $requiresRate = in_array($coverage, ['manual-configuration', 'regional-sourcing-preset', 'state-baseline-preset'], true)
+                $requiresRate = in_array($coverage, ['manual-configuration', 'regional-sourcing-preset', 'state-baseline-preset', 'component-sourcing-preset'], true)
                     || ($coverage === 'regional-services-preset' && ! ($context['is_shipping'] ?? false));
 
                 if ($requiresRate && ! $candidate->is_additive) {
@@ -185,7 +185,7 @@ class TaxCalculator implements TaxCalculatorInterface
         $breakdown = $result['breakdown'];
         $ratePercentage = $primaryRate->requiredRate();
 
-        if ($additive !== []) {
+        if ($rates->count() > 1) {
             $multiplier = 1 + $rates->where('is_compound', false)->sum('rate') / 10000;
 
             foreach ($rates->where('is_compound', true) as $rate) {
@@ -193,7 +193,9 @@ class TaxCalculator implements TaxCalculatorInterface
             }
 
             $ratePercentage = round(($multiplier - 1) * 10000, 6);
+        }
 
+        if ($additive !== []) {
             foreach ($rates as $index => $rate) {
                 $jurisdiction = $zoneById[$rate->zone_id];
                 $breakdown[$index] = array_merge($breakdown[$index], [

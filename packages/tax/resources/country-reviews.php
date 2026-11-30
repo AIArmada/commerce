@@ -1019,9 +1019,13 @@ return [
         ],
     ],
     'IN' => [
-        'coverage' => 'combined-rate-preset',
+        'coverage' => 'component-sourcing-preset',
         'reviewed_on' => '2026-11-30',
         'sources' => [
+            'https://www.pib.gov.in/PressNoteDetails.aspx?ModuleId=3&NoteId=160401&lang=1&reg=3',
+            'https://cbic-gst.gov.in/hindi/sectoral-faq.html',
+            'https://cbic-gst.gov.in/hindi/UTGST-bill-e.html',
+            'https://www.indiacode.nic.in/bitstream/123456789/2252/1/A2017_14.pdf',
             'https://taxsummaries.pwc.com/india/corporate/other-taxes',
         ],
     ],

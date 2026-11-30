@@ -1365,15 +1365,6 @@ return [
         'shipping_taxable' => true,
         'rates' => ['standard' => 2200, 'reduced' => 1000, 'zero' => 0, 'exempt' => 0],
     ],
-    'IN' => [
-        'name' => 'India GST (combined rate baseline)',
-        'type' => 'gst',
-        'currency' => 'INR',
-        'tax_id_label' => 'Tax ID',
-        'prices_include_tax' => true,
-        'shipping_taxable' => true,
-        'rates' => ['standard' => 1800, 'reduced' => 500, 'zero' => 0, 'exempt' => 0],
-    ],
     'PK' => [
         'name' => 'Pakistan federal and provincial sales tax',
         'type' => 'sales_tax',

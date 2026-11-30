@@ -441,7 +441,6 @@ it('installs and calculates expanded consumption tax presets from canonical geog
     ['DZ', 'DZD', 1900],
     ['MV', 'MVR', 800],
     ['RU', 'RUB', 2200],
-    ['IN', 'INR', 1800],
     ['AG', 'XCD', 1700],
     ['BZ', 'BZD', 1250],
     ['BJ', 'XOF', 1800],
@@ -686,4 +685,40 @@ it('rejects a missing US merchant standard rate instead of returning an implicit
     TaxRate::query()->create(['zone_id' => $zone->id, 'name' => 'Explicit no-collection decision', 'tax_class' => 'standard', 'rate' => 0]);
 
     expect($calculator->calculateTax(10000, context: $context)->taxAmount)->toBe(0);
+});
+
+it('calculates Indian GST components from trusted canonical sourcing', function (string $origin, string $destination, string $class, int $amount, array $components): void {
+    app(InstallCountryTaxAction::class)->execute('IN');
+    $context = [
+        'supplier_tax_address' => ['country' => 'IN', 'state' => $origin],
+        'tax_address' => ['country' => 'IN', 'state' => $destination],
+        'india_domestic_supply_confirmed' => true,
+        'currency' => 'INR',
+        'prices_include_tax' => false,
+    ];
+    $result = app(TaxCalculator::class)->calculateTax(10000, $class, context: $context);
+    $actual = array_column($result->breakdown, 'name');
+    sort($actual);
+    sort($components);
+
+    expect($result->taxAmount)->toBe($amount)
+        ->and($result->ratePercentage)->toEqual($amount)
+        ->and($actual)->toBe($components);
+})->with([
+    ['MH', 'MH', 'intra-state-standard', 1800, ['CGST', 'SGST']],
+    ['DL', 'DL', 'intra-state-reduced', 500, ['CGST', 'SGST']],
+    ['CH', 'CH', 'intra-ut-standard', 1800, ['CGST', 'UTGST']],
+    ['MH', 'DL', 'inter-state-standard', 1800, ['IGST']],
+    ['MH', 'DL', 'inter-state-demerit', 4000, ['IGST']],
+]);
+
+it('rejects ambiguous or incorrectly classified Indian GST supplies', function (): void {
+    app(InstallCountryTaxAction::class)->execute('IN');
+    $calculator = app(TaxCalculator::class);
+    $context = ['supplier_tax_address' => ['country' => 'IN', 'state' => 'MH'], 'tax_address' => ['country' => 'IN', 'state' => 'DL'], 'india_domestic_supply_confirmed' => true];
+
+    expect(fn () => $calculator->calculateTax(10000, 'standard', context: $context))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $calculator->calculateTax(10000, 'intra-state-standard', context: $context))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $calculator->calculateTax(10000, 'inter-state-standard', context: array_replace($context, ['india_domestic_supply_confirmed' => false])))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $calculator->calculateTax(10000, 'inter-state-standard', context: array_replace($context, ['supplier_tax_address' => ['country' => 'IN']])))->toThrow(InvalidArgumentException::class);
 });
