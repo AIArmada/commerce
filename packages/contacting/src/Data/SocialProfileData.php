@@ -8,6 +8,7 @@ use DateTimeInterface;
 
 final readonly class SocialProfileData
 {
+    /** @param array<string, mixed>|MissingValue $metadata */
     public function __construct(
         public ?string $id = null,
         public string $platform = '',

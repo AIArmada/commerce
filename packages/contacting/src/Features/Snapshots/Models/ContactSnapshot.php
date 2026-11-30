@@ -34,8 +34,8 @@ use LogicException;
  * @property string|null $url
  * @property string|null $display_value
  * @property bool $is_public
- * @property array|null $payload
- * @property array|null $metadata
+ * @property array<string, mixed>|null $payload
+ * @property array<string, mixed>|null $metadata
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read Model|Eloquent $snapshotable

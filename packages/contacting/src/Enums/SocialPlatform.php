@@ -62,6 +62,10 @@ enum SocialPlatform: string
         return self::formatLabel($this->value);
     }
 
+    /**
+     * @param  array<array-key, mixed>|null  $allowedPlatforms
+     * @return array<string, string>
+     */
     public static function options(?array $allowedPlatforms = null): array
     {
         $allowedPlatforms ??= array_map(

@@ -14,6 +14,7 @@ final readonly class ValidateContactMethodData
 {
     public function __construct(private NormalizesEmailAddress $emails) {}
 
+    /** @param ContactMethodData|array<array-key, mixed> $data */
     public function execute(ContactMethodData | array $data): ContactMethodData
     {
         if (is_array($data)) {

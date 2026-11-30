@@ -67,6 +67,7 @@ trait HasSocialProfiles
         return $this->socialProfiles()->where('platform', $platform);
     }
 
+    /** @param SocialProfileData|array<array-key, mixed> $data */
     public function addSocialProfile(SocialProfileData | array $data): SocialProfile
     {
         return app(CreateSocialProfileAction::class)
