@@ -14,6 +14,6 @@ interface PanelContribution
     /** @return list<class-string> */
     public function pages(): array;
 
-    /** @return list<class-string> */
+    /** @return list<class-string<\Filament\Widgets\Widget>> */
     public function widgets(): array;
 }

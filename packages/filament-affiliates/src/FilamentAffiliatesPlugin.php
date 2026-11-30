@@ -65,7 +65,7 @@ final class FilamentAffiliatesPlugin implements Plugin
         return $result;
     }
 
-    /** @return list<class-string> */
+    /** @return list<class-string<\Filament\Widgets\Widget>> */
     private function getWidgets(): array
     {
         $features = $this->getAdminFeatures();

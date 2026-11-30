@@ -19,7 +19,7 @@ interface AdminPanelContribution
     public function pages(array $features): array;
 
     /** @param array<string, bool> $features
-     * @return list<class-string>
+     * @return list<class-string<\Filament\Widgets\Widget>>
      */
     public function widgets(array $features): array;
 }

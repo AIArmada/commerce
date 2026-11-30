@@ -6,6 +6,6 @@ namespace AIArmada\FilamentSignals\Features\Alerts\Api;
 
 interface AlertDashboardWidgets
 {
-    /** @return list<class-string> */
+    /** @return list<class-string<\Filament\Widgets\Widget>> */
     public function widgets(): array;
 }
