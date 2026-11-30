@@ -10,9 +10,6 @@ use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-/**
- * Event fired when a refund payment is completed.
- */
 final class PaymentRefunded
 {
     use Dispatchable;

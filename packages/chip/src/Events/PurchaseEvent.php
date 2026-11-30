@@ -32,8 +32,6 @@ abstract class PurchaseEvent
     abstract public function eventType(): WebhookEventType;
 
     /**
-     * Create event from a raw webhook payload.
-     *
      * @param  array<string, mixed>  $payload
      */
     final public static function fromPayload(array $payload): static
@@ -115,8 +113,6 @@ abstract class PurchaseEvent
     }
 
     /**
-     * Get purchase metadata.
-     *
      * @return array<string, mixed>|null
      */
     final public function getMetadata(): ?array

@@ -6,9 +6,6 @@ namespace AIArmada\Chip\Events;
 
 use AIArmada\Chip\Enums\WebhookEventType;
 
-/**
- * Event fired when a purchase payment fails.
- */
 final class PurchasePaymentFailure extends PurchaseEvent
 {
     public function eventType(): WebhookEventType

@@ -34,22 +34,13 @@ abstract class BaseHttpClient
     abstract protected function resolveBaseUrl(): string;
 
     /**
-     * Perform the low level request. Implementations may customise headers or payload handling.
-     */
-    /**
      * @param  array<string, mixed>  $data
      * @param  array<string, string>  $headers
      */
     abstract protected function sendRequest(string $method, string $url, array $data, array $headers = []): Response;
 
-    /**
-     * Convert non-successful responses into domain specific exceptions.
-     */
     abstract protected function handleFailedResponse(Response $response): never;
 
-    /**
-     * Perform an HTTP request while handling retries, logging, and error wrapping.
-     */
     /**
      * @param  array<string, mixed>  $data
      * @param  array<string, string>  $headers
@@ -303,8 +294,6 @@ abstract class BaseHttpClient
     }
 
     /**
-     * Recursively mask sensitive data in nested arrays.
-     *
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
@@ -341,8 +330,6 @@ abstract class BaseHttpClient
     }
 
     /**
-     * Fields to mask in logs. Override in subclasses to add more.
-     *
      * @return array<int, string>
      */
     protected function sensitiveFields(): array
@@ -357,8 +344,6 @@ abstract class BaseHttpClient
     }
 
     /**
-     * Default sensitive fields for PII protection.
-     *
      * @return array<int, string>
      */
     protected function defaultSensitiveFields(): array

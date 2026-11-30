@@ -10,9 +10,6 @@ use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-/**
- * Base class for payout events.
- */
 abstract class PayoutEvent
 {
     use Dispatchable;
@@ -30,8 +27,6 @@ abstract class PayoutEvent
     abstract public function eventType(): WebhookEventType;
 
     /**
-     * Create event from a raw webhook payload.
-     *
      * @param  array<string, mixed>  $payload
      */
     final public static function fromPayload(array $payload): static

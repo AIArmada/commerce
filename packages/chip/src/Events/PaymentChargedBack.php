@@ -10,9 +10,6 @@ use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-/**
- * Event fired when a CHIP payment is charged back.
- */
 final class PaymentChargedBack
 {
     use Dispatchable;
