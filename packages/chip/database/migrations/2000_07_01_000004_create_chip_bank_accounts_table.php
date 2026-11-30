@@ -19,13 +19,13 @@ return new class extends Migration
             $table->string('account_number'); // Account number (length varies by bank)
             $table->string('bank_code', 10)
                 ->comment('Expected CHIP bank codes such as MBBEMYKL, HLBBMYKL, etc.');
-            $table->string('name'); // Account holder name
+            $table->string('name');
 
             // Status and verification - exact states from API
             $table->string('status', 16)
                 ->default('pending')
                 ->comment('Backed by AIArmada\\Chip\\Enums\\BankAccountStatus enum.');
-            $table->integer('group_id')->nullable(); // Account grouping
+            $table->integer('group_id')->nullable();
             $table->string('reference'); // Unique submission reference
 
             $table->boolean('is_debiting_account')->default(false);
@@ -33,10 +33,10 @@ return new class extends Migration
 
             // API timestamps (DateTime strings)
             $table->timestampTz('created_at'); // Object creation time in UTC
-            $table->timestampTz('updated_at'); // Object update time
-            $table->timestampTz('deleted_at')->nullable(); // Soft deletion
+            $table->timestampTz('updated_at');
+            $table->timestampTz('deleted_at')->nullable();
 
-            $table->text('rejection_reason')->nullable(); // Why account was rejected
+            $table->text('rejection_reason')->nullable();
 
             $table->nullableMorphs('owner');
 

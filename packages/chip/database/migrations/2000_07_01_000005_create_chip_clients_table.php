@@ -22,8 +22,8 @@ return new class extends Migration
             $table->string('email', 254);
 
             $table->string('phone', 32)->nullable(); // Format: +<country_code> <number>
-            $table->string('full_name', 128)->nullable(); // Name and surname
-            $table->string('personal_code', 32)->nullable(); // Personal ID code
+            $table->string('full_name', 128)->nullable();
+            $table->string('personal_code', 32)->nullable();
 
             $table->string('street_address', 128)->nullable();
             $table->string('country', 2)->nullable(); // ISO 3166-1 alpha-2 (e.g. 'GB')
@@ -38,13 +38,13 @@ return new class extends Migration
             $table->string('shipping_state', 128)->nullable();
 
             $jsonType = (string) commerce_json_column_type('chip', 'jsonb');
-            $table->{$jsonType}('cc')->nullable(); // Carbon copy email addresses
-            $table->{$jsonType}('bcc')->nullable(); // Blind carbon copy email addresses
+            $table->{$jsonType}('cc')->nullable();
+            $table->{$jsonType}('bcc')->nullable();
 
-            $table->string('legal_name', 128)->nullable(); // Legal company name
-            $table->string('brand_name', 128)->nullable(); // Company brand name
-            $table->string('registration_number', 32)->nullable(); // Company registration
-            $table->string('tax_number', 32)->nullable(); // Tax registration number
+            $table->string('legal_name', 128)->nullable();
+            $table->string('brand_name', 128)->nullable();
+            $table->string('registration_number', 32)->nullable();
+            $table->string('tax_number', 32)->nullable();
 
             $table->string('bank_account', 34)->nullable(); // Bank account (e.g. IBAN)
             $table->string('bank_code', 11)->nullable(); // SWIFT/BIC code

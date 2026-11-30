@@ -39,9 +39,9 @@ return new class extends Migration
             $table->{$jsonType}('payment')->nullable(); // Full payment object from API
 
             // Additional API objects
-            $table->{$jsonType}('issuer_details'); // Company/brand details
-            $table->{$jsonType}('transaction_data'); // Payment method specific data
-            $table->{$jsonType}('status_history'); // Status change tracking
+            $table->{$jsonType}('issuer_details');
+            $table->{$jsonType}('transaction_data');
+            $table->{$jsonType}('status_history');
 
             // Status and workflow - All official CHIP purchase statuses
             $table->string('status', 32)
@@ -119,7 +119,7 @@ return new class extends Migration
             $table->index('created_on');
             $table->index('viewed_on');
             $table->index('due');
-            $table->index('order_id'); // For order lookup queries
+            $table->index('order_id');
             $table->index(['payment_method', 'status', 'created_at']);
             $table->index(['status', 'created_at']);
         });
