@@ -112,22 +112,13 @@ it('registers resources, widgets, and pages based on feature flags', function ()
     config()->set('filament-cashier-chip.features.invoices', true);
     config()->set('filament-cashier-chip.features.dashboard_widgets', true);
 
-    /** @var Panel&MockInterface $panel */
-    $panel = Mockery::mock(Panel::class);
+    $panel = Panel::make()->id('admin');
 
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('getId')->andReturn('admin');
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('hasPlugin')->with('filament-cashier')->andReturn(false);
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('resources')->once()->andReturnSelf();
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('widgets')->once()->andReturnSelf();
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('pages')->once()->andReturnSelf();
-
-    // @phpstan-ignore argument.type
     (new FilamentCashierChipPlugin)->register($panel);
+
+    expect($panel->getResources())->toBe([SubscriptionResource::class, CustomerResource::class, InvoiceResource::class]);
+    expect($panel->getWidgets())->not->toBeEmpty();
+    expect($panel->getPages())->toBe([BillingDashboard::class]);
 });
 
 it('builds resources, schemas, tables, pages, and relation managers', function (): void {
