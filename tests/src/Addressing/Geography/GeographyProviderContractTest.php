@@ -144,7 +144,7 @@ it('parses every provider area source without orphaned rows', function (): void 
 });
 
 it('keeps every provider area row within address_areas column limits without markup', function (): void {
-    // Mirrors 2001_01_01_000004_create_address_areas_table: string() defaults
+    // Mirrors 2000_01_01_000004_create_address_areas_table: string() defaults
     // to 255 characters, country_code is 2. SQLite ignores these limits, so
     // this invariant is what protects Postgres-backed seeds.
     $limits = [

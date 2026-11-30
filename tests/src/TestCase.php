@@ -1240,10 +1240,10 @@ abstract class TestCase extends Orchestra
         Schema::dropIfExists('tax_zone_areas');
         Schema::dropIfExists('tax_zones');
 
-        (require __DIR__ . '/../../packages/tax/database/migrations/2001_03_01_000001_create_tax_zones_table.php')->up();
-        (require __DIR__ . '/../../packages/tax/database/migrations/2001_03_01_000002_create_tax_classes_table.php')->up();
-        (require __DIR__ . '/../../packages/tax/database/migrations/2001_03_01_000003_create_tax_rates_table.php')->up();
-        (require __DIR__ . '/../../packages/tax/database/migrations/2001_03_01_000004_create_tax_exemptions_table.php')->up();
+        (require __DIR__ . '/../../packages/tax/database/migrations/2001_05_01_000001_create_tax_zones_table.php')->up();
+        (require __DIR__ . '/../../packages/tax/database/migrations/2001_05_01_000002_create_tax_classes_table.php')->up();
+        (require __DIR__ . '/../../packages/tax/database/migrations/2001_05_01_000003_create_tax_rates_table.php')->up();
+        (require __DIR__ . '/../../packages/tax/database/migrations/2001_05_01_000004_create_tax_exemptions_table.php')->up();
 
         // Test tables for addressing package tests
         Schema::create('test_models', function (Blueprint $table): void {

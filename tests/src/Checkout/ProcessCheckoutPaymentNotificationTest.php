@@ -265,7 +265,7 @@ describe('ProcessCheckoutPaymentNotification', function (): void {
 
 it('stamps and deduplicates Stripe webhook deliveries by their actual event type', function (): void {
     Schema::dropIfExists('webhook_calls');
-    (require dirname(__DIR__, 3) . '/packages/commerce-support/database/migrations/1970_01_01_000003_create_webhook_calls_table.php.stub')->up();
+    (require dirname(__DIR__, 3) . '/packages/commerce-support/database/migrations/1970_01_01_000004_create_webhook_calls_table.php.stub')->up();
 
     config()->set('checkout.routes.webhooks.stripe', [
         'config' => 'checkout-stripe-type-test',
