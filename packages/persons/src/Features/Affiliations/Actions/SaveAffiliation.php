@@ -90,7 +90,10 @@ final readonly class SaveAffiliation
         }
     }
 
-    /** @param array<string, mixed> $attributes @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     */
     private function attributes(array $attributes): array
     {
         return array_intersect_key($attributes, array_flip(['institution_id', 'affiliation_type', 'position', 'joined_at', 'left_at', 'is_primary']));

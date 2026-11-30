@@ -39,7 +39,10 @@ final readonly class SaveTitleIssuer
         });
     }
 
-    /** @param array<string, mixed> $attributes @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     */
     private function attributes(array $attributes): array
     {
         $data = array_intersect_key($attributes, array_flip(['issuer_name', 'issuer_type', 'country_id', 'institution_id']));

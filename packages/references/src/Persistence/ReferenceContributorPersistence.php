@@ -25,6 +25,10 @@ abstract class ReferenceContributorPersistence extends Model
         });
     }
 
+    /**
+     * @param  array<string, mixed>  $options
+     * @param  array<string>|string|null  $uniqueBy
+     */
     public function saveOrIgnore(array $options = [], array | string | null $uniqueBy = null): bool
     {
         return $this->getConnection()->transaction(function () use ($options, $uniqueBy): bool {

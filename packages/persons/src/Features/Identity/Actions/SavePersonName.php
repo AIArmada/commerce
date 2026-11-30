@@ -104,7 +104,10 @@ final readonly class SavePersonName
         return $record;
     }
 
-    /** @param array<string, mixed> $attributes @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     */
     private function attributes(array $attributes): array
     {
         return array_intersect_key($attributes, array_flip(['name_type', 'full_name', 'language_code', 'is_primary']));

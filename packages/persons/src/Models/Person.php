@@ -41,7 +41,7 @@ use Spatie\EloquentSortable\SortableTrait;
  * @property string|null $nationality_country_id
  * @property string|null $slug
  * @property string|null $searchable_name
- * @property array|null $bio
+ * @property array<string, mixed>|null $bio
  * @property PersonStatus $status
  * @property bool $is_featured
  * @property int|null $order_column

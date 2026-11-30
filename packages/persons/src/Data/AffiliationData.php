@@ -8,6 +8,7 @@ use JsonSerializable;
 
 final readonly class AffiliationData implements JsonSerializable
 {
+    /** @param array<array<string, mixed>> $roles */
     public function __construct(
         public string $id,
         public string $affiliation_type,

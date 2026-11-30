@@ -294,6 +294,7 @@ class TaxCalculator implements TaxCalculatorInterface
     }
 
     /**
+     * @param  array<string, mixed>  $context
      * @return Collection<int, TaxRate>
      */
     protected function getRates(string $taxClass, TaxZone $zone, bool $isShipping, array $context, ?TaxCalculationMemo $memo = null): Collection
