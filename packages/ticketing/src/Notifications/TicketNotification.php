@@ -18,6 +18,7 @@ final class TicketNotification extends Notification implements ShouldQueue
         public readonly PassData $pass,
     ) {}
 
+    /** @return list<string> */
     public function via(object $notifiable): array
     {
         return ['mail'];

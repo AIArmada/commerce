@@ -21,7 +21,7 @@ use Illuminate\Support\Carbon;
  * @property string $parent_ticket_type_id
  * @property string $component_ticket_type_id
  * @property int $quantity
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read TicketType $parentTicketType

@@ -48,7 +48,7 @@ use Illuminate\Support\Collection;
  * @property CarbonImmutable|null $expired_at
  * @property CarbonImmutable|null $transfer_expires_at
  * @property string|null $status_reason
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Model|Eloquent $ticketable

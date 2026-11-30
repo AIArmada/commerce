@@ -17,6 +17,7 @@ use Illuminate\Validation\Rule;
 
 final readonly class SaveTicketType
 {
+    /** @param array<string, mixed> $data */
     public function handle(Model $ticketable, array $data, ?TicketType $record = null): TicketType
     {
         $data = array_map(static fn (mixed $value): mixed => $value === '' ? null : $value, $data);

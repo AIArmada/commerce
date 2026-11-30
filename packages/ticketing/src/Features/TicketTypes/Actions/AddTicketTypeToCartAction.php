@@ -31,7 +31,10 @@ final readonly class AddTicketTypeToCartAction
         'bundle_ticket_type_product_id',
     ];
 
-    /** @param array<int, array<string, mixed>> $participants */
+    /**
+     * @param  array<int, array<string, mixed>>  $participants
+     * @param  array<string, mixed>  $extraAttributes
+     */
     public function handle(
         Cart $cart,
         TicketType $ticketType,
@@ -126,7 +129,11 @@ final readonly class AddTicketTypeToCartAction
         return $cartItem;
     }
 
-    /** @param array<string, mixed> $extraAttributes */
+    /**
+     * @param  array<int, array<string, mixed>>  $participants
+     * @param  array<string, mixed>  $extraAttributes
+     * @return array<string, mixed>
+     */
     private function buildAttributes(
         TicketType $ticketType,
         array $participants,

@@ -24,7 +24,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $seat_category
  * @property int|null $included_quantity
  * @property int|null $allowed_quantity
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read TicketType $ticketType

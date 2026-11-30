@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 
 final readonly class TicketTypeData
 {
+    /** @param array<string, mixed>|null $metadata */
     public function __construct(
         public string $name,
         public string $code,

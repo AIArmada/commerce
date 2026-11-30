@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 
 final readonly class PassData
 {
+    /** @param array<string, mixed>|null $metadata */
     public function __construct(
         public string $pass_no,
         public ?string $id = null,

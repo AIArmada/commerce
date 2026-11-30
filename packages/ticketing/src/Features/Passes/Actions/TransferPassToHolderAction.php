@@ -20,6 +20,7 @@ final readonly class TransferPassToHolderAction
 {
     public function __construct(private PassTransferServiceInterface $transfers) {}
 
+    /** @param array<string, mixed> $holderAttributes */
     public function handle(
         Pass $pass,
         PassHolder | Model | null $newHolder,
