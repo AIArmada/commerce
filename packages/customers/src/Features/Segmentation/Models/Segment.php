@@ -170,15 +170,14 @@ class Segment extends Model implements Auditable
     }
 
     /**
-     * @return LazyCollection<int, Customer>
+     * @return LazyCollection<int, covariant Customer>
      */
     public function getMatchingCustomers(): LazyCollection
     {
         if (! $this->is_automatic) {
             $relation = $this->customers();
 
-            return $relation->lazyById(500, $relation->getRelated()->getQualifiedKeyName(), $relation->getRelated()->getKeyName())
-                ->map(static fn (Customer $customer): Customer => $customer);
+            return $relation->lazyById(500, $relation->getRelated()->getQualifiedKeyName(), $relation->getRelated()->getKeyName());
         }
 
         return $this->matchingCustomersQuery()->lazyById(500);

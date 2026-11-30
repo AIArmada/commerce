@@ -11,6 +11,7 @@ use AIArmada\Rewards\Features\Points\Models\RewardPointLot;
 use AIArmada\Rewards\Features\Points\Models\RewardPointMovement;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Query\Builder;
 use InvalidArgumentException;
 
 final class RewardPointLotScope
@@ -25,6 +26,43 @@ final class RewardPointLotScope
         OwnerContext::assertResolvedOrExplicitGlobal($owner);
 
         return OwnerScopeKey::forOwner($owner);
+    }
+
+    public static function constrainLedgerQuery(Builder $query, string $prefix = ''): void
+    {
+        if (! config('rewards.owner.enabled', true)) {
+            return;
+        }
+
+        $ownerScope = self::currentOwnerScope();
+        $programs = app(RewardProgramLockApi::class);
+        $programColumn = $prefix . 'program_id';
+        $ownerColumn = $prefix . 'owner_scope';
+
+        $foreign = clone $query;
+        $foreign->where(function (Builder $scope) use ($programs, $programColumn, $ownerColumn, $ownerScope): void {
+            $scope->where(function (Builder $bound) use ($programs, $programColumn): void {
+                $bound->whereIn($programColumn, $programs->allProgramIds())
+                    ->whereNotIn($programColumn, $programs->accessibleProgramIds());
+            })->orWhere(function (Builder $unbound) use ($programs, $programColumn, $ownerColumn, $ownerScope): void {
+                $unbound->where(fn (Builder $missing) => $missing->whereNull($programColumn)
+                    ->orWhereNotIn($programColumn, $programs->allProgramIds()))
+                    ->where($ownerColumn, '!=', $ownerScope);
+            });
+        });
+
+        if ($foreign->exists()) {
+            throw new AuthorizationException('Point lot belongs to a different owner scope.');
+        }
+
+        $query->where(function (Builder $scope) use ($programs, $programColumn, $ownerColumn, $ownerScope): void {
+            $scope->whereIn($programColumn, $programs->accessibleProgramIds())
+                ->orWhere(function (Builder $unbound) use ($programs, $programColumn, $ownerColumn, $ownerScope): void {
+                    $unbound->where(fn (Builder $missing) => $missing->whereNull($programColumn)
+                        ->orWhereNotIn($programColumn, $programs->allProgramIds()))
+                        ->where($ownerColumn, $ownerScope);
+                });
+        });
     }
 
     /**

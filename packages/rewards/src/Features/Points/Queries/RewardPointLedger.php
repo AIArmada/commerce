@@ -46,7 +46,7 @@ final class RewardPointLedger
             . ' WHERE r.lot_id = ' . $lotTable . '.id AND r.kind = ?'
             . ' AND NOT EXISTS (SELECT 1 FROM ' . $movementTable . ' x WHERE x.linked_movement_id = r.id)), 0) > 0';
 
-        $lots = RewardPointLot::query()
+        $query = RewardPointLot::query()
             ->where('recipient_type', $recipientType)
             ->where('recipient_id', $recipientId)
             ->where('family_key', $familyKey)
@@ -63,10 +63,11 @@ final class RewardPointLedger
                 RewardPointMovementKind::Debit->value,
                 RewardPointMovementKind::Expire->value,
                 RewardPointMovementKind::Reserve->value,
-            ])
-            ->orderBy('id')
-            ->lockForUpdate()
-            ->get();
+            ]);
+
+        RewardPointLotScope::constrainLedgerQuery($query->getQuery());
+
+        $lots = $query->orderBy('id')->lockForUpdate()->get();
 
         RewardPointLotScope::assertAccessible($lots);
 
@@ -239,12 +240,15 @@ final class RewardPointLedger
             . ' WHERE r.lot_id = l.id AND r.kind = ?'
             . " AND NOT EXISTS (SELECT 1 FROM {$movementTable} x WHERE x.linked_movement_id = r.id))";
 
-        $rows = DB::table($lotTable . ' as l')
-            ->leftJoin($movementTable . ' as m', 'm.lot_id', '=', 'l.id')
+        $query = DB::table($lotTable . ' as l')
             ->where('l.recipient_type', $recipientType)
             ->where('l.recipient_id', $recipientId)
             ->where('l.family_key', $familyKey)
-            ->where('l.unit', $unit)
+            ->where('l.unit', $unit);
+
+        RewardPointLotScope::constrainLedgerQuery($query, 'l.');
+
+        $rows = $query->leftJoin($movementTable . ' as m', 'm.lot_id', '=', 'l.id')
             ->groupBy('l.id', 'l.available_at', 'l.expires_at', 'l.program_id', 'l.award_id', 'l.owner_scope')
             ->selectRaw(
                 'l.id, l.program_id, l.award_id, l.available_at, l.expires_at, l.owner_scope,'
