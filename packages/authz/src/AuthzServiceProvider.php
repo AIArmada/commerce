@@ -289,7 +289,7 @@ final class AuthzServiceProvider extends PackageServiceProvider
     private function registerAuthDriver(): void
     {
         /** @var AuthManager $auth */
-        $auth = $this->app['auth'];
+        $auth = $this->app->make('auth');
 
         $auth->extend('authz-session', function (Application $app, string $name, array $config) use ($auth) {
             $provider = $auth->createUserProvider($config['provider'] ?? null);
