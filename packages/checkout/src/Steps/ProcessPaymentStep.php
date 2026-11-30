@@ -95,7 +95,7 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
             if (! $this->paymentResolver->hasGateway($gatewayToValidate)) {
                 $errors['payment_gateway'] = "Selected payment gateway '{$gatewayToValidate}' is not available";
             }
-        } elseif ($errors === []) {
+        } else {
             try {
                 $this->paymentResolver->getDefaultGateway();
             } catch (MissingPaymentGatewayException) {

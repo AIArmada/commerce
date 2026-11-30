@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Checkout\Data\PaymentStatus;
 use AIArmada\Checkout\Drivers\TaxAdapter;
+use AIArmada\Checkout\Exceptions\MissingPaymentGatewayException;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
 use AIArmada\Checkout\Steps\CreateOrderStep;
@@ -112,6 +113,25 @@ it('rejects a taxable checkout snapshot without canonical line data before payme
 
     expect($errors)->toHaveKey('tax')
         ->and($errors['tax'])->toContain('canonical line data');
+});
+
+it('reports both tax and missing default gateway errors in one validation pass', function (): void {
+    $session = canonicalCheckoutSession([
+        'tax_total' => 600,
+        'grand_total' => 3600,
+        'selected_payment_gateway' => null,
+    ]);
+
+    $resolver = Mockery::mock(PaymentGatewayResolverInterface::class);
+    $resolver->shouldReceive('getDefaultGateway')
+        ->once()
+        ->andThrow(MissingPaymentGatewayException::noGatewayInstalled());
+
+    $errors = (new ProcessPaymentStep($resolver))->validate($session);
+
+    expect($errors)->toHaveKey('tax')
+        ->and($errors['tax'])->toContain('canonical line data')
+        ->and($errors['payment_gateway'])->toBe('No payment gateway is available');
 });
 
 it('rejects invalid or negative checkout totals before payment', function (): void {
