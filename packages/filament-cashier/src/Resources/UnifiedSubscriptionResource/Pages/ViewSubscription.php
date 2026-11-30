@@ -214,7 +214,7 @@ final class ViewSubscription extends Page
                 ->visible($this->subscription->status->isCancelable())
                 ->requiresConfirmation()
                 ->modalHeading(__('filament-cashier::subscriptions.actions.cancel_heading', [
-                    'gateway' => $this->subscription->gatewayConfig()['label'],
+                    'gateway' => $this->subscription?->gatewayConfig()['label'] ?? '',
                 ]))
                 ->modalDescription(__('filament-cashier::subscriptions.actions.cancel_description'))
                 ->action(function (): void {
@@ -241,7 +241,7 @@ final class ViewSubscription extends Page
                 ->label(__('filament-cashier::subscriptions.actions.resume'))
                 ->icon('heroicon-o-play')
                 ->color('success')
-                ->visible($this->subscription->status->isResumable())
+                ->visible($this->subscription?->status->isResumable() ?? false)
                 ->action(function (): void {
                     $user = auth()->user();
 
@@ -267,7 +267,8 @@ final class ViewSubscription extends Page
                     'gateway' => $this->subscription->gatewayConfig()['label'],
                 ]))
                 ->icon('heroicon-o-arrow-top-right-on-square')
-                ->url($this->subscription->externalDashboardUrl())
+                ->visible($this->subscription !== null)
+                ->url($this->subscription?->externalDashboardUrl())
                 ->openUrlInNewTab(),
         ];
     }

@@ -89,7 +89,7 @@ final class ViewSubscription extends ViewRecord
 
                         Notification::make()
                             ->title('Subscription Canceled')
-                            ->body('The subscription will end at ' . $subscription->ends_at->format('Y-m-d H:i'))
+                            ->body('The subscription will end at ' . ($subscription->ends_at ?? throw new LogicException('Canceled subscription has no end date.'))->format('Y-m-d H:i'))
                             ->success()
                             ->send();
 
@@ -245,7 +245,7 @@ final class ViewSubscription extends ViewRecord
 
                     Notification::make()
                         ->title('Trial Extended')
-                        ->body('The trial has been extended to ' . $subscription->trial_ends_at->format('Y-m-d H:i'))
+                        ->body('The trial has been extended to ' . ($subscription->trial_ends_at ?? throw new LogicException('Extended trial has no end date.'))->format('Y-m-d H:i'))
                         ->success()
                         ->send();
 

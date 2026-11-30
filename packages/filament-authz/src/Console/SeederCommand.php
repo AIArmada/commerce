@@ -51,7 +51,7 @@ class SeederCommand extends Command
             return self::FAILURE;
         }
 
-        $option = $this->option('option');
+        $option = $this->option('option') ?? 'all';
 
         if ($this->option('generate')) {
             $this->generatePermissions();

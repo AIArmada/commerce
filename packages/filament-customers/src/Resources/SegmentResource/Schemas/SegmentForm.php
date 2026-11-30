@@ -41,7 +41,7 @@ final class SegmentForm
                                     ->maxLength(255)
                                     ->live(onBlur: true)
                                     ->afterStateUpdated(
-                                        fn (Set $set, ?string $state) => $set('slug', Str::slug($state))
+                                        fn (Set $set, ?string $state) => $set('slug', Str::slug($state ?? ''))
                                     ),
 
                                 TextInput::make('slug')

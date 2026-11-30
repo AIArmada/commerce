@@ -324,7 +324,7 @@ final class PayoutExportService
 
         $reference = htmlspecialchars((string) $payout->reference, ENT_QUOTES, 'UTF-8');
         $status = htmlspecialchars($this->getStatusValue($payout), ENT_QUOTES, 'UTF-8');
-        $generated = htmlspecialchars($payout->created_at->format('Y-m-d H:i:s'), ENT_QUOTES, 'UTF-8');
+        $generated = htmlspecialchars($payout->created_at?->format('Y-m-d H:i:s') ?? '—', ENT_QUOTES, 'UTF-8');
         $total = htmlspecialchars($formattedTotalCommission, ENT_QUOTES, 'UTF-8');
 
         $html = <<<HTML

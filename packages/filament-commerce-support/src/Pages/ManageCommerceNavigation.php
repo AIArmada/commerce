@@ -1011,7 +1011,7 @@ class ManageCommerceNavigation extends Page
         }
 
         // Extract Panel's explicit group registration order
-        $panelGroups = $panel->getNavigationGroups();
+        $panelGroups = $panel?->getNavigationGroups() ?? [];
         $panelGroupSorts = [];
         foreach ($panelGroups as $index => $groupObj) {
             $label = is_string($groupObj) ? $groupObj : $groupObj->getLabel();
