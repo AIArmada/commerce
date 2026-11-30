@@ -217,7 +217,7 @@ final class DocSequenceResource extends Resource
                         ->authorize(fn (): bool => DocPermissions::allows(DocPermissions::DOCUMENT_SEQUENCE, 'delete'))
                         ->action(function (Collection $records): void {
                             abort_unless(DocPermissions::allows(DocPermissions::DOCUMENT_SEQUENCE, 'delete'), 403);
-                            app(DocumentSequenceSettings::class)->remove(array_map('strval', $records->modelKeys()));
+                            app(DocumentSequenceSettings::class)->remove(array_values(array_map('strval', $records->modelKeys())));
                         }),
                 ]),
             ]);

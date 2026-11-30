@@ -221,7 +221,7 @@ final class ApprovalsRelationManager extends RelationManager
 
                             app(DocumentApprovalRequests::class)->remove(
                                 (string) $doc->getKey(),
-                                array_map('strval', $records->modelKeys()),
+                                array_values(array_map('strval', $records->modelKeys())),
                             );
                         }),
                 ]),

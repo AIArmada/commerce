@@ -100,7 +100,7 @@ class ShipAction extends Action
                 }
 
                 $result = app(BulkShipmentOperations::class)->ship(
-                    $pendingShipments->map(fn (Shipment $shipment): string => (string) $shipment->getKey())->values()->all(),
+                    array_values($pendingShipments->map(fn (Shipment $shipment): string => (string) $shipment->getKey())->all()),
                 );
                 $successCount = $result->succeeded;
                 $failCount = $result->failed;

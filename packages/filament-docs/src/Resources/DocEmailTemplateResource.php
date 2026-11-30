@@ -221,7 +221,7 @@ final class DocEmailTemplateResource extends Resource
                         ->authorize(fn (): bool => DocPermissions::allows(DocPermissions::DOCUMENT_EMAIL_TEMPLATE, 'delete'))
                         ->action(function (Collection $records): void {
                             abort_unless(DocPermissions::allows(DocPermissions::DOCUMENT_EMAIL_TEMPLATE, 'delete'), 403);
-                            app(DocumentEmailTemplates::class)->remove(array_map('strval', $records->modelKeys()));
+                            app(DocumentEmailTemplates::class)->remove(array_values(array_map('strval', $records->modelKeys())));
                         }),
                 ]),
             ]);
