@@ -22,6 +22,7 @@ final class EloquentEventSearchEngine implements EventSearchEngine
 
     private const int MAX_LIMIT = 100;
 
+    /** @param array<string, mixed> $criteria */
     public function search(array $criteria): Collection
     {
         $eventClass = ModelResolver::eventClass();

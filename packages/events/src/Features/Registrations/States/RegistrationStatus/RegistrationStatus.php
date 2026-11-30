@@ -61,6 +61,7 @@ abstract class RegistrationStatus extends State implements HasColor
             ->allowTransition(Refunded::class, Cancelled::class);
     }
 
+    /** @return array<string, string> */
     public static function options(): array
     {
         return [

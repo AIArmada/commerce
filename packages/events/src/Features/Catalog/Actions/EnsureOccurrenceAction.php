@@ -15,6 +15,7 @@ final class EnsureOccurrenceAction
         private readonly CreateEventOccurrenceAction $createOccurrence,
     ) {}
 
+    /** @param array<string, mixed> $attributes */
     public function handle(Event $event, array $attributes = []): EventOccurrence
     {
         $event = $this->resolveEventForWrite($event);

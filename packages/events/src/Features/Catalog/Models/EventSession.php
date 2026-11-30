@@ -399,6 +399,7 @@ class EventSession extends Model implements HasMedia, InheritsOwnerScope
         app(EventLifecycleWorkflow::class)->cancel('session', (string) $this->getKey(), $reason);
     }
 
+    /** @param array<string, mixed> $options */
     public function reschedule(DateTimeInterface $startsAt, ?DateTimeInterface $endsAt = null, array $options = []): void
     {
         app(EventLifecycleWorkflow::class)->reschedule('session', (string) $this->getKey(), $startsAt, $endsAt, $options);
