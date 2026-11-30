@@ -16,6 +16,7 @@ class ArrayAddressAreaSource implements AddressAreaSource
 
     private readonly string $sourceKey;
 
+    /** @param array<int, AddressAreaData> $items */
     public function __construct(string $sourceKey, array $items)
     {
         $this->sourceKey = $sourceKey;

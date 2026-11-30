@@ -131,7 +131,11 @@ final readonly class CompareAddressingReferenceExportsAction
         return [];
     }
 
-    /** @param Generator<array<string, mixed>> $records @param array<string, mixed>|null $current @return list<array<string, mixed>> */
+    /**
+     * @param  Generator<int, array<string, mixed>>  $records
+     * @param  array<string, mixed>|null  $current
+     * @return list<array<string, mixed>>
+     */
     private function consumeGroup(Generator $records, ?array &$current, string $targetKey): array
     {
         $group = [];
@@ -192,7 +196,10 @@ final readonly class CompareAddressingReferenceExportsAction
         return $country;
     }
 
-    /** @param array<string, mixed> $recordHeader @param array<string, mixed> $oppositeHeader */
+    /**
+     * @param  array<string, mixed>  $recordHeader
+     * @param  array<string, mixed>  $oppositeHeader
+     */
     private function comparableCountryScope(array $recordHeader, array $oppositeHeader, string $country): bool
     {
         if (! in_array($country, $recordHeader['scope']['countries'], true) || ! in_array($country, $oppositeHeader['scope']['countries'], true)) {
@@ -208,7 +215,11 @@ final readonly class CompareAddressingReferenceExportsAction
             && $recordHeader['scope']['seed_policy'] === $oppositeHeader['scope']['seed_policy'];
     }
 
-    /** @param list<array<string, mixed>> $examples @param array<string, mixed> $example @return list<array<string, mixed>> */
+    /**
+     * @param  list<array<string, mixed>>  $examples
+     * @param  array<string, mixed>  $example
+     * @return list<array<string, mixed>>
+     */
     private function addExample(array $examples, array $example): array
     {
         if (count($examples) < self::EXAMPLE_LIMIT) {
