@@ -27,7 +27,6 @@ use LogicException;
  * @property int $amount_minor
  * @property string $source_ref
  * @property string $source_id
- * @property array|null $evidence
  * @property string $funded_by_type
  * @property string|null $funded_by_id
  * @property string $funded_by_role

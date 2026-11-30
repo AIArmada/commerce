@@ -28,12 +28,10 @@ use LogicException;
  * @property string $program_id
  * @property string $benefit_key
  * @property string $title
- * @property array $conditions
  * @property int|null $cost_points
  * @property string|null $cost_unit
  * @property bool $direct_entitlement
  * @property int $capacity
- * @property array|null $fulfillment_config
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */

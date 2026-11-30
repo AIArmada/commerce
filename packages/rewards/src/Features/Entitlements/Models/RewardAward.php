@@ -42,10 +42,6 @@ use LogicException;
  * @property string $recipient_id
  * @property string $source_business_key
  * @property string $family_key
- * @property array $amount_snapshot
- * @property array $policy_snapshot
- * @property array $consent_snapshot
- * @property array $source_snapshot
  * @property int $obligation_epoch
  * @property int $obligated_minor
  * @property CarbonImmutable|null $held_at

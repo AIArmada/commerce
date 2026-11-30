@@ -36,7 +36,6 @@ use LogicException;
  * @property string|null $currency
  * @property int|null $points
  * @property string|null $unit
- * @property array|null $evidence
  * @property string $actor_type
  * @property string|null $actor_id
  * @property string $actor_role

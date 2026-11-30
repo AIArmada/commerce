@@ -32,7 +32,6 @@ use LogicException;
  * @property string $opened_by_id
  * @property string $opened_by_role
  * @property string $reason
- * @property array|null $evidence
  * @property CarbonImmutable $window_ends_at
  * @property CarbonImmutable $opened_at
  * @property CarbonImmutable|null $in_review_at

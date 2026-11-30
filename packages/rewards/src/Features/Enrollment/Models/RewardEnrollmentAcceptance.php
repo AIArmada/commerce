@@ -24,7 +24,7 @@ use LogicException;
  * @property string $policy_version_id
  * @property string $material_terms_hash
  * @property string $terms_label
- * @property array $accepted_snapshot
+ * @property array<string, mixed> $accepted_snapshot
  * @property CarbonImmutable $accepted_at
  * @property string|null $accepted_via
  * @property Carbon|null $created_at

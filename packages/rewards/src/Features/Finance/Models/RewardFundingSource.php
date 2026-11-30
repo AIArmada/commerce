@@ -30,7 +30,6 @@ use LogicException;
  * @property string $source_ref
  * @property string $currency
  * @property int $amount_minor
- * @property array|null $evidence
  * @property string $funded_by_type
  * @property string|null $funded_by_id
  * @property string $funded_by_role

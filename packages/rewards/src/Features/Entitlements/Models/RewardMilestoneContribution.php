@@ -27,7 +27,6 @@ use LogicException;
  * @property string $contributor_id
  * @property string $contributor_role
  * @property string $outcome
- * @property array $source_snapshot
  * @property CarbonImmutable $occurred_at
  * @property CarbonImmutable $contributed_at
  * @property CarbonImmutable|null $revoked_at

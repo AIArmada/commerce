@@ -36,7 +36,6 @@ use LogicException;
  * @property string $method
  * @property string $account_ref
  * @property string $account_display
- * @property array|null $evidence
  * @property string|null $verified_by
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
