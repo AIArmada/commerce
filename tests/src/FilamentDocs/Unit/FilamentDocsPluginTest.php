@@ -16,7 +16,6 @@ use AIArmada\FilamentDocs\Widgets\RecentDocumentsWidget;
 use AIArmada\FilamentDocs\Widgets\RevenueChartWidget;
 use AIArmada\FilamentDocs\Widgets\StatusBreakdownWidget;
 use Filament\Panel;
-use Mockery\MockInterface;
 
 uses(TestCase::class);
 
@@ -25,40 +24,24 @@ beforeEach(function (): void {
 });
 
 it('registers docs resources and widgets on the panel', function (): void {
-    /** @var Panel&MockInterface $panel */
-    $panel = Mockery::mock(Panel::class);
+    $panel = Panel::make();
 
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('resources')
-        ->once()
-        ->with([
-            DocResource::class,
-            DocTemplateResource::class,
-            DocSequenceResource::class,
-            DocEmailTemplateResource::class,
-        ])
-        ->andReturnSelf();
-
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('pages')
-        ->once()
-        ->with([AgingReportPage::class, PendingApprovalsPage::class])
-        ->andReturnSelf();
-
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('widgets')
-        ->once()
-        ->with([
-            QuickActionsWidget::class,
-            RecentDocumentsWidget::class,
-            StatusBreakdownWidget::class,
-            RevenueChartWidget::class,
-            DocStatsWidget::class,
-        ])
-        ->andReturnSelf();
-
-    // @phpstan-ignore argument.type
     (new FilamentDocsPlugin)->register($panel);
+
+    expect($panel->getResources())->toBe([
+        DocResource::class,
+        DocTemplateResource::class,
+        DocSequenceResource::class,
+        DocEmailTemplateResource::class,
+    ]);
+    expect($panel->getPages())->toBe([AgingReportPage::class, PendingApprovalsPage::class]);
+    expect(array_values($panel->getWidgets()))->toEqualCanonicalizing([
+        QuickActionsWidget::class,
+        RecentDocumentsWidget::class,
+        StatusBreakdownWidget::class,
+        RevenueChartWidget::class,
+        DocStatsWidget::class,
+    ]);
 });
 
 it('can disable pages and widgets via fluent API', function (): void {
@@ -71,34 +54,18 @@ it('can disable pages and widgets via fluent API', function (): void {
         ->revenueChartWidgetEnabled(false)
         ->statusBreakdownWidgetEnabled(false);
 
-    /** @var Panel&MockInterface $panel */
-    $panel = Mockery::mock(Panel::class);
+    $panel = Panel::make();
 
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('resources')
-        ->once()
-        ->with([
-            DocResource::class,
-            DocTemplateResource::class,
-            DocSequenceResource::class,
-            DocEmailTemplateResource::class,
-        ])
-        ->andReturnSelf();
-
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('pages')
-        ->once()
-        ->with([])
-        ->andReturnSelf();
-
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('widgets')
-        ->once()
-        ->with([])
-        ->andReturnSelf();
-
-    // @phpstan-ignore argument.type
     $plugin->register($panel);
+
+    expect($panel->getResources())->toBe([
+        DocResource::class,
+        DocTemplateResource::class,
+        DocSequenceResource::class,
+        DocEmailTemplateResource::class,
+    ]);
+    expect($panel->getPages())->toBe([]);
+    expect(array_values($panel->getWidgets()))->toEqualCanonicalizing([]);
 });
 
 it('can use custom resource classes via fluent API', function (): void {
@@ -109,38 +76,22 @@ it('can use custom resource classes via fluent API', function (): void {
     $plugin = FilamentDocsPlugin::make()
         ->docResource($customDocResource);
 
-    /** @var Panel&MockInterface $panel */
-    $panel = Mockery::mock(Panel::class);
+    $panel = Panel::make();
 
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('resources')
-        ->once()
-        ->with([
-            $customDocResource,
-            DocTemplateResource::class,
-            DocSequenceResource::class,
-            DocEmailTemplateResource::class,
-        ])
-        ->andReturnSelf();
-
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('pages')
-        ->once()
-        ->with([AgingReportPage::class, PendingApprovalsPage::class])
-        ->andReturnSelf();
-
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('widgets')
-        ->once()
-        ->with([
-            QuickActionsWidget::class,
-            RecentDocumentsWidget::class,
-            StatusBreakdownWidget::class,
-            RevenueChartWidget::class,
-            DocStatsWidget::class,
-        ])
-        ->andReturnSelf();
-
-    // @phpstan-ignore argument.type
     $plugin->register($panel);
+
+    expect($panel->getResources())->toBe([
+        $customDocResource,
+        DocTemplateResource::class,
+        DocSequenceResource::class,
+        DocEmailTemplateResource::class,
+    ]);
+    expect($panel->getPages())->toBe([AgingReportPage::class, PendingApprovalsPage::class]);
+    expect(array_values($panel->getWidgets()))->toEqualCanonicalizing([
+        QuickActionsWidget::class,
+        RecentDocumentsWidget::class,
+        StatusBreakdownWidget::class,
+        RevenueChartWidget::class,
+        DocStatsWidget::class,
+    ]);
 });
