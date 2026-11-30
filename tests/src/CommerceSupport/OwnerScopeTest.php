@@ -165,7 +165,7 @@ it('resolves default, custom-column and live model owner scope configurations', 
     $default = OwnerScopeConfigFactory::forModelClass(OwnerScopedNoConfigFixture::class);
     $custom = OwnerScopeConfigFactory::forModelClass(CustomColFixture::class);
 
-    expect($default)->toEqual(new OwnerScopeConfig(enabled: true))
+    expect($default)->toEqual(OwnerScopeConfigFactory::fromGlobal())
         ->and($custom->ownerTypeColumn)->toBe('tenant_type')
         ->and($custom->ownerIdColumn)->toBe('tenant_id');
 

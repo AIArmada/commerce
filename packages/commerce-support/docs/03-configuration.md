@@ -413,7 +413,7 @@ class CartModel extends Model
     use HasOwner, HasOwnerScopeConfig;
 
     protected static string $ownerScopeConfigKey = 'cart.owner';
-    protected static bool $ownerScopeEnabledByDefault = false;
-    protected static bool $ownerScopeIncludeGlobalByDefault = false;
+    protected static ?bool $ownerScopeEnabled = null;
+    protected static ?bool $ownerScopeIncludeGlobal = null;
 }
 ```

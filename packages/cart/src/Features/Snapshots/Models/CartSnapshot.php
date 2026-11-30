@@ -9,7 +9,6 @@ use AIArmada\Cart\Data\CartSnapshotData;
 use AIArmada\Cart\Database\Factories\CartSnapshotFactory;
 use AIArmada\Cart\Runtime\CartInstanceManager;
 use AIArmada\Cart\Support\CartMoney;
-use AIArmada\CommerceSupport\Data\OwnerScopeConfig;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
@@ -68,15 +67,6 @@ class CartSnapshot extends Model
     use HasUuids;
 
     protected static string $ownerScopeConfigKey = 'cart.owner';
-
-    public static function ownerScopeConfig(): OwnerScopeConfig
-    {
-        return new OwnerScopeConfig(
-            enabled: (bool) config('cart.owner.enabled', false),
-            includeGlobal: (bool) config('cart.owner.include_global', false),
-            autoAssignOnCreate: (bool) config('cart.owner.auto_assign_on_create', true),
-        );
-    }
 
     /** @var list<string> */
     protected $hidden = [
