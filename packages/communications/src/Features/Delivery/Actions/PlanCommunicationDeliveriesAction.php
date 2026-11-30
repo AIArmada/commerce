@@ -116,6 +116,8 @@ final class PlanCommunicationDeliveriesAction
                     OwnerContext::withOwner($owner, fn () => Event::dispatch(new DeliveryPlanned(
                         deliveryId: $delivery->id,
                         communicationId: $delivery->communication_id,
+                        ownerType: $delivery->owner_type,
+                        ownerId: $delivery->owner_id,
                         channel: $delivery->channel,
                     )));
 
@@ -125,6 +127,8 @@ final class PlanCommunicationDeliveriesAction
                 Event::dispatch(new DeliveryPlanned(
                     deliveryId: $delivery->id,
                     communicationId: $delivery->communication_id,
+                    ownerType: $delivery->owner_type,
+                    ownerId: $delivery->owner_id,
                     channel: $delivery->channel,
                 ));
             });

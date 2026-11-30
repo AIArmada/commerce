@@ -39,6 +39,8 @@ final class RecordNotificationFailureAction
         Event::dispatch(new DeliveryFailed(
             deliveryId: $delivery->id,
             communicationId: $communicationId,
+            ownerType: $delivery->owner_type,
+            ownerId: $delivery->owner_id,
             failureCode: $failureCode,
             failureMessage: $failureMessage,
         ));

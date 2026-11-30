@@ -231,45 +231,61 @@ final class TransitionDeliveryAction
             $event = new DeliverySending(
                 deliveryId: $delivery->id,
                 communicationId: $delivery->communication_id,
+                ownerType: $delivery->owner_type,
+                ownerId: $delivery->owner_id,
                 channel: $delivery->channel,
             );
         } elseif ($eventClass === DeliveryAccepted::class) {
             $event = new DeliveryAccepted(
                 deliveryId: $delivery->id,
                 communicationId: $delivery->communication_id,
+                ownerType: $delivery->owner_type,
+                ownerId: $delivery->owner_id,
                 providerMessageId: $delivery->provider_message_id ?? '',
             );
         } elseif ($eventClass === DeliverySent::class) {
             $event = new DeliverySent(
                 deliveryId: $delivery->id,
                 communicationId: $delivery->communication_id,
+                ownerType: $delivery->owner_type,
+                ownerId: $delivery->owner_id,
                 channel: $delivery->channel,
             );
         } elseif ($eventClass === DeliveryDelivered::class) {
             $event = new DeliveryDelivered(
                 deliveryId: $delivery->id,
                 communicationId: $delivery->communication_id,
+                ownerType: $delivery->owner_type,
+                ownerId: $delivery->owner_id,
             );
         } elseif ($eventClass === DeliveryRead::class) {
             $event = new DeliveryRead(
                 deliveryId: $delivery->id,
                 communicationId: $delivery->communication_id,
+                ownerType: $delivery->owner_type,
+                ownerId: $delivery->owner_id,
             );
         } elseif ($eventClass === DeliveryClicked::class) {
             $event = new DeliveryClicked(
                 deliveryId: $delivery->id,
                 communicationId: $delivery->communication_id,
+                ownerType: $delivery->owner_type,
+                ownerId: $delivery->owner_id,
                 targetUrl: $delivery->metadata['target_url'] ?? '',
             );
         } elseif ($eventClass === DeliveryReplied::class) {
             $event = new DeliveryReplied(
                 deliveryId: $delivery->id,
                 communicationId: $delivery->communication_id,
+                ownerType: $delivery->owner_type,
+                ownerId: $delivery->owner_id,
             );
         } elseif ($eventClass === DeliveryFailed::class) {
             $event = new DeliveryFailed(
                 deliveryId: $delivery->id,
                 communicationId: $delivery->communication_id,
+                ownerType: $delivery->owner_type,
+                ownerId: $delivery->owner_id,
                 failureCode: $delivery->failure_code,
                 failureMessage: $delivery->failure_message,
             );
@@ -277,6 +293,8 @@ final class TransitionDeliveryAction
             $event = new DeliverySuppressed(
                 deliveryId: $delivery->id,
                 communicationId: $delivery->communication_id,
+                ownerType: $delivery->owner_type,
+                ownerId: $delivery->owner_id,
                 reason: 'suppressed_by_transition',
             );
         }
