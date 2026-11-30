@@ -34,8 +34,6 @@ parameters:
         - identifier: 'trait.unused'
         - identifier: 'argument.type'
         - identifier: 'larastan.noEnvCallsOutsideOfConfig'
-        - identifier: 'classConstant.notFound'
-        - identifier: 'class.extendsFinal'
         - identifier: 'function.alreadyNarrowedType'
         - identifier: 'method.unused'
         -
