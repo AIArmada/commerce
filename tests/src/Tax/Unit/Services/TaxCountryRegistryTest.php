@@ -252,7 +252,7 @@ it('keeps every bundled preset structurally consistent with its source catalog a
     $codes = $registry->availableCodes();
     $catalog = require dirname(__DIR__, 5) . '/packages/tax/resources/country-reviews.php';
 
-    expect($codes)->toHaveCount(143)
+    expect($codes)->toHaveCount(173)
         ->and(array_diff($codes, array_keys($catalog)))->toBeEmpty()
         ->and(array_diff(array_keys($catalog), $codes))->toBeEmpty();
 
@@ -421,6 +421,34 @@ it('registers expanded national consumption tax baselines', function (string $co
     ['MV', 'MVR', 800],
     ['RU', 'RUB', 2200],
     ['IN', 'INR', 1800],
+    ['AG', 'XCD', 1700],
+    ['BZ', 'BZD', 1250],
+    ['BJ', 'XOF', 1800],
+    ['BF', 'XOF', 1800],
+    ['BI', 'BIF', 1800],
+    ['CG', 'XAF', 1890],
+    ['CK', 'NZD', 1500],
+    ['FO', 'DKK', 2500],
+    ['GD', 'XCD', 1500],
+    ['GG', 'GBP', 0],
+    ['GH', 'GHS', 2000],
+    ['KG', 'KGS', 1200],
+    ['LY', 'LYD', 0],
+    ['MW', 'MWK', 1750],
+    ['ML', 'XOF', 1800],
+    ['NE', 'XOF', 1900],
+    ['PW', 'USD', 1000],
+    ['PR', 'USD', 1150],
+    ['SC', 'SCR', 1500],
+    ['SL', 'SLE', 1500],
+    ['SR', 'SRD', 1000],
+    ['TG', 'XOF', 1800],
+    ['TO', 'TOP', 1500],
+    ['VC', 'XCD', 1600],
+    ['VU', 'VUV', 1500],
+    ['WS', 'WST', 1500],
+    ['ZW', 'ZWG', 1550],
+    ['BT', 'BTN', 500],
 ]);
 
 it('reports all seeded Addressing countries without equating unreviewed with no VAT', function (): void {
@@ -452,3 +480,14 @@ it('represents Pakistan federal goods separately from unconfigured provincial se
     expect($rates->firstWhere('tax_class', 'goods-standard')['rate'] ?? null)->toBe(1800)
         ->and($rates->firstWhere('tax_class', 'standard'))->toBeNull();
 });
+
+it('preserves the scheduled national consumption tax transitions', function (string $code, string $boundary, int $before, int $after): void {
+    $rates = collect(app(TaxCountryRegistry::class)->forCountry($code)->preset()?->rates)->where('tax_class', 'standard')->values();
+
+    expect($rates->pluck('rate')->all())->toBe([$before, $after])
+        ->and($rates[0]['effective_until'])->toBe($boundary)
+        ->and($rates[1]['effective_from'])->toBe($boundary);
+})->with([
+    ['TJ', '2026-12-31T19:00:00Z', 1400, 1300],
+    ['LR', '2027-01-01T00:00:00Z', 1300, 1500],
+]);

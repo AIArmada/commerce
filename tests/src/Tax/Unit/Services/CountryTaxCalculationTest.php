@@ -442,6 +442,34 @@ it('installs and calculates expanded consumption tax presets from canonical geog
     ['MV', 'MVR', 800],
     ['RU', 'RUB', 2200],
     ['IN', 'INR', 1800],
+    ['AG', 'XCD', 1700],
+    ['BZ', 'BZD', 1250],
+    ['BJ', 'XOF', 1800],
+    ['BF', 'XOF', 1800],
+    ['BI', 'BIF', 1800],
+    ['CG', 'XAF', 1890],
+    ['CK', 'NZD', 1500],
+    ['FO', 'DKK', 2500],
+    ['GD', 'XCD', 1500],
+    ['GG', 'GBP', 0],
+    ['GH', 'GHS', 2000],
+    ['KG', 'KGS', 1200],
+    ['LY', 'LYD', 0],
+    ['MW', 'MWK', 1750],
+    ['ML', 'XOF', 1800],
+    ['NE', 'XOF', 1900],
+    ['PW', 'USD', 1000],
+    ['PR', 'USD', 1150],
+    ['SC', 'SCR', 1500],
+    ['SL', 'SLE', 1500],
+    ['SR', 'SRD', 1000],
+    ['TG', 'XOF', 1800],
+    ['TO', 'TOP', 1500],
+    ['VC', 'XCD', 1600],
+    ['VU', 'VUV', 1500],
+    ['WS', 'WST', 1500],
+    ['ZW', 'ZWG', 1550],
+    ['BT', 'BTN', 500],
 ]);
 
 it('calculates Pakistan federal goods but refuses unconfigured standard or service rates', function (): void {
@@ -462,3 +490,16 @@ it('does not turn unmatched sourcing geography into an implicit zero or foreign 
         ->and(fn () => $calculator->calculateTax(10000, context: ['address' => ['country' => 'DE']]))
         ->toThrow(TaxZoneNotFoundException::class);
 });
+
+it('calculates both sides of a scheduled national consumption tax transition', function (string $code, string $currency, string $boundary, int $before, int $after): void {
+    app(InstallCountryTaxAction::class)->execute($code);
+    $calculator = app(TaxCalculator::class);
+    $instant = new DateTimeImmutable($boundary);
+    $context = ['address' => ['country' => $code], 'currency' => $currency, 'prices_include_tax' => false];
+
+    expect($calculator->calculateTax(10000, context: $context + ['calculated_at' => $instant->modify('-1 second')])->taxAmount)->toBe($before)
+        ->and($calculator->calculateTax(10000, context: $context + ['calculated_at' => $instant])->taxAmount)->toBe($after);
+})->with([
+    ['TJ', 'TJS', '2026-12-31T19:00:00Z', 1400, 1300],
+    ['LR', 'LRD', '2027-01-01T00:00:00Z', 1300, 1500],
+]);

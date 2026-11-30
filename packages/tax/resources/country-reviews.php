@@ -1031,4 +1031,215 @@ return [
             'https://download1.fbr.gov.pk/Docs/20267171373418951SalesTaxAct1990updatedupto30.06.2026.pdf',
         ],
     ],
+    'AG' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://consumeraffairs.gov.ag/question_of_the_week_2024.php',
+        ],
+    ],
+    'BZ' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.oecd.org/en/publications/revenue-statistics-in-latin-america-and-the-caribbean-2026_2f21f131-en/full-report/tax-revenue-trends-1990-2024_c3c212d1.html',
+        ],
+    ],
+    'BJ' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://afriref.dev/vat',
+        ],
+    ],
+    'BF' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://afriref.dev/vat',
+        ],
+    ],
+    'BI' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://atlasfiscal.fr/blog/tva-afrique-francophone',
+        ],
+    ],
+    'CG' => [
+        'coverage' => 'combined-rate-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'CK' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://stats.gov.ck/taxation/',
+        ],
+    ],
+    'FO' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.taks.fo/en/business/vat/general-about-vat',
+        ],
+    ],
+    'GD' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.oecd.org/en/publications/revenue-statistics-in-latin-america-and-the-caribbean-2026_2f21f131-en/full-report/tax-revenue-trends-1990-2024_c3c212d1.html',
+        ],
+    ],
+    'GG' => [
+        'coverage' => 'no-general-consumption-tax',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/guernsey/individual/other-taxes',
+        ],
+    ],
+    'GH' => [
+        'coverage' => 'combined-rate-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://gra.gov.gh/news/portfolio/notice-to-all-vat-registered-taxpayers/',
+        ],
+    ],
+    'KG' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://invest.gov.kg/en/invest-compass/taxes/taxation',
+        ],
+    ],
+    'LY' => [
+        'coverage' => 'no-general-consumption-tax',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'MW' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://elibrary.rat.gov.mw/items/8f8e90c1-9ce8-4d21-ae77-04eea5b28643',
+        ],
+    ],
+    'ML' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://afriref.dev/vat',
+        ],
+    ],
+    'NE' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://afriref.dev/vat',
+        ],
+    ],
+    'PW' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.palaugov.pw/executive-branch/ministries/finance/brt/pgst/',
+        ],
+    ],
+    'PR' => [
+        'coverage' => 'combined-rate-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'SC' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://src.gov.sc/seychelles-tax-system/',
+        ],
+    ],
+    'SL' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://nra.gov.sl/dtd/1',
+        ],
+    ],
+    'SR' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.oecd.org/en/publications/revenue-statistics-in-latin-america-and-the-caribbean-2026_2f21f131-en/full-report/tax-revenue-trends-1990-2024_c3c212d1.html',
+        ],
+    ],
+    'TG' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://afriref.dev/vat',
+        ],
+    ],
+    'TO' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.revenue.gov.to/consumption-tax-overview',
+        ],
+    ],
+    'VC' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://ird.gov.vc/index.php/faqs',
+        ],
+    ],
+    'VU' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://vanuatucustoms.gov.vu/taxes-and-licensing/taxes/value-added-tax-vat/introduction.html',
+        ],
+    ],
+    'WS' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://revenue.gov.ws/inland-revenue-services/',
+        ],
+    ],
+    'ZW' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.zimra.co.zw/domestic-taxes/vat/mechanics-of-vat',
+        ],
+    ],
+    'BT' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.drc.gov.bt/public-notification-4/',
+        ],
+    ],
+    'TJ' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://reanda.tj/taxes-in-tajikistan-2027/',
+            'https://mfa.tj/en/berlin/view/9029/new-tax-code-of-tajikistan',
+        ],
+    ],
+    'LR' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
 ];

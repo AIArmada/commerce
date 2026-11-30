@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Fixtures\TaxGeography;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Tax\Exceptions\TaxZoneNotFoundException;
 use AIArmada\Tax\Models\TaxZone;
 use AIArmada\Tax\Services\ZoneResolver\AddressZoneResolver;
 use AIArmada\Tax\Services\ZoneResolver\TaxZoneResolverInterface;
@@ -12,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 
 describe('AddressZoneResolver', function (): void {
     it('caches missing addresses for the request', function (): void {
-        $resolver = app(TaxZoneResolverInterface::class);
+        $resolver = new AddressZoneResolver;
         $context = [
             'shipping_address' => [
                 'country' => 'MY',
@@ -48,7 +49,7 @@ describe('AddressZoneResolver', function (): void {
         DB::enableQueryLog();
         DB::flushQueryLog();
 
-        expect($resolver->resolve(null, $context))->toBeNull();
+        expect(fn () => $resolver->resolve(null, $context))->toThrow(TaxZoneNotFoundException::class);
 
         $zone = TaxZone::create([
             'name' => 'Selangor',
@@ -71,7 +72,7 @@ describe('AddressZoneResolver', function (): void {
         $zone->update(['is_active' => false]);
         DB::flushQueryLog();
 
-        expect($resolver->resolve(null, $context))->toBeNull();
+        expect(fn () => $resolver->resolve(null, $context))->toThrow(TaxZoneNotFoundException::class);
         expect(DB::getQueryLog())->not->toBeEmpty();
 
         $zone->update(['is_active' => true]);
@@ -83,7 +84,7 @@ describe('AddressZoneResolver', function (): void {
         $zone->delete();
         DB::flushQueryLog();
 
-        expect($resolver->resolve(null, $context))->toBeNull();
+        expect(fn () => $resolver->resolve(null, $context))->toThrow(TaxZoneNotFoundException::class);
         expect(DB::getQueryLog())->not->toBeEmpty();
 
         DB::disableQueryLog();
