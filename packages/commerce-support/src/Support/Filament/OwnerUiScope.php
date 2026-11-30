@@ -284,6 +284,7 @@ final class OwnerUiScope
         return $query->whereRaw('1 = 0');
     }
 
+    /** @return class-string<Model>|null */
     private static function modelClass(string | Model | Builder $subject): ?string
     {
         if ($subject instanceof Builder) {
