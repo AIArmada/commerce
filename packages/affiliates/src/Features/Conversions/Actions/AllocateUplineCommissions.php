@@ -25,6 +25,7 @@ final readonly class AllocateUplineCommissions
         private ApplyConversionAccounting $accounting,
     ) {}
 
+    /** @param array<AffiliateConversionData> $baseConversions */
     public function handle(array $baseConversions, bool $autoApprove, ConversionStatus $statusEnum, ?string $attributionId): void
     {
         $config = config('affiliates.payouts.multi_level', []);

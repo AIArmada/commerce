@@ -14,7 +14,7 @@ class AffiliatePayoutSettings extends Settings
     public int $minimumAmount;
 
     /**
-     * Per-currency payout minimums in minor units, e.g. ['USD' => 10000].
+     * @var array<string, int>
      */
     public array $minimumAmountsByCurrency;
 

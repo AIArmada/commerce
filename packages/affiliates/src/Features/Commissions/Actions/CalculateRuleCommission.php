@@ -150,6 +150,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
         return $rule->calculateCommission($orderAmountMinor);
     }
 
+    /** @param array<string, mixed> $context */
     private function calculateVolumeBonus(AffiliateProfile $affiliate, int $orderAmountMinor, array $context): int
     {
         $programId = $context['program_id'] ?? null;
@@ -216,6 +217,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
         return max(0, $tierCommission - $defaultCommission);
     }
 
+    /** @param array<string, mixed> $context */
     private function calculatePromotionBonus(AffiliateProfile $affiliate, int $baseCommission, array $context): int
     {
         $programId = $context['program_id'] ?? null;

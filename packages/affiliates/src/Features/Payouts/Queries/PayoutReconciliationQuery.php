@@ -161,6 +161,7 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
      * plus one labeled converted total with rate provenance.
      *
      * @param  Collection<int, AffiliatePayout>  $payouts
+     * @return array<string, mixed>
      */
     private function summarizePayouts(Collection $payouts, ?string $startDate = null, ?string $endDate = null): array
     {
@@ -365,7 +366,10 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
         ];
     }
 
-    /** @return list<array<string, string>> */
+    /**
+     * @param  array<string, array{total_minor: int, currencies: list<string>, count: int}>  $conversionTotals
+     * @return list<array<string, string>>
+     */
     private function findCurrencyMismatches(Collection $payouts, array $conversionTotals): array
     {
         $mismatches = [];
@@ -386,7 +390,10 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
         return $mismatches;
     }
 
-    /** @return list<array<string, int|string>> */
+    /**
+     * @param  array<string, array{total_minor: int, currencies: list<string>, count: int}>  $conversionTotals
+     * @return list<array<string, int|string>>
+     */
     private function findDiscrepancies(Collection $payouts, array $conversionTotals): array
     {
         $discrepancies = [];

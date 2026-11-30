@@ -16,7 +16,10 @@ final class FindCommissionRules implements CommissionRulePreview
 {
     public function __construct(private readonly ProgramReferenceReader $programs) {}
 
-    /** @return Collection<int, AffiliateCommissionRule> */
+    /**
+     * @param  array<string, mixed>  $context
+     * @return Collection<int, AffiliateCommissionRule>
+     */
     public function matchingRules(array $context): Collection
     {
         return $this->activeForProgram($context['program_id'] ?? null)

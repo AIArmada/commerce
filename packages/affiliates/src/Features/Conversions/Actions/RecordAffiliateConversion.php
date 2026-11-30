@@ -110,6 +110,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         return $this->recordConversion($cart, $payload, $attribution);
     }
 
+    /** @param array<string, mixed> $payload */
     private function recordConversion(Cart $cart, array $payload = [], ?AttributionConversionRecord $frozenAttribution = null): ?AffiliateConversionData
     {
         $attribution = $frozenAttribution ?? $this->resolveAttribution($cart, $payload);
@@ -361,6 +362,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         return in_array((string) ($exception->errorInfo[0] ?? $exception->getCode()), ['23000', '23505'], true);
     }
 
+    /** @param array<string, mixed> $payload */
     private function resolveCommission(
         ConversionBeneficiary $affiliate,
         int $baseAmount,
@@ -394,6 +396,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         return $this->commissionPricing->calculateBase($affiliate->commissionType, $affiliate->commissionRate, $baseAmount);
     }
 
+    /** @param array{type: mixed, value: mixed} $override */
     private function calculateVoucherCommission(array $override, int $baseAmount): int
     {
         $type = $override['type'];
@@ -408,6 +411,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         return (int) max(0, round(($baseAmount * $value) / ($scale * 100)));
     }
 
+    /** @param array<string, mixed> $payload */
     private function resolveAttribution(Cart $cart, array $payload): ?AttributionConversionRecord
     {
         $attributionId = $payload['affiliate_attribution_id'] ?? null;
@@ -424,6 +428,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         );
     }
 
+    /** @param array<string, mixed> $payload */
     private function resolveAffiliate(array $payload, ?AttributionConversionRecord $attribution): ?ConversionBeneficiary
     {
         $reader = app(ConversionBeneficiaryReader::class);
@@ -476,6 +481,10 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         return null;
     }
 
+    /**
+     * @param  array<string, mixed>  $metadata
+     * @return array<string, mixed>
+     */
     private function buildConversionMetadata(array $metadata, float $weight, ?string $subjectType, ?string $subjectTitleSnapshot): array
     {
         $metadata = Arr::except($metadata, [

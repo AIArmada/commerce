@@ -71,6 +71,7 @@ class AffiliatePayoutMethod extends Model implements Auditable
         return $this->verified_at !== null;
     }
 
+    /** @return array<string, mixed> */
     public function getMaskedDetails(): array
     {
         $details = $this->details ?? [];
