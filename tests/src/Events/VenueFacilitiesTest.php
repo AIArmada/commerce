@@ -489,10 +489,10 @@ it('runs facility crud against remapped tables without hardcoded leaks', functio
     $migrations = __DIR__ . '/../../../packages/events/database/migrations';
 
     foreach ([
-        '2000_01_01_000004_create_event_venues_table.php',
-        '2000_01_01_000005_create_event_venue_spaces_table.php',
-        '2000_01_01_000008_create_event_facility_types_table.php',
-        '2000_01_01_000009_create_event_venue_facilities_table.php',
+        '2002_11_01_000004_create_event_venues_table.php',
+        '2002_11_01_000005_create_event_venue_spaces_table.php',
+        '2002_11_01_000008_create_event_facility_types_table.php',
+        '2002_11_01_000009_create_event_venue_facilities_table.php',
     ] as $file) {
         $migration = require $migrations . '/' . $file;
         $migration->up();

@@ -26,7 +26,7 @@ it('adds owner-aware customer email indexes to canonical contact methods', funct
     config()->set('contacting.database.tables.contact_methods', $tableName);
 
     try {
-        $migration = require dirname(__DIR__, 3) . '/packages/customers/database/migrations/2000_05_01_000007_add_owner_email_uniqueness_to_contact_methods_table.php';
+        $migration = require dirname(__DIR__, 3) . '/packages/customers/database/migrations/2002_01_01_000007_add_owner_email_uniqueness_to_contact_methods_table.php';
         $migration->up();
 
         $indexNames = collect(Schema::getIndexes($tableName))

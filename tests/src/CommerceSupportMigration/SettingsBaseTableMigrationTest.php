@@ -94,6 +94,18 @@ class SettingsBaseTableMigrationTestCase extends OrchestraTestCase
 
 uses(SettingsBaseTableMigrationTestCase::class);
 
+it('orders package settings after the upstream published settings schema', function (): void {
+    $publishedMigration = '2022_12_14_083707_create_settings_table.php';
+    $root = dirname(__DIR__, 3);
+    $settingsMigrations = glob($root . '/packages/*/database/settings/*_*.php') ?: [];
+
+    expect($settingsMigrations)->not->toBeEmpty();
+
+    foreach ($settingsMigrations as $migration) {
+        expect(strcmp(basename($migration), $publishedMigration))->toBeGreaterThan(0);
+    }
+});
+
 it('creates and re-creates settings before pricing settings migrations', function (): void {
     expect(glob(database_path('migrations/*_create_settings_table.php')) ?: [])->toBe([]);
 
@@ -190,7 +202,7 @@ it('resolves free, paid, and mixed ticket and event pricing modes', function ():
 
 function settingsBaseMigrationPath(): string
 {
-    return realpath(__DIR__ . '/../../../packages/commerce-support/database/migrations/1970_01_01_000000_create_settings_table.php') ?: '';
+    return realpath(__DIR__ . '/../../../packages/commerce-support/database/migrations/1970_01_01_000001_create_settings_table.php') ?: '';
 }
 
 function settingsMigrationIsRegistered(): bool

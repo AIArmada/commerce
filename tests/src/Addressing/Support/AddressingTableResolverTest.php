@@ -45,7 +45,10 @@ it('uses the canonical configured table names for runtime models and every addre
         config()->set('addressing.database.tables', $tables);
 
         $repositoryRoot = dirname(__DIR__, 4);
-        $migrationPaths = glob($repositoryRoot . '/packages/addressing/database/migrations/2001_*.php') ?: [];
+        $migrationPaths = glob($repositoryRoot . '/packages/addressing/database/migrations/*_*.php') ?: [];
+        sort($migrationPaths, SORT_STRING);
+
+        expect($migrationPaths)->not->toBeEmpty();
 
         foreach ($migrationPaths as $migrationPath) {
             $migration = require $migrationPath;

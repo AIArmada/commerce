@@ -97,25 +97,7 @@ final class CommunicationsServiceProvider extends PackageServiceProvider
                 ReplayWebhookEventsCommand::class,
             ])
             ->hasViews()
-            ->hasMigrations([
-                '2000_01_01_000001_create_communication_batches_table',
-                '2000_01_01_000002_create_communication_threads_table',
-                '2000_01_01_000003_create_communications_table',
-                '2000_01_01_000004_create_communication_recipients_table',
-                '2000_01_01_000005_create_communication_contents_table',
-                '2000_01_01_000006_create_communication_deliveries_table',
-                '2000_01_01_000007_create_communication_attempts_table',
-                '2000_01_01_000008_create_communication_events_table',
-                '2000_01_01_000009_create_communication_templates_table',
-                '2000_01_01_000010_create_communication_template_versions_table',
-                '2000_01_01_000011_create_communication_preferences_table',
-                '2000_01_01_000012_create_communication_suppressions_table',
-                '2000_01_01_000013_create_communication_attachments_table',
-                '2000_01_01_000014_create_communication_references_table',
-                '2000_01_01_000015_create_communication_tracking_tokens_table',
-                '2000_01_01_000016_create_communication_notification_inboxes_table',
-                '2000_01_01_000017_create_communication_destinations_table',
-            ]);
+            ->runsMigrations();
     }
 
     public function registeringPackage(): void

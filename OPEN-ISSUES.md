@@ -880,7 +880,7 @@ the compiler will not catch a swapped call because both are `bool`-returning.
 
 `src/Pages/ManageTaxSettings.php:67-73` falls back to `defaultTaxRate = 0.0`,
 `defaultTaxName = 'Tax'`, and `taxIdLabel = 'Tax ID'`. The settings migration seeds
-`6.0` and `'SST'` (`tax/database/settings/2026_06_13_000003_create_tax_settings.php:12-13`).
+`6.0` and `'SST'` (`tax/database/settings/2025_05_01_000001_create_tax_settings.php:12-13`).
 
 If the settings rows are missing, the form renders a **0% tax named "Tax"** rather than the 6%
 SST the package actually intends for the default market — a silent wrong-default in a
@@ -985,7 +985,7 @@ implementation must decompose the object to talk to a PSP.
 
 **Package:** `orders`
 
-`database/migrations/2000_11_01_000001_create_orders_table.php:17-18` adds
+`database/migrations/2002_04_01_000001_create_orders_table.php:17-18` adds
 `$table->string('order_number')->unique()` and `invoice_number->nullable()->unique()`. `.ai/database`
 states "Never add database-level constraints or cascades". Idempotency is a legitimate reason, so
 this is probably a deliberate exception — but it is not recorded as one, and the same file adds a

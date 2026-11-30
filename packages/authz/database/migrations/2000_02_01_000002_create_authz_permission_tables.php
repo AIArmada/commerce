@@ -15,7 +15,7 @@ return new class extends Migration
         $teams = (bool) config('permission.teams', false);
 
         throw_if($tableNames === [], 'Error: config/permission.php not loaded. Run [php artisan config:clear] and try again.');
-        throw_if($teams && (($columnNames['team_foreign_key'] ?? 'team_id') === ''), 'Error: team_foreign_key on config/permission.php not loaded. Run [php artisan config:clear] and try again.');
+        throw_if($teams && empty($columnNames['team_foreign_key']), 'Error: team_foreign_key on config/permission.php not loaded. Run [php artisan config:clear] and try again.');
 
         $permissionTable = $tableNames['permissions'] ?? 'permissions';
         $roleTable = $tableNames['roles'] ?? 'roles';
@@ -40,7 +40,7 @@ return new class extends Migration
         Schema::create($roleTable, function (Blueprint $table) use ($teams, $teamForeignKey): void {
             $table->uuid('id')->primary();
 
-            if ($teams) {
+            if ($teams || config('permission.testing')) {
                 $table->uuid($teamForeignKey)->nullable();
                 $table->index($teamForeignKey, 'roles_team_foreign_key_index');
             }
@@ -49,7 +49,7 @@ return new class extends Migration
             $table->string('guard_name');
             $table->timestampsTz();
 
-            if ($teams) {
+            if ($teams || config('permission.testing')) {
                 $table->unique([$teamForeignKey, 'name', 'guard_name']);
 
                 return;
@@ -98,5 +98,13 @@ return new class extends Migration
 
             $table->primary([$permissionColumnName, $roleColumnName], 'role_has_permissions_permission_id_role_id_primary');
         });
+
+        $cacheKey = config('permission.cache.key');
+
+        if (is_string($cacheKey) && $cacheKey !== '') {
+            app('cache')
+                ->store(config('permission.cache.store') !== 'default' ? config('permission.cache.store') : null)
+                ->forget($cacheKey);
+        }
     }
 };

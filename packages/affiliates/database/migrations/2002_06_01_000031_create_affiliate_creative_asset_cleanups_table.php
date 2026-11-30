@@ -21,9 +21,4 @@ return new class extends Migration
             $table->index(['attempt_count', 'created_at', 'id'], 'affiliate_creative_cleanup_retry_index');
         });
     }
-
-    public function down(): void
-    {
-        Schema::dropIfExists(config('affiliates.database.tables.creative_asset_cleanups', 'affiliate_creative_asset_cleanups'));
-    }
 };

@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Schema;
 function runTagTablesMigration(): void
 {
     /** @var Migration $migration */
-    $migration = require dirname(__DIR__, 3) . '/packages/commerce-support/database/migrations/1970_01_01_000001_create_tag_tables.php.stub';
+    $migration = require dirname(__DIR__, 3) . '/packages/commerce-support/database/migrations/1970_01_01_000002_create_tag_tables.php.stub';
 
     $migration->up();
 }
