@@ -19,6 +19,11 @@ use Illuminate\Database\Eloquent\Builder;
 
 final class VoucherWalletStatsWidget extends BaseWidget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentVouchers\Resources\VoucherWalletResource::canViewAny();
+    }
+
     protected function getStats(): array
     {
         /** @var array{total: int, claimed: int, redeemed: int, available: int, unique_vouchers: int, unique_holders: int, trend: array<int, int>} $counts */

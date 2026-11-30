@@ -10,6 +10,11 @@ use Filament\Widgets\ChartWidget;
 
 final class EventTrendWidget extends ChartWidget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\TrackedPropertyResource::canViewAny();
+    }
+
     protected ?string $heading = 'Event Trend';
 
     protected int | string | array $columnSpan = 'full';

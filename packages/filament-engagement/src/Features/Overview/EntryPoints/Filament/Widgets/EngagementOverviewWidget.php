@@ -17,6 +17,15 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 
 final class EngagementOverviewWidget extends StatsOverviewWidget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentEngagement\Features\Interactions\EntryPoints\Filament\Resources\BookmarkResource::canViewAny()
+            && \AIArmada\FilamentEngagement\Features\Interactions\EntryPoints\Filament\Resources\FollowResource::canViewAny()
+            && \AIArmada\FilamentEngagement\Features\Interactions\EntryPoints\Filament\Resources\ResponseResource::canViewAny()
+            && \AIArmada\FilamentEngagement\Features\Reminders\EntryPoints\Filament\Resources\ReminderResource::canViewAny()
+            && \AIArmada\FilamentEngagement\Features\Subscriptions\EntryPoints\Filament\Resources\SubscriptionResource::canViewAny();
+    }
+
     private const int CACHE_TTL_SECONDS = 30;
 
     protected static ?int $sort = 1;

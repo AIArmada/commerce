@@ -17,6 +17,12 @@ use Illuminate\Support\Facades\DB;
 
 final class UplineVisualizationWidget extends Widget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentAffiliates\Features\Identity\EntryPoints\Filament\Resources\AffiliateResource::canViewAny()
+            && \AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Resources\AffiliateUplineResource::canViewAny();
+    }
+
     public const int MAX_DEPTH = 5;
 
     public const int MAX_BREADTH = 25;

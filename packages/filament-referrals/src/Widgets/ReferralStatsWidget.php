@@ -14,6 +14,12 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 
 class ReferralStatsWidget extends BaseWidget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentReferrals\Resources\ReferralInviteResource\ReferralInviteResource::canViewAny()
+            && \AIArmada\FilamentReferrals\Resources\ReferralRewardResource\ReferralRewardResource::canViewAny();
+    }
+
     protected static bool $isLazy = false;
 
     protected ?string $pollingInterval = null;

@@ -22,6 +22,12 @@ use stdClass;
 
 final class PerformanceOverviewWidget extends StatsOverviewWidget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentAffiliates\Features\Identity\EntryPoints\Filament\Resources\AffiliateResource::canViewAny()
+            && \AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateConversionResource::canViewAny();
+    }
+
     protected static ?int $sort = 1;
 
     protected ?string $pollingInterval = '60s';

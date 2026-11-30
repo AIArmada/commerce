@@ -12,6 +12,11 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 
 final class SignalsStatsWidget extends StatsOverviewWidget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\TrackedPropertyResource::canViewAny();
+    }
+
     use FormatsSignalsReportValues;
 
     protected ?string $pollingInterval = null;

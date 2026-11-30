@@ -41,6 +41,12 @@ use Throwable;
 #[Lazy]
 final class VoucherSuggestionsWidget extends Widget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentVouchers\Resources\VoucherResource::canViewAny()
+            && FilamentPermission::hasAbility('voucher.update');
+    }
+
     use VerifiesRecordOwnerContext;
 
     #[Locked]

@@ -10,6 +10,11 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 
 final class EventStatsWidget extends StatsOverviewWidget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentEvents\Resources\EventResource::canViewAny();
+    }
+
     protected static ?int $sort = 1;
 
     protected ?string $pollingInterval = null;

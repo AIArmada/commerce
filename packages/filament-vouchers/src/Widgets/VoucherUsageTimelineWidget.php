@@ -28,6 +28,11 @@ use Livewire\Attributes\Locked;
 #[Lazy]
 final class VoucherUsageTimelineWidget extends Widget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentVouchers\Resources\VoucherUsageResource::canViewAny();
+    }
+
     use VerifiesRecordOwnerContext;
 
     #[Locked]

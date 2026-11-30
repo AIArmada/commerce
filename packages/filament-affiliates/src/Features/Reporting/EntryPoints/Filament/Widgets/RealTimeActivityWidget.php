@@ -14,6 +14,11 @@ use Illuminate\Database\Eloquent\Builder;
 
 final class RealTimeActivityWidget extends BaseWidget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateConversionResource::canViewAny();
+    }
+
     protected static ?int $sort = 2;
 
     protected int | string | array $columnSpan = 'full';

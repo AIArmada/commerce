@@ -12,6 +12,12 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 
 final class AffiliateStatsWidget extends BaseWidget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentAffiliates\Features\Identity\EntryPoints\Filament\Resources\AffiliateResource::canViewAny()
+            && \AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateConversionResource::canViewAny();
+    }
+
     protected static bool $isLazy = false;
 
     protected ?string $pollingInterval = null;
