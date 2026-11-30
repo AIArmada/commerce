@@ -16,14 +16,14 @@ class ExchangeRateSettings extends Settings
     /**
      * Units per one base unit, e.g. ['MYR' => 4.7] with base USD.
      *
-     * @var array<string, float>
+     * @phpstan-var array<string, float>
      */
     public array $rates;
 
     /**
      * Dated snapshots overlaying current rates for historical conversion.
      *
-     * @var array<string, array<string, float>>
+     * @phpstan-var array<string, array<string, float>>
      */
     public array $history;
 

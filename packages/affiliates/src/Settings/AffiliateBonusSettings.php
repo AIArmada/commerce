@@ -11,7 +11,9 @@ class AffiliateBonusSettings extends Settings
     public bool $topPerformerEnabled;
 
     /**
-     * @var array<int, int>
+     * Position to minor-unit bonus, e.g. [1 => 50000, 2 => 25000].
+     *
+     * @phpstan-var array<int, int>
      */
     public array $topPerformerPositions;
 

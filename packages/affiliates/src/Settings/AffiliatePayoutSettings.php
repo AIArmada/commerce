@@ -14,7 +14,9 @@ class AffiliatePayoutSettings extends Settings
     public int $minimumAmount;
 
     /**
-     * @var array<string, int>
+     * Per-currency payout minimums in minor units, e.g. ['USD' => 10000].
+     *
+     * @phpstan-var array<string, int>
      */
     public array $minimumAmountsByCurrency;
 
