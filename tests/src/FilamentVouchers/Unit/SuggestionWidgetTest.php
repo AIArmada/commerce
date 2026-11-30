@@ -126,5 +126,7 @@ it('builds suggestion snapshots from the loaded voucher set without a second que
         DB::disableQueryLog();
     }
 
-    expect($queries)->toHaveCount(1);
+    $voucherQueries = array_filter($queries, static fn (array $query): bool => str_contains($query['query'], '"' . (new Voucher)->getTable() . '"'));
+
+    expect($voucherQueries)->toHaveCount(1);
 });

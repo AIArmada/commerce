@@ -211,7 +211,7 @@ describe('power feature: merchant billing and statements', function (): void {
     test('monthly spend cap is enforced', function (): void {
         $offer = powerOffer();
         $site = $offer->site;
-        $site->update(['monthly_spend_cap_minor' => 500]);
+        $site->update(['monthly_spend_cap_minor' => 1000]);
 
         $first = powerPost($offer, powerAffiliate(), 'CAP-1', 10000);
 
@@ -234,8 +234,11 @@ describe('power feature: offer caps and smart fallback', function (): void {
     })->with(['daily_conversion_cap', 'total_conversion_cap', 'per_affiliate_conversion_cap']);
 
     test('monthly and total payout caps stop new legs', function (string $capColumn): void {
-        $offer = powerOffer([$capColumn => 100]);
+        $offer = powerOffer([$capColumn => 10000, 'network_fee_bp' => 0]);
         $affiliate = powerAffiliate();
+
+        expect(fn () => powerPost($offer, $affiliate, 'PAYCAP-OVER', 100010))
+            ->toThrow(CapExceededException::class);
 
         powerPost($offer, $affiliate, 'PAYCAP-1', 100000);
 
