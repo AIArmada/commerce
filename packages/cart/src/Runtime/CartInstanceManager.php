@@ -6,6 +6,7 @@ namespace AIArmada\Cart\Runtime;
 
 use AIArmada\Cart\Cart;
 use AIArmada\Cart\Contracts\RulesFactoryInterface;
+use AIArmada\Cart\Models\CartItem;
 use AIArmada\Cart\Data\CartSnapshotData;
 use AIArmada\Cart\Facades\Cart as CartFacade;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -14,6 +15,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class CartInstanceManager
 {
+    /** @param RulesFactoryInterface<Cart, CartItem> $rulesFactory */
     public function __construct(private readonly RulesFactoryInterface $rulesFactory) {}
 
     public function resolve(string $instance, string $identifier): Cart

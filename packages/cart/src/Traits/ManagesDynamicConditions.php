@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Cart\Traits;
 
 use AIArmada\Cart\Collections\CartConditionCollection;
+use AIArmada\Cart\Cart;
 use AIArmada\Cart\Conditions\CartCondition;
 use AIArmada\Cart\Conditions\ConditionFilter;
 use AIArmada\Cart\Conditions\ConditionSelector;
@@ -30,6 +31,8 @@ trait ManagesDynamicConditions
 
     /**
      * Rules factory for reconstructing dynamic conditions from metadata.
+     *
+     * @var RulesFactoryInterface<Cart, CartItem>|null
      */
     protected ?RulesFactoryInterface $rulesFactory = null;
 
@@ -58,7 +61,7 @@ trait ManagesDynamicConditions
     /**
      * Set rules factory for dynamic condition persistence.
      *
-     * @param  RulesFactoryInterface  $factory  Factory to create rule closures
+     * @param  RulesFactoryInterface<Cart, CartItem>  $factory  Factory to create rule closures
      */
     public function setRulesFactory(RulesFactoryInterface $factory): static
     {
@@ -73,6 +76,8 @@ trait ManagesDynamicConditions
 
     /**
      * Get the current rules factory.
+     *
+     * @return RulesFactoryInterface<Cart, CartItem>|null
      */
     public function getRulesFactory(): ?RulesFactoryInterface
     {

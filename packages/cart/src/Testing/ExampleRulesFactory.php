@@ -6,6 +6,7 @@ namespace AIArmada\Cart\Testing;
 
 use AIArmada\Cart\Cart;
 use AIArmada\Cart\Contracts\RulesFactoryInterface;
+use AIArmada\Cart\Models\CartItem;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 
@@ -14,6 +15,8 @@ use InvalidArgumentException;
  *
  * This factory provides common rule patterns that can be used in tests
  * and as a reference for building custom rule factories.
+ *
+ * @implements RulesFactoryInterface<Cart, CartItem>
  */
 final class ExampleRulesFactory implements RulesFactoryInterface
 {

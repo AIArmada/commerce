@@ -8,6 +8,7 @@ use AIArmada\Cart\Cart;
 use AIArmada\Cart\Conditions\CartCondition;
 use AIArmada\Cart\Contracts\RulesFactoryInterface;
 use AIArmada\Cart\Features\Conditions\Models\Condition;
+use AIArmada\Cart\Models\CartItem;
 use AIArmada\Cart\Features\Conditions\Queries\ActiveGlobalConditions;
 use AIArmada\Cart\Runtime\CartInstanceManager;
 use Illuminate\Support\Facades\Context;
@@ -17,6 +18,7 @@ final readonly class ReconcileGlobalConditions
 {
     private const APPLYING_CONTEXT_KEY = 'cart.applying_global_conditions';
 
+    /** @param RulesFactoryInterface<Cart, CartItem> $rulesFactory */
     public function __construct(
         private RulesFactoryInterface $rulesFactory,
         private CartInstanceManager $cartInstances,

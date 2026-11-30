@@ -23,6 +23,7 @@ use Throwable;
  * - Cart value thresholds
  * - Product/category restrictions
  */
+/** @implements RulesFactoryInterface<Cart, CartItem> */
 final class BuiltInRulesFactory implements RulesFactoryInterface
 {
     /**

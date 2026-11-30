@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\Cart\Features\Conditions\Actions;
 
+use AIArmada\Cart\Cart;
 use AIArmada\Cart\Conditions\CartCondition;
 use AIArmada\Cart\Conditions\ConditionTarget;
 use AIArmada\Cart\Contracts\RulesFactoryInterface;
 use AIArmada\Cart\Exceptions\InvalidCartConditionException;
 use AIArmada\Cart\Features\Conditions\Models\Condition;
+use AIArmada\Cart\Models\CartItem;
 use AIArmada\Cart\Features\Snapshots\Api\SnapshotConditionLookup;
 use AIArmada\Cart\Runtime\CartInstanceManager;
 use AIArmada\Cart\Support\CartLimits;
@@ -19,6 +21,7 @@ use InvalidArgumentException;
 
 final class ApplyStoredCondition
 {
+    /** @param RulesFactoryInterface<Cart, CartItem> $rulesFactory */
     public function __construct(
         private readonly CartInstanceManager $cartInstanceManager,
         private readonly RulesFactoryInterface $rulesFactory,
