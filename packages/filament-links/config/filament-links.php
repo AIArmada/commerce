@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 return [
-    /* Restrict resource access when one or more staff roles are configured. */
+    /* Explicitly allow staff roles; an empty list denies resource access. */
     'staff_roles' => [],
 
     /* Subject models whose tracked links are managed by another workflow. */

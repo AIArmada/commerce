@@ -43,7 +43,7 @@ final class ReferenceResource extends Resource
 
     public static function shouldRegisterNavigation(): bool
     {
-        return (bool) config('filament-references.navigation.enabled', true);
+        return parent::shouldRegisterNavigation() && (bool) config('filament-references.navigation.enabled', true);
     }
 
     public static function isReadOnly(): bool

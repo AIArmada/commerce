@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentReferrals\Resources\ReferralRewardResource;
 
+use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentReferrals\Persistence\ReferralFilamentScope;
 use AIArmada\FilamentReferrals\Resources\ReferralRewardResource\Pages\ListReferralRewards;
 use AIArmada\FilamentReferrals\Resources\ReferralRewardResource\Pages\ViewReferralReward;
@@ -14,12 +15,43 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Override;
 use UnitEnum;
 
 class ReferralRewardResource extends Resource
 {
     protected static ?string $model = ReferralReward::class;
+
+    public static function canViewAny(): bool
+    {
+        return FilamentPermission::hasAbility('referral-reward.viewAny') && parent::canViewAny();
+    }
+
+    public static function canView(Model $record): bool
+    {
+        return $record instanceof ReferralReward && FilamentPermission::hasAbility('referral-reward.view') && parent::canView($record) && static::getEloquentQuery()->whereKey($record->getKey())->exists();
+    }
+
+    public static function canEdit(Model $record): bool
+    {
+        return $record instanceof ReferralReward && FilamentPermission::hasAbility('referral-reward.update') && parent::canEdit($record) && static::getEloquentQuery()->whereKey($record->getKey())->exists();
+    }
+
+    public static function canDelete(Model $record): bool
+    {
+        return $record instanceof ReferralReward && FilamentPermission::hasAbility('referral-reward.delete') && parent::canDelete($record) && static::getEloquentQuery()->whereKey($record->getKey())->exists();
+    }
+
+    public static function canCreate(): bool
+    {
+        return false;
+    }
+
+    public static function canDeleteAny(): bool
+    {
+        return false;
+    }
 
     public static function getNavigationGroup(): string | UnitEnum | null
     {

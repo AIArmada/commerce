@@ -37,7 +37,7 @@ final class AddressSnapshotResource extends Resource
 
     public static function shouldRegisterNavigation(): bool
     {
-        return (bool) config('filament-addressing.navigation.enabled', true);
+        return parent::shouldRegisterNavigation() && (bool) config('filament-addressing.navigation.enabled', true);
     }
 
     public static function getNavigationSort(): int
