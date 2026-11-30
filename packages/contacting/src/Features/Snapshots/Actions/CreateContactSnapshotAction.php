@@ -153,11 +153,13 @@ final readonly class CreateContactSnapshotAction
 
     private function ownerScopeConfig(Model $model): ?OwnerScopeConfig
     {
-        if (! method_exists($model::class, 'ownerScopeConfig')) {
+        $resolver = [$model::class, 'ownerScopeConfig'];
+
+        if (! is_callable($resolver)) {
             return null;
         }
 
-        $config = $model::ownerScopeConfig();
+        $config = $resolver();
 
         return $config instanceof OwnerScopeConfig ? $config : null;
     }

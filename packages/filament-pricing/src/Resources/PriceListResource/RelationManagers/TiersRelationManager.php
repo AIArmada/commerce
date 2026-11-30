@@ -23,8 +23,8 @@ use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 final class TiersRelationManager extends RelationManager
 {
@@ -102,8 +102,9 @@ final class TiersRelationManager extends RelationManager
                                     return null;
                                 }
 
-                                /** @var Builder<Model> $query */
-                                $query = CatalogReference::applyOwnerScope($type::query(), 'products');
+                                $query = $type === Product::class
+                                    ? CatalogReference::applyOwnerScope(Product::query(), 'products')
+                                    : CatalogReference::applyOwnerScope(Variant::query(), 'products');
 
                                 $record = $query->whereKey($value)->first();
 
@@ -185,10 +186,13 @@ final class TiersRelationManager extends RelationManager
     {
         return $table
             ->recordTitleAttribute('min_quantity')
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['tierable' => fn (MorphTo $morphTo) => $morphTo->morphWith([
-                Variant::class => ['product'],
-                Product::class => [],
-            ])]))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['tierable' => static function (Relation $relation): void {
+                assert($relation instanceof MorphTo);
+                $relation->morphWith([
+                    Variant::class => ['product'],
+                    Product::class => [],
+                ]);
+            }]))
             ->columns([
                 Tables\Columns\TextColumn::make('tierable_type')
                     ->label('Type')
