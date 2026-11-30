@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use AIArmada\CommerceSupport\SupportServiceProvider;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -17,17 +16,11 @@ return new class extends Migration
 
         $table = (string) config('jnt.database.tables.webhook_calls', 'webhook_calls');
 
-        $this->createSharedWebhookCallsTableIfMissing($table);
-
         if (! Schema::hasTable($table)) {
             return;
         }
 
-        $hasOwnerType = Schema::hasColumn($table, 'owner_type');
-        $hasOwnerId = Schema::hasColumn($table, 'owner_id');
-        $hasOwnerIndex = Schema::hasIndex($table, 'webhook_calls_owner_type_owner_id_index');
-
-        Schema::table($table, function (Blueprint $table) use ($hasOwnerType, $hasOwnerId, $hasOwnerIndex): void {
+        Schema::table($table, function (Blueprint $table): void {
             $tableName = $table->getTable();
 
             if (! Schema::hasColumn($tableName, 'order_id')) {
@@ -54,22 +47,6 @@ return new class extends Migration
                 $table->text('processing_error')->nullable();
             }
 
-            if (! $hasOwnerType && ! $hasOwnerId) {
-                $table->nullableMorphs('owner');
-            } else {
-                if (! $hasOwnerType) {
-                    $table->string('owner_type')->nullable();
-                }
-
-                if (! $hasOwnerId) {
-                    $table->uuid('owner_id')->nullable();
-                }
-
-                if (! $hasOwnerIndex) {
-                    $table->index(['owner_type', 'owner_id'], 'webhook_calls_owner_type_owner_id_index');
-                }
-            }
-
             $this->addIndexIfMissing($table, ['processing_status', 'created_at'], 'jnt_webhook_calls_pending_idx');
         });
     }
@@ -82,35 +59,5 @@ return new class extends Migration
         if (! Schema::hasIndex($table->getTable(), $name)) {
             $table->index($columns, $name);
         }
-    }
-
-    private function createSharedWebhookCallsTableIfMissing(string $table): void
-    {
-        if (Schema::hasTable($table)) {
-            return;
-        }
-
-        if ($table !== 'webhook_calls') {
-            return;
-        }
-
-        if (! class_exists(SupportServiceProvider::class)) {
-            return;
-        }
-
-        $providerFile = (new ReflectionClass(SupportServiceProvider::class))->getFileName();
-
-        if (! is_string($providerFile) || $providerFile === '') {
-            return;
-        }
-
-        $migrationPath = dirname($providerFile, 2) . '/database/migrations/1970_01_01_000003_create_webhook_calls_table.php.stub';
-
-        if (! is_file($migrationPath)) {
-            return;
-        }
-
-        $migration = require $migrationPath;
-        $migration->up();
     }
 };
