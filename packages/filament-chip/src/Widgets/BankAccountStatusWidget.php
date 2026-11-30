@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\FilamentChip\Widgets;
 
 use AIArmada\Chip\Features\Payouts\Models\BankAccount;
+use AIArmada\CommerceSupport\Persistence\OwnerCache;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentChip\Widgets\Concerns\RequiresChipOwnerContext;
 use Filament\Widgets\ChartWidget;
 use Illuminate\Database\Eloquent\Builder;
@@ -75,11 +77,18 @@ final class BankAccountStatusWidget extends ChartWidget
      */
     private function getStatusCounts(): array
     {
-        $rows = $this->scopedQuery(BankAccount::query())
+        $query = $this->scopedQuery(BankAccount::query())
             ->selectRaw('status, COUNT(*) as aggregate')
             ->groupBy('status')
-            ->toBase()
-            ->get();
+            ->toBase();
+
+        $rows = OwnerCache::rememberQuery(
+            OwnerContext::resolve(),
+            'filament-chip.bank-account-status',
+            60,
+            $query,
+            fn (): array => $query->get()->all(),
+        );
 
         $counts = ['Active' => 0, 'Pending' => 0, 'Rejected' => 0, 'Other' => 0];
 

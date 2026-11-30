@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Signals\Features\Reporting\Queries;
 
+use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Alerts\Api\AlertSummary;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
@@ -37,29 +38,42 @@ final class SignalsDashboardService implements DashboardRead
                 $dailyMetrics->where('tracked_property_id', $trackedPropertyId);
             }
 
-            $metricTotals = (clone $dailyMetrics)
+            $query = $dailyMetrics
+                ->selectRaw('UPPER(currency) as currency')
                 ->selectRaw('COALESCE(SUM(sessions), 0) as sessions')
                 ->selectRaw('COALESCE(SUM(events), 0) as events')
                 ->selectRaw('COALESCE(SUM(conversions), 0) as conversions')
-                ->toBase()
-                ->first();
-
-            $revenueRows = (clone $dailyMetrics)
-                ->selectRaw('UPPER(currency) as currency')
                 ->selectRaw('COALESCE(SUM(revenue_minor), 0) as revenue_minor')
                 ->groupByRaw('UPPER(currency)')
-                ->toBase()
-                ->get();
+                ->toBase();
+
+            $rows = OwnerCache::rememberQuery(
+                OwnerContext::resolve(),
+                'signals.dashboard.daily-summary',
+                60,
+                $query,
+                fn (): array => $query->get()->all(),
+            );
+
+            $sessions = 0;
+            $events = 0;
+            $conversions = 0;
+
+            foreach ($rows as $row) {
+                $sessions += (int) $row->sessions;
+                $events += (int) $row->events;
+                $conversions += (int) $row->conversions;
+            }
 
             return [
                 ...$this->telemetry->counts($trackedPropertyId, $startAt, $endAt),
-                'sessions' => (int) ($metricTotals->sessions ?? 0),
-                'events' => (int) ($metricTotals->events ?? 0),
-                'conversions' => (int) ($metricTotals->conversions ?? 0),
+                'sessions' => $sessions,
+                'events' => $events,
+                'conversions' => $conversions,
                 ...$this->alertSummary->counts($trackedPropertyId),
                 ...SignalReportRevenue::shape(
                     $trackedPropertyId,
-                    SignalReportRevenue::fromCurrencyRows($revenueRows->all()),
+                    SignalReportRevenue::fromCurrencyRows($rows),
                     $propertyCurrency,
                 ),
             ];

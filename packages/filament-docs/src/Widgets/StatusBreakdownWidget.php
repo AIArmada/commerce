@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentDocs\Widgets;
 
+use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\States\Cancelled;
@@ -30,13 +31,19 @@ final class StatusBreakdownWidget extends ChartWidget
 
     protected function getData(): array
     {
-        /** @var array<string, int> $counts */
-        $counts = OwnerUiScope::apply(Doc::query(), includeGlobal: false)
+        $query = OwnerUiScope::apply(Doc::query(), includeGlobal: false)
             ->selectRaw('status, COUNT(*) as aggregate')
             ->groupBy('status')
-            ->pluck('aggregate', 'status')
-            ->map(static fn (mixed $value): int => (int) $value)
-            ->all();
+            ->toBase();
+
+        /** @var array<string, int> $counts */
+        $counts = OwnerCache::rememberQuery(
+            OwnerUiScope::resolveOwner(Doc::class),
+            'filament-docs.status-breakdown',
+            60,
+            $query,
+            fn (): array => $query->pluck('aggregate', 'status')->map(static fn (mixed $value): int => (int) $value)->all(),
+        );
 
         /** @var array<int, class-string<DocStatus>> $statuses */
         $statuses = [

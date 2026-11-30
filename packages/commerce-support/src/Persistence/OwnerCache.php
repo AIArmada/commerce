@@ -168,10 +168,20 @@ final class OwnerCache
 
     public static function rememberQueryCount(Model | OwnerScopeIdentifiable | null $owner, string $logicalKey, int $ttl, Builder $query): int
     {
+        return self::rememberQuery($owner, $logicalKey, $ttl, $query, fn (): int => $query->count());
+    }
+
+    /**
+     * @template T
+     * @param  callable(): T  $callback
+     * @return T
+     */
+    public static function rememberQuery(Model | OwnerScopeIdentifiable | null $owner, string $logicalKey, int $ttl, Builder $query, callable $callback): mixed
+    {
         $connection = $query->getConnection();
 
-        if (! $connection instanceof Connection) {
-            return $query->count();
+        if (! $connection instanceof Connection || $connection->transactionLevel() > 0) {
+            return $callback();
         }
 
         $fingerprint = hash('sha256', serialize([
@@ -182,7 +192,7 @@ final class OwnerCache
             $query->getBindings(),
         ]));
 
-        return self::remember($owner, $logicalKey . '.' . $fingerprint, $ttl, fn (): int => $query->count());
+        return self::remember($owner, $logicalKey . '.' . $fingerprint, $ttl, $callback);
     }
 
     /**
