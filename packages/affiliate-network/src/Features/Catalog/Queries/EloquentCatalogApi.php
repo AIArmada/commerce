@@ -35,6 +35,15 @@ final class EloquentCatalogApi implements CatalogApi
             ?->toRecord();
     }
 
+    public function offerNamesUnscoped(array $offerIds): array
+    {
+        return AffiliateOffer::query()
+            ->withoutGlobalScopes()
+            ->whereKey($offerIds)
+            ->pluck('name', 'id')
+            ->all();
+    }
+
     public function lockOfferUnscoped(string $offerId, int $connectionId): ?OfferRecord
     {
         $query = AffiliateOffer::query()->withoutGlobalScopes();

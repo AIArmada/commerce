@@ -23,6 +23,12 @@ interface MerchantIdentity
     public function findAccessible(string $id): ?MerchantAffiliate;
 
     /**
+     * @param  list<string>  $ids
+     * @return array<string, string>
+     */
+    public function accessibleCodes(array $ids): array;
+
+    /**
      * Resolve an Active affiliate id by verified contact email.
      */
     public function findIdForEmail(string $email): ?string;

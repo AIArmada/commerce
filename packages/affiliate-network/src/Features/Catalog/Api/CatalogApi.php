@@ -11,6 +11,12 @@ interface CatalogApi
 {
     public function findOfferUnscoped(string $offerId): ?OfferRecord;
 
+    /**
+     * @param  list<string>  $offerIds
+     * @return array<string, string>
+     */
+    public function offerNamesUnscoped(array $offerIds): array;
+
     public function lockOfferUnscoped(string $offerId, int $connectionId): ?OfferRecord;
 
     public function findCreativeUnscoped(string $creativeId): ?CreativeRecord;

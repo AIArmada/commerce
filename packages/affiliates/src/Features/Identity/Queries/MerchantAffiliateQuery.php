@@ -10,6 +10,7 @@ use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\CommerceSupport\Data\OwnerTableReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -64,6 +65,37 @@ final class MerchantAffiliateQuery implements MerchantIdentity
         }
 
         return self::toMerchantAffiliate($affiliate);
+    }
+
+    public function accessibleCodes(array $ids): array
+    {
+        $ids = array_values(array_filter($ids, static fn (string $id): bool => Str::isUuid($id)));
+
+        if ($ids === []) {
+            return [];
+        }
+
+        $query = Affiliate::query()->withoutOwnerScope();
+        $config = Affiliate::ownerScopeConfig();
+
+        if ($config->enabled) {
+            try {
+                $owner = OwnerContext::resolveConfigured($config);
+                OwnerContext::assertResolvedOrExplicitGlobal($owner);
+            } catch (AuthorizationException) {
+                return [];
+            }
+
+            $query = OwnerQuery::applyToEloquentBuilder(
+                $query,
+                $owner,
+                false,
+                $config->ownerTypeColumn,
+                $config->ownerIdColumn,
+            );
+        }
+
+        return $query->whereKey($ids)->pluck('code', 'id')->all();
     }
 
     public function findIdForEmail(string $email): ?string

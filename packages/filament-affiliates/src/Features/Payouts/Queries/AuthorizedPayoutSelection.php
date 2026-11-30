@@ -8,12 +8,13 @@ use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 
 final class AuthorizedPayoutSelection
 {
     /**
-     * @param  Collection<int, \Illuminate\Database\Eloquent\Model>  $records
+     * @param  Collection<int, Model>  $records
      * @return list<AffiliatePayout>
      */
     public function resolve(Collection $records): array
