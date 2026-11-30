@@ -251,7 +251,7 @@ it('keeps every bundled preset structurally consistent with its source catalog a
     $codes = $registry->availableCodes();
     $catalog = require dirname(__DIR__, 5) . '/packages/tax/resources/country-reviews.php';
 
-    expect($codes)->toHaveCount(56)
+    expect($codes)->toHaveCount(90)
         ->and(array_diff($codes, array_keys($catalog)))->toBeEmpty()
         ->and(array_diff(array_keys($catalog), $codes))->toBeEmpty();
 
@@ -325,4 +325,59 @@ it('registers region-only tax classes and reuses immutable country presets', fun
         $country = $registry->forCountry($code);
         expect($country->preset())->toBe($country->preset());
     }
+});
+
+it('registers expanded national consumption tax baselines', function (string $code, string $currency, int $rate): void {
+    $system = app(TaxCountryRegistry::class)->forCountry($code);
+
+    expect($system->countryCode())->toBe($code)
+        ->and($system->currency())->toBe($currency)
+        ->and(collect($system->preset()?->rates)->firstWhere('tax_class', 'standard')['rate'] ?? null)->toBe($rate);
+})->with([
+    ['AL', 'ALL', 2000],
+    ['BA', 'BAM', 1700],
+    ['IS', 'ISK', 2400],
+    ['LI', 'CHF', 810],
+    ['MD', 'MDL', 2000],
+    ['ME', 'EUR', 2100],
+    ['MK', 'MKD', 1800],
+    ['RS', 'RSD', 2000],
+    ['TR', 'TRY', 2000],
+    ['UA', 'UAH', 2000],
+    ['XK', 'EUR', 1800],
+    ['AM', 'AMD', 2000],
+    ['AZ', 'AZN', 1800],
+    ['GE', 'GEL', 1800],
+    ['KZ', 'KZT', 1600],
+    ['UZ', 'UZS', 1200],
+    ['CN', 'CNY', 1300],
+    ['BD', 'BDT', 1500],
+    ['MN', 'MNT', 1000],
+    ['KE', 'KES', 1600],
+    ['NG', 'NGN', 750],
+    ['RW', 'RWF', 1800],
+    ['UG', 'UGX', 1800],
+    ['ZM', 'ZMW', 1600],
+    ['MA', 'MAD', 2000],
+    ['TN', 'TND', 1900],
+    ['CR', 'CRC', 1300],
+    ['PY', 'PYG', 1000],
+    ['NI', 'NIO', 1500],
+    ['BS', 'BSD', 1000],
+    ['BB', 'BBD', 1750],
+    ['BN', 'BND', 0],
+    ['HK', 'HKD', 0],
+    ['QA', 'QAR', 0],
+]);
+
+it('reports all seeded Addressing countries without equating unreviewed with no VAT', function (): void {
+    $registry = app(TaxCountryRegistry::class);
+    $coverage = collect($registry->geographicCoverage())->keyBy('code');
+
+    expect($coverage)->toHaveCount(249)
+        ->and($coverage['BN']['coverage'])->toBe('no-general-consumption-tax')
+        ->and($coverage['AF']['coverage'])->toBe('unreviewed')
+        ->and($coverage['AF']['reviewed_on'])->toBeNull()
+        ->and($coverage['US']['coverage'])->toBe('zones-only')
+        ->and($registry->forCountry('AF')->hasPreset())->toBeFalse();
 });

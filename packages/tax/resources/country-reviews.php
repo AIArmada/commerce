@@ -419,4 +419,242 @@ return [
             'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
         ],
     ],
+    'AL' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'BA' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'IS' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/iceland/corporate/other-taxes',
+        ],
+    ],
+    'LI' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'MD' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/moldova/corporate/other-taxes',
+        ],
+    ],
+    'ME' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'MK' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'RS' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'TR' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/turkey/corporate/other-taxes',
+        ],
+    ],
+    'UA' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'XK' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'AM' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'AZ' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'GE' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'KZ' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'UZ' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'CN' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/peoples-republic-of-china/corporate/other-taxes',
+        ],
+    ],
+    'BD' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'MN' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'KE' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'NG' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'RW' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'UG' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'ZM' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'MA' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'TN' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'CR' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'PY' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'NI' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'BS' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'BB' => [
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/quick-charts/value-added-tax-vat-rates',
+        ],
+    ],
+    'BN' => [
+        'coverage' => 'no-general-consumption-tax',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/brunei-darussalam/corporate/other-taxes',
+        ],
+    ],
+    'HK' => [
+        'coverage' => 'no-general-consumption-tax',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/hong-kong-sar/corporate/other-taxes?_sm_nck=1',
+        ],
+    ],
+    'QA' => [
+        'coverage' => 'no-general-consumption-tax',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxsummaries.pwc.com/qatar/corporate/other-taxes',
+        ],
+    ],
 ];

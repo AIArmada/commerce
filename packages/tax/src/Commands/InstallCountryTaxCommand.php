@@ -17,16 +17,31 @@ use RuntimeException;
 
 final class InstallCountryTaxCommand extends Command
 {
-    protected $signature = 'tax:install-country {country? : ISO2 country code} {--default : Mark the new primary zone as default} {--list : List available country tax systems} {--review : Compare installed rates without changing records} {--global : Explicitly install in global scope} {--owner-type= : Owner morph alias or model class} {--owner-id= : Persisted owner ID}';
+    protected $signature = 'tax:install-country {country? : ISO2 country code} {--default : Mark the new primary zone as default} {--list : List available country tax systems} {--coverage : List tax coverage for all seeded Addressing countries} {--review : Compare installed rates without changing records} {--global : Explicitly install in global scope} {--owner-type= : Owner morph alias or model class} {--owner-id= : Persisted owner ID}';
 
     protected $description = 'Install a non-destructive country tax starter preset';
 
     public function handle(TaxCountryRegistry $registry, InstallCountryTaxAction $installer, ReviewCountryTaxRates $reviewer): int
     {
-        if ($this->option('review') && ($this->option('list') || $this->option('default'))) {
-            $this->error('--review cannot be combined with --list or --default.');
+        if ($this->option('review') && ($this->option('list') || $this->option('coverage') || $this->option('default'))) {
+            $this->error('--review cannot be combined with --list, --coverage or --default.');
 
             return self::FAILURE;
+        }
+
+        if ($this->option('coverage')) {
+            $rows = $registry->geographicCoverage();
+
+            if ($rows === []) {
+                $this->error('Seed Addressing country reference data before listing geographic tax coverage.');
+
+                return self::FAILURE;
+            }
+
+            $this->table(['Code', 'Country', 'Bundled coverage', 'Bundled review'], $rows);
+            $this->info('Unreviewed is not a zero-tax determination. Configure and verify applicable rates before collecting tax.');
+
+            return self::SUCCESS;
         }
 
         if ($this->option('list')) {

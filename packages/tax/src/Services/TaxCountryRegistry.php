@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Tax\Services;
 
+use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\Tax\Contracts\CountryTaxSystemInterface;
 use AIArmada\Tax\Countries\DataCountryTaxSystem;
 use AIArmada\Tax\Countries\Systems\EuCountryTaxSystem;
@@ -107,6 +108,30 @@ final class TaxCountryRegistry
         $this->bundledReviews ??= require __DIR__ . '/../../resources/country-reviews.php';
 
         return $this->bundledReviews[mb_strtoupper(mb_trim($countryCode))] ?? null;
+    }
+
+    /**
+     * Report coverage for the canonical seeded Addressing catalog, without treating
+     * an unreviewed jurisdiction as a zero-tax preset.
+     *
+     * @return list<array{code: string, name: string, coverage: string, reviewed_on: ?string}>
+     */
+    public function geographicCoverage(): array
+    {
+        $rows = [];
+
+        foreach (ModelResolver::countryClass()::query()->orderBy('iso2')->get(['iso2', 'name']) as $country) {
+            $code = $country->iso2;
+            $review = $this->bundledReview($code);
+            $rows[] = [
+                'code' => $code,
+                'name' => $country->name,
+                'coverage' => $review['coverage'] ?? ($this->has($code) ? 'custom-system' : 'unreviewed'),
+                'reviewed_on' => $review['reviewed_on'] ?? null,
+            ];
+        }
+
+        return $rows;
     }
 
     /** @return list<string> */
