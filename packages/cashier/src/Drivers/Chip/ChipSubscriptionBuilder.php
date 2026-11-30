@@ -26,9 +26,6 @@ use InvalidArgumentException;
  */
 class ChipSubscriptionBuilder implements SubscriptionBuilderContract
 {
-    /**
-     * The underlying subscription builder.
-     */
     protected SubscriptionBuilder $builder;
 
     /**
@@ -51,17 +48,11 @@ class ChipSubscriptionBuilder implements SubscriptionBuilderContract
         $this->builder = new SubscriptionBuilder($billable, $type, $prices);
     }
 
-    /**
-     * Get the gateway name.
-     */
     public function gateway(): string
     {
         return 'chip';
     }
 
-    /**
-     * Set the price for the subscription.
-     */
     public function price(string | array $price, ?int $quantity = 1): self
     {
         $this->builder->price($price, $quantity);
@@ -69,9 +60,6 @@ class ChipSubscriptionBuilder implements SubscriptionBuilderContract
         return $this;
     }
 
-    /**
-     * Set the quantity of the subscription.
-     */
     public function quantity(?int $quantity, ?string $price = null): self
     {
         $this->builder->quantity($quantity, $price);
@@ -79,9 +67,6 @@ class ChipSubscriptionBuilder implements SubscriptionBuilderContract
         return $this;
     }
 
-    /**
-     * Set the trial days.
-     */
     public function trialDays(int $trialDays): self
     {
         $this->builder->trialDays($trialDays);
@@ -89,9 +74,6 @@ class ChipSubscriptionBuilder implements SubscriptionBuilderContract
         return $this;
     }
 
-    /**
-     * Set the trial end date.
-     */
     public function trialUntil(CarbonInterface $trialUntil): self
     {
         $this->builder->trialUntil($trialUntil);
@@ -99,9 +81,6 @@ class ChipSubscriptionBuilder implements SubscriptionBuilderContract
         return $this;
     }
 
-    /**
-     * Skip the trial period.
-     */
     public function skipTrial(): self
     {
         $this->builder->skipTrial();
@@ -109,9 +88,6 @@ class ChipSubscriptionBuilder implements SubscriptionBuilderContract
         return $this;
     }
 
-    /**
-     * Set the billing interval.
-     */
     public function billingInterval(string $interval, int $count = 1): self
     {
         $this->builder->billingInterval($interval, $count);
@@ -119,9 +95,6 @@ class ChipSubscriptionBuilder implements SubscriptionBuilderContract
         return $this;
     }
 
-    /**
-     * Set monthly billing.
-     */
     public function monthly(int $count = 1): self
     {
         $this->builder->monthly($count);
@@ -129,9 +102,6 @@ class ChipSubscriptionBuilder implements SubscriptionBuilderContract
         return $this;
     }
 
-    /**
-     * Set yearly billing.
-     */
     public function yearly(int $count = 1): self
     {
         $this->builder->yearly($count);
@@ -139,9 +109,6 @@ class ChipSubscriptionBuilder implements SubscriptionBuilderContract
         return $this;
     }
 
-    /**
-     * Set weekly billing.
-     */
     public function weekly(int $count = 1): self
     {
         $this->builder->weekly($count);
@@ -149,9 +116,6 @@ class ChipSubscriptionBuilder implements SubscriptionBuilderContract
         return $this;
     }
 
-    /**
-     * Set daily billing.
-     */
     public function daily(int $count = 1): self
     {
         $this->builder->daily($count);
@@ -159,9 +123,6 @@ class ChipSubscriptionBuilder implements SubscriptionBuilderContract
         return $this;
     }
 
-    /**
-     * Anchor the billing cycle to a date.
-     */
     public function anchorBillingCycleOn(DateTimeInterface | CarbonInterface $date): self
     {
         $this->builder->anchorBillingCycleOn($date);
@@ -209,9 +170,6 @@ class ChipSubscriptionBuilder implements SubscriptionBuilderContract
         return $this;
     }
 
-    /**
-     * Allow incomplete payments / payment failures.
-     */
     public function allowPaymentFailures(): self
     {
         $this->builder->allowPaymentFailures();
@@ -277,9 +235,6 @@ class ChipSubscriptionBuilder implements SubscriptionBuilderContract
         return new ChipCheckout($checkout->asChipPurchase());
     }
 
-    /**
-     * Get the subscription type.
-     */
     public function getType(): string
     {
         return $this->builder->getType();
@@ -295,9 +250,6 @@ class ChipSubscriptionBuilder implements SubscriptionBuilderContract
         return $this->builder->getItems();
     }
 
-    /**
-     * Get the trial end date.
-     */
     public function getTrialEnd(): ?CarbonInterface
     {
         return $this->builder->getTrialEnd();
@@ -313,9 +265,6 @@ class ChipSubscriptionBuilder implements SubscriptionBuilderContract
         return $this->builder->getMetadata();
     }
 
-    /**
-     * Get the underlying builder.
-     */
     public function asGatewayBuilder(): SubscriptionBuilder
     {
         return $this->builder;

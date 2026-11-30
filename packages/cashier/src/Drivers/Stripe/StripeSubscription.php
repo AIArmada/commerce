@@ -25,9 +25,6 @@ class StripeSubscription implements SubscriptionContract
 {
     protected Subscription $subscription;
 
-    /**
-     * Create a new Stripe subscription wrapper.
-     */
     public function __construct(mixed $subscription)
     {
         if (! $subscription instanceof Subscription) {
@@ -37,129 +34,81 @@ class StripeSubscription implements SubscriptionContract
         $this->subscription = $subscription;
     }
 
-    /**
-     * Get the subscription ID.
-     */
     public function id(): string
     {
         return (string) $this->subscription->id;
     }
 
-    /**
-     * Get the gateway subscription ID.
-     */
     public function gatewayId(): string
     {
         return (string) $this->subscription->getAttribute('stripe_id');
     }
 
-    /**
-     * Get the gateway name.
-     */
     public function gateway(): string
     {
         return 'stripe';
     }
 
-    /**
-     * Get the subscription type.
-     */
     public function type(): string
     {
         return (string) $this->subscription->getAttribute('type');
     }
 
-    /**
-     * Determine if the subscription is valid.
-     */
     public function valid(): bool
     {
         return $this->subscription->valid();
     }
 
-    /**
-     * Determine if the subscription is active.
-     */
     public function active(): bool
     {
         return $this->subscription->active();
     }
 
-    /**
-     * Determine if the subscription is on trial.
-     */
     public function onTrial(): bool
     {
         return $this->subscription->onTrial();
     }
 
-    /**
-     * Determine if the subscription's trial has expired.
-     */
     public function hasExpiredTrial(): bool
     {
         return $this->subscription->hasExpiredTrial();
     }
 
-    /**
-     * Determine if the subscription is canceled.
-     */
     public function canceled(): bool
     {
         return $this->subscription->canceled();
     }
 
-    /**
-     * Determine if the subscription has ended.
-     */
     public function ended(): bool
     {
         return $this->subscription->ended();
     }
 
-    /**
-     * Determine if the subscription is on grace period.
-     */
     public function onGracePeriod(): bool
     {
         return $this->subscription->onGracePeriod();
     }
 
-    /**
-     * Determine if the subscription is recurring.
-     */
     public function recurring(): bool
     {
         return $this->subscription->recurring();
     }
 
-    /**
-     * Determine if the subscription is past due.
-     */
     public function pastDue(): bool
     {
         return $this->subscription->pastDue();
     }
 
-    /**
-     * Determine if the subscription is incomplete.
-     */
     public function incomplete(): bool
     {
         return $this->subscription->incomplete();
     }
 
-    /**
-     * Determine if the subscription has an incomplete payment.
-     */
     public function hasIncompletePayment(): bool
     {
         return $this->subscription->hasIncompletePayment();
     }
 
-    /**
-     * Get the trial end date.
-     */
     public function trialEndsAt(): ?CarbonInterface
     {
         $trialEndsAt = $this->subscription->getAttribute('trial_ends_at');
@@ -167,9 +116,6 @@ class StripeSubscription implements SubscriptionContract
         return $trialEndsAt instanceof CarbonInterface ? $trialEndsAt : null;
     }
 
-    /**
-     * Get the subscription end date.
-     */
     public function endsAt(): ?CarbonInterface
     {
         $endsAt = $this->subscription->getAttribute('ends_at');
@@ -177,17 +123,11 @@ class StripeSubscription implements SubscriptionContract
         return $endsAt instanceof CarbonInterface ? $endsAt : null;
     }
 
-    /**
-     * Get the current period start.
-     */
     public function currentPeriodStart(): ?CarbonInterface
     {
         return $this->subscription->currentPeriodStart();
     }
 
-    /**
-     * Get the current period end.
-     */
     public function currentPeriodEnd(): ?CarbonInterface
     {
         return $this->subscription->currentPeriodEnd();
@@ -209,18 +149,12 @@ class StripeSubscription implements SubscriptionContract
         return $items;
     }
 
-    /**
-     * Get the owner of the subscription.
-     */
     public function owner(): BillableContract
     {
         /** @var BillableContract */
         return $this->subscription->owner;
     }
 
-    /**
-     * Get the quantity.
-     */
     public function quantity(): ?int
     {
         $quantity = $this->subscription->getAttribute('quantity');
@@ -228,17 +162,11 @@ class StripeSubscription implements SubscriptionContract
         return is_int($quantity) ? $quantity : null;
     }
 
-    /**
-     * Determine if the subscription has a specific price.
-     */
     public function hasPrice(string $price): bool
     {
         return $this->subscription->hasPrice($price);
     }
 
-    /**
-     * Cancel the subscription.
-     */
     public function cancel(): static
     {
         $this->assertOwnerInScope();
@@ -247,9 +175,6 @@ class StripeSubscription implements SubscriptionContract
         return $this;
     }
 
-    /**
-     * Cancel the subscription immediately.
-     */
     public function cancelNow(): static
     {
         $this->assertOwnerInScope();
@@ -258,9 +183,6 @@ class StripeSubscription implements SubscriptionContract
         return $this;
     }
 
-    /**
-     * Cancel the subscription immediately and invoice.
-     */
     public function cancelNowAndInvoice(): static
     {
         $this->assertOwnerInScope();
@@ -269,9 +191,6 @@ class StripeSubscription implements SubscriptionContract
         return $this;
     }
 
-    /**
-     * Resume the subscription.
-     */
     public function resume(): static
     {
         $this->assertOwnerInScope();
@@ -293,9 +212,6 @@ class StripeSubscription implements SubscriptionContract
         return $this;
     }
 
-    /**
-     * Update the quantity.
-     */
     public function updateQuantity(int $quantity, ?string $price = null): static
     {
         $this->assertOwnerInScope();
@@ -304,9 +220,6 @@ class StripeSubscription implements SubscriptionContract
         return $this;
     }
 
-    /**
-     * Increment the quantity.
-     */
     public function incrementQuantity(int $count = 1, ?string $price = null): static
     {
         $this->assertOwnerInScope();
@@ -315,9 +228,6 @@ class StripeSubscription implements SubscriptionContract
         return $this;
     }
 
-    /**
-     * Decrement the quantity.
-     */
     public function decrementQuantity(int $count = 1, ?string $price = null): static
     {
         $this->assertOwnerInScope();
@@ -337,9 +247,6 @@ class StripeSubscription implements SubscriptionContract
         ActionGuard::assertBillableInScope($owner);
     }
 
-    /**
-     * Get the underlying subscription model.
-     */
     public function asGatewaySubscription(): Subscription
     {
         return $this->subscription;
@@ -369,9 +276,6 @@ class StripeSubscription implements SubscriptionContract
         ];
     }
 
-    /**
-     * Convert to JSON.
-     */
     public function toJson($options = 0): string
     {
         return json_encode($this->toArray(), $options);
