@@ -26,13 +26,13 @@ use Illuminate\Support\Carbon;
  * @property string|null $title
  * @property string|null $summary
  * @property string|null $body
- * @property array|null $keywords
- * @property array|null $facets
- * @property array|null $coordinates
+ * @property array<array-key, mixed>|null $keywords
+ * @property array<string, mixed>|null $facets
+ * @property array<string, mixed>|null $coordinates
  * @property CarbonImmutable|null $indexed_at
  * @property CarbonImmutable|null $stale_at
  * @property string $status
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Model|null $searchable

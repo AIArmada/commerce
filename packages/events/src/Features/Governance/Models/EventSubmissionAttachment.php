@@ -20,7 +20,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $name
  * @property string|null $mime_type
  * @property int|null $size
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read EventSubmission $submission
