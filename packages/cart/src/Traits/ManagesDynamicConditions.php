@@ -432,23 +432,25 @@ trait ManagesDynamicConditions
      */
     protected function restoreRulesFromFactoryKey(string | array $ruleFactoryKey, array $metadata): array
     {
+        $factory = $this->rulesFactory ?? throw new InvalidArgumentException('Cannot restore rules without a rules factory.');
+
         // Single factory key
         if (is_string($ruleFactoryKey)) {
-            if (! $this->rulesFactory->canCreateRules($ruleFactoryKey)) {
+            if (! $factory->canCreateRules($ruleFactoryKey)) {
                 throw new InvalidArgumentException("Cannot restore: Unknown factory key '{$ruleFactoryKey}'");
             }
 
-            return $this->rulesFactory->createRules($ruleFactoryKey, $metadata);
+            return $factory->createRules($ruleFactoryKey, $metadata);
         }
 
         // Array of factory keys
         $combinedRules = [];
         foreach ($ruleFactoryKey as $key) {
-            if (! $this->rulesFactory->canCreateRules($key)) {
+            if (! $factory->canCreateRules($key)) {
                 throw new InvalidArgumentException("Cannot restore: Unknown factory key '{$key}'");
             }
 
-            $rules = $this->rulesFactory->createRules($key, $metadata);
+            $rules = $factory->createRules($key, $metadata);
             $combinedRules = array_merge($combinedRules, $rules);
         }
 

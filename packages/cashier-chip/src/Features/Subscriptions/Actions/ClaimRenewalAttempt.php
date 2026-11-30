@@ -11,6 +11,7 @@ use AIArmada\CashierChip\Features\Subscriptions\Models\Subscription;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
+use LogicException;
 use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 
@@ -80,9 +81,11 @@ final class ClaimRenewalAttempt
 
     public static function periodKeyFor(Subscription $subscription): string
     {
+        $nextBilling = $subscription->next_billing_at ?? throw new LogicException('Renewal requires a next billing date.');
+
         return ($subscription->billing_interval ?? 'month') === 'month'
-            ? $subscription->next_billing_at->format('Y-m')
-            : $subscription->next_billing_at->toIso8601String();
+            ? $nextBilling->format('Y-m')
+            : $nextBilling->toIso8601String();
     }
 
     public static function canRenew(Subscription $subscription): bool

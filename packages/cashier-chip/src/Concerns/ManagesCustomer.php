@@ -84,9 +84,9 @@ trait ManagesCustomer
      */
     public function updateChipCustomer(array $options = []): ClientData
     {
-        $this->assertCustomerExists();
+        $clientId = $this->chipId() ?? throw InvalidCustomer::notYetCreated($this);
 
-        return Cashier::chip()->updateClient($this->chipId(), array_filter(array_merge([
+        return Cashier::chip()->updateClient($clientId, array_filter(array_merge([
             'full_name' => $this->chipName(),
             'email' => $this->chipEmail(),
             'phone' => $this->chipPhone(),
@@ -139,9 +139,9 @@ trait ManagesCustomer
 
     public function asChipCustomer(): ClientData
     {
-        $this->assertCustomerExists();
+        $clientId = $this->chipId() ?? throw InvalidCustomer::notYetCreated($this);
 
-        return Cashier::chip()->getClient($this->chipId());
+        return Cashier::chip()->getClient($clientId);
     }
 
     public function chipName(): ?string

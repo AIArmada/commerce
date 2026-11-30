@@ -516,7 +516,7 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
             throw $this->buildConflictException($identifier, $instance, $expectedRevision, 'merge consumption');
         }
 
-        return CartRevision::of($expectedRevision->cartId, $expectedRevision->version + 1);
+        return CartRevision::of($expectedRevision->cartId ?? throw new InvalidArgumentException('An existing cart revision requires a cart ID.'), $expectedRevision->version + 1);
     }
 
     public function commitMergeTransfer(
@@ -999,7 +999,7 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
             throw $this->buildConflictException($identifier, $instance, $expectedRevision, $operationName);
         }
 
-        return CartRevision::of($expectedRevision->cartId, $expectedRevision->version + 1);
+        return CartRevision::of($expectedRevision->cartId ?? throw new InvalidArgumentException('An existing cart revision requires a cart ID.'), $expectedRevision->version + 1);
     }
 
     /**

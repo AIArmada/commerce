@@ -56,7 +56,7 @@ class MigrateCartOnLoginAction
                 ];
             }
 
-            $result = $action->executeForUser($userId, $instance, $sessionId);
+            $result = $action->executeForUser($userId, $instance ?? 'default', $sessionId);
 
             return [
                 'success' => (bool) $result->success,
