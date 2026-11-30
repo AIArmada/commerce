@@ -16,44 +16,20 @@ class CheckoutBuilder
     use AllowsCoupons;
     use Conditionable;
 
-    /**
-     * The model that is checking out.
-     */
     protected ?Model $owner;
 
-    /**
-     * Whether to request a recurring token.
-     */
     protected bool $recurring = false;
 
-    /**
-     * The success URL.
-     */
     protected ?string $successUrl = null;
 
-    /**
-     * The cancel URL.
-     */
     protected ?string $cancelUrl = null;
 
-    /**
-     * The webhook URL.
-     */
     protected ?string $webhookUrl = null;
 
-    /**
-     * The metadata for the checkout session.
-     */
     protected array $metadata = [];
 
-    /**
-     * The products for the checkout session.
-     */
     protected array $products = [];
 
-    /**
-     * The currency for the checkout.
-     */
     protected ?string $currency = null;
 
     /**

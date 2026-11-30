@@ -25,19 +25,10 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class Checkout implements Arrayable, Jsonable, JsonSerializable, Responsable
 {
-    /**
-     * The owner of the checkout session.
-     */
     protected ?Model $owner;
 
-    /**
-     * The CHIP purchase instance.
-     */
     protected PurchaseData $purchase;
 
-    /**
-     * Create a new checkout instance.
-     */
     public function __construct(?Model $owner, PurchaseData $purchase)
     {
         $this->owner = $owner;
@@ -54,9 +45,6 @@ class Checkout implements Arrayable, Jsonable, JsonSerializable, Responsable
         return $this->purchase->{$key} ?? null;
     }
 
-    /**
-     * Begin a new guest checkout session.
-     */
     public static function guest(): CheckoutBuilder
     {
         return new CheckoutBuilder;
@@ -187,25 +175,16 @@ class Checkout implements Arrayable, Jsonable, JsonSerializable, Responsable
         return new self($owner, $purchase);
     }
 
-    /**
-     * Get the checkout URL.
-     */
     public function url(): ?string
     {
         return $this->purchase->getCheckoutUrl();
     }
 
-    /**
-     * Get the purchase ID.
-     */
     public function id(): string
     {
         return $this->purchase->id;
     }
 
-    /**
-     * Redirect to the checkout page.
-     */
     public function redirect(): RedirectResponse
     {
         return Redirect::to($this->url() ?? '', 303);
@@ -232,17 +211,11 @@ class Checkout implements Arrayable, Jsonable, JsonSerializable, Responsable
         return $this->owner;
     }
 
-    /**
-     * Get the underlying CHIP purchase.
-     */
     public function asChipPurchase(): PurchaseData
     {
         return $this->purchase;
     }
 
-    /**
-     * Convert to a Payment instance.
-     */
     public function asPayment(): Payment
     {
         return new Payment($this->purchase);
@@ -258,9 +231,6 @@ class Checkout implements Arrayable, Jsonable, JsonSerializable, Responsable
         return $this->purchase->toArray();
     }
 
-    /**
-     * Convert the object to its JSON representation.
-     */
     public function toJson($options = 0): string
     {
         return json_encode($this->jsonSerialize(), $options);

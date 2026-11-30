@@ -38,24 +38,12 @@ class SubscriptionBuilder
     /** @var Model&BillableModel */
     protected Model $owner;
 
-    /**
-     * The type of the subscription.
-     */
     protected string $type;
 
-    /**
-     * The prices the customer is being subscribed to.
-     */
     protected array $items = [];
 
-    /**
-     * The date and time the trial will expire.
-     */
     protected ?CarbonInterface $trialExpires = null;
 
-    /**
-     * Indicates that the trial should end immediately.
-     */
     protected bool $skipTrial = false;
 
     /**
@@ -63,19 +51,10 @@ class SubscriptionBuilder
      */
     protected string $billingInterval = 'month';
 
-    /**
-     * The billing interval count.
-     */
     protected int $billingIntervalCount = 1;
 
-    /**
-     * The date on which the billing cycle should be anchored.
-     */
     protected ?CarbonInterface $billingCycleAnchor = null;
 
-    /**
-     * The metadata to apply to the subscription.
-     */
     protected array $metadata = [];
 
     /**
@@ -422,65 +401,41 @@ class SubscriptionBuilder
         );
     }
 
-    /**
-     * Get the items set on the subscription builder.
-     */
     public function getItems(): array
     {
         return $this->items;
     }
 
-    /**
-     * Get the subscription type.
-     */
     public function getType(): string
     {
         return $this->type;
     }
 
-    /**
-     * Get the trial end date.
-     */
     public function getTrialEnd(): ?CarbonInterface
     {
         return $this->trialExpires;
     }
 
-    /**
-     * Check if the trial will be skipped.
-     */
     public function getSkipTrial(): bool
     {
         return $this->skipTrial;
     }
 
-    /**
-     * Get the billing interval.
-     */
     public function getBillingInterval(): string
     {
         return $this->billingInterval;
     }
 
-    /**
-     * Get the billing interval count.
-     */
     public function getBillingIntervalCount(): int
     {
         return $this->billingIntervalCount;
     }
 
-    /**
-     * Get the billing cycle anchor.
-     */
     public function getBillingCycleAnchor(): ?CarbonInterface
     {
         return $this->billingCycleAnchor;
     }
 
-    /**
-     * Get the metadata.
-     */
     public function getMetadata(): array
     {
         return $this->metadata;
@@ -496,33 +451,21 @@ class SubscriptionBuilder
         return $this->owner;
     }
 
-    /**
-     * Get the coupon ID.
-     */
     public function getCouponId(): ?string
     {
         return $this->couponId;
     }
 
-    /**
-     * Get the promotion code ID.
-     */
     public function getPromotionCodeId(): ?string
     {
         return $this->promotionCodeId;
     }
 
-    /**
-     * Get the total amount calculated from all items.
-     */
     public function getTotalAmount(): int
     {
         return $this->calculateTotalAmount();
     }
 
-    /**
-     * Whether any builder item has an unknown price.
-     */
     public function hasUnknownPrices(): bool
     {
         return collect($this->items)->contains(
@@ -530,17 +473,11 @@ class SubscriptionBuilder
         );
     }
 
-    /**
-     * Get the next billing date.
-     */
     public function getNextBillingDate(): CarbonInterface
     {
         return $this->calculateNextBillingDate();
     }
 
-    /**
-     * Retrieve a coupon by its ID.
-     */
     public function retrieveCoupon(string $couponId): ?Coupon
     {
         $service = VoucherIntegration::service();
@@ -553,9 +490,6 @@ class SubscriptionBuilder
         return new Coupon($voucherData);
     }
 
-    /**
-     * Calculate the next billing date.
-     */
     protected function calculateNextBillingDate(): CarbonInterface
     {
         if ($this->billingCycleAnchor) {
@@ -565,9 +499,6 @@ class SubscriptionBuilder
         return (new BillingCycle($this->billingInterval, $this->billingIntervalCount))->advance(CarbonImmutable::now());
     }
 
-    /**
-     * Calculate the total amount from all items.
-     */
     protected function calculateTotalAmount(): int
     {
         $total = 0;

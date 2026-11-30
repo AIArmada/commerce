@@ -20,14 +20,8 @@ use InvalidArgumentException;
  */
 final class Cashier
 {
-    /**
-     * The Cashier Chip library version.
-     */
     public const VERSION = '1.0.0';
 
-    /**
-     * Indicates if Cashier should register routes.
-     */
     public static bool $registersRoutes = true;
 
     /**
@@ -61,14 +55,8 @@ final class Cashier
      */
     public static string $subscriptionItemModel = Model::class;
 
-    /**
-     * The fake CHIP service for testing.
-     */
     protected static ?FakeChipCollectService $fakeChip = null;
 
-    /**
-     * Indicates if the fake service is enabled.
-     */
     protected static bool $isFake = false;
 
     /**
@@ -189,9 +177,6 @@ final class Cashier
         return (bool) config('cashier-chip.features.owner.enabled', false);
     }
 
-    /**
-     * Get the CHIP Collect service client.
-     */
     public static function chip(): ChipCollectService | FakeChipCollectService
     {
         if (static::$isFake && static::$fakeChip) {
@@ -211,9 +196,6 @@ final class Cashier
         return app(PaymentMethodStoreInterface::class);
     }
 
-    /**
-     * Enable fake CHIP client for testing.
-     */
     public static function fake(?FakeChipClient $fakeClient = null): FakeChipCollectService
     {
         static::$isFake = true;
@@ -222,34 +204,22 @@ final class Cashier
         return static::$fakeChip;
     }
 
-    /**
-     * Get the fake CHIP service.
-     */
     public static function getFake(): ?FakeChipCollectService
     {
         return static::$fakeChip;
     }
 
-    /**
-     * Determine if the fake service is enabled.
-     */
     public static function isFake(): bool
     {
         return static::$isFake;
     }
 
-    /**
-     * Disable fake CHIP client and restore real service.
-     */
     public static function unfake(): void
     {
         static::$isFake = false;
         static::$fakeChip = null;
     }
 
-    /**
-     * Reset the fake service state.
-     */
     public static function resetFake(): void
     {
         if (static::$fakeChip) {
@@ -316,9 +286,6 @@ final class Cashier
         ));
     }
 
-    /**
-     * Configure Cashier to not register its routes.
-     */
     public static function ignoreRoutes(): static
     {
         static::$registersRoutes = false;
@@ -326,9 +293,6 @@ final class Cashier
         return new static;
     }
 
-    /**
-     * Configure Cashier to maintain past due subscriptions as active.
-     */
     public static function keepPastDueSubscriptionsActive(): static
     {
         static::$deactivatePastDue = false;
@@ -336,9 +300,6 @@ final class Cashier
         return new static;
     }
 
-    /**
-     * Configure Cashier to maintain incomplete subscriptions as active.
-     */
     public static function keepIncompleteSubscriptionsActive(): static
     {
         static::$deactivateIncomplete = false;

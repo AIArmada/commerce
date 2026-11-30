@@ -12,19 +12,10 @@ use LogicException;
 
 trait AllowsCoupons
 {
-    /**
-     * The coupon ID being applied.
-     */
     public ?string $couponId = null;
 
-    /**
-     * The promotion code ID being applied.
-     */
     public ?string $promotionCodeId = null;
 
-    /**
-     * Determines if user redeemable promotion codes are available in Checkout.
-     */
     public bool $allowPromotionCodes = false;
 
     /**
@@ -149,9 +140,6 @@ trait AllowsCoupons
         return new Coupon($voucherData);
     }
 
-    /**
-     * Calculate the discount amount for the given total.
-     */
     protected function calculateCouponDiscount(int $amount): int
     {
         if (! $this->couponId && ! $this->promotionCodeId) {

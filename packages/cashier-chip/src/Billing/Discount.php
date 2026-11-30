@@ -28,17 +28,11 @@ class Discount implements Arrayable, Jsonable, JsonSerializable
      */
     public function __construct(protected array $discount) {}
 
-    /**
-     * Dynamically get values from the discount.
-     */
     public function __get(string $key): mixed
     {
         return $this->discount[$key] ?? null;
     }
 
-    /**
-     * Get the coupon applied to the discount.
-     */
     public function coupon(): ?Coupon
     {
         if (! isset($this->discount['coupon'])) {
@@ -57,9 +51,6 @@ class Discount implements Arrayable, Jsonable, JsonSerializable
         return null;
     }
 
-    /**
-     * Get the promotion code applied to create this discount.
-     */
     public function promotionCode(): ?PromotionCode
     {
         if (! isset($this->discount['promotion_code'])) {
@@ -104,9 +95,6 @@ class Discount implements Arrayable, Jsonable, JsonSerializable
         return null;
     }
 
-    /**
-     * Get the date that this discount will end.
-     */
     public function end(): ?CarbonInterface
     {
         if (isset($this->discount['end'])) {
@@ -126,17 +114,11 @@ class Discount implements Arrayable, Jsonable, JsonSerializable
         return null;
     }
 
-    /**
-     * Get the discount amount applied.
-     */
     public function amount(): ?int
     {
         return $this->discount['amount'] ?? null;
     }
 
-    /**
-     * Get the formatted discount amount.
-     */
     public function formattedAmount(): ?string
     {
         $amount = $this->amount();
@@ -166,9 +148,6 @@ class Discount implements Arrayable, Jsonable, JsonSerializable
         ];
     }
 
-    /**
-     * Convert the object to its JSON representation.
-     */
     public function toJson($options = 0): string
     {
         return json_encode($this->jsonSerialize(), $options) ?: '';
@@ -184,9 +163,6 @@ class Discount implements Arrayable, Jsonable, JsonSerializable
         return $this->toArray();
     }
 
-    /**
-     * Retrieve a coupon by its code.
-     */
     protected function retrieveCoupon(string $couponId): ?Coupon
     {
         $service = VoucherIntegration::service();

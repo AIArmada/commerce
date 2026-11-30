@@ -16,9 +16,6 @@ use Illuminate\Database\Eloquent\Relations\MorphOne;
 
 trait ManagesCustomer
 {
-    /**
-     * Retrieve the CHIP customer ID.
-     */
     public function chipId(): ?string
     {
         return $this->exists ? Cashier::chipCustomerDirectory()->getChipCustomerId($this->chipSubjectReference()) : null;
@@ -37,9 +34,6 @@ trait ManagesCustomer
         return $this->chipId();
     }
 
-    /**
-     * Determine if the customer has a CHIP customer ID.
-     */
     public function hasChipId(): bool
     {
         return $this->chipId() !== null;
@@ -143,9 +137,6 @@ trait ManagesCustomer
         return $this->createAsChipCustomer($options);
     }
 
-    /**
-     * Get the CHIP customer for the model.
-     */
     public function asChipCustomer(): ClientData
     {
         $this->assertCustomerExists();
@@ -153,33 +144,21 @@ trait ManagesCustomer
         return Cashier::chip()->getClient($this->chipId());
     }
 
-    /**
-     * Get the name that should be synced to CHIP.
-     */
     public function chipName(): ?string
     {
         return $this->name ?? null;
     }
 
-    /**
-     * Get the email address that should be synced to CHIP.
-     */
     public function chipEmail(): ?string
     {
         return $this->email ?? null;
     }
 
-    /**
-     * Get the phone number that should be synced to CHIP.
-     */
     public function chipPhone(): ?string
     {
         return $this->phone ?? null;
     }
 
-    /**
-     * Get the country that should be synced to CHIP.
-     */
     public function chipCountry(): ?string
     {
         return $this->country ?? 'MY';
@@ -203,9 +182,6 @@ trait ManagesCustomer
         // ];
     }
 
-    /**
-     * Sync the customer's information to CHIP.
-     */
     public function syncChipCustomerDetails(): ClientData
     {
         return $this->updateChipCustomer(array_filter([
@@ -217,9 +193,6 @@ trait ManagesCustomer
         ]));
     }
 
-    /**
-     * Get the CHIP supported currency used by the customer.
-     */
     public function preferredCurrency(): string
     {
         return config('cashier-chip.currency', 'MYR');
@@ -247,17 +220,11 @@ trait ManagesCustomer
         return 0;
     }
 
-    /**
-     * Determine if the customer has a positive balance.
-     */
     public function hasBalance(): bool
     {
         return $this->rawBalance() > 0;
     }
 
-    /**
-     * Determine if the customer has a negative balance (owes money).
-     */
     public function hasNegativeBalance(): bool
     {
         return $this->rawBalance() < 0;
@@ -271,17 +238,11 @@ trait ManagesCustomer
         return true;
     }
 
-    /**
-     * Determine if the customer is tax exempt.
-     */
     public function isTaxExempt(): bool
     {
         return false;
     }
 
-    /**
-     * Determine if reverse charge applies to the customer.
-     */
     public function reverseChargeApplies(): bool
     {
         return false;
@@ -325,9 +286,6 @@ trait ManagesCustomer
         );
     }
 
-    /**
-     * Format the given amount into a displayable currency.
-     */
     protected function formatAmount(int $amount): string
     {
         return MoneyFormatter::formatMinor($amount, $this->preferredCurrency());
