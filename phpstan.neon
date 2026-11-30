@@ -3,13 +3,13 @@ parameters:
         - packages
         - stubs/phpstan/trait_usage_harness.php
 
-    level: 6
+    level: 7
 
     configDirectories:
         - %currentWorkingDirectory%/packages/*/config
         - %currentWorkingDirectory%/demo/config
 
-    reportUnmatchedIgnoredErrors: false
+    reportUnmatchedIgnoredErrors: true
 
     treatPhpDocTypesAsCertain: false
 
@@ -17,13 +17,6 @@ parameters:
         maximumNumberOfProcesses: 8
 
     tmpDir: var/cache/phpstan
-
-    scanFiles:
-        - stubs/phpstan/stripe.stub.php
-        - stubs/phpstan/laravel-cashier.stub.php
-        - stubs/phpstan/faker.stub.php
-        - stubs/phpstan/trait_usage_harness.php
-        - stubs/phpstan/EventInteractionManager.stub.php
 
     stubFiles:
         - stubs/phpstan/stripe.stub.php

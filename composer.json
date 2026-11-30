@@ -317,7 +317,7 @@
         "pint": "pint",
         "rector": "rector",
         "test:pest": "pest --parallel",
-        "test:phpstan": "phpstan analyse --level=6",
+        "test:phpstan": "phpstan analyse --memory-limit=2G",
         "test": [
             "@test:pest",
             "@test:phpstan"

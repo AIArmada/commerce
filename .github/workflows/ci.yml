@@ -267,8 +267,8 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: var/cache/phpstan
-          key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon') }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon') }}-
+          key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon', 'stubs/phpstan/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon', 'stubs/phpstan/**') }}-
       - name: Run phpstan
         id: run-phpstan
         run: composer test:phpstan
@@ -278,7 +278,7 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: var/cache/phpstan
-          key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon', 'stubs/phpstan/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
 
   dune-architecture:
