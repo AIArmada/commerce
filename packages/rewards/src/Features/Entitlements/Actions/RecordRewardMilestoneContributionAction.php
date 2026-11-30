@@ -604,6 +604,7 @@ final readonly class RecordRewardMilestoneContributionAction
         return null;
     }
 
+    /** @param array<string, mixed> $milestone */
     private function assertOutcomeCompatible(
         RewardPolicySnapshot $version,
         array $milestone,

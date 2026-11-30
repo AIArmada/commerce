@@ -677,6 +677,7 @@ final readonly class EvaluateRewardEntitlementAction
      * @param  array<string, mixed>  $rules
      * @param  list<string>  $reasons
      * @param  array<string, mixed>|null  $extraEvidence
+     * @param  array<string, mixed>|null  $componentConfigOverride
      */
     private function recordHeld(
         RewardProgramSnapshot $program,
@@ -753,6 +754,8 @@ final readonly class EvaluateRewardEntitlementAction
      * fails for treasury shortfall: when confirmed funding does not
      * cover the obligation, the reserve still lands (available goes
      * negative, truthfully) and approval waits for funding.
+     *
+     * @param  array<string, mixed>|null  $componentConfigOverride
      */
     private function obligateHeldCash(
         RewardAward $award,
@@ -796,6 +799,7 @@ final readonly class EvaluateRewardEntitlementAction
     /**
      * @param  array<string, mixed>  $rules
      * @param  list<string>  $reasons
+     * @param  array<string, mixed>|null  $componentConfigOverride
      */
     private function recordRejection(
         RewardProgramSnapshot $program,
@@ -841,6 +845,11 @@ final readonly class EvaluateRewardEntitlementAction
         return new RewardEvaluationResult(RewardEvaluationOutcome::Rejected, $award->refresh(), $reasons);
     }
 
+    /**
+     * @param  array<string, mixed>  $rules
+     * @param  array<string, mixed>|null  $componentConfigOverride
+     * @return array{amount: array<string, mixed>, policy: array<string, mixed>, consent: array<string, mixed>, source: array<string, mixed>}
+     */
     private function snapshots(
         array $rules,
         RewardPolicySnapshot $version,
@@ -893,6 +902,7 @@ final readonly class EvaluateRewardEntitlementAction
      * @param  array<string, mixed>  $rules
      * @param  list<string>  $reasons
      * @param  array<string, mixed>|null  $extraEvidence
+     * @param  array<string, mixed>|null  $componentConfigOverride
      */
     private function insertAward(
         RewardProgramSnapshot $program,
