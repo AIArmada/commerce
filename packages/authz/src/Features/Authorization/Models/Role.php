@@ -72,6 +72,8 @@ final class Role extends SpatieRole
     }
 
     /**
+     * @param  array<string, mixed>  $attributes
+     *
      * @throws RoleAlreadyExists
      */
     public static function create(array $attributes = [])
@@ -107,6 +109,7 @@ final class Role extends SpatieRole
     }
 
     /**
+     * @param  array<string, mixed>  $params
      * @return RoleContract|Role|null
      */
     protected static function findByParam(array $params = []): ?RoleContract

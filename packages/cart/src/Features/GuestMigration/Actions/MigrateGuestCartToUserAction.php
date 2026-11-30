@@ -78,6 +78,7 @@ final class MigrateGuestCartToUserAction
         return $this->migrate($userId, $instance, $sessionId, $strategy, $strategyName) !== null;
     }
 
+    /** @return array{guestItems: array<string, mixed>, userItems: array<string, mixed>}|null */
     private function migrate(
         int | string $userId,
         string $instance,

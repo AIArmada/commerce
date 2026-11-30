@@ -58,6 +58,8 @@ class SyncAuthzCommand extends Command
     }
 
     /**
+     * @param  array<array-key, mixed>  $permissions
+     * @param  array<array-key, mixed>  $roles
      * @return list<string>
      */
     protected function validateSyncConfig(array $permissions, array $roles): array

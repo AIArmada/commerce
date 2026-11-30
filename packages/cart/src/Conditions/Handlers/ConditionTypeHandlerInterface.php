@@ -19,7 +19,7 @@ interface ConditionTypeHandlerInterface
     public function isSingleton(): bool;
 
     /**
-     * Perform pre-add operations (e.g., remove existing conditions of this type).
+     * @param  array<string, mixed>  $attributes
      */
     public function beforeAdd(Cart $cart, array &$attributes): void;
 

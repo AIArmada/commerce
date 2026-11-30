@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Facade;
  * @method static mixed withScope(mixed $scope, callable $callback, ?\Illuminate\Contracts\Auth\Access\Authorizable $user = null)
  * @method static bool userCanInScope(\Illuminate\Contracts\Auth\Access\Authorizable $user, string $ability, mixed $scope)
  * @method static bool userHasPermissionAcrossScopes(\Illuminate\Contracts\Auth\Access\Authorizable $user, string $ability)
- * @method static array getCustomPermissions()
+ * @method static array<string, string> getCustomPermissions()
  * @method static void clearCache()
  *
  * @see AuthorizationApi

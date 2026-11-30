@@ -30,6 +30,7 @@ final class ConditionTypeHandlerRegistry
         return $this->handlers[$type];
     }
 
+    /** @return array<string, ConditionTypeHandlerInterface> */
     public function all(): array
     {
         return $this->handlers;
