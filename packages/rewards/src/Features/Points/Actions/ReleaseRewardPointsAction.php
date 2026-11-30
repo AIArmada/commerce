@@ -66,7 +66,7 @@ final readonly class ReleaseRewardPointsAction
                 throw $exception;
             }
 
-            $winner = RewardPointMovement::query()
+            $winner = array_values(RewardPointMovement::query()
                 ->where('reservation_key', $reservationKey)
                 ->whereIn('kind', [
                     RewardPointMovementKind::Release,
@@ -75,7 +75,7 @@ final readonly class ReleaseRewardPointsAction
                 ])
                 ->orderBy('operation_key')
                 ->get()
-                ->all();
+                ->all());
 
             if ($winner !== []) {
                 RewardPointLotScope::assertMovementLotsAccessible($winner);
@@ -169,7 +169,7 @@ final readonly class ReleaseRewardPointsAction
         $pending = $reserves->reject(fn (RewardPointMovement $m): bool => in_array((string) $m->getKey(), $resolvedIds, true));
 
         if ($pending->isEmpty()) {
-            return $resolved->sortBy(fn (RewardPointMovement $m): string => $m->operation_key)->values()->all();
+            return array_values($resolved->sortBy(fn (RewardPointMovement $m): string => $m->operation_key)->all());
         }
 
         $created = [];

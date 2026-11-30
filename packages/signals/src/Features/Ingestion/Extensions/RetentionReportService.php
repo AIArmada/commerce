@@ -111,9 +111,8 @@ final class RetentionReportService implements ReportInterface, RetentionReportRe
     {
         $context = $this->resolveReportContext($trackedPropertyId, $from, $until, $signalSegmentId, $savedReportId);
 
-        return $this->cohorts($context['tracked_property_id'], $context['from'], $context['until'], $context['signal_segment_id'], $context['retention_windows'])
-            ->values()
-            ->all();
+        return array_values($this->cohorts($context['tracked_property_id'], $context['from'], $context['until'], $context['signal_segment_id'], $context['retention_windows'])
+            ->all());
     }
 
     /**
