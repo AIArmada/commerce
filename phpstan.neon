@@ -35,7 +35,6 @@ parameters:
         - identifier: 'missingType.iterableValue'
         - identifier: 'trait.unused'
         - identifier: 'argument.type'
-        - identifier: 'method.unused'
         -
             identifier: 'return.type'
             message: '#should return.*but returns.*(?:[$]this|static)\(#i'
