@@ -11,7 +11,7 @@ use Filament\Actions\Imports\Models\Import;
 use Illuminate\Auth\Access\AuthorizationException;
 
 it('rejects a contact-method CSV row that targets another owner', function (): void {
-    config()->set('customers.features.owner.enabled', true);
+    config()->set('customers.owner.enabled', true);
 
     $ownerA = User::factory()->create();
     $ownerB = User::factory()->create();

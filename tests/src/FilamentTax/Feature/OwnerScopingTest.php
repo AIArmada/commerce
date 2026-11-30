@@ -40,8 +40,8 @@ function bindOwnerResolverForFilamentTax(?Model $owner): void
 it('scopes filament tax resources and badges to the current owner', function (): void {
     config()->set('tax.features.exemptions.entities.' . TaxClass::class, ['label' => 'Tax class']);
 
-    config()->set('tax.features.owner.enabled', true);
-    config()->set('tax.features.owner.include_global', false);
+    config()->set('tax.owner.enabled', true);
+    config()->set('tax.owner.include_global', false);
 
     $ownerA = User::query()->create([
         'name' => 'Owner A',
@@ -108,8 +108,8 @@ it('scopes filament tax resources and badges to the current owner', function ():
 });
 
 it('prevents cross-tenant certificate downloads', function (): void {
-    config()->set('tax.features.owner.enabled', true);
-    config()->set('tax.features.owner.include_global', false);
+    config()->set('tax.owner.enabled', true);
+    config()->set('tax.owner.include_global', false);
 
     Storage::fake('local');
 
@@ -172,8 +172,8 @@ it('prevents cross-tenant certificate downloads', function (): void {
 });
 
 it('uses owner write guard to block global tax classes on tenant write paths', function (): void {
-    config()->set('tax.features.owner.enabled', true);
-    config()->set('tax.features.owner.include_global', true);
+    config()->set('tax.owner.enabled', true);
+    config()->set('tax.owner.include_global', true);
 
     $owner = User::query()->create([
         'name' => 'Owner Guard Tenant',

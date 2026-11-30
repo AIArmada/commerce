@@ -32,7 +32,7 @@ it('rejects moving a category below its own descendant', function (): void {
 });
 
 it('rejects a parent owned by a different owner', function (): void {
-    config()->set('products.features.owner.include_global', false);
+    config()->set('products.owner.include_global', false);
 
     $ownerA = User::query()->create(['name' => 'A', 'email' => 'cat-owner-a@example.com', 'password' => 'secret']);
     $ownerB = User::query()->create(['name' => 'B', 'email' => 'cat-owner-b@example.com', 'password' => 'secret']);
@@ -94,7 +94,7 @@ it('counts each distinct subtree product once', function (): void {
 });
 
 it('scopes category products to the category owner', function (): void {
-    config()->set('products.features.owner.include_global', false);
+    config()->set('products.owner.include_global', false);
 
     $ownerA = User::query()->create(['name' => 'A', 'email' => 'cat-scope-a@example.com', 'password' => 'secret']);
     $ownerB = User::query()->create(['name' => 'B', 'email' => 'cat-scope-b@example.com', 'password' => 'secret']);

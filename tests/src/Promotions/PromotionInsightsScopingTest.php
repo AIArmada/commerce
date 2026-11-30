@@ -12,9 +12,9 @@ use AIArmada\Promotions\Models\Promotion;
 use AIArmada\Promotions\Support\PromotionPerformanceInsights;
 
 it('scopes insight aggregates to the current owner', function (): void {
-    config()->set('promotions.features.owner.enabled', true);
-    config()->set('promotions.features.owner.include_global', false);
-    config()->set('promotions.features.owner.auto_assign_on_create', true);
+    config()->set('promotions.owner.enabled', true);
+    config()->set('promotions.owner.include_global', false);
+    config()->set('promotions.owner.auto_assign_on_create', true);
     config()->set('orders.owner.enabled', true);
     config()->set('orders.owner.include_global', false);
 
@@ -41,8 +41,8 @@ it('scopes insight aggregates to the current owner', function (): void {
 });
 
 it('does not retain one owner order report when the same insights instance is reused', function (): void {
-    config()->set('promotions.features.owner.enabled', true);
-    config()->set('promotions.features.owner.include_global', false);
+    config()->set('promotions.owner.enabled', true);
+    config()->set('promotions.owner.include_global', false);
     config()->set('orders.owner.enabled', true);
     config()->set('orders.owner.include_global', false);
 

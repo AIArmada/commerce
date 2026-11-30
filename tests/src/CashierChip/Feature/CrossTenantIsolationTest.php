@@ -34,9 +34,9 @@ function bindCashierChipOwner(?Model $owner): void
 }
 
 it('scopes reads and blocks cross-tenant subscription item writes', function (): void {
-    config()->set('cashier-chip.features.owner.enabled', true);
-    config()->set('cashier-chip.features.owner.include_global', false);
-    config()->set('cashier-chip.features.owner.auto_assign_on_create', true);
+    config()->set('cashier-chip.owner.enabled', true);
+    config()->set('cashier-chip.owner.include_global', false);
+    config()->set('cashier-chip.owner.auto_assign_on_create', true);
 
     $ownerA = User::query()->create([
         'name' => 'Owner A',
@@ -74,8 +74,8 @@ it('scopes reads and blocks cross-tenant subscription item writes', function ():
 });
 
 it('fails closed for explicit owner scopes without a resolved owner', function (): void {
-    config()->set('cashier-chip.features.owner.enabled', true);
-    config()->set('cashier-chip.features.owner.include_global', false);
+    config()->set('cashier-chip.owner.enabled', true);
+    config()->set('cashier-chip.owner.include_global', false);
 
     bindCashierChipOwner(null);
 
@@ -96,10 +96,10 @@ it('fails closed for explicit owner scopes without a resolved owner', function (
 });
 
 it('blocks subscription creation when billable differs from owner and owner-scoped validation is unavailable', function (): void {
-    config()->set('cashier-chip.features.owner.enabled', true);
-    config()->set('cashier-chip.features.owner.include_global', false);
-    config()->set('cashier-chip.features.owner.auto_assign_on_create', true);
-    config()->set('cashier-chip.features.owner.validate_billable_owner', true);
+    config()->set('cashier-chip.owner.enabled', true);
+    config()->set('cashier-chip.owner.include_global', false);
+    config()->set('cashier-chip.owner.auto_assign_on_create', true);
+    config()->set('cashier-chip.owner.validate_billable_owner', true);
 
     $owner = User::query()->create([
         'name' => 'Owner XT',
@@ -119,10 +119,10 @@ it('blocks subscription creation when billable differs from owner and owner-scop
 });
 
 it('allows subscription creation when validate_billable_owner is disabled', function (): void {
-    config()->set('cashier-chip.features.owner.enabled', true);
-    config()->set('cashier-chip.features.owner.include_global', false);
-    config()->set('cashier-chip.features.owner.auto_assign_on_create', true);
-    config()->set('cashier-chip.features.owner.validate_billable_owner', false);
+    config()->set('cashier-chip.owner.enabled', true);
+    config()->set('cashier-chip.owner.include_global', false);
+    config()->set('cashier-chip.owner.auto_assign_on_create', true);
+    config()->set('cashier-chip.owner.validate_billable_owner', false);
 
     $owner = User::query()->create([
         'name' => 'Owner Skip Validation',
@@ -151,10 +151,10 @@ it('blocks cross-tenant subscription creation when billable type uses a morph al
     Relation::morphMap(['cashier-chip-user' => User::class], false);
 
     try {
-        config()->set('cashier-chip.features.owner.enabled', true);
-        config()->set('cashier-chip.features.owner.include_global', false);
-        config()->set('cashier-chip.features.owner.auto_assign_on_create', true);
-        config()->set('cashier-chip.features.owner.validate_billable_owner', true);
+        config()->set('cashier-chip.owner.enabled', true);
+        config()->set('cashier-chip.owner.include_global', false);
+        config()->set('cashier-chip.owner.auto_assign_on_create', true);
+        config()->set('cashier-chip.owner.validate_billable_owner', true);
 
         $owner = User::query()->create([
             'name' => 'Owner Morph Alias',
@@ -177,10 +177,10 @@ it('blocks cross-tenant subscription creation when billable type uses a morph al
 });
 
 it('blocks cross-tenant payment method writes for billables in owner mode', function (): void {
-    config()->set('cashier-chip.features.owner.enabled', true);
-    config()->set('cashier-chip.features.owner.include_global', false);
-    config()->set('cashier-chip.features.owner.auto_assign_on_create', true);
-    config()->set('cashier-chip.features.owner.validate_billable_owner', true);
+    config()->set('cashier-chip.owner.enabled', true);
+    config()->set('cashier-chip.owner.include_global', false);
+    config()->set('cashier-chip.owner.auto_assign_on_create', true);
+    config()->set('cashier-chip.owner.validate_billable_owner', true);
 
     $owner = User::query()->create([
         'name' => 'Owner Payment Method',

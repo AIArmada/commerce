@@ -23,8 +23,8 @@ beforeEach(function (): void {
     $provider->register();
     $provider->boot();
 
-    config()->set('pricing.features.owner.enabled', true);
-    config()->set('pricing.features.owner.include_global', false);
+    config()->set('pricing.owner.enabled', true);
+    config()->set('pricing.owner.include_global', false);
 
     Gate::before(static fn (): bool => true);
 });
@@ -58,7 +58,7 @@ it('scopes price list access to the owning context', function (): void {
 });
 
 it('treats visible global pricing records as read only for tenants', function (): void {
-    config()->set('pricing.features.owner.include_global', true);
+    config()->set('pricing.owner.include_global', true);
     $owner = User::query()->create(['name' => 'Policy Tenant', 'email' => 'policy-tenant-global@example.com', 'password' => 'secret']);
 
     $records = OwnerContext::withOwner(null, function () use ($owner): array {

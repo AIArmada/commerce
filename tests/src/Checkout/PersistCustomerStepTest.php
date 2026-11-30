@@ -174,8 +174,8 @@ describe('PersistCustomerStep', function (): void {
     it('creates the post-payment customer within the checkout session owner context', function (): void {
         config()->set('checkout.owner.enabled', true);
         config()->set('checkout.owner.auto_assign_on_create', true);
-        config()->set('customers.features.owner.enabled', true);
-        config()->set('customers.features.owner.auto_assign_on_create', true);
+        config()->set('customers.owner.enabled', true);
+        config()->set('customers.owner.auto_assign_on_create', true);
 
         $owner = User::factory()->create([
             'email' => 'owner@example.com',
@@ -211,8 +211,8 @@ describe('PersistCustomerStep', function (): void {
     it('does not reuse a guest customer from another owner context after payment', function (): void {
         config()->set('checkout.owner.enabled', true);
         config()->set('checkout.owner.auto_assign_on_create', true);
-        config()->set('customers.features.owner.enabled', true);
-        config()->set('customers.features.owner.auto_assign_on_create', true);
+        config()->set('customers.owner.enabled', true);
+        config()->set('customers.owner.auto_assign_on_create', true);
 
         $ownerA = User::factory()->create(['email' => 'owner-a@example.com']);
         $ownerB = User::factory()->create(['email' => 'owner-b@example.com']);

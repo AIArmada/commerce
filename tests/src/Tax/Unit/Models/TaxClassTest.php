@@ -212,7 +212,7 @@ describe('TaxClass', function () use ($bindTaxOwnerForScoping): void {
     });
 
     it('for owner scope when owner disabled', function (): void {
-        config(['tax.features.owner.enabled' => false]);
+        config(['tax.owner.enabled' => false]);
 
         TaxClass::create([
             'name' => 'Global Class',
@@ -226,7 +226,7 @@ describe('TaxClass', function () use ($bindTaxOwnerForScoping): void {
     });
 
     it('for owner scope with null owner', function () use ($bindTaxOwnerForScoping): void {
-        config(['tax.features.owner.enabled' => true]);
+        config(['tax.owner.enabled' => true]);
 
         $owner = User::factory()->create();
 
@@ -256,7 +256,7 @@ describe('TaxClass', function () use ($bindTaxOwnerForScoping): void {
     });
 
     it('for owner scope with null owner exclude global', function () use ($bindTaxOwnerForScoping): void {
-        config(['tax.features.owner.enabled' => true]);
+        config(['tax.owner.enabled' => true]);
 
         $bindTaxOwnerForScoping(null);
 
@@ -276,8 +276,8 @@ describe('TaxClass', function () use ($bindTaxOwnerForScoping): void {
     });
 
     it('for owner scope with owner include global', function () use ($bindTaxOwnerForScoping): void {
-        config(['tax.features.owner.enabled' => true]);
-        config(['tax.features.owner.include_global' => true]);
+        config(['tax.owner.enabled' => true]);
+        config(['tax.owner.include_global' => true]);
 
         $owner = User::factory()->create();
 
@@ -322,7 +322,7 @@ describe('TaxClass', function () use ($bindTaxOwnerForScoping): void {
     });
 
     it('for owner scope with owner exclude global', function () use ($bindTaxOwnerForScoping): void {
-        config(['tax.features.owner.enabled' => true]);
+        config(['tax.owner.enabled' => true]);
 
         $owner = User::factory()->create();
 
@@ -365,7 +365,7 @@ describe('TaxClass', function () use ($bindTaxOwnerForScoping): void {
 });
 
 it('rolls back rate reassignment when a tax class deletion is cancelled', function (): void {
-    config(['tax.features.owner.enabled' => false]);
+    config(['tax.owner.enabled' => false]);
     $class = TaxClass::query()->create(['name' => 'Special', 'slug' => 'special']);
     $zone = TaxZone::factory()->create();
     $rate = TaxRate::factory()->create(['zone_id' => $zone->id, 'tax_class' => $class->slug]);

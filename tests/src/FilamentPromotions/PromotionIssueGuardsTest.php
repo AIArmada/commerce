@@ -53,8 +53,8 @@ describe('promotion select options', function (): void {
     });
 
     it('excludes promotions from other owners', function (): void {
-        config()->set('promotions.features.owner.enabled', true);
-        config()->set('promotions.features.owner.include_global', false);
+        config()->set('promotions.owner.enabled', true);
+        config()->set('promotions.owner.include_global', false);
 
         $ownerA = User::query()->create(['name' => 'Options A', 'email' => 'options-a@example.com', 'password' => 'secret']);
         $ownerB = User::query()->create(['name' => 'Options B', 'email' => 'options-b@example.com', 'password' => 'secret']);
@@ -75,8 +75,8 @@ describe('promotion select options', function (): void {
 
 describe('promo code uniqueness scope', function (): void {
     it('rejects duplicate codes within the same owner', function (): void {
-        config()->set('promotions.features.owner.enabled', true);
-        config()->set('promotions.features.owner.include_global', false);
+        config()->set('promotions.owner.enabled', true);
+        config()->set('promotions.owner.include_global', false);
 
         $owner = User::query()->create(['name' => 'Unique A', 'email' => 'unique-a@example.com', 'password' => 'secret']);
         app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
@@ -92,8 +92,8 @@ describe('promo code uniqueness scope', function (): void {
     });
 
     it('allows code reuse across owners', function (): void {
-        config()->set('promotions.features.owner.enabled', true);
-        config()->set('promotions.features.owner.include_global', false);
+        config()->set('promotions.owner.enabled', true);
+        config()->set('promotions.owner.include_global', false);
 
         $ownerA = User::query()->create(['name' => 'Unique B', 'email' => 'unique-b@example.com', 'password' => 'secret']);
         $ownerB = User::query()->create(['name' => 'Unique C', 'email' => 'unique-c@example.com', 'password' => 'secret']);
@@ -114,7 +114,7 @@ describe('promo code uniqueness scope', function (): void {
     });
 
     it('stays global when owner scoping is disabled', function (): void {
-        config()->set('promotions.features.owner.enabled', false);
+        config()->set('promotions.owner.enabled', false);
 
         Promotion::factory()->create(['name' => 'Global Promotion', 'code' => 'GLOBAL']);
 
@@ -164,8 +164,8 @@ describe('cached promotion insights', function (): void {
     });
 
     it('isolates cached insights per owner', function (): void {
-        config()->set('promotions.features.owner.enabled', true);
-        config()->set('promotions.features.owner.include_global', false);
+        config()->set('promotions.owner.enabled', true);
+        config()->set('promotions.owner.include_global', false);
 
         $ownerA = User::query()->create(['name' => 'Insights A', 'email' => 'insights-a@example.com', 'password' => 'secret']);
         $ownerB = User::query()->create(['name' => 'Insights B', 'email' => 'insights-b@example.com', 'password' => 'secret']);

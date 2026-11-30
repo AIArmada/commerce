@@ -8,7 +8,7 @@ use AIArmada\Pricing\Support\TierResolver;
 use Illuminate\Support\Str;
 
 it('resolves one canonical active tier matrix', function (): void {
-    config(['pricing.features.owner.enabled' => false]);
+    config(['pricing.owner.enabled' => false]);
 
     $tierableType = 'TestProduct';
     $tierableId = 'tier-matrix-' . uniqid();
@@ -74,7 +74,7 @@ it('resolves one canonical active tier matrix', function (): void {
 });
 
 it('ignores tiers belonging to inactive price lists', function (): void {
-    config(['pricing.features.owner.enabled' => false]);
+    config(['pricing.owner.enabled' => false]);
 
     $list = PriceList::create([
         'name' => 'Inactive tier list',
@@ -99,7 +99,7 @@ it('ignores tiers belonging to inactive price lists', function (): void {
 });
 
 it('does not resolve tiers from an ineligible targeted price list', function (): void {
-    config(['pricing.features.owner.enabled' => false]);
+    config(['pricing.owner.enabled' => false]);
     $segmentId = (string) Str::uuid();
     $itemId = (string) Str::uuid();
     $list = PriceList::create([

@@ -35,8 +35,8 @@ function bindPricingOwner(?Model $owner): void
 }
 
 it('blocks cross-tenant reads and writes for owned price lists/prices', function (): void {
-    config()->set('pricing.features.owner.enabled', true);
-    config()->set('pricing.features.owner.include_global', false);
+    config()->set('pricing.owner.enabled', true);
+    config()->set('pricing.owner.include_global', false);
 
     $ownerA = User::query()->create([
         'name' => 'Owner A',
@@ -93,8 +93,8 @@ it('blocks cross-tenant reads and writes for owned price lists/prices', function
 });
 
 it('blocks writing and deleting owned rows when owner is unresolved', function (): void {
-    config()->set('pricing.features.owner.enabled', true);
-    config()->set('pricing.features.owner.include_global', false);
+    config()->set('pricing.owner.enabled', true);
+    config()->set('pricing.owner.include_global', false);
 
     $owner = User::query()->create([
         'name' => 'Owner',
@@ -134,8 +134,8 @@ it('blocks writing and deleting owned rows when owner is unresolved', function (
 });
 
 it('auto-assigns the resolved owner to new pricing records when enabled', function (): void {
-    config()->set('pricing.features.owner.enabled', true);
-    config()->set('pricing.features.owner.auto_assign_on_create', true);
+    config()->set('pricing.owner.enabled', true);
+    config()->set('pricing.owner.auto_assign_on_create', true);
 
     $owner = User::query()->create([
         'name' => 'Owner Auto Assign',
@@ -167,8 +167,8 @@ it('auto-assigns the resolved owner to new pricing records when enabled', functi
 });
 
 it('does not auto assign the resolved owner when auto assignment is disabled', function (): void {
-    config()->set('pricing.features.owner.enabled', true);
-    config()->set('pricing.features.owner.auto_assign_on_create', false);
+    config()->set('pricing.owner.enabled', true);
+    config()->set('pricing.owner.auto_assign_on_create', false);
 
     $owner = User::query()->create([
         'name' => 'Owner No Auto Assign',
@@ -190,8 +190,8 @@ it('does not auto assign the resolved owner when auto assignment is disabled', f
 });
 
 it('rejects malformed owner tuples on pricing writes', function (): void {
-    config()->set('pricing.features.owner.enabled', true);
-    config()->set('pricing.features.owner.auto_assign_on_create', false);
+    config()->set('pricing.owner.enabled', true);
+    config()->set('pricing.owner.auto_assign_on_create', false);
 
     $owner = User::query()->create([
         'name' => 'Owner Invalid Tuple',
@@ -215,9 +215,9 @@ it('rejects malformed owner tuples on pricing writes', function (): void {
 
 it('rejects cross-owner pricing references using morph aliases', function (): void {
     config([
-        'pricing.features.owner.enabled' => true,
-        'pricing.features.owner.include_global' => false,
-        'pricing.features.owner.auto_assign_on_create' => true,
+        'pricing.owner.enabled' => true,
+        'pricing.owner.include_global' => false,
+        'pricing.owner.auto_assign_on_create' => true,
     ]);
 
     $ownerA = User::query()->create(['name' => 'Alias Owner A', 'email' => 'pricing-alias-a@example.com', 'password' => 'secret']);
@@ -256,9 +256,9 @@ it('rejects cross-owner pricing references using morph aliases', function (): vo
 
 it('rejects tenant price and tier writes into a visible global price list', function (): void {
     config([
-        'pricing.features.owner.enabled' => true,
-        'pricing.features.owner.include_global' => true,
-        'pricing.features.owner.auto_assign_on_create' => true,
+        'pricing.owner.enabled' => true,
+        'pricing.owner.include_global' => true,
+        'pricing.owner.auto_assign_on_create' => true,
     ]);
 
     $owner = User::query()->create(['name' => 'Pricing Child Owner', 'email' => 'pricing-child-owner@example.com', 'password' => 'secret']);
@@ -289,9 +289,9 @@ it('rejects tenant price and tier writes into a visible global price list', func
 
 it('rejects global prices and tiers referencing tenant-owned records', function (): void {
     config([
-        'pricing.features.owner.enabled' => true,
-        'pricing.features.owner.include_global' => true,
-        'pricing.features.owner.auto_assign_on_create' => true,
+        'pricing.owner.enabled' => true,
+        'pricing.owner.include_global' => true,
+        'pricing.owner.auto_assign_on_create' => true,
     ]);
 
     $owner = User::query()->create(['name' => 'Tenant Target', 'email' => 'pricing-global-reference@example.com', 'password' => 'secret']);
@@ -330,8 +330,8 @@ it('rejects global prices and tiers referencing tenant-owned records', function 
 
 it('rejects unresolved pricing morph types instead of skipping owner validation', function (): void {
     config([
-        'pricing.features.owner.enabled' => true,
-        'pricing.features.owner.include_global' => false,
+        'pricing.owner.enabled' => true,
+        'pricing.owner.include_global' => false,
     ]);
 
     $owner = User::query()->create([

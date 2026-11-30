@@ -12,7 +12,7 @@ use AIArmada\Products\Queries\CatalogStatistics;
 uses(TestCase::class);
 
 beforeEach(function (): void {
-    config()->set('products.features.owner.enabled', false);
+    config()->set('products.owner.enabled', false);
 });
 
 it('resolves catalog statistics without an owner context when owner scoping is disabled', function (): void {

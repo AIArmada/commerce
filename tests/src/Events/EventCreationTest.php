@@ -25,8 +25,8 @@ it('creates an event with an occurrence', function (): void {
 });
 
 it('normalizes submission content when converting a submission', function (): void {
-    $originalOwnerEnabled = config('events.features.owner.enabled');
-    config()->set('events.features.owner.enabled', false);
+    $originalOwnerEnabled = config('events.owner.enabled');
+    config()->set('events.owner.enabled', false);
 
     try {
         $target = User::factory()->create();
@@ -58,7 +58,7 @@ it('normalizes submission content when converting a submission', function (): vo
 
         expect($occurrence?->title)->toBe('Ramadan Lecture');
     } finally {
-        config()->set('events.features.owner.enabled', $originalOwnerEnabled);
+        config()->set('events.owner.enabled', $originalOwnerEnabled);
     }
 });
 

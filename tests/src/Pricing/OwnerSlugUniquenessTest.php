@@ -39,7 +39,7 @@ function createSlugPricingOwner(string $name, string $email): User
 }
 
 it('allows the same slug under different owners on the canonical schema', function (): void {
-    config()->set('pricing.features.owner.enabled', true);
+    config()->set('pricing.owner.enabled', true);
     config()->set('pricing.database.tables.price_lists', 'slug_price_lists');
 
     Schema::dropIfExists('slug_price_lists');
@@ -75,7 +75,7 @@ it('allows the same slug under different owners on the canonical schema', functi
 });
 
 it('keeps price list and price ensure calls idempotent', function (): void {
-    config()->set('pricing.features.owner.enabled', true);
+    config()->set('pricing.owner.enabled', true);
 
     bindSlugPricingOwner(null);
 
@@ -124,7 +124,7 @@ it('keeps price list and price ensure calls idempotent', function (): void {
 });
 
 it('enforces unique global slugs while allowing a tenant to reuse them', function (): void {
-    config()->set('pricing.features.owner.enabled', true);
+    config()->set('pricing.owner.enabled', true);
     config()->set('pricing.database.tables.price_lists', 'global_slug_price_lists');
 
     Schema::dropIfExists('global_slug_price_lists');
@@ -149,8 +149,8 @@ it('enforces unique global slugs while allowing a tenant to reuse them', functio
 });
 
 it('ensures lists within the exact owner even when global lists are visible', function (): void {
-    config()->set('pricing.features.owner.enabled', true);
-    config()->set('pricing.features.owner.include_global', true);
+    config()->set('pricing.owner.enabled', true);
+    config()->set('pricing.owner.include_global', true);
     config()->set('pricing.database.tables.price_lists', 'ensure_scoped_price_lists');
 
     Schema::dropIfExists('ensure_scoped_price_lists');
@@ -180,7 +180,7 @@ it('ensures lists within the exact owner even when global lists are visible', fu
 });
 
 it('ensures global price lists without mutating same-slug owned records when owner scoping is disabled', function (): void {
-    config()->set('pricing.features.owner.enabled', true);
+    config()->set('pricing.owner.enabled', true);
     config()->set('pricing.database.tables.price_lists', 'ensure_unscoped_price_lists');
 
     Schema::dropIfExists('ensure_unscoped_price_lists');
@@ -192,7 +192,7 @@ it('ensures global price lists without mutating same-slug owned records when own
         $action = app(EnsurePriceListBySlug::class);
         $owned = OwnerContext::withOwner($owner, fn (): PriceList => $action->execute('retail', ['name' => 'Owned Retail']));
 
-        config()->set('pricing.features.owner.enabled', false);
+        config()->set('pricing.owner.enabled', false);
 
         $global = $action->execute('retail', ['name' => 'Global Retail']);
         $again = $action->execute('retail', ['name' => 'Updated Global Retail']);

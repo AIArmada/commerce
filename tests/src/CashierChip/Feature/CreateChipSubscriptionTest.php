@@ -53,8 +53,8 @@ it('blocks another billable before making CHIP requests in owner mode', function
     $owner = $this->createUser();
     $other = $this->createUser();
     config([
-        'cashier-chip.features.owner.enabled' => true,
-        'cashier-chip.features.owner.validate_billable_owner' => true,
+        'cashier-chip.owner.enabled' => true,
+        'cashier-chip.owner.validate_billable_owner' => true,
     ]);
     $clientCount = count($this->fakeChip->getFakeClient()->getClients());
 

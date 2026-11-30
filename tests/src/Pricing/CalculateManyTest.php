@@ -210,7 +210,7 @@ it('prefetches price rows for every line in a bounded number of queries', functi
 });
 
 it('returns results identical to single-line calculation across pricing contexts', function (): void {
-    config()->set('pricing.features.owner.enabled', false);
+    config()->set('pricing.owner.enabled', false);
 
     $calculator = $this->calculator;
 
@@ -333,7 +333,7 @@ it('returns results identical to single-line calculation across pricing contexts
 });
 
 it('reports bounded per-line query counts for a twenty-line batch', function (): void {
-    config()->set('pricing.features.owner.enabled', false);
+    config()->set('pricing.owner.enabled', false);
 
     $list = PriceList::create([
         'name' => 'Query Count List',
@@ -440,8 +440,8 @@ it('reports bounded per-line query counts for a twenty-line batch', function ():
 });
 
 it('keeps owner-scoped batch results identical to single-line results', function (): void {
-    config()->set('pricing.features.owner.enabled', true);
-    config()->set('pricing.features.owner.include_global', false);
+    config()->set('pricing.owner.enabled', true);
+    config()->set('pricing.owner.include_global', false);
 
     $list = PriceList::create([
         'name' => 'Owned Parity List',

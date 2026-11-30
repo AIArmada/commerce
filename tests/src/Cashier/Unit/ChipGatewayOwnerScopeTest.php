@@ -17,10 +17,10 @@ use Illuminate\Support\Facades\Schema;
 uses(CashierTestCase::class);
 
 it('does not retrieve a CHIP subscription owned by another tenant', function (): void {
-    config()->set('cashier-chip.features.owner.enabled', true);
-    config()->set('cashier-chip.features.owner.include_global', false);
-    config()->set('cashier-chip.features.owner.auto_assign_on_create', true);
-    config()->set('cashier-chip.features.owner.validate_billable_owner', false);
+    config()->set('cashier-chip.owner.enabled', true);
+    config()->set('cashier-chip.owner.include_global', false);
+    config()->set('cashier-chip.owner.auto_assign_on_create', true);
+    config()->set('cashier-chip.owner.validate_billable_owner', false);
 
     if (! Schema::hasTable('cashier_chip_subscriptions')) {
         Schema::create('cashier_chip_subscriptions', function (Blueprint $table): void {

@@ -26,9 +26,9 @@ beforeEach(function (): void {
         $table->timestamps();
     });
 
-    config()->set('products.features.owner.enabled', true);
-    config()->set('products.features.owner.include_global', true);
-    config()->set('products.features.owner.auto_assign_on_create', true);
+    config()->set('products.owner.enabled', true);
+    config()->set('products.owner.include_global', true);
+    config()->set('products.owner.auto_assign_on_create', true);
 
     app()->instance(OwnerResolverInterface::class, new class implements OwnerResolverInterface
     {
@@ -40,7 +40,7 @@ beforeEach(function (): void {
 });
 
 it('scopes Product::forOwner() to current owner plus global', function (): void {
-    config()->set('products.features.owner.auto_assign_on_create', false);
+    config()->set('products.owner.auto_assign_on_create', false);
 
     $ownerA = TestOwner::query()->create(['name' => 'Owner A']);
     $ownerB = TestOwner::query()->create(['name' => 'Owner B']);
@@ -100,7 +100,7 @@ it('scopes Product::forOwner() to current owner plus global', function (): void 
 });
 
 it('returns strict global-only when explicit global context is active', function (): void {
-    config()->set('products.features.owner.auto_assign_on_create', false);
+    config()->set('products.owner.auto_assign_on_create', false);
 
     $ownerA = TestOwner::query()->create(['name' => 'Owner A']);
 
@@ -174,7 +174,7 @@ it('auto-assigns owner on create when enabled', function (): void {
 });
 
 it('blocks cross-tenant updates to an already-loaded product', function (): void {
-    config()->set('products.features.owner.auto_assign_on_create', false);
+    config()->set('products.owner.auto_assign_on_create', false);
 
     $ownerA = TestOwner::query()->create(['name' => 'Owner A']);
     $ownerB = TestOwner::query()->create(['name' => 'Owner B']);
@@ -205,8 +205,8 @@ it('blocks cross-tenant updates to an already-loaded product', function (): void
 });
 
 it('blocks updating global products from an owner context', function (): void {
-    config()->set('products.features.owner.auto_assign_on_create', false);
-    config()->set('products.features.owner.include_global', true);
+    config()->set('products.owner.auto_assign_on_create', false);
+    config()->set('products.owner.include_global', true);
 
     $ownerA = TestOwner::query()->create(['name' => 'Owner A']);
 
@@ -236,7 +236,7 @@ it('blocks updating global products from an owner context', function (): void {
 });
 
 it('scopes Category->products to the category owner plus global', function (): void {
-    config()->set('products.features.owner.auto_assign_on_create', false);
+    config()->set('products.owner.auto_assign_on_create', false);
 
     $ownerA = TestOwner::query()->create(['name' => 'Owner A']);
     $ownerB = TestOwner::query()->create(['name' => 'Owner B']);
@@ -287,7 +287,7 @@ it('scopes Category->products to the category owner plus global', function (): v
 });
 
 it('counts Category::withCount(products) using owner-correlated scoping', function (): void {
-    config()->set('products.features.owner.auto_assign_on_create', false);
+    config()->set('products.owner.auto_assign_on_create', false);
 
     $ownerA = TestOwner::query()->create(['name' => 'Owner A']);
     $ownerB = TestOwner::query()->create(['name' => 'Owner B']);
@@ -350,7 +350,7 @@ it('counts Category::withCount(products) using owner-correlated scoping', functi
 });
 
 it('scopes Collection->products to the collection owner plus global', function (): void {
-    config()->set('products.features.owner.auto_assign_on_create', false);
+    config()->set('products.owner.auto_assign_on_create', false);
 
     $ownerA = TestOwner::query()->create(['name' => 'Owner A']);
     $ownerB = TestOwner::query()->create(['name' => 'Owner B']);

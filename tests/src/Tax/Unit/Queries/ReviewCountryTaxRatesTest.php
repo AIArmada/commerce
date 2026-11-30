@@ -38,7 +38,7 @@ it('reports missing zones and explicitly identifies zones without rates', functi
 });
 
 it('does not include global or sibling owner rates in a strict owner review', function (): void {
-    config(['tax.features.owner.enabled' => true, 'tax.features.owner.include_global' => true]);
+    config(['tax.owner.enabled' => true, 'tax.owner.include_global' => true]);
     $owner = User::factory()->create();
     $other = User::factory()->create();
     $installer = app(InstallCountryTaxAction::class);
@@ -92,11 +92,11 @@ it('flags changed zone geography and priority rather than treating matching rate
 });
 
 it('reviews existing owned records when owner scoping is disabled', function (): void {
-    config(['tax.features.owner.enabled' => true]);
+    config(['tax.owner.enabled' => true]);
     $owner = User::factory()->create();
     OwnerContext::withOwner($owner, fn () => app(InstallCountryTaxAction::class)->execute('SG'));
 
-    config(['tax.features.owner.enabled' => false]);
+    config(['tax.owner.enabled' => false]);
 
     expect(collect(app(ReviewCountryTaxRates::class)->execute('SG'))->pluck('status')->unique()->values()->all())->toBe(['matches'])
         ->and(app(InstallCountryTaxAction::class)->execute('SG')->zonesCreated)->toBe(0);

@@ -31,7 +31,7 @@ $bindOwner = function (?Model $owner): void {
 
 describe('TaxZoneDeletion', function () use ($bindOwner): void {
     it('deleting zone cascades to rates without owner scoping', function (): void {
-        config(['tax.features.owner.enabled' => false]);
+        config(['tax.owner.enabled' => false]);
 
         $zone = TaxZone::create([
             'name' => 'Cascade Test',
@@ -63,7 +63,7 @@ describe('TaxZoneDeletion', function () use ($bindOwner): void {
     });
 
     it('preserves zones referenced by exemptions and does not delete their rates', function (): void {
-        config(['tax.features.owner.enabled' => false]);
+        config(['tax.owner.enabled' => false]);
 
         $zone = TaxZone::factory()->create();
         $rate = TaxRate::factory()->create(['zone_id' => $zone->id]);
@@ -78,7 +78,7 @@ describe('TaxZoneDeletion', function () use ($bindOwner): void {
     });
 
     it('deleting owned zone deletes owned rates only', function () use ($bindOwner): void {
-        config(['tax.features.owner.enabled' => true]);
+        config(['tax.owner.enabled' => true]);
 
         $owner = User::query()->create([
             'name' => 'Tax Owner',
@@ -110,7 +110,7 @@ describe('TaxZoneDeletion', function () use ($bindOwner): void {
     });
 
     it('deleting global zone with owned rates throws', function () use ($bindOwner): void {
-        config(['tax.features.owner.enabled' => true]);
+        config(['tax.owner.enabled' => true]);
 
         $owner = User::query()->create([
             'name' => 'Rate Owner',
@@ -146,7 +146,7 @@ describe('TaxZoneDeletion', function () use ($bindOwner): void {
     })->throws(AuthorizationException::class, 'Cannot delete a global tax zone while owned rates exist.');
 
     it('deleting global zone deletes global rates only', function () use ($bindOwner): void {
-        config(['tax.features.owner.enabled' => true]);
+        config(['tax.owner.enabled' => true]);
 
         $bindOwner(null);
 
@@ -172,7 +172,7 @@ describe('TaxZoneDeletion', function () use ($bindOwner): void {
     });
 
     it('deleting owned zone without owner context throws', function () use ($bindOwner): void {
-        config(['tax.features.owner.enabled' => true]);
+        config(['tax.owner.enabled' => true]);
 
         $owner = User::query()->create([
             'name' => 'Zone Owner',
@@ -195,7 +195,7 @@ describe('TaxZoneDeletion', function () use ($bindOwner): void {
     })->throws(AuthorizationException::class, 'A matching owner context is required to delete owned AIArmada\Tax\Models\TaxZone records.');
 
     it('deleting zone outside owner scope throws', function () use ($bindOwner): void {
-        config(['tax.features.owner.enabled' => true]);
+        config(['tax.owner.enabled' => true]);
 
         $ownerA = User::query()->create([
             'name' => 'Owner A',
@@ -225,7 +225,7 @@ describe('TaxZoneDeletion', function () use ($bindOwner): void {
 });
 
 it('rolls back dependent rate deletion when a tax zone deletion is cancelled', function (): void {
-    config(['tax.features.owner.enabled' => false]);
+    config(['tax.owner.enabled' => false]);
     $zone = TaxZone::factory()->create();
     $rate = TaxRate::factory()->create(['zone_id' => $zone->id]);
 
@@ -237,7 +237,7 @@ it('rolls back dependent rate deletion when a tax zone deletion is cancelled', f
 });
 
 it('rolls back the entire bulk zone deletion when a later deletion is cancelled', function (): void {
-    config(['tax.features.owner.enabled' => false]);
+    config(['tax.owner.enabled' => false]);
     $zones = collect([TaxZone::factory()->create(), TaxZone::factory()->create()])->sortBy('id')->values();
     $first = $zones[0];
     $last = $zones[1];

@@ -12,10 +12,10 @@ use Illuminate\Auth\Access\AuthorizationException;
 
 beforeEach(function (): void {
     config([
-        'pricing.features.owner.enabled' => true,
-        'pricing.features.owner.include_global' => false,
-        'customers.features.owner.enabled' => true,
-        'customers.features.owner.include_global' => false,
+        'pricing.owner.enabled' => true,
+        'pricing.owner.include_global' => false,
+        'customers.owner.enabled' => true,
+        'customers.owner.include_global' => false,
     ]);
 });
 
@@ -89,7 +89,7 @@ it('enforces pricing ownership even when customer owner scoping is disabled', fu
         ]),
     ]);
 
-    config(['customers.features.owner.enabled' => false]);
+    config(['customers.owner.enabled' => false]);
 
     OwnerContext::withOwner(null, function () use ($customer, $segment): void {
         foreach (['customer_id' => $customer->id, 'segment_id' => $segment->id] as $attribute => $id) {
@@ -127,7 +127,7 @@ it('preserves defaults in other stored owner scopes even when pricing owner scop
         'is_default' => true,
     ]));
 
-    config(['pricing.features.owner.enabled' => false]);
+    config(['pricing.owner.enabled' => false]);
 
     $global = PriceList::query()->create([
         'name' => 'Global Default',

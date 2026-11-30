@@ -28,8 +28,8 @@ beforeEach(function (): void {
         $table->timestamps();
     });
 
-    config()->set('products.features.owner.enabled', true);
-    config()->set('products.features.owner.include_global', true);
+    config()->set('products.owner.enabled', true);
+    config()->set('products.owner.include_global', true);
 
     app()->instance(OwnerResolverInterface::class, new class implements OwnerResolverInterface
     {

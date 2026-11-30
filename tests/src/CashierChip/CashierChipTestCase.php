@@ -111,10 +111,10 @@ abstract class CashierChipTestCase extends Orchestra
         $app['config']->set('cashier-chip.currency_locale', 'ms_MY');
         $app['config']->set('cashier-chip.webhooks.secret', 'test_webhook_secret');
         $app['config']->set('chip.webhooks.verify_signature', false);
-        $app['config']->set('cashier-chip.features.owner.enabled', false);
-        $app['config']->set('cashier-chip.features.owner.include_global', false);
-        $app['config']->set('cashier-chip.features.owner.auto_assign_on_create', true);
-        $app['config']->set('cashier-chip.features.owner.validate_billable_owner', false);
+        $app['config']->set('cashier-chip.owner.enabled', false);
+        $app['config']->set('cashier-chip.owner.include_global', false);
+        $app['config']->set('cashier-chip.owner.auto_assign_on_create', true);
+        $app['config']->set('cashier-chip.owner.validate_billable_owner', false);
     }
 
     /**

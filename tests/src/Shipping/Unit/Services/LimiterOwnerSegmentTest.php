@@ -20,7 +20,7 @@ function limiterTestOwner(string $label): User
 
 describe('Batch limiter owner segmentation', function (): void {
     beforeEach(function (): void {
-        config()->set('shipping.features.owner.enabled', true);
+        config()->set('shipping.owner.enabled', true);
     });
 
     it('keeps rate budgets separate per owner', function (): void {

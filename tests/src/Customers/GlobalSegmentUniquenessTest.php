@@ -21,7 +21,7 @@ beforeEach(function (): void {
 });
 
 it('enforces deterministic global customer segment uniqueness', function (): void {
-    config()->set('customers.features.owner.enabled', true);
+    config()->set('customers.owner.enabled', true);
 
     OwnerContext::withOwner(null, function (): void {
         Segment::query()->create(['name' => 'Global VIP', 'slug' => 'global-vip']);
@@ -33,7 +33,7 @@ it('enforces deterministic global customer segment uniqueness', function (): voi
 });
 
 it('allows the same segment slug for different owner tuples', function (): void {
-    config()->set('customers.features.owner.enabled', true);
+    config()->set('customers.owner.enabled', true);
 
     $ownerA = CustomersTestOwner::query()->create(['name' => 'Owner A']);
     $ownerB = CustomersTestOwner::query()->create(['name' => 'Owner B']);

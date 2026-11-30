@@ -255,7 +255,7 @@ describe('PriceList Model - Extended Tests', function (): void {
 
     describe('forOwner scope', function (): void {
         it('returns all records when owner feature is disabled', function (): void {
-            config(['pricing.features.owner.enabled' => false]);
+            config(['pricing.owner.enabled' => false]);
 
             $prefix = uniqid();
 
@@ -279,7 +279,7 @@ describe('PriceList Model - Extended Tests', function (): void {
         });
 
         it('returns global records when no owner provided and feature enabled', function (): void {
-            config(['pricing.features.owner.enabled' => true]);
+            config(['pricing.owner.enabled' => true]);
 
             $prefix = uniqid();
 
@@ -315,8 +315,8 @@ describe('PriceList Model - Extended Tests', function (): void {
         });
 
         it('returns owned and global records when owner provided with includeGlobal true', function (): void {
-            config(['pricing.features.owner.enabled' => true]);
-            config(['pricing.features.owner.include_global' => true]);
+            config(['pricing.owner.enabled' => true]);
+            config(['pricing.owner.include_global' => true]);
 
             $prefix = uniqid();
             $ownerId = 'owner-' . uniqid();
@@ -370,7 +370,7 @@ describe('PriceList Model - Extended Tests', function (): void {
         });
 
         it('returns only owned records when includeGlobal is false', function (): void {
-            config(['pricing.features.owner.enabled' => true]);
+            config(['pricing.owner.enabled' => true]);
 
             $prefix = uniqid();
             $ownerId = 'owner-' . uniqid();
@@ -408,7 +408,7 @@ describe('PriceList Model - Extended Tests', function (): void {
         });
 
         it('returns only global records when no owner provided and includeGlobal false', function (): void {
-            config(['pricing.features.owner.enabled' => true]);
+            config(['pricing.owner.enabled' => true]);
 
             $prefix = uniqid();
 
@@ -446,7 +446,7 @@ describe('PriceList Model - Extended Tests', function (): void {
 });
 
 it('rolls back default demotion when a later saving listener cancels a price list write', function (): void {
-    config(['pricing.features.owner.enabled' => false]);
+    config(['pricing.owner.enabled' => false]);
 
     $default = PriceList::query()->create([
         'name' => 'Existing Default',
@@ -471,7 +471,7 @@ it('rolls back default demotion when a later saving listener cancels a price lis
 });
 
 it('rolls back child deletion when a later deleting listener cancels a price list write', function (): void {
-    config(['pricing.features.owner.enabled' => false]);
+    config(['pricing.owner.enabled' => false]);
 
     $list = PriceList::query()->create([
         'name' => 'Protected List',
@@ -502,7 +502,7 @@ it('rolls back child deletion when a later deleting listener cancels a price lis
 });
 
 it('rejects an inverted price-list schedule without demoting the current default', function (): void {
-    config(['pricing.features.owner.enabled' => false]);
+    config(['pricing.owner.enabled' => false]);
 
     $existing = PriceList::query()->create([
         'name' => 'Existing Default',
@@ -525,7 +525,7 @@ it('rejects an inverted price-list schedule without demoting the current default
 });
 
 it('rolls back side effects when a price or tier deletion is cancelled', function (string $type): void {
-    config(['pricing.features.owner.enabled' => false]);
+    config(['pricing.owner.enabled' => false]);
 
     $list = PriceList::query()->create(['name' => 'Protected List', 'slug' => 'protected-deletion-list']);
     $price = Price::query()->create([

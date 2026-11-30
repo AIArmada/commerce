@@ -56,9 +56,9 @@ function persistedOrderWithPromotion(User $owner, Promotion $promotion, mixed $a
 }
 
 beforeEach(function (): void {
-    config()->set('promotions.features.owner.enabled', true);
-    config()->set('promotions.features.owner.include_global', false);
-    config()->set('promotions.features.owner.auto_assign_on_create', true);
+    config()->set('promotions.owner.enabled', true);
+    config()->set('promotions.owner.include_global', false);
+    config()->set('promotions.owner.auto_assign_on_create', true);
 });
 
 it('counts each order only once when payment events are redelivered', function (): void {
@@ -96,7 +96,7 @@ test('stamp persistence failure rolls back the promotion usage increment', funct
 });
 
 it('counts a global promotion when global promotions are enabled for the order owner', function (): void {
-    config()->set('promotions.features.owner.include_global', true);
+    config()->set('promotions.owner.include_global', true);
 
     $owner = User::factory()->create();
     $promotion = OwnerContext::withOwner(null, fn (): Promotion => Promotion::factory()->active()->create());
@@ -114,7 +114,7 @@ it('does not count another tenant promotion when promotion owner scoping is disa
     $promotion = OwnerContext::withOwner($otherOwner, fn (): Promotion => Promotion::factory()->active()->create());
     $order = persistedOrderWithPromotion($owner, $promotion);
 
-    config()->set('promotions.features.owner.enabled', false);
+    config()->set('promotions.owner.enabled', false);
 
     app(RecordPromotionFulfillmentUsage::class)->handle($order, $owner->getMorphClass(), $owner->getKey());
 

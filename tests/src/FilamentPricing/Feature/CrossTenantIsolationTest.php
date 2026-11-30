@@ -37,10 +37,10 @@ function bindFilamentPricingOwner(?Model $owner): void
 }
 
 it('scopes filament-pricing dashboard stats to the current owner (optionally including global)', function (): void {
-    config()->set('pricing.features.owner.enabled', true);
-    config()->set('pricing.features.owner.include_global', true);
-    config()->set('promotions.features.owner.enabled', true);
-    config()->set('promotions.features.owner.include_global', true);
+    config()->set('pricing.owner.enabled', true);
+    config()->set('pricing.owner.include_global', true);
+    config()->set('promotions.owner.enabled', true);
+    config()->set('promotions.owner.include_global', true);
 
     $ownerA = User::query()->create([
         'name' => 'Owner A',

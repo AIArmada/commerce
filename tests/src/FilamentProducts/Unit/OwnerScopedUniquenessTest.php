@@ -31,9 +31,9 @@ beforeEach(function (): void {
         $table->timestamps();
     });
 
-    config()->set('products.features.owner.enabled', true);
-    config()->set('products.features.owner.include_global', false);
-    config()->set('products.features.owner.auto_assign_on_create', true);
+    config()->set('products.owner.enabled', true);
+    config()->set('products.owner.include_global', false);
+    config()->set('products.owner.auto_assign_on_create', true);
 });
 
 function resolveUniquenessOwner(?Model $owner): void
@@ -80,7 +80,7 @@ it('scopes slug uniqueness to the resolved owner', function (): void {
 });
 
 it('matches global rows when global identities are included', function (): void {
-    config()->set('products.features.owner.include_global', true);
+    config()->set('products.owner.include_global', true);
 
     $owner = TestOwner::query()->create(['name' => 'Owner']);
 
@@ -102,7 +102,7 @@ it('matches global rows when global identities are included', function (): void 
 });
 
 it('leaves uniqueness unscoped when owner mode is disabled', function (): void {
-    config()->set('products.features.owner.enabled', false);
+    config()->set('products.owner.enabled', false);
 
     $rule = OwnerUniqueRule::scopeToOwner(Rule::unique('products', 'slug'), Product::class);
 
@@ -110,8 +110,8 @@ it('leaves uniqueness unscoped when owner mode is disabled', function (): void {
 });
 
 it('revalidates price list ownership for cross-owner submissions', function (): void {
-    config()->set('pricing.features.owner.enabled', true);
-    config()->set('pricing.features.owner.include_global', false);
+    config()->set('pricing.owner.enabled', true);
+    config()->set('pricing.owner.include_global', false);
 
     $ownerA = TestOwner::query()->create(['name' => 'Owner A']);
     $ownerB = TestOwner::query()->create(['name' => 'Owner B']);

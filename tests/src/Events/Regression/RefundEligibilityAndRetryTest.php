@@ -19,7 +19,7 @@ use AIArmada\Events\Platform\CommerceIntegration;
 use Carbon\CarbonImmutable;
 
 beforeEach(function (): void {
-    config()->set('events.features.owner.enabled', false);
+    config()->set('events.owner.enabled', false);
 });
 
 it('derives the event-level refund deadline from the primary occurrence', function (): void {
@@ -84,8 +84,8 @@ it('runs tenant-owned refund transitions inside the verified owner context', fun
         $this->markTestSkipped('Orders integration is not available.');
     }
 
-    config()->set('events.features.owner.enabled', true);
-    config()->set('events.features.owner.include_global', false);
+    config()->set('events.owner.enabled', true);
+    config()->set('events.owner.include_global', false);
 
     $owner = User::factory()->create();
 

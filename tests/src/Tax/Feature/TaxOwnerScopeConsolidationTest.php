@@ -14,8 +14,8 @@ use AIArmada\Tax\Settings\TaxSettings;
 
 describe('Tax owner scope consolidation', function (): void {
     beforeEach(function (): void {
-        config()->set('tax.features.owner.enabled', true);
-        config()->set('tax.features.owner.include_global', false);
+        config()->set('tax.owner.enabled', true);
+        config()->set('tax.owner.include_global', false);
     });
 
     it('TaxZone is owner-scoped via HasOwner global scope', function (): void {
@@ -46,8 +46,8 @@ describe('Tax owner scope consolidation', function (): void {
 });
 
 it('does not reuse a globally visible cached zone when global matching is suppressed', function (): void {
-    config()->set('tax.features.owner.enabled', true);
-    config()->set('tax.features.owner.include_global', true);
+    config()->set('tax.owner.enabled', true);
+    config()->set('tax.owner.include_global', true);
     $owner = User::factory()->create();
 
     $global = OwnerContext::withOwner(null, fn () => TaxZone::query()->create([
@@ -71,7 +71,7 @@ it('does not reuse a globally visible cached zone when global matching is suppre
 
 it('requires owner context even when shipping tax is disabled', function (): void {
     config([
-        'tax.features.owner.enabled' => true,
+        'tax.owner.enabled' => true,
         'tax.defaults.calculate_tax_on_shipping' => false,
     ]);
 

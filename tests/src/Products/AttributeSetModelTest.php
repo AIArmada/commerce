@@ -24,8 +24,8 @@ describe('AttributeSet Model', function (): void {
             $table->timestamps();
         });
 
-        config()->set('products.features.owner.enabled', true);
-        config()->set('products.features.owner.auto_assign_on_create', false);
+        config()->set('products.owner.enabled', true);
+        config()->set('products.owner.auto_assign_on_create', false);
 
         app()->instance(OwnerResolverInterface::class, new class implements OwnerResolverInterface
         {
@@ -123,7 +123,7 @@ describe('AttributeSet Model', function (): void {
 });
 
 it('preserves the existing default when the replacement update is cancelled', function (): void {
-    config(['products.features.owner.enabled' => false]);
+    config(['products.owner.enabled' => false]);
 
     $default = AttributeSet::query()->create([
         'name' => 'Current Default',
@@ -147,7 +147,7 @@ it('preserves the existing default when the replacement update is cancelled', fu
 });
 
 it('selects exactly one default through attribute set creation and editing', function (): void {
-    config(['products.features.owner.enabled' => false]);
+    config(['products.owner.enabled' => false]);
 
     $save = app(SaveAttributeSet::class);
     $first = $save->create(['name' => 'First', 'code' => 'first', 'is_default' => true]);
@@ -166,7 +166,7 @@ it('selects exactly one default through attribute set creation and editing', fun
 });
 
 it('rejects duplicate defaults at the database boundary', function (): void {
-    config(['products.features.owner.enabled' => false]);
+    config(['products.owner.enabled' => false]);
 
     AttributeSet::query()->create(['name' => 'First', 'code' => 'first', 'is_default' => true]);
 

@@ -383,17 +383,17 @@ abstract class TestCase extends Orchestra
         // Individual test files can override as needed.
         $app['config']->set('orders.owner.enabled', true);
         $app['config']->set('orders.owner.include_global', false);
-        $app['config']->set('products.features.owner.enabled', true);
-        $app['config']->set('products.features.owner.include_global', false);
-        $app['config']->set('events.features.owner.enabled', true);
-        $app['config']->set('events.features.owner.include_global', false);
-        $app['config']->set('events.features.owner.auto_assign_on_create', true);
+        $app['config']->set('products.owner.enabled', true);
+        $app['config']->set('products.owner.include_global', false);
+        $app['config']->set('events.owner.enabled', true);
+        $app['config']->set('events.owner.include_global', false);
+        $app['config']->set('events.owner.auto_assign_on_create', true);
         $app['config']->set('engagement.owner.enabled', true);
         $app['config']->set('engagement.owner.include_global', false);
         $app['config']->set('engagement.owner.auto_assign_on_create', true);
-        $app['config']->set('growth.features.owner.enabled', true);
-        $app['config']->set('growth.features.owner.include_global', false);
-        $app['config']->set('promotions.features.owner.enabled', true);
+        $app['config']->set('growth.owner.enabled', true);
+        $app['config']->set('growth.owner.include_global', false);
+        $app['config']->set('promotions.owner.enabled', true);
         $app['config']->set('rewards.owner.enabled', true);
         $app['config']->set('rewards.owner.include_global', false);
         $app['config']->set('rewards.owner.auto_assign_on_create', true);
@@ -401,21 +401,21 @@ abstract class TestCase extends Orchestra
         $app['config']->set('rewards.moderated_outcomes', ['contribution']);
         $app['config']->set('rewards.recipient_types', ['user']);
         $app['config']->set('rewards.payouts.methods', ['manual']);
-        $app['config']->set('promotions.features.owner.include_global', false);
+        $app['config']->set('promotions.owner.include_global', false);
         $app['config']->set('signals.owner.enabled', true);
         $app['config']->set('signals.owner.include_global', false);
-        $app['config']->set('cashier-chip.features.owner.enabled', true);
-        $app['config']->set('cashier-chip.features.owner.include_global', false);
-        $app['config']->set('customers.features.owner.enabled', true);
-        $app['config']->set('customers.features.owner.include_global', false);
+        $app['config']->set('cashier-chip.owner.enabled', true);
+        $app['config']->set('cashier-chip.owner.include_global', false);
+        $app['config']->set('customers.owner.enabled', true);
+        $app['config']->set('customers.owner.include_global', false);
         $app['config']->set('chip.owner.enabled', false);
         $app['config']->set('chip.owner.include_global', false);
         $app['config']->set('chip.owner.auto_assign_on_create', true);
 
         // Configure communications settings for testing
-        $app['config']->set('communications.features.owner.enabled', true);
-        $app['config']->set('communications.features.owner.include_global', false);
-        $app['config']->set('communications.features.owner.auto_assign_on_create', true);
+        $app['config']->set('communications.owner.enabled', true);
+        $app['config']->set('communications.owner.include_global', false);
+        $app['config']->set('communications.owner.auto_assign_on_create', true);
         $app['config']->set('communications.features.native_capture', true);
         $app['config']->set('communications.cache.idempotency_store', 'array');
 

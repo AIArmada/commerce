@@ -15,8 +15,8 @@ describe('Pricing owner scoping', function (): void {
             $this->markTestSkipped('Promotions package is not installed.');
         }
 
-        config()->set('pricing.features.owner.enabled', true);
-        config()->set('promotions.features.owner.enabled', true);
+        config()->set('pricing.owner.enabled', true);
+        config()->set('promotions.owner.enabled', true);
     });
 
     it('scopes PriceList owner=null to global-only records', function (): void {
@@ -129,7 +129,7 @@ describe('Pricing owner scoping', function (): void {
             'password' => 'secret',
         ]);
 
-        config()->set('pricing.features.owner.include_global', true);
+        config()->set('pricing.owner.include_global', true);
 
         $global = OwnerContext::withOwner(null, static fn () => PriceList::query()->create([
             'name' => 'Global 2',

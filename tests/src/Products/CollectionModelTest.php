@@ -28,7 +28,7 @@ describe('Collection Model', function (): void {
             $table->timestamps();
         });
 
-        config()->set('products.features.owner.enabled', false);
+        config()->set('products.owner.enabled', false);
 
         app()->instance(OwnerResolverInterface::class, new class implements OwnerResolverInterface
         {
@@ -40,8 +40,8 @@ describe('Collection Model', function (): void {
     });
 
     it('rejects foreign category rules rather than silently widening a collection', function (): void {
-        config()->set('products.features.owner.enabled', true);
-        config()->set('products.features.owner.auto_assign_on_create', true);
+        config()->set('products.owner.enabled', true);
+        config()->set('products.owner.auto_assign_on_create', true);
 
         $ownerA = TestOwner::query()->create(['name' => 'Rule Owner A']);
         $ownerB = TestOwner::query()->create(['name' => 'Rule Owner B']);
@@ -63,9 +63,9 @@ describe('Collection Model', function (): void {
     });
 
     it('rejects cross-owner relationship updates without detaching existing membership', function (): void {
-        config()->set('products.features.owner.enabled', true);
-        config()->set('products.features.owner.include_global', false);
-        config()->set('products.features.owner.auto_assign_on_create', true);
+        config()->set('products.owner.enabled', true);
+        config()->set('products.owner.include_global', false);
+        config()->set('products.owner.auto_assign_on_create', true);
 
         $ownerA = TestOwner::query()->create(['name' => 'Membership Owner A']);
         $ownerB = TestOwner::query()->create(['name' => 'Membership Owner B']);
@@ -173,9 +173,9 @@ describe('Collection Model', function (): void {
         });
 
         it('does not leak products across owners for automatic collections', function (): void {
-            config()->set('products.features.owner.enabled', true);
-            config()->set('products.features.owner.include_global', true);
-            config()->set('products.features.owner.auto_assign_on_create', false);
+            config()->set('products.owner.enabled', true);
+            config()->set('products.owner.include_global', true);
+            config()->set('products.owner.auto_assign_on_create', false);
 
             $ownerA = TestOwner::query()->create(['name' => 'Owner A']);
             $ownerB = TestOwner::query()->create(['name' => 'Owner B']);
@@ -231,9 +231,9 @@ describe('Collection Model', function (): void {
         });
 
         it('filters manual collection products to same owner and global', function (): void {
-            config()->set('products.features.owner.enabled', true);
-            config()->set('products.features.owner.include_global', true);
-            config()->set('products.features.owner.auto_assign_on_create', false);
+            config()->set('products.owner.enabled', true);
+            config()->set('products.owner.include_global', true);
+            config()->set('products.owner.auto_assign_on_create', false);
 
             $ownerA = TestOwner::query()->create(['name' => 'Owner A']);
             $ownerB = TestOwner::query()->create(['name' => 'Owner B']);
