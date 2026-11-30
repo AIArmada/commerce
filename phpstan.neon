@@ -30,9 +30,6 @@ parameters:
         - stubs/phpstan/laravel-cashier.stub.php
         - stubs/phpstan/faker.stub.php
 
-    ignoreErrors:
-        - identifier: 'missingType.generics'
-
     excludePaths:
         analyseAndScan:
             - vendor
