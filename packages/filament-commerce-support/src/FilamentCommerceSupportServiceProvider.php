@@ -5,8 +5,12 @@ declare(strict_types=1);
 namespace AIArmada\FilamentCommerceSupport;
 
 use AIArmada\CommerceSupport\Support\SettingsMigrationPath;
+use AIArmada\FilamentCommerceSupport\Resources\CurrencyResource;
+use AIArmada\FilamentCommerceSupport\Resources\LanguageResource;
+use AIArmada\FilamentCommerceSupport\Resources\TimezoneResource;
 use AIArmada\FilamentCommerceSupport\Settings\CommerceNavigationSettings;
 use AIArmada\FilamentCommerceSupport\Support\NavigationConfigurator;
+use Illuminate\Support\Facades\Gate;
 use Laravel\Octane\Events\RequestReceived;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
@@ -53,5 +57,12 @@ class FilamentCommerceSupportServiceProvider extends PackageServiceProvider
     private function registerSettingsMigrationPath(): void
     {
         SettingsMigrationPath::register($this->app, __DIR__ . '/../database/settings');
+    }
+
+    public function packageBooted(): void
+    {
+        Gate::policy(CurrencyResource::getModel(), Policies\CurrencyPolicy::class);
+        Gate::policy(LanguageResource::getModel(), Policies\LanguagePolicy::class);
+        Gate::policy(TimezoneResource::getModel(), Policies\TimezonePolicy::class);
     }
 }

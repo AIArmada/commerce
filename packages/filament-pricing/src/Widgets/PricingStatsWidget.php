@@ -6,7 +6,6 @@ namespace AIArmada\FilamentPricing\Widgets;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentPricing\Resources\PriceListResource;
-use AIArmada\Pricing\Models\PriceList;
 use AIArmada\Promotions\Models\Promotion;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
@@ -22,7 +21,7 @@ final class PricingStatsWidget extends BaseWidget
 
     protected function getStats(): array
     {
-        $activePriceLists = PriceList::query()
+        $activePriceLists = PriceListResource::getEloquentQuery()
             ->active()
             ->count();
 
