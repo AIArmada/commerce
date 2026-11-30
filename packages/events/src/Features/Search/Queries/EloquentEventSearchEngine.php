@@ -8,7 +8,9 @@ use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\Events\Contracts\EventSearchEngine;
 use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 
+/** @implements EventSearchEngine<Model> */
 final class EloquentEventSearchEngine implements EventSearchEngine
 {
     private const array SORTABLE_FIELDS = [
@@ -22,7 +24,10 @@ final class EloquentEventSearchEngine implements EventSearchEngine
 
     private const int MAX_LIMIT = 100;
 
-    /** @param array<string, mixed> $criteria */
+    /**
+     * @param  array<string, mixed>  $criteria
+     * @return Collection<int, Model>
+     */
     public function search(array $criteria): Collection
     {
         $eventClass = ModelResolver::eventClass();

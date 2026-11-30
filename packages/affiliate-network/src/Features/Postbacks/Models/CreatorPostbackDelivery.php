@@ -31,7 +31,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class CreatorPostbackDelivery extends Model
 {
-
     /** @use HasFactory<CreatorPostbackDeliveryFactory> */
     use HasFactory;
 
