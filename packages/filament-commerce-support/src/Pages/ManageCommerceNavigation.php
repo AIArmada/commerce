@@ -1013,9 +1013,9 @@ class ManageCommerceNavigation extends Page
         $panelGroups = $panel->getNavigationGroups();
         $panelGroupSorts = [];
         foreach ($panelGroups as $index => $groupObj) {
-            $label = $groupObj->getLabel();
+            $label = is_string($groupObj) ? $groupObj : $groupObj->getLabel();
             if ($label !== null) {
-                $panelGroupSorts[$label] = $index;
+                $panelGroupSorts[$label instanceof \Illuminate\Contracts\Support\Htmlable ? $label->toHtml() : $label] = $index;
             }
         }
 

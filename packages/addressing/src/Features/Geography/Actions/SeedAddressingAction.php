@@ -35,6 +35,9 @@ final readonly class SeedAddressingAction implements AddressingDatasetSeeder
      */
     public function execute(?callable $progress = null): array
     {
+        $progress = $progress === null ? null : static function (string $phase, int $done, int $total, ?string $label = null) use ($progress): void {
+            $progress($phase, $done, $total, $label);
+        };
         $countries = $this->seedCountries->execute($progress);
         $references = $this->seedCountryReferences->execute($progress);
         $states = $this->seedStates->execute(null, $progress);
