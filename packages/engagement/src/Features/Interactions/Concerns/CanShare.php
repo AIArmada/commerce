@@ -19,6 +19,7 @@ trait CanShare
         return $this->morphMany(Share::class, 'sharer');
     }
 
+    /** @param array<string, mixed> $options */
     public function share(mixed $subject, array $options = []): Share
     {
         return app(CreateShareAction::class)->share($this->engagementActor(), $subject, $options);

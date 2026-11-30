@@ -24,6 +24,7 @@ trait CanFollow
         return $this->morphMany(Follow::class, 'follower');
     }
 
+    /** @param array<string, mixed> $options */
     public function follow(mixed $subject, array $options = []): Follow
     {
         return app(ManageFollowsAction::class)->follow($this->engagementActor(), $subject, $options);

@@ -22,6 +22,7 @@ trait HasModerationActions
         return $this->morphMany(ModerationAction::class, 'actionable');
     }
 
+    /** @param array<array-key, mixed>|null $metadata */
     public function recordModerationAction(
         ModerationActionType $type,
         string $reason,

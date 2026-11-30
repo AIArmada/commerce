@@ -23,11 +23,13 @@ trait CanSetReminders
         return $this->morphMany(Reminder::class, 'recipient');
     }
 
+    /** @param array<string, mixed> $options */
     public function setReminder(mixed $subject, string $type, array $options = []): Reminder
     {
         return app(ManageRemindersAction::class)->setReminder($this->engagementActor(), $subject, $type, $options);
     }
 
+    /** @param array<string, mixed> $options */
     public function cancelReminder(mixed $subject, string $type, array $options = []): void
     {
         app(ManageRemindersAction::class)->cancelReminder($this->engagementActor(), $subject, $type, $options);

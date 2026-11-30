@@ -47,6 +47,7 @@ trait AuditableCommunication
         return in_array(static::class, $auditableModels, true);
     }
 
+    /** @return array<string, mixed> */
     public function getAuditData(): array
     {
         $data = $this->toArray();
@@ -61,6 +62,7 @@ trait AuditableCommunication
         return $data;
     }
 
+    /** @return list<string> */
     public function getAuditExclude(): array
     {
         return [

@@ -23,6 +23,7 @@ trait CanBookmark
         return $this->morphMany(Bookmark::class, 'bookmarker');
     }
 
+    /** @param array<string, mixed> $options */
     public function bookmark(mixed $subject, array $options = []): Bookmark
     {
         return app(ManageBookmarksAction::class)->bookmark($this->engagementActor(), $subject, $options);
