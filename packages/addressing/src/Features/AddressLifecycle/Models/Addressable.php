@@ -27,7 +27,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property bool $is_primary
  * @property CarbonImmutable|null $valid_from
  * @property CarbonImmutable|null $valid_until
- * @property array|null $metadata
+ * @property array<array-key, mixed>|null $metadata
  * @property-read Address $address
  * @property-read Model $addressable
  */

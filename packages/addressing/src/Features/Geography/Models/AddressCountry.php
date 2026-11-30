@@ -32,7 +32,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property float|null $longitude
  * @property string|null $emoji
  * @property string|null $emojiU
- * @property array|null $translations
+ * @property array<string, string|null>|null $translations
  */
 class AddressCountry extends TransactionalDeletionModel
 {

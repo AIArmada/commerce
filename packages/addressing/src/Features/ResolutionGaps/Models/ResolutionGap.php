@@ -31,7 +31,7 @@ use LogicException;
  * @property int $hits
  * @property CarbonImmutable|null $first_seen_at
  * @property CarbonImmutable|null $last_seen_at
- * @property array|null $context
+ * @property array<string, mixed>|null $context
  * @property string $status
  * @property string|null $matched_area_id
  * @property string|null $matched_by
