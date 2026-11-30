@@ -10,12 +10,10 @@ use AIArmada\AffiliateNetwork\Exceptions\CapExceededException;
 use AIArmada\AffiliateNetwork\Exceptions\RestrictionViolatedException;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\OfferRecord;
-use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Api\DealRateOverride;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
-use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\AffiliateNetwork\Platform\AffiliateProfileGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
@@ -126,14 +124,14 @@ final class PostConversionLeg
             $leg = $connection->transaction(function () use ($attributes, $affiliateId, $connection, $offerId, $idempotencyKey, $effectiveStatus, $commission, $payout, $occurredAt): NetworkConversionLeg {
                 $this->affiliateProfileGuard->lockForWrite($affiliateId, spl_object_id($connection));
 
-                AffiliateOffer::query()->withoutGlobalScopes()->whereKey($offerId)->lockForUpdate()->first();
+                $lockedOffer = $this->catalog->lockOfferUnscoped($offerId, spl_object_id($connection));
 
                 $siteId = $attributes['site_id'];
-                $lockedSite = $siteId === null ? null : AffiliateSite::query()
-                    ->withoutGlobalScopes()
-                    ->whereKey($siteId)
-                    ->lockForUpdate()
-                    ->first();
+                if ($lockedOffer !== null && $lockedOffer->siteId !== $siteId) {
+                    throw new \InvalidArgumentException('Conversion site does not match the offer site.');
+                }
+
+                $lockedSite = $siteId === null ? null : $this->sites->lockSiteUnscoped($siteId, spl_object_id($connection));
 
                 $existing = $this->findByIdempotencyKey($idempotencyKey);
 
@@ -144,12 +142,12 @@ final class PostConversionLeg
                 if (in_array($effectiveStatus, [LegStatus::Pending, LegStatus::Posted], true) && $commission > 0) {
                     $this->caps->check($offerId, $affiliateId, $payout, $occurredAt);
 
-                    if ($lockedSite !== null && $lockedSite->prepaid_balance_minor !== null) {
-                        if ($lockedSite->prepaid_balance_minor < $commission) {
+                    if ($lockedSite !== null && $lockedSite->prepaidBalanceMinor !== null) {
+                        if ($lockedSite->prepaidBalanceMinor < $commission) {
                             throw CapExceededException::forOffer($offerId, 'site_prepaid_balance');
                         }
 
-                        $this->sites->adjustPrepaidBalance((string) $lockedSite->getKey(), -$commission);
+                        $this->sites->adjustPrepaidBalance($lockedSite->id, -$commission);
                     }
                 }
 

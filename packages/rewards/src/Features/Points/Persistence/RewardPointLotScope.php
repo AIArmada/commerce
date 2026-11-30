@@ -4,14 +4,29 @@ declare(strict_types=1);
 
 namespace AIArmada\Rewards\Features\Points\Persistence;
 
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use AIArmada\Rewards\Features\Entitlements\Api\RewardAwardLockApi;
 use AIArmada\Rewards\Features\Points\Models\RewardPointLot;
 use AIArmada\Rewards\Features\Points\Models\RewardPointMovement;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
+use Illuminate\Auth\Access\AuthorizationException;
 use InvalidArgumentException;
 
 final class RewardPointLotScope
 {
+    public static function currentOwnerScope(): string
+    {
+        if (! config('rewards.owner.enabled', true)) {
+            return OwnerScopeKey::GLOBAL;
+        }
+
+        $owner = OwnerContext::resolve();
+        OwnerContext::assertResolvedOrExplicitGlobal($owner);
+
+        return OwnerScopeKey::forOwner($owner);
+    }
+
     /**
      * @param  iterable<RewardPointLot>  $lots
      * @param  array<string, bool>  $memo
@@ -22,6 +37,10 @@ final class RewardPointLotScope
         $programIds = [];
 
         foreach ($lots as $lot) {
+            if (config('rewards.owner.enabled', true) && $lot->program_id === null && $lot->owner_scope !== self::currentOwnerScope()) {
+                throw new AuthorizationException('Point lot belongs to a different owner scope.');
+            }
+
             if ($lot->award_id !== null) {
                 $awardIds[$lot->award_id] = true;
             }

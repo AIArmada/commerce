@@ -10,7 +10,7 @@ use AIArmada\Rewards\Enums\RewardPointMovementKind;
 use AIArmada\Rewards\Features\Points\Models\RewardPointLot;
 use AIArmada\Rewards\Features\Points\Models\RewardPointMovement;
 use AIArmada\Rewards\Features\Points\Persistence\RewardPointLotScope;
-use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
+use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -47,7 +47,7 @@ final class RewardPointLedger
             . ' AND NOT EXISTS (SELECT 1 FROM ' . $movementTable . ' x WHERE x.linked_movement_id = r.id)), 0) > 0';
 
         return RewardPointLot::query()
-            ->when(RewardProgram::ownerScopeConfig()->enabled, static fn (Builder $query): Builder => $query->whereIn('program_id', RewardProgram::query()->select('id')))
+            ->when(config('rewards.owner.enabled', true), static fn (Builder $query): Builder => $query->where(fn (Builder $scope): Builder => $scope->whereIn('program_id', app(RewardProgramLockApi::class)->accessibleProgramIds())->orWhere(fn (Builder $unbound): Builder => $unbound->where('owner_scope', RewardPointLotScope::currentOwnerScope())->where(fn (Builder $missing): Builder => $missing->whereNull('program_id')->orWhereNotIn('program_id', app(RewardProgramLockApi::class)->allProgramIds())))))
             ->where('recipient_type', $recipientType)
             ->where('recipient_id', $recipientId)
             ->where('family_key', $familyKey)
@@ -242,7 +242,7 @@ final class RewardPointLedger
             ->where('l.recipient_id', $recipientId)
             ->where('l.family_key', $familyKey)
             ->where('l.unit', $unit)
-            ->when(RewardProgram::ownerScopeConfig()->enabled, static fn (\Illuminate\Database\Query\Builder $query): \Illuminate\Database\Query\Builder => $query->whereIn('l.program_id', RewardProgram::query()->select('id')))
+            ->when(config('rewards.owner.enabled', true), static fn (\Illuminate\Database\Query\Builder $query): \Illuminate\Database\Query\Builder => $query->where(fn (\Illuminate\Database\Query\Builder $scope): \Illuminate\Database\Query\Builder => $scope->whereIn('l.program_id', app(RewardProgramLockApi::class)->accessibleProgramIds())->orWhere(fn (\Illuminate\Database\Query\Builder $unbound): \Illuminate\Database\Query\Builder => $unbound->where('l.owner_scope', RewardPointLotScope::currentOwnerScope())->where(fn (\Illuminate\Database\Query\Builder $missing): \Illuminate\Database\Query\Builder => $missing->whereNull('l.program_id')->orWhereNotIn('l.program_id', app(RewardProgramLockApi::class)->allProgramIds())))))
             ->groupBy('l.id', 'l.available_at', 'l.expires_at', 'l.program_id', 'l.award_id')
             ->selectRaw(
                 'l.id, l.program_id, l.award_id, l.available_at, l.expires_at,'

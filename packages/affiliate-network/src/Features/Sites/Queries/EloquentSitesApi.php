@@ -30,6 +30,18 @@ final class EloquentSitesApi implements SitesApi
         return $this->lookup->findByIdUnscoped($siteId)?->toRecord();
     }
 
+    public function lockSiteUnscoped(string $siteId, int $connectionId): ?SiteRecord
+    {
+        $query = AffiliateSite::query()->withoutGlobalScopes();
+        $connection = $query->getConnection();
+
+        if (spl_object_id($connection) !== $connectionId || $connection->transactionLevel() === 0) {
+            throw new \LogicException('Site locking requires the conversion transaction connection.');
+        }
+
+        return $query->whereKey($siteId)->lockForUpdate()->first()?->toRecord();
+    }
+
     public function findByIdOrDomainUnscoped(string $identifier): ?SiteRecord
     {
         return $this->lookup->findByIdOrDomainUnscoped($identifier)?->toRecord();

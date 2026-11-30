@@ -340,6 +340,7 @@ final readonly class RefundRewardPointsAction
             $nextSeq++;
 
             $lot = RewardPointLot::query()->create([
+                'owner_scope' => $original->owner_scope,
                 'recipient_type' => $original->recipient_type,
                 'recipient_id' => $original->recipient_id,
                 'family_key' => $original->family_key,

@@ -15,6 +15,7 @@ return new class extends Migration
         Schema::create(config('rewards.database.tables.point_lots', 'reward_point_lots'), function (Blueprint $table): void {
 
             $table->uuid('id')->primary();
+            $table->string('owner_scope', 64)->default('global')->index();
             $table->string('recipient_type', 64)->index();
             $table->foreignUuid('recipient_id')->index();
             $table->string('family_key', 64)->index();

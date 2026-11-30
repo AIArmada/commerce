@@ -10,6 +10,7 @@ use AIArmada\Rewards\Features\Entitlements\Api\RewardAwardLockApi;
 use AIArmada\Rewards\Features\Points\Models\RewardPointLot;
 use AIArmada\Rewards\Features\Points\Models\RewardPointMovement;
 use AIArmada\Rewards\Features\Points\Persistence\RewardPointBucketLock;
+use AIArmada\Rewards\Features\Points\Persistence\RewardPointLotScope;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use AIArmada\Rewards\Persistence\RewardUniqueViolation;
 use AIArmada\Rewards\Support\RewardDeadlock;
@@ -185,6 +186,7 @@ final readonly class CreditRewardPointsAction
         $seq = RewardPointBucketLock::allocateSequences($bucket, 1);
 
         $lot = RewardPointLot::query()->create([
+            'owner_scope' => RewardPointLotScope::currentOwnerScope(),
             'recipient_type' => $recipientType,
             'recipient_id' => $recipientId,
             'family_key' => $familyKey,
@@ -241,6 +243,8 @@ final readonly class CreditRewardPointsAction
         if (! $lot instanceof RewardPointLot) {
             throw new InvalidArgumentException('Credit operation key is already bound to different terms; supply a fresh key.');
         }
+
+        RewardPointLotScope::assertAccessible([$lot]);
 
         $lotAvailable = $lot->available_at instanceof CarbonImmutable
             ? $lot->available_at->format('Y-m-d H:i:s')

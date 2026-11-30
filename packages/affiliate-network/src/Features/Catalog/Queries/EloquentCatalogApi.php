@@ -34,6 +34,18 @@ final class EloquentCatalogApi implements CatalogApi
             ?->toRecord();
     }
 
+    public function lockOfferUnscoped(string $offerId, int $connectionId): ?OfferRecord
+    {
+        $query = AffiliateOffer::query()->withoutGlobalScopes();
+        $connection = $query->getConnection();
+
+        if (spl_object_id($connection) !== $connectionId || $connection->transactionLevel() === 0) {
+            throw new \LogicException('Offer locking requires the conversion transaction connection.');
+        }
+
+        return $query->whereKey($offerId)->lockForUpdate()->first()?->toRecord();
+    }
+
     public function findCreativeUnscoped(string $creativeId): ?CreativeRecord
     {
         return AffiliateOfferCreative::query()

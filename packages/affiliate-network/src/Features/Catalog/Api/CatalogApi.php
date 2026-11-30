@@ -11,6 +11,8 @@ interface CatalogApi
 {
     public function findOfferUnscoped(string $offerId): ?OfferRecord;
 
+    public function lockOfferUnscoped(string $offerId, int $connectionId): ?OfferRecord;
+
     public function findCreativeUnscoped(string $creativeId): ?CreativeRecord;
 
     public function findPublicOffer(string $offerId): ?OfferRecord;
