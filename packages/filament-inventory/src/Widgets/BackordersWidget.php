@@ -22,7 +22,8 @@ final class BackordersWidget extends TableWidget
 
     public static function canView(): bool
     {
-        return config('filament-inventory.features.backorders_widget', true);
+        return config('filament-inventory.features.backorders_widget', true)
+            && \Illuminate\Support\Facades\Gate::allows('viewAny', InventoryBackorder::class);
     }
 
     public function table(Table $table): Table

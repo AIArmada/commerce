@@ -22,7 +22,8 @@ final class ExpiringBatchesWidget extends TableWidget
 
     public static function canView(): bool
     {
-        return config('filament-inventory.features.expiring_batches_widget', true);
+        return config('filament-inventory.features.expiring_batches_widget', true)
+            && \AIArmada\FilamentInventory\Resources\InventoryBatchResource::canViewAny();
     }
 
     public function table(Table $table): Table

@@ -17,7 +17,8 @@ final class InventoryKpiWidget extends StatsOverviewWidget
 
     public static function canView(): bool
     {
-        return config('filament-inventory.features.kpi_widget', true);
+        return config('filament-inventory.features.kpi_widget', true)
+            && \AIArmada\FilamentInventory\Resources\InventoryLevelResource::canViewAny();
     }
 
     protected function getStats(): array

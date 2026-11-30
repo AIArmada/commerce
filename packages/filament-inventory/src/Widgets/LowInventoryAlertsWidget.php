@@ -21,7 +21,8 @@ final class LowInventoryAlertsWidget extends TableWidget
 
     public static function canView(): bool
     {
-        return config('filament-inventory.features.low_stock_widget', true);
+        return config('filament-inventory.features.low_stock_widget', true)
+            && \AIArmada\FilamentInventory\Resources\InventoryLevelResource::canViewAny();
     }
 
     public function table(Table $table): Table

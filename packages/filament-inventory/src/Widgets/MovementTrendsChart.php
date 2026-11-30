@@ -19,7 +19,8 @@ final class MovementTrendsChart extends ChartWidget
 
     public static function canView(): bool
     {
-        return config('filament-inventory.features.movement_trends_chart', true);
+        return config('filament-inventory.features.movement_trends_chart', true)
+            && \AIArmada\FilamentInventory\Resources\InventoryMovementResource::canViewAny();
     }
 
     protected function getData(): array

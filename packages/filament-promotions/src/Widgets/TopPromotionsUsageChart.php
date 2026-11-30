@@ -9,6 +9,11 @@ use Filament\Widgets\ChartWidget;
 
 final class TopPromotionsUsageChart extends ChartWidget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentPromotions\Resources\PromotionResource::canViewAny();
+    }
+
     protected static ?int $sort = 11;
 
     protected ?string $heading = 'Top Promotions by Orders';

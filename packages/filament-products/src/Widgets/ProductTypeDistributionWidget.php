@@ -16,6 +16,11 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
  */
 final class ProductTypeDistributionWidget extends BaseWidget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentProducts\Resources\ProductResource::canViewAny();
+    }
+
     protected static ?int $sort = 2;
 
     protected function getStats(): array

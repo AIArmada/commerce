@@ -23,7 +23,8 @@ final class AbcAnalysisChart extends ChartWidget
 
     public static function canView(): bool
     {
-        return config('filament-inventory.features.abc_analysis_chart', true);
+        return config('filament-inventory.features.abc_analysis_chart', true)
+            && \AIArmada\FilamentInventory\Resources\InventoryLevelResource::canViewAny();
     }
 
     public function getDescription(): string

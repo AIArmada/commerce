@@ -11,6 +11,11 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 
 final class PromotionStatsWidget extends StatsOverviewWidget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentPromotions\Resources\PromotionResource::canViewAny();
+    }
+
     protected static ?int $sort = 10;
 
     protected function getStats(): array

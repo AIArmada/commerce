@@ -14,6 +14,11 @@ use Illuminate\Database\Eloquent\Builder;
 
 final class TopSellingProductsWidget extends BaseWidget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentProducts\Resources\ProductResource::canViewAny();
+    }
+
     protected static ?int $sort = 3;
 
     protected int | string | array $columnSpan = 'full';

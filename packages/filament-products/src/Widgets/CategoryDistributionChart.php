@@ -11,6 +11,11 @@ use Filament\Widgets\ChartWidget;
 
 final class CategoryDistributionChart extends ChartWidget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentProducts\Resources\ProductResource::canViewAny() && \AIArmada\FilamentProducts\Resources\CategoryResource::canViewAny();
+    }
+
     protected ?string $heading = 'Products by Category';
 
     protected static ?int $sort = 4;
