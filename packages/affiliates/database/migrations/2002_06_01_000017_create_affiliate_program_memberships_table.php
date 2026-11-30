@@ -16,7 +16,7 @@ return new class extends Migration
             $table->uuid('id')->primary();
             $table->foreignUuid('affiliate_id');
             $table->foreignUuid('program_id');
-            $table->foreignUuid('tier_id')->nullable();
+            $table->foreignUuid('tier_id')->nullable()->index();
             $table->string('status')->default('pending');
             $table->timestampTz('applied_at');
             $table->timestampTz('approved_at')->nullable();

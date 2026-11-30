@@ -30,6 +30,7 @@ return new class extends Migration
             $table->timestampTz('archived_at')->nullable();
             $table->{$jsonType}('metadata')->nullable();
             $table->timestampsTz();
+            $table->index(['owner_type', 'owner_id', 'status', 'sort_order'], 'bookmark_collections_owner_status_sort_idx');
         });
     }
 };
