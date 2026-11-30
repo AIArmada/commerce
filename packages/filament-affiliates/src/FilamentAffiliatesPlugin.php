@@ -8,6 +8,7 @@ use AIArmada\FilamentAffiliates\Contracts\AdminPanelContribution;
 use AIArmada\FilamentAffiliates\Platform\ExtensionRegistry;
 use Filament\Contracts\Plugin;
 use Filament\Panel;
+use Filament\Widgets\Widget;
 
 final class FilamentAffiliatesPlugin implements Plugin
 {
@@ -65,7 +66,7 @@ final class FilamentAffiliatesPlugin implements Plugin
         return $result;
     }
 
-    /** @return list<class-string<\Filament\Widgets\Widget>> */
+    /** @return list<class-string<Widget>> */
     private function getWidgets(): array
     {
         $features = $this->getAdminFeatures();

@@ -21,6 +21,7 @@ use AIArmada\FilamentInventory\Widgets\MovementTrendsChart;
 use AIArmada\FilamentInventory\Widgets\ReorderSuggestionsWidget;
 use Filament\Contracts\Plugin;
 use Filament\Panel;
+use Filament\Widgets\Widget;
 
 final class FilamentInventoryPlugin implements Plugin
 {
@@ -75,7 +76,7 @@ final class FilamentInventoryPlugin implements Plugin
     }
 
     /**
-     * @return list<class-string<\Filament\Widgets\Widget>>
+     * @return list<class-string<Widget>>
      */
     private function getWidgets(): array
     {

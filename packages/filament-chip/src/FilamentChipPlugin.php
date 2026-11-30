@@ -16,6 +16,7 @@ use AIArmada\FilamentChip\Widgets\RecentTransactionsWidget;
 use AIArmada\FilamentChip\Widgets\RevenueChartWidget;
 use Filament\Contracts\Plugin;
 use Filament\Panel;
+use Filament\Widgets\Widget;
 
 /**
  * Filament CHIP Plugin
@@ -107,7 +108,7 @@ final class FilamentChipPlugin implements Plugin
     }
 
     /**
-     * @return list<class-string<\Filament\Widgets\Widget>>
+     * @return list<class-string<Widget>>
      */
     private function getWidgets(): array
     {
