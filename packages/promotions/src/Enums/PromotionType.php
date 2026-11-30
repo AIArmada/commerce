@@ -6,9 +6,6 @@ namespace AIArmada\Promotions\Enums;
 
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 
-/**
- * Promotion discount type.
- */
 enum PromotionType: string
 {
     case Percentage = 'percentage';

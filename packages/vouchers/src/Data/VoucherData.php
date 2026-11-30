@@ -73,15 +73,6 @@ final readonly class VoucherData implements JsonSerializable
     }
 
     /**
-     * Create from an array with sensible defaults.
-     *
-     * This method provides convenient array-based construction with default values.
-     *
-     * IMPORTANT: All monetary values must be integers:
-     * - `value`: cents for fixed amounts, basis points for percentages (e.g., 1000 = 10%)
-     * - `min_cart_value`: cents (e.g., 5000 = $50.00)
-     * - `max_discount`: cents (e.g., 10000 = $100.00)
-     *
      * @param  array<string, mixed>  $data
      *
      * @throws InvalidArgumentException If float values are passed where integers are expected
@@ -94,7 +85,6 @@ final readonly class VoucherData implements JsonSerializable
             }
         }
 
-        // Validate integer fields - prevent silent float truncation
         self::validateIntegerField($data, 'value', 'cents for fixed amounts or basis points for percentages');
         self::validateIntegerField($data, 'min_cart_value', 'cents');
         self::validateIntegerField($data, 'max_discount', 'cents');
@@ -104,7 +94,6 @@ final readonly class VoucherData implements JsonSerializable
         self::validateIntegerField($data, 'affiliate_commission_value', 'basis points or cents');
         self::validateAffiliateUplineLevels($data['affiliate_upline_levels'] ?? null);
 
-        // Normalize enums if passed as strings
         $type = $data['type'] ?? VoucherType::Fixed;
         if (is_string($type)) {
             $type = VoucherType::from($type);
@@ -113,10 +102,8 @@ final readonly class VoucherData implements JsonSerializable
         $status = $data['status'] ?? VoucherStatus::Active;
         $status = $status instanceof VoucherStatus ? $status : VoucherStatus::from($status);
 
-        // Get currency with config fallback
         $currency = $data['currency'] ?? (string) config('vouchers.default_currency', 'MYR');
 
-        // Convert date strings to DateTime objects
         $startsAt = $data['starts_at'] ?? null;
         if (is_string($startsAt)) {
             $startsAt = new DateTimeImmutable($startsAt);
@@ -165,49 +152,31 @@ final readonly class VoucherData implements JsonSerializable
         );
     }
 
-    /**
-     * Check if the voucher is currently active.
-     */
     public function isActive(): bool
     {
         return $this->status === VoucherStatus::Active;
     }
 
-    /**
-     * Check if the voucher is a percentage discount.
-     */
     public function isPercentage(): bool
     {
         return $this->type === VoucherType::Percentage;
     }
 
-    /**
-     * Check if the voucher is a fixed amount discount.
-     */
     public function isFixed(): bool
     {
         return $this->type === VoucherType::Fixed;
     }
 
-    /**
-     * Check if the voucher provides free shipping.
-     */
     public function isFreeShipping(): bool
     {
         return $this->type === VoucherType::FreeShipping;
     }
 
-    /**
-     * Check if the voucher is a compound type.
-     */
     public function isCompound(): bool
     {
         return $this->type->isCompound();
     }
 
-    /**
-     * Check if the voucher has expired.
-     */
     public function hasExpired(): bool
     {
         if ($this->expiresAt === null) {
@@ -217,9 +186,6 @@ final readonly class VoucherData implements JsonSerializable
         return $this->expiresAt < CarbonImmutable::now();
     }
 
-    /**
-     * Check if the voucher has started.
-     */
     public function hasStarted(): bool
     {
         if ($this->startsAt === null) {
@@ -229,17 +195,11 @@ final readonly class VoucherData implements JsonSerializable
         return $this->startsAt <= CarbonImmutable::now();
     }
 
-    /**
-     * Check if the voucher is within its valid date range.
-     */
     public function isWithinDateRange(): bool
     {
         return $this->hasStarted() && ! $this->hasExpired();
     }
 
-    /**
-     * Check if the voucher has a minimum cart value requirement.
-     */
     public function hasMinCartValue(): bool
     {
         return $this->minCartValue !== null && $this->minCartValue > 0;
@@ -259,9 +219,6 @@ final readonly class VoucherData implements JsonSerializable
         return $cartValue >= $this->minCartValue;
     }
 
-    /**
-     * Get the formatted value for display.
-     */
     public function getFormattedValue(): string
     {
         if ($this->isPercentage()) {
@@ -276,8 +233,6 @@ final readonly class VoucherData implements JsonSerializable
     }
 
     /**
-     * Validate that a field contains an integer value.
-     *
      * @param  array<string, mixed>  $data
      *
      * @throws InvalidArgumentException If a float is passed
