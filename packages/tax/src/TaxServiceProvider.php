@@ -6,8 +6,11 @@ namespace AIArmada\Tax;
 
 use AIArmada\CommerceSupport\Support\SettingsMigrationPath;
 use AIArmada\Tax\Commands\InstallCountryTaxCommand;
+use AIArmada\Tax\Commands\ScheduleCountryTaxRateCommand;
 use AIArmada\Tax\Contracts\TaxCalculatorInterface;
+use AIArmada\Tax\Contracts\TaxJurisdictionPolicyInterface;
 use AIArmada\Tax\Contracts\TaxZoneResolverCacheInterface;
+use AIArmada\Tax\Services\ConfiguredTaxJurisdictionPolicy;
 use AIArmada\Tax\Services\RateApplier\StandardRateApplier;
 use AIArmada\Tax\Services\RateApplier\TaxRateApplierInterface;
 use AIArmada\Tax\Services\TaxCalculator;
@@ -29,12 +32,14 @@ final class TaxServiceProvider extends PackageServiceProvider
             ->hasConfigFile()
             ->runsMigrations()
             ->discoversMigrations()
-            ->hasCommand(InstallCountryTaxCommand::class);
+            ->hasCommand(InstallCountryTaxCommand::class)
+            ->hasCommand(ScheduleCountryTaxRateCommand::class);
     }
 
     public function packageRegistered(): void
     {
         $this->app->singleton(TaxCountryRegistry::class);
+        $this->app->scoped(TaxJurisdictionPolicyInterface::class, ConfiguredTaxJurisdictionPolicy::class);
         $this->app->scoped(TaxZoneResolverInterface::class, CompositeZoneResolver::class);
         $this->app->singleton(TaxRateApplierInterface::class, StandardRateApplier::class);
 

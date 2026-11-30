@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace AIArmada\Checkout\Drivers;
 
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Runtime\CheckoutTaxContextResolver;
 use AIArmada\Checkout\Runtime\CheckoutTaxProvider;
 use AIArmada\Checkout\Support\CheckoutTaxSnapshot;
 use AIArmada\Tax\Contracts\TaxCalculatorInterface;
 use AIArmada\Tax\Data\TaxResultData;
 use AIArmada\Tax\Services\TaxCalculationMemo;
+use InvalidArgumentException;
 
 final class TaxAdapter implements CheckoutTaxProvider
 {
@@ -29,6 +31,7 @@ final class TaxAdapter implements CheckoutTaxProvider
 
         $context = $this->buildTaxContext($session);
         $context['_tax_memo'] = new TaxCalculationMemo;
+        $contextResolver = app(CheckoutTaxContextResolver::class);
         $taxableItems = $this->buildTaxableItems($session);
 
         $totalTax = 0;
@@ -56,10 +59,17 @@ final class TaxAdapter implements CheckoutTaxProvider
             }
 
             $evaluatedAny = true;
+            $resolved = $contextResolver->resolve($session, (string) $lineId);
+            $taxClass = array_key_exists('tax_class', $resolved) ? $resolved['tax_class'] : ($taxableItem['tax_class'] ?? 'standard');
+
+            if (! is_string($taxClass) || mb_trim($taxClass) === '') {
+                throw new InvalidArgumentException('Checkout tax class must be a non-empty string.');
+            }
+
             $result = $taxCalculator->calculateTax(
                 amountInCents: $lineTaxableAmount,
-                taxClass: (string) ($taxableItem['tax_class'] ?? 'standard'),
-                context: $context,
+                taxClass: $taxClass,
+                context: $this->supplyContext($context, $resolved),
             );
 
             $taxableAmount += $lineTaxableAmount;
@@ -76,7 +86,7 @@ final class TaxAdapter implements CheckoutTaxProvider
             $evaluatedAny = true;
             $shippingResult = $taxCalculator->calculateShippingTax(
                 shippingAmountInCents: $session->shipping_total,
-                context: $context,
+                context: $this->supplyContext($context, $contextResolver->resolve($session, null)),
             );
 
             $shippingAdditionalTax = $shippingResult->includedInPrice ? 0 : $shippingResult->taxAmount;
@@ -126,6 +136,20 @@ final class TaxAdapter implements CheckoutTaxProvider
             'taxable_amount' => max(0, $session->subtotal - $session->discount_total),
             'exempt' => false,
         ];
+    }
+
+    /**
+     * Preserve the checkout-owned identity, currency and calculation instant.
+     *
+     * @param  array<string, mixed>  $base
+     * @param  array<string, mixed>  $resolved
+     * @return array<string, mixed>
+     */
+    private function supplyContext(array $base, array $resolved): array
+    {
+        $protected = array_fill_keys(['_tax_memo', 'currency', 'calculated_at', 'customer_id', 'customer_type', 'exemptable', 'exemptable_id', 'exemptable_type', 'customer', 'owner', 'zone_id', 'is_shipping', 'tax_class'], true);
+
+        return array_replace($base, array_diff_key($resolved, $protected));
     }
 
     /**

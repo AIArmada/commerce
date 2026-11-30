@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Fixtures\TaxGeography;
 use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Data\RecordReference;
@@ -21,16 +22,20 @@ use AIArmada\FilamentTax\Resources\TaxClassResource\Tables\TaxClassesTable;
 use AIArmada\FilamentTax\Resources\TaxExemptionResource;
 use AIArmada\FilamentTax\Resources\TaxExemptionResource\Tables\TaxExemptionsTable;
 use AIArmada\FilamentTax\Resources\TaxRateResource;
+use AIArmada\FilamentTax\Resources\TaxRateResource\Pages\ViewTaxRate;
 use AIArmada\FilamentTax\Resources\TaxRateResource\Tables\TaxRatesTable;
 use AIArmada\FilamentTax\Resources\TaxZoneResource;
 use AIArmada\FilamentTax\Resources\TaxZoneResource\Pages\ListTaxZones;
+use AIArmada\FilamentTax\Resources\TaxZoneResource\Pages\ViewTaxZone;
 use AIArmada\FilamentTax\Resources\TaxZoneResource\RelationManagers\RatesRelationManager\Tables\RatesTable;
 use AIArmada\FilamentTax\Resources\TaxZoneResource\Tables\TaxZonesTable;
 use AIArmada\FilamentTax\Widgets\ExpiringExemptionsWidget;
+use AIArmada\Tax\Actions\InstallCountryTaxAction;
 use AIArmada\Tax\Models\TaxClass;
 use AIArmada\Tax\Models\TaxExemption;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
+use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\Select;
@@ -53,6 +58,7 @@ use Livewire\Component as LivewireComponent;
 uses(TestCase::class);
 
 beforeEach(function (): void {
+    TaxGeography::seed();
     $taxConfig = require dirname(__DIR__, 4) . '/packages/tax/config/tax.php';
     config()->set('tax.features.exemptions.entities', $taxConfig['features']['exemptions']['entities']);
 
@@ -171,7 +177,7 @@ function roundTwoFindAction(Table $table, string $name): Action
 function roundTwoFindComponent(array $components, string $name): ?Component
 {
     foreach ($components as $component) {
-        if (! $component instanceof Component) {
+        if (($component instanceof Component) === false) {
             continue;
         }
 
@@ -713,4 +719,133 @@ it('requires all three creation permissions before installing a country preset',
 
     expect($zone->is_default)->toBeTrue()
         ->and(TaxRate::query()->where('zone_id', $zone->id)->where('rate', 900)->exists())->toBeTrue();
+});
+
+it('requires both zone and rate view permissions for the country rate review', function (): void {
+    config()->set('tax.features.owner.enabled', false);
+    test()->actingAs(roundTwoUser('country-review-action@example.com'));
+
+    $zone = TaxZone::query()->create(['name' => 'Singapore', 'code' => 'SG', 'country_id' => TaxGeography::country('SG')->id]);
+
+    $action = function () use ($zone): Action {
+        $page = new class extends ViewTaxZone
+        {
+            public function getHeaderActions(): array
+            {
+                return parent::getHeaderActions();
+            }
+        };
+        $page->record = $zone;
+
+        return collect($page->getHeaderActions())->first(fn (Action $candidate): bool => $candidate->getName() === 'reviewCountryRates');
+    };
+
+    expect($action()->isAuthorized())->toBeFalse();
+
+    roundTwoGrant('tax.zones.view');
+    expect($action()->isAuthorized())->toBeFalse();
+
+    roundTwoGrant('tax.rates.view');
+    expect($action()->isAuthorized())->toBeTrue();
+});
+
+it('requires rate creation and update permissions plus zone and rate view before scheduling', function (): void {
+    config()->set('tax.features.owner.enabled', false);
+    test()->actingAs(roundTwoUser('country-schedule-action@example.com'));
+    app(InstallCountryTaxAction::class)->execute('TH');
+
+    $zone = TaxZone::query()->where('code', 'TH')->firstOrFail();
+    $rate = TaxRate::query()->where('zone_id', $zone->id)->where('rate', 700)->firstOrFail();
+
+    $action = function () use ($rate): Action {
+        $page = new class extends ViewTaxRate
+        {
+            public function getHeaderActions(): array
+            {
+                return parent::getHeaderActions();
+            }
+        };
+        $page->record = $rate;
+
+        return collect($page->getHeaderActions())->first(fn (Action $candidate): bool => $candidate->getName() === 'scheduleCountryRate');
+    };
+
+    expect($action()->isAuthorized())->toBeFalse()
+        ->and(fn () => $action()->call(['data' => ['transition' => '700|1000|2027-09-30T17:00:00Z']]))->toThrow(AuthorizationException::class);
+
+    roundTwoGrant('tax.rates.view', 'tax.rates.update', 'tax.rates.create');
+    expect($action()->isAuthorized())->toBeFalse();
+
+    roundTwoGrant('tax.zones.view');
+    expect($action()->isAuthorized())->toBeTrue();
+
+    CarbonImmutable::setTestNow(new CarbonImmutable('2026-11-30T00:00:00Z'));
+
+    try {
+        expect(fn () => $action()->call(['data' => ['transition' => '700|999|2027-09-30T17:00:00Z']]))->toThrow(ValidationException::class)
+            ->and($rate->refresh()->effective_until?->toIso8601String())->toBe('2027-09-30T17:00:00+00:00');
+    } finally {
+        CarbonImmutable::setTestNow();
+    }
+});
+
+it('does not authorize a global zone review from an owned scope even when global reads are enabled', function (): void {
+    config(['tax.features.owner.enabled' => true, 'tax.features.owner.include_global' => true]);
+    $user = roundTwoUser('global-country-review@example.com');
+    test()->actingAs($user);
+    roundTwoGrant('tax.zones.view', 'tax.rates.view');
+
+    $global = OwnerContext::withOwner(null, function (): TaxZone {
+        app(InstallCountryTaxAction::class)->execute('SG');
+
+        return TaxZone::query()->where('code', 'SG')->firstOrFail();
+    });
+
+    OwnerContext::withOwner($user, function () use ($global): void {
+        app(InstallCountryTaxAction::class)->execute('SG');
+
+        $page = new class extends ViewTaxZone
+        {
+            public function getHeaderActions(): array
+            {
+                return parent::getHeaderActions();
+            }
+        };
+        $page->record = $global;
+        $action = collect($page->getHeaderActions())->first(fn (Action $candidate): bool => $candidate->getName() === 'reviewCountryRates');
+
+        expect($action->isAuthorized())->toBeFalse();
+    });
+});
+
+it('hides scheduling choices when installed rates conflict or the zone differs from its preset', function (): void {
+    config(['tax.features.owner.enabled' => false]);
+    test()->actingAs(roundTwoUser('country-schedule-conflict@example.com'));
+    roundTwoGrant('tax.zones.view', 'tax.rates.view', 'tax.rates.update', 'tax.rates.create');
+    app(InstallCountryTaxAction::class)->execute('TH');
+    $zone = TaxZone::query()->where('code', 'TH')->firstOrFail();
+    $rate = TaxRate::query()->where('zone_id', $zone->id)->where('rate', 700)->firstOrFail();
+    $future = TaxRate::query()->where('zone_id', $zone->id)->where('rate', 1000)->firstOrFail();
+    $rate->update(['effective_until' => null]);
+
+    $options = function () use ($rate): array {
+        $page = new ViewTaxRate;
+        $page->record = $rate->refresh();
+        $method = new ReflectionMethod($page, 'presetTransitionOptions');
+
+        return $method->invoke($page);
+    };
+
+    CarbonImmutable::setTestNow(new CarbonImmutable('2026-11-30T00:00:00Z'));
+
+    try {
+        expect($options())->toBeEmpty();
+        $future->delete();
+        expect($options())->toHaveKey('700|1000|2027-09-30T17:00:00Z');
+
+        $zone->update(['priority' => 99]);
+        expect($options())->toBeEmpty();
+    } finally {
+        CarbonImmutable::setTestNow();
+    }
 });

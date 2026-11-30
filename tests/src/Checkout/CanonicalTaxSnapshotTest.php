@@ -6,19 +6,27 @@ use AIArmada\Checkout\Data\PaymentStatus;
 use AIArmada\Checkout\Drivers\TaxAdapter;
 use AIArmada\Checkout\Exceptions\MissingPaymentGatewayException;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Runtime\CheckoutTaxContextResolver;
 use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
 use AIArmada\Checkout\Steps\CreateOrderStep;
 use AIArmada\Checkout\Steps\ProcessPaymentStep;
+use AIArmada\Commerce\Tests\Fixtures\TaxGeography;
 use AIArmada\Customers\Models\Customer;
 use AIArmada\Orders\Contracts\OrderMetadataWriter;
 use AIArmada\Orders\Contracts\OrderServiceInterface;
 use AIArmada\Orders\Data\OrderIntakeData;
 use AIArmada\Orders\Models\Order;
+use AIArmada\Tax\Actions\InstallCountryTaxAction;
 use AIArmada\Tax\Contracts\TaxCalculatorInterface;
+use AIArmada\Tax\Contracts\TaxJurisdictionPolicyInterface;
+use AIArmada\Tax\Countries\Systems\IndiaTaxSystem;
+use AIArmada\Tax\Data\TaxJurisdictionData;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
+use AIArmada\Tax\Services\ConfiguredTaxJurisdictionPolicy;
 use AIArmada\Tax\Services\RateApplier\StandardRateApplier;
 use AIArmada\Tax\Services\TaxCalculator;
+use AIArmada\Tax\Services\TaxCountryRegistry;
 use AIArmada\Tax\Services\ZoneResolver\AddressZoneResolver;
 use AIArmada\Tax\Settings\TaxSettings;
 use Illuminate\Support\Facades\DB;
@@ -215,10 +223,11 @@ it('does not advertise an exemption when no taxable line was evaluated', functio
 });
 
 it('memoizes rates and exemptions across a multi-line tax calculation', function (): void {
+    TaxGeography::seed();
     $zone = TaxZone::query()->create([
         'name' => 'Memo Zone',
         'code' => 'MEMO-ZONE',
-        'countries' => ['MY'],
+        'country_id' => TaxGeography::country('MY')->id,
         'is_active' => true,
     ]);
 
@@ -230,6 +239,7 @@ it('memoizes rates and exemptions across a multi-line tax calculation', function
         'is_active' => true,
     ]);
 
+    app()->instance(TaxJurisdictionPolicyInterface::class, new ConfiguredTaxJurisdictionPolicy);
     app()->instance(TaxCalculatorInterface::class, new TaxCalculator(
         new AddressZoneResolver(enabled: true, addressPriority: 'shipping'),
         new StandardRateApplier,
@@ -279,5 +289,90 @@ it('memoizes rates and exemptions across a multi-line tax calculation', function
     expect($result['total'])->toBe(1200)
         ->and($queries->filter(fn (string $query): bool => str_contains($query, 'tax_rates'))->count())->toBe(1)
         ->and($queries->filter(fn (string $query): bool => str_contains($query, 'tax_exemptions'))->count())->toBe(1)
-        ->and($queries->filter(fn (string $query): bool => str_contains($query, 'tax_zones'))->count())->toBe(1);
+        ->and($queries->filter(fn (string $query): bool => str_contains($query, 'tax_zones'))->count())->toBe(2);
+});
+
+it('preserves layered jurisdiction components in checkout totals and breakdowns', function (): void {
+    TaxGeography::seed();
+    TaxSettings::fake([
+        'enabled' => true,
+        'pricesIncludeTax' => false,
+        'shippingTaxable' => true,
+    ]);
+    $base = TaxZone::query()->create(['name' => 'State', 'code' => 'TEST-STATE', 'country_id' => TaxGeography::country('US')->id, 'state_id' => TaxGeography::state('US', 'CA')->id, 'jurisdiction_level' => 'state', 'shipping_taxable' => true]);
+    $local = TaxZone::query()->create(['name' => 'County', 'code' => 'TEST-COUNTY', 'country_id' => TaxGeography::country('US')->id, 'state_id' => TaxGeography::state('US', 'CA')->id, 'jurisdiction_level' => 'county', 'is_additive' => true, 'requires_jurisdiction_confirmation' => true, 'shipping_taxable' => true]);
+    TaxRate::query()->create(['zone_id' => $base->id, 'name' => 'State tax', 'rate' => 500]);
+    TaxRate::query()->create(['zone_id' => $local->id, 'name' => 'County tax', 'rate' => 100]);
+
+    app()->instance(TaxJurisdictionPolicyInterface::class, new class implements TaxJurisdictionPolicyInterface
+    {
+        public function select(array $candidates, string $taxClass, array $context): array
+        {
+            return array_map(static fn (TaxJurisdictionData $zone): string => $zone->id, $candidates);
+        }
+    });
+
+    app()->instance(TaxCalculatorInterface::class, new TaxCalculator(
+        new AddressZoneResolver(enabled: true, addressPriority: 'shipping'),
+        new StandardRateApplier,
+    ));
+
+    $session = canonicalCheckoutSession(['currency' => 'USD', 'shipping_data' => ['country' => 'US', 'state' => 'CA'], 'shipping_total' => 1000]);
+    $result = (new TaxAdapter)->calculateTax($session);
+
+    expect($result['total'])->toBe(240)
+        ->and($result['shipping_additional_tax'])->toBe(60)
+        ->and($result['lines']['line-1']['additional_tax'])->toBe(180)
+        ->and($result['rate'])->toBe(6.0)
+        ->and(array_unique(array_column($result['breakdown'], 'zone_code')))->toContain('TEST-STATE', 'TEST-COUNTY');
+});
+
+it('integrates trusted per-supply tax sourcing and shipping classes without trusting checkout snapshots', function (): void {
+    TaxGeography::seed();
+    config(['tax.countries.systems' => [IndiaTaxSystem::class]]);
+    app()->forgetInstance(TaxCountryRegistry::class);
+    app()->instance(TaxCountryRegistry::class, app(TaxCountryRegistry::class));
+    TaxSettings::fake([
+        'enabled' => true,
+        'pricesIncludeTax' => false,
+        'shippingTaxable' => true,
+    ]);
+    app()->instance(TaxJurisdictionPolicyInterface::class, new ConfiguredTaxJurisdictionPolicy);
+    app()->instance(TaxCalculatorInterface::class, new TaxCalculator(
+        new AddressZoneResolver(enabled: true, addressPriority: 'shipping'),
+        new StandardRateApplier,
+    ));
+    app(InstallCountryTaxAction::class)->execute('IN');
+
+    app()->instance(CheckoutTaxContextResolver::class, new class implements CheckoutTaxContextResolver
+    {
+        public function resolve(CheckoutSession $session, ?string $lineId): array
+        {
+            return [
+                'supplier_tax_address' => ['country' => 'IN', 'state' => 'MH'],
+                'tax_address' => ['country' => 'IN', 'state' => 'DL'],
+                'india_domestic_supply_confirmed' => true,
+                'tax_class' => 'inter-state-standard',
+                'shipping_tax_class' => 'inter-state-reduced',
+                'prices_include_tax' => false,
+                'currency' => 'USD',
+            ];
+        }
+    });
+
+    $session = canonicalCheckoutSession([
+        'currency' => 'INR',
+        'shipping_data' => ['country' => 'IN', 'state' => 'MH'],
+        'shipping_total' => 1000,
+        'cart_snapshot' => ['items' => [
+            ['id' => 'line-1', 'name' => 'Line', 'quantity' => 1, 'price' => 3000, 'tax_class' => 'standard'],
+        ]],
+    ]);
+
+    $result = app(TaxAdapter::class)->calculateTax($session);
+
+    expect($result['total'])->toBe(590)
+        ->and($result['shipping_additional_tax'])->toBe(50)
+        ->and($result['lines']['line-1']['additional_tax'])->toBe(540)
+        ->and(array_column($result['breakdown'], 'name'))->toBe(['IGST', 'IGST']);
 });

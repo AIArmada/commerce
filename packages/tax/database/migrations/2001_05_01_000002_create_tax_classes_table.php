@@ -26,6 +26,7 @@ return new class extends Migration
 
             // Indexes
             $table->index('slug');
+            $table->index(['owner_type', 'owner_id', 'slug']);
             $table->index(['is_active', 'position']);
         });
     }

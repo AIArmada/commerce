@@ -38,17 +38,24 @@ final class MalaysiaTaxSystem extends DataCountryTaxSystem
         return $rates;
     }
 
-    public function preset(): CountryTaxPresetData
+    protected function buildPreset(): CountryTaxPresetData
     {
-        $preset = parent::preset();
+        $preset = parent::buildPreset();
         $zones = $preset->zones;
         $rates = $preset->rates;
         $zones[] = [
             'code' => 'MY-FREE-ZONE',
             'name' => 'Malaysia Designated Area',
-            'type' => 'postcode',
-            'countries' => ['MY'],
-            'postcodes' => ['07000-07100', '87000-87999', '26800', '86800'],
+            'country_code' => 'MY',
+            'jurisdiction_level' => 'district',
+            'area_references' => [
+                ['source' => 'aiarmada_addressing_malaysia_v1', 'source_id' => 'my:state:wilayah-persekutuan-labuan'],
+                ['source' => 'aiarmada_addressing_malaysia_v1', 'source_id' => 'my:district:kedah:langkawi'],
+                ['source' => 'aiarmada_addressing_malaysia_v1', 'source_id' => 'my:subdistrict:district:pahang:rompin:tioman'],
+                ['source' => 'aiarmada_addressing_malaysia_v1', 'source_id' => 'my:subdistrict:district:pahang:rompin:bandar-tioman'],
+                ['source' => 'aiarmada_addressing_malaysia_v1', 'source_id' => 'my:subdistrict:district:pahang:rompin:pekan-tioman'],
+                ['source' => 'aiarmada_addressing_malaysia_v1', 'source_id' => 'my:subdistrict:district:perak:manjung:pangkor'],
+            ],
             'priority' => 50,
         ];
 

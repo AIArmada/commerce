@@ -9,7 +9,9 @@ use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\Tax\Actions\InstallCountryTaxAction;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
+use AIArmada\Tax\Queries\ResolvePresetGeography;
 use AIArmada\Tax\Services\TaxCalculator;
+use Illuminate\Support\Facades\DB;
 
 it('installs starter presets without replacing merchant edits', function (): void {
     $installer = app(InstallCountryTaxAction::class);
@@ -110,4 +112,36 @@ it('requires explicit scope for CLI installation with owner scoping enabled', fu
 
     expect(TaxZone::query()->withoutOwnerScope()->where('owner_id', $owner->getKey())->where('code', 'SG')->count())->toBe(1)
         ->and(TaxZone::query()->withoutOwnerScope()->whereNull('owner_id')->where('code', 'SG')->count())->toBe(1);
+});
+
+it('installs each new international preset idempotently', function (string $country): void {
+    $installer = app(InstallCountryTaxAction::class);
+    $first = $installer->execute($country);
+    $second = $installer->execute($country);
+
+    expect($first->zonesCreated)->toBe(1)
+        ->and($first->ratesCreated)->toBeGreaterThan(0)
+        ->and($second->zonesCreated)->toBe(0)
+        ->and($second->ratesCreated)->toBe(0);
+})->with(['KR', 'TW', 'KH', 'LA', 'AE', 'SA', 'BH', 'OM', 'CH', 'NO', 'ZA', 'MX', 'CL', 'CO', 'PE', 'UY', 'AR']);
+
+it('batch resolves national and regional preset references without country or state N plus one queries', function (): void {
+    $definitions = [
+        'US' => ['country_code' => 'US'],
+        'US-CA' => ['country_code' => 'US', 'state_code' => 'CA'],
+        'US-TX' => ['country_code' => 'US', 'state_code' => 'TX'],
+    ];
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        $coverage = app(ResolvePresetGeography::class)->executeMany($definitions);
+        expect(count(DB::getQueryLog()))->toBe(2)
+            ->and($coverage['US']['state_id'])->toBeNull()
+            ->and($coverage['US-CA']['state_id'])->not->toBeNull()
+            ->and($coverage['US-TX']['state_id'])->not->toBe($coverage['US-CA']['state_id']);
+    } finally {
+        DB::disableQueryLog();
+    }
 });

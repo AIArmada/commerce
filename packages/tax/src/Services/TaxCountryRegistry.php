@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Tax\Services;
 
+use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\Tax\Contracts\CountryTaxSystemInterface;
 use AIArmada\Tax\Countries\DataCountryTaxSystem;
 use AIArmada\Tax\Countries\Systems\EuCountryTaxSystem;
@@ -15,16 +16,15 @@ final class TaxCountryRegistry
     /** @var array<string, CountryTaxSystemInterface> */
     private array $systems = [];
 
+    /** @var array<string, array{coverage: string, reviewed_on: string, sources: list<string>}>|null */
+    private ?array $bundledReviews = null;
+
+    /** @var array<string, array{name: string, type: string, currency: string, tax_id_label: string, prices_include_tax: bool, shipping_taxable: bool, tax_id_pattern?: string, rates: array<string, int>, regions?: array<string, array{name: string, state_code: string, rates: array<string, int>}>, rate_windows?: array<string, list<array{rate: int, effective_from?: string, effective_until?: string}>>, rate_changes?: array<string, array{previous_rate: int, effective_from: string}>, temporary_rates?: array<string, array{rate: int, effective_from: ?string, effective_until: string}>, eu?: bool}> */
+    private array $definitions;
+
     public function __construct(private readonly GenericCountryTaxSystem $fallback)
     {
-        /** @var array<string, array{name: string, type: string, currency: string, tax_id_label: string, prices_include_tax: bool, shipping_taxable: bool, tax_id_pattern?: string, rates: array<string, int>, temporary_rates?: array<string, array{rate: int, effective_from: ?string, effective_until: string}>, eu?: bool}> $definitions */
-        $definitions = require __DIR__ . '/../../resources/countries.php';
-
-        foreach ($definitions as $code => $definition) {
-            $this->systems[$code] = ($definition['eu'] ?? false)
-                ? new EuCountryTaxSystem($code, $definition)
-                : new DataCountryTaxSystem($code, $definition);
-        }
+        $this->definitions = require __DIR__ . '/../../resources/countries.php';
 
         foreach (self::configuredClasses() as $class) {
             $system = app($class);
@@ -36,8 +36,6 @@ final class TaxCountryRegistry
 
             $this->systems[$code] = $system;
         }
-
-        ksort($this->systems);
     }
 
     /** @return list<class-string<CountryTaxSystemInterface>> */
@@ -64,23 +62,84 @@ final class TaxCountryRegistry
 
     public function forCountry(?string $countryCode): CountryTaxSystemInterface
     {
-        return $this->systems[mb_strtoupper(mb_trim($countryCode ?? ''))] ?? $this->fallback;
+        $code = mb_strtoupper(mb_trim($countryCode ?? ''));
+
+        if (isset($this->systems[$code])) {
+            return $this->systems[$code];
+        }
+
+        $definition = $this->definitions[$code] ?? null;
+
+        if ($definition === null) {
+            return $this->fallback;
+        }
+
+        return $this->systems[$code] = ($definition['eu'] ?? false)
+            ? new EuCountryTaxSystem($code, $definition)
+            : new DataCountryTaxSystem($code, $definition);
     }
 
     public function has(string $countryCode): bool
     {
-        return isset($this->systems[mb_strtoupper(mb_trim($countryCode))]);
+        $code = mb_strtoupper(mb_trim($countryCode));
+
+        return isset($this->systems[$code]) || isset($this->definitions[$code]);
     }
 
     /** @return array<string, CountryTaxSystemInterface> */
     public function all(): array
     {
-        return $this->systems;
+        $systems = [];
+
+        foreach ($this->availableCodes() as $code) {
+            $systems[$code] = $this->forCountry($code);
+        }
+
+        return $systems;
+    }
+
+    /**
+     * Describes the shipped baseline, not an application's configured override.
+     *
+     * @return array{coverage: string, reviewed_on: string, sources: list<string>}|null
+     */
+    public function bundledReview(string $countryCode): ?array
+    {
+        $this->bundledReviews ??= require __DIR__ . '/../../resources/country-reviews.php';
+
+        return $this->bundledReviews[mb_strtoupper(mb_trim($countryCode))] ?? null;
+    }
+
+    /**
+     * Report coverage for the canonical seeded Addressing catalog, without treating
+     * an unreviewed jurisdiction as a zero-tax preset.
+     *
+     * @return list<array{code: string, name: string, coverage: string, reviewed_on: ?string}>
+     */
+    public function geographicCoverage(): array
+    {
+        $rows = [];
+
+        foreach (ModelResolver::countryClass()::query()->orderBy('iso2')->get(['iso2', 'name']) as $country) {
+            $code = $country->iso2;
+            $review = $this->bundledReview($code);
+            $rows[] = [
+                'code' => $code,
+                'name' => $country->name,
+                'coverage' => $review['coverage'] ?? ($this->has($code) ? 'custom-system' : 'unreviewed'),
+                'reviewed_on' => $review['reviewed_on'] ?? null,
+            ];
+        }
+
+        return $rows;
     }
 
     /** @return list<string> */
     public function availableCodes(): array
     {
-        return array_keys($this->systems);
+        $codes = array_values(array_unique([...array_keys($this->definitions), ...array_keys($this->systems)]));
+        sort($codes);
+
+        return $codes;
     }
 }

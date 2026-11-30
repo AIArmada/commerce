@@ -39,7 +39,7 @@ final class ZoneCoverageWidget extends Widget
         $query = OwnerUiScope::apply(TaxZone::query(), includeGlobal: false);
 
         $zones = $query
-            ->with(['rates' => fn (HasMany $rates): Builder => OwnerUiScope::apply($rates->getQuery(), includeGlobal: false)])
+            ->with(['country', 'state', 'areas', 'rates' => fn (HasMany $rates): Builder => OwnerUiScope::apply($rates->getQuery(), includeGlobal: false)])
             ->active()
             ->orderBy('priority', 'desc')
             ->limit(50)
@@ -71,9 +71,10 @@ final class ZoneCoverageWidget extends Widget
                 'id' => $zone->id,
                 'name' => $zone->name,
                 'code' => $zone->code,
-                'type' => ucfirst($zone->type->value),
-                'countries' => $zone->countries ?? [],
-                'states' => $zone->states ?? [],
+                'jurisdiction_level' => ucfirst($zone->jurisdiction_level),
+                'country' => $zone->country?->name,
+                'state' => $zone->state?->name,
+                'areas' => $zone->areas->pluck('name')->all(),
                 'priority' => $zone->priority,
                 'is_default' => $zone->is_default,
                 'rates' => $rates,

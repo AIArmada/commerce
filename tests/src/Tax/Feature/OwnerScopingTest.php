@@ -60,7 +60,7 @@ describe('Tax owner scoping', function (): void {
             'owner_id' => null,
             'name' => 'Corrupt Zone',
             'code' => 'CORRUPT_ZONE',
-            'type' => 'country',
+            'jurisdiction_level' => 'national',
             'priority' => 0,
             'is_default' => false,
             'is_active' => true,

@@ -18,6 +18,7 @@
         }
     ],
     "require": {
+        "aiarmada/addressing": "self.version",
         "aiarmada/commerce-support": "self.version",
         "akaunting/laravel-money": "^6.0.3",
         "owen-it/laravel-auditing": "^14.0.7",

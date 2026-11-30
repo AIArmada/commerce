@@ -16,15 +16,16 @@ final class CanadaTaxSystem extends DataCountryTaxSystem
             'type' => 'gst',
             'currency' => 'CAD',
             'tax_id_label' => 'GST/HST Account',
+            'tax_id_pattern' => '/^[0-9]{9}(?:RT[0-9]{4})?$/D',
             'prices_include_tax' => false,
             'shipping_taxable' => true,
             'rates' => ['standard' => 500, 'zero' => 0, 'exempt' => 0],
         ]);
     }
 
-    public function preset(): CountryTaxPresetData
+    protected function buildPreset(): CountryTaxPresetData
     {
-        $preset = parent::preset();
+        $preset = parent::buildPreset();
         $zones = $preset->zones;
         $rates = $preset->rates;
 
@@ -49,9 +50,9 @@ final class CanadaTaxSystem extends DataCountryTaxSystem
             $zones[] = [
                 'code' => $code,
                 'name' => 'Canada — ' . $province,
-                'type' => 'state',
-                'countries' => ['CA'],
-                'states' => [$province],
+                'jurisdiction_level' => 'state',
+                'country_code' => 'CA',
+                'state_code' => $province,
                 'priority' => 20,
             ];
 

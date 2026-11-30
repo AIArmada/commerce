@@ -30,13 +30,19 @@ final class TaxZonesTable
                     ->sortable()
                     ->description(fn (TaxZone $record): string => $record->code),
 
-                TextColumn::make('type')
-                    ->label('Type')
+                TextColumn::make('jurisdiction_level')
+                    ->label('Jurisdiction')
                     ->badge(),
 
-                TextColumn::make('countries')
-                    ->label('Countries')
-                    ->formatStateUsing(fn ($state) => is_array($state) ? implode(', ', $state) : $state),
+                IconColumn::make('is_additive')
+                    ->label('Additive')
+                    ->boolean(),
+
+                TextColumn::make('country.name')
+                    ->label('Country'),
+
+                TextColumn::make('state.name')
+                    ->label('State'),
 
                 TextColumn::make('rates_count')
                     ->label('Rates')
@@ -57,11 +63,13 @@ final class TaxZonesTable
             ])
             ->defaultSort('priority', 'desc')
             ->filters([
-                SelectFilter::make('type')
+                SelectFilter::make('jurisdiction_level')
                     ->options([
-                        'country' => 'Country',
+                        'national' => 'National',
                         'state' => 'State',
-                        'postcode' => 'Postcode',
+                        'county' => 'County',
+                        'city' => 'City',
+                        'district' => 'Special district',
                     ]),
 
                 TernaryFilter::make('is_active')

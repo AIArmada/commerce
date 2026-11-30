@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Fixtures\TaxGeography;
 use AIArmada\Tax\Data\TaxResultData;
 use AIArmada\Tax\Exceptions\TaxZoneNotFoundException;
 use AIArmada\Tax\Models\TaxExemption;
@@ -43,7 +44,7 @@ describe('TaxCalculator', function (): void {
         $zone = TaxZone::create([
             'name' => 'Malaysia',
             'code' => 'MY',
-            'countries' => ['MY'],
+            'country_id' => TaxGeography::country('MY')->id,
             'is_active' => true,
         ]);
 

@@ -34,11 +34,14 @@ This publishes `config/tax.php` with all available options.
 php artisan migrate
 ```
 
+Seed the required country, state and area reference data using Addressing's geography providers before installing or configuring tax jurisdictions. Tax requires `aiarmada/addressing`.
+
 This creates the following tables:
 
 | Table | Description |
 |-------|-------------|
-| `tax_zones` | Geographic tax regions |
+| `tax_zones` | Legal tax jurisdictions |
+| `tax_zone_areas` | Canonical Addressing area associations |
 | `tax_classes` | Product tax categories |
 | `tax_rates` | Tax percentages per zone/class |
 | `tax_exemptions` | Customer-specific exemptions |
@@ -142,15 +145,21 @@ TaxClass::create([
 ### 2. Create Tax Zones
 
 ```php
+use AIArmada\Addressing\Data\AddressData;
+use AIArmada\Addressing\Features\Geography\Api\AddressGeographyResolver;
 use AIArmada\Tax\Models\TaxZone;
+
+$geography = app(AddressGeographyResolver::class);
+$my = $geography->resolve(new AddressData(countryCode: 'MY'));
+$sg = $geography->resolve(new AddressData(countryCode: 'SG'));
+$sel = $geography->resolve(new AddressData(countryCode: 'MY', state: 'Selangor'));
 
 // Malaysia (country-level)
 $malaysia = TaxZone::create([
     'name' => 'Malaysia',
     'code' => 'MY',
     'description' => 'Malaysia Sales and Service Tax',
-    'type' => 'country',
-    'countries' => ['MY'],
+    'country_id' => $my->countryId,
     'priority' => 0,
     'is_default' => true,
     'is_active' => true,
@@ -161,8 +170,7 @@ $singapore = TaxZone::create([
     'name' => 'Singapore',
     'code' => 'SG',
     'description' => 'Singapore GST',
-    'type' => 'country',
-    'countries' => ['SG'],
+    'country_id' => $sg->countryId,
     'priority' => 0,
     'is_default' => false,
     'is_active' => true,
@@ -173,9 +181,9 @@ $selangor = TaxZone::create([
     'name' => 'Selangor',
     'code' => 'MY-SEL',
     'description' => 'Selangor state',
-    'type' => 'state',
-    'countries' => ['MY'],
-    'states' => ['Selangor', 'SEL'],
+    'country_id' => $sel->countryId,
+    'state_id' => $sel->stateId,
+    'jurisdiction_level' => 'state',
     'priority' => 10, // Higher = checked first
     'is_default' => false,
     'is_active' => true,

@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\Tax\Services\ZoneResolver;
 
+use AIArmada\Addressing\Data\ResolvedAddressGeographyData;
 use AIArmada\Tax\Contracts\TaxZoneResolverCacheInterface;
 use AIArmada\Tax\Models\TaxZone;
+use AIArmada\Tax\Queries\ResolveTaxGeography;
 use AIArmada\Tax\Queries\TaxOwnerScope;
-use AIArmada\Tax\Services\TaxAddressNormalizer;
+use AIArmada\Tax\Services\TaxCalculationMemo;
 use Illuminate\Database\Eloquent\Builder;
 
 final class AddressZoneResolver implements TaxZoneResolverCacheInterface, TaxZoneResolverInterface
@@ -29,7 +31,7 @@ final class AddressZoneResolver implements TaxZoneResolverCacheInterface, TaxZon
         $this->addressPriority = $addressPriority;
     }
 
-    private function isEnabled(): bool
+    public function isEnabled(): bool
     {
         if ($this->enabled !== null) {
             return $this->enabled;
@@ -38,7 +40,7 @@ final class AddressZoneResolver implements TaxZoneResolverCacheInterface, TaxZon
         return (bool) config('tax.features.zone_resolution.use_customer_address', true);
     }
 
-    private function getAddressPriority(): string
+    public function getAddressPriority(): string
     {
         if ($this->addressPriority !== null) {
             return $this->addressPriority;
@@ -49,19 +51,12 @@ final class AddressZoneResolver implements TaxZoneResolverCacheInterface, TaxZon
 
     public function resolve(?string $zoneId, array $context): ?TaxZone
     {
-        if (! $this->isEnabled()) {
+        if ($this->isEnabled() === false) {
             return null;
         }
 
-        $address = TaxAddressNormalizer::fromContext($context, $this->getAddressPriority());
-
-        if ($address === null) {
-            return null;
-        }
-
-        ['country' => $country, 'state' => $state, 'postcode' => $postcode] = $address;
         $context['owner'] = TaxOwnerScope::resolve($context);
-        $cacheKey = $this->buildCacheKey($country, $state, $postcode, $context);
+        $cacheKey = $this->buildCacheKey($context);
 
         if (array_key_exists($cacheKey, $this->resolvedZones)) {
             return $this->resolvedZones[$cacheKey];
@@ -71,10 +66,15 @@ final class AddressZoneResolver implements TaxZoneResolverCacheInterface, TaxZon
             $this->resolvedZones = [];
         }
 
+        $memo = $context['_tax_memo'] ?? null;
+        $address = app(ResolveTaxGeography::class)->execute($context, $memo instanceof TaxCalculationMemo ? $memo : null, $this->getAddressPriority());
+
+        if ($address === null) {
+            return $this->resolvedZones[$cacheKey] = null;
+        }
+
         return $this->resolvedZones[$cacheKey] = $this->findZoneByAddress(
-            $country,
-            $state,
-            $postcode,
+            $address,
             $context,
         );
     }
@@ -87,14 +87,13 @@ final class AddressZoneResolver implements TaxZoneResolverCacheInterface, TaxZon
     /**
      * @param  array<string, mixed>  $context
      */
-    private function buildCacheKey(string $country, ?string $state, ?string $postcode, array $context): string
+    private function buildCacheKey(array $context): string
     {
         $owner = TaxOwnerScope::resolve($context);
 
         return md5(serialize([
-            'country' => $country,
-            'state' => $state,
-            'postcode' => $postcode,
+            'address_priority' => $this->getAddressPriority(),
+            'addresses' => array_intersect_key($context, array_flip(['tax_address', 'shipping_address', 'billing_address', 'address'])),
             'owner_enabled' => (bool) config('tax.features.owner.enabled', false),
             'owner_type' => $owner?->getMorphClass(),
             'owner_id' => $owner?->getKey(),
@@ -105,10 +104,10 @@ final class AddressZoneResolver implements TaxZoneResolverCacheInterface, TaxZon
     /**
      * @param  array<string, mixed>  $context
      */
-    private function findZoneByAddress(string $country, ?string $state, ?string $postcode, array $context): ?TaxZone
+    private function findZoneByAddress(ResolvedAddressGeographyData $address, array $context): ?TaxZone
     {
         /** @var Builder<TaxZone> $query */
-        $query = TaxOwnerScope::apply(TaxZone::forAddress($country, $state, $postcode), $context);
+        $query = TaxOwnerScope::apply(TaxZone::forGeography($address)->where('is_additive', false), $context);
 
         if (($context['owner'] ?? null) !== null && TaxOwnerScope::includesGlobal()) {
             $query->orderByRaw('case when owner_id is null then 1 else 0 end');
@@ -116,7 +115,7 @@ final class AddressZoneResolver implements TaxZoneResolverCacheInterface, TaxZon
 
         return $query
             ->orderBy('id')
-            ->cursor()
-            ->first(fn (TaxZone $zone) => $zone->matchesAddress($country, $state, $postcode));
+            ->with(['country', 'areas'])
+            ->first();
     }
 }

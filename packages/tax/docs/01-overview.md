@@ -44,7 +44,7 @@ The `aiarmada/tax` package owns zone-based tax calculation, tax configuration da
 
 ## Key Features
 
-- **Geographic Tax Zones** - Define tax regions by country, state/province, or postcode ranges with priority-based matching
+- **Geographic Tax Zones** - Define legal jurisdictions using canonical Addressing countries, states and geographic areas
 - **Multiple Tax Classes** - Categorize products with different tax treatments (standard, reduced, zero-rate, exempt)
 - **Compound Taxes** - Support for stacked taxes calculated on base + previous taxes (e.g., federal + provincial)
 - **Tax Exemptions** - Customer-specific exemptions with certificate uploads, approval workflows, and expiration tracking
@@ -58,15 +58,7 @@ The `aiarmada/tax` package owns zone-based tax calculation, tax configuration da
 
 ### Tax Zones
 
-Geographic regions where specific tax rules apply. Zones support flexible matching:
-
-| Zone Type | Example | Match Criteria |
-|-----------|---------|----------------|
-| Country | Malaysia | `['MY']` |
-| State | California | `['CA']` or `['California']` |
-| Postcode | Kuala Lumpur Area | `['50000-59999']`, `['50*']` |
-
-Zones have a **priority** system—higher priority zones are checked first, allowing specific zones (e.g., a state) to override broader zones (e.g., a country).
+Legal tax jurisdictions reference Addressing's canonical country, optional state, and associated geographic areas. A jurisdiction can cover multiple areas via `tax_zone_areas`. Higher priority exclusive zones replace broader zones; additive jurisdictions are evaluated independently and can require trusted applicability confirmation. Addressing owns geographic resolution and containment; Tax owns rates and collection policy.
 
 ### Tax Rates
 
@@ -164,8 +156,6 @@ packages/tax/
     │   ├── TaxZoneResolverCacheInterface.php
     ├── Data/
     │   └── TaxResultData.php        # Result DTO
-    ├── Enums/
-    │   └── ZoneType.php
     ├── Events/
     │   ├── TaxCalculated.php
     │   ├── TaxExemptionApplied.php

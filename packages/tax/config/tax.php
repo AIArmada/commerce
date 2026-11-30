@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use AIArmada\Tax\Countries\Systems\BoliviaTaxSystem;
 use AIArmada\Tax\Countries\Systems\CanadaTaxSystem;
+use AIArmada\Tax\Countries\Systems\IndiaTaxSystem;
 use AIArmada\Tax\Countries\Systems\MalaysiaTaxSystem;
 use AIArmada\Tax\Countries\Systems\UnitedStatesTaxSystem;
 
@@ -15,9 +17,9 @@ return [
     |--------------------------------------------------------------------------
     */
     'database' => [
-        'json_column_type' => env('TAX_JSON_COLUMN_TYPE', 'jsonb'),
         'tables' => [
             'tax_zones' => $tablePrefix . 'tax_zones',
+            'tax_zone_areas' => $tablePrefix . 'tax_zone_areas',
             'tax_rates' => $tablePrefix . 'tax_rates',
             'tax_classes' => $tablePrefix . 'tax_classes',
             'tax_exemptions' => $tablePrefix . 'tax_exemptions',
@@ -47,7 +49,9 @@ return [
         'seller_country' => env('TAX_SELLER_COUNTRY', 'MY'),
         'systems' => [
             MalaysiaTaxSystem::class,
+            BoliviaTaxSystem::class,
             CanadaTaxSystem::class,
+            IndiaTaxSystem::class,
             UnitedStatesTaxSystem::class,
         ],
     ],

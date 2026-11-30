@@ -173,14 +173,7 @@ Zones are matched in this order:
 4. **Fallback zone** - From `fallback_zone_id` config
 5. **Unknown behavior** - Based on `unknown_zone_behavior` config
 
-Zone matching criteria:
-
-```php
-// Zone matches if:
-// 1. countries is null/empty OR address.country is in countries
-// 2. states is null/empty OR address.state is in states
-// 3. postcodes is null/empty OR address.postcode matches a pattern
-```
+Addressing resolves the selected address to a country ID, optional state ID, and validated geographic area IDs including containment ancestors. The tax query matches these canonical IDs. Missing state or area identity excludes restricted jurisdictions; postal hints alone never establish local tax applicability.
 
 ## Tax Classes
 
@@ -416,8 +409,11 @@ $tax = $rate->extractTax(10600);   // 600
 ```php
 use AIArmada\Tax\Models\TaxZone;
 
-// Find zones matching an address
-$zones = TaxZone::forAddress('MY', 'Selangor', '43000')
+use AIArmada\Addressing\Data\AddressData;
+use AIArmada\Addressing\Features\Geography\Api\AddressGeographyResolver;
+
+$geography = app(AddressGeographyResolver::class)->resolve(new AddressData(countryCode: 'MY', state: 'Selangor'));
+$zones = TaxZone::forGeography($geography)
     ->active()
     ->get();
 
@@ -426,8 +422,8 @@ $default = TaxZone::where('is_default', true)->first();
 
 // Unknown-zone results do not create a virtual TaxZone model.
 
-// Check address match
-$zone->matchesAddress('MY', 'Selangor', '43000'); // bool
+// Check whether a jurisdiction covers the resolved geography
+TaxZone::forGeography($geography)->whereKey($zone->id)->exists();
 ```
 
 Zero-tax results return `taxAmount: 0` with nullable identifiers (`rateId: null`, `zoneId: $zone?->id`) rather than a fabricated zone or rate model. Exempt results use `rateId: 'exempt'` with a nullable `zoneId`.

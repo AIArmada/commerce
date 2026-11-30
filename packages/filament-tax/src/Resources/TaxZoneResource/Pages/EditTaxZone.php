@@ -8,6 +8,7 @@ use AIArmada\FilamentTax\Resources\TaxZoneResource;
 use AIArmada\FilamentTax\Support\FilamentTaxAuthz;
 use AIArmada\Tax\Actions\DeleteTaxZonesAction;
 use AIArmada\Tax\Actions\SaveTaxZoneAction;
+use AIArmada\Tax\Models\TaxZone;
 use Filament\Actions;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
@@ -15,6 +16,17 @@ use Illuminate\Database\Eloquent\Model;
 class EditTaxZone extends EditRecord
 {
     protected static string $resource = TaxZoneResource::class;
+
+    protected function mutateFormDataBeforeFill(array $data): array
+    {
+        $record = $this->getRecord();
+
+        if ($record instanceof TaxZone) {
+            $data['area_ids'] = $record->areas()->pluck('address_area_id')->all();
+        }
+
+        return $data;
+    }
 
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
