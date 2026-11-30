@@ -499,6 +499,8 @@ it('installs and calculates expanded consumption tax presets from canonical geog
     ['TV', 'AUD', 700],
     ['VG', 'USD', 0],
     ['YE', 'YER', 500],
+    ['KM', 'KMF', 1000],
+    ['MF', 'EUR', 400],
 ]);
 
 it('calculates Pakistan federal goods but refuses unconfigured standard or service rates', function (): void {
@@ -560,7 +562,6 @@ it('rejects missing rates in manually configured jurisdictions', function (strin
     'MS',
     'TC',
     'AF',
-    'KM',
     'ER',
     'MH',
     'FM',
@@ -578,7 +579,6 @@ it('rejects missing rates in manually configured jurisdictions', function (strin
     'SH',
     'PM',
     'BL',
-    'MF',
     'GS',
     'SS',
     'SY',
@@ -595,4 +595,30 @@ it('allows explicit merchant rates in a complex jurisdiction without assuming a 
     TaxRate::query()->create(['zone_id' => $zone->id, 'name' => 'Reviewed merchant rate', 'rate' => 1234, 'tax_class' => 'standard']);
 
     expect(app(TaxCalculator::class)->calculateTax(10000, context: ['address' => ['country' => 'BR'], 'prices_include_tax' => false])->taxAmount)->toBe(1234);
+});
+
+it('uses the canonical Pakistan province for services without replacing federal goods tax', function (string $province, string $taxClass, int $rate): void {
+    app(InstallCountryTaxAction::class)->execute('PK');
+    $calculator = app(TaxCalculator::class);
+    $context = ['address' => ['country' => 'PK', 'state' => $province], 'currency' => 'PKR'];
+
+    expect($calculator->calculateTax(10000, $taxClass, context: $context)->taxAmount)->toBe($rate)
+        ->and($calculator->calculateTax(10000, 'goods-standard', context: $context)->taxAmount)->toBe(1800)
+        ->and(fn () => $calculator->calculateTax(10000, 'standard', context: $context))->toThrow(InvalidArgumentException::class);
+})->with([
+    ['BA', 'services-standard', 1500],
+    ['KP', 'services-standard', 1500],
+    ['PB', 'services-standard', 1600],
+    ['SD', 'services-standard', 1500],
+    ['IS', 'listed-services-standard', 1500],
+]);
+
+it('does not assume provincial service tax when the Pakistan province is absent or not preset', function (): void {
+    app(InstallCountryTaxAction::class)->execute('PK');
+    $calculator = app(TaxCalculator::class);
+
+    foreach ([['country' => 'PK'], ['country' => 'PK', 'state' => 'GB'], ['country' => 'PK', 'state' => 'JK']] as $address) {
+        expect(fn () => $calculator->calculateTax(10000, 'services-standard', context: ['address' => $address]))
+            ->toThrow(InvalidArgumentException::class);
+    }
 });

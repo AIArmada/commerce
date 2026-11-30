@@ -486,6 +486,8 @@ it('registers expanded national consumption tax baselines', function (string $co
     ['TV', 'AUD', 700],
     ['VG', 'USD', 0],
     ['YE', 'YER', 500],
+    ['KM', 'KMF', 1000],
+    ['MF', 'EUR', 400],
 ]);
 
 it('reports all seeded Addressing countries without equating incomplete coverage with no VAT', function (): void {
@@ -512,12 +514,14 @@ it('requires every bundled tax country to exist in the canonical Addressing cata
         ->and(array_diff($canonical, $registry->availableCodes()))->toBeEmpty();
 });
 
-it('represents Pakistan federal goods separately from unconfigured provincial services', function (): void {
+it('represents Pakistan federal goods separately from provincial service classes', function (): void {
     $system = app(TaxCountryRegistry::class)->forCountry('PK');
     $rates = collect($system->preset()?->rates);
 
     expect($rates->firstWhere('tax_class', 'goods-standard')['rate'] ?? null)->toBe(1800)
-        ->and($rates->firstWhere('tax_class', 'standard'))->toBeNull();
+        ->and($rates->firstWhere('tax_class', 'standard'))->toBeNull()
+        ->and($rates->where('tax_class', 'services-standard')->pluck('rate', 'zone_code')->all())->toBe(['PK-BA' => 1500, 'PK-KP' => 1500, 'PK-PB' => 1600, 'PK-SD' => 1500])
+        ->and($rates->where('tax_class', 'listed-services-standard')->first()['zone_code'])->toBe('PK-IS');
 });
 
 it('preserves the scheduled national consumption tax transitions', function (string $code, string $boundary, int $before, int $after): void {
@@ -559,11 +563,17 @@ it('publishes complex jurisdictions without inventing a default rate', function 
     'MS',
     'TC',
     'AF',
-    'KM',
     'ER',
     'MH',
     'FM',
     'SO',
+    'IR',
+    'MP',
+    'PM',
+    'SH',
+    'SS',
+    'AS',
+    'BL',
 ]);
 
 it('registers unresolved jurisdictions without claiming a tax review or a zero rate', function (string $code): void {
@@ -577,22 +587,14 @@ it('registers unresolved jurisdictions without claiming a tax review or a zero r
         ->and($review['reviewed_on'])->toBeNull()
         ->and($review['sources'])->toBeEmpty();
 })->with([
-    'AS',
     'AQ',
     'IO',
     'CU',
     'TF',
     'HM',
-    'IR',
     'KP',
-    'MP',
     'PN',
-    'SH',
-    'PM',
-    'BL',
-    'MF',
     'GS',
-    'SS',
     'SY',
     'TK',
     'UM',

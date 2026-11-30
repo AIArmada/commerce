@@ -134,7 +134,7 @@ class TaxCalculator implements TaxCalculatorInterface
                 $registry = $this->countryRegistry ?? app(TaxCountryRegistry::class);
                 $coverage = $registry->bundledReview($countrySystem->countryCode())['coverage'] ?? null;
 
-                if (in_array($coverage, ['manual-configuration', 'configuration-required'], true) || ($coverage === 'federal-goods-preset' && ! ($context['is_shipping'] ?? false))) {
+                if (in_array($coverage, ['manual-configuration', 'configuration-required'], true) || ($coverage === 'regional-services-preset' && ! ($context['is_shipping'] ?? false))) {
                     throw new InvalidArgumentException('No configured tax rate for the selected supply class and jurisdiction.');
                 }
             }

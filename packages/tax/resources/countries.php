@@ -1375,13 +1375,20 @@ return [
         'rates' => ['standard' => 1800, 'reduced' => 500, 'zero' => 0, 'exempt' => 0],
     ],
     'PK' => [
-        'name' => 'Pakistan federal sales tax on goods',
+        'name' => 'Pakistan federal and provincial sales tax',
         'type' => 'sales_tax',
         'currency' => 'PKR',
         'tax_id_label' => 'Sales Tax Registration Number',
         'prices_include_tax' => false,
         'shipping_taxable' => false,
         'rates' => ['goods-standard' => 1800, 'zero' => 0, 'exempt' => 0],
+        'regions' => [
+            'PK-BA' => ['name' => 'Pakistan Balochistan sales tax', 'state_code' => 'BA', 'rates' => ['goods-standard' => 1800, 'services-standard' => 1500, 'zero' => 0, 'exempt' => 0]],
+            'PK-KP' => ['name' => 'Pakistan Khyber Pakhtunkhwa sales tax', 'state_code' => 'KP', 'rates' => ['goods-standard' => 1800, 'services-standard' => 1500, 'zero' => 0, 'exempt' => 0]],
+            'PK-PB' => ['name' => 'Pakistan Punjab sales tax', 'state_code' => 'PB', 'rates' => ['goods-standard' => 1800, 'services-standard' => 1600, 'zero' => 0, 'exempt' => 0]],
+            'PK-SD' => ['name' => 'Pakistan Sindh sales tax', 'state_code' => 'SD', 'rates' => ['goods-standard' => 1800, 'services-standard' => 1500, 'zero' => 0, 'exempt' => 0]],
+            'PK-IS' => ['name' => 'Pakistan Islamabad sales tax', 'state_code' => 'IS', 'rates' => ['goods-standard' => 1800, 'listed-services-standard' => 1500, 'zero' => 0, 'exempt' => 0]],
+        ],
     ],
     'AG' => [
         'name' => 'Antigua and Barbuda sales tax',
@@ -2056,7 +2063,7 @@ return [
         'rates' => [],
     ],
     'AS' => [
-        'name' => 'American Samoa (tax configuration required)',
+        'name' => 'American Samoa excise and customs regime',
         'type' => 'unspecified',
         'currency' => 'USD',
         'tax_id_label' => 'Tax ID',
@@ -2087,9 +2094,9 @@ return [
         'type' => 'consumption_tax',
         'currency' => 'KMF',
         'tax_id_label' => 'Tax ID',
-        'prices_include_tax' => false,
+        'prices_include_tax' => true,
         'shipping_taxable' => true,
-        'rates' => [],
+        'rates' => ['standard' => 1000, 'eligible-reduced' => 500, 'eligible-water-education-transport' => 300, 'mobile-telephony' => 750, 'casino' => 2500, 'zero' => 0, 'exempt' => 0],
     ],
     'CU' => [
         'name' => 'Cuba (tax configuration required)',
@@ -2128,8 +2135,8 @@ return [
         'rates' => [],
     ],
     'IR' => [
-        'name' => 'Iran (tax configuration required)',
-        'type' => 'unspecified',
+        'name' => 'Iran VAT (verify applicable annual budget rate)',
+        'type' => 'vat',
         'currency' => 'IRR',
         'tax_id_label' => 'Tax ID',
         'prices_include_tax' => false,
@@ -2164,7 +2171,7 @@ return [
         'rates' => [],
     ],
     'MP' => [
-        'name' => 'Northern Mariana Islands (tax configuration required)',
+        'name' => 'Northern Mariana Islands business gross revenue tax',
         'type' => 'unspecified',
         'currency' => 'USD',
         'tax_id_label' => 'Tax ID',
@@ -2182,7 +2189,7 @@ return [
         'rates' => [],
     ],
     'SH' => [
-        'name' => 'Saint Helena (tax configuration required)',
+        'name' => 'Saint Helena customs and service taxes',
         'type' => 'unspecified',
         'currency' => 'SHP',
         'tax_id_label' => 'Tax ID',
@@ -2191,7 +2198,7 @@ return [
         'rates' => [],
     ],
     'PM' => [
-        'name' => 'Saint Pierre and Miquelon (tax configuration required)',
+        'name' => 'Saint Pierre and Miquelon local tax and customs regime',
         'type' => 'unspecified',
         'currency' => 'EUR',
         'tax_id_label' => 'Tax ID',
@@ -2200,7 +2207,7 @@ return [
         'rates' => [],
     ],
     'BL' => [
-        'name' => 'Saint Barthélemy (tax configuration required)',
+        'name' => 'Saint Barthélemy local tax jurisdiction',
         'type' => 'unspecified',
         'currency' => 'EUR',
         'tax_id_label' => 'Tax ID',
@@ -2209,13 +2216,13 @@ return [
         'rates' => [],
     ],
     'MF' => [
-        'name' => 'Saint Martin (French part) (tax configuration required)',
-        'type' => 'unspecified',
+        'name' => 'Saint Martin general turnover tax',
+        'type' => 'consumption_tax',
         'currency' => 'EUR',
         'tax_id_label' => 'Tax ID',
-        'prices_include_tax' => false,
+        'prices_include_tax' => true,
         'shipping_taxable' => true,
-        'rates' => [],
+        'rates' => ['standard' => 400, 'zero' => 0, 'exempt' => 0],
     ],
     'SO' => [
         'name' => 'Somalia sales tax and sector-specific rules',
@@ -2236,8 +2243,8 @@ return [
         'rates' => [],
     ],
     'SS' => [
-        'name' => 'South Sudan (tax configuration required)',
-        'type' => 'unspecified',
+        'name' => 'South Sudan sector-specific sales tax',
+        'type' => 'sales_tax',
         'currency' => 'SSP',
         'tax_id_label' => 'Tax ID',
         'prices_include_tax' => false,

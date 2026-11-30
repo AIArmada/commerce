@@ -16,6 +16,9 @@ use Illuminate\Support\Str;
 
 final class TaxGeography
 {
+    /** @var list<array{country_code: string, state_code: string, name: string}>|null */
+    private static ?array $pakistanStates = null;
+
     public static function seed(): void
     {
         $countries = json_decode((string) file_get_contents(__DIR__ . '/../../../packages/addressing/resources/data/countries.json'), true, flags: JSON_THROW_ON_ERROR);
@@ -46,6 +49,24 @@ final class TaxGeography
             if ($states !== []) {
                 State::query()->insert($states);
             }
+        }
+
+        self::$pakistanStates ??= array_values(array_filter(
+            json_decode((string) file_get_contents(__DIR__ . '/../../../packages/addressing/resources/data/states.json'), true, flags: JSON_THROW_ON_ERROR),
+            static fn (array $state): bool => $state['country_code'] === 'PK',
+        ));
+        $pakistan = self::country('PK');
+        $existing = State::query()->where('country_id', $pakistan->id)->pluck('code')->all();
+        $states = [];
+
+        foreach (self::$pakistanStates as $state) {
+            if (! in_array($state['state_code'], $existing, true)) {
+                $states[] = ['id' => (string) Str::uuid(), 'country_id' => $pakistan->id, 'country_code' => 'PK', 'name' => $state['name'], 'code' => $state['state_code']];
+            }
+        }
+
+        if ($states !== []) {
+            State::query()->insert($states);
         }
 
         $sourceIds = [

@@ -1024,9 +1024,12 @@ return [
         ],
     ],
     'PK' => [
-        'coverage' => 'federal-goods-preset',
+        'coverage' => 'regional-services-preset',
         'reviewed_on' => '2026-11-30',
         'sources' => [
+            'https://www.fmc-pk.com/knowledge/provincial-sales-tax-services/',
+            'https://qaaf.com.pk/sales-tax-on-services-calculator/',
+            'https://sindhlaws.gov.pk/LawDocument.aspx?Lang=SD&PubID=PUB-17-000040',
             'https://taxsummaries.pwc.com/pakistan/corporate/other-taxes',
             'https://download1.fbr.gov.pk/Docs/20267171373418951SalesTaxAct1990updatedupto30.06.2026.pdf',
         ],
@@ -1562,9 +1565,11 @@ return [
         ],
     ],
     'AS' => [
-        'coverage' => 'configuration-required',
-        'reviewed_on' => null,
-        'sources' => [],
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://bookkeeping-services.com/locations/american-samoa/',
+        ],
     ],
     'AQ' => [
         'coverage' => 'configuration-required',
@@ -1577,9 +1582,10 @@ return [
         'sources' => [],
     ],
     'KM' => [
-        'coverage' => 'manual-configuration',
+        'coverage' => 'national-preset',
         'reviewed_on' => '2026-11-30',
         'sources' => [
+            'https://www.mauritiustrade.mu/en/market-intelligence/explore-markets/comoros/investing-3',
             'https://www.elibrary.imf.org/view/journals/002/2026/047/article-A001-en.xml',
         ],
     ],
@@ -1606,9 +1612,12 @@ return [
         'sources' => [],
     ],
     'IR' => [
-        'coverage' => 'configuration-required',
-        'reviewed_on' => null,
-        'sources' => [],
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.gov.uk/government/publications/exporting-to-iran/doing-business-in-iran-trade-and-export-guide',
+            'https://chinpost.com/blog/customs-clearance-cost-iran/',
+        ],
     ],
     'MH' => [
         'coverage' => 'manual-configuration',
@@ -1630,9 +1639,12 @@ return [
         'sources' => [],
     ],
     'MP' => [
-        'coverage' => 'configuration-required',
-        'reviewed_on' => null,
-        'sources' => [],
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://finance.gov.mp/revenue-taxation.php',
+            'https://finance.gov.mp/forms.php',
+        ],
     ],
     'PN' => [
         'coverage' => 'configuration-required',
@@ -1640,24 +1652,34 @@ return [
         'sources' => [],
     ],
     'SH' => [
-        'coverage' => 'configuration-required',
-        'reviewed_on' => null,
-        'sources' => [],
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.sainthelena.gov.sh/st-helena/government/portfolios/safety-security-and-home-affairs/hm-customs/',
+            'https://www.sainthelena.gov.sh/unpacking-budget-2026-27-government-spending-and-key-priorities/',
+        ],
     ],
     'PM' => [
-        'coverage' => 'configuration-required',
-        'reviewed_on' => null,
-        'sources' => [],
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.iedom.fr/IMG/rapport_annuel_iedom_st-pierre-et-miquelon_2022/files/basic-html/page65.html',
+            'https://www.iedom.fr/IMG/rapport_annuel_iedom_st-pierre-et-miquelon_2022/files/basic-html/page30.html',
+        ],
     ],
     'BL' => [
-        'coverage' => 'configuration-required',
-        'reviewed_on' => null,
-        'sources' => [],
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000031492089/2026-10-29',
+        ],
     ],
     'MF' => [
-        'coverage' => 'configuration-required',
-        'reviewed_on' => null,
-        'sources' => [],
+        'coverage' => 'national-preset',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.impots-saint-martin.fr/en/6-professional-taxes.html',
+        ],
     ],
     'SO' => [
         'coverage' => 'manual-configuration',
@@ -1672,9 +1694,12 @@ return [
         'sources' => [],
     ],
     'SS' => [
-        'coverage' => 'configuration-required',
-        'reviewed_on' => null,
-        'sources' => [],
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://kpmg.com/ke/en/insights/2025/01/enactment-of-the-south-sudan-financial-act-2024-2025.html',
+            'https://www.southsudanbusinessguide.com/sales-tax-south-sudan/',
+        ],
     ],
     'SD' => [
         'coverage' => 'national-preset',
