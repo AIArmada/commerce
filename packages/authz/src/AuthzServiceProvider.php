@@ -153,7 +153,7 @@ final class AuthzServiceProvider extends PackageServiceProvider
 
         if (config('authz.wildcard_permissions', true)) {
             Gate::before(function ($user, string $ability) {
-                if (! method_exists($user, 'getAllPermissions')) {
+                if (! is_object($user) || ! method_exists($user, 'getAllPermissions')) {
                     return null;
                 }
 
