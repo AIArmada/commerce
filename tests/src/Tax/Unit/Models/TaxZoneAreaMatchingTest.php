@@ -6,7 +6,9 @@ use AIArmada\Addressing\Data\ResolvedAddressGeographyData;
 use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\Commerce\Tests\Fixtures\TaxGeography;
 use AIArmada\Tax\Actions\SaveTaxZoneAction;
+use AIArmada\Tax\Exceptions\TaxZoneNotFoundException;
 use AIArmada\Tax\Models\TaxZone;
+use AIArmada\Tax\Services\ZoneResolver\TaxZoneResolverInterface;
 use Illuminate\Validation\ValidationException;
 
 it('matches any of the linked canonical areas without treating an empty address as local', function (): void {
@@ -40,4 +42,17 @@ it('changes the jurisdiction country atomically when old areas are explicitly cl
 
     expect($changed->country_id)->toBe(TaxGeography::country('US')->id)
         ->and($changed->areas()->count())->toBe(0);
+});
+
+it('invalidates cached zone matches after coverage areas are changed', function (): void {
+    $area = AddressArea::query()->where('source_id', 'my:district:kedah:langkawi')->firstOrFail();
+    $action = app(SaveTaxZoneAction::class);
+    $zone = $action->execute(['name' => 'Cached coverage', 'code' => 'AUDIT-CACHE', 'country_id' => TaxGeography::country('MY')->id, 'area_ids' => [$area->id]]);
+    $resolver = app(TaxZoneResolverInterface::class);
+    $context = ['address' => ['country' => 'MY']];
+
+    expect(fn () => $resolver->resolve(null, $context))->toThrow(TaxZoneNotFoundException::class);
+    $action->execute(['area_ids' => []], $zone->id);
+
+    expect($resolver->resolve(null, $context)?->id)->toBe($zone->id);
 });

@@ -7,11 +7,11 @@ use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\Tax\Actions\InstallCountryTaxAction;
-use AIArmada\Tax\Queries\ResolvePresetGeography;
-use Illuminate\Support\Facades\DB;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
+use AIArmada\Tax\Queries\ResolvePresetGeography;
 use AIArmada\Tax\Services\TaxCalculator;
+use Illuminate\Support\Facades\DB;
 
 it('installs starter presets without replacing merchant edits', function (): void {
     $installer = app(InstallCountryTaxAction::class);

@@ -83,7 +83,7 @@ final readonly class ResolveCountryTaxTransition
             }
         }
 
-        $coverage = $this->geography->execute($definition);
+        $coverage = $lock ? $this->geography->execute($definition) : null;
 
         $zone = TaxOwnerScope::applyStrict(TaxZone::query())
             ->where('code', $zoneCode)
@@ -93,7 +93,13 @@ final readonly class ResolveCountryTaxTransition
 
         $zone = $zone->count() === 1 ? $zone->first() : null;
 
-        if ($zone === null || ! $zone->is_active || $zone->country_id !== $coverage['country_id']
+        if ($zone === null) {
+            throw new InvalidArgumentException('Installed zone differs from the preset or is not accessible.');
+        }
+
+        $coverage ??= $this->geography->execute($definition);
+
+        if (! $zone->is_active || $zone->country_id !== $coverage['country_id']
             || $zone->state_id !== $coverage['state_id']
             || ! $this->sameAreas($zone->areas()->pluck('address_area_id')->all(), $coverage['area_ids'])
             || $zone->priority !== ($definition['priority'] ?? 0)

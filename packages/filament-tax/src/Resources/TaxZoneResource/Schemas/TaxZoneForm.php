@@ -81,7 +81,7 @@ final class TaxZoneForm
                                 Select::make('country_id')
                                     ->label('Country')
                                     ->getSearchResultsUsing(fn (string $search): array => ModelResolver::countryClass()::query()->whereRaw("LOWER(name) LIKE ? ESCAPE '!'", [self::searchPattern($search)])->orderBy('name')->limit(50)->pluck('name', 'id')->all())
-                                    ->getOptionLabelUsing(fn (string $value): ?string => ModelResolver::countryClass()::query()->whereKey($value)->value('name'))
+                                    ->getOptionLabelUsing(fn (string $value): ?string => ModelResolver::countryClass()::query()->whereKey($value)->first(['name'])?->name)
                                     ->searchable()
                                     ->live()
                                     ->afterStateUpdated(function (Set $set): void {

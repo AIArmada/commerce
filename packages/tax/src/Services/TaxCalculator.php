@@ -60,11 +60,12 @@ class TaxCalculator implements TaxCalculatorInterface
             return $this->createZeroResult($zoneId, $context);
         }
 
-        $memo = $memo instanceof TaxCalculationMemo ? $memo : new TaxCalculationMemo;
+        $providedMemo = $memo instanceof TaxCalculationMemo;
+        $memo = $providedMemo ? $memo : new TaxCalculationMemo;
         $addressPriority = $this->zoneResolver instanceof AddressZoneResolver || $this->zoneResolver instanceof CompositeZoneResolver
             ? $this->zoneResolver->getAddressPriority()
             : null;
-        $zone = $this->zoneResolver->resolve($zoneId, [...$context, '_tax_memo' => $memo]);
+        $zone = $this->zoneResolver->resolve($zoneId, $providedMemo || $addressPriority !== null ? [...$context, '_tax_memo' => $memo] : $context);
         $context['zone_id'] = $zone?->id;
 
         if ($zone !== null) {

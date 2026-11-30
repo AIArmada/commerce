@@ -83,6 +83,7 @@ final readonly class ResolvePresetGeography
 
         foreach ($definitions as $key => $definition) {
             $country = $countries->get($definition['country_code']);
+
             if ($country === null) {
                 throw new InvalidArgumentException('Missing canonical country.');
             }

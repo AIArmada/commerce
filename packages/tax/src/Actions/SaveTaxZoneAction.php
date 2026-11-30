@@ -61,6 +61,7 @@ final readonly class SaveTaxZoneAction
                 }
 
                 $ids = array_values(array_unique($ids));
+
                 if ($ids !== [] && ($record->country_id === null || ModelResolver::areaClass()::query()->whereIn('id', $ids)->where('country_id', $record->country_id)->where('is_active', true)->count() !== count($ids))) {
                     throw ValidationException::withMessages(['area_ids' => 'Every coverage area must be active and belong to the selected country.']);
                 }
@@ -79,19 +80,23 @@ final readonly class SaveTaxZoneAction
                 $record->unsetRelation('areas');
             }
 
-            $connection->afterCommit(static function (): void {
-                if (! app()->bound(TaxZoneResolverInterface::class)) {
-                    return;
-                }
-
-                $resolver = app(TaxZoneResolverInterface::class);
-
-                if ($resolver instanceof TaxZoneResolverCacheInterface) {
-                    $resolver->clearCache();
-                }
-            });
+            self::clearResolverCache();
+            $connection->afterCommit(self::clearResolverCache(...));
 
             return $record;
         });
+    }
+
+    private static function clearResolverCache(): void
+    {
+        if (! app()->bound(TaxZoneResolverInterface::class)) {
+            return;
+        }
+
+        $resolver = app(TaxZoneResolverInterface::class);
+
+        if ($resolver instanceof TaxZoneResolverCacheInterface) {
+            $resolver->clearCache();
+        }
     }
 }
