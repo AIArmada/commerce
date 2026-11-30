@@ -26,15 +26,21 @@ final class ConditionFilter implements Arrayable, JsonSerializable
     }
 
     /**
-     * @param  array{field:string, operator:string, value:mixed}  $data
+     * @param  array<array-key, mixed>  $data
      */
     public static function fromArray(array $data): self
     {
+        if (! is_string($data['field'] ?? null)) {
+            throw new InvalidArgumentException('Filter field is required and must be a string.');
+        }
+
+        if (! is_string($data['operator'] ?? null)) {
+            throw new InvalidArgumentException('Filter operator is required and must be a string.');
+        }
+
         return new self(
-            $data['field'] ?? throw new InvalidArgumentException('Filter field is required.'),
-            isset($data['operator'])
-                ? ConditionFilterOperator::fromString((string) $data['operator'])
-                : throw new InvalidArgumentException('Filter operator is required.'),
+            $data['field'],
+            ConditionFilterOperator::fromString($data['operator']),
             $data['value'] ?? null
         );
     }
