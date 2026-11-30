@@ -22,6 +22,7 @@ use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Form;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Gate;
 use Spatie\LaravelSettings\Exceptions\MissingSettings;
@@ -1015,7 +1016,7 @@ class ManageCommerceNavigation extends Page
         foreach ($panelGroups as $index => $groupObj) {
             $label = is_string($groupObj) ? $groupObj : $groupObj->getLabel();
             if ($label !== null) {
-                $panelGroupSorts[$label instanceof \Illuminate\Contracts\Support\Htmlable ? $label->toHtml() : $label] = $index;
+                $panelGroupSorts[$label instanceof Htmlable ? $label->toHtml() : $label] = $index;
             }
         }
 
