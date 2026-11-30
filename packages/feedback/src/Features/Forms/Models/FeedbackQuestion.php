@@ -30,11 +30,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property bool $is_required
  * @property bool $is_scored
  * @property int $order_column
- * @property array|null $validation_rules
- * @property array|null $visibility_rules
- * @property array|null $scoring_rules
- * @property array|null $settings
- * @property array|null $metadata
+ * @property array<array-key, mixed>|null $validation_rules
+ * @property array<array-key, mixed>|null $visibility_rules
+ * @property array<array-key, mixed>|null $scoring_rules
+ * @property array<string, mixed>|null $settings
+ * @property array<string, mixed>|null $metadata
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  * @property-read FeedbackForm $form

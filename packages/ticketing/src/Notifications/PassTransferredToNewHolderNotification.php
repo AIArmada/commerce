@@ -21,6 +21,7 @@ final class PassTransferredToNewHolderNotification extends Notification implemen
         public readonly ?string $reason = null,
     ) {}
 
+    /** @return list<string> */
     public function via(object $notifiable): array
     {
         return ['mail'];

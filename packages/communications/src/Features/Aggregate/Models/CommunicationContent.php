@@ -29,10 +29,10 @@ use Illuminate\Support\Carbon;
  * @property string|null $subject
  * @property string|null $content_text
  * @property string|null $content_html
- * @property array|null $payload
+ * @property array<string, mixed>|null $payload
  * @property string|null $checksum
  * @property CarbonImmutable|null $rendered_at
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Communication $communication

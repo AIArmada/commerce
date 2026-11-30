@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Validator;
 
 final readonly class SaveSeatMap
 {
+    /** @param array<string, mixed> $data */
     public function handle(array $data, ?SeatMap $record = null, ?Model $host = null): SeatMap
     {
         $attributes = Validator::make(Arr::only($data, ['name', 'slug', 'version', 'status', 'layout_metadata']), [

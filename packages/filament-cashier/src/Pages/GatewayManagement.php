@@ -34,7 +34,7 @@ final class GatewayManagement extends Page
         return config('filament-cashier.navigation.group');
     }
 
-    public static function getNavigationSort(): ?int
+    public static function getNavigationSort(): int
     {
         return (int) config('filament-cashier.pages.navigation_sort.gateway_management');
     }
@@ -82,10 +82,7 @@ final class GatewayManagement extends Page
         return $health;
     }
 
-    /**
-     * Get default gateway.
-     */
-    public function getDefaultGateway(): ?string
+    public function getDefaultGateway(): string
     {
         return app(GatewayManager::class)->getDefaultDriver();
     }

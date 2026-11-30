@@ -54,7 +54,7 @@ final class AffiliateOfferResource extends Resource
         return config('filament-affiliate-network.navigation.group');
     }
 
-    public static function getNavigationSort(): ?int
+    public static function getNavigationSort(): int
     {
         return config('filament-affiliate-network.navigation.sort', 50) + 1;
     }

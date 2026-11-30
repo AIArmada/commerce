@@ -23,7 +23,7 @@ use Illuminate\Support\Carbon;
  * @property ModerationActionType $type
  * @property string $reason
  * @property string|null $notes
- * @property array|null $metadata
+ * @property array<array-key, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Model|Eloquent $actionable

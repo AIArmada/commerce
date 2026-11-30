@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Enums;
 
-/**
- * Status enum for affiliate payouts.
- */
 enum PayoutStatus: string
 {
     case Pending = 'pending';

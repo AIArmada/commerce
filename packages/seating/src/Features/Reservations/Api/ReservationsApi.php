@@ -26,8 +26,10 @@ interface ReservationsApi
 
     public function releaseAllocations(string $allocToType, string $allocToId, ?string $reason = null): int;
 
-    /** @param array<int, string> $seatIds */
-    /** @return array<string, string> Seat id to held/sold status. */
+    /**
+     * @param  array<int, string>  $seatIds
+     * @return array<string, string> Seat id to held/sold status.
+     */
     public function seatOccupancy(array $seatIds, CarbonImmutable $now): array;
 
     public function isSeatOccupied(string $seatId, CarbonImmutable $now): bool;

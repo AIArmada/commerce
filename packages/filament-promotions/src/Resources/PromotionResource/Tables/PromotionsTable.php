@@ -146,6 +146,7 @@ final class PromotionsTable
      * because there is no `scopeNotCurrentlyActive()`.
      *
      * @param  Builder<Promotion>  $query
+     * @param  array<string, mixed>  $data
      * @return Builder<Promotion>
      */
     private static function applyActiveFilter(Builder $query, array $data): Builder

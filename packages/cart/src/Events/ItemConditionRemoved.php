@@ -48,25 +48,16 @@ final class ItemConditionRemoved implements CartEventInterface
         $this->initializeEventData();
     }
 
-    /**
-     * Get the event type identifier.
-     */
     public function getEventType(): string
     {
         return 'cart.item.condition.removed';
     }
 
-    /**
-     * Get the cart identifier this event belongs to.
-     */
     public function getCartIdentifier(): string
     {
         return $this->cart->getIdentifier();
     }
 
-    /**
-     * Get the cart instance name.
-     */
     public function getCartInstance(): string
     {
         return $this->cart->instance();

@@ -18,7 +18,10 @@ final readonly class SeedAddressCountriesAction implements CountryDatasetSeeder
         return ModelResolver::countryClass()::query()->getConnection()->transaction(fn (): array => $this->seed($progress));
     }
 
-    /** @param ?callable(string, int, int, ?string=): void $progress */
+    /**
+     * @param  ?callable(string, int, int, ?string=): void  $progress
+     * @return array{created: int, updated: int, skipped: int}
+     */
     private function seed(?callable $progress): array
     {
         $path = __DIR__ . '/../../../../resources/data/countries.json';

@@ -71,6 +71,7 @@ class AffiliatePayoutMethod extends Model implements Auditable
         return $this->verified_at !== null;
     }
 
+    /** @return array<string, mixed> */
     public function getMaskedDetails(): array
     {
         $details = $this->details ?? [];
@@ -111,7 +112,7 @@ class AffiliatePayoutMethod extends Model implements Auditable
                     PayoutMethodType::BankTransfer => $details['bank_name'] ?? 'Bank Transfer',
                     PayoutMethodType::PayPal => $details['email'] ?? 'PayPal',
                     PayoutMethodType::StripeConnect => 'Stripe Connect',
-                    default => $this->type?->value ?? 'Unknown',
+                    default => $this->type->value ?? 'Unknown',
                 };
             },
         );

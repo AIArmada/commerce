@@ -153,6 +153,7 @@ final class QualifyReferral
         return $result['result'];
     }
 
+    /** @param array<string, mixed> $spec */
     private function createReward(
         ReferralInvite $invite,
         ReferralProgram $program,

@@ -89,7 +89,7 @@ final class TaxExemptionResource extends Resource
         return $expiring > 0 ? (string) $expiring : null;
     }
 
-    public static function getNavigationBadgeColor(): ?string
+    public static function getNavigationBadgeColor(): string
     {
         return 'warning';
     }

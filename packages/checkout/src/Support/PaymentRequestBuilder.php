@@ -241,7 +241,7 @@ final class PaymentRequestBuilder
                 ->first()
             : null;
 
-        return $this->cleanString($emailContactMethod?->normalized_value ?? $emailContactMethod?->value ?? $model->getAttribute('email'));
+        return $this->cleanString($emailContactMethod->normalized_value ?? $emailContactMethod->value ?? $model->getAttribute('email'));
     }
 
     private function resolveModelPhone(?Model $model): ?string
@@ -258,7 +258,7 @@ final class PaymentRequestBuilder
                 ->first()
             : null;
 
-        return $this->cleanString($phoneContactMethod?->normalized_value ?? $phoneContactMethod?->value ?? $model->getAttribute('phone'));
+        return $this->cleanString($phoneContactMethod->normalized_value ?? $phoneContactMethod->value ?? $model->getAttribute('phone'));
     }
 
     private function cleanString(mixed $value): ?string

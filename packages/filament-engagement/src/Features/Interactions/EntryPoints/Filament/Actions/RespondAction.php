@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEngagement\Features\Interactions\EntryPoints\Filament\Actions;
 
+use AIArmada\Engagement\Contracts\Respondable;
 use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use AIArmada\FilamentEngagement\Support\ActionRecordResolver;
 use AIArmada\FilamentEngagement\Support\AuthenticatedUser;
@@ -24,7 +25,9 @@ final class RespondAction
             ])
             ->action(function (array $data, $record): void {
                 $record = ActionRecordResolver::resolveOrFail($record);
-                app(ManageInteractionsAction::class)->respond(AuthenticatedUser::resolve(), $record, $data['response_type']);
+                $actor = AuthenticatedUser::resolveActor();
+                $record = ActionRecordResolver::requireCapability($record, Respondable::class);
+                app(ManageInteractionsAction::class)->respond($actor, $record, $data['response_type']);
             });
     }
 }

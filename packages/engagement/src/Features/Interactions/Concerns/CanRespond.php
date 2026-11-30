@@ -23,6 +23,7 @@ trait CanRespond
         return $this->morphMany(Response::class, 'responder');
     }
 
+    /** @param array<string, mixed> $options */
     public function respond(mixed $subject, string $type, array $options = []): Response
     {
         return app(ManageResponsesAction::class)->respond($this->engagementActor(), $subject, $type, $options);

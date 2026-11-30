@@ -27,19 +27,15 @@ return new class extends Migration
             $table->string('transaction_type', 16);
             $table->string('status', 24);
 
-            // Approval metadata
             $table->integer('approvals_required')->default(0);
             $table->integer('approvals_received')->default(0);
 
-            // Settlement and lifecycle timestamps
             $table->date('from_settlement')->nullable();
             $table->timestampTz('created_at');
             $table->timestampTz('updated_at');
 
-            // Owner scoping
             $table->nullableMorphs('owner');
 
-            // Indexes for efficient querying by status and currency buckets
             $table->index(['status', 'transaction_type']);
             $table->index(['currency', 'from_settlement']);
         });

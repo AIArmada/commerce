@@ -30,17 +30,11 @@ final class InventoryAllocated implements InventoryEventInterface, ShouldDispatc
         $this->initializeEventData();
     }
 
-    /**
-     * Get the event type identifier.
-     */
     public function getEventType(): string
     {
         return 'inventory.allocated';
     }
 
-    /**
-     * Get total quantity allocated.
-     */
     public function getTotalQuantity(): int
     {
         return $this->allocations->sum('quantity');
@@ -51,9 +45,6 @@ final class InventoryAllocated implements InventoryEventInterface, ShouldDispatc
         return $this->getTotalQuantity();
     }
 
-    /**
-     * Get number of locations involved.
-     */
     public function getLocationCount(): int
     {
         return $this->allocations->unique('location_id')->count();

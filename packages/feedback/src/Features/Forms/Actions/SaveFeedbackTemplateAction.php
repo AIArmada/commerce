@@ -10,6 +10,7 @@ use Illuminate\Support\Arr;
 
 final readonly class SaveFeedbackTemplateAction
 {
+    /** @param array<string, mixed> $data */
     public function execute(array $data, ?FeedbackTemplate $template = null): FeedbackTemplate
     {
         return (new FeedbackTemplate)->getConnection()->transaction(function () use ($data, $template): FeedbackTemplate {

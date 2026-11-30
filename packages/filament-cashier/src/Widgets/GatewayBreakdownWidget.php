@@ -19,7 +19,7 @@ final class GatewayBreakdownWidget extends ChartWidget
 
     protected int | string | array $columnSpan = 1;
 
-    public function getHeading(): ?string
+    public function getHeading(): string
     {
         return __('filament-cashier::dashboard.widgets.gateway_breakdown.label');
     }

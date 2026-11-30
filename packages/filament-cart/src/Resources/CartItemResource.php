@@ -39,7 +39,7 @@ final class CartItemResource extends Resource
         return config('filament-cart.navigation.group');
     }
 
-    public static function getNavigationSort(): ?int
+    public static function getNavigationSort(): int
     {
         return (int) config('filament-cart.resources.navigation_sort.cart_items');
     }

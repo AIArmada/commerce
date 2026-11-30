@@ -21,6 +21,7 @@ final class RecordProviderEventAction
         private readonly PayloadRedactor $redactor,
     ) {}
 
+    /** @param array<string, mixed> $payload */
     public function handle(
         string $provider,
         string $providerEventId,

@@ -6,9 +6,6 @@ namespace AIArmada\Chip\Data;
 
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 
-/**
- * Revenue metrics from local data.
- */
 final readonly class RevenueMetrics
 {
     public function __construct(
@@ -21,33 +18,21 @@ final readonly class RevenueMetrics
         public string $currency = 'MYR',
     ) {}
 
-    /**
-     * Get formatted gross revenue.
-     */
     public function grossRevenueFormatted(): string
     {
         return MoneyFormatter::formatMinorWithCode($this->grossRevenue, $this->currency);
     }
 
-    /**
-     * Get formatted net revenue.
-     */
     public function netRevenueFormatted(): string
     {
         return MoneyFormatter::formatMinorWithCode($this->netRevenue, $this->currency);
     }
 
-    /**
-     * Get formatted average transaction.
-     */
     public function averageTransactionFormatted(): string
     {
         return MoneyFormatter::formatMinorWithCode((int) round($this->averageTransaction), $this->currency);
     }
 
-    /**
-     * Check if growth is positive.
-     */
     public function hasPositiveGrowth(): bool
     {
         return $this->growthRate > 0;

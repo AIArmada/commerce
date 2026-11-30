@@ -40,6 +40,7 @@ use InvalidArgumentException;
  */
 final class AddressFormatRenderer
 {
+    /** @var array<string, array<string, mixed>>|null */
     private static ?array $definitions = null;
 
     /**
@@ -191,6 +192,7 @@ final class AddressFormatRenderer
     }
 
     /**
+     * @param  array<string, mixed>  $definition
      * @return list<string>
      */
     private static function explicitSummary(mixed $summary, AddressData $address, array $definition, string $code): array
@@ -218,6 +220,8 @@ final class AddressFormatRenderer
      * Explicit specs stay inside the summary contract (no street,
      * postcode, or country leaves): a violating spec is an authoring
      * bug and fails loudly instead of leaking into one-liners.
+     *
+     * @param  string|array<string, mixed>  $field
      */
     private static function assertSummaryField(string | array $field, string $code): void
     {
@@ -249,6 +253,8 @@ final class AddressFormatRenderer
      * country leaves at any nesting depth. Nested joins split into parts
      * so a postcode joined beside a town never leaks into the summary.
      *
+     * @param  string|array<string, mixed>  $field
+     * @param  array<string, mixed>  $definition
      * @return list<string>
      */
     private static function resolveSummaryField(string | array $field, AddressData $address, array $definition, string $code): array
@@ -322,7 +328,8 @@ final class AddressFormatRenderer
     }
 
     /**
-     * @param  list<string|array>  $fields
+     * @param  list<string|array<string, mixed>>  $fields
+     * @param  array<string, mixed>  $definition
      */
     private static function allPresent(array $fields, AddressData $address, array $definition, string $code): bool
     {
@@ -336,7 +343,8 @@ final class AddressFormatRenderer
     }
 
     /**
-     * @param  list<string|array>  $fields
+     * @param  list<string|array<string, mixed>>  $fields
+     * @param  array<string, mixed>  $definition
      */
     private static function anyPresent(array $fields, AddressData $address, array $definition, string $code): bool
     {
@@ -349,6 +357,7 @@ final class AddressFormatRenderer
         return false;
     }
 
+    /** @return array<string, array<string, mixed>> */
     private static function definitions(): array
     {
         if (self::$definitions === null) {
@@ -363,6 +372,10 @@ final class AddressFormatRenderer
         return self::$definitions;
     }
 
+    /**
+     * @param  string|array<string, mixed>  $field
+     * @param  array<string, mixed>  $definition
+     */
     private static function resolve(string | array $field, AddressData $address, array $definition, string $code): ?string
     {
         if (is_array($field)) {
@@ -423,6 +436,7 @@ final class AddressFormatRenderer
 
     /**
      * @param  list<string>  $rest
+     * @param  array<string, mixed>  $definition
      */
     private static function applyOp(string $op, array &$rest, string $value, AddressData $address, array $definition, string $code): ?string
     {
@@ -507,6 +521,7 @@ final class AddressFormatRenderer
         return $value === '' ? null : $value;
     }
 
+    /** @param array<string, mixed> $definition */
     private static function country(AddressData $address, string $code, array $definition): ?string
     {
         if ($address->country !== null && $address->country !== '') {
@@ -522,6 +537,7 @@ final class AddressFormatRenderer
         return null;
     }
 
+    /** @param array<string, string> $map */
     private static function abbreviate(string $value, array $map): string
     {
         $upper = mb_strtoupper($value);

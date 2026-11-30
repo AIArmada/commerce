@@ -18,8 +18,10 @@ use InvalidArgumentException;
 trait ReceivesEngagement
 {
     /**
-     * @param  class-string<Model>  $related
-     * @return MorphMany<Model, $this>
+     * @template TRelated of Model
+     *
+     * @param  class-string<TRelated>  $related
+     * @return MorphMany<TRelated, $this>
      */
     protected function engagementRelation(string $related, string $morphName): MorphMany
     {
@@ -27,8 +29,10 @@ trait ReceivesEngagement
     }
 
     /**
-     * @param  Builder<Model>  $query
-     * @return Builder<Model>
+     * @template TSubject of Model
+     *
+     * @param  Builder<TSubject>  $query
+     * @return Builder<TSubject>
      */
     protected function activeEngagementScope(Builder $query, string $relation): Builder
     {

@@ -38,6 +38,7 @@ class ManageCommerceNavigation extends Page
 
     private const ICON_PATTERN = '/^(?:heroicon-[a-z]-[a-z0-9-]+)?$/';
 
+    /** @var array<string, mixed>|null */
     public ?array $data = [];
 
     private bool $settingsFallbackWarned = false;
@@ -224,6 +225,7 @@ class ManageCommerceNavigation extends Page
     }
 
     /**
+     * @param  array<string, mixed>  $override
      * @return array<string, mixed>
      */
     private function normalizeOverrideForSidebar(string $class, array $override, int $sortIndex): array
@@ -850,6 +852,7 @@ class ManageCommerceNavigation extends Page
         return $this->componentOptions = $options;
     }
 
+    /** @return array<string, string> */
     private function getGroupKeyOptions(): array
     {
         $defaultKeys = [
@@ -890,9 +893,6 @@ class ManageCommerceNavigation extends Page
         $settings = $this->resolveSettings();
 
         foreach ($settings->groups as $key => $config) {
-            if (! is_string($key) && ! is_int($key)) {
-                continue;
-            }
             $label = is_array($config) ? ($config['label'] ?? $key) : $key;
             $keys[$key] = is_string($label) ? $label : (string) $key;
         }
@@ -978,6 +978,7 @@ class ManageCommerceNavigation extends Page
     }
 
     /**
+     * @param  array<string, array<string, mixed>>  $mergedGroups
      * @return array<string, array<string, mixed>>
      */
     private function getDefaultOverrides(array $mergedGroups = [], ?CommerceNavigationSettings $settings = null): array
@@ -1073,6 +1074,10 @@ class ManageCommerceNavigation extends Page
         return $defaults;
     }
 
+    /**
+     * @param  array<string, mixed>  $default
+     * @param  array<string, mixed>  $submitted
+     */
     private function hasDifferences(array $default, array $submitted): bool
     {
         if (empty($default)) {

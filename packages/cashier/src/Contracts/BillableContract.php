@@ -16,14 +16,8 @@ use Illuminate\Support\Collection;
  */
 interface BillableContract
 {
-    /**
-     * Get the gateway for this billable entity.
-     */
     public function gateway(?string $gateway = null): GatewayContract;
 
-    /**
-     * Get the preferred gateway name for this billable.
-     */
     public function preferredGateway(): string;
 
     /**
@@ -31,14 +25,8 @@ interface BillableContract
      */
     public function setPreferredGateway(string $gateway): static;
 
-    /**
-     * Get the gateway ID for a specific gateway.
-     */
     public function gatewayId(?string $gateway = null): ?string;
 
-    /**
-     * Check if the billable has an ID for a specific gateway.
-     */
     public function hasGatewayId(?string $gateway = null): bool;
 
     /**
@@ -62,19 +50,10 @@ interface BillableContract
      */
     public function syncCustomer(?string $gateway = null, array $options = []): CustomerContract;
 
-    /**
-     * Get the customer name.
-     */
     public function customerName(): ?string;
 
-    /**
-     * Get the customer email.
-     */
     public function customerEmail(): ?string;
 
-    /**
-     * Get the customer phone.
-     */
     public function customerPhone(): ?string;
 
     /**
@@ -84,14 +63,8 @@ interface BillableContract
      */
     public function customerAddress(): array;
 
-    /**
-     * Get the preferred currency.
-     */
     public function preferredCurrency(): string;
 
-    /**
-     * Get the preferred locale.
-     */
     public function preferredLocale(): ?string;
 
     /**
@@ -101,14 +74,9 @@ interface BillableContract
      */
     public function chargeWithGateway(int $amount, string $paymentMethod, ?string $gateway = null, array $options = []): PaymentContract;
 
-    /**
-     * Begin a new subscription on the selected gateway.
-     */
+    /** @param string|array<array-key, string|array<string, mixed>> $prices */
     public function newGatewaySubscription(string $type, string | array $prices = [], ?string $gateway = null): SubscriptionBuilderContract;
 
-    /**
-     * Start a checkout flow on the selected gateway.
-     */
     public function checkoutWithGateway(?string $gateway = null): CheckoutBuilderContract;
 
     /**
@@ -125,14 +93,8 @@ interface BillableContract
      */
     public function gatewaySubscriptions(?string $gateway = null): Collection;
 
-    /**
-     * Get a single subscription for a gateway.
-     */
     public function gatewaySubscription(string $type, ?string $gateway = null): ?SubscriptionContract;
 
-    /**
-     * Determine if the billable is subscribed on a specific gateway.
-     */
     public function subscribedViaGateway(string $type = 'default', ?string $price = null, ?string $gateway = null): bool;
 
     /**
@@ -149,9 +111,6 @@ interface BillableContract
      */
     public function gatewayPaymentMethods(?string $gateway = null, ?string $type = null): Collection;
 
-    /**
-     * Get the default payment method for a gateway.
-     */
     public function defaultGatewayPaymentMethod(?string $gateway = null): ?PaymentMethodContract;
 
     /**
@@ -196,14 +155,8 @@ interface BillableContract
      */
     public function findSubscription(string $type = 'default'): ?SubscriptionContract;
 
-    /**
-     * Determine if the billable is subscribed on any gateway.
-     */
     public function subscribedOnAny(string $type = 'default', ?string $price = null): bool;
 
-    /**
-     * Determine if the billable is on trial on any gateway.
-     */
     public function onTrialOnAny(string $type = 'default'): bool;
 
     /**

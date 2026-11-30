@@ -203,6 +203,7 @@ final class ExperimentResultsPage extends Page implements HasForms
         return $this->formatMinorMoney($minor, $this->currentCurrency());
     }
 
+    /** @param array<string, mixed> $variant */
     public function formatMetricValue(string $metric, array $variant): string
     {
         $value = $this->numericMetricValue($metric, $variant);
@@ -435,7 +436,7 @@ final class ExperimentResultsPage extends Page implements HasForms
 
     private function currentCurrency(): string
     {
-        return (string) ($this->getResults()['currency'] ?? $this->selectedExperiment()?->trackedProperty?->currency ?? config('signals.defaults.currency', 'MYR'));
+        return (string) ($this->getResults()['currency'] ?? $this->selectedExperiment()?->trackedProperty->currency ?? config('signals.defaults.currency', 'MYR'));
     }
 
     private function findTrackedPropertyForExperiment(Experiment $experiment): ?TrackedProperty

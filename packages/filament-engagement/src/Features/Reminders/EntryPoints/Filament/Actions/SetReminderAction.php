@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEngagement\Features\Reminders\EntryPoints\Filament\Actions;
 
+use AIArmada\Engagement\Contracts\Remindable;
 use AIArmada\Engagement\Features\Reminders\Actions\ManageRemindersAction;
 use AIArmada\FilamentEngagement\Support\ActionRecordResolver;
 use AIArmada\FilamentEngagement\Support\AuthenticatedUser;
@@ -25,7 +26,9 @@ final class SetReminderAction
             ])
             ->action(function (array $data, $record): void {
                 $record = ActionRecordResolver::resolveOrFail($record);
-                app(ManageRemindersAction::class)->setReminder(AuthenticatedUser::resolve(), $record, $data['reminder_type'], $data);
+                $actor = AuthenticatedUser::resolveActor();
+                $record = ActionRecordResolver::requireCapability($record, Remindable::class);
+                app(ManageRemindersAction::class)->setReminder($actor, $record, $data['reminder_type'], $data);
             });
     }
 }

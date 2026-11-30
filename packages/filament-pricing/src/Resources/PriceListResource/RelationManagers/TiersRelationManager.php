@@ -23,8 +23,8 @@ use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 final class TiersRelationManager extends RelationManager
 {
@@ -62,7 +62,9 @@ final class TiersRelationManager extends RelationManager
                                 if ($type === Product::class) {
                                     $query = CatalogReference::applyOwnerScope(Product::query(), 'products');
 
-                                    return LikeSearch::whereLike($query, 'name', LikeSearch::contains($search))
+                                    LikeSearch::whereLike($query, 'name', LikeSearch::contains($search));
+
+                                    return $query
                                         ->limit(50)
                                         ->pluck('name', 'id')
                                         ->toArray();
@@ -83,7 +85,7 @@ final class TiersRelationManager extends RelationManager
                                         })
                                         ->limit(50)
                                         ->get()
-                                        ->mapWithKeys(fn ($v): array => [$v->id => ($v->product?->name ?? 'Variant') . ' - ' . $v->sku])
+                                        ->mapWithKeys(fn ($v): array => [$v->id => ($v->product->name ?? 'Variant') . ' - ' . $v->sku])
                                         ->toArray();
                                 }
 
@@ -100,8 +102,9 @@ final class TiersRelationManager extends RelationManager
                                     return null;
                                 }
 
-                                /** @var Builder<Model> $query */
-                                $query = CatalogReference::applyOwnerScope($type::query(), 'products');
+                                $query = $type === Product::class
+                                    ? CatalogReference::applyOwnerScope(Product::query(), 'products')
+                                    : CatalogReference::applyOwnerScope(Variant::query(), 'products');
 
                                 $record = $query->whereKey($value)->first();
 
@@ -112,7 +115,7 @@ final class TiersRelationManager extends RelationManager
                                 if ($record instanceof Variant) {
                                     $record->loadMissing('product');
 
-                                    return ($record->product?->name ?? 'Variant') . ' - ' . $record->sku;
+                                    return ($record->product->name ?? 'Variant') . ' - ' . $record->sku;
                                 }
 
                                 return (string) ($record->name ?? $record->sku ?? $record->getKey());
@@ -183,10 +186,13 @@ final class TiersRelationManager extends RelationManager
     {
         return $table
             ->recordTitleAttribute('min_quantity')
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['tierable' => fn (MorphTo $morphTo) => $morphTo->morphWith([
-                Variant::class => ['product'],
-                Product::class => [],
-            ])]))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['tierable' => static function (Relation $relation): void {
+                assert($relation instanceof MorphTo);
+                $relation->morphWith([
+                    Variant::class => ['product'],
+                    Product::class => [],
+                ]);
+            }]))
             ->columns([
                 Tables\Columns\TextColumn::make('tierable_type')
                     ->label('Type')
@@ -200,10 +206,10 @@ final class TiersRelationManager extends RelationManager
                         if ($record->tierable_type === Variant::class) {
                             $record->tierable?->loadMissing('product');
 
-                            return ($record->tierable?->product?->name ?? 'Variant') . ' - ' . ($record->tierable?->sku ?? $record->tierable_id);
+                            return ($record->tierable?->product->name ?? 'Variant') . ' - ' . ($record->tierable->sku ?? $record->tierable_id);
                         }
 
-                        return (string) ($record->tierable?->name ?? $record->tierable_id);
+                        return (string) ($record->tierable->name ?? $record->tierable_id);
                     })
                     ->wrap(),
 

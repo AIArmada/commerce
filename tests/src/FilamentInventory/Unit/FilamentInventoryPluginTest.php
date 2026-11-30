@@ -12,7 +12,6 @@ use AIArmada\FilamentInventory\Resources\InventorySerialResource;
 use AIArmada\FilamentInventory\Widgets\InventoryStatsWidget;
 use AIArmada\FilamentInventory\Widgets\LowInventoryAlertsWidget;
 use Filament\Panel;
-use Mockery\MockInterface;
 
 it('exposes a stable plugin id', function (): void {
     expect((new FilamentInventoryPlugin)->getId())->toBe('filament-inventory');
@@ -29,52 +28,29 @@ it('registers resources and widgets based on feature toggles', function (): void
     config()->set('filament-inventory.features.movement_trends_chart', false);
     config()->set('filament-inventory.features.abc_analysis_chart', false);
 
-    /** @var Panel&MockInterface $panel */
-    $panel = Mockery::mock(Panel::class);
+    $panel = Panel::make();
 
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('resources')
-        ->once()
-        ->with([
-            InventoryLocationResource::class,
-            InventoryLevelResource::class,
-            InventoryMovementResource::class,
-            InventoryAllocationResource::class,
-        ])
-        ->andReturnSelf();
-
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('widgets')
-        ->once()
-        ->with([
-            InventoryStatsWidget::class,
-            LowInventoryAlertsWidget::class,
-        ])
-        ->andReturnSelf();
-
-    // @phpstan-ignore argument.type
     (new FilamentInventoryPlugin)->register($panel);
+
+    expect($panel->getResources())->toBe([
+        InventoryLocationResource::class,
+        InventoryLevelResource::class,
+        InventoryMovementResource::class,
+        InventoryAllocationResource::class,
+    ]);
+    expect(array_values($panel->getWidgets()))->toEqualCanonicalizing([
+        InventoryStatsWidget::class,
+        LowInventoryAlertsWidget::class,
+    ]);
 });
 
 it('includes optional resources when toggles are enabled', function (): void {
     config()->set('filament-inventory.features.batch_resource', true);
     config()->set('filament-inventory.features.serial_resource', true);
 
-    /** @var Panel&MockInterface $panel */
-    $panel = Mockery::mock(Panel::class);
+    $panel = Panel::make();
 
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('resources')
-        ->once()
-        ->with(Mockery::on(function (array $resources): bool {
-            return in_array(InventoryBatchResource::class, $resources, true)
-                && in_array(InventorySerialResource::class, $resources, true);
-        }))
-        ->andReturnSelf();
-
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('widgets')->andReturnSelf();
-
-    // @phpstan-ignore argument.type
     (new FilamentInventoryPlugin)->register($panel);
+
+    expect($panel->getResources())->toContain(InventoryBatchResource::class, InventorySerialResource::class);
 });

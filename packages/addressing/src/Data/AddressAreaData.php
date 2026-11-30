@@ -6,6 +6,10 @@ namespace AIArmada\Addressing\Data;
 
 final readonly class AddressAreaData
 {
+    /**
+     * @param  array<string, mixed>  $metadata
+     * @param  array<string, mixed>  $sourcePayload
+     */
     public function __construct(
         public string $source,
         public string $sourceId,

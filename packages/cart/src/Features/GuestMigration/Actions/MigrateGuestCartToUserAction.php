@@ -78,6 +78,7 @@ final class MigrateGuestCartToUserAction
         return $this->migrate($userId, $instance, $sessionId, $strategy, $strategyName) !== null;
     }
 
+    /** @return array{guestItems: array<string, mixed>, userItems: array<string, mixed>}|null */
     private function migrate(
         int | string $userId,
         string $instance,
@@ -228,11 +229,11 @@ final class MigrateGuestCartToUserAction
                 }
 
                 $guestItems = $guestSnapshot->items;
-                $userItems = $userSnapshot?->items ?? [];
+                $userItems = $userSnapshot->items ?? [];
 
                 $mergedItems = $this->mergeItems($guestItems, $userItems, $mergeStrategy);
-                $mergedConditions = $this->mergeConditions($guestSnapshot->conditions, $userSnapshot?->conditions ?? []);
-                $mergedMetadata = array_merge($guestSnapshot->metadata, $userSnapshot?->metadata ?? []);
+                $mergedConditions = $this->mergeConditions($guestSnapshot->conditions, $userSnapshot->conditions ?? []);
+                $mergedMetadata = array_merge($guestSnapshot->metadata, $userSnapshot->metadata ?? []);
 
                 // The two-cart atomic boundary lives in the storage backend:
                 // target data and source consumption commit as one unit, using

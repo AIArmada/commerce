@@ -24,25 +24,16 @@ use Illuminate\Support\Collection;
  */
 trait ManagesGateway
 {
-    /**
-     * Get a gateway instance.
-     */
     public function gateway(?string $name = null): GatewayContract
     {
         return Cashier::gateway($name ?? $this->preferredGateway());
     }
 
-    /**
-     * Get the preferred gateway for this billable.
-     */
     public function preferredGateway(): string
     {
         return $this->preferred_gateway ?? config('cashier.default', 'stripe');
     }
 
-    /**
-     * Set the preferred gateway.
-     */
     public function setPreferredGateway(string $gateway): static
     {
         app(SetPreferredGateway::class)->handle($this, $gateway);
@@ -69,9 +60,6 @@ trait ManagesGateway
         return $this->normalizeGatewayId($this->{$column} ?? null);
     }
 
-    /**
-     * Determine if the billable has a customer ID on the given gateway.
-     */
     public function hasGatewayId(?string $gateway = null): bool
     {
         $gateway = $gateway ?? $this->preferredGateway();
@@ -153,9 +141,6 @@ trait ManagesGateway
         return $this->gateway($gateway)->newSubscription($this, $type, $prices);
     }
 
-    /**
-     * Create a checkout session.
-     */
     public function checkoutWithGateway(?string $gateway = null): CheckoutBuilderContract
     {
         return $this->gateway($gateway)->checkout($this);
@@ -189,9 +174,6 @@ trait ManagesGateway
         return $this->gateway($gateway)->subscriptions($this);
     }
 
-    /**
-     * Get a specific subscription.
-     */
     public function gatewaySubscription(string $type, ?string $gateway = null): ?SubscriptionContract
     {
         return $this->gatewaySubscriptions($gateway)
@@ -240,9 +222,6 @@ trait ManagesGateway
         return $this->gateway($gateway)->paymentMethods($this, $type);
     }
 
-    /**
-     * Get the default payment method for a gateway.
-     */
     public function defaultGatewayPaymentMethod(?string $gateway = null): ?PaymentMethodContract
     {
         return $this->gateway($gateway)->defaultPaymentMethod($this);
@@ -293,14 +272,8 @@ trait ManagesGateway
      *
      * @param  array<string, mixed>  $options
      */
-    public function gatewayBillingPortalUrl(string $returnUrl, ?string $gateway = null, array $options = []): ?string
+    public function gatewayBillingPortalUrl(string $returnUrl, ?string $gateway = null, array $options = []): string
     {
-        $gatewayInstance = $this->gateway($gateway);
-
-        if (method_exists($gatewayInstance, 'customerPortalUrl')) {
-            return $gatewayInstance->customerPortalUrl($this, $returnUrl, $options);
-        }
-
-        return null;
+        return $this->gateway($gateway)->customerPortalUrl($this, $returnUrl, $options);
     }
 }

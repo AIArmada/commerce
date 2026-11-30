@@ -19,6 +19,7 @@ final class ShippingConditionHandler implements ConditionTypeHandlerInterface
         return true;
     }
 
+    /** @param array<string, mixed> $attributes */
     public function beforeAdd(Cart $cart, array &$attributes): void
     {
         $this->remove($cart);
@@ -26,7 +27,7 @@ final class ShippingConditionHandler implements ConditionTypeHandlerInterface
 
     public function get(Cart $cart): ?CartCondition
     {
-        return $cart->getConditionsByType('shipping')?->first();
+        return $cart->getConditionsByType('shipping')->first();
     }
 
     public function remove(Cart $cart): void

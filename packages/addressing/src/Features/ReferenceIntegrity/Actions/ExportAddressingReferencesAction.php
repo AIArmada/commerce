@@ -155,7 +155,10 @@ final readonly class ExportAddressingReferencesAction
         });
     }
 
-    /** @param list<string> $countries @return list<array{country: string, provider: string}> */
+    /**
+     * @param  list<string>  $countries
+     * @return list<array{country: string, provider: string}>
+     */
     private function providerScopes(array $countries): array
     {
         $scopes = [];
@@ -197,7 +200,10 @@ final readonly class ExportAddressingReferencesAction
         ];
     }
 
-    /** @param list<string> $countryCodes @return list<string> */
+    /**
+     * @param  list<string>  $countryCodes
+     * @return list<string>
+     */
     private function normalizeCountries(array $countryCodes): array
     {
         $countries = [];

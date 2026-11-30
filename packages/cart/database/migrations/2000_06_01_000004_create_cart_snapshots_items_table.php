@@ -27,7 +27,6 @@ return new class extends Migration
             $table->string('associated_model')->nullable();
             $table->timestampsTz();
 
-            // Indexes for performance
             $table->index(['cart_id', 'item_id']);
             $table->index('cart_id');
             $table->index('name');

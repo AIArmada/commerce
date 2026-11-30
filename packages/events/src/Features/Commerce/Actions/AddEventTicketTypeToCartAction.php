@@ -113,6 +113,7 @@ final class AddEventTicketTypeToCartAction
     }
 
     /**
+     * @param  array<int, array<string, mixed>>  $participants
      * @param  array<string, mixed>  $extraAttributes
      * @return array<string, mixed>
      */

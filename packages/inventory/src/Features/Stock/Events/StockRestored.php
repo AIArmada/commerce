@@ -22,25 +22,16 @@ final class StockRestored implements ShouldDispatchAfterCommit
         public AlertStatus $previousStatus
     ) {}
 
-    /**
-     * Get the current available quantity.
-     */
     public function getAvailable(): int
     {
         return $this->level->available;
     }
 
-    /**
-     * Get the reorder point threshold.
-     */
     public function getReorderPoint(): int
     {
         return $this->level->reorder_point ?? config('inventory.default_reorder_point', 10);
     }
 
-    /**
-     * Check if stock is now above reorder point.
-     */
     public function isAboveReorderPoint(): bool
     {
         return $this->getAvailable() > $this->getReorderPoint();

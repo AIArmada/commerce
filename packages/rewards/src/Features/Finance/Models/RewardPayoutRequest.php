@@ -50,8 +50,6 @@ use LogicException;
  * @property string|null $external_provider
  * @property string|null $provider_reference
  * @property string|null $failure_code
- * @property array $payee_snapshot
- * @property array|null $evidence
  * @property string $requested_by_type
  * @property string|null $requested_by_id
  * @property string $requested_by_role

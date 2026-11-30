@@ -73,6 +73,7 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
         }, attempts: 3);
     }
 
+    /** @param array<string, mixed> $context */
     private function storeCookieAttribution(AffiliateProfile $affiliate, array $context, ?string $cookieValue): AffiliateAttribution
     {
         $payload = $this->buildAttributionPayload($affiliate, $context);
@@ -127,6 +128,10 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
         return $attribution;
     }
 
+    /**
+     * @param  array<string, mixed>  $context
+     * @return array<string, mixed>
+     */
     private function buildAttributionPayload(AffiliateProfile $affiliate, array $context): array
     {
         $expiresAt = null;
@@ -177,6 +182,7 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
         ];
     }
 
+    /** @param array<string, mixed> $payload */
     private function fillAttribution(AffiliateAttribution $attribution, array $payload): void
     {
         $nullableKeys = ['expires_at'];
@@ -230,6 +236,7 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
         return null;
     }
 
+    /** @param array<string, mixed> $context */
     private function isRateLimited(AffiliateProfile $affiliate, array $context): bool
     {
         $config = config('affiliates.tracking.ip_rate_limit', []);
@@ -285,6 +292,7 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
             && (string) $owner->getKey() === (string) $affiliate->reference->ownerId;
     }
 
+    /** @param array<string, mixed> $context */
     private function isFingerprintBlocked(AffiliateProfile $affiliate, array $context): bool
     {
         $fingerprintConfig = config('affiliates.tracking.fingerprint', []);
@@ -313,6 +321,7 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
         return $query->exists();
     }
 
+    /** @param array<string, mixed> $context */
     private function resolveFingerprint(array $context): ?string
     {
         $fingerprintConfig = config('affiliates.tracking.fingerprint', []);
@@ -340,6 +349,10 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
         return Str::limit($value, 200, '');
     }
 
+    /**
+     * @param  array<string, mixed>  $context
+     * @return array<string, mixed>
+     */
     private function mergeMetadata(array $context): array
     {
         $metadata = $context['metadata'] ?? [];

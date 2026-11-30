@@ -6,9 +6,6 @@ namespace AIArmada\Docs\Enums;
 
 use Carbon\CarbonImmutable;
 
-/**
- * Reset frequency for document sequence numbers.
- */
 enum ResetFrequency: string
 {
     case Never = 'never';
@@ -36,9 +33,6 @@ enum ResetFrequency: string
         };
     }
 
-    /**
-     * Get the current period key for this reset frequency.
-     */
     public function getCurrentPeriodKey(): string
     {
         return match ($this) {
@@ -49,9 +43,6 @@ enum ResetFrequency: string
         };
     }
 
-    /**
-     * Get the format token to include in document numbers.
-     */
     public function getFormatToken(): ?string
     {
         return match ($this) {

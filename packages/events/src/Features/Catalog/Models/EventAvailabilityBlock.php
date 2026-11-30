@@ -34,7 +34,7 @@ use Illuminate\Support\Carbon;
  * @property CarbonImmutable|null $released_at
  * @property CarbonImmutable|null $expired_at
  * @property CarbonImmutable|null $archived_at
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Model|Eloquent $blockable
@@ -92,12 +92,12 @@ final class EventAvailabilityBlock extends Model
         return $this->belongsTo(Event::class);
     }
 
-    protected static function eventOwnerMorphRelation(): ?string
+    protected static function eventOwnerMorphRelation(): string
     {
         return 'blockable';
     }
 
-    protected static function eventOwnerEventIdColumn(): ?string
+    protected static function eventOwnerEventIdColumn(): string
     {
         return 'event_id';
     }

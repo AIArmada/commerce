@@ -34,7 +34,6 @@ use LogicException;
  * @property int $window_days
  * @property int $target_count
  * @property int $current_count
- * @property array $reward_snapshot
  * @property string|null $award_id
  * @property CarbonImmutable|null $achieved_at
  * @property CarbonImmutable|null $invalidated_at

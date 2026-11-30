@@ -13,7 +13,10 @@ final class ProductStatsCache
 {
     public const string KEY = 'filament-products.stats';
 
-    /** @param Closure(): array<string, int|float> $load @return array<string, int|float> */
+    /**
+     * @param  Closure(): array<string, int|float>  $load
+     * @return array<string, int|float>
+     */
     public static function remember(?Model $owner, Closure $load): array
     {
         $key = (bool) config('products.features.owner.include_global', false)

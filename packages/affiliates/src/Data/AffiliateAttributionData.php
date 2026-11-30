@@ -60,6 +60,8 @@ final readonly class AffiliateAttributionData
     public ?array $metadata;
 
     /**
+     * @param  array<string, mixed>|null  $commissionOverride
+     * @param  list<array<string, mixed>>|null  $uplineLevels
      * @param  array<string, mixed>|null  $metadata
      */
     public function __construct(

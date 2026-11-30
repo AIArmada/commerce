@@ -32,7 +32,7 @@ use Illuminate\Support\Carbon;
  * @property NotificationTrigger $trigger
  * @property string $title
  * @property string|null $body
- * @property array|null $data
+ * @property array<string, mixed>|null $data
  * @property CarbonImmutable|null $read_at
  * @property CarbonImmutable|null $archived_at
  * @property CarbonImmutable|null $scheduled_at

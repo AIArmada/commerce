@@ -26,9 +26,6 @@ abstract class SubscriptionEvent
     use Dispatchable;
     use SerializesModels;
 
-    /**
-     * Create a new event instance.
-     */
     public function __construct(
         public readonly SubscriptionContract $subscription,
         public readonly mixed $billable = null,
@@ -54,25 +51,16 @@ abstract class SubscriptionEvent
         $this->billable = $this->getRestoredPropertyValue($values['billable'] ?? null);
     }
 
-    /**
-     * Get the subscription instance.
-     */
     final public function subscription(): SubscriptionContract
     {
         return $this->subscription;
     }
 
-    /**
-     * Get the gateway name from the subscription.
-     */
     final public function gateway(): string
     {
         return $this->subscription->gateway();
     }
 
-    /**
-     * Get the billable model.
-     */
     final public function billable(): mixed
     {
         return $this->billable ?? $this->subscription->owner();

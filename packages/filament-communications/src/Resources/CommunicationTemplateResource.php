@@ -30,7 +30,7 @@ final class CommunicationTemplateResource extends Resource
         return config('filament-communications.navigation.group');
     }
 
-    public static function getNavigationSort(): ?int
+    public static function getNavigationSort(): int
     {
         return config('filament-communications.navigation.sort')
             + (int) config('filament-communications.navigation.offsets.templates', 0);
@@ -41,7 +41,10 @@ final class CommunicationTemplateResource extends Resource
      */
     public static function getEloquentQuery(): Builder
     {
-        return OwnerUiScope::apply(parent::getEloquentQuery(), includeGlobal: false);
+        /** @var Builder<CommunicationTemplate> $query */
+        $query = parent::getEloquentQuery();
+
+        return OwnerUiScope::apply($query, includeGlobal: false);
     }
 
     public static function table(Table $table): Table

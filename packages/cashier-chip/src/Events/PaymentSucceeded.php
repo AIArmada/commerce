@@ -13,21 +13,12 @@ class PaymentSucceeded
     use Dispatchable;
     use SerializesModels;
 
-    /**
-     * The billable entity.
-     */
     public Model $billable;
 
-    /**
-     * The CHIP purchase data.
-     */
+    /** @var array<string, mixed> */
     public array $purchase;
 
-    /**
-     * Create a new event instance.
-     *
-     * @return void
-     */
+    /** @param array<string, mixed> $purchase */
     public function __construct(Model $billable, array $purchase)
     {
         $this->billable = $billable;

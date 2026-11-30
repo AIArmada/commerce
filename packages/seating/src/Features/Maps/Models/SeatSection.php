@@ -23,7 +23,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $sort_order
  * @property int $capacity
  * @property string|null $color
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  */
 class SeatSection extends Model
 {

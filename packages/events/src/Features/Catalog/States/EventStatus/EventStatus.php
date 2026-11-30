@@ -63,6 +63,7 @@ abstract class EventStatus extends State
             ->allowTransition(Expired::class, Archived::class);
     }
 
+    /** @return array<string, string> */
     public static function options(): array
     {
         return [

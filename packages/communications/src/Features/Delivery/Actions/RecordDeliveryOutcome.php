@@ -32,6 +32,7 @@ final readonly class RecordDeliveryOutcome implements CommunicationRecorder
         });
     }
 
+    /** @param array<string, mixed> $result */
     public function markSent(string $communicationId, string $deliveryId, array $result): void
     {
         $this->withLockedPair($communicationId, $deliveryId, function (Communication $communication, CommunicationDelivery $delivery) use ($result): void {

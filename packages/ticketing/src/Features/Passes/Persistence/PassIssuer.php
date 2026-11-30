@@ -287,6 +287,7 @@ final readonly class PassIssuer implements PassIssuerInterface
         return $repaired;
     }
 
+    /** @param array<string, bool> $reserved */
     private function uniqueCandidate(callable $generate, array $reserved): string
     {
         for ($attempt = 0; $attempt < self::MAX_COLLISION_ATTEMPTS; $attempt++) {

@@ -64,7 +64,7 @@ final readonly class RewardEnrollmentConsentQuery implements RewardEnrollmentCon
                 ->orderByDesc('seq')
                 ->first();
 
-            $joinedAt = ($latest?->joined_at ?? $enrollment->enrolled_at)->setTimezone('UTC');
+            $joinedAt = ($latest->joined_at ?? $enrollment->enrolled_at)->setTimezone('UTC');
         }
 
         $acceptances = RewardEnrollmentAcceptance::query()

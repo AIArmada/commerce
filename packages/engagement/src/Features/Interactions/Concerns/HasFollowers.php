@@ -23,8 +23,8 @@ trait HasFollowers
     }
 
     /**
-     * @param  Builder<Follow>  $query
-     * @return Builder<Follow>
+     * @param  Builder<static>  $query
+     * @return Builder<static>
      */
     public function scopeActiveFollows(Builder $query): Builder
     {

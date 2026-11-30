@@ -25,17 +25,12 @@ final class BatchRecalled implements ShouldDispatchAfterCommit
         public Model $inventoryable
     ) {}
 
-    /**
-     * Get the total quantity affected.
-     */
     public function getTotalQuantityAffected(): int
     {
         return $this->batches->sum('quantity_on_hand');
     }
 
     /**
-     * Get batch numbers.
-     *
      * @return array<string>
      */
     public function getBatchNumbers(): array

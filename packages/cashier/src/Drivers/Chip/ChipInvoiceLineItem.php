@@ -13,33 +13,21 @@ use AIArmada\CommerceSupport\Support\MoneyFormatter;
  */
 class ChipInvoiceLineItem implements InvoiceLineItemContract
 {
-    /**
-     * Create a new CHIP invoice line item wrapper.
-     */
     public function __construct(
         protected ProductData $product,
         protected int $index = 0
     ) {}
 
-    /**
-     * Get the line item ID.
-     */
     public function id(): string
     {
         return (string) $this->index;
     }
 
-    /**
-     * Get the description.
-     */
     public function description(): ?string
     {
         return $this->product->name;
     }
 
-    /**
-     * Get the quantity.
-     */
     public function quantity(): int
     {
         return max(1, (int) $this->product->quantity);
@@ -53,9 +41,6 @@ class ChipInvoiceLineItem implements InvoiceLineItemContract
         return max(0, $this->product->getPriceInCents() - $this->product->getDiscountInCents());
     }
 
-    /**
-     * Get the formatted unit amount.
-     */
     public function unitAmount(): string
     {
         return MoneyFormatter::formatMinorWithCode($this->rawUnitAmount(), $this->currency());
@@ -69,33 +54,21 @@ class ChipInvoiceLineItem implements InvoiceLineItemContract
         return $this->rawUnitAmount() * $this->quantity();
     }
 
-    /**
-     * Get the formatted total.
-     */
     public function total(): string
     {
         return MoneyFormatter::formatMinorWithCode($this->rawTotal(), $this->currency());
     }
 
-    /**
-     * Get the currency.
-     */
     public function currency(): string
     {
         return $this->product->getCurrency();
     }
 
-    /**
-     * Determine if this is a proration.
-     */
     public function isProration(): bool
     {
         return false; // CHIP doesn't have proration concept
     }
 
-    /**
-     * Get the price ID if applicable.
-     */
     public function priceId(): ?string
     {
         return null;

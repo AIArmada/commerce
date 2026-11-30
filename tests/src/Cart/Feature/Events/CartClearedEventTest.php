@@ -20,7 +20,6 @@ describe('CartCleared Event Dispatch', function (): void {
         // Clear the cart
         Cart::clear();
 
-        // Assert CartCleared event was dispatched
         Event::assertDispatched(CartCleared::class, function (CartCleared $event) {
             return $event->cart instanceof AIArmada\Cart\Cart;
         });

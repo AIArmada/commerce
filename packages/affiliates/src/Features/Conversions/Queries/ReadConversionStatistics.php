@@ -57,9 +57,9 @@ final readonly class ReadConversionStatistics implements ConversionStatisticsRea
 
                 $totals[$row->currency] = new ConversionCurrencyTotals(
                     $row->currency,
-                    ($previous?->count ?? 0) + $row->count,
-                    ($previous?->revenueMinor ?? 0) + $row->revenueMinor,
-                    ($previous?->commissionMinor ?? 0) + $row->commissionMinor,
+                    ($previous->count ?? 0) + $row->count,
+                    ($previous->revenueMinor ?? 0) + $row->revenueMinor,
+                    ($previous->commissionMinor ?? 0) + $row->commissionMinor,
                 );
             }
         }
@@ -84,9 +84,9 @@ final readonly class ReadConversionStatistics implements ConversionStatisticsRea
 
             $totals[$currency] = new ConversionCurrencyTotals(
                 $currency,
-                ($previous?->count ?? 0) + (int) $row->conversion_count,
-                ($previous?->revenueMinor ?? 0) + (int) $row->revenue_minor,
-                ($previous?->commissionMinor ?? 0) + (int) $row->commission_minor,
+                ($previous->count ?? 0) + (int) $row->conversion_count,
+                ($previous->revenueMinor ?? 0) + (int) $row->revenue_minor,
+                ($previous->commissionMinor ?? 0) + (int) $row->commission_minor,
             );
         }
 

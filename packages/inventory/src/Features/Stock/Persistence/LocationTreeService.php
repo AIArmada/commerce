@@ -16,8 +16,6 @@ use InvalidArgumentException;
 final class LocationTreeService
 {
     /**
-     * Get a tree structure of all locations.
-     *
      * @return Collection<int, InventoryLocation>
      */
     public function getTree(): Collection
@@ -31,8 +29,6 @@ final class LocationTreeService
     }
 
     /**
-     * Get a tree structure for active locations only.
-     *
      * @return Collection<int, InventoryLocation>
      */
     public function getActiveTree(): Collection
@@ -47,8 +43,6 @@ final class LocationTreeService
     }
 
     /**
-     * Get the subtree starting from a location.
-     *
      * @return Collection<int, InventoryLocation>
      */
     public function getSubtree(InventoryLocation $root): Collection
@@ -70,8 +64,6 @@ final class LocationTreeService
     }
 
     /**
-     * Get a flattened tree with indentation info.
-     *
      * @return array<array{id: string, name: string, code: string, depth: int, is_active: bool, children_count: int}>
      */
     public function getFlatTree(): array
@@ -92,8 +84,6 @@ final class LocationTreeService
     }
 
     /**
-     * Get options for select fields with hierarchy indication.
-     *
      * @return array<string, string>
      */
     public function getSelectOptions(): array
@@ -108,9 +98,6 @@ final class LocationTreeService
             ->toArray();
     }
 
-    /**
-     * Create a new location within the hierarchy.
-     */
     public function createLocation(
         string $name,
         string $code,
@@ -128,17 +115,11 @@ final class LocationTreeService
         ]);
     }
 
-    /**
-     * Move a location to a new parent.
-     */
     public function moveLocation(InventoryLocation $location, ?InventoryLocation $newParent): InventoryLocation
     {
         return app(SaveInventoryLocation::class)->update($location, ['parent_id' => $newParent?->id]);
     }
 
-    /**
-     * Rebuild all paths in the hierarchy (for maintenance/repair).
-     */
     public function rebuildAllPaths(): int
     {
         return DB::transaction(function (): int {
@@ -183,8 +164,6 @@ final class LocationTreeService
     }
 
     /**
-     * Get all leaf locations (endpoints suitable for storing inventory).
-     *
      * @return Collection<int, InventoryLocation>
      */
     public function getLeafLocations(): Collection
@@ -199,8 +178,6 @@ final class LocationTreeService
     }
 
     /**
-     * Get locations at a specific depth level.
-     *
      * @return Collection<int, InventoryLocation>
      */
     public function getLocationsAtDepth(int $depth): Collection
@@ -214,17 +191,12 @@ final class LocationTreeService
         return $query->get();
     }
 
-    /**
-     * Get the maximum depth in the hierarchy.
-     */
     public function getMaxDepth(): int
     {
         return (int) InventoryOwnerScope::applyToLocationQuery(InventoryLocation::query())->max('depth');
     }
 
     /**
-     * Validate that a location can be moved to a new parent.
-     *
      * @return array{valid: bool, reason: string|null}
      */
     public function validateMove(InventoryLocation $location, ?InventoryLocation $newParent): array
@@ -241,7 +213,6 @@ final class LocationTreeService
             return ['valid' => false, 'reason' => 'Cannot move a location to its own descendant'];
         }
 
-        // Check temperature zone compatibility
         if ($location->temperature_zone !== null && $newParent->temperature_zone !== null) {
             $locationZone = TemperatureZone::from($location->temperature_zone);
             $parentZone = TemperatureZone::from($newParent->temperature_zone);
@@ -324,8 +295,6 @@ final class LocationTreeService
     }
 
     /**
-     * Build a tree from a flat collection.
-     *
      * @param  Collection<int, InventoryLocation>  $locations
      * @return Collection<int, InventoryLocation>
      */

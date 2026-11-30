@@ -24,8 +24,8 @@ trait HasResponses
     }
 
     /**
-     * @param  Builder<Response>  $query
-     * @return Builder<Response>
+     * @param  Builder<static>  $query
+     * @return Builder<static>
      */
     public function scopeActiveResponses(Builder $query): Builder
     {

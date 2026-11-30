@@ -38,7 +38,7 @@ final readonly class CartCheckoutLineItem implements LineItemInterface
         return $this->item->getLineItemPrice();
     }
 
-    public function getLineItemQuantity(): int | float
+    public function getLineItemQuantity(): int
     {
         return $this->item->getLineItemQuantity();
     }

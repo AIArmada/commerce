@@ -6,6 +6,8 @@ namespace AIArmada\FilamentEngagement\Features\Interactions\EntryPoints\Filament
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\JsonDisplay;
+use AIArmada\Engagement\Contracts\Bookmarkable;
+use AIArmada\Engagement\Contracts\CanInteract;
 use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
 use AIArmada\FilamentEngagement\Support\ActionRecordResolver;
@@ -33,7 +35,7 @@ final class BookmarkResource extends Resource
         return config('filament-engagement.navigation.group');
     }
 
-    public static function getNavigationSort(): ?int
+    public static function getNavigationSort(): int
     {
         return (int) config('filament-engagement.resources.navigation_sort.bookmark');
     }
@@ -88,7 +90,7 @@ final class BookmarkResource extends Resource
                 Action::make('remove')
                     ->action(function (Bookmark $record): void {
                         $record = ActionRecordResolver::resolve($record);
-                        app(ManageInteractionsAction::class)->removeBookmark($record->bookmarker, $record->bookmarkable);
+                        app(ManageInteractionsAction::class)->removeBookmark(ActionRecordResolver::requireCapability($record->bookmarker, CanInteract::class), ActionRecordResolver::requireCapability($record->bookmarkable, Bookmarkable::class));
                     })
                     ->requiresConfirmation()
                     ->visible(fn (Bookmark $record) => $record->isActive()),
@@ -96,7 +98,7 @@ final class BookmarkResource extends Resource
                     ->action(function (Bookmark $record): Bookmark {
                         $record = ActionRecordResolver::resolve($record);
 
-                        return app(ManageInteractionsAction::class)->bookmark($record->bookmarker, $record->bookmarkable, [
+                        return app(ManageInteractionsAction::class)->bookmark(ActionRecordResolver::requireCapability($record->bookmarker, CanInteract::class), ActionRecordResolver::requireCapability($record->bookmarkable, Bookmarkable::class), [
                             'notes' => $record->notes,
                             'source' => $record->source,
                             'metadata' => $record->metadata,
@@ -108,13 +110,13 @@ final class BookmarkResource extends Resource
             ->bulkActions([
                 BulkAction::make('remove')
                     ->action(function ($records): void {
-                        BulkRecordProcessor::eachInChunks($records, static::getModel(), function (Bookmark $record): void {
+                        BulkRecordProcessor::eachInChunks($records, Bookmark::class, function (Bookmark $record): void {
                             if (! $record->isActive()) {
                                 return;
                             }
 
                             app(ManageInteractionsAction::class)
-                                ->removeBookmark($record->bookmarker, $record->bookmarkable);
+                                ->removeBookmark(ActionRecordResolver::requireCapability($record->bookmarker, CanInteract::class), ActionRecordResolver::requireCapability($record->bookmarkable, Bookmarkable::class));
                         });
                     }),
             ])

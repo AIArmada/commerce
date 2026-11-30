@@ -110,6 +110,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         return $this->recordConversion($cart, $payload, $attribution);
     }
 
+    /** @param array<string, mixed> $payload */
     private function recordConversion(Cart $cart, array $payload = [], ?AttributionConversionRecord $frozenAttribution = null): ?AffiliateConversionData
     {
         $attribution = $frozenAttribution ?? $this->resolveAttribution($cart, $payload);
@@ -225,9 +226,9 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                     'affiliate_link_id' => $payload['affiliate_link_id'] ?? $attribution?->affiliateLinkId,
                     'affiliate_program_id' => $payload['affiliate_program_id'] ?? $attribution?->affiliateProgramId,
                     'subject_type' => $payload['subject_type'] ?? $attribution?->subjectType,
-                    'subject_key' => $payload['subject_key'] ?? $attribution?->subjectKey ?? $cart->getIdentifier(),
+                    'subject_key' => $payload['subject_key'] ?? $attribution->subjectKey ?? $cart->getIdentifier(),
                     'subject_id' => $payload['subject_id'] ?? $attribution?->subjectId,
-                    'subject_instance' => $payload['subject_instance'] ?? $attribution?->subjectInstance ?? $cart->instance(),
+                    'subject_instance' => $payload['subject_instance'] ?? $attribution->subjectInstance ?? $cart->instance(),
                     'subject_title_snapshot' => $payload['subject_title_snapshot'] ?? $attribution?->subjectTitleSnapshot,
                     'voucher_code' => $payload['voucher_code'] ?? $attribution?->voucherCode,
                     'commission_override' => $payload['commission_override'] ?? $attribution?->commissionOverride,
@@ -361,6 +362,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         return in_array((string) ($exception->errorInfo[0] ?? $exception->getCode()), ['23000', '23505'], true);
     }
 
+    /** @param array<string, mixed> $payload */
     private function resolveCommission(
         ConversionBeneficiary $affiliate,
         int $baseAmount,
@@ -394,6 +396,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         return $this->commissionPricing->calculateBase($affiliate->commissionType, $affiliate->commissionRate, $baseAmount);
     }
 
+    /** @param array{type: mixed, value: mixed} $override */
     private function calculateVoucherCommission(array $override, int $baseAmount): int
     {
         $type = $override['type'];
@@ -408,6 +411,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         return (int) max(0, round(($baseAmount * $value) / ($scale * 100)));
     }
 
+    /** @param array<string, mixed> $payload */
     private function resolveAttribution(Cart $cart, array $payload): ?AttributionConversionRecord
     {
         $attributionId = $payload['affiliate_attribution_id'] ?? null;
@@ -424,6 +428,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         );
     }
 
+    /** @param array<string, mixed> $payload */
     private function resolveAffiliate(array $payload, ?AttributionConversionRecord $attribution): ?ConversionBeneficiary
     {
         $reader = app(ConversionBeneficiaryReader::class);
@@ -476,6 +481,10 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         return null;
     }
 
+    /**
+     * @param  array<string, mixed>  $metadata
+     * @return array<string, mixed>
+     */
     private function buildConversionMetadata(array $metadata, float $weight, ?string $subjectType, ?string $subjectTitleSnapshot): array
     {
         $metadata = Arr::except($metadata, [

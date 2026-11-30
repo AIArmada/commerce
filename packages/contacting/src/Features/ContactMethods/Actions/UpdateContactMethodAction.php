@@ -28,6 +28,7 @@ final class UpdateContactMethodAction
         return $value instanceof CarbonImmutable ? $value : CarbonImmutable::parse($value);
     }
 
+    /** @param ContactMethodData|array<array-key, mixed> $data */
     public function execute(ContactMethod $contactMethod, ContactMethodData | array $data): ContactMethod
     {
         $data = app(ValidateContactMethodData::class)->execute($data);

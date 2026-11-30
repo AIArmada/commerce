@@ -64,25 +64,17 @@ enum AttributeType: string
         };
     }
 
-    /**
-     * Check if this type supports options (for select/multiselect).
-     */
     public function hasOptions(): bool
     {
         return in_array($this, [self::Select, self::Multiselect], true);
     }
 
-    /**
-     * Check if this type stores multiple values.
-     */
     public function isMultiple(): bool
     {
         return $this === self::Multiselect;
     }
 
     /**
-     * Get the default validation rules for this type.
-     *
      * @return array<string>
      */
     public function defaultValidation(): array
@@ -100,9 +92,6 @@ enum AttributeType: string
         };
     }
 
-    /**
-     * Cast a raw value to the appropriate PHP type.
-     */
     public function castValue(mixed $value): mixed
     {
         if ($value === null) {
@@ -118,9 +107,6 @@ enum AttributeType: string
         };
     }
 
-    /**
-     * Serialize a value for storage.
-     */
     public function serializeValue(mixed $value): ?string
     {
         if ($value === null) {

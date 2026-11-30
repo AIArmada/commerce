@@ -6,6 +6,7 @@ namespace AIArmada\Communications\Data;
 
 final readonly class RenderedContentData
 {
+    /** @param array<string, mixed> $payload */
     public function __construct(
         public string $channel,
         public ?string $locale = null,

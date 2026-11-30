@@ -72,7 +72,7 @@ final class CycleCountAction
                                     ->where('location_id', $state)
                                     ->first();
 
-                                $set('system_quantity', $stockLevel?->quantity_on_hand ?? 0);
+                                $set('system_quantity', $stockLevel->quantity_on_hand ?? 0);
                             }),
 
                         TextInput::make('system_quantity')

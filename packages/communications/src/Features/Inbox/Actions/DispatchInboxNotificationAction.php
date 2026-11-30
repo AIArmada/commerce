@@ -22,6 +22,7 @@ final class DispatchInboxNotificationAction
         private readonly InboxCommunicationCreator $communicationCreator,
     ) {}
 
+    /** @param array<string, mixed>|null $data */
     public function handle(
         MorphMany | Model $recipient,
         string $title,

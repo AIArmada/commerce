@@ -14,6 +14,7 @@ use Throwable;
 
 final readonly class PromotionInputValidator
 {
+    /** @param array<string, mixed> $data */
     public function validate(array $data, ?Promotion $existing = null): void
     {
         $name = $data['name'] ?? null;

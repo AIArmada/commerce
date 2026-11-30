@@ -23,6 +23,7 @@ final readonly class ManageResponsesAction
         private EngagementPolicyResolver $policy,
     ) {}
 
+    /** @param array<string, mixed> $options */
     public function respond(CanInteract $actor, Respondable $subject, string $responseType, array $options = []): Response
     {
         $this->assertModels($actor, $subject, Respondable::class);
@@ -161,6 +162,7 @@ final readonly class ManageResponsesAction
         }
     }
 
+    /** @param array<string, mixed> $options */
     public function cancelResponse(CanInteract $actor, Respondable $subject, array $options = []): void
     {
         $this->assertModels($actor, $subject, Respondable::class);

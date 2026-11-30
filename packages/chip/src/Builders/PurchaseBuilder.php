@@ -54,9 +54,6 @@ final class PurchaseBuilder
         private ChipCollectService $service
     ) {}
 
-    /**
-     * Set the brand ID
-     */
     public function brand(string $brandId): self
     {
         $this->data['brand_id'] = $brandId;
@@ -64,9 +61,6 @@ final class PurchaseBuilder
         return $this;
     }
 
-    /**
-     * Set purchase currency
-     */
     public function currency(string $currency): self
     {
         $currency = mb_strtoupper(mb_trim($currency));
@@ -161,9 +155,6 @@ final class PurchaseBuilder
         return $this;
     }
 
-    /**
-     * Add a Product data object directly.
-     */
     public function addProductObject(ProductData $product): self
     {
         $purchaseCurrency = $this->purchaseCurrency();
@@ -183,9 +174,6 @@ final class PurchaseBuilder
         return $this;
     }
 
-    /**
-     * Add a product from a LineItemInterface (universal contract).
-     */
     public function addLineItem(LineItemInterface $item): self
     {
         return $this->addProductMoney(
@@ -306,9 +294,6 @@ final class PurchaseBuilder
         return $this;
     }
 
-    /**
-     * Build purchase with customer from interfaces.
-     */
     public function fromCheckoutWithCustomer(
         CheckoutableInterface $checkoutable,
         CustomerInterface $customer
@@ -319,9 +304,6 @@ final class PurchaseBuilder
         return $this;
     }
 
-    /**
-     * Set customer details from a CustomerInterface.
-     */
     public function fromCustomer(CustomerInterface $customer): self
     {
         // Gateway-linked customers resolve to the linked CHIP Client record,
@@ -340,7 +322,6 @@ final class PurchaseBuilder
             country: $customer->getCustomerCountry()
         );
 
-        // Set billing address if available
         if ($customer->getBillingStreetAddress() !== null) {
             $this->billingAddress(
                 streetAddress: $customer->getBillingStreetAddress(),
@@ -351,7 +332,6 @@ final class PurchaseBuilder
             );
         }
 
-        // Set shipping address if different from billing
         if ($customer->hasShippingAddress() && $customer->getShippingStreetAddress() !== null) {
             $this->shippingAddress(
                 streetAddress: $customer->getShippingStreetAddress(),
@@ -365,9 +345,6 @@ final class PurchaseBuilder
         return $this;
     }
 
-    /**
-     * Set customer email
-     */
     public function email(string $email): self
     {
         unset($this->data['client_id']);
@@ -377,9 +354,6 @@ final class PurchaseBuilder
         return $this;
     }
 
-    /**
-     * Set customer details
-     */
     public function customer(
         string $email,
         ?string $fullName = null,
@@ -405,9 +379,6 @@ final class PurchaseBuilder
         return $this;
     }
 
-    /**
-     * Set existing client ID
-     */
     public function clientId(string $clientId): self
     {
         $this->data['client_id'] = $clientId;
@@ -416,9 +387,6 @@ final class PurchaseBuilder
         return $this;
     }
 
-    /**
-     * Set billing address
-     */
     public function billingAddress(
         string $streetAddress,
         string $city,
@@ -443,9 +411,6 @@ final class PurchaseBuilder
         return $this;
     }
 
-    /**
-     * Set shipping address
-     */
     public function shippingAddress(
         string $streetAddress,
         string $city,
@@ -470,9 +435,6 @@ final class PurchaseBuilder
         return $this;
     }
 
-    /**
-     * Set merchant reference
-     */
     public function reference(string $reference): self
     {
         $this->data['reference'] = $reference;
@@ -496,9 +458,6 @@ final class PurchaseBuilder
         return $this;
     }
 
-    /**
-     * Set success redirect URL
-     */
     public function successUrl(string $url): self
     {
         $this->data['success_redirect'] = $url;
@@ -506,9 +465,6 @@ final class PurchaseBuilder
         return $this;
     }
 
-    /**
-     * Set failure redirect URL
-     */
     public function failureUrl(string $url): self
     {
         $this->data['failure_redirect'] = $url;
@@ -516,9 +472,6 @@ final class PurchaseBuilder
         return $this;
     }
 
-    /**
-     * Set cancel redirect URL
-     */
     public function cancelUrl(string $url): self
     {
         $this->data['cancel_redirect'] = $url;
@@ -526,9 +479,6 @@ final class PurchaseBuilder
         return $this;
     }
 
-    /**
-     * Set all redirect URLs at once
-     */
     public function redirects(string $successUrl, ?string $failureUrl = null, ?string $cancelUrl = null): self
     {
         $this->successUrl($successUrl);
@@ -544,9 +494,6 @@ final class PurchaseBuilder
         return $this;
     }
 
-    /**
-     * Set webhook callback URL
-     */
     public function webhook(string $url): self
     {
         $this->data['success_callback'] = $url;
@@ -554,9 +501,6 @@ final class PurchaseBuilder
         return $this;
     }
 
-    /**
-     * Enable email receipt
-     */
     public function sendReceipt(bool $send = true): self
     {
         $this->data['send_receipt'] = $send;
@@ -574,9 +518,6 @@ final class PurchaseBuilder
         return $this;
     }
 
-    /**
-     * Force recurring token creation
-     */
     public function forceRecurring(bool $force = true): self
     {
         $this->data['force_recurring'] = $force;
@@ -584,9 +525,6 @@ final class PurchaseBuilder
         return $this;
     }
 
-    /**
-     * Set due date
-     */
     public function due(int $timestamp, bool $strict = false): self
     {
         $this->data['due'] = $timestamp;
@@ -595,9 +533,6 @@ final class PurchaseBuilder
         return $this;
     }
 
-    /**
-     * Add notes to the purchase
-     */
     public function notes(string $notes): self
     {
         $this->data['purchase']['notes'] = $notes;
@@ -630,8 +565,6 @@ final class PurchaseBuilder
     }
 
     /**
-     * Set metadata for the purchase.
-     *
      * @param  array<string, mixed>  $metadata
      */
     public function metadata(array $metadata): self
@@ -657,8 +590,6 @@ final class PurchaseBuilder
     }
 
     /**
-     * Restrict the purchase to specific payment methods.
-     *
      * @param  list<string>  $methods
      */
     public function paymentMethodWhitelist(array $methods): self
@@ -679,8 +610,6 @@ final class PurchaseBuilder
     }
 
     /**
-     * Tag the purchase.
-     *
      * @param  list<string>  $tags
      */
     public function tags(array $tags): self
@@ -717,9 +646,6 @@ final class PurchaseBuilder
         return $this;
     }
 
-    /**
-     * Set the timezone for invoice-specific timestamps.
-     */
     public function timezone(string $timezone): self
     {
         if (mb_trim($timezone) === '') {
@@ -731,9 +657,6 @@ final class PurchaseBuilder
         return $this;
     }
 
-    /**
-     * Set the message included with the invoice email.
-     */
     public function emailMessage(string $message): self
     {
         $this->data['purchase']['email_message'] = $message;
@@ -742,8 +665,6 @@ final class PurchaseBuilder
     }
 
     /**
-     * Request client details from the payer before payment.
-     *
      * @param  list<RequestClientDetail|string>  $fields
      */
     public function requestClientDetails(array $fields): self
@@ -770,8 +691,6 @@ final class PurchaseBuilder
     }
 
     /**
-     * Carbon-copy notification emails.
-     *
      * @param  list<string>  $emails
      */
     public function cc(array $emails): self
@@ -786,8 +705,6 @@ final class PurchaseBuilder
     }
 
     /**
-     * Blind-carbon-copy notification emails.
-     *
      * @param  list<string>  $emails
      */
     public function bcc(array $emails): self
@@ -801,9 +718,6 @@ final class PurchaseBuilder
         return $this;
     }
 
-    /**
-     * Set the client company legal name.
-     */
     public function legalName(string $legalName): self
     {
         if (mb_trim($legalName) === '') {
@@ -817,9 +731,6 @@ final class PurchaseBuilder
         return $this;
     }
 
-    /**
-     * Set the client company brand name.
-     */
     public function brandName(string $brandName): self
     {
         if (mb_trim($brandName) === '') {
@@ -833,9 +744,6 @@ final class PurchaseBuilder
         return $this;
     }
 
-    /**
-     * Set the client company registration number.
-     */
     public function registrationNumber(string $registrationNumber): self
     {
         if (mb_trim($registrationNumber) === '') {
@@ -849,9 +757,6 @@ final class PurchaseBuilder
         return $this;
     }
 
-    /**
-     * Set the client tax number.
-     */
     public function taxNumber(string $taxNumber): self
     {
         if (mb_trim($taxNumber) === '') {
@@ -865,9 +770,6 @@ final class PurchaseBuilder
         return $this;
     }
 
-    /**
-     * Set the client bank account number.
-     */
     public function bankAccount(string $bankAccount): self
     {
         if (mb_trim($bankAccount) === '') {
@@ -916,8 +818,6 @@ final class PurchaseBuilder
     }
 
     /**
-     * Get the built data array (for inspection)
-     *
      * @return array<string, mixed>
      */
     public function toArray(): array
@@ -925,14 +825,10 @@ final class PurchaseBuilder
         return $this->data;
     }
 
-    /**
-     * Create the purchase
-     */
     public function create(): PurchaseData
     {
         $this->purchaseCurrency();
 
-        // Use brand_id from config if not set
         if (! isset($this->data['brand_id'])) {
             $this->data['brand_id'] = config('chip.collect.brand_id');
         }
@@ -940,9 +836,6 @@ final class PurchaseBuilder
         return $this->service->createPurchase($this->data, $this->idempotencyKey);
     }
 
-    /**
-     * Alias for create()
-     */
     public function save(): PurchaseData
     {
         return $this->create();

@@ -32,7 +32,7 @@ final readonly class AllocationCandidatesQuery implements AllocationCandidates
 
         $ordered = $levels->sort(static function (InventoryLevel $left, InventoryLevel $right) use ($strategy): int {
             $comparison = match ($strategy) {
-                AllocationStrategy::Priority, AllocationStrategy::SingleLocation => ($right->location?->priority ?? 0) <=> ($left->location?->priority ?? 0),
+                AllocationStrategy::Priority, AllocationStrategy::SingleLocation => ($right->location->priority ?? 0) <=> ($left->location->priority ?? 0),
                 AllocationStrategy::FIFO => $left->created_at <=> $right->created_at,
                 AllocationStrategy::LeastStock => $right->available <=> $left->available,
             };

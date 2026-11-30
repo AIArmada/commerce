@@ -22,8 +22,8 @@ use Illuminate\Support\Carbon;
  * @property int $attempt_number
  * @property string $provider
  * @property string|null $provider_message_id
- * @property array|null $request_payload
- * @property array|null $response_payload
+ * @property array<string, mixed>|null $request_payload
+ * @property array<string, mixed>|null $response_payload
  * @property CarbonImmutable|null $started_at
  * @property CarbonImmutable|null $accepted_at
  * @property CarbonImmutable|null $responded_at
@@ -31,7 +31,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $duration_ms
  * @property string|null $failure_code
  * @property string|null $failure_message
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read CommunicationDelivery $delivery

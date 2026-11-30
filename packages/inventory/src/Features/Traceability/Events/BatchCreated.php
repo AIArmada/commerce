@@ -20,17 +20,11 @@ final class BatchCreated implements ShouldDispatchAfterCommit
         public Model $inventoryable
     ) {}
 
-    /**
-     * Get the batch number.
-     */
     public function getBatchNumber(): string
     {
         return $this->batch->batch_number;
     }
 
-    /**
-     * Get the quantity received.
-     */
     public function getQuantityReceived(): int
     {
         return $this->batch->quantity_received;

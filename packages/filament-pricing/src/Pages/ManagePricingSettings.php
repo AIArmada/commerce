@@ -24,6 +24,7 @@ use UnitEnum;
  */
 final class ManagePricingSettings extends Page
 {
+    /** @var array<string, mixed>|null */
     public ?array $data = [];
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-currency-dollar';

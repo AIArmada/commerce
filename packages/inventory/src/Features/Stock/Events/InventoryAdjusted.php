@@ -24,9 +24,6 @@ final class InventoryAdjusted implements ShouldDispatchAfterCommit
         public int $newQuantity
     ) {}
 
-    /**
-     * Get the difference between old and new quantities.
-     */
     public function getDifference(): int
     {
         return $this->newQuantity - $this->oldQuantity;

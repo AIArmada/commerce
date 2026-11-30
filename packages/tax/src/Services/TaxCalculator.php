@@ -294,6 +294,7 @@ class TaxCalculator implements TaxCalculatorInterface
     }
 
     /**
+     * @param  array<string, mixed>  $context
      * @return Collection<int, TaxRate>
      */
     protected function getRates(string $taxClass, TaxZone $zone, bool $isShipping, array $context, ?TaxCalculationMemo $memo = null): Collection
@@ -418,7 +419,7 @@ class TaxCalculator implements TaxCalculatorInterface
             rateName: 'Tax Exempt',
             ratePercentage: 0,
             zoneId: $zone?->id,
-            zoneName: $zone?->name ?? 'Unknown Zone',
+            zoneName: $zone->name ?? 'Unknown Zone',
             includedInPrice: false,
             exemptionReason: $exemption->reason,
             currency: $this->getCurrency($context),
@@ -441,7 +442,7 @@ class TaxCalculator implements TaxCalculatorInterface
             rateName: 'No Tax',
             ratePercentage: 0,
             zoneId: $zone?->id,
-            zoneName: $zone?->name ?? 'Unknown Zone',
+            zoneName: $zone->name ?? 'Unknown Zone',
             includedInPrice: false,
             currency: $this->getCurrency($context),
         );
@@ -491,7 +492,7 @@ class TaxCalculator implements TaxCalculatorInterface
     private function resolveCountrySystem(TaxZone $zone, array $context, TaxCalculationMemo $memo, ?string $priority): CountryTaxSystemInterface
     {
         $registry = $this->countryRegistry ?? app(TaxCountryRegistry::class);
-        $country = $zone->country?->iso2 ?? app(ResolveTaxGeography::class)->execute($context, $memo, $priority)?->countryCode;
+        $country = $zone->country->iso2 ?? app(ResolveTaxGeography::class)->execute($context, $memo, $priority)?->countryCode;
 
         return $registry->forCountry($country);
     }

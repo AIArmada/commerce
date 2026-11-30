@@ -26,8 +26,10 @@ use Illuminate\Database\Eloquent\Model;
 final class DefaultCustomerOwnerResolver implements CustomerOwnerResolver
 {
     /**
-     * @param  Builder<Model>  $query
-     * @return Builder<Model>
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @return Builder<TModel>
      */
     public function scopeQuery(Builder $query, ?Model $owner): Builder
     {

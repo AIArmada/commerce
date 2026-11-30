@@ -57,7 +57,7 @@ trait ManagesBuyables
         $addedItem = null;
         $isFirstItem = false;
 
-        $this->mutateItems(function (CartCollection $cartItems) use ($buyable, $line, $quantity, $lineId, $purchaseContext, &$addedItem, &$isFirstItem): ?CartCollection {
+        $this->mutateItems(function (CartCollection $cartItems) use ($buyable, $line, $quantity, $lineId, $purchaseContext, &$addedItem, &$isFirstItem): CartCollection {
             $addedItem = null;
             $isFirstItem = false;
 
@@ -69,7 +69,7 @@ trait ManagesBuyables
             if ($existingItem instanceof CartItem) {
                 $this->assertBuyableMatchesLine($buyable, $existingItem, $purchaseContext);
             }
-            $lineQuantity = ($existingItem?->quantity ?? 0) + $quantity;
+            $lineQuantity = ($existingItem->quantity ?? 0) + $quantity;
             $accumulatedQuantity = $this->accumulatedBuyableQuantity($cartItems, $buyable) + $quantity;
 
             $this->validateBuyable($buyable, $accumulatedQuantity);

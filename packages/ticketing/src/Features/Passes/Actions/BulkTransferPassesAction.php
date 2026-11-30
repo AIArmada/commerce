@@ -27,7 +27,10 @@ final readonly class BulkTransferPassesAction
         private MapPassHolderData $mapPassHolderData,
     ) {}
 
-    /** @param array<int, string> $passIds */
+    /**
+     * @param  array<int, string>  $passIds
+     * @param  array<string, mixed>  $holderAttributes
+     */
     public function handle(
         array $passIds,
         PassHolder | Model | null $newHolder,

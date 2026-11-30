@@ -21,6 +21,7 @@ final class LockedMembershipSubject
         throw new LogicException('A membership lock cannot be serialized.');
     }
 
+    /** @param array<array-key, mixed> $data */
     public function __unserialize(array $data): void
     {
         throw new LogicException('A membership lock cannot be unserialized.');

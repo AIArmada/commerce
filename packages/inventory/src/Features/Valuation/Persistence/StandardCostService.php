@@ -17,7 +17,7 @@ use InvalidArgumentException;
 final readonly class StandardCostService
 {
     /**
-     * Set a new standard cost for a model.
+     * @param  array<string, mixed>|null  $metadata
      */
     public function setStandardCost(
         Model $model,

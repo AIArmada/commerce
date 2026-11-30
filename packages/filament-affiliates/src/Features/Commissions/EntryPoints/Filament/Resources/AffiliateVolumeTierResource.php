@@ -76,6 +76,7 @@ final class AffiliateVolumeTierResource extends Resource
         return static::canViewAny();
     }
 
+    /** @return Builder<AffiliateVolumeTier> */
     public static function getEloquentQuery(): Builder
     {
         /** @var Builder<AffiliateVolumeTier> $query */

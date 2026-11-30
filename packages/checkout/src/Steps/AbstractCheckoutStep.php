@@ -40,6 +40,7 @@ abstract class AbstractCheckoutStep implements CheckoutStepInterface
         return [];
     }
 
+    /** @param array<string, mixed> $data */
     protected function success(?string $message = null, array $data = []): StepResult
     {
         return StepResult::success($this->getIdentifier(), $message, $data);
@@ -50,6 +51,7 @@ abstract class AbstractCheckoutStep implements CheckoutStepInterface
         return StepResult::skipped($this->getIdentifier(), $message);
     }
 
+    /** @param array<string, string> $errors */
     protected function failed(string $message, array $errors = []): StepResult
     {
         return StepResult::failed($this->getIdentifier(), $message, $errors);

@@ -13,14 +13,8 @@ use AIArmada\Chip\Data\ClientData;
  */
 class ChipCustomer implements CustomerContract
 {
-    /**
-     * The underlying CHIP client.
-     */
     protected ?ClientData $client = null;
 
-    /**
-     * Create a new CHIP customer wrapper.
-     */
     public function __construct(
         protected BillableContract $billable,
         ?ClientData $client = null
@@ -28,44 +22,29 @@ class ChipCustomer implements CustomerContract
         $this->client = $client;
     }
 
-    /**
-     * Get the customer ID.
-     */
     public function id(): string
     {
-        return $this->client?->id ?? $this->resolveBillableChipId() ?? '';
+        return $this->client->id ?? $this->resolveBillableChipId() ?? '';
     }
 
-    /**
-     * Get the gateway name.
-     */
     public function gateway(): string
     {
         return 'chip';
     }
 
-    /**
-     * Get the customer email.
-     */
     public function email(): ?string
     {
-        return $this->client?->email ?? $this->billable->customerEmail();
+        return $this->client->email ?? $this->billable->customerEmail();
     }
 
-    /**
-     * Get the customer name.
-     */
     public function name(): ?string
     {
-        return $this->client?->full_name ?? $this->client?->legal_name ?? $this->billable->customerName();
+        return $this->client->full_name ?? $this->client->legal_name ?? $this->billable->customerName();
     }
 
-    /**
-     * Get the customer phone.
-     */
     public function phone(): ?string
     {
-        return $this->client?->phone ?? $this->billable->customerPhone();
+        return $this->client->phone ?? $this->billable->customerPhone();
     }
 
     /**
@@ -113,17 +92,11 @@ class ChipCustomer implements CustomerContract
         ];
     }
 
-    /**
-     * Get the billable model.
-     */
     public function owner(): ?BillableContract
     {
         return $this->billable;
     }
 
-    /**
-     * Get the underlying CHIP client.
-     */
     public function asGatewayCustomer(): ?ClientData
     {
         return $this->client;

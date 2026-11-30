@@ -19,50 +19,40 @@ return new class extends Migration
             $table->bigInteger('created_on'); // Unix timestamp as per API
             $table->bigInteger('updated_on'); // Unix timestamp as per API
 
-            // Required field - email address (max 254 chars)
             $table->string('email', 254);
 
-            // Contact information
             $table->string('phone', 32)->nullable(); // Format: +<country_code> <number>
-            $table->string('full_name', 128)->nullable(); // Name and surname
-            $table->string('personal_code', 32)->nullable(); // Personal ID code
+            $table->string('full_name', 128)->nullable();
+            $table->string('personal_code', 32)->nullable();
 
-            // Billing address
             $table->string('street_address', 128)->nullable();
             $table->string('country', 2)->nullable(); // ISO 3166-1 alpha-2 (e.g. 'GB')
             $table->string('city', 128)->nullable();
             $table->string('zip_code', 32)->nullable();
             $table->string('state', 128)->nullable();
 
-            // Shipping address
             $table->string('shipping_street_address', 128)->nullable();
             $table->string('shipping_country', 2)->nullable(); // ISO 3166-1 alpha-2
             $table->string('shipping_city', 128)->nullable();
             $table->string('shipping_zip_code', 32)->nullable();
             $table->string('shipping_state', 128)->nullable();
 
-            // Email notifications
             $jsonType = (string) commerce_json_column_type('chip', 'jsonb');
-            $table->{$jsonType}('cc')->nullable(); // Carbon copy email addresses
-            $table->{$jsonType}('bcc')->nullable(); // Blind carbon copy email addresses
+            $table->{$jsonType}('cc')->nullable();
+            $table->{$jsonType}('bcc')->nullable();
 
-            // Company information
-            $table->string('legal_name', 128)->nullable(); // Legal company name
-            $table->string('brand_name', 128)->nullable(); // Company brand name
-            $table->string('registration_number', 32)->nullable(); // Company registration
-            $table->string('tax_number', 32)->nullable(); // Tax registration number
+            $table->string('legal_name', 128)->nullable();
+            $table->string('brand_name', 128)->nullable();
+            $table->string('registration_number', 32)->nullable();
+            $table->string('tax_number', 32)->nullable();
 
-            // Banking information
             $table->string('bank_account', 34)->nullable(); // Bank account (e.g. IBAN)
             $table->string('bank_code', 11)->nullable(); // SWIFT/BIC code
 
-            // Owner scoping
             $table->nullableMorphs('owner');
 
-            // Laravel timestamps for internal use
             $table->timestampsTz();
 
-            // Indexes for optimal query performance
             $table->index('email');
             $table->index('phone');
             $table->index(['country', 'city']);

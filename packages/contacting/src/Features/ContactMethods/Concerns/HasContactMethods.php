@@ -164,6 +164,7 @@ trait HasContactMethods
         return $value === '' ? null : $value;
     }
 
+    /** @param ContactMethodData|array<array-key, mixed> $data */
     public function addContactMethod(ContactMethodData | array $data): ContactMethod
     {
         return app(CreateContactMethodAction::class)->execute($this, $data);

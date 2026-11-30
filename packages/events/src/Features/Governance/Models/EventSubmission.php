@@ -34,7 +34,7 @@ use Spatie\ModelStates\HasStates;
  * @property CarbonImmutable|null $reviewed_at
  * @property string|null $review_reason
  * @property string|null $review_notes
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Model|null $event

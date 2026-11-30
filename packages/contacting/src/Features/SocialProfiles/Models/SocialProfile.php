@@ -42,7 +42,7 @@ use InvalidArgumentException;
  * @property CarbonImmutable|null $valid_from
  * @property CarbonImmutable|null $valid_until
  * @property int $sort_order
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Model|Eloquent $socialable

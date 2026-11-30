@@ -7,6 +7,7 @@ namespace AIArmada\Addressing\Contracts;
 interface StateDatasetSeeder
 {
     /**
+     * @param  array<int, mixed>|null  $states
      * @param  ?callable(string, int, int, ?string=): void  $progress
      * @return array<string, int>
      */

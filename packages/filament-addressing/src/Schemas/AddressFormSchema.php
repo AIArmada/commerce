@@ -22,6 +22,7 @@ use Filament\Forms\Components\TextInput;
 
 class AddressFormSchema
 {
+    /** @return list<Select|TextInput> */
     public static function make(string $prefix = '', ?Address $record = null): array
     {
         $fields = [];
@@ -73,7 +74,7 @@ class AddressFormSchema
                 $level = app(CountryAddressProfileResolver::class)
                     ->stateLevel(self::nullableString($get($prefix . 'country_code')));
 
-                return $level?->label ?? 'State / Province';
+                return $level->label ?? 'State / Province';
             })
             ->options(function (callable $get) use ($prefix): array {
                 $countryCode = self::nullableString($get($prefix . 'country_code'));

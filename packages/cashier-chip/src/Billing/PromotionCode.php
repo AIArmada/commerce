@@ -18,17 +18,11 @@ use JsonSerializable;
  */
 class PromotionCode implements Arrayable, Jsonable, JsonSerializable
 {
-    /**
-     * Create a new PromotionCode instance.
-     */
     public function __construct(
         protected string $code,
         protected Coupon $coupon
     ) {}
 
-    /**
-     * Dynamically get values.
-     */
     public function __get(string $key): mixed
     {
         return match ($key) {
@@ -40,9 +34,6 @@ class PromotionCode implements Arrayable, Jsonable, JsonSerializable
         };
     }
 
-    /**
-     * Get the promotion code string.
-     */
     public function code(): string
     {
         return $this->code;
@@ -56,17 +47,11 @@ class PromotionCode implements Arrayable, Jsonable, JsonSerializable
         return $this->code;
     }
 
-    /**
-     * Get the coupon that belongs to the promotion code.
-     */
     public function coupon(): Coupon
     {
         return $this->coupon;
     }
 
-    /**
-     * Determine if the promotion code is active.
-     */
     public function isActive(): bool
     {
         return $this->coupon->isActive();
@@ -87,9 +72,6 @@ class PromotionCode implements Arrayable, Jsonable, JsonSerializable
         ];
     }
 
-    /**
-     * Convert the object to its JSON representation.
-     */
     public function toJson($options = 0): string
     {
         return json_encode($this->jsonSerialize(), $options) ?: '';

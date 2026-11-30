@@ -139,6 +139,7 @@ final class SocialProfileConfig
         return null;
     }
 
+    /** @return array<string, mixed>|null */
     private function platformConfig(string $platform): ?array
     {
         $config = config('contacting.social_profiles.platforms.' . $platform);

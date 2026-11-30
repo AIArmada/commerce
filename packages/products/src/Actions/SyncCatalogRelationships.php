@@ -160,7 +160,10 @@ final readonly class SyncCatalogRelationships
         return array_values(array_unique($ids));
     }
 
-    /** @param list<string> $ids @param array<int, mixed> $allowed */
+    /**
+     * @param  list<string>  $ids
+     * @param  array<int, mixed>  $allowed
+     */
     private function assertAllowed(array $ids, array $allowed, string $field): void
     {
         if (count($ids) !== count($allowed)) {

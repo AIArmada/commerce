@@ -66,6 +66,7 @@ final class AffiliateRankHistoryResource extends Resource
         return static::canViewAny();
     }
 
+    /** @return Builder<AffiliateRankHistory> */
     public static function getEloquentQuery(): Builder
     {
         /** @var Builder<AffiliateRankHistory> $query */

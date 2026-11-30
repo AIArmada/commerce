@@ -24,8 +24,6 @@ use InvalidArgumentException;
 use Override;
 
 /**
- * CHIP Subscription Item Model
- *
  * @property string $id
  * @property string $subscription_id
  * @property string|null $owner_type
@@ -74,8 +72,6 @@ class SubscriptionItem extends Model
     }
 
     /**
-     * Get the subscription that the item belongs to.
-     *
      * @return BelongsTo<Subscription, $this>
      */
     public function subscription(): BelongsTo
@@ -126,7 +122,6 @@ class SubscriptionItem extends Model
                 throw new AuthorizationException('Owner context is required to create subscription items when owner scoping is enabled.');
             }
 
-            // If the relation is loaded, copy owner from subscription
             $subscription = $item->subscription;
 
             if ($item->relationLoaded('subscription') && $subscription?->hasOwner()) {
@@ -140,7 +135,6 @@ class SubscriptionItem extends Model
                 return;
             }
 
-            // Otherwise, load subscription to get owner details
             if ($item->subscription_id !== null) {
                 /** @var class-string<Subscription> $subscriptionModel */
                 $subscriptionModel = Cashier::$subscriptionModel;
@@ -179,8 +173,6 @@ class SubscriptionItem extends Model
     }
 
     /**
-     * Increment the quantity of the subscription item.
-     *
      * @return $this
      */
     public function incrementQuantity(int $count = 1): static
@@ -191,8 +183,6 @@ class SubscriptionItem extends Model
     }
 
     /**
-     * Decrement the quantity of the subscription item.
-     *
      * @return $this
      */
     public function decrementQuantity(int $count = 1): static
@@ -203,8 +193,6 @@ class SubscriptionItem extends Model
     }
 
     /**
-     * Update the quantity of the subscription item.
-     *
      * @return $this
      */
     public function updateQuantity(int $quantity): static
@@ -215,8 +203,6 @@ class SubscriptionItem extends Model
     }
 
     /**
-     * Swap the subscription item to a new price.
-     *
      * @param  array<string, mixed>  $options
      * @return $this
      */
@@ -227,17 +213,11 @@ class SubscriptionItem extends Model
         return $this;
     }
 
-    /**
-     * Determine if the subscription item is currently within its trial period.
-     */
     public function onTrial(): bool
     {
         return $this->subscription->onTrial();
     }
 
-    /**
-     * Determine if the subscription item is on a grace period after cancellation.
-     */
     public function onGracePeriod(): bool
     {
         return $this->subscription->onGracePeriod();
@@ -259,8 +239,6 @@ class SubscriptionItem extends Model
     }
 
     /**
-     * Create a new factory instance for the model.
-     *
      * @return Factory<SubscriptionItem>
      */
     protected static function newFactory(): Factory

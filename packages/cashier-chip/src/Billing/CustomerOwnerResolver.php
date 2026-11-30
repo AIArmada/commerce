@@ -28,8 +28,10 @@ interface CustomerOwnerResolver
      * unfiltered. A resolved owner must narrow the query to provably-owned
      * records, failing closed (no rows) when ownership cannot be proven.
      *
-     * @param  Builder<Model>  $query
-     * @return Builder<Model>
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @return Builder<TModel>
      */
     public function scopeQuery(Builder $query, ?Model $owner): Builder;
 

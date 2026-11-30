@@ -104,7 +104,7 @@ class AffiliateCommissionRule extends Model implements Auditable
     }
 
     /**
-     * Check if the rule matches the given context.
+     * @param  array<string, mixed>  $context
      */
     public function matches(array $context): bool
     {
@@ -134,6 +134,7 @@ class AffiliateCommissionRule extends Model implements Auditable
         };
     }
 
+    /** @param array<string, mixed> $context */
     private function evaluateCondition(string $field, mixed $requirement, array $context): bool
     {
         if (! array_key_exists($field, $context)) {

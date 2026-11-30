@@ -82,9 +82,6 @@ trait Billable
         return $subscriptions->sortByDesc(fn ($sub) => $sub->createdAt());
     }
 
-    /**
-     * Get a subscription by type from any gateway.
-     */
     public function findSubscription(string $type = 'default'): ?SubscriptionContract
     {
         foreach (Cashier::availableGateways() as $gateway) {
@@ -109,9 +106,6 @@ trait Billable
         return null;
     }
 
-    /**
-     * Determine if the billable is subscribed to a given type on any gateway.
-     */
     public function subscribedOnAny(string $type = 'default', ?string $price = null): bool
     {
         foreach (Cashier::availableGateways() as $gateway) {
@@ -123,9 +117,6 @@ trait Billable
         return false;
     }
 
-    /**
-     * Check if on trial on any gateway.
-     */
     public function onTrialOnAny(string $type = 'default'): bool
     {
         foreach (Cashier::availableGateways() as $gateway) {

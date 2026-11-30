@@ -30,11 +30,9 @@ return new class extends Migration
             $table->boolean('is_active')->default(true);
             $table->timestampTz('deactivated_at')->nullable();
 
-            // Optional: Link to customer or segment
             $table->foreignUuid('customer_id')->nullable();
             $table->foreignUuid('segment_id')->nullable();
 
-            // Scheduling
             $table->timestampTz('starts_at')->nullable();
             $table->timestampTz('ends_at')->nullable();
 
@@ -42,7 +40,6 @@ return new class extends Migration
 
             $table->timestampsTz();
 
-            // Indexes
             $table->index(['is_active', 'priority']);
             $table->index(['starts_at', 'ends_at']);
             $table->index('customer_id');

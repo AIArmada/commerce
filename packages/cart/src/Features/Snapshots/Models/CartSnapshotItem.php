@@ -93,7 +93,7 @@ final class CartSnapshotItem extends Model
     /**
      * Get the cart that owns this item.
      *
-     * @return BelongsTo<CartSnapshot, CartSnapshotItem>
+     * @return BelongsTo<CartSnapshot, $this>
      */
     public function cart(): BelongsTo
     {

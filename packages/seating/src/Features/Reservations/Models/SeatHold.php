@@ -25,7 +25,7 @@ use InvalidArgumentException;
  * @property string|null $reference
  * @property CarbonImmutable|null $expires_at
  * @property CarbonImmutable|null $converted_at
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */

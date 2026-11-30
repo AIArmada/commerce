@@ -99,7 +99,7 @@ final class DefaultEventCheckInService implements EventCheckInService
 
         $session = $this->resolveSession(
             $eventId,
-            $data['event_session_id'] ?? $passSessionId ?? $registration?->sessionId ?? $participant?->sessionId,
+            $data['event_session_id'] ?? $passSessionId ?? $registration->sessionId ?? $participant?->sessionId,
         );
 
         if ($passSessionId !== null && (string) $session?->getKey() !== (string) $passSessionId) {
@@ -108,9 +108,9 @@ final class DefaultEventCheckInService implements EventCheckInService
 
         $occurrenceId = $data['event_occurrence_id']
             ?? $session?->getAttribute('event_occurrence_id')
-            ?? $registration?->occurrenceId
+            ?? $registration->occurrenceId
             ?? $passOccurrenceId
-            ?? $participant?->occurrenceId
+            ?? $participant->occurrenceId
             ?? null;
 
         $occurrenceId = $occurrenceId !== null ? (string) $occurrenceId : null;

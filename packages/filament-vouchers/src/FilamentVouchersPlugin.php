@@ -52,8 +52,5 @@ final class FilamentVouchersPlugin implements Plugin
             ]);
     }
 
-    public function boot(Panel $panel): void
-    {
-        // No-op: the service provider handles runtime integration hooks.
-    }
+    public function boot(Panel $panel): void {}
 }

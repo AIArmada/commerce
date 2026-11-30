@@ -60,7 +60,10 @@ final readonly class EditGeographyReferenceAction implements GeographyReferenceE
         });
     }
 
-    /** @return array<string, float|null> */
+    /**
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, float|null>
+     */
     private function coordinates(array $attributes): array
     {
         $data = [];

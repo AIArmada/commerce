@@ -62,9 +62,6 @@ trait ManagesSubscriptions
         return new SubscriptionBuilder($this, $type, $prices);
     }
 
-    /**
-     * Determine if the CHIP model is on trial.
-     */
     public function onTrial(string $type = 'default', ?string $price = null): bool
     {
         if (func_num_args() === 0 && $this->onGenericTrial()) {
@@ -80,9 +77,6 @@ trait ManagesSubscriptions
         return ! $price || $subscription->hasPrice($price);
     }
 
-    /**
-     * Determine if the CHIP model's trial has ended.
-     */
     public function hasExpiredTrial(string $type = 'default', ?string $price = null): bool
     {
         if (func_num_args() === 0 && $this->hasExpiredGenericTrial()) {
@@ -106,9 +100,6 @@ trait ManagesSubscriptions
         return $this->genericTrialEndsAtValue()?->isFuture() ?? false;
     }
 
-    /**
-     * Filter the given query for generic trials.
-     */
     public function scopeOnGenericTrial(Builder $query): void
     {
         $query->whereNotNull('trial_ends_at')->where('trial_ends_at', '>', CarbonImmutable::now());
@@ -122,9 +113,6 @@ trait ManagesSubscriptions
         return $this->genericTrialEndsAtValue()?->isPast() ?? false;
     }
 
-    /**
-     * Filter the given query for expired generic trials.
-     */
     public function scopeHasExpiredGenericTrial(Builder $query): void
     {
         $query->whereNotNull('trial_ends_at')->where('trial_ends_at', '<', CarbonImmutable::now());
@@ -150,9 +138,6 @@ trait ManagesSubscriptions
         return $genericTrialEndsAt;
     }
 
-    /**
-     * Determine if the CHIP model has a given subscription.
-     */
     public function subscribed(string $type = 'default', ?string $price = null): bool
     {
         $subscription = $this->subscription($type);
@@ -164,9 +149,6 @@ trait ManagesSubscriptions
         return ! $price || $subscription->hasPrice($price);
     }
 
-    /**
-     * Get a subscription instance by $type.
-     */
     public function subscription(string $type = 'default'): (Model & SubscriptionRecord) | null
     {
         $subscription = $this->relationLoaded('subscriptions')
@@ -176,17 +158,11 @@ trait ManagesSubscriptions
         return $subscription instanceof Model && $subscription instanceof SubscriptionRecord ? $subscription : null;
     }
 
-    /**
-     * Get all of the subscriptions for the CHIP model.
-     */
     public function subscriptions(): MorphMany
     {
         return $this->morphMany(Cashier::$subscriptionModel, 'billable')->orderBy('created_at', 'desc');
     }
 
-    /**
-     * Determine if the customer's subscription has an incomplete payment.
-     */
     public function hasIncompletePayment(string $type = 'default'): bool
     {
         if ($subscription = $this->subscription($type)) {
@@ -240,27 +216,21 @@ trait ManagesSubscriptions
         return false;
     }
 
-    /**
-     * Determine if the customer has a valid subscription on the given product.
-     */
     public function onProduct(string $product): bool
     {
         $this->loadMissing('subscriptions.items', 'subscriptions.billable');
 
-        return ! is_null($this->subscriptions->first(function (SubscriptionRecord $subscription) use ($product) {
-            return $subscription->valid() && $subscription->hasProduct($product);
+        return ! is_null($this->subscriptions->first(function (Model $subscription) use ($product) {
+            return $subscription instanceof SubscriptionRecord && $subscription->valid() && $subscription->hasProduct($product);
         }));
     }
 
-    /**
-     * Determine if the customer has a valid subscription on the given price.
-     */
     public function onPrice(string $price): bool
     {
         $this->loadMissing('subscriptions.items', 'subscriptions.billable');
 
-        return ! is_null($this->subscriptions->first(function (SubscriptionRecord $subscription) use ($price) {
-            return $subscription->valid() && $subscription->hasPrice($price);
+        return ! is_null($this->subscriptions->first(function (Model $subscription) use ($price) {
+            return $subscription instanceof SubscriptionRecord && $subscription->valid() && $subscription->hasPrice($price);
         }));
     }
 

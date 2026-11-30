@@ -139,7 +139,6 @@ final class InventoryAllocationService implements CartStockReservations
                     continue;
                 }
 
-                // Create allocation record
                 $allocation = InventoryAllocation::create([
                     'inventoryable_type' => $model->getMorphClass(),
                     'inventoryable_id' => $model->getKey(),
@@ -151,7 +150,6 @@ final class InventoryAllocationService implements CartStockReservations
                     'expires_at' => $expiresAt,
                 ]);
 
-                // Update reserved quantity
                 if (! $allocation->exists) {
                     throw new RuntimeException('Inventory allocation creation was cancelled.');
                 }
@@ -161,7 +159,6 @@ final class InventoryAllocationService implements CartStockReservations
                 $allocations->push($allocation);
                 $remaining -= $toAllocate;
 
-                // For single location strategy, break after first allocation
                 if (! $allowSplit) {
                     break;
                 }
@@ -210,7 +207,6 @@ final class InventoryAllocationService implements CartStockReservations
                 return 0;
             }
 
-            // Ensure relationships are loaded
             $lockedAllocation->loadMissing('inventoryable');
 
             $quantity = $lockedAllocation->quantity;
@@ -310,9 +306,6 @@ final class InventoryAllocationService implements CartStockReservations
         }, 3);
     }
 
-    /**
-     * Release only the allocations owned by one checkout reservation group.
-     */
     public function releaseAllForReservationGroup(string $reservationGroupId): int
     {
         return DB::transaction(function () use ($reservationGroupId): int {
@@ -382,8 +375,6 @@ final class InventoryAllocationService implements CartStockReservations
     }
 
     /**
-     * Commit only the allocations owned by one checkout reservation group.
-     *
      * @return list<CommittedStockMovement>
      */
     public function commitReservationGroup(string $reservationGroupId, string $reference, ?string $orderId = null): array
@@ -456,8 +447,6 @@ final class InventoryAllocationService implements CartStockReservations
     }
 
     /**
-     * Get allocations for a cart.
-     *
      * @return Collection<int, InventoryAllocation>
      */
     public function getAllocationsForCart(string $cartId): Collection
@@ -473,8 +462,6 @@ final class InventoryAllocationService implements CartStockReservations
     }
 
     /**
-     * Get allocation for a specific model/cart.
-     *
      * @return Collection<int, InventoryAllocation>
      */
     public function getAllocations(Model $model, string $cartId): Collection
@@ -491,17 +478,11 @@ final class InventoryAllocationService implements CartStockReservations
         return $query->get();
     }
 
-    /**
-     * Check if a model has sufficient available inventory.
-     */
     public function hasAvailableInventory(Model $model, int $quantity): bool
     {
         return $quantity > 0 && $this->effectiveAvailable($model) >= $quantity;
     }
 
-    /**
-     * Get total available for a model (convenience method).
-     */
     public function getTotalAvailable(Model $model): int
     {
         $total = 0;
@@ -712,12 +693,8 @@ final class InventoryAllocationService implements CartStockReservations
         }
     }
 
-    /**
-     * Get the effective allocation strategy for a model.
-     */
     public function getStrategy(Model $model): AllocationStrategy
     {
-        // Check if model implements InventoryableInterface and has custom strategy
         if (method_exists($model, 'getAllocationStrategy')) {
             $strategy = $model->getAllocationStrategy();
 
@@ -726,7 +703,6 @@ final class InventoryAllocationService implements CartStockReservations
             }
         }
 
-        // Fall back to global config
         $global = config('inventory.allocation_strategy', 'priority');
 
         return AllocationStrategy::from($global);

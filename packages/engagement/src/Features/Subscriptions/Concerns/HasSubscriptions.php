@@ -24,8 +24,8 @@ trait HasSubscriptions
     }
 
     /**
-     * @param  Builder<Subscription>  $query
-     * @return Builder<Subscription>
+     * @param  Builder<static>  $query
+     * @return Builder<static>
      */
     public function scopeActiveSubscriptions(Builder $query): Builder
     {

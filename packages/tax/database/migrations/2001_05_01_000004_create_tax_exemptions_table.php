@@ -14,14 +14,12 @@ return new class extends Migration
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
 
-            // Polymorphic: Customer, User, etc.
             $table->string('exemptable_type');
             $table->string('exemptable_id');
 
             // Optional: specific zone or null for all zones
             $table->foreignUuid('tax_zone_id')->nullable();
 
-            // Exemption details
             $table->string('reason');
             $table->string('certificate_number')->nullable();
             $table->string('document_path')->nullable();
@@ -30,17 +28,14 @@ return new class extends Migration
             $table->string('status')->default('pending');
             $table->text('rejection_reason')->nullable();
 
-            // Verification
             $table->timestampTz('verified_at')->nullable();
 
-            // Validity period
             $table->timestampTz('starts_at')->nullable();
             $table->timestampTz('expires_at')->nullable();
             $table->timestampTz('revoked_at')->nullable();
 
             $table->timestampsTz();
 
-            // Indexes
             $table->index(['exemptable_type', 'exemptable_id', 'status']);
             $table->index(['status', 'expires_at']);
             $table->index(['tax_zone_id']);

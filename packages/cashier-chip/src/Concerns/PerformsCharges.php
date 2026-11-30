@@ -209,9 +209,6 @@ trait PerformsCharges
         return new Payment($purchase);
     }
 
-    /**
-     * Find a payment (purchase) by ID.
-     */
     public function findPayment(string $id): ?Payment
     {
         try {
@@ -247,9 +244,6 @@ trait PerformsCharges
         return $this->charge($amount, $recurringToken, $options);
     }
 
-    /**
-     * Refund a customer for a charge.
-     */
     public function refund(string $purchaseId, ?int $amount = null): PurchaseData | PaymentData
     {
         if ($amount !== null) {

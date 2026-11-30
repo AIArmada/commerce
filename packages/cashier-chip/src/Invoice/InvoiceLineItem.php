@@ -15,24 +15,12 @@ use JsonSerializable;
  */
 class InvoiceLineItem implements Arrayable, Jsonable, JsonSerializable
 {
-    /**
-     * The invoice instance.
-     */
     protected Invoice $invoice;
 
-    /**
-     * The CHIP product data.
-     */
     protected ProductData $product;
 
-    /**
-     * The line item index.
-     */
     protected int $index;
 
-    /**
-     * Create a new invoice line item instance.
-     */
     public function __construct(Invoice $invoice, ProductData $product, int $index = 0)
     {
         $this->invoice = $invoice;
@@ -40,25 +28,16 @@ class InvoiceLineItem implements Arrayable, Jsonable, JsonSerializable
         $this->index = $index;
     }
 
-    /**
-     * Get the line item ID.
-     */
     public function id(): string
     {
         return "line_{$this->index}";
     }
 
-    /**
-     * Get the line item description.
-     */
     public function description(): string
     {
         return $this->product->name;
     }
 
-    /**
-     * Get the line item quantity.
-     */
     public function quantity(): int
     {
         return (int) $this->product->quantity;
@@ -72,9 +51,6 @@ class InvoiceLineItem implements Arrayable, Jsonable, JsonSerializable
         return $this->product->getPriceInCents();
     }
 
-    /**
-     * Get the unit price formatted.
-     */
     public function unitPriceFormatted(): string
     {
         return $this->formatAmount($this->unitPrice());
@@ -88,33 +64,22 @@ class InvoiceLineItem implements Arrayable, Jsonable, JsonSerializable
         return $this->unitPrice() * $this->quantity();
     }
 
-    /**
-     * Get the total amount formatted.
-     */
     public function totalFormatted(): string
     {
         return $this->formatAmount($this->total());
     }
 
-    /**
-     * Get the currency.
-     */
     public function currency(): string
     {
         return $this->invoice->currency();
     }
 
-    /**
-     * Get the underlying CHIP product.
-     */
     public function asChipProduct(): ProductData
     {
         return $this->product;
     }
 
     /**
-     * Get the instance as an array.
-     *
      * @return array<string, mixed>
      */
     public function toArray(): array
@@ -129,8 +94,6 @@ class InvoiceLineItem implements Arrayable, Jsonable, JsonSerializable
     }
 
     /**
-     * Convert the object to its JSON representation.
-     *
      * @param  int  $options
      */
     public function toJson($options = 0): string
@@ -139,8 +102,6 @@ class InvoiceLineItem implements Arrayable, Jsonable, JsonSerializable
     }
 
     /**
-     * Prepare the object for JSON serialization.
-     *
      * @return array<string, mixed>
      */
     public function jsonSerialize(): array
@@ -148,9 +109,6 @@ class InvoiceLineItem implements Arrayable, Jsonable, JsonSerializable
         return $this->toArray();
     }
 
-    /**
-     * Format the given amount into a displayable currency.
-     */
     protected function formatAmount(int $amount): string
     {
         return MoneyFormatter::formatMinor($amount, $this->currency());

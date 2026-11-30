@@ -463,14 +463,7 @@ it('covers the filament-cashier public surface', function (): void {
     expect($unifiedChipSub->formattedAmount())->toBe('RM50.00');
     expect($unifiedChipSub->billingCycle())->toBeString();
 
-    /** @var Panel&MockInterface $pluginPanel */
-    $pluginPanel = Mockery::mock(Panel::class);
-    // @phpstan-ignore method.notFound
-    $pluginPanel->shouldReceive('pages')->andReturnSelf();
-    // @phpstan-ignore method.notFound
-    $pluginPanel->shouldReceive('resources')->andReturnSelf();
-    // @phpstan-ignore method.notFound
-    $pluginPanel->shouldReceive('widgets')->andReturnSelf();
+    $pluginPanel = Panel::make();
 
     (new FilamentCashierPlugin)->register($pluginPanel);
 

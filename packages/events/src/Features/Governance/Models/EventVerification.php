@@ -37,7 +37,7 @@ use Illuminate\Support\Carbon;
  * @property CarbonImmutable|null $revoked_at
  * @property string|null $rejection_reason
  * @property string|null $notes
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Model|null $verifiable
@@ -83,12 +83,12 @@ final class EventVerification extends Model
         return $this->morphTo();
     }
 
-    protected static function eventOwnerMorphRelation(): ?string
+    protected static function eventOwnerMorphRelation(): string
     {
         return 'verifiable';
     }
 
-    protected static function eventOwnerEventIdColumn(): ?string
+    protected static function eventOwnerEventIdColumn(): string
     {
         return 'event_id';
     }

@@ -78,6 +78,10 @@ final readonly class EloquentReservationsApi implements ReservationsApi
         return $this->releaseAllocations->handle($allocToType, $allocToId, reason: $reason);
     }
 
+    /**
+     * @param  array<int, string>  $seatIds
+     * @return array<string, string>
+     */
     public function seatOccupancy(array $seatIds, CarbonImmutable $now): array
     {
         if ($seatIds === []) {

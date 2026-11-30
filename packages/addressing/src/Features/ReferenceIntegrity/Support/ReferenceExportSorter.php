@@ -179,7 +179,7 @@ final class ReferenceExportSorter
         }
     }
 
-    /** @param SplPriorityQueue<array{record: array<string, mixed>, run: int, sort_key: string}, string> $queue */
+    /** @param SplPriorityQueue<string, array{record: array<string, mixed>, run: int, sort_key: string}> $queue */
     private function enqueueNext(SplPriorityQueue $queue, mixed $stream, int $run): void
     {
         $line = fgets($stream);

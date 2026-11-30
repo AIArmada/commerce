@@ -30,6 +30,7 @@ use AIArmada\Cashier\Support\VerifiedWebhookHandler;
 use AIArmada\Cashier\Support\WebhookHeaders;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
@@ -45,7 +46,6 @@ use RuntimeException;
 use SensitiveParameter;
 use Stripe\Exception\ApiErrorException;
 use Stripe\Exception\InvalidRequestException;
-use Stripe\Service\EventService;
 use Stripe\StripeClient;
 use Stripe\Webhook;
 use Symfony\Component\HttpFoundation\HeaderBag;
@@ -59,9 +59,6 @@ use Throwable;
  */
 class StripeGateway extends AbstractGateway implements WebhookEventSource
 {
-    /**
-     * Get the gateway name.
-     */
     public function name(): string
     {
         return 'stripe';
@@ -76,17 +73,11 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
         return new StripeSubscription($subscription);
     }
 
-    /**
-     * Get the Stripe client.
-     */
     public function client(): StripeClient
     {
         return Cashier::stripe();
     }
 
-    /**
-     * Get the customer adapter for this gateway.
-     */
     public function customer(BillableContract $billable): CustomerContract
     {
         ActionGuard::assertBillableInScope($billable);
@@ -313,9 +304,6 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
         );
     }
 
-    /**
-     * Create a new subscription builder.
-     */
     public function subscription(BillableContract $billable, string $type, string | array $prices = []): SubscriptionBuilderContract
     {
         ActionGuard::assertBillableInScope($billable);
@@ -323,9 +311,6 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
         return new StripeSubscriptionBuilder($billable, $type, $prices);
     }
 
-    /**
-     * Create a new checkout session builder.
-     */
     public function checkout(BillableContract $billable): CheckoutBuilderContract
     {
         ActionGuard::assertBillableInScope($billable);
@@ -333,9 +318,6 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
         return new StripeCheckoutBuilder($this, $billable);
     }
 
-    /**
-     * Retrieve a checkout session.
-     */
     public function retrieveCheckout(string $sessionId): ?CheckoutContract
     {
         try {
@@ -359,9 +341,6 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
         }
     }
 
-    /**
-     * Retrieve a subscription.
-     */
     public function retrieveSubscription(string $subscriptionId): ?SubscriptionContract
     {
         try {
@@ -385,9 +364,6 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
         }
     }
 
-    /**
-     * Retrieve a payment.
-     */
     public function retrievePayment(string $paymentId): ?PaymentContract
     {
         try {
@@ -411,9 +387,6 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
         }
     }
 
-    /**
-     * Retrieve an invoice.
-     */
     public function retrieveInvoice(string $invoiceId): ?InvoiceContract
     {
         try {
@@ -554,7 +527,7 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
                 break;
             }
 
-            $cursor = ($cursorKey === 'ending_before' ? $page->first() : $page->last())?->id();
+            $cursor = ($cursorKey === 'ending_before' ? $page->first() : $page->last())->id();
 
             if ($cursor === ($invoiceParameters[$cursorKey] ?? null)) {
                 break;
@@ -616,9 +589,6 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
         return $paymentMethods;
     }
 
-    /**
-     * Find a specific payment method.
-     */
     public function findPaymentMethod(BillableContract $billable, string $paymentMethodId): ?PaymentMethodContract
     {
         ActionGuard::assertBillableInScope($billable);
@@ -647,9 +617,6 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
         return new StripePaymentMethod($paymentMethod, $billable);
     }
 
-    /**
-     * Get the default payment method for a customer.
-     */
     public function defaultPaymentMethod(BillableContract $billable): ?PaymentMethodContract
     {
         ActionGuard::assertBillableInScope($billable);
@@ -784,6 +751,7 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
         $billable = $this->resolveBillableByGatewayId($customerId);
 
         if (! $billable instanceof BillableContract
+            || ! $billable instanceof Model
             || ! BillingOwnerScope::billableMatchesOwner($billable, $owner, $ownerScopeConfig)) {
             throw new AuthorizationException('Stripe webhook event is not accessible in the current owner scope.');
         }
@@ -841,7 +809,7 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
     private function fetchWebhookEvent(string $eventId): array
     {
         try {
-            $event = (new EventService($this->client()))->retrieve($eventId);
+            $event = $this->client()->events->retrieve($eventId);
         } catch (ApiErrorException $e) {
             throw GatewayRetrievalException::create('stripe', 'webhook event', $eventId, $e);
         }
@@ -952,17 +920,11 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
         return collect(is_array($data) ? $data : []);
     }
 
-    /**
-     * Get a specific price.
-     */
     public function price(string $priceId): mixed
     {
         return $this->client()->prices->retrieve($priceId);
     }
 
-    /**
-     * Get a specific product.
-     */
     public function product(string $productId): mixed
     {
         return $this->client()->products->retrieve($productId);

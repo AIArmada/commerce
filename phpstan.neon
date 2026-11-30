@@ -5,6 +5,10 @@ parameters:
 
     level: 6
 
+    configDirectories:
+        - %currentWorkingDirectory%/packages/*/config
+        - %currentWorkingDirectory%/demo/config
+
     reportUnmatchedIgnoredErrors: false
 
     treatPhpDocTypesAsCertain: false
@@ -28,22 +32,6 @@ parameters:
 
     ignoreErrors:
         - identifier: 'missingType.generics'
-        - identifier: 'nullsafe.neverNull'
-        - identifier: 'missingType.iterableValue'
-        - identifier: 'return.unusedType'
-        - identifier: 'trait.unused'
-        - identifier: 'argument.type'
-        - identifier: 'larastan.noEnvCallsOutsideOfConfig'
-        - identifier: 'classConstant.notFound'
-        - identifier: 'class.extendsFinal'
-        - identifier: 'function.alreadyNarrowedType'
-        - identifier: 'method.unused'
-        -
-            identifier: 'return.type'
-            message: '#should return.*but returns.*(?:[$]this|static)\(#i'
-        -
-            identifier: 'return.type'
-            message: '#should return.*Builder.*<.*>.*but returns.*Builder.*<.*>.#i'
 
     excludePaths:
         analyseAndScan:

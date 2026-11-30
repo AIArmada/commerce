@@ -14,7 +14,6 @@ return new class extends Migration
         $tablePrefix = $database['table_prefix'] ?? 'docs_';
         $tables = $database['tables'] ?? [];
         $jsonType = (string) commerce_json_column_type('docs', 'jsonb');
-        // Phase 2: Payments
         $paymentsTable = $tables['doc_payments'] ?? $tablePrefix . 'payments';
         Schema::create($paymentsTable, function (Blueprint $table) use ($paymentsTable, $jsonType): void {
             $table->uuid('id')->primary();
@@ -38,7 +37,6 @@ return new class extends Migration
             $table->index(['doc_id', 'status', 'currency'], $paymentsTable . '_doc_status_currency_index');
         });
 
-        // Phase 3: Email Templates
         $emailTemplatesTable = $tables['doc_email_templates'] ?? $tablePrefix . 'email_templates';
         Schema::create($emailTemplatesTable, function (Blueprint $table) use ($emailTemplatesTable): void {
             $table->uuid('id')->primary();
@@ -57,7 +55,6 @@ return new class extends Migration
             $table->unique(['owner_scope', 'slug'], $emailTemplatesTable . '_owner_slug_unique');
         });
 
-        // Phase 3: Email Logs
         $emailsTable = $tables['doc_emails'] ?? $tablePrefix . 'emails';
         Schema::create($emailsTable, function (Blueprint $table) use ($emailsTable, $jsonType): void {
             $table->uuid('id')->primary();
@@ -85,7 +82,6 @@ return new class extends Migration
             $table->index('sent_at', $emailsTable . '_sent_at_index');
         });
 
-        // Phase 4: Versions
         $versionsTable = $tables['doc_versions'] ?? $tablePrefix . 'versions';
         Schema::create($versionsTable, function (Blueprint $table) use ($versionsTable, $jsonType): void {
             $table->uuid('id')->primary();
@@ -104,7 +100,6 @@ return new class extends Migration
             $table->index('doc_id', $versionsTable . '_doc_id_index');
         });
 
-        // Phase 4: Approvals
         $approvalsTable = $tables['doc_approvals'] ?? $tablePrefix . 'approvals';
         Schema::create($approvalsTable, function (Blueprint $table) use ($approvalsTable): void {
             $table->uuid('id')->primary();
@@ -126,7 +121,6 @@ return new class extends Migration
             $table->index(['owner_type', 'owner_id', 'assigned_to', 'status'], $approvalsTable . '_owner_assignee_status_index');
         });
 
-        // Phase 5: E-Invoice Submissions
         $einvoiceTable = $tables['doc_einvoice_submissions'] ?? $tablePrefix . 'einvoice_submissions';
         Schema::create($einvoiceTable, function (Blueprint $table) use ($einvoiceTable, $jsonType): void {
             $table->uuid('id')->primary();

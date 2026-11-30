@@ -176,13 +176,12 @@ trait ScopesByEventOwner
             self::guardMorphOwner($model, $morphRelation);
         }
 
-        $relation = static::eventOwnerRelation();
+        self::guardRelatedOwnerWrite($model, static::eventOwnerRelation(), $eventId !== null);
+    }
 
-        if ($relation === null) {
-            return;
-        }
-
-        if ($relation === 'event' && $eventId !== null) {
+    private static function guardRelatedOwnerWrite(Model $model, ?string $relation, bool $hasEventId): void
+    {
+        if ($relation === null || ($relation === 'event' && $hasEventId)) {
             return;
         }
 

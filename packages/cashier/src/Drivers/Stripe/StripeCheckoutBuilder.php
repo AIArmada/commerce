@@ -15,9 +15,6 @@ use AIArmada\Cashier\Support\ActionGuard;
  */
 class StripeCheckoutBuilder implements CheckoutBuilderContract
 {
-    /**
-     * The billable model.
-     */
     protected ?BillableContract $billable = null;
 
     /**
@@ -27,34 +24,16 @@ class StripeCheckoutBuilder implements CheckoutBuilderContract
      */
     protected array $lineItems = [];
 
-    /**
-     * The success URL.
-     */
     protected ?string $success = null;
 
-    /**
-     * The cancel URL.
-     */
     protected ?string $cancel = null;
 
-    /**
-     * The checkout mode.
-     */
     protected string $checkoutMode = 'payment';
 
-    /**
-     * The coupon to apply.
-     */
     protected ?string $couponCode = null;
 
-    /**
-     * Whether to allow promotion codes.
-     */
     protected bool $allowPromos = false;
 
-    /**
-     * Whether to collect tax IDs.
-     */
     protected bool $collectTax = false;
 
     /**
@@ -64,14 +43,8 @@ class StripeCheckoutBuilder implements CheckoutBuilderContract
      */
     protected array $meta = [];
 
-    /**
-     * The trial days.
-     */
     protected ?int $trial = null;
 
-    /**
-     * Create a new checkout builder.
-     */
     public function __construct(
         protected StripeGateway $gateway,
         ?BillableContract $customer = null
@@ -79,9 +52,6 @@ class StripeCheckoutBuilder implements CheckoutBuilderContract
         $this->billable = $customer;
     }
 
-    /**
-     * Set the customer for the checkout.
-     */
     public function customer(BillableContract $customer): static
     {
         $this->billable = $customer;
@@ -89,9 +59,6 @@ class StripeCheckoutBuilder implements CheckoutBuilderContract
         return $this;
     }
 
-    /**
-     * Add a price/product to the checkout.
-     */
     public function price(string $price, int $quantity = 1): static
     {
         $this->lineItems[$price] = $quantity;
@@ -113,9 +80,6 @@ class StripeCheckoutBuilder implements CheckoutBuilderContract
         return $this;
     }
 
-    /**
-     * Set the success URL.
-     */
     public function successUrl(string $url): static
     {
         $this->success = $url;
@@ -123,9 +87,6 @@ class StripeCheckoutBuilder implements CheckoutBuilderContract
         return $this;
     }
 
-    /**
-     * Set the cancel URL.
-     */
     public function cancelUrl(string $url): static
     {
         $this->cancel = $url;
@@ -153,9 +114,6 @@ class StripeCheckoutBuilder implements CheckoutBuilderContract
         return $this;
     }
 
-    /**
-     * Allow promotion codes.
-     */
     public function allowPromotionCodes(bool $allow = true): static
     {
         $this->allowPromos = $allow;
@@ -163,9 +121,6 @@ class StripeCheckoutBuilder implements CheckoutBuilderContract
         return $this;
     }
 
-    /**
-     * Collect tax ID from the customer.
-     */
     public function collectTaxIds(bool $collect = true): static
     {
         $this->collectTax = $collect;
@@ -185,9 +140,6 @@ class StripeCheckoutBuilder implements CheckoutBuilderContract
         return $this;
     }
 
-    /**
-     * Set the trial period in days.
-     */
     public function trialDays(int $days): static
     {
         $this->trial = $days;
@@ -195,9 +147,6 @@ class StripeCheckoutBuilder implements CheckoutBuilderContract
         return $this;
     }
 
-    /**
-     * Create the checkout session.
-     */
     public function create(): CheckoutContract
     {
         if ($this->billable !== null) {

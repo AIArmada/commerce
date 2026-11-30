@@ -41,6 +41,10 @@ final readonly class UpdateSubscriptionItems
         });
     }
 
+    /**
+     * @param  string|array<array-key, string|array<string, mixed>>  $prices
+     * @param  array<string, mixed>  $options
+     */
     public function swap(Subscription $subscription, string | array $prices, array $options = []): Subscription
     {
         if (empty($prices = (array) $prices)) {
@@ -94,7 +98,7 @@ final readonly class UpdateSubscriptionItems
 
             $subscription->fill([
                 'chip_price' => $isSinglePrice ? $firstPrice : null,
-                'quantity' => $isSinglePrice ? $firstNewItem?->quantity : null,
+                'quantity' => $isSinglePrice ? $firstNewItem->quantity : null,
                 'ends_at' => null,
             ])->save();
 
@@ -104,6 +108,7 @@ final readonly class UpdateSubscriptionItems
         });
     }
 
+    /** @param array<string, mixed> $options */
     public function addPrice(Subscription $subscription, string $price, ?int $quantity = 1, array $options = []): Subscription
     {
         $subscription->guardAgainstIncomplete();
@@ -173,6 +178,7 @@ final readonly class UpdateSubscriptionItems
         });
     }
 
+    /** @param array<string, mixed> $attributes */
     private function createTrustedSubscriptionItem(Subscription $subscription, array $attributes): SubscriptionItem
     {
         /** @var SubscriptionItem $item */
@@ -209,6 +215,7 @@ final readonly class UpdateSubscriptionItems
         });
     }
 
+    /** @param array<string, mixed> $options */
     public function swapItem(SubscriptionItem $item, string $price, array $options = []): SubscriptionItem
     {
         $item->subscription->guardAgainstIncomplete();

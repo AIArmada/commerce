@@ -552,7 +552,7 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
         $data = new EventWelcomeNotificationData(
             registrationId: (string) $registration->getKey(),
             registrationNo: (string) $registration->registration_no,
-            eventName: $scope?->title ?? (string) config('events.notifications.welcome.event_name', 'Event'),
+            eventName: $scope->title ?? (string) config('events.notifications.welcome.event_name', 'Event'),
             brandName: (string) config('events.notifications.welcome.brand_name', config('app.name', 'Events')),
             fromAddress: (string) config('events.notifications.welcome.from_address', config('mail.from.address', 'hello@example.com')),
             fromName: (string) config('events.notifications.welcome.from_name', config('mail.from.name', 'Events')),
@@ -997,7 +997,7 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
      * only behavioral difference is the query count. Rows are grouped by
      * column shape so omitted columns keep their database defaults.
      *
-     * @param  HasMany<EventRegistrationAnswer|EventRegistrationItem, EventRegistration|EventRegistrationParticipant>  $relation
+     * @param  HasMany<covariant EventRegistrationAnswer|EventRegistrationItem, covariant EventRegistration|EventRegistrationParticipant>  $relation
      * @param  array<int, array<string, mixed>>  $rows
      */
     private function bulkInsertChildren(HasMany $relation, array $rows): void

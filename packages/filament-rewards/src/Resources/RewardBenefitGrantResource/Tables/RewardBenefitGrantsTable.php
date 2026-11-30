@@ -36,7 +36,7 @@ class RewardBenefitGrantsTable
                 TextColumn::make('grant_key')->label('Grant')->searchable(),
                 TextColumn::make('item_title')
                     ->label('Benefit')
-                    ->state(fn (RewardBenefitGrant $record): string => (string) ($record->item?->title ?? $record->item_id)),
+                    ->state(fn (RewardBenefitGrant $record): string => (string) ($record->item->title ?? $record->item_id)),
                 TextColumn::make('recipient_label')
                     ->label('Recipient')
                     ->state(fn (RewardBenefitGrant $record): string => RewardAdminPresenter::projectedRecipientLabel($record, $record->getKey()))

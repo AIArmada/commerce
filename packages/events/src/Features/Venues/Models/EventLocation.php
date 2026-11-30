@@ -49,13 +49,13 @@ use Illuminate\Support\Carbon;
  * @property string|null $waze_url
  * @property string|null $map_url
  * @property string|null $directions
- * @property array|null $address_snapshot
+ * @property array<string, mixed>|null $address_snapshot
  * @property CarbonImmutable|null $geocoded_at
  * @property string|null $geocoding_source
  * @property string $visibility
  * @property string $status
  * @property int $sort_order
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Model $event

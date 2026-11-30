@@ -45,7 +45,7 @@ final readonly class DeductionCandidatesQuery implements DeductionCandidates
             ->get();
 
         $ordered = $levels->sort(static function (InventoryLevel $left, InventoryLevel $right): int {
-            return (($right->location?->priority ?? 0) <=> ($left->location?->priority ?? 0))
+            return (($right->location->priority ?? 0) <=> ($left->location->priority ?? 0))
                 ?: strcmp($left->id, $right->id);
         });
 

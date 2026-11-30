@@ -394,7 +394,7 @@ class NormalizedCartSynchronizer
             $conditions = $item->conditions->isEmpty() ? null : $item->conditions->toArray();
 
             $existingItem = $existing->get($item->id);
-            $id = (string) ($existingItem?->id ?? Str::uuid());
+            $id = (string) ($existingItem->id ?? Str::uuid());
             $persistedIds[] = $id;
             $rows[] = [
                 'id' => $id,
@@ -406,7 +406,7 @@ class NormalizedCartSynchronizer
                 'attributes' => $this->encodeJson($attributes),
                 'conditions' => $this->encodeJson($conditions),
                 'associated_model' => $this->resolveAssociatedModel($item->associatedModel),
-                'created_at' => $existingItem?->created_at ?? $now,
+                'created_at' => $existingItem->created_at ?? $now,
                 'updated_at' => $now,
             ];
         }
@@ -545,7 +545,7 @@ class NormalizedCartSynchronizer
             'is_global' => (bool) ($data['attributes']['is_global'] ?? false),
             'parsed_value' => isset($data['parsed_value']) ? (string) $data['parsed_value'] : null,
             'rules' => $this->encodeJson($data['rules'] ?? null),
-            'created_at' => $existingCondition?->created_at ?? $now,
+            'created_at' => $existingCondition->created_at ?? $now,
             'updated_at' => $now,
         ];
     }

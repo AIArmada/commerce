@@ -175,7 +175,7 @@ final readonly class UnifiedInvoice
             return null;
         }
 
-        $paidAt = $invoice->asStripeInvoice()->status_transitions?->paid_at ?? null;
+        $paidAt = $invoice->asStripeInvoice()->status_transitions->paid_at ?? null;
 
         if (! is_numeric($paidAt)) {
             return null;

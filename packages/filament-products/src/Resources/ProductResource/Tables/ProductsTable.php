@@ -343,7 +343,7 @@ class ProductsTable
                                 ->numeric()
                                 ->required()
                                 ->minValue(0)
-                                ->maxValue(fn (Get $get): int | float => in_array($get('price_action'), ['increase_percent', 'decrease_percent'], true) ? 100 : 1000000),
+                                ->maxValue(fn (Get $get): int => in_array($get('price_action'), ['increase_percent', 'decrease_percent'], true) ? 100 : 1000000),
                         ])
                         ->authorizeIndividualRecords('update')
                         ->action(function (Collection $records, array $data): void {
@@ -436,6 +436,7 @@ class ProductsTable
         }
     }
 
+    /** @param array<string, mixed> $data */
     private static function importProducts(array $data, Closure $authorize): void
     {
         $csvFile = $data['csv_file'] ?? null;
@@ -501,6 +502,7 @@ class ProductsTable
         }
     }
 
+    /** @param array<string, mixed> $data */
     private static function exportProducts(array $data): StreamedResponse
     {
         $fields = array_values((array) ($data['fields'] ?? []));

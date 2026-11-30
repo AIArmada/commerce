@@ -166,9 +166,9 @@ trait ManagesStorage
         for ($attempt = 1; ; $attempt++) {
             $snapshot = $this->storage->getSnapshot($this->getIdentifier(), $this->instance());
 
-            $metadata = $snapshot?->metadata ?? [];
+            $metadata = $snapshot->metadata ?? [];
             $updatedMetadata = $mutateMetadata === null ? $metadata : $mutateMetadata($metadata);
-            $updated = $mutate($this->hydrateItems($snapshot?->items ?? []));
+            $updated = $mutate($this->hydrateItems($snapshot->items ?? []));
 
             if ($updated === null && $updatedMetadata === $metadata) {
                 return null;
@@ -179,7 +179,7 @@ trait ManagesStorage
                     return $this->storage->putItems(
                         $this->getIdentifier(),
                         $this->instance(),
-                        $updated?->toArray() ?? $snapshot?->items ?? [],
+                        $updated?->toArray() ?? $snapshot->items ?? [],
                         $snapshot?->revision() ?? CartRevision::none(),
                         $updatedMetadata,
                     );
@@ -216,7 +216,7 @@ trait ManagesStorage
         for ($attempt = 1; ; $attempt++) {
             $snapshot = $this->storage->getSnapshot($this->getIdentifier(), $this->instance());
 
-            $updated = $mutate($this->hydrateConditions($snapshot?->conditions ?? []));
+            $updated = $mutate($this->hydrateConditions($snapshot->conditions ?? []));
 
             if ($updated === null) {
                 return false;

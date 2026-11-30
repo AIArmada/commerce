@@ -33,17 +33,17 @@ final class GenericCountryTaxSystem extends BaseCountryTaxSystem
 
     public function taxIdLabel(): string
     {
-        return $this->settings()?->taxIdLabel ?? (string) config('tax.defaults.tax_id_label', 'Tax ID');
+        return $this->settings()->taxIdLabel ?? (string) config('tax.defaults.tax_id_label', 'Tax ID');
     }
 
     public function pricesIncludeTax(): bool
     {
-        return $this->settings()?->pricesIncludeTax ?? (bool) config('tax.defaults.prices_include_tax', false);
+        return $this->settings()->pricesIncludeTax ?? (bool) config('tax.defaults.prices_include_tax', false);
     }
 
     public function shippingTaxable(): bool
     {
-        return $this->settings()?->shippingTaxable ?? (bool) config('tax.defaults.calculate_tax_on_shipping', true);
+        return $this->settings()->shippingTaxable ?? (bool) config('tax.defaults.calculate_tax_on_shipping', true);
     }
 
     private function settings(): ?TaxSettings

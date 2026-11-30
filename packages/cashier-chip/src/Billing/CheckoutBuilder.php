@@ -16,44 +16,22 @@ class CheckoutBuilder
     use AllowsCoupons;
     use Conditionable;
 
-    /**
-     * The model that is checking out.
-     */
     protected ?Model $owner;
 
-    /**
-     * Whether to request a recurring token.
-     */
     protected bool $recurring = false;
 
-    /**
-     * The success URL.
-     */
     protected ?string $successUrl = null;
 
-    /**
-     * The cancel URL.
-     */
     protected ?string $cancelUrl = null;
 
-    /**
-     * The webhook URL.
-     */
     protected ?string $webhookUrl = null;
 
-    /**
-     * The metadata for the checkout session.
-     */
+    /** @var array<string, mixed> */
     protected array $metadata = [];
 
-    /**
-     * The products for the checkout session.
-     */
+    /** @var list<array{name: string, price: int, quantity: int, discount?: int}> */
     protected array $products = [];
 
-    /**
-     * The currency for the checkout.
-     */
     protected ?string $currency = null;
 
     /**
@@ -116,8 +94,7 @@ class CheckoutBuilder
     }
 
     /**
-     * Set the metadata for the checkout session.
-     *
+     * @param  array<string, mixed>  $metadata
      * @return $this
      */
     public function withMetadata(array $metadata)
@@ -148,8 +125,7 @@ class CheckoutBuilder
     }
 
     /**
-     * Set the products for checkout.
-     *
+     * @param  array<array-key, mixed>  $products
      * @return $this
      */
     public function products(array $products)
@@ -196,6 +172,7 @@ class CheckoutBuilder
      * Create the checkout session.
      *
      * @param  int  $amount  Amount in cents
+     * @param  array<string, mixed>  $options
      */
     public function create(int $amount, array $options = []): Checkout
     {
@@ -275,6 +252,7 @@ class CheckoutBuilder
      * Create a checkout for a single charge.
      *
      * @param  int  $amount  Amount in cents
+     * @param  array<string, mixed>  $options
      */
     public function charge(int $amount, string $description = 'Payment', array $options = []): Checkout
     {

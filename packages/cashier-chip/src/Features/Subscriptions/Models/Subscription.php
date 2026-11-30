@@ -146,17 +146,12 @@ class Subscription extends Model implements SubscriptionRecord
         return $tables['subscriptions'] ?? $prefix . 'subscriptions';
     }
 
-    /**
-     * Get the user that owns the subscription.
-     */
     public function user(): MorphTo
     {
         return $this->billable();
     }
 
     /**
-     * Get the billable customer model related to the subscription.
-     *
      * @return MorphTo<Model, $this>
      */
     public function customer(): MorphTo
@@ -173,8 +168,6 @@ class Subscription extends Model implements SubscriptionRecord
     }
 
     /**
-     * Get the subscription items related to the subscription.
-     *
      * @return HasMany<SubscriptionItem, $this>
      */
     public function items(): HasMany
@@ -186,8 +179,6 @@ class Subscription extends Model implements SubscriptionRecord
     }
 
     /**
-     * Get the renewal attempts recorded for the subscription.
-     *
      * @return HasMany<RenewalAttempt, $this>
      */
     public function renewalAttempts(): HasMany
@@ -216,25 +207,16 @@ class Subscription extends Model implements SubscriptionRecord
         return $this->scopeForOwnerUsingTrait($query, $owner, $includeGlobal);
     }
 
-    /**
-     * Determine if the subscription has multiple prices.
-     */
     public function hasMultiplePrices(): bool
     {
         return is_null($this->chip_price);
     }
 
-    /**
-     * Determine if the subscription has a single price.
-     */
     public function hasSinglePrice(): bool
     {
         return ! $this->hasMultiplePrices();
     }
 
-    /**
-     * Determine if the subscription has a specific product.
-     */
     public function hasProduct(string $product): bool
     {
         $this->loadMissing('items');
@@ -244,9 +226,6 @@ class Subscription extends Model implements SubscriptionRecord
         });
     }
 
-    /**
-     * Determine if the subscription has a specific price.
-     */
     public function hasPrice(string $price): bool
     {
         if ($this->hasMultiplePrices()) {
@@ -261,9 +240,6 @@ class Subscription extends Model implements SubscriptionRecord
     }
 
     /**
-     * Get the subscription item for the given price.
-     *
-     *
      * @throws ModelNotFoundException
      */
     public function findItemOrFail(string $price): SubscriptionItem
@@ -279,57 +255,36 @@ class Subscription extends Model implements SubscriptionRecord
         return ! $this->paused() && ($this->active() || $this->onTrial() || $this->onGracePeriod());
     }
 
-    /**
-     * Determine if the subscription is incomplete.
-     */
     public function incomplete(): bool
     {
         return $this->chip_status === SubscriptionStatus::Incomplete;
     }
 
-    /**
-     * Filter query by incomplete.
-     */
     public function scopeWhereIncomplete(Builder $query): void
     {
         $query->where('chip_status', SubscriptionStatus::Incomplete);
     }
 
-    /**
-     * Filter query by incomplete.
-     */
     public function scopeIncomplete(Builder $query): void
     {
         $this->scopeWhereIncomplete($query);
     }
 
-    /**
-     * Determine if the subscription is past due.
-     */
     public function pastDue(): bool
     {
         return $this->chip_status === SubscriptionStatus::PastDue;
     }
 
-    /**
-     * Filter query by past due.
-     */
     public function scopeWherePastDue(Builder $query): void
     {
         $query->where('chip_status', SubscriptionStatus::PastDue);
     }
 
-    /**
-     * Filter query by past due.
-     */
     public function scopePastDue(Builder $query): void
     {
         $this->scopeWherePastDue($query);
     }
 
-    /**
-     * Determine if the subscription is active.
-     */
     public function active(): bool
     {
         return ! $this->ended() && ! $this->paused() &&
@@ -339,9 +294,6 @@ class Subscription extends Model implements SubscriptionRecord
             $this->chip_status !== SubscriptionStatus::Unpaid;
     }
 
-    /**
-     * Filter query by active.
-     */
     public function scopeWhereActive(Builder $query): void
     {
         $query->where(function ($query): void {
@@ -370,9 +322,6 @@ class Subscription extends Model implements SubscriptionRecord
         return ! $this->onTrial() && ! $this->canceled();
     }
 
-    /**
-     * Filter query by recurring.
-     */
     public function scopeWhereRecurring(Builder $query): void
     {
         $query
@@ -391,17 +340,11 @@ class Subscription extends Model implements SubscriptionRecord
         return ! is_null($this->ends_at);
     }
 
-    /**
-     * Filter query by canceled.
-     */
     public function scopeWhereCanceled(Builder $query): void
     {
         $query->whereNotNull('ends_at');
     }
 
-    /**
-     * Filter query by not canceled.
-     */
     public function scopeNotCanceled(Builder $query): void
     {
         $query->whereNull('ends_at');
@@ -415,18 +358,12 @@ class Subscription extends Model implements SubscriptionRecord
         return $this->canceled() && ! $this->onGracePeriod();
     }
 
-    /**
-     * Filter query by ended.
-     */
     public function scopeWhereEnded(Builder $query): void
     {
         $query->whereNotNull('ends_at')
             ->where('ends_at', '<=', CarbonImmutable::now());
     }
 
-    /**
-     * Determine if the subscription is within its trial period.
-     */
     public function trialEnd(): ?CarbonImmutable
     {
         return $this->trial_ends_at;
@@ -437,33 +374,21 @@ class Subscription extends Model implements SubscriptionRecord
         return $this->trial_ends_at && $this->trial_ends_at->isFuture();
     }
 
-    /**
-     * Filter query by on trial.
-     */
     public function scopeWhereOnTrial(Builder $query): void
     {
         $query->whereNotNull('trial_ends_at')->where('trial_ends_at', '>', CarbonImmutable::now());
     }
 
-    /**
-     * Determine if the subscription's trial has expired.
-     */
     public function hasExpiredTrial(): bool
     {
         return $this->trial_ends_at && $this->trial_ends_at->isPast();
     }
 
-    /**
-     * Filter query by expired trial.
-     */
     public function scopeExpiredTrial(Builder $query): void
     {
         $query->whereNotNull('trial_ends_at')->where('trial_ends_at', '<', CarbonImmutable::now());
     }
 
-    /**
-     * Filter query by not on trial.
-     */
     public function scopeWhereNotOnTrial(Builder $query): void
     {
         $query->where(function (Builder $query): void {
@@ -485,25 +410,17 @@ class Subscription extends Model implements SubscriptionRecord
         return $this->ends_at && $this->ends_at->isFuture();
     }
 
-    /**
-     * Filter query by on grace period.
-     */
     public function scopeWhereOnGracePeriod(Builder $query): void
     {
         $query->whereNotNull('ends_at')->where('ends_at', '>', CarbonImmutable::now());
     }
 
-    /**
-     * Filter query by not on grace period.
-     */
     public function scopeNotOnGracePeriod(Builder $query): void
     {
         $query->whereNull('ends_at')->orWhere('ends_at', '<=', CarbonImmutable::now());
     }
 
     /**
-     * Shorthand scope for active subscriptions.
-     *
      * @param  Builder<static>  $query
      */
     public function scopeActive(Builder $query): void
@@ -512,8 +429,6 @@ class Subscription extends Model implements SubscriptionRecord
     }
 
     /**
-     * Shorthand scope for paused subscriptions.
-     *
      * @param  Builder<static>  $query
      */
     public function scopePaused(Builder $query): void
@@ -522,8 +437,6 @@ class Subscription extends Model implements SubscriptionRecord
     }
 
     /**
-     * Shorthand scope for canceled subscriptions.
-     *
      * @param  Builder<static>  $query
      */
     public function scopeCanceled(Builder $query): void
@@ -532,8 +445,6 @@ class Subscription extends Model implements SubscriptionRecord
     }
 
     /**
-     * Shorthand scope for recurring subscriptions.
-     *
      * @param  Builder<static>  $query
      */
     public function scopeRecurring(Builder $query): void
@@ -542,8 +453,6 @@ class Subscription extends Model implements SubscriptionRecord
     }
 
     /**
-     * Shorthand scope for subscriptions on trial.
-     *
      * @param  Builder<static>  $query
      */
     public function scopeOnTrial(Builder $query): void
@@ -552,8 +461,6 @@ class Subscription extends Model implements SubscriptionRecord
     }
 
     /**
-     * Shorthand scope for subscriptions on grace period.
-     *
      * @param  Builder<static>  $query
      */
     public function scopeOnGracePeriod(Builder $query): void
@@ -562,8 +469,6 @@ class Subscription extends Model implements SubscriptionRecord
     }
 
     /**
-     * Shorthand scope for ended subscriptions.
-     *
      * @param  Builder<static>  $query
      */
     public function scopeEnded(Builder $query): void
@@ -572,8 +477,6 @@ class Subscription extends Model implements SubscriptionRecord
     }
 
     /**
-     * Increment the quantity of the subscription.
-     *
      * @return $this
      */
     public function incrementQuantity(int $count = 1, ?string $price = null)
@@ -592,8 +495,6 @@ class Subscription extends Model implements SubscriptionRecord
     }
 
     /**
-     * Decrement the quantity of the subscription.
-     *
      * @return $this
      */
     public function decrementQuantity(int $count = 1, ?string $price = null)
@@ -612,8 +513,6 @@ class Subscription extends Model implements SubscriptionRecord
     }
 
     /**
-     * Update the quantity of the subscription.
-     *
      * @return $this
      */
     public function updateQuantity(int $quantity, ?string $price = null)
@@ -638,8 +537,6 @@ class Subscription extends Model implements SubscriptionRecord
     }
 
     /**
-     * Force the subscription's trial to end immediately.
-     *
      * @return $this
      */
     public function endTrial()
@@ -650,8 +547,6 @@ class Subscription extends Model implements SubscriptionRecord
     }
 
     /**
-     * Extend an existing subscription's trial period.
-     *
      * @return $this
      */
     public function extendTrial(CarbonInterface $date)
@@ -662,8 +557,8 @@ class Subscription extends Model implements SubscriptionRecord
     }
 
     /**
-     * Swap the subscription to new prices.
-     *
+     * @param  string|array<array-key, string|array<string, mixed>>  $prices
+     * @param  array<string, mixed>  $options
      * @return $this
      */
     public function swap(string | array $prices, array $options = [])
@@ -686,8 +581,6 @@ class Subscription extends Model implements SubscriptionRecord
     }
 
     /**
-     * Cancel the subscription at a specific moment in time.
-     *
      * @return $this
      */
     public function cancelAt(DateTimeInterface | int $endsAt)
@@ -698,8 +591,6 @@ class Subscription extends Model implements SubscriptionRecord
     }
 
     /**
-     * Cancel the subscription immediately.
-     *
      * @return $this
      */
     public function cancelNow()
@@ -710,9 +601,6 @@ class Subscription extends Model implements SubscriptionRecord
     }
 
     /**
-     * Mark the subscription as canceled.
-     *
-     *
      * @internal
      */
     public function markAsCanceled(): void
@@ -721,8 +609,6 @@ class Subscription extends Model implements SubscriptionRecord
     }
 
     /**
-     * Resume the canceled subscription.
-     *
      * @return $this
      *
      * @throws LogicException
@@ -734,16 +620,12 @@ class Subscription extends Model implements SubscriptionRecord
         return $this;
     }
 
-    /**
-     * Get the current period start date for the subscription.
-     */
     public function currentPeriodStart(DateTimeZone | string | int | null $timezone = null): ?CarbonInterface
     {
         if (! $this->next_billing_at) {
             return null;
         }
 
-        // Calculate the period start based on billing interval
         $interval = $this->billing_interval ?? 'month';
         $intervalCount = $this->billing_interval_count > 0 ? $this->billing_interval_count : 1;
         $cycle = new BillingCycle($interval, $intervalCount);
@@ -752,9 +634,6 @@ class Subscription extends Model implements SubscriptionRecord
         return $timezone ? $start->setTimezone($timezone) : $start;
     }
 
-    /**
-     * Get the current period end date for the subscription.
-     */
     public function currentPeriodEnd(DateTimeZone | string | int | null $timezone = null): ?CarbonInterface
     {
         if (! $this->next_billing_at) {
@@ -807,8 +686,6 @@ class Subscription extends Model implements SubscriptionRecord
     }
 
     /**
-     * Set the recurring token for this subscription.
-     *
      * @return $this
      */
     public function setRecurringToken(string $token)
@@ -818,25 +695,16 @@ class Subscription extends Model implements SubscriptionRecord
         return $this;
     }
 
-    /**
-     * Determine if the subscription has an incomplete payment.
-     */
     public function hasIncompletePayment(): bool
     {
         return $this->pastDue() || $this->incomplete();
     }
 
-    /**
-     * Determine if the subscription has a discount applied.
-     */
     public function hasDiscount(): bool
     {
         return ! is_null($this->coupon_id);
     }
 
-    /**
-     * The discount that applies to the subscription, if applicable.
-     */
     public function discount(): ?Discount
     {
         if (! $this->hasDiscount()) {
@@ -859,8 +727,6 @@ class Subscription extends Model implements SubscriptionRecord
     }
 
     /**
-     * Get all discounts that apply to the subscription.
-     *
      * @return Collection<int, Discount>
      */
     public function discounts(): Collection
@@ -875,8 +741,6 @@ class Subscription extends Model implements SubscriptionRecord
     }
 
     /**
-     * Apply a coupon to the subscription.
-     *
      * @throws InvalidCoupon
      */
     public function applyCoupon(string $couponId): void
@@ -884,26 +748,17 @@ class Subscription extends Model implements SubscriptionRecord
         app(UpdateSubscriptionDiscount::class)->applyCoupon($this, $couponId);
     }
 
-    /**
-     * Apply a promotion code to the subscription.
-     */
     public function applyPromotionCode(string $promotionCodeId): void
     {
         // For CHIP/Vouchers, promotion codes are the same as coupon codes
         $this->applyCoupon($promotionCodeId);
     }
 
-    /**
-     * Remove the discount from the subscription.
-     */
     public function removeDiscount(): void
     {
         app(UpdateSubscriptionDiscount::class)->removeDiscount($this);
     }
 
-    /**
-     * Get the latest payment for a Subscription.
-     */
     public function latestPayment(): ?Payment
     {
         $billable = $this->billableModel();
@@ -944,8 +799,7 @@ class Subscription extends Model implements SubscriptionRecord
     }
 
     /**
-     * Add a new price to the subscription.
-     *
+     * @param  array<string, mixed>  $options
      * @return $this
      *
      * @throws SubscriptionUpdateFailure
@@ -958,8 +812,6 @@ class Subscription extends Model implements SubscriptionRecord
     }
 
     /**
-     * Remove a price from the subscription.
-     *
      * @return $this
      *
      * @throws SubscriptionUpdateFailure
@@ -971,9 +823,6 @@ class Subscription extends Model implements SubscriptionRecord
         return $this;
     }
 
-    /**
-     * Get the upcoming invoice for the subscription.
-     */
     public function upcomingInvoice(): ?Invoice
     {
         if ($this->canceled()) {
@@ -1025,9 +874,6 @@ class Subscription extends Model implements SubscriptionRecord
         return new Invoice($billable, $purchase);
     }
 
-    /**
-     * Get the latest invoice for the subscription.
-     */
     public function latestInvoice(): ?Invoice
     {
         return $this->invoices()->first();
@@ -1076,25 +922,17 @@ class Subscription extends Model implements SubscriptionRecord
             ->values();
     }
 
-    /**
-     * Determine if the subscription is paused.
-     */
     public function paused(): bool
     {
         return $this->chip_status === SubscriptionStatus::Paused;
     }
 
-    /**
-     * Filter query by paused.
-     */
     public function scopeWherePaused(Builder $query): void
     {
         $query->where('chip_status', SubscriptionStatus::Paused);
     }
 
     /**
-     * Pause the subscription.
-     *
      * @return $this
      */
     public function pause(): static
@@ -1105,8 +943,6 @@ class Subscription extends Model implements SubscriptionRecord
     }
 
     /**
-     * Unpause the subscription.
-     *
      * @return $this
      */
     public function unpause(): static
@@ -1117,8 +953,6 @@ class Subscription extends Model implements SubscriptionRecord
     }
 
     /**
-     * Make sure a subscription is not incomplete when performing changes.
-     *
      * @throws SubscriptionUpdateFailure
      */
     public function guardAgainstIncomplete(): void
@@ -1169,9 +1003,6 @@ class Subscription extends Model implements SubscriptionRecord
         return $total;
     }
 
-    /**
-     * Whether any subscription item has an unknown price.
-     */
     public function hasUnknownPrices(): bool
     {
         $this->loadMissing('items');
@@ -1237,9 +1068,6 @@ class Subscription extends Model implements SubscriptionRecord
         return $discount;
     }
 
-    /**
-     * The "booted" method of the model.
-     */
     protected static function booted(): void
     {
         static::creating(function (self $subscription): void {
@@ -1257,7 +1085,6 @@ class Subscription extends Model implements SubscriptionRecord
                 return;
             }
 
-            // Validate that the billable belongs to the subscription owner.
             if (
                 (bool) config('cashier-chip.features.owner.validate_billable_owner', true)
                 && is_string($subscription->billable_type)
@@ -1348,12 +1175,6 @@ class Subscription extends Model implements SubscriptionRecord
     }
 
     /**
-     * @param  array<string, mixed>  $attributes
-     */
-
-    /**
-     * Create a new factory instance for the model.
-     *
      * @return Factory
      */
     protected static function newFactory()
@@ -1383,23 +1204,10 @@ class Subscription extends Model implements SubscriptionRecord
         ];
     }
 
-    /**
-     * Validate that a coupon can be applied to the subscription.
-     *
-     * @throws InvalidCoupon
-     */
-
-    /**
-     * Retrieve a coupon by its ID (voucher code).
-     */
     protected function retrieveCoupon(string $couponId): ?Coupon
     {
         return app(UpdateSubscriptionDiscount::class)->retrieveCoupon($couponId);
     }
-
-    /**
-     * Record coupon usage.
-     */
 
     /**
      * Calculate when the discount ends based on duration.
@@ -1419,8 +1227,4 @@ class Subscription extends Model implements SubscriptionRecord
             default => null,
         };
     }
-
-    /**
-     * Calculate the current status based on subscription state.
-     */
 }

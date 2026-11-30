@@ -150,7 +150,7 @@ final class PayPalProcessor implements PayoutProcessorInterface
         return false;
     }
 
-    public function getEstimatedArrival(PayoutRequest $payout): ?DateTimeInterface
+    public function getEstimatedArrival(PayoutRequest $payout): DateTimeInterface
     {
         return CarbonImmutable::now()->addDays(1);
     }
@@ -162,6 +162,10 @@ final class PayPalProcessor implements PayoutProcessorInterface
         return min(intdiv(($amountMinor * 2) + 99, 100), 100);
     }
 
+    /**
+     * @param  array<string, mixed>  $details
+     * @return array<string, string>
+     */
     public function validateDetails(array $details): array
     {
         $email = $details['email'] ?? null;

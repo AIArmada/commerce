@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Engagement\Contracts\CanInteract;
 use AIArmada\Engagement\Enums\FollowStatus;
 use AIArmada\Engagement\Features\Interactions\Models\Follow;
 use AIArmada\FilamentEngagement\Features\Interactions\EntryPoints\Filament\Actions\BookmarkAction;
@@ -14,6 +15,7 @@ use AIArmada\FilamentEngagement\Features\Interactions\EntryPoints\Filament\Actio
 use AIArmada\FilamentEngagement\Features\Interactions\EntryPoints\Filament\Actions\UnfollowAction;
 use AIArmada\FilamentEngagement\Features\Reminders\EntryPoints\Filament\Actions\SetReminderAction;
 use AIArmada\FilamentEngagement\Features\Subscriptions\EntryPoints\Filament\Actions\SubscribeAction;
+use AIArmada\FilamentEngagement\Support\ActionRecordResolver;
 use AIArmada\FilamentEngagement\Support\AuthenticatedUser;
 use AIArmada\FilamentEngagement\Support\BulkRecordProcessor;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -74,15 +76,60 @@ it('rejects guest callers across every reusable action', function (): void {
 });
 
 it('resolves the signed-in user for action callers', function (): void {
-    $user = User::query()->create([
-        'name' => 'Signed In Actor',
-        'email' => 'engagement-signed-in@example.com',
-        'password' => 'secret',
-    ]);
+    $user = new class extends User implements CanInteract
+    {
+        public function interactionDisplayName(): string
+        {
+            return 'Signed In Actor';
+        }
+
+        public function interactionNotificationRoute(?string $channel = null): mixed
+        {
+            return null;
+        }
+    };
 
     $this->actingAs($user);
 
-    expect(AuthenticatedUser::resolve()->is($user))->toBeTrue();
+    expect(AuthenticatedUser::resolve())->toBe($user)
+        ->and(AuthenticatedUser::resolveActor())->toBe($user)
+        ->and(ActionRecordResolver::requireCapability($user, CanInteract::class))->toBe($user);
+});
+
+it('authenticates non-interacting panel users without granting personal actor capability', function (): void {
+    $user = new User;
+    $this->actingAs($user);
+
+    expect(AuthenticatedUser::resolve())->toBe($user)
+        ->and(fn () => AuthenticatedUser::resolveActor())->toThrow(AuthorizationException::class);
+});
+
+it('rejects personal actions by signed-in users without actor capability', function (): void {
+    $actor = User::query()->create([
+        'name' => 'Non-Interacting Admin',
+        'email' => 'engagement-non-interacting-admin@example.com',
+        'password' => 'secret',
+    ]);
+    $subject = User::query()->create([
+        'name' => 'Non-Interacting Subject',
+        'email' => 'engagement-non-interacting-subject@example.com',
+        'password' => 'secret',
+    ]);
+    $record = engagementGuards_createFollow($actor, $subject);
+    $this->actingAs($actor);
+
+    OwnerContext::withOwner($actor, function () use ($record): void {
+        $callback = FollowAction::make()->getActionFunction();
+
+        expect(fn () => $callback(null, $record))->toThrow(AuthorizationException::class);
+    });
+});
+
+it('rejects missing or unsupported engagement participants', function (): void {
+    expect(fn () => ActionRecordResolver::requireCapability(null, CanInteract::class))
+        ->toThrow(AuthorizationException::class)
+        ->and(fn () => ActionRecordResolver::requireCapability(new User, CanInteract::class))
+        ->toThrow(AuthorizationException::class);
 });
 
 it('processes bulk selections in bounded chunks without dropping rows', function (): void {

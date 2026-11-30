@@ -22,6 +22,7 @@ use UnitEnum;
 
 class ManageAffiliateBonusSettings extends Page
 {
+    /** @var array<string, mixed>|null */
     public ?array $data = [];
 
     private bool $settingsFallbackWarned = false;

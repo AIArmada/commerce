@@ -35,7 +35,10 @@ final class CategoryResource extends BaseCatalogResource
      */
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()
+        /** @var Builder<Category> $query */
+        $query = parent::getEloquentQuery();
+
+        return $query
             ->withCount(['products', 'children']);
     }
 

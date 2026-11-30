@@ -32,7 +32,6 @@ use LogicException;
  * @property string $granted_by_type
  * @property string|null $granted_by_id
  * @property string $grant_reason
- * @property array|null $evidence
  * @property CarbonImmutable $granted_at
  * @property string|null $revoked_by_type
  * @property string|null $revoked_by_id

@@ -12,14 +12,8 @@ use Illuminate\Contracts\Support\Jsonable;
  */
 interface PaymentContract extends Arrayable, Jsonable
 {
-    /**
-     * Get the payment ID.
-     */
     public function id(): string;
 
-    /**
-     * Get the gateway name.
-     */
     public function gateway(): string;
 
     /**
@@ -27,19 +21,10 @@ interface PaymentContract extends Arrayable, Jsonable
      */
     public function rawAmount(): int;
 
-    /**
-     * Get the formatted amount.
-     */
     public function amount(): string;
 
-    /**
-     * Get the currency.
-     */
     public function currency(): string;
 
-    /**
-     * Get the payment status.
-     */
     public function status(): string;
 
     /**
@@ -49,34 +34,16 @@ interface PaymentContract extends Arrayable, Jsonable
      */
     public function metadata(): array;
 
-    /**
-     * Get an optional gateway error code.
-     */
     public function errorCode(): ?string;
 
-    /**
-     * Determine if the payment is pending.
-     */
     public function isPending(): bool;
 
-    /**
-     * Determine if the payment succeeded.
-     */
     public function isSucceeded(): bool;
 
-    /**
-     * Determine if the payment failed.
-     */
     public function isFailed(): bool;
 
-    /**
-     * Determine if the payment is canceled.
-     */
     public function isCanceled(): bool;
 
-    /**
-     * Determine if the payment was refunded.
-     */
     public function isRefunded(): bool;
 
     /**
@@ -84,9 +51,6 @@ interface PaymentContract extends Arrayable, Jsonable
      */
     public function requiresAction(): bool;
 
-    /**
-     * Determine if the payment requires redirect.
-     */
     public function requiresRedirect(): bool;
 
     /**
@@ -94,9 +58,6 @@ interface PaymentContract extends Arrayable, Jsonable
      */
     public function redirectUrl(): ?string;
 
-    /**
-     * Get the receipt/invoice URL.
-     */
     public function receiptUrl(): ?string;
 
     /**
@@ -104,8 +65,5 @@ interface PaymentContract extends Arrayable, Jsonable
      */
     public function validate(): self;
 
-    /**
-     * Get the underlying gateway payment object.
-     */
     public function asGatewayPayment(): mixed;
 }

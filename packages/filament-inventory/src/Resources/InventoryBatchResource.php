@@ -45,8 +45,11 @@ final class InventoryBatchResource extends Resource
      */
     public static function getEloquentQuery(): Builder
     {
+        /** @var Builder<InventoryBatch> $query */
+        $query = parent::getEloquentQuery();
+
         return InventoryOwnerScope::applyToLocationQuery(
-            parent::getEloquentQuery()->with('location')
+            $query->with('location')
         );
     }
 

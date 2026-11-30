@@ -89,10 +89,10 @@ class ProductInfolist
                             ->state(function (Product $record): string {
                                 $result = ProductResource::calculatePriceResult($record, null);
 
-                                return $result?->promotionName
-                                    ?? $result?->priceListName
-                                    ?? $result?->tierDescription
-                                    ?? $result?->discountSource
+                                return $result->promotionName
+                                    ?? $result->priceListName
+                                    ?? $result->tierDescription
+                                    ?? $result->discountSource
                                     ?? 'Base Price';
                             }),
                     ])

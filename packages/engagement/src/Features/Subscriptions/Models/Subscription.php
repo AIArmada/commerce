@@ -26,16 +26,16 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property string $subscribable_id
  * @property string $subscription_type
  * @property string $status
- * @property array|null $criteria
+ * @property array<string, mixed>|null $criteria
  * @property string|null $criteria_hash
  * @property string|null $notification_level
- * @property array|null $notification_preferences
+ * @property array<string, mixed>|null $notification_preferences
  * @property CarbonImmutable|null $subscribed_at
  * @property CarbonImmutable|null $muted_at
  * @property CarbonImmutable|null $unsubscribed_at
  * @property CarbonImmutable|null $expires_at
  * @property string|null $source
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */

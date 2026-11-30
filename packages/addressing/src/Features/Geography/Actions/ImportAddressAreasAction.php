@@ -75,7 +75,7 @@ final readonly class ImportAddressAreasAction implements AddressAreaImporter
                     : null;
             }
 
-            /** @var array<string, array> $inserts */
+            /** @var array<string, array<string, mixed>> $inserts */
             $inserts = [];
             $staged = [];
             $linkStates = [];
@@ -569,11 +569,11 @@ final readonly class ImportAddressAreasAction implements AddressAreaImporter
 
     /**
      * @param  array<string, mixed>|null  $existing
-     * @param  array<string, array>  $areasByKey
-     * @param  array<string, array>  $inserts
+     * @param  array<string, array<string, mixed>>  $areasByKey
+     * @param  array<string, array<string, mixed>>  $inserts
      *
-     * @param-out array<string, array> $areasByKey
-     * @param-out array<string, array> $inserts
+     * @param-out array<string, array<string, mixed>> $areasByKey
+     * @param-out array<string, array<string, mixed>> $inserts
      *
      * @param  array<string, true>  $staged
      * @return 'created'|'updated'|'skipped'|'cancelled'

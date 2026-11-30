@@ -13,9 +13,6 @@ enum MovementType: string
     case Allocation = 'allocation';
     case Release = 'release';
 
-    /**
-     * Get a human-readable label.
-     */
     public function label(): string
     {
         return match ($this) {
@@ -28,9 +25,6 @@ enum MovementType: string
         };
     }
 
-    /**
-     * Get the badge color for UI.
-     */
     public function color(): string
     {
         return match ($this) {
@@ -43,17 +37,11 @@ enum MovementType: string
         };
     }
 
-    /**
-     * Check if this movement increases inventory at a location.
-     */
     public function isInbound(): bool
     {
         return in_array($this, [self::Receipt, self::Release], true);
     }
 
-    /**
-     * Check if this movement decreases inventory at a location.
-     */
     public function isOutbound(): bool
     {
         return in_array($this, [self::Shipment, self::Allocation], true);

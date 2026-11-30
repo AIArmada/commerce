@@ -235,7 +235,7 @@ class AddressesRelationManager extends RelationManager
 
     private static function isPrimaryForType(Address $address, string $type): bool
     {
-        return (string) ($address->pivot?->type ?? '') === $type
-            && (bool) ($address->pivot?->is_primary ?? false);
+        return (string) ($address->pivot->type ?? '') === $type
+            && (bool) ($address->pivot->is_primary ?? false);
     }
 }

@@ -41,9 +41,9 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
  * @property string $source
  * @property string $source_id
  * @property string|null $parent_source_id
- * @property array|null $source_payload
+ * @property array<string, mixed>|null $source_payload
  * @property CarbonImmutable|null $synced_at
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property-read AddressCountry|null $country
  * @property-read AddressArea|null $parent
  */

@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Chip\Data;
 
-/**
- * Transaction metrics from local data.
- */
 final readonly class TransactionMetrics
 {
     public function __construct(
@@ -18,17 +15,11 @@ final readonly class TransactionMetrics
         public float $successRate,
     ) {}
 
-    /**
-     * Check if success rate is healthy (above 95%).
-     */
     public function isHealthy(): bool
     {
         return $this->successRate >= 95;
     }
 
-    /**
-     * Get failure rate.
-     */
     public function failureRate(): float
     {
         return $this->total > 0

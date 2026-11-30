@@ -14,6 +14,7 @@ final class CreateCommunicationBatchAction
         private readonly PayloadRedactor $redactor,
     ) {}
 
+    /** @param array<string, mixed>|null $metadata */
     public function handle(
         string $category,
         ?string $name = null,

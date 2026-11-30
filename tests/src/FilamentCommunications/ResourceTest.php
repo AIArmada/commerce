@@ -10,6 +10,7 @@ use AIArmada\Filament\Communications\Resources\CommunicationResource;
 use AIArmada\Filament\Communications\Resources\CommunicationSuppressionResource;
 use AIArmada\Filament\Communications\Resources\CommunicationTemplateResource;
 use AIArmada\Filament\Communications\Resources\CommunicationThreadResource;
+use Filament\Resources\Resource;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
@@ -31,14 +32,14 @@ describe('navigation configuration', function () use ($resources): void {
     });
 
     test('getNavigationGroup returns config value for all resources', function (string $resourceClass): void {
+        assert(is_subclass_of($resourceClass, Resource::class));
         $group = $resourceClass::getNavigationGroup();
-        /** @phpstan-ignore argument.templateType */
         expect($group)->toBe('Test Communications');
     })->with($resources);
 
     test('getNavigationSort returns config value for all resources', function (string $resourceClass): void {
+        assert(is_subclass_of($resourceClass, Resource::class));
         $sort = $resourceClass::getNavigationSort();
-        /** @phpstan-ignore argument.templateType */
         expect($sort)->toBe(80);
     })->with($resources);
 
@@ -46,20 +47,18 @@ describe('navigation configuration', function () use ($resources): void {
 
 describe('resource methods', function () use ($resources): void {
     test('getEloquentQuery returns a builder for all resources', function (string $resourceClass): void {
+        assert(is_subclass_of($resourceClass, Resource::class));
         $query = OwnerContext::withOwner(null, fn () => $resourceClass::getEloquentQuery());
 
-        /** @phpstan-ignore argument.templateType */
         expect($query)->toBeInstanceOf(EloquentBuilder::class);
     })->with($resources);
 
     test('getPages returns array with index and view for all resources', function (string $resourceClass): void {
+        assert(is_subclass_of($resourceClass, Resource::class));
         $pages = $resourceClass::getPages();
 
-        /** @phpstan-ignore argument.templateType */
         expect($pages)->toBeArray();
-        /** @phpstan-ignore argument.templateType */
         expect($pages)->toHaveKey('index');
-        /** @phpstan-ignore argument.templateType */
         expect($pages)->toHaveKey('view');
     })->with($resources);
 });

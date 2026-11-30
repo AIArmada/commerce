@@ -99,7 +99,7 @@ final class ManualRedeemVoucherAction extends Action
         });
     }
 
-    public static function getDefaultName(): ?string
+    public static function getDefaultName(): string
     {
         return 'manual_redeem';
     }

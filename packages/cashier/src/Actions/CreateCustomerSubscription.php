@@ -19,6 +19,7 @@ use RuntimeException;
 
 final class CreateCustomerSubscription
 {
+    /** @param array<string, mixed> $data */
     public function handle(Model $actor, array $data): Model
     {
         $billableModel = BillingOwnerScope::requireBillableModel();

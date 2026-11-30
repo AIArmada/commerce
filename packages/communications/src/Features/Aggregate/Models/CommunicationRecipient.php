@@ -31,8 +31,8 @@ use Illuminate\Support\Carbon;
  * @property string|null $display_name
  * @property string|null $locale
  * @property string|null $timezone
- * @property array|null $snapshot
- * @property array|null $metadata
+ * @property array<string, mixed>|null $snapshot
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Communication $communication

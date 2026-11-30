@@ -32,7 +32,7 @@ final class SignalsDashboard extends Dashboard
         return config('filament-signals.navigation.group');
     }
 
-    public static function getNavigationSort(): ?int
+    public static function getNavigationSort(): int
     {
         return (int) config('filament-signals.resources.navigation_sort.dashboard', 10);
     }
@@ -48,7 +48,7 @@ final class SignalsDashboard extends Dashboard
             && static::canAccess();
     }
 
-    public function getColumns(): int | array
+    public function getColumns(): array
     {
         return [
             'md' => 2,

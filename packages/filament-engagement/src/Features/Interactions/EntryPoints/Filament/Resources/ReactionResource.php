@@ -6,6 +6,8 @@ namespace AIArmada\FilamentEngagement\Features\Interactions\EntryPoints\Filament
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\JsonDisplay;
+use AIArmada\Engagement\Contracts\CanInteract;
+use AIArmada\Engagement\Contracts\Reactable;
 use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use AIArmada\Engagement\Features\Interactions\Models\Reaction;
 use AIArmada\FilamentEngagement\Support\ActionRecordResolver;
@@ -30,7 +32,7 @@ final class ReactionResource extends Resource
         return config('filament-engagement.navigation.group');
     }
 
-    public static function getNavigationSort(): ?int
+    public static function getNavigationSort(): int
     {
         return (int) config('filament-engagement.resources.navigation_sort.reaction');
     }
@@ -77,7 +79,7 @@ final class ReactionResource extends Resource
                     ->visible(fn (Reaction $record): bool => $record->isActive())
                     ->action(function (Reaction $record): void {
                         $record = ActionRecordResolver::resolve($record);
-                        app(ManageInteractionsAction::class)->removeReaction($record->reactor, $record->reactable, $record->reaction_type);
+                        app(ManageInteractionsAction::class)->removeReaction(ActionRecordResolver::requireCapability($record->reactor, CanInteract::class), ActionRecordResolver::requireCapability($record->reactable, Reactable::class), $record->reaction_type);
                     })
                     ->requiresConfirmation(),
                 Action::make('restore')
@@ -85,7 +87,7 @@ final class ReactionResource extends Resource
                     ->action(function (Reaction $record): Reaction {
                         $record = ActionRecordResolver::resolve($record);
 
-                        return app(ManageInteractionsAction::class)->react($record->reactor, $record->reactable, $record->reaction_type, [
+                        return app(ManageInteractionsAction::class)->react(ActionRecordResolver::requireCapability($record->reactor, CanInteract::class), ActionRecordResolver::requireCapability($record->reactable, Reactable::class), $record->reaction_type, [
                             'source' => $record->source,
                             'metadata' => $record->metadata,
                         ]);

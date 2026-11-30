@@ -14,8 +14,6 @@ enum SerialCondition: string
     case ForParts = 'for_parts';
 
     /**
-     * Get all options for select fields.
-     *
      * @return array<string, string>
      */
     public static function options(): array
@@ -28,9 +26,6 @@ enum SerialCondition: string
         return $options;
     }
 
-    /**
-     * Get a human-readable label.
-     */
     public function label(): string
     {
         return match ($this) {
@@ -43,9 +38,6 @@ enum SerialCondition: string
         };
     }
 
-    /**
-     * Get the badge color for UI.
-     */
     public function color(): string
     {
         return match ($this) {
@@ -58,9 +50,6 @@ enum SerialCondition: string
         };
     }
 
-    /**
-     * Check if condition is sellable.
-     */
     public function isSellable(): bool
     {
         return in_array($this, [self::New, self::LikeNew, self::Refurbished, self::Used], true);

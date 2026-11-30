@@ -66,9 +66,6 @@ final class FilamentCashierPlugin implements Plugin
         return $this;
     }
 
-    /**
-     * Enable or disable the billing dashboard.
-     */
     public function dashboard(bool $enabled = true): static
     {
         $this->enableDashboard = $enabled;
@@ -76,9 +73,6 @@ final class FilamentCashierPlugin implements Plugin
         return $this;
     }
 
-    /**
-     * Enable or disable the subscriptions resource.
-     */
     public function subscriptions(bool $enabled = true): static
     {
         $this->enableSubscriptions = $enabled;
@@ -86,9 +80,6 @@ final class FilamentCashierPlugin implements Plugin
         return $this;
     }
 
-    /**
-     * Enable or disable the invoices resource.
-     */
     public function invoices(bool $enabled = true): static
     {
         $this->enableInvoices = $enabled;
@@ -96,9 +87,6 @@ final class FilamentCashierPlugin implements Plugin
         return $this;
     }
 
-    /**
-     * Enable or disable gateway management.
-     */
     public function gatewayManagement(bool $enabled = true): static
     {
         $this->enableGatewayManagement = $enabled;
@@ -182,8 +170,5 @@ final class FilamentCashierPlugin implements Plugin
         }
     }
 
-    public function boot(Panel $panel): void
-    {
-        //
-    }
+    public function boot(Panel $panel): void {}
 }

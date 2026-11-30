@@ -6,6 +6,10 @@ namespace AIArmada\Cart\Contracts;
 
 final readonly class CartValidationResult
 {
+    /**
+     * @param  array<string, mixed>  $errors
+     * @param  array<string, mixed>  $metadata
+     */
     public function __construct(
         public bool $isValid,
         public ?string $message = null,

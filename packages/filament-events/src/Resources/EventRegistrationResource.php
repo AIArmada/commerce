@@ -31,6 +31,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use UnitEnum;
 
 final class EventRegistrationResource extends Resource
@@ -65,11 +66,14 @@ final class EventRegistrationResource extends Resource
             ->with([
                 'event',
                 'occurrence',
-                'registrant' => fn (MorphTo $relation): MorphTo => $relation->morphWith([
-                    Customer::class => [
-                        'resolvableContactMethods' => fn (MorphMany $contacts): MorphMany => $contacts->whereIn('type', ['email', 'phone']),
-                    ],
-                ]),
+                'registrant' => static function (Relation $relation): void {
+                    assert($relation instanceof MorphTo);
+                    $relation->morphWith([
+                        Customer::class => [
+                            'resolvableContactMethods' => fn (MorphMany $contacts): MorphMany => $contacts->whereIn('type', ['email', 'phone']),
+                        ],
+                    ]);
+                },
                 'displayParticipant.contactMethods',
             ]);
     }
@@ -89,7 +93,7 @@ final class EventRegistrationResource extends Resource
                             return mb_trim(($registrant->first_name ?? '') . ' ' . ($registrant->last_name ?? ''));
                         }
 
-                        return $record->displayParticipant?->name ?? '';
+                        return $record->displayParticipant->name ?? '';
                     })
                     ->searchable(query: function (Builder $query, string $search): Builder {
                         $pattern = LikeSearch::contains($search);

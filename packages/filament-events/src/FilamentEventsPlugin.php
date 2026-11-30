@@ -41,6 +41,7 @@ final class FilamentEventsPlugin implements Plugin
 
     public function boot(Panel $panel): void {}
 
+    /** @return list<class-string> */
     private function getPages(): array
     {
         return [
@@ -50,6 +51,7 @@ final class FilamentEventsPlugin implements Plugin
         ];
     }
 
+    /** @return list<class-string> */
     private function getResources(): array
     {
         $e = config('filament-events.resources.enabled', []);
@@ -95,6 +97,7 @@ final class FilamentEventsPlugin implements Plugin
         return $r;
     }
 
+    /** @return list<class-string> */
     private function getWidgets(): array
     {
         return [

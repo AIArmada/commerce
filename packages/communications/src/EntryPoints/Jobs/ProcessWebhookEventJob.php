@@ -23,6 +23,7 @@ final class ProcessWebhookEventJob implements ShouldBeUnique, ShouldQueue
 
     public int $uniqueFor = 60;
 
+    /** @param array<string, mixed> $payload */
     public function __construct(
         public readonly string $provider,
         public readonly array $payload,

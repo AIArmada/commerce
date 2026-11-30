@@ -32,6 +32,21 @@ final class ActionRecordResolver
         return $resolved;
     }
 
+    /**
+     * @template TCapability of object
+     *
+     * @param  class-string<TCapability>  $capability
+     * @return Model&TCapability
+     */
+    public static function requireCapability(mixed $record, string $capability): Model
+    {
+        if (! $record instanceof Model || ! $record instanceof $capability) {
+            throw new AuthorizationException('The record does not support this engagement action.');
+        }
+
+        return $record;
+    }
+
     public static function resolveOrFail(mixed $record): Model
     {
         if (! $record instanceof Model) {

@@ -74,6 +74,7 @@ final class FilamentPersonsPlugin implements Plugin
         config()->set('commerce-support.filament.navigation.groups', $groups);
     }
 
+    /** @return list<class-string> */
     private function getResources(): array
     {
         $e = config('filament-persons.resources.enabled', []);

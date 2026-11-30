@@ -51,7 +51,7 @@ use InvalidArgumentException;
  * @property string $status
  * @property TicketTypeVisibility $visibility
  * @property int $sort_order
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Model|Eloquent $ticketable

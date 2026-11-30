@@ -18,6 +18,7 @@ final class CreateSuppressionAction
         private readonly PayloadRedactor $redactor,
     ) {}
 
+    /** @param array<string, mixed>|null $metadata */
     public function handle(
         string $destinationHash,
         string $channel,

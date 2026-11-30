@@ -16,6 +16,7 @@ final readonly class MonthlySubscriptionRevenueQuery
 
     /**
      * @param  array<string, array{end: CarbonImmutable, revenue: int}>  $months
+     * @param  array<string, float>  $rates
      * @return array<string, int>
      */
     public function getRevenueByMonth(string $gateway, DateTimeInterface $windowStart, array $months, string $base, bool $convert, array $rates): array

@@ -16,7 +16,10 @@ final class CommissionTemplateQuery implements CommissionTemplateReader
 {
     public function search(string $search): array
     {
-        return LikeSearch::whereLike($this->query(), 'name', LikeSearch::contains($search))
+        $query = $this->query();
+        LikeSearch::whereLike($query, 'name', LikeSearch::contains($search));
+
+        return $query
             ->orderBy('name')
             ->orderBy('id')
             ->limit(50)

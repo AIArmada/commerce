@@ -56,6 +56,7 @@ final class ValidatePromoCodeAction
         );
     }
 
+    /** @param array<string, mixed>|Cart $context */
     private function validateVoucher(string $code, array | Cart $context, int $subtotal, string $currency, ?string &$voucherFailure): ?PromoCodeValidationResult
     {
         if (! interface_exists(VoucherServiceInterface::class)) {
@@ -108,6 +109,7 @@ final class ValidatePromoCodeAction
         );
     }
 
+    /** @param array<string, mixed>|Cart $context */
     private function validatePromotion(string $code, array | Cart $context, int $subtotal, string $currency): ?PromoCodeValidationResult
     {
         if (! interface_exists(PromotionServiceInterface::class)) {
@@ -158,6 +160,7 @@ final class ValidatePromoCodeAction
         return VoucherData::fromArray($snapshot);
     }
 
+    /** @param array<string, mixed>|Cart $context */
     private function calculateDiscount(VoucherData $voucherData, int $subtotal, array | Cart $context): int
     {
         $calculator = $this->discountCalculator ?? app(VoucherDiscountCalculator::class);
@@ -169,6 +172,7 @@ final class ValidatePromoCodeAction
         return $calculator->calculate($voucherData, $subtotal, $context instanceof Cart ? $context : null);
     }
 
+    /** @param array<string, mixed>|Cart $context */
     private function resolveSubtotal(array | Cart $context): int
     {
         if ($context instanceof Cart) {

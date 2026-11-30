@@ -38,7 +38,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $gender
  * @property string $status
  * @property string|null $notes
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Model $event
@@ -186,7 +186,10 @@ final class EventRegistrationParticipant extends Model
      */
     public function registration(): BelongsTo
     {
-        return $this->belongsTo(ModelResolver::registrationClass(), 'event_registration_id');
+        /** @var class-string<EventRegistration> $registrationClass */
+        $registrationClass = ModelResolver::registrationClass();
+
+        return $this->belongsTo($registrationClass, 'event_registration_id');
     }
 
     protected static function eventOwnerRelation(): string

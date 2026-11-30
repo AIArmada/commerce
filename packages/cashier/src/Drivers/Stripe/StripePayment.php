@@ -23,9 +23,6 @@ class StripePayment implements PaymentContract
 
     private bool $chargeResolved = false;
 
-    /**
-     * Create a new Stripe payment wrapper.
-     */
     public function __construct(mixed $payment)
     {
         if (! $payment instanceof Payment) {
@@ -35,41 +32,26 @@ class StripePayment implements PaymentContract
         $this->payment = $payment;
     }
 
-    /**
-     * Get the payment ID.
-     */
     public function id(): string
     {
         return (string) $this->payment->asStripePaymentIntent()->id;
     }
 
-    /**
-     * Get the gateway name.
-     */
     public function gateway(): string
     {
         return 'stripe';
     }
 
-    /**
-     * Determine if the payment is pending.
-     */
     public function isPending(): bool
     {
         return $this->payment->requiresAction() || $this->payment->requiresPaymentMethod();
     }
 
-    /**
-     * Determine if the payment succeeded.
-     */
     public function isSucceeded(): bool
     {
         return $this->payment->isSucceeded();
     }
 
-    /**
-     * Determine if the payment failed.
-     */
     public function isFailed(): bool
     {
         // Stripe PaymentIntents don't have an explicit "failed" status.
@@ -77,17 +59,11 @@ class StripePayment implements PaymentContract
         return $this->status() === 'requires_payment_method';
     }
 
-    /**
-     * Determine if the payment is expired.
-     */
     public function isExpired(): bool
     {
         return $this->payment->isCanceled() && $this->status() === 'expired';
     }
 
-    /**
-     * Determine if the payment was cancelled.
-     */
     public function isCancelled(): bool
     {
         return $this->payment->isCanceled();
@@ -109,9 +85,6 @@ class StripePayment implements PaymentContract
         return $this->payment->requiresAction();
     }
 
-    /**
-     * Determine if the payment was refunded.
-     */
     public function isRefunded(): bool
     {
         $charge = $this->latestCharge();
@@ -119,17 +92,11 @@ class StripePayment implements PaymentContract
         return $charge !== null && ($charge->amount_refunded ?? 0) > 0;
     }
 
-    /**
-     * Determine if the payment requires redirect.
-     */
     public function requiresRedirect(): bool
     {
         return $this->payment->requiresAction();
     }
 
-    /**
-     * Get the redirect URL if required.
-     */
     public function redirectUrl(): ?string
     {
         if (! $this->requiresRedirect()) {
@@ -193,17 +160,11 @@ class StripePayment implements PaymentContract
         return $this->cachedCharge = Cashier::stripe()->charges->retrieve($latestCharge);
     }
 
-    /**
-     * Get the currency.
-     */
     public function currency(): string
     {
         return mb_strtoupper((string) $this->payment->asStripePaymentIntent()->currency);
     }
 
-    /**
-     * Get the formatted amount.
-     */
     public function amount(): string
     {
         return $this->payment->amount();
@@ -217,9 +178,6 @@ class StripePayment implements PaymentContract
         return (int) $this->payment->rawAmount();
     }
 
-    /**
-     * Get the payment status.
-     */
     public function status(): string
     {
         return $this->payment->asStripePaymentIntent()->status;
@@ -235,9 +193,6 @@ class StripePayment implements PaymentContract
         return is_array($metadata) ? $metadata : [];
     }
 
-    /**
-     * Get an optional gateway error code.
-     */
     public function errorCode(): ?string
     {
         return null;
@@ -253,9 +208,6 @@ class StripePayment implements PaymentContract
         return $this;
     }
 
-    /**
-     * Get the underlying payment.
-     */
     public function asGatewayPayment(): Payment
     {
         return $this->payment;
@@ -282,9 +234,6 @@ class StripePayment implements PaymentContract
         ];
     }
 
-    /**
-     * Convert to JSON.
-     */
     public function toJson($options = 0): string
     {
         return json_encode($this->toArray(), $options);

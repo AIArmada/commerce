@@ -391,7 +391,7 @@ class ProductForm
                                             return 'No discount';
                                         }
 
-                                        $currency = $record?->currency ?? 'MYR';
+                                        $currency = $record->currency ?? 'MYR';
                                         $amount = ProductResource::formatCurrency($result->discountAmount, $currency);
 
                                         return "{$amount} ({$result->discountPercentage}%)";

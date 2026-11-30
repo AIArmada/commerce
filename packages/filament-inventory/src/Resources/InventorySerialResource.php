@@ -45,8 +45,11 @@ final class InventorySerialResource extends Resource
      */
     public static function getEloquentQuery(): Builder
     {
+        /** @var Builder<InventorySerial> $query */
+        $query = parent::getEloquentQuery();
+
         return InventoryOwnerScope::applyToLocationQuery(
-            parent::getEloquentQuery()->with([
+            $query->with([
                 'location',
                 'batch',
             ])

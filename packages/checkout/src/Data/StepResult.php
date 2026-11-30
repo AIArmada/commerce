@@ -25,6 +25,7 @@ final readonly class StepResult
         public ?PaymentFailureOrigin $executionOrigin = null,
     ) {}
 
+    /** @param array<string, mixed> $data */
     public static function success(string $stepIdentifier, ?string $message = null, array $data = []): self
     {
         return new self(
@@ -44,6 +45,7 @@ final readonly class StepResult
         );
     }
 
+    /** @param array<string, string> $errors */
     public static function failed(
         string $stepIdentifier,
         string $message,

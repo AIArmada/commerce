@@ -21,7 +21,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $min_age
  * @property int|null $max_age
  * @property string|null $notes
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */

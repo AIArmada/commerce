@@ -14,14 +14,11 @@ return new class extends Migration
             $table->uuid('id')->primary();
             $table->foreignUuid('price_list_id')->nullable();
 
-            // Polymorphic: Product, Variant, etc.
             $table->uuidMorphs('tierable');
 
-            // Tier quantity range
             $table->unsignedInteger('min_quantity');
             $table->unsignedInteger('max_quantity')->nullable();
 
-            // Price for this tier
             $table->unsignedBigInteger('amount'); // In cents
             $table->string('currency', 3)->default('MYR');
 
@@ -34,7 +31,6 @@ return new class extends Migration
 
             $table->timestampsTz();
 
-            // Indexes
             $table->index(['min_quantity', 'max_quantity']);
             $table->index(['tierable_type', 'tierable_id', 'price_list_id'], 'price_tiers_tierable_lookup_idx');
             $table->index('is_active');

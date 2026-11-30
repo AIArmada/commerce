@@ -32,7 +32,6 @@ use AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Resources\A
 use AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Widgets\UplineVisualizationWidget;
 use AIArmada\FilamentAffiliates\FilamentAffiliatesPlugin;
 use Filament\Panel;
-use Mockery\MockInterface;
 
 it('can be created via make factory method', function (): void {
     $plugin = FilamentAffiliatesPlugin::make();
@@ -43,297 +42,161 @@ it('can be created via make factory method', function (): void {
 });
 
 it('registers affiliate resources, pages, and widgets', function (): void {
-    /** @var Panel&MockInterface $panel */
-    $panel = Mockery::mock(Panel::class);
+    $panel = Panel::make();
 
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('resources')
-        ->once()
-        ->with(Mockery::on(static function (array $actual): bool {
-            $expected = [
-                AffiliateResource::class,
-                AffiliateConversionResource::class,
-                AffiliatePayoutResource::class,
-                AffiliateProgramResource::class,
-                AffiliateCommissionTemplateResource::class,
-                AffiliateVolumeTierResource::class,
-                AffiliateLinkResource::class,
-                AffiliateTouchpointResource::class,
-                AffiliateRankResource::class,
-                AffiliateRankHistoryResource::class,
-                AffiliateSupportTicketResource::class,
-                AffiliateTaxDocumentResource::class,
-                AffiliateUplineResource::class,
-                AffiliateFraudSignalResource::class,
-                AffiliateCreativeResource::class,
-            ];
-            sort($actual);
-            sort($expected);
-
-            return $actual === $expected;
-        }))
-        ->andReturnSelf();
-
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('pages')
-        ->once()
-        ->with(Mockery::on(static function (array $actual): bool {
-            $expected = [
-                ManageAffiliateCommissionSettings::class,
-                FraudReviewPage::class,
-                PayoutBatchPage::class,
-                ManageAffiliatePayoutSettings::class,
-                PerformanceBonusesPage::class,
-                ManageAffiliateBonusSettings::class,
-                ReportsPage::class,
-            ];
-            sort($actual);
-            sort($expected);
-
-            return $actual === $expected;
-        }))
-        ->andReturnSelf();
-
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('widgets')
-        ->once()
-        ->with(Mockery::on(static function (array $actual): bool {
-            $expected = [
-                AffiliateStatsWidget::class,
-                PerformanceOverviewWidget::class,
-                RealTimeActivityWidget::class,
-                FraudAlertWidget::class,
-                PayoutQueueWidget::class,
-                UplineVisualizationWidget::class,
-            ];
-            sort($actual);
-            sort($expected);
-
-            return $actual === $expected;
-        }))
-        ->andReturnSelf();
-
-    // @phpstan-ignore argument.type
     (new FilamentAffiliatesPlugin)->register($panel);
+
+    expect(array_values($panel->getResources()))->toEqualCanonicalizing([
+        AffiliateResource::class,
+        AffiliateConversionResource::class,
+        AffiliatePayoutResource::class,
+        AffiliateProgramResource::class,
+        AffiliateCommissionTemplateResource::class,
+        AffiliateVolumeTierResource::class,
+        AffiliateLinkResource::class,
+        AffiliateTouchpointResource::class,
+        AffiliateRankResource::class,
+        AffiliateRankHistoryResource::class,
+        AffiliateSupportTicketResource::class,
+        AffiliateTaxDocumentResource::class,
+        AffiliateUplineResource::class,
+        AffiliateFraudSignalResource::class,
+        AffiliateCreativeResource::class,
+    ]);
+    expect(array_values($panel->getPages()))->toEqualCanonicalizing([
+        ManageAffiliateCommissionSettings::class,
+        FraudReviewPage::class,
+        PayoutBatchPage::class,
+        ManageAffiliatePayoutSettings::class,
+        PerformanceBonusesPage::class,
+        ManageAffiliateBonusSettings::class,
+        ReportsPage::class,
+    ]);
+    expect(array_values($panel->getWidgets()))->toEqualCanonicalizing([
+        AffiliateStatsWidget::class,
+        PerformanceOverviewWidget::class,
+        RealTimeActivityWidget::class,
+        FraudAlertWidget::class,
+        PayoutQueueWidget::class,
+        UplineVisualizationWidget::class,
+    ]);
 });
 
 it('skips payout and program admin surfaces when commission tracking is disabled', function (): void {
     config()->set('affiliates.features.commission_tracking.enabled', false);
 
-    /** @var Panel&MockInterface $panel */
-    $panel = Mockery::mock(Panel::class);
+    $panel = Panel::make();
 
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('resources')
-        ->once()
-        ->with(Mockery::on(static function (array $actual): bool {
-            $expected = [
-                AffiliateResource::class,
-                AffiliateConversionResource::class,
-                AffiliateLinkResource::class,
-                AffiliateTouchpointResource::class,
-                AffiliateRankResource::class,
-                AffiliateRankHistoryResource::class,
-                AffiliateSupportTicketResource::class,
-                AffiliateTaxDocumentResource::class,
-                AffiliateUplineResource::class,
-                AffiliateFraudSignalResource::class,
-                AffiliateCreativeResource::class,
-            ];
-            sort($actual);
-            sort($expected);
-
-            return $actual === $expected;
-        }))
-        ->andReturnSelf();
-
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('pages')
-        ->once()
-        ->with(Mockery::on(static function (array $actual): bool {
-            $expected = [
-                ManageAffiliateCommissionSettings::class,
-                FraudReviewPage::class,
-                ReportsPage::class,
-            ];
-            sort($actual);
-            sort($expected);
-
-            return $actual === $expected;
-        }))
-        ->andReturnSelf();
-
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('widgets')
-        ->once()
-        ->with(Mockery::on(static function (array $actual): bool {
-            $expected = [
-                AffiliateStatsWidget::class,
-                PerformanceOverviewWidget::class,
-                RealTimeActivityWidget::class,
-                FraudAlertWidget::class,
-                UplineVisualizationWidget::class,
-            ];
-            sort($actual);
-            sort($expected);
-
-            return $actual === $expected;
-        }))
-        ->andReturnSelf();
-
-    // @phpstan-ignore argument.type
     (new FilamentAffiliatesPlugin)->register($panel);
+
+    expect(array_values($panel->getResources()))->toEqualCanonicalizing([
+        AffiliateResource::class,
+        AffiliateConversionResource::class,
+        AffiliateLinkResource::class,
+        AffiliateTouchpointResource::class,
+        AffiliateRankResource::class,
+        AffiliateRankHistoryResource::class,
+        AffiliateSupportTicketResource::class,
+        AffiliateTaxDocumentResource::class,
+        AffiliateUplineResource::class,
+        AffiliateFraudSignalResource::class,
+        AffiliateCreativeResource::class,
+    ]);
+    expect(array_values($panel->getPages()))->toEqualCanonicalizing([
+        ManageAffiliateCommissionSettings::class,
+        FraudReviewPage::class,
+        ReportsPage::class,
+    ]);
+    expect(array_values($panel->getWidgets()))->toEqualCanonicalizing([
+        AffiliateStatsWidget::class,
+        PerformanceOverviewWidget::class,
+        RealTimeActivityWidget::class,
+        FraudAlertWidget::class,
+        UplineVisualizationWidget::class,
+    ]);
 });
 
 it('skips link admin surface when links feature is disabled', function (): void {
     config()->set('filament-affiliates.features.admin.links', false);
 
-    /** @var Panel&MockInterface $panel */
-    $panel = Mockery::mock(Panel::class);
+    $panel = Panel::make();
 
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('resources')
-        ->once()
-        ->with(Mockery::on(static function (array $actual): bool {
-            $expected = [
-                AffiliateResource::class,
-                AffiliateConversionResource::class,
-                AffiliatePayoutResource::class,
-                AffiliateProgramResource::class,
-                AffiliateCommissionTemplateResource::class,
-                AffiliateVolumeTierResource::class,
-                AffiliateTouchpointResource::class,
-                AffiliateRankResource::class,
-                AffiliateRankHistoryResource::class,
-                AffiliateSupportTicketResource::class,
-                AffiliateTaxDocumentResource::class,
-                AffiliateUplineResource::class,
-                AffiliateFraudSignalResource::class,
-                AffiliateCreativeResource::class,
-            ];
-            sort($actual);
-            sort($expected);
-
-            return $actual === $expected;
-        }))
-        ->andReturnSelf();
-
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('pages')
-        ->once()
-        ->with(Mockery::on(static function (array $actual): bool {
-            $expected = [
-                ManageAffiliateCommissionSettings::class,
-                FraudReviewPage::class,
-                PayoutBatchPage::class,
-                ManageAffiliatePayoutSettings::class,
-                PerformanceBonusesPage::class,
-                ManageAffiliateBonusSettings::class,
-                ReportsPage::class,
-            ];
-            sort($actual);
-            sort($expected);
-
-            return $actual === $expected;
-        }))
-        ->andReturnSelf();
-
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('widgets')
-        ->once()
-        ->with(Mockery::on(static function (array $actual): bool {
-            $expected = [
-                AffiliateStatsWidget::class,
-                PerformanceOverviewWidget::class,
-                RealTimeActivityWidget::class,
-                FraudAlertWidget::class,
-                PayoutQueueWidget::class,
-                UplineVisualizationWidget::class,
-            ];
-            sort($actual);
-            sort($expected);
-
-            return $actual === $expected;
-        }))
-        ->andReturnSelf();
-
-    // @phpstan-ignore argument.type
     (new FilamentAffiliatesPlugin)->register($panel);
+
+    expect(array_values($panel->getResources()))->toEqualCanonicalizing([
+        AffiliateResource::class,
+        AffiliateConversionResource::class,
+        AffiliatePayoutResource::class,
+        AffiliateProgramResource::class,
+        AffiliateCommissionTemplateResource::class,
+        AffiliateVolumeTierResource::class,
+        AffiliateTouchpointResource::class,
+        AffiliateRankResource::class,
+        AffiliateRankHistoryResource::class,
+        AffiliateSupportTicketResource::class,
+        AffiliateTaxDocumentResource::class,
+        AffiliateUplineResource::class,
+        AffiliateFraudSignalResource::class,
+        AffiliateCreativeResource::class,
+    ]);
+    expect(array_values($panel->getPages()))->toEqualCanonicalizing([
+        ManageAffiliateCommissionSettings::class,
+        FraudReviewPage::class,
+        PayoutBatchPage::class,
+        ManageAffiliatePayoutSettings::class,
+        PerformanceBonusesPage::class,
+        ManageAffiliateBonusSettings::class,
+        ReportsPage::class,
+    ]);
+    expect(array_values($panel->getWidgets()))->toEqualCanonicalizing([
+        AffiliateStatsWidget::class,
+        PerformanceOverviewWidget::class,
+        RealTimeActivityWidget::class,
+        FraudAlertWidget::class,
+        PayoutQueueWidget::class,
+        UplineVisualizationWidget::class,
+    ]);
 });
 
 it('skips commission template admin surface when commission management is disabled', function (): void {
     config()->set('filament-affiliates.features.admin.commission_management', false);
 
-    /** @var Panel&MockInterface $panel */
-    $panel = Mockery::mock(Panel::class);
+    $panel = Panel::make();
 
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('resources')
-        ->once()
-        ->with(Mockery::on(static function (array $actual): bool {
-            $expected = [
-                AffiliateResource::class,
-                AffiliateConversionResource::class,
-                AffiliatePayoutResource::class,
-                AffiliateProgramResource::class,
-                AffiliateVolumeTierResource::class,
-                AffiliateLinkResource::class,
-                AffiliateTouchpointResource::class,
-                AffiliateRankResource::class,
-                AffiliateRankHistoryResource::class,
-                AffiliateSupportTicketResource::class,
-                AffiliateTaxDocumentResource::class,
-                AffiliateUplineResource::class,
-                AffiliateFraudSignalResource::class,
-                AffiliateCreativeResource::class,
-            ];
-            sort($actual);
-            sort($expected);
-
-            return $actual === $expected;
-        }))
-        ->andReturnSelf();
-
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('pages')
-        ->once()
-        ->with(Mockery::on(static function (array $actual): bool {
-            $expected = [
-                ManageAffiliateCommissionSettings::class,
-                FraudReviewPage::class,
-                PayoutBatchPage::class,
-                ManageAffiliatePayoutSettings::class,
-                PerformanceBonusesPage::class,
-                ReportsPage::class,
-            ];
-            sort($actual);
-            sort($expected);
-
-            return $actual === $expected;
-        }))
-        ->andReturnSelf();
-
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('widgets')
-        ->once()
-        ->with(Mockery::on(static function (array $actual): bool {
-            $expected = [
-                AffiliateStatsWidget::class,
-                PerformanceOverviewWidget::class,
-                RealTimeActivityWidget::class,
-                FraudAlertWidget::class,
-                PayoutQueueWidget::class,
-                UplineVisualizationWidget::class,
-            ];
-            sort($actual);
-            sort($expected);
-
-            return $actual === $expected;
-        }))
-        ->andReturnSelf();
-
-    // @phpstan-ignore argument.type
     (new FilamentAffiliatesPlugin)->register($panel);
+
+    expect(array_values($panel->getResources()))->toEqualCanonicalizing([
+        AffiliateResource::class,
+        AffiliateConversionResource::class,
+        AffiliatePayoutResource::class,
+        AffiliateProgramResource::class,
+        AffiliateVolumeTierResource::class,
+        AffiliateLinkResource::class,
+        AffiliateTouchpointResource::class,
+        AffiliateRankResource::class,
+        AffiliateRankHistoryResource::class,
+        AffiliateSupportTicketResource::class,
+        AffiliateTaxDocumentResource::class,
+        AffiliateUplineResource::class,
+        AffiliateFraudSignalResource::class,
+        AffiliateCreativeResource::class,
+    ]);
+    expect(array_values($panel->getPages()))->toEqualCanonicalizing([
+        ManageAffiliateCommissionSettings::class,
+        FraudReviewPage::class,
+        PayoutBatchPage::class,
+        ManageAffiliatePayoutSettings::class,
+        PerformanceBonusesPage::class,
+        ReportsPage::class,
+    ]);
+    expect(array_values($panel->getWidgets()))->toEqualCanonicalizing([
+        AffiliateStatsWidget::class,
+        PerformanceOverviewWidget::class,
+        RealTimeActivityWidget::class,
+        FraudAlertWidget::class,
+        PayoutQueueWidget::class,
+        UplineVisualizationWidget::class,
+    ]);
 });
 
 it('hides volume tiers when the volume tier feature is disabled', function (): void {
@@ -365,74 +228,40 @@ it('skips support and compliance admin surfaces when support compliance is disab
         'creatives' => true,
     ]);
 
-    /** @var Panel&MockInterface $panel */
-    $panel = Mockery::mock(Panel::class);
+    $panel = Panel::make();
 
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('resources')
-        ->once()
-        ->with(Mockery::on(static function (array $actual): bool {
-            $expected = [
-                AffiliateResource::class,
-                AffiliateConversionResource::class,
-                AffiliatePayoutResource::class,
-                AffiliateProgramResource::class,
-                AffiliateCommissionTemplateResource::class,
-                AffiliateVolumeTierResource::class,
-                AffiliateLinkResource::class,
-                AffiliateTouchpointResource::class,
-                AffiliateRankResource::class,
-                AffiliateRankHistoryResource::class,
-                AffiliateUplineResource::class,
-                AffiliateFraudSignalResource::class,
-                AffiliateCreativeResource::class,
-            ];
-            sort($actual);
-            sort($expected);
-
-            return $actual === $expected;
-        }))
-        ->andReturnSelf();
-
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('pages')
-        ->once()
-        ->with(Mockery::on(static function (array $actual): bool {
-            $expected = [
-                ManageAffiliateCommissionSettings::class,
-                FraudReviewPage::class,
-                PayoutBatchPage::class,
-                ManageAffiliatePayoutSettings::class,
-                PerformanceBonusesPage::class,
-                ManageAffiliateBonusSettings::class,
-                ReportsPage::class,
-            ];
-            sort($actual);
-            sort($expected);
-
-            return $actual === $expected;
-        }))
-        ->andReturnSelf();
-
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('widgets')
-        ->once()
-        ->with(Mockery::on(static function (array $actual): bool {
-            $expected = [
-                AffiliateStatsWidget::class,
-                PerformanceOverviewWidget::class,
-                RealTimeActivityWidget::class,
-                FraudAlertWidget::class,
-                PayoutQueueWidget::class,
-                UplineVisualizationWidget::class,
-            ];
-            sort($actual);
-            sort($expected);
-
-            return $actual === $expected;
-        }))
-        ->andReturnSelf();
-
-    // @phpstan-ignore argument.type
     (new FilamentAffiliatesPlugin)->register($panel);
+
+    expect(array_values($panel->getResources()))->toEqualCanonicalizing([
+        AffiliateResource::class,
+        AffiliateConversionResource::class,
+        AffiliatePayoutResource::class,
+        AffiliateProgramResource::class,
+        AffiliateCommissionTemplateResource::class,
+        AffiliateVolumeTierResource::class,
+        AffiliateLinkResource::class,
+        AffiliateTouchpointResource::class,
+        AffiliateRankResource::class,
+        AffiliateRankHistoryResource::class,
+        AffiliateUplineResource::class,
+        AffiliateFraudSignalResource::class,
+        AffiliateCreativeResource::class,
+    ]);
+    expect(array_values($panel->getPages()))->toEqualCanonicalizing([
+        ManageAffiliateCommissionSettings::class,
+        FraudReviewPage::class,
+        PayoutBatchPage::class,
+        ManageAffiliatePayoutSettings::class,
+        PerformanceBonusesPage::class,
+        ManageAffiliateBonusSettings::class,
+        ReportsPage::class,
+    ]);
+    expect(array_values($panel->getWidgets()))->toEqualCanonicalizing([
+        AffiliateStatsWidget::class,
+        PerformanceOverviewWidget::class,
+        RealTimeActivityWidget::class,
+        FraudAlertWidget::class,
+        PayoutQueueWidget::class,
+        UplineVisualizationWidget::class,
+    ]);
 });

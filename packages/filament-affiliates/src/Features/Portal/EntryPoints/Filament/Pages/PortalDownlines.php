@@ -102,8 +102,8 @@ class PortalDownlines extends PortalPage implements HasTable
 
         return [
             'hasAffiliate' => $this->hasAffiliate(),
-            'totalDownlines' => $affiliate?->total_downline_count ?? 0,
-            'directDownlines' => $affiliate?->direct_downline_count ?? 0,
+            'totalDownlines' => $affiliate->total_downline_count ?? 0,
+            'directDownlines' => $affiliate->direct_downline_count ?? 0,
         ];
     }
 }

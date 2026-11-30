@@ -72,7 +72,7 @@ final class EventRegistrationImporter extends Importer
         ];
     }
 
-    public function resolveRecord(): ?EventRegistration
+    public function resolveRecord(): EventRegistration
     {
         return static::newRegistration();
     }

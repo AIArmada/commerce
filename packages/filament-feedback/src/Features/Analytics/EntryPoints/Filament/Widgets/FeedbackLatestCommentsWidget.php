@@ -14,6 +14,7 @@ final class FeedbackLatestCommentsWidget extends Widget
         return 'filament-feedback::widgets.feedback-latest-comments';
     }
 
+    /** @return list<array{id: string, text_value: string}> */
     public function getComments(): array
     {
         return app(FeedbackDashboardMemo::class)->dashboard()['latest_comments'];

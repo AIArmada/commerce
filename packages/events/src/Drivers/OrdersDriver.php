@@ -121,7 +121,7 @@ final class OrdersDriver implements EventOrderDriver
 
     public function assertOrderVisible(string $orderId): void
     {
-        if (method_exists(Order::class, 'ownerScopeConfig') && ! Order::ownerScopeConfig()->enabled) {
+        if (! Order::ownerScopeConfig()->enabled) {
             Order::query()->findOrFail($orderId);
 
             return;

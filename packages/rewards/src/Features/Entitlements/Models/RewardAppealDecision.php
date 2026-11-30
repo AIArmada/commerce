@@ -26,7 +26,6 @@ use LogicException;
  * @property string|null $actor_id
  * @property string $actor_role
  * @property string $reason
- * @property array|null $evidence
  * @property CarbonImmutable $decided_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at

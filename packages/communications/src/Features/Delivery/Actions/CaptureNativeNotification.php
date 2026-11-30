@@ -39,7 +39,7 @@ final readonly class CaptureNativeNotification implements NativeNotificationCapt
             $delivery->recipient_id = $captured->recipientId;
             $delivery->content_id = $captured->contentId;
             $delivery->channel = $channel;
-            $delivery->provider = $destination?->channel ?? $channel;
+            $delivery->provider = $destination->channel ?? $channel;
             $delivery->destination_ciphertext = $destination?->ciphertext;
             $delivery->destination_hash = $destination?->hash;
             $delivery->destination_hint = $destination?->hint;

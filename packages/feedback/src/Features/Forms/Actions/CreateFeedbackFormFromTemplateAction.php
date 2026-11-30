@@ -60,6 +60,7 @@ final class CreateFeedbackFormFromTemplateAction implements CreatesFormsFromTemp
             ->sole();
     }
 
+    /** @param array<string, mixed> $overrides */
     public function execute(FeedbackTemplate $template, array $overrides = []): FeedbackForm
     {
         return (new FeedbackForm)->getConnection()->transaction(function () use ($template, $overrides): FeedbackForm {

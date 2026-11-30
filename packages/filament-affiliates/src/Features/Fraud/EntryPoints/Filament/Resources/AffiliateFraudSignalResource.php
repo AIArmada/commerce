@@ -164,7 +164,10 @@ final class AffiliateFraudSignalResource extends Resource
      */
     public static function getEloquentQuery(): Builder
     {
-        return AffiliateReferenceProjection::apply(parent::getEloquentQuery(), includeGlobal: true);
+        /** @var Builder<AffiliateFraudSignal> $query */
+        $query = parent::getEloquentQuery();
+
+        return AffiliateReferenceProjection::apply($query, includeGlobal: true);
     }
 
     public static function getRelations(): array
@@ -199,7 +202,7 @@ final class AffiliateFraudSignalResource extends Resource
         return $count > 0 ? (string) $count : null;
     }
 
-    public static function getNavigationBadgeColor(): ?string
+    public static function getNavigationBadgeColor(): string
     {
         return 'danger';
     }

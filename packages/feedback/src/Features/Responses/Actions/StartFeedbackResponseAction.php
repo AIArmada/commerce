@@ -26,6 +26,7 @@ final class StartFeedbackResponseAction
         private readonly ManagesInvitationLifecycle $invitationLifecycle,
     ) {}
 
+    /** @param array<string, mixed>|null $metadata */
     public function execute(
         string $formId,
         ?string $respondentType = null,
@@ -55,6 +56,7 @@ final class StartFeedbackResponseAction
         }
     }
 
+    /** @param array<string, mixed>|null $metadata */
     private function executeWithinTransaction(
         string $formId,
         ?string $respondentType,

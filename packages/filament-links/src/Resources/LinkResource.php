@@ -67,7 +67,7 @@ final class LinkResource extends Resource
         return config('filament-links.navigation.group');
     }
 
-    public static function getNavigationSort(): ?int
+    public static function getNavigationSort(): int
     {
         return (int) config('filament-links.resources.navigation_sort.links', 10);
     }

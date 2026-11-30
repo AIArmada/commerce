@@ -22,14 +22,8 @@ use JsonSerializable;
  */
 class Coupon implements Arrayable, Jsonable, JsonSerializable
 {
-    /**
-     * Create a new Coupon instance.
-     */
     public function __construct(protected VoucherData $voucher) {}
 
-    /**
-     * Dynamically get values from the voucher.
-     */
     public function __get(string $key): mixed
     {
         return match ($key) {
@@ -51,17 +45,11 @@ class Coupon implements Arrayable, Jsonable, JsonSerializable
         return $this->voucher->code;
     }
 
-    /**
-     * Get the readable name for the Coupon.
-     */
     public function name(): string
     {
         return $this->voucher->name ?: $this->voucher->code;
     }
 
-    /**
-     * Determine if the coupon is a percentage discount.
-     */
     public function isPercentage(): bool
     {
         return $this->voucher->type === VoucherType::Percentage;
@@ -82,9 +70,6 @@ class Coupon implements Arrayable, Jsonable, JsonSerializable
         return $this->voucher->value / 100;
     }
 
-    /**
-     * Get the amount off for the coupon (formatted).
-     */
     public function amountOff(): ?string
     {
         if ($this->isPercentage() || $this->voucher->type === VoucherType::FreeShipping) {
@@ -182,41 +167,26 @@ class Coupon implements Arrayable, Jsonable, JsonSerializable
         return true;
     }
 
-    /**
-     * Determine if the coupon is active.
-     */
     public function isActive(): bool
     {
         return $this->voucher->status === VoucherStatus::Active;
     }
 
-    /**
-     * Determine if the coupon has expired.
-     */
     public function isExpired(): bool
     {
         return $this->voucher->expiresAt && CarbonImmutable::instance($this->voucher->expiresAt)->isPast();
     }
 
-    /**
-     * Get the maximum discount amount (if capped).
-     */
     public function maxDiscount(): ?int
     {
         return $this->voucher->maxDiscount ? (int) $this->voucher->maxDiscount : null;
     }
 
-    /**
-     * Get the minimum cart/order value required.
-     */
     public function minCartValue(): ?int
     {
         return $this->voucher->minCartValue ? (int) $this->voucher->minCartValue : null;
     }
 
-    /**
-     * Calculate the discount for a given amount.
-     */
     public function calculateDiscount(int $amount): int
     {
         if ($this->voucher->type === VoucherType::FreeShipping) {
@@ -247,17 +217,11 @@ class Coupon implements Arrayable, Jsonable, JsonSerializable
         return min($discount, $amount);
     }
 
-    /**
-     * Get the currency for this coupon.
-     */
     public function currency(): string
     {
         return $this->voucher->currency;
     }
 
-    /**
-     * Get the underlying VoucherData instance.
-     */
     public function asVoucherData(): VoucherData
     {
         return $this->voucher;
@@ -284,9 +248,6 @@ class Coupon implements Arrayable, Jsonable, JsonSerializable
         ];
     }
 
-    /**
-     * Convert the object to its JSON representation.
-     */
     public function toJson($options = 0): string
     {
         return json_encode($this->jsonSerialize(), $options) ?: '';
@@ -302,9 +263,6 @@ class Coupon implements Arrayable, Jsonable, JsonSerializable
         return $this->toArray();
     }
 
-    /**
-     * Format the given amount into a displayable currency.
-     */
     protected function formatAmount(int $amount): string
     {
         return MoneyFormatter::formatMinor($amount, $this->currency());

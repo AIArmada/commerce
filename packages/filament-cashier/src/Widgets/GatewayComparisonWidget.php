@@ -21,13 +21,13 @@ final class GatewayComparisonWidget extends ChartWidget
 
     protected int | string | array $columnSpan = 2;
 
-    public function getHeading(): ?string
+    public function getHeading(): string
     {
         return __('filament-cashier::dashboard.widgets.comparison.label');
     }
 
     /**
-     * @var array{datasets: array, labels: array}|null
+     * @var array{datasets: list<array<string, mixed>>, labels: array<int, string>}|null
      */
     protected ?array $chartData = null;
 

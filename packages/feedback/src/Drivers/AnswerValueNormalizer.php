@@ -11,6 +11,7 @@ use Throwable;
 
 final class AnswerValueNormalizer implements AnswerNormalizer
 {
+    /** @return array{value: mixed, number_value?: float|null, text_value?: mixed, date_value?: string|null, datetime_value?: CarbonImmutable|null, boolean_value?: bool|null} */
     public function normalize(string $questionType, mixed $value): array
     {
         $type = FeedbackQuestionType::tryFrom($questionType);
@@ -25,6 +26,7 @@ final class AnswerValueNormalizer implements AnswerNormalizer
         };
     }
 
+    /** @return array{value: mixed, number_value?: float|null, text_value?: mixed, date_value?: string|null, datetime_value?: CarbonImmutable|null, boolean_value?: bool|null} */
     private function normalizeInput(FeedbackQuestionType $type, mixed $value): array
     {
         return match ($type) {
@@ -56,6 +58,7 @@ final class AnswerValueNormalizer implements AnswerNormalizer
         };
     }
 
+    /** @return array{value: mixed, number_value?: float|null, text_value?: mixed, date_value?: string|null, datetime_value?: CarbonImmutable|null, boolean_value?: bool|null} */
     private function normalizeChoice(FeedbackQuestionType $type, mixed $value): array
     {
         return match ($type) {
@@ -80,6 +83,7 @@ final class AnswerValueNormalizer implements AnswerNormalizer
         };
     }
 
+    /** @return array{value: mixed, number_value?: float|null, text_value?: mixed, date_value?: string|null, datetime_value?: CarbonImmutable|null, boolean_value?: bool|null} */
     private function normalizeScored(mixed $value): array
     {
         return [
@@ -127,6 +131,7 @@ final class AnswerValueNormalizer implements AnswerNormalizer
         }
     }
 
+    /** @return array{value: mixed, number_value?: float|null, text_value?: mixed, date_value?: string|null, datetime_value?: CarbonImmutable|null, boolean_value?: bool|null} */
     private function defaultNormalize(mixed $value): array
     {
         return [

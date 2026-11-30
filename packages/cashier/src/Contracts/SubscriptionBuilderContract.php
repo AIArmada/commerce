@@ -12,64 +12,29 @@ use DateTimeInterface;
  */
 interface SubscriptionBuilderContract
 {
-    /**
-     * Get the gateway for this builder.
-     */
     public function gateway(): string;
 
-    /**
-     * Set a price on the subscription.
-     */
+    /** @param string|array<array-key, mixed> $price */
     public function price(string | array $price, ?int $quantity = 1): self;
 
-    /**
-     * Set the quantity.
-     */
     public function quantity(?int $quantity, ?string $price = null): self;
 
-    /**
-     * Set the trial days.
-     */
     public function trialDays(int $trialDays): self;
 
-    /**
-     * Set the trial end date.
-     */
     public function trialUntil(CarbonInterface $trialUntil): self;
 
-    /**
-     * Skip the trial.
-     */
     public function skipTrial(): self;
 
-    /**
-     * Set the billing interval.
-     */
     public function billingInterval(string $interval, int $count = 1): self;
 
-    /**
-     * Set monthly billing.
-     */
     public function monthly(int $count = 1): self;
 
-    /**
-     * Set yearly billing.
-     */
     public function yearly(int $count = 1): self;
 
-    /**
-     * Set weekly billing.
-     */
     public function weekly(int $count = 1): self;
 
-    /**
-     * Set daily billing.
-     */
     public function daily(int $count = 1): self;
 
-    /**
-     * Anchor the billing cycle to a date.
-     */
     public function anchorBillingCycleOn(DateTimeInterface | CarbonInterface $date): self;
 
     /**
@@ -77,9 +42,6 @@ interface SubscriptionBuilderContract
      */
     public function withCoupon(?string $coupon): self;
 
-    /**
-     * Set the promotion code.
-     */
     public function withPromotionCode(?string $promotionCode): self;
 
     /**
@@ -115,9 +77,6 @@ interface SubscriptionBuilderContract
      */
     public function checkout(array $sessionOptions = []): CheckoutContract;
 
-    /**
-     * Get the subscription type.
-     */
     public function getType(): string;
 
     /**
@@ -127,9 +86,6 @@ interface SubscriptionBuilderContract
      */
     public function getItems(): array;
 
-    /**
-     * Get the trial end date.
-     */
     public function getTrialEnd(): ?CarbonInterface;
 
     /**

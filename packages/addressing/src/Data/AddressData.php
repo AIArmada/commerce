@@ -8,7 +8,12 @@ use InvalidArgumentException;
 
 final readonly class AddressData
 {
-    /** @param array<string, string|null> $areaAssignments */
+    /**
+     * @param  array<array-key, mixed>  $components
+     * @param  array<array-key, mixed>  $metadata
+     * @param  array<array-key, mixed>  $navigationLinks
+     * @param  array<string, string|null>  $areaAssignments
+     */
     public function __construct(
         public ?string $line1 = null,
         public ?string $line2 = null,
@@ -37,6 +42,7 @@ final readonly class AddressData
         public array $areaAssignments = [],
     ) {}
 
+    /** @param array<array-key, mixed> $data */
     public static function from(array $data): self
     {
         $mapped = AddressAliasMap::normalize($data);
@@ -70,6 +76,7 @@ final readonly class AddressData
         );
     }
 
+    /** @return array<string, mixed> */
     public function toArray(): array
     {
         return [

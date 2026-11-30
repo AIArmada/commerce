@@ -26,7 +26,7 @@ final class CreateSignalSegment extends CreateRecord
         return 'Create audience segment';
     }
 
-    public function getSubheading(): ?string
+    public function getSubheading(): string
     {
         return 'Use simple rules to group people or sessions you want to analyze together later.';
     }

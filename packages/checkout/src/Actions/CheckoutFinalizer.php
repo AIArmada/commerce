@@ -51,7 +51,6 @@ final class CheckoutFinalizer
         $cartId = $session->getAttribute('cart_id');
         $version = $session->cart_snapshot['version'] ?? null;
 
-        // Never clear a cart that changed after the purchased revision was captured.
         if (is_string($cartId) && $cartId !== '' && is_int($version) && $version > 0) {
             $revision = CartRevision::of($cartId, $version);
             $ownerType = $session->owner_type;

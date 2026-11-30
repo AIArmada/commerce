@@ -86,7 +86,7 @@ final class DocVersion extends Model implements Auditable
      */
     public function diff(?self $other = null): array
     {
-        $otherSnapshot = $other?->snapshot ?? [];
+        $otherSnapshot = $other->snapshot ?? [];
         $diff = [];
 
         foreach ($this->snapshot as $key => $value) {

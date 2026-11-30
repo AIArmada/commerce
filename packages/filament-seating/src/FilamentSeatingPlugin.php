@@ -42,6 +42,7 @@ final class FilamentSeatingPlugin implements Plugin
 
     public function boot(Panel $panel): void {}
 
+    /** @return list<class-string> */
     private function getResources(): array
     {
         $e = config('filament-seating.resources.enabled', []);
@@ -54,6 +55,7 @@ final class FilamentSeatingPlugin implements Plugin
         return $r;
     }
 
+    /** @return list<class-string> */
     private function getWidgets(): array
     {
         return [
@@ -61,6 +63,7 @@ final class FilamentSeatingPlugin implements Plugin
         ];
     }
 
+    /** @return list<class-string> */
     private function getPages(): array
     {
         return [

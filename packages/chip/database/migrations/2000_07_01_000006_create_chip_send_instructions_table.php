@@ -15,13 +15,12 @@ return new class extends Migration
         Schema::create($tablePrefix . 'send_instructions', function (Blueprint $table): void {
             // Core API fields - Send Instruction structure from CHIP Send API
             $table->integer('id')->primary(); // API uses integer IDs, not UUIDs
-            $table->integer('bank_account_id'); // Reference to bank account (integer)
+            $table->integer('bank_account_id');
 
-            // Amount and transaction details
             $table->string('amount'); // Floating point string with max 2 decimals
-            $table->string('email'); // Email address
-            $table->text('description'); // Description
-            $table->string('reference'); // Any reference value
+            $table->string('email');
+            $table->text('description');
+            $table->string('reference');
             $table->boolean('send_recipient_receipt')->default(false);
 
             // Status tracking - exact states from API
@@ -30,17 +29,15 @@ return new class extends Migration
                 ->comment('Backed by AIArmada\\Chip\\Contracts\\SendInstructionState enum.');
 
             // Generated fields from API response
-            $table->string('receipt_url')->nullable(); // Generated receipt URL
-            $table->string('slug')->nullable(); // Receipt URL slug
+            $table->string('receipt_url')->nullable();
+            $table->string('slug')->nullable();
 
             // API timestamps (DateTime strings)
-            $table->timestampTz('created_at'); // API: created_at
-            $table->timestampTz('updated_at'); // API: updated_at
+            $table->timestampTz('created_at');
+            $table->timestampTz('updated_at');
 
-            // Owner scoping
             $table->nullableMorphs('owner');
 
-            // Indexes for optimal query performance
             $table->index(['state', 'created_at']);
             $table->index('bank_account_id');
             $table->index('reference');

@@ -66,9 +66,6 @@ trait ManagesInvoices
         return $this->invoices($limit);
     }
 
-    /**
-     * Find an invoice by ID.
-     */
     public function findInvoice(string $invoiceId): ?Invoice
     {
         try {
@@ -91,9 +88,6 @@ trait ManagesInvoices
         }
     }
 
-    /**
-     * Get the upcoming invoice for the customer.
-     */
     public function upcomingInvoice(): ?Invoice
     {
         $subscription = $this->subscription();

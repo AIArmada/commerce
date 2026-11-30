@@ -29,18 +29,18 @@ use LogicException;
  * @property string|null $country
  * @property string|null $country_code
  * @property string|null $formatted_address
- * @property array|null $formatted_lines
- * @property array|null $components
+ * @property list<string>|null $formatted_lines
+ * @property array<array-key, mixed>|null $components
  * @property float|null $latitude
  * @property float|null $longitude
  * @property string|null $google_place_id
  * @property string|null $google_feature_id
  * @property string|null $google_cid
  * @property string|null $google_entity_id
- * @property array|null $metadata
+ * @property array<array-key, mixed>|null $metadata
  * @property string|null $google_maps_url
  * @property string|null $waze_url
- * @property array|null $navigation_links
+ * @property array<array-key, mixed>|null $navigation_links
  */
 class AddressSnapshot extends Model
 {

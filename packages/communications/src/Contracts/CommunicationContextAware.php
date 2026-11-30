@@ -6,6 +6,7 @@ namespace AIArmada\Communications\Contracts;
 
 interface CommunicationContextAware
 {
+    /** @param array<string, string> $deliveryIdsByChannel */
     public function withCommunicationContext(
         string $communicationId,
         array $deliveryIdsByChannel,

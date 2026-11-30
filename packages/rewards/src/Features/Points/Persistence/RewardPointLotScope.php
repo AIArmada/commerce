@@ -12,7 +12,10 @@ use InvalidArgumentException;
 
 final class RewardPointLotScope
 {
-    /** @param iterable<RewardPointLot> $lots */
+    /**
+     * @param  iterable<RewardPointLot>  $lots
+     * @param  array<string, bool>  $memo
+     */
     public static function assertAccessible(iterable $lots, array &$memo = []): void
     {
         $awardIds = [];

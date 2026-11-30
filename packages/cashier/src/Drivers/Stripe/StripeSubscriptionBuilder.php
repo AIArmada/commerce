@@ -45,9 +45,6 @@ class StripeSubscriptionBuilder implements SubscriptionBuilderContract
      */
     protected array $metadata = [];
 
-    /**
-     * Local tracking of trial end.
-     */
     protected ?CarbonInterface $trialEnd = null;
 
     /**
@@ -70,17 +67,12 @@ class StripeSubscriptionBuilder implements SubscriptionBuilderContract
         }
     }
 
-    /**
-     * Get the gateway name.
-     */
     public function gateway(): string
     {
         return 'stripe';
     }
 
-    /**
-     * Set the price for the subscription.
-     */
+    /** @param string|array<array-key, mixed> $price */
     public function price(string | array $price, ?int $quantity = 1): self
     {
         $priceId = is_array($price) ? ($price['price'] ?? $price[0]) : $price;
@@ -92,9 +84,6 @@ class StripeSubscriptionBuilder implements SubscriptionBuilderContract
         return $this;
     }
 
-    /**
-     * Set the quantity of the subscription.
-     */
     public function quantity(?int $quantity, ?string $price = null): self
     {
         $this->builder->quantity($quantity, $price);
@@ -106,9 +95,6 @@ class StripeSubscriptionBuilder implements SubscriptionBuilderContract
         return $this;
     }
 
-    /**
-     * Set the trial days.
-     */
     public function trialDays(int $trialDays): self
     {
         $this->builder->trialDays($trialDays);
@@ -117,9 +103,6 @@ class StripeSubscriptionBuilder implements SubscriptionBuilderContract
         return $this;
     }
 
-    /**
-     * Set the trial end date.
-     */
     public function trialUntil(CarbonInterface $trialUntil): self
     {
         $this->builder->trialUntil($trialUntil);
@@ -128,9 +111,6 @@ class StripeSubscriptionBuilder implements SubscriptionBuilderContract
         return $this;
     }
 
-    /**
-     * Skip the trial period.
-     */
     public function skipTrial(): self
     {
         $this->builder->skipTrial();
@@ -139,9 +119,6 @@ class StripeSubscriptionBuilder implements SubscriptionBuilderContract
         return $this;
     }
 
-    /**
-     * Set the billing interval.
-     */
     public function billingInterval(string $interval, int $count = 1): self
     {
         // Stripe handles billing interval via the price, not the subscription builder
@@ -149,41 +126,26 @@ class StripeSubscriptionBuilder implements SubscriptionBuilderContract
         return $this;
     }
 
-    /**
-     * Set monthly billing.
-     */
     public function monthly(int $count = 1): self
     {
         return $this->billingInterval('month', $count);
     }
 
-    /**
-     * Set yearly billing.
-     */
     public function yearly(int $count = 1): self
     {
         return $this->billingInterval('year', $count);
     }
 
-    /**
-     * Set weekly billing.
-     */
     public function weekly(int $count = 1): self
     {
         return $this->billingInterval('week', $count);
     }
 
-    /**
-     * Set daily billing.
-     */
     public function daily(int $count = 1): self
     {
         return $this->billingInterval('day', $count);
     }
 
-    /**
-     * Anchor the billing cycle to a date.
-     */
     public function anchorBillingCycleOn(DateTimeInterface | CarbonInterface $date): self
     {
         if (! $date instanceof CarbonInterface) {
@@ -195,9 +157,6 @@ class StripeSubscriptionBuilder implements SubscriptionBuilderContract
         return $this;
     }
 
-    /**
-     * Apply a coupon.
-     */
     public function withCoupon(?string $coupon): self
     {
         if ($coupon) {
@@ -207,9 +166,6 @@ class StripeSubscriptionBuilder implements SubscriptionBuilderContract
         return $this;
     }
 
-    /**
-     * Apply a promotion code.
-     */
     public function withPromotionCode(?string $promotionCode): self
     {
         if ($promotionCode) {
@@ -302,9 +258,6 @@ class StripeSubscriptionBuilder implements SubscriptionBuilderContract
         return new StripeCheckout($checkout->asStripeCheckoutSession());
     }
 
-    /**
-     * Get the subscription type.
-     */
     public function getType(): string
     {
         return $this->type;
@@ -320,9 +273,6 @@ class StripeSubscriptionBuilder implements SubscriptionBuilderContract
         return $this->items;
     }
 
-    /**
-     * Get the trial end date.
-     */
     public function getTrialEnd(): ?CarbonInterface
     {
         return $this->trialEnd;

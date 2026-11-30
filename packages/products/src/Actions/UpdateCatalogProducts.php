@@ -63,7 +63,10 @@ final readonly class UpdateCatalogProducts
         });
     }
 
-    /** @param iterable<Product> $records @param array<int, mixed> $ids */
+    /**
+     * @param  iterable<Product>  $records
+     * @param  array<int, mixed>  $ids
+     */
     public function assignCategories(iterable $records, array $ids, bool $add): void
     {
         $this->mutate($records, static function (Product $product) use ($ids, $add): void {

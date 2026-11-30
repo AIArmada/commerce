@@ -25,6 +25,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Gate;
 use InvalidArgumentException;
 use UnitEnum;
@@ -50,7 +51,10 @@ final class ApprovalQueue extends Page implements HasTable
                     [$submissionClass],
                     fn (Builder $query): Builder => $query->whereHas('event', fn (Builder $eventQuery): Builder => OwnerUiScope::apply($eventQuery, includeGlobal: false)),
                 )
-                ->with(['approvable' => fn (MorphTo $relation) => $relation->morphWith([$submissionClass => ['event.owner']])]))
+                ->with(['approvable' => static function (Relation $relation) use ($submissionClass): void {
+                    assert($relation instanceof MorphTo);
+                    $relation->morphWith([$submissionClass => ['event.owner']]);
+                }]))
             ->columns([
                 TextColumn::make('approvable_type')->badge()->label('Type'),
                 TextColumn::make('approvable_id')->label('Subject ID'),

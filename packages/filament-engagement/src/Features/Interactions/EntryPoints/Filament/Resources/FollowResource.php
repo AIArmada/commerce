@@ -6,6 +6,8 @@ namespace AIArmada\FilamentEngagement\Features\Interactions\EntryPoints\Filament
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\JsonDisplay;
+use AIArmada\Engagement\Contracts\CanInteract;
+use AIArmada\Engagement\Contracts\Followable;
 use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use AIArmada\Engagement\Features\Interactions\Models\Follow;
 use AIArmada\FilamentEngagement\Support\ActionRecordResolver;
@@ -33,7 +35,7 @@ final class FollowResource extends Resource
         return config('filament-engagement.navigation.group');
     }
 
-    public static function getNavigationSort(): ?int
+    public static function getNavigationSort(): int
     {
         return (int) config('filament-engagement.resources.navigation_sort.follow');
     }
@@ -91,7 +93,7 @@ final class FollowResource extends Resource
                     ->action(function (Follow $record): Follow {
                         $record = ActionRecordResolver::resolve($record);
 
-                        return app(ManageInteractionsAction::class)->muteFollow($record->follower, $record->followable);
+                        return app(ManageInteractionsAction::class)->muteFollow(ActionRecordResolver::requireCapability($record->follower, CanInteract::class), ActionRecordResolver::requireCapability($record->followable, Followable::class));
                     })
                     ->requiresConfirmation()
                     ->visible(fn (Follow $record) => $record->isActive()),
@@ -99,14 +101,14 @@ final class FollowResource extends Resource
                     ->action(function (Follow $record): Follow {
                         $record = ActionRecordResolver::resolve($record);
 
-                        return app(ManageInteractionsAction::class)->unmuteFollow($record->follower, $record->followable);
+                        return app(ManageInteractionsAction::class)->unmuteFollow(ActionRecordResolver::requireCapability($record->follower, CanInteract::class), ActionRecordResolver::requireCapability($record->followable, Followable::class));
                     })
                     ->requiresConfirmation()
                     ->visible(fn (Follow $record) => $record->isMuted()),
                 Action::make('unfollow')
                     ->action(function (Follow $record): void {
                         $record = ActionRecordResolver::resolve($record);
-                        app(ManageInteractionsAction::class)->unfollow($record->follower, $record->followable);
+                        app(ManageInteractionsAction::class)->unfollow(ActionRecordResolver::requireCapability($record->follower, CanInteract::class), ActionRecordResolver::requireCapability($record->followable, Followable::class));
                     })
                     ->requiresConfirmation()
                     ->visible(fn (Follow $record) => $record->isActive()),
@@ -114,24 +116,24 @@ final class FollowResource extends Resource
             ->bulkActions([
                 BulkAction::make('mute')
                     ->action(function ($records): void {
-                        BulkRecordProcessor::eachInChunks($records, static::getModel(), function (Follow $record): void {
+                        BulkRecordProcessor::eachInChunks($records, Follow::class, function (Follow $record): void {
                             if (! $record->isActive()) {
                                 return;
                             }
 
                             app(ManageInteractionsAction::class)
-                                ->muteFollow($record->follower, $record->followable);
+                                ->muteFollow(ActionRecordResolver::requireCapability($record->follower, CanInteract::class), ActionRecordResolver::requireCapability($record->followable, Followable::class));
                         });
                     }),
                 BulkAction::make('unfollow')
                     ->action(function ($records): void {
-                        BulkRecordProcessor::eachInChunks($records, static::getModel(), function (Follow $record): void {
+                        BulkRecordProcessor::eachInChunks($records, Follow::class, function (Follow $record): void {
                             if (! $record->isActive()) {
                                 return;
                             }
 
                             app(ManageInteractionsAction::class)
-                                ->unfollow($record->follower, $record->followable);
+                                ->unfollow(ActionRecordResolver::requireCapability($record->follower, CanInteract::class), ActionRecordResolver::requireCapability($record->followable, Followable::class));
                         });
                     }),
             ])

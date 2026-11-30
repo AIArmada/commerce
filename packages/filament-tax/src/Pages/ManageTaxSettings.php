@@ -25,6 +25,7 @@ final class ManageTaxSettings extends Page
 {
     use HasPageAuthz;
 
+    /** @var array<string, mixed>|null */
     public ?array $data = [];
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-receipt-percent';
@@ -54,7 +55,7 @@ final class ManageTaxSettings extends Page
         return __('Tax Settings');
     }
 
-    public static function authzPermission(): ?string
+    public static function authzPermission(): string
     {
         return 'tax.settings.manage';
     }

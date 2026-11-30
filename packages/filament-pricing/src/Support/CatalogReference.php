@@ -84,6 +84,12 @@ final class CatalogReference
         return ['type' => $type, 'id' => (string) $id];
     }
 
+    /**
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @return Builder<TModel>
+     */
     public static function applyOwnerScope(Builder $query, string $configKey, ?Model $owner = null, ?bool $includeGlobal = null): Builder
     {
         if (! (bool) config($configKey . '.features.owner.enabled', false)) {

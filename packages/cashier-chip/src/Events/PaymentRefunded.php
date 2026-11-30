@@ -15,14 +15,17 @@ class PaymentRefunded
 
     public Model $billable;
 
+    /** @var array<string, mixed> */
     public array $purchase;
 
+    /** @param array<string, mixed> $purchase */
     public function __construct(Model $billable, array $purchase)
     {
         $this->billable = $billable;
         $this->purchase = $purchase;
     }
 
+    /** @return array<string, mixed> */
     public function metadata(): array
     {
         $metadata = $this->purchase['metadata'] ?? [];

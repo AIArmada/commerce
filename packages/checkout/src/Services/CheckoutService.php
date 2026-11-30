@@ -1189,6 +1189,7 @@ final class CheckoutService implements CheckoutServiceInterface
         ]);
     }
 
+    /** @param array<string, mixed> $payload */
     private function extractPaymentIdFromCallbackPayload(array $payload): ?string
     {
         $paymentId = $payload['payment_id']

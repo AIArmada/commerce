@@ -6,6 +6,11 @@ namespace AIArmada\Communications\Data;
 
 final readonly class CommunicationDefinitionData
 {
+    /**
+     * @param  array<string>  $channels
+     * @param  array<string|int>  $recipientIds
+     * @param  array<string, mixed>  $content
+     */
     public function __construct(
         public string $notifiableClass,
         public string $notificationClass,

@@ -33,12 +33,10 @@ use LogicException;
  * @property string|null $appeal_id
  * @property string|null $linked_adjustment_id
  * @property string $operation_key
- * @property array|null $amount_snapshot
  * @property string $actor_type
  * @property string|null $actor_id
  * @property string $actor_role
  * @property string $reason
- * @property array|null $evidence
  * @property string|null $resolved_by_type
  * @property string|null $resolved_by_id
  * @property string|null $resolve_reason

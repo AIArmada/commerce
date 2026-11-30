@@ -18,6 +18,7 @@ final readonly class NormalizeAddressDataAction implements AddressNormalizer
 {
     public function __construct(private AddressCountryResolver $countryResolver) {}
 
+    /** @param array<array-key, mixed> $data */
     public function normalize(array $data): AddressData
     {
         $address = AddressData::from($data);
@@ -171,7 +172,10 @@ final readonly class NormalizeAddressDataAction implements AddressNormalizer
      * keep their free-text value and stay unlinked instead of attaching an
      * arbitrary first row.
      *
-     * @param  Builder<Model>  $query
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @return TModel|null
      */
     private function uniqueByLowerName(Builder $query, string $lowerName): ?Model
     {

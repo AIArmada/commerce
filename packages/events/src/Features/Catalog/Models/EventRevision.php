@@ -26,8 +26,8 @@ use Illuminate\Support\Carbon;
  * @property string $status
  * @property string|null $title
  * @property string|null $summary
- * @property array $payload
- * @property array|null $diff
+ * @property array<string, mixed> $payload
+ * @property array<string, mixed>|null $diff
  * @property string|null $submitted_by_type
  * @property string|null $submitted_by_id
  * @property string|null $reviewed_by_type
@@ -40,7 +40,7 @@ use Illuminate\Support\Carbon;
  * @property CarbonImmutable|null $archived_at
  * @property string|null $rejection_reason
  * @property string|null $internal_notes
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Model|Model $revisable
@@ -97,12 +97,12 @@ final class EventRevision extends Model
         return $this->morphTo();
     }
 
-    protected static function eventOwnerMorphRelation(): ?string
+    protected static function eventOwnerMorphRelation(): string
     {
         return 'revisable';
     }
 
-    protected static function eventOwnerEventIdColumn(): ?string
+    protected static function eventOwnerEventIdColumn(): string
     {
         return 'event_id';
     }

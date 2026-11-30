@@ -20,9 +20,9 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $purpose
  * @property string|null $category
  * @property FeedbackTemplateStatus $status
- * @property array|null $definition
- * @property array|null $settings
- * @property array|null $metadata
+ * @property array<string, mixed>|null $definition
+ * @property array<string, mixed>|null $settings
+ * @property array<string, mixed>|null $metadata
  * @property CarbonImmutable|null $published_at
  * @property CarbonImmutable|null $archived_at
  * @property CarbonImmutable $created_at

@@ -101,7 +101,7 @@ final readonly class CompositePackageValidator
             throw new InvalidCompositePackageException('Composite Buyables must share the package tax treatment.');
         }
 
-        if (! is_string($buyable->getBuyableIdentifier()) || mb_trim($buyable->getBuyableIdentifier()) === '') {
+        if (mb_trim($buyable->getBuyableIdentifier()) === '') {
             throw new InvalidCompositePackageException('Composite Buyable identifier must be non-empty.');
         }
 

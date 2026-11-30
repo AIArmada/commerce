@@ -15,64 +15,40 @@ use AIArmada\CommerceSupport\Support\MoneyFormatter;
  */
 class ChipCheckout implements CheckoutContract
 {
-    /**
-     * Create a new CHIP checkout wrapper.
-     */
     public function __construct(
         protected PurchaseData $purchase
     ) {}
 
-    /**
-     * Get the checkout session ID.
-     */
     public function id(): string
     {
         return $this->purchase->id;
     }
 
-    /**
-     * Get the gateway name.
-     */
     public function gateway(): string
     {
         return 'chip';
     }
 
-    /**
-     * Get the checkout URL.
-     */
     public function url(): string
     {
         return $this->purchase->getCheckoutUrl() ?? '';
     }
 
-    /**
-     * Get the success URL.
-     */
     public function successUrl(): string
     {
         return $this->purchase->success_redirect ?? '';
     }
 
-    /**
-     * Get the cancel URL.
-     */
     public function cancelUrl(): string
     {
         return $this->purchase->cancel_redirect ?? $this->purchase->failure_redirect ?? '';
     }
 
-    /**
-     * Get the checkout status.
-     */
     public function status(): string
     {
         return $this->purchase->status;
     }
 
-    /**
-     * Get the payment status.
-     */
     public function paymentStatus(): string
     {
         return match ($this->purchaseStatus()) {
@@ -100,25 +76,16 @@ class ChipCheckout implements CheckoutContract
         };
     }
 
-    /**
-     * Determine if the checkout is complete.
-     */
     public function isComplete(): bool
     {
         return $this->purchaseStatus()->isSuccessful();
     }
 
-    /**
-     * Determine if the checkout was successful.
-     */
     public function isSuccessful(): bool
     {
         return $this->purchaseStatus()->isSuccessful();
     }
 
-    /**
-     * Determine if the checkout is pending.
-     */
     public function isPending(): bool
     {
         return in_array($this->purchaseStatus(), [
@@ -134,9 +101,6 @@ class ChipCheckout implements CheckoutContract
         ]);
     }
 
-    /**
-     * Determine if the checkout has expired.
-     */
     public function isExpired(): bool
     {
         return $this->purchaseStatus() === PurchaseStatus::EXPIRED;
@@ -151,25 +115,16 @@ class ChipCheckout implements CheckoutContract
         return $this->purchase->purchase->getTotalInCents();
     }
 
-    /**
-     * Get the formatted total.
-     */
     public function total(): string
     {
         return MoneyFormatter::formatMinorWithCode($this->rawTotal(), $this->currency());
     }
 
-    /**
-     * Get the currency.
-     */
     public function currency(): string
     {
         return mb_strtoupper($this->purchase->purchase->currency);
     }
 
-    /**
-     * Get the customer if available.
-     */
     public function customer(): ?CustomerContract
     {
         // Would need to resolve from CHIP
@@ -184,9 +139,6 @@ class ChipCheckout implements CheckoutContract
         return $this->purchase->recurring_token;
     }
 
-    /**
-     * Get the underlying gateway checkout object.
-     */
     public function asGatewayCheckout(): PurchaseData
     {
         return $this->purchase;

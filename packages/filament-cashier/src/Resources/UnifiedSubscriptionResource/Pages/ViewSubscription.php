@@ -75,7 +75,7 @@ final class ViewSubscription extends Page
         ]);
     }
 
-    public function getDefaultTestingSchemaName(): ?string
+    public function getDefaultTestingSchemaName(): string
     {
         return 'infolist';
     }
@@ -293,7 +293,7 @@ final class ViewSubscription extends Page
 
                         TextEntry::make('stripe_customer_id')
                             ->label(__('filament-cashier::subscriptions.details.customer_id'))
-                            ->state(fn () => $sub->original->stripe_id ?? $sub->original->user?->stripe_id ?? '—')
+                            ->state(fn () => $sub->original->stripe_id ?? $sub->original->user->stripe_id ?? '—')
                             ->copyable(),
                     ]),
             ];

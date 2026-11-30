@@ -20,9 +20,6 @@ class ChipPaymentMethod implements PaymentMethodContract
     /** @var array<string, mixed> */
     protected array $token;
 
-    /**
-     * Create a new CHIP payment method wrapper.
-     */
     public function __construct(mixed $token, protected ?BillableContract $billable = null)
     {
         if ($token instanceof ChipNativePaymentMethod) {
@@ -51,49 +48,31 @@ class ChipPaymentMethod implements PaymentMethodContract
         return is_string($this->token['id'] ?? null) ? $this->token['id'] : '';
     }
 
-    /**
-     * Get the gateway name.
-     */
     public function gateway(): string
     {
         return 'chip';
     }
 
-    /**
-     * Get the card brand.
-     */
     public function brand(): ?string
     {
         return is_string($this->token['brand'] ?? null) ? $this->token['brand'] : null;
     }
 
-    /**
-     * Get the last four digits.
-     */
     public function lastFour(): ?string
     {
         return is_string($this->token['last_four'] ?? null) ? $this->token['last_four'] : null;
     }
 
-    /**
-     * Get the expiration month.
-     */
     public function expirationMonth(): ?int
     {
         return null;
     }
 
-    /**
-     * Get the expiration year.
-     */
     public function expirationYear(): ?int
     {
         return null;
     }
 
-    /**
-     * Get the payment method type.
-     */
     public function type(): string
     {
         $type = $this->token['payment_method'] ?? $this->token['type'] ?? null;
@@ -101,9 +80,6 @@ class ChipPaymentMethod implements PaymentMethodContract
         return is_string($type) ? $type : '';
     }
 
-    /**
-     * Determine if this is the default payment method.
-     */
     public function isDefault(): bool
     {
         if (is_bool($this->token['is_default'] ?? null)) {
@@ -135,17 +111,11 @@ class ChipPaymentMethod implements PaymentMethodContract
         return false;
     }
 
-    /**
-     * Get the owner.
-     */
     public function owner(): ?BillableContract
     {
         return $this->billable;
     }
 
-    /**
-     * Delete the payment method.
-     */
     public function delete(): void
     {
         $this->assertOwnedMethod('deletePaymentMethod');
@@ -215,9 +185,6 @@ class ChipPaymentMethod implements PaymentMethodContract
         ];
     }
 
-    /**
-     * Convert to JSON.
-     */
     public function toJson($options = 0): string
     {
         return json_encode($this->toArray(), $options) ?: '{}';

@@ -9,6 +9,7 @@ use InvalidArgumentException;
 
 final readonly class CommunicationContextData
 {
+    /** @param array<string, mixed> $metadata */
     public function __construct(
         public string $direction = 'outbound',
         public string $category = 'transactional',

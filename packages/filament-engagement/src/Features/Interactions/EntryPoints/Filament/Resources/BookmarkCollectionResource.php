@@ -29,7 +29,7 @@ final class BookmarkCollectionResource extends Resource
         return config('filament-engagement.navigation.group');
     }
 
-    public static function getNavigationSort(): ?int
+    public static function getNavigationSort(): int
     {
         return (int) config('filament-engagement.resources.navigation_sort.collection');
     }

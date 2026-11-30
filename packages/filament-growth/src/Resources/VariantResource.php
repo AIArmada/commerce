@@ -59,7 +59,7 @@ final class VariantResource extends Resource
         return config('filament-growth.navigation.group');
     }
 
-    public static function getNavigationSort(): ?int
+    public static function getNavigationSort(): int
     {
         return (int) config('filament-growth.resources.navigation_sort.variants', 21);
     }

@@ -32,7 +32,7 @@ final class ListSignalInteractionRules extends ListRecords
         return 'Interaction Rules';
     }
 
-    public function getSubheading(): ?string
+    public function getSubheading(): string
     {
         return 'Choose which clicks and UI interactions should emit Signals events from the browser tracker. You can scan live URLs or local Blade/Livewire sources.';
     }

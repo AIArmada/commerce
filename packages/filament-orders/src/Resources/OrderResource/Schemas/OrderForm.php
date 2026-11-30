@@ -46,31 +46,31 @@ class OrderForm
                 ->schema([
                     Forms\Components\TextInput::make('subtotal')
                         ->label('Subtotal')
-                        ->prefix(fn (?Order $record): string => $record?->currency ?? (string) config('orders.currency.default', 'MYR'))
+                        ->prefix(fn (?Order $record): string => $record->currency ?? (string) config('orders.currency.default', 'MYR'))
                         ->numeric()
                         ->disabled(),
 
                     Forms\Components\TextInput::make('discount_total')
                         ->label('Discount')
-                        ->prefix(fn (?Order $record): string => $record?->currency ?? (string) config('orders.currency.default', 'MYR'))
+                        ->prefix(fn (?Order $record): string => $record->currency ?? (string) config('orders.currency.default', 'MYR'))
                         ->numeric()
                         ->disabled(),
 
                     Forms\Components\TextInput::make('shipping_total')
                         ->label('Shipping')
-                        ->prefix(fn (?Order $record): string => $record?->currency ?? (string) config('orders.currency.default', 'MYR'))
+                        ->prefix(fn (?Order $record): string => $record->currency ?? (string) config('orders.currency.default', 'MYR'))
                         ->numeric()
                         ->disabled(),
 
                     Forms\Components\TextInput::make('tax_total')
                         ->label('Tax')
-                        ->prefix(fn (?Order $record): string => $record?->currency ?? (string) config('orders.currency.default', 'MYR'))
+                        ->prefix(fn (?Order $record): string => $record->currency ?? (string) config('orders.currency.default', 'MYR'))
                         ->numeric()
                         ->disabled(),
 
                     Forms\Components\TextInput::make('grand_total')
                         ->label('Grand Total')
-                        ->prefix(fn (?Order $record): string => $record?->currency ?? (string) config('orders.currency.default', 'MYR'))
+                        ->prefix(fn (?Order $record): string => $record->currency ?? (string) config('orders.currency.default', 'MYR'))
                         ->numeric()
                         ->disabled(),
                 ])

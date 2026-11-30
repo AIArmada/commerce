@@ -46,6 +46,7 @@ final class FilamentAddressingPlugin implements Plugin
 
     public function boot(Panel $panel): void {}
 
+    /** @return list<class-string> */
     private function getResources(): array
     {
         $resources = [];

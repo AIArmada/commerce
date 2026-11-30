@@ -14,8 +14,6 @@ enum TemperatureZone: string
     case ClimateControlled = 'climate_controlled';
 
     /**
-     * Get all options for select fields.
-     *
      * @return array<string, string>
      */
     public static function options(): array
@@ -28,9 +26,6 @@ enum TemperatureZone: string
         return $options;
     }
 
-    /**
-     * Get a human-readable label.
-     */
     public function label(): string
     {
         return match ($this) {
@@ -73,9 +68,6 @@ enum TemperatureZone: string
         };
     }
 
-    /**
-     * Get the badge color for UI.
-     */
     public function color(): string
     {
         return match ($this) {
@@ -88,17 +80,12 @@ enum TemperatureZone: string
         };
     }
 
-    /**
-     * Check if temperature zone is compatible with another.
-     */
     public function isCompatibleWith(self $other): bool
     {
-        // Same zone is always compatible
         if ($this === $other) {
             return true;
         }
 
-        // Define compatibility rules
         return match ($this) {
             self::Ambient => in_array($other, [self::Controlled, self::ClimateControlled], true),
             self::Chilled => false,
@@ -109,9 +96,6 @@ enum TemperatureZone: string
         };
     }
 
-    /**
-     * Check if this zone can store temperature-sensitive items.
-     */
     public function isTemperatureSensitive(): bool
     {
         return in_array($this, [self::Chilled, self::Frozen, self::DeepFrozen], true);

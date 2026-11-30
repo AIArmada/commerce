@@ -79,13 +79,13 @@ final class CompositePackageService
         return new CompositeSnapshot(
             productId: (string) $product->getKey(),
             variantId: $parentVariant?->getKey(),
-            sku: (string) ($parentVariant?->sku ?? $product->sku),
-            name: (string) ($parentVariant?->name ?? $product->name),
+            sku: (string) ($parentVariant->sku ?? $product->sku),
+            name: (string) ($parentVariant->name ?? $product->name),
             price: $this->recursivePrice($product, $components, [], $parentVariant),
             currency: mb_strtoupper((string) $product->currency),
             priceMode: $this->resolvePriceMode($product, $parentVariant)->value,
             entries: $entries,
-            discountBasisPoints: (int) ($parentVariant?->discount_basis_points ?? $product->discount_basis_points ?? 0),
+            discountBasisPoints: (int) ($parentVariant->discount_basis_points ?? $product->discount_basis_points ?? 0),
         );
     }
 
@@ -170,7 +170,7 @@ final class CompositePackageService
                     'product_id' => $componentProduct instanceof Product ? (string) $componentProduct->getKey() : null,
                     'variant_id' => $variant instanceof Variant ? (string) $variant->getKey() : null,
                     'sku' => $componentProduct instanceof Product
-                        ? (string) ($variant?->sku ?? $componentProduct->sku)
+                        ? (string) ($variant->sku ?? $componentProduct->sku)
                         : (string) ($componentProduct->getBuyableAttributes()['sku'] ?? $componentProduct->getBuyableIdentifier()),
                     'quantity' => 0,
                     'available' => null,
@@ -252,7 +252,7 @@ final class CompositePackageService
 
     private function resolvePriceMode(Product $product, ?Variant $parentVariant): CompositePriceMode
     {
-        $value = $parentVariant?->price_mode ?? $product->getAttribute('price_mode');
+        $value = $parentVariant->price_mode ?? $product->getAttribute('price_mode');
 
         if ($value instanceof CompositePriceMode) {
             return $value;
@@ -302,7 +302,7 @@ final class CompositePackageService
 
         $mode = $this->resolvePriceMode($product, $parentVariant);
         if ($mode === CompositePriceMode::Fixed) {
-            return (int) ($parentVariant?->price ?? $product->price);
+            return (int) ($parentVariant->price ?? $product->price);
         }
 
         $ancestors[] = (string) $product->getKey();
@@ -326,7 +326,7 @@ final class CompositePackageService
         }
 
         if ($mode === CompositePriceMode::PercentageDiscount) {
-            $basisPoints = (int) ($parentVariant?->discount_basis_points ?? $product->discount_basis_points ?? 0);
+            $basisPoints = (int) ($parentVariant->discount_basis_points ?? $product->discount_basis_points ?? 0);
             if ($basisPoints < 0 || $basisPoints > 10000) {
                 throw new InvalidCompositePackageException('Composite discount basis points must be between 0 and 10000.');
             }
@@ -412,6 +412,7 @@ final class CompositePackageService
         return $leaves;
     }
 
+    /** @param list<string> $ancestors */
     private function assertNotCyclic(Product $product, array $ancestors): void
     {
         if (count($ancestors) >= CompositePackageValidator::MAX_DEPTH) {
@@ -503,13 +504,13 @@ final class CompositePackageService
                 'inventoryable_type' => $inventoryable->getMorphClass(),
                 'inventoryable_id' => (string) $inventoryable->getKey(),
                 'quantity' => $quantity,
-                'sku' => (string) ($variant?->sku ?? $sellable->sku),
-                'name' => (string) (($variant?->name ?? '') !== '' ? $variant->name : $sellable->name),
-                'weight' => ProductShipping::weightGrams($variant?->weight ?? $sellable->weight, $sellable->weight_unit),
+                'sku' => (string) ($variant->sku ?? $sellable->sku),
+                'name' => (string) (($variant->name ?? '') !== '' ? $variant->name : $sellable->name),
+                'weight' => ProductShipping::weightGrams($variant->weight ?? $sellable->weight, $sellable->weight_unit),
                 'dimensions' => ProductShipping::dimensionsCm(
-                    $variant?->length ?? $sellable->length,
-                    $variant?->width ?? $sellable->width,
-                    $variant?->height ?? $sellable->height,
+                    $variant->length ?? $sellable->length,
+                    $variant->width ?? $sellable->width,
+                    $variant->height ?? $sellable->height,
                     $sellable->dimension_unit,
                 ),
                 'requires_shipping' => (bool) $sellable->requires_shipping,

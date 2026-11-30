@@ -6,6 +6,7 @@ namespace AIArmada\Ticketing\Data;
 
 final readonly class TransferInputData
 {
+    /** @param array<string, mixed>|null $metadata */
     public function __construct(
         public string $pass_id,
         public ?string $holder_type = null,

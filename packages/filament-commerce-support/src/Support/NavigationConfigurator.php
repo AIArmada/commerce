@@ -14,9 +14,12 @@ class NavigationConfigurator
      * Pre-merge config values, captured once on the first apply() call
      * so getTrueDefaultGroups() / getTrueDefaultOverrides() can read the
      * genuine file-based defaults without settings taint.
+     *
+     * @var array<string, mixed>
      */
     private static array $originalGroupConfig = [];
 
+    /** @var array<string, mixed> */
     private static array $originalItemsConfig = [];
 
     private static bool $captured = false;

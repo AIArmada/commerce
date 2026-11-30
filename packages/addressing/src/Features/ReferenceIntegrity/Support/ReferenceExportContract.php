@@ -59,7 +59,11 @@ final class ReferenceExportContract
             : ['country' => $country, 'code' => $code];
     }
 
-    /** @param array<string, mixed> $key @param array<string, mixed> $data @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $key
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
     public static function record(string $type, array $key, array $data): array
     {
         if (! in_array($type, self::TYPES, true)) {
@@ -87,7 +91,10 @@ final class ReferenceExportContract
         return $value;
     }
 
-    /** @param array<string, mixed> $value @return array<string, mixed> */
+    /**
+     * @param  array<array-key, mixed>  $value
+     * @return array<array-key, mixed>
+     */
     public static function canonicalize(array $value): array
     {
         if (array_is_list($value)) {
@@ -206,7 +213,10 @@ final class ReferenceExportContract
         }
     }
 
-    /** @param array<string, mixed> $data @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
     private static function keyFor(string $type, array $data): array
     {
         $fields = match ($type) {
@@ -257,7 +267,10 @@ final class ReferenceExportContract
         }
     }
 
-    /** @param array<string, mixed> $data @return array{country: string, source: string, source_id: string} */
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{country: string, source: string, source_id: string}
+     */
     private static function areaIdentity(array $data): array
     {
         return [
@@ -303,7 +316,10 @@ final class ReferenceExportContract
         return $data[$field];
     }
 
-    /** @param array<string, mixed> $data @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
     private static function arrayField(array $data, string $field): array
     {
         if (! is_array($data[$field] ?? null) || array_is_list($data[$field])) {
@@ -313,7 +329,10 @@ final class ReferenceExportContract
         return $data[$field];
     }
 
-    /** @param array<string, mixed> $data @return array{country: string, source: string, source_id: string} */
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{country: string, source: string, source_id: string}
+     */
     private static function areaField(array $data, string $field): array
     {
         $area = self::arrayField($data, $field);
@@ -326,7 +345,10 @@ final class ReferenceExportContract
         ];
     }
 
-    /** @param array<string, mixed> $data @return array{country: string, code: string}|array{country: string, name: string} */
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{country: string, code: string}|array{country: string, name: string}
+     */
     private static function stateField(array $data, string $field): array
     {
         $state = self::arrayField($data, $field);
@@ -338,7 +360,10 @@ final class ReferenceExportContract
         ];
     }
 
-    /** @param array<string, mixed> $data @return array{code: string}|array{name: string}|null */
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{code: string}|array{name: string}|null
+     */
     private static function cityStateKey(array $data): ?array
     {
         if ($data['state'] === null) {
@@ -360,7 +385,10 @@ final class ReferenceExportContract
         return ['name' => self::stringField($data['state'], 'name')];
     }
 
-    /** @param array<string, mixed> $data @return array{country: string, code: string} */
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{country: string, code: string}
+     */
     private static function postalCodeField(array $data, string $field): array
     {
         $postalCode = self::arrayField($data, $field);
@@ -369,7 +397,10 @@ final class ReferenceExportContract
         return ['country' => self::stringField($postalCode, 'country'), 'code' => self::stringField($postalCode, 'code')];
     }
 
-    /** @param array<string, mixed> $value @param list<string> $keys */
+    /**
+     * @param  array<string, mixed>  $value
+     * @param  list<string>  $keys
+     */
     private static function assertKeys(array $value, array $keys, string $label): void
     {
         $actual = array_keys($value);

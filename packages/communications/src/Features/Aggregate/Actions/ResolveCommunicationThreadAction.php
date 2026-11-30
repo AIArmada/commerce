@@ -22,6 +22,7 @@ final class ResolveCommunicationThreadAction
         private readonly PayloadRedactor $redactor,
     ) {}
 
+    /** @param array<string, mixed>|null $metadata */
     public function handle(
         string $channel,
         ?string $externalThreadId = null,
@@ -111,6 +112,7 @@ final class ResolveCommunicationThreadAction
         return $thread;
     }
 
+    /** @param array<string, mixed>|null $metadata */
     private function create(
         string $channel,
         ?string $externalThreadId,

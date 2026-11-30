@@ -11,6 +11,7 @@ use Illuminate\Validation\Rule;
 
 final readonly class ValidateSocialProfileData
 {
+    /** @param SocialProfileData|array<array-key, mixed> $data */
     public function execute(SocialProfileData | array $data): SocialProfileData
     {
         if (is_array($data)) {

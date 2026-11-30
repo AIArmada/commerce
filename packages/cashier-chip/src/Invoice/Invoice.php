@@ -25,20 +25,11 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class Invoice implements Arrayable, Jsonable, JsonSerializable
 {
-    /**
-     * The billable model instance.
-     */
     /** @phpstan-var Model&BillableModel */
     protected Model $owner;
 
-    /**
-     * The CHIP purchase data.
-     */
     protected PurchaseData $purchase;
 
-    /**
-     * Create a new invoice instance.
-     */
     /**
      * @phpstan-param Model&BillableModel $owner
      */
@@ -48,41 +39,26 @@ class Invoice implements Arrayable, Jsonable, JsonSerializable
         $this->purchase = $purchase;
     }
 
-    /**
-     * Get the invoice ID (purchase ID).
-     */
     public function id(): string
     {
         return $this->purchase->id;
     }
 
-    /**
-     * Get the invoice number.
-     */
     public function number(): ?string
     {
         return $this->purchase->reference ?? $this->purchase->id;
     }
 
-    /**
-     * Get the invoice date.
-     */
     public function date(): ?CarbonImmutable
     {
         return $this->purchase->getCreatedAt();
     }
 
-    /**
-     * Get the invoice due date.
-     */
     public function dueDate(): ?CarbonImmutable
     {
         return $this->purchase->getDueDate();
     }
 
-    /**
-     * Get the invoice currency.
-     */
     public function currency(): string
     {
         return $this->purchase->getCurrency();
@@ -96,58 +72,38 @@ class Invoice implements Arrayable, Jsonable, JsonSerializable
         return $this->purchase->getAmountInCents();
     }
 
-    /**
-     * Get the total amount formatted.
-     */
     public function total(): string
     {
         return $this->formatAmount($this->rawTotal());
     }
 
-    /**
-     * Get the subtotal (total before tax).
-     */
     public function subtotal(): string
     {
         // CHIP doesn't separate tax, so subtotal equals total
         return $this->total();
     }
 
-    /**
-     * Determine if the invoice has tax.
-     */
     public function hasTax(): bool
     {
         return false;
     }
 
-    /**
-     * Get the tax amount.
-     */
     public function tax(): string
     {
         return $this->formatAmount(0);
     }
 
-    /**
-     * Determine if the invoice has a discount.
-     */
     public function hasDiscount(): bool
     {
         return false;
     }
 
-    /**
-     * Get the discount amount.
-     */
     public function discount(): string
     {
         return $this->formatAmount(0);
     }
 
     /**
-     * Get the line items for the invoice.
-     *
      * @return Collection<int, InvoiceLineItem>
      */
     public function invoiceItems(): Collection
@@ -159,17 +115,11 @@ class Invoice implements Arrayable, Jsonable, JsonSerializable
         });
     }
 
-    /**
-     * Get the invoice status.
-     */
     public function status(): ?string
     {
         return $this->purchase->status;
     }
 
-    /**
-     * Determine if the invoice is paid.
-     */
     public function paid(): bool
     {
         return $this->purchase->isPaid();
@@ -183,9 +133,6 @@ class Invoice implements Arrayable, Jsonable, JsonSerializable
         return $this->paid();
     }
 
-    /**
-     * Determine if the invoice is open (unpaid).
-     */
     public function open(): bool
     {
         return $this->purchase->isPending();
@@ -199,9 +146,6 @@ class Invoice implements Arrayable, Jsonable, JsonSerializable
         return $this->open();
     }
 
-    /**
-     * Determine if the invoice is voided.
-     */
     public function voided(): bool
     {
         return $this->purchase->isCancelled() || $this->purchase->status === 'released';
@@ -215,33 +159,21 @@ class Invoice implements Arrayable, Jsonable, JsonSerializable
         return $this->voided();
     }
 
-    /**
-     * Determine if the invoice is a draft.
-     */
     public function isDraft(): bool
     {
         return $this->purchase->status === 'created';
     }
 
-    /**
-     * Determine if the invoice is uncollectible.
-     */
     public function isUncollectible(): bool
     {
         return $this->purchase->hasError() || $this->purchase->status === 'expired';
     }
 
-    /**
-     * Get the amount due for the invoice.
-     */
     public function amountDue(): string
     {
         return $this->formatAmount($this->rawAmountDue());
     }
 
-    /**
-     * Get the raw amount due for the invoice.
-     */
     public function rawAmountDue(): int
     {
         if ($this->isPaid()) {
@@ -251,17 +183,11 @@ class Invoice implements Arrayable, Jsonable, JsonSerializable
         return $this->rawTotal();
     }
 
-    /**
-     * Get the amount paid on the invoice.
-     */
     public function amountPaid(): string
     {
         return $this->formatAmount($this->rawAmountPaid());
     }
 
-    /**
-     * Get the raw amount paid on the invoice.
-     */
     public function rawAmountPaid(): int
     {
         if ($this->isPaid()) {
@@ -271,17 +197,11 @@ class Invoice implements Arrayable, Jsonable, JsonSerializable
         return 0;
     }
 
-    /**
-     * Get the checkout URL for the invoice.
-     */
     public function checkoutUrl(): ?string
     {
         return $this->purchase->checkout_url;
     }
 
-    /**
-     * Get the customer name.
-     */
     public function customerName(): ?string
     {
         return $this->purchase->client->full_name
@@ -289,9 +209,6 @@ class Invoice implements Arrayable, Jsonable, JsonSerializable
             ?? null;
     }
 
-    /**
-     * Get the customer email.
-     */
     public function customerEmail(): ?string
     {
         return $this->purchase->client->email
@@ -299,17 +216,11 @@ class Invoice implements Arrayable, Jsonable, JsonSerializable
             ?? null;
     }
 
-    /**
-     * Get the customer phone.
-     */
     public function customerPhone(): ?string
     {
         return $this->purchase->client->phone ?? null;
     }
 
-    /**
-     * Get the billable model.
-     */
     /**
      * @phpstan-return Model&BillableModel
      */
@@ -318,17 +229,12 @@ class Invoice implements Arrayable, Jsonable, JsonSerializable
         return $this->owner;
     }
 
-    /**
-     * Get the underlying CHIP purchase.
-     */
     public function asChipPurchase(): PurchaseData
     {
         return $this->purchase;
     }
 
     /**
-     * Get the View instance for the invoice.
-     *
      * @param  array<string, mixed>  $data
      */
     public function view(array $data = []): View
@@ -340,8 +246,6 @@ class Invoice implements Arrayable, Jsonable, JsonSerializable
     }
 
     /**
-     * Capture the invoice as a PDF and return the raw bytes.
-     *
      * @param  array<string, mixed>  $data
      */
     public function pdf(array $data = []): string
@@ -377,8 +281,6 @@ class Invoice implements Arrayable, Jsonable, JsonSerializable
     }
 
     /**
-     * Create an invoice download response.
-     *
      * @param  array<string, mixed>  $data
      */
     public function download(array $data = []): Response
@@ -428,8 +330,6 @@ class Invoice implements Arrayable, Jsonable, JsonSerializable
     }
 
     /**
-     * Get the instance as an array.
-     *
      * @return array<string, mixed>
      */
     public function toArray(): array
@@ -454,8 +354,6 @@ class Invoice implements Arrayable, Jsonable, JsonSerializable
     }
 
     /**
-     * Convert the object to its JSON representation.
-     *
      * @param  int  $options
      */
     public function toJson($options = 0): string
@@ -464,8 +362,6 @@ class Invoice implements Arrayable, Jsonable, JsonSerializable
     }
 
     /**
-     * Prepare the object for JSON serialization.
-     *
      * @return array<string, mixed>
      */
     public function jsonSerialize(): array
@@ -473,9 +369,6 @@ class Invoice implements Arrayable, Jsonable, JsonSerializable
         return $this->toArray();
     }
 
-    /**
-     * Format the given amount into a displayable currency.
-     */
     protected function formatAmount(int $amount): string
     {
         return MoneyFormatter::formatMinor($amount, $this->currency());

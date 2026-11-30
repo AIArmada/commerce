@@ -55,6 +55,7 @@ final readonly class PaymentResult
         );
     }
 
+    /** @param array<string, string> $errors */
     public static function failed(string $message, array $errors = [], ?string $paymentId = null): self
     {
         return new self(

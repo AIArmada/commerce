@@ -32,7 +32,7 @@ use InvalidArgumentException;
  * @property string|null $notes
  * @property string $visibility
  * @property CarbonImmutable|null $verified_at
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Model|null $venue
@@ -86,7 +86,7 @@ final class VenueFacility extends Model
     }
 
     /**
-     * @return BelongsTo<Model, $this>
+     * @return BelongsTo<Venue, $this>
      */
     public function venue(): BelongsTo
     {
@@ -94,7 +94,7 @@ final class VenueFacility extends Model
     }
 
     /**
-     * @return BelongsTo<Model, $this>
+     * @return BelongsTo<VenueSpace, $this>
      */
     public function venueSpace(): BelongsTo
     {

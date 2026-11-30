@@ -94,7 +94,6 @@ final readonly class ClientDetailsData
             'tax_number' => $this->tax_number,
         ];
 
-        // Filter out null values, empty arrays, and empty strings to avoid sending unnecessary fields to CHIP API
         return array_filter($data, fn ($value) => $value !== null && $value !== [] && $value !== '');
     }
 }

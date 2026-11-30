@@ -34,6 +34,7 @@ final readonly class ManageRemindersAction implements WritesReminderRecords
         private readonly EngagementPolicyResolver $policy,
     ) {}
 
+    /** @param array<string, mixed> $options */
     public function setReminder(CanInteract $recipient, Remindable $subject, string $reminderType, array $options = []): Reminder
     {
         EngagementModelGuard::assertContract($recipient, CanInteract::class, 'recipient');
@@ -173,6 +174,7 @@ final readonly class ManageRemindersAction implements WritesReminderRecords
             ->pending();
     }
 
+    /** @param array<string, mixed> $options */
     public function cancelReminder(CanInteract $recipient, Remindable $subject, string $reminderType, array $options = []): void
     {
         EngagementModelGuard::assertContract($recipient, CanInteract::class, 'recipient');
@@ -571,6 +573,10 @@ final readonly class ManageRemindersAction implements WritesReminderRecords
         return $value;
     }
 
+    /**
+     * @param  array<string, mixed>  $options
+     * @return array<string, mixed>
+     */
     public function recordReminder(CanInteract $recipient, Remindable $subject, string $reminderType, array $options = []): array
     {
         return $this->setReminder($recipient, $subject, $reminderType, $options)->toArray();

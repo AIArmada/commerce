@@ -57,7 +57,7 @@ final readonly class OwnerScopedPricingReference
         $model = new $type;
 
         $config = method_exists($type, 'ownerScopeConfig')
-            ? call_user_func([$type, 'ownerScopeConfig'])
+            ? $type::ownerScopeConfig()
             : null;
 
         if (! $config instanceof OwnerScopeConfig) {

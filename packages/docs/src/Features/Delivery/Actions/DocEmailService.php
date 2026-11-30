@@ -49,9 +49,8 @@ final class DocEmailService implements DocumentEmailSender
     }
 
     /**
-     * Send a document to a recipient.
-     *
-     * @param  array<string, mixed>  $variables  Additional template variables
+     * @param  array<string, mixed>  $variables
+     * @param  array<string, mixed>  $metadata
      */
     public function send(
         Doc $doc,
@@ -152,7 +151,7 @@ final class DocEmailService implements DocumentEmailSender
             $doc = $doc->newQuery()->findOrFail($doc->getKey());
         }
 
-        $trigger = $trigger ?? $template?->trigger ?? 'send';
+        $trigger = $trigger ?? $template->trigger ?? 'send';
         $template = $template ?? $this->findTemplate($doc, $trigger);
 
         // Build variables for template
@@ -183,7 +182,7 @@ final class DocEmailService implements DocumentEmailSender
     }
 
     /**
-     * Send a reminder for an overdue document.
+     * @param  array<string, mixed>  $metadata
      */
     public function sendReminder(Doc $doc, string $recipientEmail, array $metadata = [], ?DocEmailTemplate $template = null): DocEmail
     {

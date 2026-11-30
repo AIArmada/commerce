@@ -57,9 +57,6 @@ final class FilamentChipPlugin implements Plugin
         return $this;
     }
 
-    /**
-     * Enable developer-facing resources (statements).
-     */
     public function developerResources(bool $enabled = true): static
     {
         $this->hasDeveloperResources = $enabled;
@@ -75,10 +72,7 @@ final class FilamentChipPlugin implements Plugin
             ->widgets($this->getWidgets());
     }
 
-    public function boot(Panel $panel): void
-    {
-        //
-    }
+    public function boot(Panel $panel): void {}
 
     /**
      * @return array<class-string>
@@ -97,7 +91,6 @@ final class FilamentChipPlugin implements Plugin
     {
         $resources = [];
 
-        // Operator resources (always available with default config)
         if ($this->hasOperatorResources) {
             $resources[] = PurchaseResource::class;
             $resources[] = ClientResource::class;
@@ -106,7 +99,6 @@ final class FilamentChipPlugin implements Plugin
             $resources[] = BankAccountResource::class;
         }
 
-        // Developer resources
         if ($this->hasDeveloperResources) {
             $resources[] = CompanyStatementResource::class;
         }

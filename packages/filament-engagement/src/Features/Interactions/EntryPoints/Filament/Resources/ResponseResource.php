@@ -6,6 +6,8 @@ namespace AIArmada\FilamentEngagement\Features\Interactions\EntryPoints\Filament
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\JsonDisplay;
+use AIArmada\Engagement\Contracts\CanInteract;
+use AIArmada\Engagement\Contracts\Respondable;
 use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use AIArmada\Engagement\Features\Interactions\Models\Response;
 use AIArmada\FilamentEngagement\Support\ActionRecordResolver;
@@ -30,7 +32,7 @@ final class ResponseResource extends Resource
         return config('filament-engagement.navigation.group');
     }
 
-    public static function getNavigationSort(): ?int
+    public static function getNavigationSort(): int
     {
         return (int) config('filament-engagement.resources.navigation_sort.response');
     }
@@ -84,7 +86,7 @@ final class ResponseResource extends Resource
                     ->visible(fn (Response $record): bool => $record->isActive())
                     ->action(function (Response $record): void {
                         $record = ActionRecordResolver::resolve($record);
-                        app(ManageInteractionsAction::class)->cancelResponse($record->responder, $record->respondable);
+                        app(ManageInteractionsAction::class)->cancelResponse(ActionRecordResolver::requireCapability($record->responder, CanInteract::class), ActionRecordResolver::requireCapability($record->respondable, Respondable::class));
                     })
                     ->requiresConfirmation(),
                 Action::make('restore')
@@ -92,7 +94,7 @@ final class ResponseResource extends Resource
                     ->action(function (Response $record): Response {
                         $record = ActionRecordResolver::resolve($record);
 
-                        return app(ManageInteractionsAction::class)->respond($record->responder, $record->respondable, $record->response_type, [
+                        return app(ManageInteractionsAction::class)->respond(ActionRecordResolver::requireCapability($record->responder, CanInteract::class), ActionRecordResolver::requireCapability($record->respondable, Respondable::class), $record->response_type, [
                             'visibility' => $record->visibility,
                             'source' => $record->source,
                             'metadata' => $record->metadata,

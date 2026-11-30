@@ -37,10 +37,7 @@ final class FilamentAffiliatesPlugin implements Plugin
             ->widgets($this->getWidgets());
     }
 
-    public function boot(Panel $panel): void
-    {
-        //
-    }
+    public function boot(Panel $panel): void {}
 
     /** @return list<class-string> */
     private function getResources(): array

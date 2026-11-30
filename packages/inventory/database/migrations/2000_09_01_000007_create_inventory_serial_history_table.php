@@ -8,9 +8,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         Schema::create(config('inventory.database.tables.serial_history', 'inventory_serial_history'), function (Blueprint $table): void {
@@ -18,24 +15,19 @@ return new class extends Migration
 
             $table->foreignUuid('serial_id');
 
-            // What happened
             $table->string('event_type');
             $table->string('previous_status')->nullable();
             $table->string('new_status')->nullable();
 
-            // Location tracking
             $table->foreignUuid('from_location_id')->nullable();
             $table->foreignUuid('to_location_id')->nullable();
 
-            // Related entities
             $table->nullableUuidMorphs('related_to');
             $table->string('reference')->nullable();
 
-            // Actor
             $table->foreignUuid('user_id')->nullable();
             $table->string('actor_name')->nullable();
 
-            // Details
             $table->text('notes')->nullable();
             $jsonType = commerce_json_column_type('inventory', 'jsonb');
             $table->{$jsonType}('metadata')->nullable();
@@ -45,7 +37,6 @@ return new class extends Migration
             $table->timestampTz('occurred_at')->useCurrent();
             $table->timestampsTz();
 
-            // Indexes
             $table->index('serial_id');
             $table->index('event_type');
             $table->index('occurred_at');

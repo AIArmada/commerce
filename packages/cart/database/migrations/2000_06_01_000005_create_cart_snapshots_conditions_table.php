@@ -30,14 +30,13 @@ return new class extends Migration
             $table->boolean('is_discount')->default(false);
             $table->boolean('is_percentage')->default(false);
             $table->boolean('is_global')->default(false);
-            $table->string('parsed_value')->nullable(); // Calculated value
-            $table->{$jsonType}('rules')->nullable(); // Additional rules
+            $table->string('parsed_value')->nullable();
+            $table->{$jsonType}('rules')->nullable();
             $table->integer('order')->default(0);
             $table->{$jsonType}('attributes')->nullable();
             $table->string('item_id')->nullable()->index(); // Cart item ID this applies to (if item-level)
             $table->timestampsTz();
 
-            // Indexes for performance
             $table->index(['cart_id', 'name']);
             $table->index('cart_id');
             $table->index('name');

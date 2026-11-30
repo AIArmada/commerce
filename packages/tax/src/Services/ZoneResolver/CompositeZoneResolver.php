@@ -17,6 +17,7 @@ final class CompositeZoneResolver implements TaxZoneResolverCacheInterface, TaxZ
 
     private DefaultZoneResolver $defaultResolver;
 
+    /** @param array<int, TaxZoneResolverInterface>|null $resolvers */
     public function __construct(
         ?array $resolvers = null,
         ?DefaultZoneResolver $defaultResolver = null,

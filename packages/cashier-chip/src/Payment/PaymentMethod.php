@@ -21,26 +21,18 @@ use ReturnTypeWillChange;
 class PaymentMethod implements Arrayable, Jsonable, JsonSerializable
 {
     /**
-     * The owner of the payment method.
-     *
      * @phpstan-var Model&BillableModel
      */
     protected $owner;
 
-    /**
-     * The CHIP recurring token data.
-     */
+    /** @var array<string, mixed> */
     protected array $recurringToken;
 
     protected ?StoredPaymentMethodData $storedPaymentMethod = null;
 
     /**
-     * Create a new PaymentMethod instance.
+     * @param  array<string, mixed>|StoredPaymentMethodData  $recurringToken
      *
-     * @param  array|StoredPaymentMethodData  $recurringToken  The stored payment method or CHIP recurring token resource
-     * @return void
-     */
-    /**
      * @phpstan-param Model&BillableModel $owner
      */
     public function __construct(Model $owner, array | StoredPaymentMethodData $recurringToken)
@@ -62,8 +54,6 @@ class PaymentMethod implements Arrayable, Jsonable, JsonSerializable
     }
 
     /**
-     * Dynamically get values from the recurring token data.
-     *
      * @return mixed
      */
     public function __get(string $key)
@@ -71,9 +61,6 @@ class PaymentMethod implements Arrayable, Jsonable, JsonSerializable
         return $this->recurringToken[$key] ?? null;
     }
 
-    /**
-     * Get the recurring token ID.
-     */
     public function id(): ?string
     {
         $id = $this->storedPaymentMethod?->recurringToken() ?? ($this->recurringToken['id'] ?? null);
@@ -97,75 +84,48 @@ class PaymentMethod implements Arrayable, Jsonable, JsonSerializable
         return $this->storedPaymentMethod?->last_four;
     }
 
-    /**
-     * Get the expiration month (if available).
-     */
     public function expirationMonth(): ?int
     {
         return null;
     }
 
-    /**
-     * Get the expiration year (if available).
-     */
     public function expirationYear(): ?int
     {
         return null;
     }
 
-    /**
-     * Get the card brand.
-     */
     public function cardBrand(): ?string
     {
         return $this->brand();
     }
 
-    /**
-     * Get the last four digits.
-     */
     public function cardLastFour(): ?string
     {
         return $this->lastFour();
     }
 
-    /**
-     * Get the expiration month.
-     */
     public function cardExpMonth(): ?int
     {
         return $this->expirationMonth();
     }
 
-    /**
-     * Get the expiration year.
-     */
     public function cardExpYear(): ?int
     {
         return $this->expirationYear();
     }
 
-    /**
-     * Get the CHIP recurring token identifier.
-     */
     public function chipToken(): ?string
     {
         return $this->id();
     }
 
-    /**
-     * Get the type of payment method.
-     */
     public function type(): string
     {
-        $type = $this->storedPaymentMethod?->type ?? ($this->recurringToken['payment_method'] ?? null);
+        $type = $this->storedPaymentMethod->type ?? ($this->recurringToken['payment_method'] ?? null);
 
         return is_string($type) ? $type : '';
     }
 
-    /**
-     * Determine if this is the default payment method.
-     */
     public function isDefault(): bool
     {
         if ($this->storedPaymentMethod instanceof StoredPaymentMethodData) {
@@ -177,9 +137,6 @@ class PaymentMethod implements Arrayable, Jsonable, JsonSerializable
         return $defaultMethod instanceof self && $this->id() === $defaultMethod->id();
     }
 
-    /**
-     * Delete the payment method.
-     */
     public function delete(): void
     {
         $paymentMethodId = $this->id();
@@ -192,8 +149,6 @@ class PaymentMethod implements Arrayable, Jsonable, JsonSerializable
     }
 
     /**
-     * Get the Eloquent model instance.
-     *
      * @return Model
      */
     public function owner()
@@ -201,9 +156,7 @@ class PaymentMethod implements Arrayable, Jsonable, JsonSerializable
         return $this->owner;
     }
 
-    /**
-     * Get the underlying recurring token data.
-     */
+    /** @return array<string, mixed> */
     public function asChipRecurringToken(): array
     {
         if ($this->storedPaymentMethod instanceof StoredPaymentMethodData) {
@@ -217,9 +170,6 @@ class PaymentMethod implements Arrayable, Jsonable, JsonSerializable
         return $this->recurringToken;
     }
 
-    /**
-     * Get the instance as an array.
-     */
     public function toArray(): array
     {
         return [
@@ -232,8 +182,6 @@ class PaymentMethod implements Arrayable, Jsonable, JsonSerializable
     }
 
     /**
-     * Convert the object to its JSON representation.
-     *
      * @param  int  $options
      */
     public function toJson($options = 0): string
@@ -241,9 +189,7 @@ class PaymentMethod implements Arrayable, Jsonable, JsonSerializable
         return json_encode($this->jsonSerialize(), $options);
     }
 
-    /**
-     * Convert the object into something JSON serializable.
-     */
+    /** @return array<string, mixed> */
     #[ReturnTypeWillChange]
     public function jsonSerialize(): array
     {

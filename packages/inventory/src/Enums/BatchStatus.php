@@ -14,8 +14,6 @@ enum BatchStatus: string
     case OnHold = 'on_hold';
 
     /**
-     * Get statuses that allow inventory movement.
-     *
      * @return array<self>
      */
     public static function movableStatuses(): array
@@ -24,8 +22,6 @@ enum BatchStatus: string
     }
 
     /**
-     * Get all options for select fields.
-     *
      * @return array<string, string>
      */
     public static function options(): array
@@ -38,9 +34,6 @@ enum BatchStatus: string
         return $options;
     }
 
-    /**
-     * Get a human-readable label.
-     */
     public function label(): string
     {
         return match ($this) {
@@ -53,9 +46,6 @@ enum BatchStatus: string
         };
     }
 
-    /**
-     * Get the badge color for UI.
-     */
     public function color(): string
     {
         return match ($this) {
@@ -68,17 +58,11 @@ enum BatchStatus: string
         };
     }
 
-    /**
-     * Check if batch can be allocated.
-     */
     public function isAllocatable(): bool
     {
         return $this === self::Active;
     }
 
-    /**
-     * Check if batch requires attention.
-     */
     public function requiresAttention(): bool
     {
         return in_array($this, [self::Quarantined, self::Expired, self::Recalled], true);

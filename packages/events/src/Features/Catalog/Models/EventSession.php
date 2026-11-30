@@ -62,7 +62,7 @@ use Spatie\ModelStates\HasStates;
  * @property string|null $registration_mode
  * @property bool|null $issue_passes_for_free
  * @property string|null $status_reason
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Event $event
@@ -174,7 +174,10 @@ class EventSession extends Model implements HasMedia, InheritsOwnerScope
      */
     public function event(): BelongsTo
     {
-        return $this->belongsTo(ModelResolver::eventClass(), 'event_id');
+        /** @var class-string<Event> $eventClass */
+        $eventClass = ModelResolver::eventClass();
+
+        return $this->belongsTo($eventClass, 'event_id');
     }
 
     /**
@@ -396,6 +399,7 @@ class EventSession extends Model implements HasMedia, InheritsOwnerScope
         app(EventLifecycleWorkflow::class)->cancel('session', (string) $this->getKey(), $reason);
     }
 
+    /** @param array<string, mixed> $options */
     public function reschedule(DateTimeInterface $startsAt, ?DateTimeInterface $endsAt = null, array $options = []): void
     {
         app(EventLifecycleWorkflow::class)->reschedule('session', (string) $this->getKey(), $startsAt, $endsAt, $options);

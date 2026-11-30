@@ -19,6 +19,7 @@ final class DiscountCompositionService
     ) {}
 
     /**
+     * @param  array<string, mixed>  $discountData
      * @return array{proposals: array<DiscountProposal>, allocations: array<int, DiscountProposal>, totalDiscount: int}
      */
     public function evaluate(CheckoutSession $session, array $discountData): array

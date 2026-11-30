@@ -15,7 +15,6 @@ return new class extends Migration
 
             $table->uuid('id')->primary();
 
-            // Owner (for multi-tenancy)
             $table->nullableUuidMorphs('owner');
 
             $table->foreignUuid('option_id');
@@ -23,7 +22,6 @@ return new class extends Migration
             $table->string('name'); // e.g., Small, Medium, Large, Red, Blue
             $table->unsignedInteger('position')->default(0);
 
-            // Swatch support
             $table->string('swatch_color', 7)->nullable(); // Hex color
             $table->string('swatch_image')->nullable(); // URL or path
 

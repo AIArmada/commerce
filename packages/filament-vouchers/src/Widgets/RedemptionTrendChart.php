@@ -26,7 +26,7 @@ final class RedemptionTrendChart extends ChartWidget
 
     protected int | string | array $columnSpan = 'full';
 
-    protected function getFilters(): ?array
+    protected function getFilters(): array
     {
         return [
             '7' => 'Last 7 days',

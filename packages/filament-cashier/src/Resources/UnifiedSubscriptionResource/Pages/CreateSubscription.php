@@ -35,7 +35,7 @@ final class CreateSubscription extends CreateRecord
         return app(CreateCustomerSubscription::class)->handle($actor, $data);
     }
 
-    protected function getCreatedNotification(): ?Notification
+    protected function getCreatedNotification(): Notification
     {
         $gateway = $this->data['gateway'] ?? 'unknown';
 

@@ -29,7 +29,7 @@ final class OrganizationResource extends Resource
         return config('filament-organizations.navigation.group');
     }
 
-    public static function getNavigationSort(): ?int
+    public static function getNavigationSort(): int
     {
         return (int) config('filament-organizations.navigation.sort', 10);
     }

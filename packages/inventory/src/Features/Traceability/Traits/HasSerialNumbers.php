@@ -33,8 +33,6 @@ trait HasSerialNumbers
     }
 
     /**
-     * Get available serials for this item.
-     *
      * @return Collection<int, InventorySerial>
      */
     public function availableSerials(): Collection
@@ -57,8 +55,6 @@ trait HasSerialNumbers
     }
 
     /**
-     * Get serials at a specific location.
-     *
      * @return Collection<int, InventorySerial>
      */
     public function serialsAtLocation(string $locationId): Collection
@@ -69,8 +65,6 @@ trait HasSerialNumbers
     }
 
     /**
-     * Get serials by status.
-     *
      * @return Collection<int, InventorySerial>
      */
     public function serialsByStatus(SerialStatus | string $status): Collection
@@ -81,8 +75,6 @@ trait HasSerialNumbers
     }
 
     /**
-     * Get serials by condition.
-     *
      * @return Collection<int, InventorySerial>
      */
     public function serialsByCondition(SerialCondition $condition): Collection
@@ -92,9 +84,6 @@ trait HasSerialNumbers
             ->get();
     }
 
-    /**
-     * Register a new serial number.
-     */
     public function registerSerial(
         string $serialNumber,
         ?string $locationId = null,
@@ -115,8 +104,6 @@ trait HasSerialNumbers
     }
 
     /**
-     * Register multiple serial numbers.
-     *
      * @param  array<int, string>  $serialNumbers
      * @return Collection<int, InventorySerial>
      */
@@ -140,8 +127,6 @@ trait HasSerialNumbers
     }
 
     /**
-     * Get count of serials by status.
-     *
      * @return array<string, int>
      */
     public function serialCountsByStatus(): array
@@ -162,8 +147,6 @@ trait HasSerialNumbers
     }
 
     /**
-     * Get count of serials by condition.
-     *
      * @return array<string, int>
      */
     public function serialCountsByCondition(): array
@@ -182,17 +165,11 @@ trait HasSerialNumbers
         return $result;
     }
 
-    /**
-     * Get total serial count.
-     */
     public function totalSerialCount(): int
     {
         return $this->serials()->count();
     }
 
-    /**
-     * Get available serial count.
-     */
     public function availableSerialCount(): int
     {
         return $this->serials()
@@ -200,9 +177,6 @@ trait HasSerialNumbers
             ->count();
     }
 
-    /**
-     * Get sellable serial count.
-     */
     public function sellableSerialCount(): int
     {
         return $this->serials()
@@ -210,9 +184,6 @@ trait HasSerialNumbers
             ->count();
     }
 
-    /**
-     * Check if any serial is available.
-     */
     public function hasAvailableSerial(): bool
     {
         return $this->serials()
@@ -236,9 +207,6 @@ trait HasSerialNumbers
         return $query->first();
     }
 
-    /**
-     * Find serial by serial number.
-     */
     public function findSerial(string $serialNumber): ?InventorySerial
     {
         return $this->serials()
@@ -246,9 +214,6 @@ trait HasSerialNumbers
             ->first();
     }
 
-    /**
-     * Check if serial number exists for this model.
-     */
     public function hasSerial(string $serialNumber): bool
     {
         return $this->serials()
@@ -256,17 +221,11 @@ trait HasSerialNumbers
             ->exists();
     }
 
-    /**
-     * Get total value of all serials.
-     */
     public function totalSerialValue(): int
     {
         return (int) $this->serials()->sum('unit_cost_minor');
     }
 
-    /**
-     * Get total value of available serials.
-     */
     public function availableSerialValue(): int
     {
         return (int) $this->serials()
@@ -275,8 +234,6 @@ trait HasSerialNumbers
     }
 
     /**
-     * Get serials with expiring warranty.
-     *
      * @return Collection<int, InventorySerial>
      */
     public function serialsWithExpiringWarranty(int $daysAhead = 30): Collection
@@ -290,8 +247,6 @@ trait HasSerialNumbers
     }
 
     /**
-     * Get serials under warranty.
-     *
      * @return Collection<int, InventorySerial>
      */
     public function serialsUnderWarranty(): Collection

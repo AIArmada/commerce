@@ -37,9 +37,6 @@ final class CartManagerWithInventory implements CartManagerInterface
         return $this->manager->{$method}(...$arguments);
     }
 
-    /**
-     * Create from existing CartManagerInterface.
-     */
     public static function fromCartManager(CartManagerInterface $manager): self
     {
         if ($manager instanceof self) {
@@ -125,9 +122,6 @@ final class CartManagerWithInventory implements CartManagerInterface
         return $this->manager->swap($oldIdentifier, $newIdentifier, $instance);
     }
 
-    /**
-     * Set the allocation service.
-     */
     public function setAllocationService(InventoryAllocationService $service): self
     {
         $this->allocationService = $service;
@@ -135,9 +129,6 @@ final class CartManagerWithInventory implements CartManagerInterface
         return $this;
     }
 
-    /**
-     * Get the allocation service.
-     */
     public function getAllocationService(): InventoryAllocationService
     {
         if ($this->allocationService === null) {
@@ -193,9 +184,6 @@ final class CartManagerWithInventory implements CartManagerInterface
         );
     }
 
-    /**
-     * Extend inventory allocations for the current cart.
-     */
     public function extendInventoryAllocations(int $minutes): int
     {
         return $this->getAllocationService()->extendAllocations(
@@ -205,8 +193,6 @@ final class CartManagerWithInventory implements CartManagerInterface
     }
 
     /**
-     * Get all allocations for the current cart.
-     *
      * @return Collection<int, InventoryAllocation>
      */
     public function getInventoryAllocations(): Collection
@@ -231,9 +217,6 @@ final class CartManagerWithInventory implements CartManagerInterface
         return (new CartStockValidationQuery($this->getAllocationService()))->validate($cart);
     }
 
-    /**
-     * Get the cart identifier for allocations.
-     */
     private function getCartIdentifier(): string
     {
         return CartReservationIdentity::fromCart($this->getCurrentCart());

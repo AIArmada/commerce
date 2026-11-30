@@ -68,6 +68,7 @@ abstract class OccurrenceStatus extends State implements HasColor
             ->allowTransition(Completed::class, Archived::class);
     }
 
+    /** @return array<string, string> */
     public static function options(): array
     {
         return [

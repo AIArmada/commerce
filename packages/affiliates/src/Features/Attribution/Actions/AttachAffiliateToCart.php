@@ -94,6 +94,7 @@ final readonly class AttachAffiliateToCart implements CartAttribution
             ->update(['expires_at' => CarbonImmutable::now()]);
     }
 
+    /** @param array<string, mixed> $context */
     private function attachLocked(AffiliateProfile $affiliate, Cart $cart, array $context): ?AffiliateAttributionData
     {
         if (! $affiliate->canBeAttributed) {
@@ -150,7 +151,7 @@ final readonly class AttachAffiliateToCart implements CartAttribution
         $this->pruneAttributionOverflow($identifier, $instance, $affiliate->reference->ownerType, $affiliate->reference->ownerId);
 
         if ($this->shouldDispatch('dispatch_attributed')) {
-            $this->events?->dispatch(
+            $this->events->dispatch(
                 new AffiliateAttributed(
                     $affiliate->data,
                     $attribution->toData()
@@ -167,6 +168,10 @@ final readonly class AttachAffiliateToCart implements CartAttribution
         return $attributionData;
     }
 
+    /**
+     * @param  array<string, mixed>  $context
+     * @return array<string, mixed>
+     */
     private function buildAttributionPayload(AffiliateProfile $affiliate, ?Cart $cart, array $context): array
     {
         $expiresAt = null;
@@ -233,6 +238,7 @@ final readonly class AttachAffiliateToCart implements CartAttribution
         ];
     }
 
+    /** @param array<string, mixed> $payload */
     private function recordTouchpoint(
         AffiliateAttribution $attribution,
         AffiliateProfile $affiliate,
@@ -274,6 +280,7 @@ final readonly class AttachAffiliateToCart implements CartAttribution
         $touchpoint->save();
     }
 
+    /** @param array<string, mixed> $payload */
     private function fillAttribution(AffiliateAttribution $attribution, array $payload): void
     {
         $nullableKeys = ['expires_at'];
@@ -307,6 +314,7 @@ final readonly class AttachAffiliateToCart implements CartAttribution
         return $query->lockForUpdate()->first();
     }
 
+    /** @return list<string> */
     private function resolveCookieCandidates(?string $cookieValue): array
     {
         if (! is_string($cookieValue) || $cookieValue === '') {
@@ -426,6 +434,10 @@ final readonly class AttachAffiliateToCart implements CartAttribution
         return null;
     }
 
+    /**
+     * @param  array<string, mixed>  $context
+     * @return array<string, mixed>
+     */
     private function mergeMetadata(array $context): array
     {
         $metadata = $context['metadata'] ?? Arr::only($context, ['coupon', 'notes', 'utm']);

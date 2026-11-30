@@ -24,7 +24,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $description
  * @property int $sort_order
  * @property bool $is_active
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Collection<int, EventTermPolicy> $policies
@@ -55,7 +55,7 @@ final class EventTerm extends Model
         ];
     }
 
-    public function delete(): ?bool
+    public function delete(): bool
     {
         if (! $this->exists) {
             return false;

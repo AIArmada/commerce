@@ -65,8 +65,6 @@ final class InventoryAllocation extends Model implements Auditable
     protected static string $ownerScopeConfigKey = 'inventory.owner';
 
     /**
-     * The attributes that are mass assignable.
-     *
      * @var list<string>
      */
     protected $fillable = [
@@ -81,17 +79,11 @@ final class InventoryAllocation extends Model implements Auditable
         'expires_at',
     ];
 
-    /**
-     * Get the table associated with the model.
-     */
     public function getTable(): string
     {
         return config('inventory.database.tables.allocations', 'inventory_allocations');
     }
 
-    /**
-     * Get the inventoryable model (Product, Variant, etc.)
-     */
     public function inventoryable(): MorphTo
     {
         return $this->morphTo();
@@ -105,25 +97,17 @@ final class InventoryAllocation extends Model implements Auditable
         return $this->belongsTo(InventoryReservation::class, 'reservation_group_id');
     }
 
-    /**
-     * Check if the allocation has expired.
-     */
     public function isExpired(): bool
     {
         return $this->expires_at->lte(CarbonImmutable::now());
     }
 
-    /**
-     * Check if the allocation is still active (not expired).
-     */
     public function isActive(): bool
     {
         return ! $this->isExpired();
     }
 
     /**
-     * Scope to filter by cart ID.
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -133,8 +117,6 @@ final class InventoryAllocation extends Model implements Auditable
     }
 
     /**
-     * Scope to filter active (non-expired) allocations.
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -144,8 +126,6 @@ final class InventoryAllocation extends Model implements Auditable
     }
 
     /**
-     * Scope to filter expired allocations.
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -155,8 +135,6 @@ final class InventoryAllocation extends Model implements Auditable
     }
 
     /**
-     * Scope to filter by location.
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -165,9 +143,6 @@ final class InventoryAllocation extends Model implements Auditable
         return $query->where('location_id', $locationId);
     }
 
-    /**
-     * Create a new factory instance for the model.
-     */
     protected static function newFactory(): InventoryAllocationFactory
     {
         return InventoryAllocationFactory::new();
@@ -217,8 +192,6 @@ final class InventoryAllocation extends Model implements Auditable
     }
 
     /**
-     * Get the attributes that should be cast.
-     *
      * @return array<string, string>
      */
     protected function casts(): array

@@ -24,6 +24,7 @@ final class SavedSignalReportResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'name';
 
+    /** @return Builder<SavedSignalReport> */
     public static function getEloquentQuery(): Builder
     {
         $query = SavedSignalReport::query()->forOwner()->with('segment');
@@ -40,7 +41,7 @@ final class SavedSignalReportResource extends Resource
         return config('filament-signals.navigation.group');
     }
 
-    public static function getNavigationSort(): ?int
+    public static function getNavigationSort(): int
     {
         return (int) config('filament-signals.resources.navigation_sort.saved_reports', 32);
     }

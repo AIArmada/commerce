@@ -74,7 +74,7 @@ final class VouchersReferralFulfillment implements ReferralRewardFulfillment
         $currency = $reward->currency;
         $value = $reward->amountMinor ?? ($spec['voucher']['value'] ?? null);
 
-        if ($currency === null || ! is_string($currency) || $currency === '') {
+        if ($currency === null || $currency === '') {
             return ReferralFulfillmentResult::failed('Voucher rewards require a frozen currency.');
         }
 

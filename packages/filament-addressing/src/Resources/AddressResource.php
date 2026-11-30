@@ -40,7 +40,7 @@ final class AddressResource extends Resource
         return (bool) config('filament-addressing.navigation.enabled', true);
     }
 
-    public static function getNavigationSort(): ?int
+    public static function getNavigationSort(): int
     {
         return config('filament-addressing.navigation.sort', 80) + 2;
     }
@@ -55,7 +55,10 @@ final class AddressResource extends Resource
      */
     public static function getEloquentQuery(): Builder
     {
-        return OwnerUiScope::apply(parent::getEloquentQuery(), includeGlobal: false);
+        /** @var Builder<Address> $query */
+        $query = parent::getEloquentQuery();
+
+        return OwnerUiScope::apply($query, includeGlobal: false);
     }
 
     public static function table(Table $table): Table

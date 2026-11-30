@@ -20,7 +20,7 @@ final class DefaultEventRegistrationEligibility implements EventRegistrationElig
     public function ensureEligible(EventRegistrationScopeData $scope): void
     {
         $event = $this->catalog->describeScope('event', $scope->eventId);
-        $eventStatus = $event?->status ?? '';
+        $eventStatus = $event->status ?? '';
 
         if (! $this->lifecyclePolicy->canAcceptRegistrationsForEvent($eventStatus)) {
             throw new EventRegistrationNotAvailableException(sprintf(
@@ -32,7 +32,7 @@ final class DefaultEventRegistrationEligibility implements EventRegistrationElig
 
         if ($scope->occurrenceId !== null) {
             $occurrence = $this->catalog->describeScope('occurrence', $scope->occurrenceId);
-            $occurrenceStatus = $occurrence?->status ?? '';
+            $occurrenceStatus = $occurrence->status ?? '';
 
             if (! $this->lifecyclePolicy->canAcceptRegistrations($occurrenceStatus)) {
                 throw new EventRegistrationNotAvailableException(sprintf(
@@ -45,7 +45,7 @@ final class DefaultEventRegistrationEligibility implements EventRegistrationElig
 
         if ($scope->sessionId !== null) {
             $session = $this->catalog->describeScope('session', $scope->sessionId);
-            $sessionStatus = $session?->status ?? '';
+            $sessionStatus = $session->status ?? '';
 
             if (! $this->lifecyclePolicy->canAcceptRegistrationsForSession($sessionStatus)) {
                 throw new EventRegistrationNotAvailableException(sprintf(

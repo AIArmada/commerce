@@ -19,6 +19,7 @@ use UnitEnum;
 
 final class ManageGrowthSettings extends Page
 {
+    /** @var array<string, mixed>|null */
     public ?array $data = [];
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-cog-6-tooth';

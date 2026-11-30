@@ -82,7 +82,6 @@ final readonly class PurchaseData
         // Sanitize UUID fields - PostgreSQL UUID columns cannot accept empty strings
         $data = self::sanitizeUuidFields($data);
 
-        // For timestamps, convert string dates to timestamps if needed
         $created_on = $data['created_on'] ?? null;
         if (is_string($created_on)) {
             $created_on = strtotime($created_on) ?: null;
@@ -165,41 +164,27 @@ final readonly class PurchaseData
         );
     }
 
-    /**
-     * Get the checkout URL for this purchase.
-     */
     public function getCheckoutUrl(): ?string
     {
         return $this->checkout_url;
     }
 
-    /**
-     * Get the currency code for this purchase.
-     */
     public function getCurrency(): string
     {
         return $this->purchase->currency;
     }
 
-    /**
-     * Get the client ID associated with this purchase.
-     */
     public function getClientId(): ?string
     {
         return $this->client_id;
     }
 
-    /**
-     * Check if this purchase uses a recurring token.
-     */
     public function isRecurring(): bool
     {
         return $this->is_recurring_token;
     }
 
     /**
-     * Get the purchase metadata.
-     *
      * @return array<string, mixed>|null
      */
     public function getMetadata(): ?array
@@ -211,17 +196,11 @@ final readonly class PurchaseData
         return $this->purchase->metadata;
     }
 
-    /**
-     * Get the total amount as Money object.
-     */
     public function getAmount(): Money
     {
         return $this->purchase->total;
     }
 
-    /**
-     * Get the total amount in cents for API communication.
-     */
     public function getAmountInCents(): int
     {
         return $this->purchase->getTotalInCents();
@@ -323,17 +302,11 @@ final readonly class PurchaseData
         return $this->referral_code !== null;
     }
 
-    /**
-     * Get the refundable amount as Money object.
-     */
     public function getRefundableAmount(): Money
     {
         return $this->refundable_amount;
     }
 
-    /**
-     * Get the refundable amount in cents for API communication.
-     */
     public function getRefundableAmountInCents(): int
     {
         return (int) $this->refundable_amount->getAmount();

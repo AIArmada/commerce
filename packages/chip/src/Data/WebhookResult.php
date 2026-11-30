@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Chip\Data;
 
-/**
- * Result of webhook processing.
- */
 final readonly class WebhookResult
 {
     public function __construct(
@@ -17,9 +14,6 @@ final readonly class WebhookResult
         public array $meta = [],
     ) {}
 
-    /**
-     * Create a successful handled result.
-     */
     public static function handled(?string $message = null): self
     {
         return new self(
@@ -42,8 +36,6 @@ final readonly class WebhookResult
     }
 
     /**
-     * Create a failed result.
-     *
      * @param  array<string, mixed>  $meta
      */
     public static function failed(string $message, array $meta = []): self

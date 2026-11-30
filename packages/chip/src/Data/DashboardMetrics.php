@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Chip\Data;
 
-/**
- * Aggregated dashboard metrics.
- */
 final readonly class DashboardMetrics
 {
     public function __construct(

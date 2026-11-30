@@ -7,6 +7,7 @@ namespace AIArmada\Addressing\Contracts;
 interface CityDatasetSeeder
 {
     /**
+     * @param  array<int, mixed>|null  $cities
      * @param  ?callable(string, int, int, ?string=): void  $progress
      * @return array<string, int>
      */

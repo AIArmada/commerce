@@ -82,10 +82,11 @@ trait HasAddresses
         return $addresses->first(function (Address $address) use ($type, $now): bool {
             $pivot = $address->pivot;
 
-            return (bool) $pivot?->is_primary
-                && ($type === null || $pivot?->type === $type)
-                && ($pivot?->valid_from === null || $pivot->valid_from <= $now)
-                && ($pivot?->valid_until === null || $pivot->valid_until >= $now);
+            return $pivot instanceof Model
+                && (bool) $pivot->is_primary
+                && ($type === null || $pivot->type === $type)
+                && ($pivot->valid_from === null || $pivot->valid_from <= $now)
+                && ($pivot->valid_until === null || $pivot->valid_until >= $now);
         });
     }
 
@@ -296,14 +297,16 @@ trait HasAddresses
     }
 
     /**
-     * @param  Builder<Address>|MorphToMany<Address, $this>  $query
-     * @return Builder<Address>|MorphToMany<Address, $this>
+     * @template TQuery of Builder<Address>|MorphToMany<Address, *>
+     *
+     * @param  TQuery  $query
+     * @return TQuery
      */
     private function validAddressQuery(Builder | MorphToMany $query): Builder | MorphToMany
     {
         $now = CarbonImmutable::now();
 
-        return $query
+        $query
             ->where(function (Builder $q) use ($now): void {
                 $pivotTable = AddressingTableResolver::resolve('addressables');
                 $q->whereNull("{$pivotTable}.valid_from")
@@ -314,5 +317,7 @@ trait HasAddresses
                 $q->whereNull("{$pivotTable}.valid_until")
                     ->orWhere("{$pivotTable}.valid_until", '>=', $now);
             });
+
+        return $query;
     }
 }

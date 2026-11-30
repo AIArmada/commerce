@@ -81,7 +81,7 @@ final class FundedRewardFinancialReadinessChecker implements RewardFinancialRead
         $epoch = $award->obligationEpoch;
         $obligated = $award->obligatedMinor;
 
-        if (is_int($epoch) && is_int($obligated) && $obligated > 0) {
+        if ($obligated > 0) {
             $retired = RewardBudgetMovement::query()
                 ->where('movement_key', RewardBudgetLedger::releaseObligateKey((string) $award->id, $epoch))
                 ->exists();

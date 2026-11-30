@@ -108,7 +108,6 @@ test('analyzeMonthly returns correct cohort data', function (): void {
         CarbonImmutable::parse('2024-02-29')
     );
 
-    // Assert Cohort 2024-01
     expect($results)->toHaveKey('2024-01');
     $janCohort = $results['2024-01'];
 
@@ -125,7 +124,6 @@ test('analyzeMonthly returns correct cohort data', function (): void {
     // Check Month 1 (Feb) for Jan Cohort
     expect($janCohort['monthly_breakdown'][1]['revenue'])->toBe(5000);
 
-    // Assert Cohort 2024-02
     expect($results)->toHaveKey('2024-02');
     $febCohort = $results['2024-02'];
 

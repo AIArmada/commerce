@@ -28,8 +28,6 @@ use LogicException;
  * @property int $version
  * @property CarbonImmutable $effective_from
  * @property string $material_terms_hash
- * @property array $rules
- * @property array $terms
  * @property string|null $published_by_type
  * @property string|null $published_by_id
  * @property CarbonImmutable $published_at

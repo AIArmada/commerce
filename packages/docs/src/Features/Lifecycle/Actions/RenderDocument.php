@@ -138,6 +138,7 @@ final readonly class RenderDocument implements DocumentRendering
         return max(0, min(100, (int) $value));
     }
 
+    /** @param array<string, mixed> $block */
     private function renderBlock(Doc $doc, array $block, RenderAudience $audience): string
     {
         $type = DocTemplateBlockType::from((string) $block['type']);
@@ -162,6 +163,7 @@ final readonly class RenderDocument implements DocumentRendering
         };
     }
 
+    /** @param array<string, mixed> $data */
     private function renderHeader(Doc $doc, array $data): string
     {
         $label = e((string) ($data['label'] ?? Str::headline((string) $doc->doc_type)));
@@ -179,6 +181,7 @@ final readonly class RenderDocument implements DocumentRendering
         HTML;
     }
 
+    /** @param array<string, mixed> $data */
     private function renderParties(Doc $doc, array $data): string
     {
         $companyTitle = e((string) ($data['company_label'] ?? 'From'));
@@ -211,6 +214,7 @@ final readonly class RenderDocument implements DocumentRendering
         return "<div><h2>{$title}</h2>{$body}</div>";
     }
 
+    /** @param array<string, mixed> $data */
     private function renderMetadata(Doc $doc, array $data): string
     {
         $title = e((string) ($data['label'] ?? 'Document Details'));
@@ -241,6 +245,7 @@ final readonly class RenderDocument implements DocumentRendering
         return '<section class="doc-block doc-prose">' . $html . '</section>';
     }
 
+    /** @param array<string, mixed> $data */
     private function renderStaticRichText(Doc $doc, array $data): string
     {
         $content = is_array($data['content'] ?? null) ? $data['content'] : null;
@@ -253,6 +258,7 @@ final readonly class RenderDocument implements DocumentRendering
         return '<section class="doc-block doc-prose">' . $html . '</section>';
     }
 
+    /** @param array<string, mixed> $data */
     private function renderItems(Doc $doc, array $data): string
     {
         $items = $doc->items ?? [];
@@ -303,6 +309,7 @@ final readonly class RenderDocument implements DocumentRendering
         HTML;
     }
 
+    /** @param array<string, mixed> $data */
     private function renderTotals(Doc $doc, array $data): string
     {
         $title = e((string) ($data['label'] ?? 'Totals'));
@@ -324,6 +331,7 @@ final readonly class RenderDocument implements DocumentRendering
         HTML;
     }
 
+    /** @param array<string, mixed> $data */
     private function renderNotesTerms(Doc $doc, array $data): string
     {
         $notesLabel = e((string) ($data['notes_label'] ?? 'Notes'));
@@ -338,6 +346,7 @@ final readonly class RenderDocument implements DocumentRendering
         return '<section class="doc-block doc-notes-terms">' . $notes . $terms . '</section>';
     }
 
+    /** @param array<string, mixed> $data */
     private function renderSignaturePayment(array $data): string
     {
         $label = e((string) ($data['label'] ?? 'Signature / Payment Instructions'));
@@ -350,6 +359,7 @@ final readonly class RenderDocument implements DocumentRendering
         return "<section class=\"doc-block\"><h2>{$label}</h2><p>{$body}</p></section>";
     }
 
+    /** @param array<string, mixed> $data */
     private function renderFooter(array $data): string
     {
         $text = e((string) ($data['text'] ?? 'Thank you for your business.'));

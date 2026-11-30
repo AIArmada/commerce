@@ -29,10 +29,8 @@ return new class extends Migration
             $table->timestampTz('created_at');
             $table->timestampTz('updated_at');
 
-            // Owner scoping
             $table->nullableMorphs('owner');
 
-            // Useful indexes for processing incoming webhook deliveries
             $table->index('email');
             $table->index('created_at');
         });

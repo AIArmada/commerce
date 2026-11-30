@@ -28,6 +28,7 @@ final class UpdateSocialProfileAction
         return $value instanceof CarbonImmutable ? $value : CarbonImmutable::parse($value);
     }
 
+    /** @param SocialProfileData|array<array-key, mixed> $data */
     public function execute(SocialProfile $profile, SocialProfileData | array $data): SocialProfile
     {
         $data = app(ValidateSocialProfileData::class)->execute($data);

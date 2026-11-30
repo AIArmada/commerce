@@ -60,7 +60,7 @@ final class SocialProfileImporter extends Importer
      * intentionally not implemented because social profiles have no natural
      * unique key.
      */
-    public function resolveRecord(): ?SocialProfile
+    public function resolveRecord(): SocialProfile
     {
         return new SocialProfile;
     }

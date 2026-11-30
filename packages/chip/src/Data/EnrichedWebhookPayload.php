@@ -9,9 +9,6 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Throwable;
 
-/**
- * Enriched webhook payload with local context.
- */
 final readonly class EnrichedWebhookPayload
 {
     public function __construct(
@@ -27,8 +24,6 @@ final readonly class EnrichedWebhookPayload
     ) {}
 
     /**
-     * Create from raw webhook payload.
-     *
      * @param  array<string, mixed>  $payload
      */
     public static function fromPayload(string $event, array $payload, ?string $localPurchaseId = null, ?RecordReference $owner = null): self

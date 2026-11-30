@@ -10,9 +10,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         $tableName = config('cart.database.conditions_table', 'conditions');
@@ -22,18 +19,15 @@ return new class extends Migration
             $table->uuid('id')->primary();
             $table->string('owner_scope')->default('global');
 
-            // Core identification
             $table->string('name');
             $table->string('display_name')->nullable();
             $table->text('description')->nullable();
 
-            // Condition definition
             $table->string('type'); // discount, tax, fee, shipping, etc.
             $table->string('target'); // cart@cart_subtotal/aggregate, etc. (DSL string for UI/filtering)
             $table->{$jsonType}('target_definition'); // structured scope/phase/application payload
             $table->string('value'); // e.g., "-10%", "+5", "15"
 
-            // Computed fields
             $table->string('operator')->nullable(); // +, -, *, /, %
             $table->boolean('is_charge')->default(false);
             $table->boolean('is_dynamic')->default(false);
@@ -41,12 +35,10 @@ return new class extends Migration
             $table->boolean('is_percentage')->default(false);
             $table->string('parsed_value')->nullable();
 
-            // Configuration
             $table->integer('order')->default(0);
             $table->{$jsonType}('attributes')->nullable();
             $table->{$jsonType}('rules')->nullable();
 
-            // Status
             $table->boolean('is_global')->default(false);
             $table->boolean('is_active')->default(false);
 
@@ -57,7 +49,6 @@ return new class extends Migration
 
             $table->unique(['owner_scope', 'name']);
 
-            // Indexes for filtering and sorting
             $table->index(['type', 'is_active']);
             $table->index(['target', 'is_active']);
             $table->index('is_charge');

@@ -27,7 +27,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $reviewer_note
  * @property CarbonImmutable|null $reviewed_at
  * @property CarbonImmutable|null $cancelled_at
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Model|null $manageable
@@ -73,12 +73,12 @@ final class EventManagementAssignmentRequest extends Model
         return $this->morphTo();
     }
 
-    protected static function eventOwnerRelation(): ?string
+    protected static function eventOwnerRelation(): null
     {
         return null;
     }
 
-    protected static function eventOwnerMorphRelation(): ?string
+    protected static function eventOwnerMorphRelation(): string
     {
         return 'manageable';
     }

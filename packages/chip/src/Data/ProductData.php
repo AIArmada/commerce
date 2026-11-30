@@ -40,9 +40,6 @@ final readonly class ProductData
         );
     }
 
-    /**
-     * Create a Product with Money objects directly.
-     */
     public static function make(
         string $name,
         Money $price,
@@ -65,25 +62,16 @@ final readonly class ProductData
         );
     }
 
-    /**
-     * Get the currency code for this product.
-     */
     public function getCurrency(): string
     {
         return $this->price->getCurrency()->getCurrency();
     }
 
-    /**
-     * Get the price in cents (minor units) for API communication.
-     */
     public function getPriceInCents(): int
     {
         return (int) $this->price->getAmount();
     }
 
-    /**
-     * Get the discount in cents (minor units) for API communication.
-     */
     public function getDiscountInCents(): int
     {
         return (int) $this->discount->getAmount();
@@ -269,9 +257,6 @@ final readonly class ProductData
         return [$numerator, '1' . str_repeat('0', -$shift)];
     }
 
-    /**
-     * Get the total price in cents for API communication.
-     */
     public function getTotalPriceInCents(): int
     {
         return (int) $this->getTotalPrice()->getAmount();

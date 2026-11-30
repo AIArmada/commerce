@@ -57,9 +57,9 @@ final class BankAccountStatusWidget extends ChartWidget
     }
 
     /**
-     * @return array<string, mixed>|null
+     * @return array<string, mixed>
      */
-    protected function getOptions(): ?array
+    protected function getOptions(): array
     {
         return [
             'plugins' => [

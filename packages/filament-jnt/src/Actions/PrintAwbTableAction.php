@@ -53,7 +53,7 @@ final class PrintAwbTableAction extends Action
                 }
 
                 try {
-                    $url = app(PrintableWaybill::class)->url((string) $record->getKey(), Filament::auth()?->id());
+                    $url = app(PrintableWaybill::class)->url((string) $record->getKey(), Filament::auth()->id());
 
                     if ($url !== null) {
                         $livewire->js('window.open(' . json_encode($url) . ', "_blank", "noopener,noreferrer")');

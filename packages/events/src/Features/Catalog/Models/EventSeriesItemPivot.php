@@ -48,6 +48,7 @@ final class EventSeriesItemPivot extends Pivot
         return $result;
     }
 
+    /** @param array<string, mixed> $attributes */
     public function setRawAttributes(array $attributes, $sync = false): static
     {
         parent::setRawAttributes($attributes, $sync);

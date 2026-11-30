@@ -39,9 +39,9 @@ return new class extends Migration
             $table->{$jsonType}('payment')->nullable(); // Full payment object from API
 
             // Additional API objects
-            $table->{$jsonType}('issuer_details'); // Company/brand details
-            $table->{$jsonType}('transaction_data'); // Payment method specific data
-            $table->{$jsonType}('status_history'); // Status change tracking
+            $table->{$jsonType}('issuer_details');
+            $table->{$jsonType}('transaction_data');
+            $table->{$jsonType}('status_history');
 
             // Status and workflow - All official CHIP purchase statuses
             $table->string('status', 32)
@@ -62,10 +62,8 @@ return new class extends Migration
             $table->timestampTz('refunded_at')->nullable()
                 ->comment('Timestamp when payment was refunded.');
 
-            // Timestamps
             $table->bigInteger('viewed_on')->nullable();
 
-            // Configuration flags
             $table->boolean('send_receipt')->default(false);
             $table->boolean('is_test')->default(false);
             $table->boolean('is_recurring_token')->default(false);
@@ -73,26 +71,21 @@ return new class extends Migration
             $table->boolean('skip_capture')->default(false);
             $table->boolean('force_recurring')->default(false);
 
-            // Invoice and reference fields
             $table->string('reference', 128)->nullable();
             $table->string('reference_generated')->nullable();
             $table->text('notes')->nullable();
             $table->string('issued')->nullable(); // ISO 8601 date format
             $table->bigInteger('due')->nullable(); // Unix timestamp
 
-            // Refund information
             $table->string('refund_availability', 32)
                 ->default('all')
                 ->comment('Backed by CHIP refund availability values.');
             $table->unsignedBigInteger('refundable_amount')->default(0);
 
-            // Currency conversion data
             $table->{$jsonType}('currency_conversion')->nullable();
 
-            // Payment methods and restrictions
             $table->{$jsonType}('payment_method_whitelist')->nullable();
 
-            // URLs and redirects
             $table->string('success_redirect', 500)->nullable();
             $table->string('failure_redirect', 500)->nullable();
             $table->string('cancel_redirect', 500)->nullable();
@@ -101,7 +94,6 @@ return new class extends Migration
             $table->string('checkout_url', 500)->nullable();
             $table->string('direct_post_url', 500)->nullable();
 
-            // Platform and creation details
             $table->string('creator_agent', 32)->nullable();
             $table->string('platform', 16)
                 ->default('api')
@@ -111,28 +103,23 @@ return new class extends Migration
                 ->comment('Expected values: purchases, billing_invoices, billing_subscriptions, billing_subscriptions_invoice.');
             $table->string('created_from_ip')->nullable();
 
-            // Additional flags
             $table->boolean('marked_as_paid')->default(false);
             $table->string('order_id')->nullable();
 
-            // Metadata for additional application-specific data
             $table->{$jsonType}('metadata')->nullable();
             $table->char('idempotency_scope_hash', 64)->nullable()->unique();
 
-            // Owner scoping
             $table->nullableMorphs('owner');
 
-            // Laravel timestamps for internal use
             $table->timestampsTz();
 
-            // Indexes for optimal query performance
             $table->index(['status', 'is_test']);
             $table->index(['brand_id', 'is_test']);
             $table->index(['company_id', 'is_test']);
             $table->index('created_on');
             $table->index('viewed_on');
             $table->index('due');
-            $table->index('order_id'); // For order lookup queries
+            $table->index('order_id');
             $table->index(['payment_method', 'status', 'created_at']);
             $table->index(['status', 'created_at']);
         });

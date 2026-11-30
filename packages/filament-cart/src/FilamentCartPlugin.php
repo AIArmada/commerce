@@ -43,10 +43,7 @@ final class FilamentCartPlugin implements Plugin
             ->widgets($this->getWidgets());
     }
 
-    public function boot(Panel $panel): void
-    {
-        //
-    }
+    public function boot(Panel $panel): void {}
 
     /**
      * @return array<class-string>

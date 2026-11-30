@@ -23,6 +23,7 @@ final class CreateTrackingTokenAction
         private readonly TrackingDeliveryEvents $deliveries,
     ) {}
 
+    /** @param array<string, mixed>|null $metadata */
     public function handle(
         string $deliveryId,
         string $kind,

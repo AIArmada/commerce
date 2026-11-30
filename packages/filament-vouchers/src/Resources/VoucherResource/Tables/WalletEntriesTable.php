@@ -117,14 +117,14 @@ final class WalletEntriesTable
 
                 IconColumn::make('is_expired')
                     ->label('Expired?')
-                    ->state(fn (VoucherWallet $record, HasTable $livewire): bool => $stateFor($record, $livewire)?->expired ?? false)
+                    ->state(fn (VoucherWallet $record, HasTable $livewire): bool => $stateFor($record, $livewire)->expired ?? false)
                     ->boolean()
                     ->trueIcon(Heroicon::OutlinedXCircle)
                     ->falseIcon(Heroicon::OutlinedCheckCircle)
                     ->trueColor('danger')
                     ->falseColor('success')
                     ->tooltip(
-                        fn (VoucherWallet $record, HasTable $livewire): string => ($stateFor($record, $livewire)?->expired ?? false)
+                        fn (VoucherWallet $record, HasTable $livewire): string => ($stateFor($record, $livewire)->expired ?? false)
                         ? 'This voucher has expired'
                         : 'This voucher is still valid'
                     )
@@ -233,14 +233,14 @@ final class WalletEntriesTable
                     ->color('success')
                     ->requiresConfirmation()
                     ->action(function (Collection $records): void {
-                        app(WalletTimestampTransition::class)->handleMany($records->map(static fn (VoucherWallet $record): string => (string) $record->getKey())->values()->all(), true);
+                        app(WalletTimestampTransition::class)->handleMany($records->map(static fn ($record): string => (string) $record->getKey())->values()->all(), true);
                     }),
 
                 DeleteBulkAction::make()
                     ->label('Remove from Wallets')
                     ->authorize(fn (): bool => FilamentPermission::hasAbility('voucher.delete'))
                     ->action(function (Collection $records): void {
-                        app(WalletEntryDeletion::class)->handleMany($records->map(static fn (VoucherWallet $record): string => (string) $record->getKey())->values()->all());
+                        app(WalletEntryDeletion::class)->handleMany($records->map(static fn ($record): string => (string) $record->getKey())->values()->all());
                     }),
             ])
             ->recordUrl(null);

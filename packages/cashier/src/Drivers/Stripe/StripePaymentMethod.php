@@ -20,9 +20,6 @@ class StripePaymentMethod implements PaymentMethodContract
 {
     protected PaymentMethod $paymentMethod;
 
-    /**
-     * Create a new Stripe payment method wrapper.
-     */
     public function __construct(mixed $paymentMethod, protected ?BillableContract $billable = null)
     {
         if (! $paymentMethod instanceof PaymentMethod) {
@@ -32,65 +29,41 @@ class StripePaymentMethod implements PaymentMethodContract
         $this->paymentMethod = $paymentMethod;
     }
 
-    /**
-     * Get the payment method ID.
-     */
     public function id(): string
     {
         return $this->paymentMethod->asStripePaymentMethod()->id;
     }
 
-    /**
-     * Get the gateway name.
-     */
     public function gateway(): string
     {
         return 'stripe';
     }
 
-    /**
-     * Get the card brand.
-     */
     public function brand(): ?string
     {
         return $this->paymentMethod->asStripePaymentMethod()->card?->brand;
     }
 
-    /**
-     * Get the last four digits.
-     */
     public function lastFour(): ?string
     {
         return $this->paymentMethod->asStripePaymentMethod()->card?->last4;
     }
 
-    /**
-     * Get the expiration month.
-     */
     public function expirationMonth(): ?int
     {
         return $this->paymentMethod->asStripePaymentMethod()->card?->exp_month;
     }
 
-    /**
-     * Get the expiration year.
-     */
     public function expirationYear(): ?int
     {
         return $this->paymentMethod->asStripePaymentMethod()->card?->exp_year;
     }
 
-    /**
-     * Get the payment method type.
-     */
     public function type(): string
     {
         return $this->paymentMethod->asStripePaymentMethod()->type;
     }
 
-    /**
-     * Determine if this is the default payment method.
-     */
     public function isDefault(): bool
     {
         if (! $this->billable) {
@@ -114,9 +87,6 @@ class StripePaymentMethod implements PaymentMethodContract
         return false;
     }
 
-    /**
-     * Get the owner.
-     */
     public function owner(): ?BillableContract
     {
         return $this->billable;
@@ -177,9 +147,6 @@ class StripePaymentMethod implements PaymentMethodContract
         }
     }
 
-    /**
-     * Get the underlying payment method.
-     */
     public function asGatewayPaymentMethod(): PaymentMethod
     {
         return $this->paymentMethod;
@@ -204,9 +171,6 @@ class StripePaymentMethod implements PaymentMethodContract
         ];
     }
 
-    /**
-     * Convert to JSON.
-     */
     public function toJson($options = 0): string
     {
         return json_encode($this->toArray(), $options) ?: '{}';

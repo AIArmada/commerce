@@ -30,7 +30,7 @@ final readonly class CheckoutSummaryLineItem implements LineItemInterface
         return $this->price;
     }
 
-    public function getLineItemQuantity(): int | float
+    public function getLineItemQuantity(): int
     {
         return 1;
     }

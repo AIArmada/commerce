@@ -28,7 +28,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $notes
  * @property CarbonImmutable|null $approved_at
  * @property CarbonImmutable|null $rejected_at
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Model|null $approvable
@@ -71,12 +71,12 @@ final class EventApprovalRequest extends Model
         return $this->morphTo();
     }
 
-    protected static function eventOwnerRelation(): ?string
+    protected static function eventOwnerRelation(): null
     {
         return null;
     }
 
-    protected static function eventOwnerMorphRelation(): ?string
+    protected static function eventOwnerMorphRelation(): string
     {
         return 'approvable';
     }

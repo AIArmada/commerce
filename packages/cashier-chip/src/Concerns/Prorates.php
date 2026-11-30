@@ -66,9 +66,6 @@ trait Prorates
         return $this;
     }
 
-    /**
-     * Determine the prorating behavior when updating the subscription.
-     */
     public function prorateBehavior(): string
     {
         return $this->prorationBehavior;

@@ -31,6 +31,8 @@ final class Permission extends SpatiePermission
     use HasUuids;
 
     /**
+     * @param  array<string, mixed>  $attributes
+     *
      * @throws PermissionAlreadyExists
      */
     public static function create(array $attributes = [])

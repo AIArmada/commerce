@@ -29,33 +29,16 @@ class SubscriptionBuilder
     use InteractsWithPaymentBehavior;
     use Prorates;
 
-    /**
-     * The model that is subscribing.
-     */
-    /**
-     * @phpstan-var Model&BillableModel
-     */
     /** @var Model&BillableModel */
     protected Model $owner;
 
-    /**
-     * The type of the subscription.
-     */
     protected string $type;
 
-    /**
-     * The prices the customer is being subscribed to.
-     */
+    /** @var array<array-key, array<string, mixed>> */
     protected array $items = [];
 
-    /**
-     * The date and time the trial will expire.
-     */
     protected ?CarbonInterface $trialExpires = null;
 
-    /**
-     * Indicates that the trial should end immediately.
-     */
     protected bool $skipTrial = false;
 
     /**
@@ -63,27 +46,16 @@ class SubscriptionBuilder
      */
     protected string $billingInterval = 'month';
 
-    /**
-     * The billing interval count.
-     */
     protected int $billingIntervalCount = 1;
 
-    /**
-     * The date on which the billing cycle should be anchored.
-     */
     protected ?CarbonInterface $billingCycleAnchor = null;
 
-    /**
-     * The metadata to apply to the subscription.
-     */
+    /** @var array<string, mixed> */
     protected array $metadata = [];
 
     /**
-     * Create a new subscription builder instance.
+     * @param  string|array<array-key, string|array<string, mixed>>  $prices
      *
-     * @param  string|string[]|array[]  $prices
-     */
-    /**
      * @phpstan-param Model&BillableModel $owner
      */
     public function __construct(Model $owner, string $type, string | array $prices = [])
@@ -97,8 +69,7 @@ class SubscriptionBuilder
     }
 
     /**
-     * Set a price on the subscription builder.
-     *
+     * @param  string|array<string, mixed>  $price
      * @return $this
      */
     public function price(string | array $price, ?int $quantity = 1)
@@ -260,8 +231,7 @@ class SubscriptionBuilder
     }
 
     /**
-     * The metadata to apply to a new subscription.
-     *
+     * @param  array<string, mixed>  $metadata
      * @return $this
      */
     public function withMetadata(array $metadata)
@@ -272,7 +242,7 @@ class SubscriptionBuilder
     }
 
     /**
-     * Add a new subscription without immediate payment.
+     * @param  array<string, mixed>  $options
      */
     public function add(array $options = []): Model & SubscriptionRecord
     {
@@ -288,6 +258,7 @@ class SubscriptionBuilder
      * 3. Optionally charge immediately or wait for first billing date
      *
      * @param  string|null  $recurringToken  The CHIP recurring token for payments
+     * @param  array<string, mixed>  $options
      *
      * @throws Exception
      */
@@ -339,6 +310,7 @@ class SubscriptionBuilder
      * Create a new subscription and charge immediately.
      *
      * @param  int  $amount  Amount in cents
+     * @param  array<string, mixed>  $options
      */
     public function createAndCharge(?string $recurringToken = null, int $amount = 0, array $options = []): Model & SubscriptionRecord
     {
@@ -353,8 +325,7 @@ class SubscriptionBuilder
     }
 
     /**
-     * Begin a new Checkout Session for the subscription.
-     *
+     * @param  array<string, mixed>  $sessionOptions
      * @return Checkout
      */
     public function checkout(array $sessionOptions = [])
@@ -422,65 +393,43 @@ class SubscriptionBuilder
         );
     }
 
-    /**
-     * Get the items set on the subscription builder.
-     */
+    /** @return array<array-key, array<string, mixed>> */
     public function getItems(): array
     {
         return $this->items;
     }
 
-    /**
-     * Get the subscription type.
-     */
     public function getType(): string
     {
         return $this->type;
     }
 
-    /**
-     * Get the trial end date.
-     */
     public function getTrialEnd(): ?CarbonInterface
     {
         return $this->trialExpires;
     }
 
-    /**
-     * Check if the trial will be skipped.
-     */
     public function getSkipTrial(): bool
     {
         return $this->skipTrial;
     }
 
-    /**
-     * Get the billing interval.
-     */
     public function getBillingInterval(): string
     {
         return $this->billingInterval;
     }
 
-    /**
-     * Get the billing interval count.
-     */
     public function getBillingIntervalCount(): int
     {
         return $this->billingIntervalCount;
     }
 
-    /**
-     * Get the billing cycle anchor.
-     */
     public function getBillingCycleAnchor(): ?CarbonInterface
     {
         return $this->billingCycleAnchor;
     }
 
-    /**
-     * Get the metadata.
-     */
+    /** @return array<string, mixed> */
     public function getMetadata(): array
     {
         return $this->metadata;
@@ -496,33 +445,21 @@ class SubscriptionBuilder
         return $this->owner;
     }
 
-    /**
-     * Get the coupon ID.
-     */
     public function getCouponId(): ?string
     {
         return $this->couponId;
     }
 
-    /**
-     * Get the promotion code ID.
-     */
     public function getPromotionCodeId(): ?string
     {
         return $this->promotionCodeId;
     }
 
-    /**
-     * Get the total amount calculated from all items.
-     */
     public function getTotalAmount(): int
     {
         return $this->calculateTotalAmount();
     }
 
-    /**
-     * Whether any builder item has an unknown price.
-     */
     public function hasUnknownPrices(): bool
     {
         return collect($this->items)->contains(
@@ -530,17 +467,11 @@ class SubscriptionBuilder
         );
     }
 
-    /**
-     * Get the next billing date.
-     */
     public function getNextBillingDate(): CarbonInterface
     {
         return $this->calculateNextBillingDate();
     }
 
-    /**
-     * Retrieve a coupon by its ID.
-     */
     public function retrieveCoupon(string $couponId): ?Coupon
     {
         $service = VoucherIntegration::service();
@@ -553,9 +484,6 @@ class SubscriptionBuilder
         return new Coupon($voucherData);
     }
 
-    /**
-     * Calculate the next billing date.
-     */
     protected function calculateNextBillingDate(): CarbonInterface
     {
         if ($this->billingCycleAnchor) {
@@ -565,9 +493,6 @@ class SubscriptionBuilder
         return (new BillingCycle($this->billingInterval, $this->billingIntervalCount))->advance(CarbonImmutable::now());
     }
 
-    /**
-     * Calculate the total amount from all items.
-     */
     protected function calculateTotalAmount(): int
     {
         $total = 0;

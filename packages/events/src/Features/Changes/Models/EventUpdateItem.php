@@ -19,7 +19,7 @@ use Illuminate\Support\Carbon;
  * @property mixed|null $old_value
  * @property mixed|null $new_value
  * @property int $sort_order
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read EventUpdate $eventUpdate

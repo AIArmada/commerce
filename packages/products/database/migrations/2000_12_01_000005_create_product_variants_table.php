@@ -18,14 +18,12 @@ return new class extends Migration
 
             $table->uuid('id')->primary();
 
-            // Owner (for multi-tenancy)
             $table->nullableUuidMorphs('owner');
 
             $table->foreignUuid('product_id');
 
             $table->string('name')->nullable();
 
-            // Identification
             $table->string('sku');
             $table->string('combination_key')->nullable();
             $table->string('barcode')->nullable();
@@ -37,13 +35,11 @@ return new class extends Migration
             $table->unsignedBigInteger('compare_price')->nullable();
             $table->unsignedBigInteger('cost')->nullable();
 
-            // Physical attributes override
             $table->decimal('weight', 10, 2)->nullable();
             $table->decimal('length', 10, 2)->nullable();
             $table->decimal('width', 10, 2)->nullable();
             $table->decimal('height', 10, 2)->nullable();
 
-            // Status
             $table->boolean('is_default')->default(false);
             $table->boolean('is_enabled')->default(true);
             $table->timestampTz('deactivated_at')->nullable();

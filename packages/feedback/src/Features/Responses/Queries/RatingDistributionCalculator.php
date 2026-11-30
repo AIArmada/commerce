@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 
 final class RatingDistributionCalculator
 {
+    /** @return array<int|string, int> */
     public function calculate(?string $formId = null, ?string $questionKey = null): array
     {
         $answerTable = (new FeedbackAnswer)->getTable();

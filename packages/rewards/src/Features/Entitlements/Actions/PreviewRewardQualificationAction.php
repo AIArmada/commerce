@@ -63,7 +63,7 @@ final readonly class PreviewRewardQualificationAction
         $programs = app(RewardProgramLockApi::class);
         $loaded = $programs->readProgram($programId);
         $applicableVersion = $programs->effectivePolicy($programId, $decision->toIso8601String());
-        $rules = $applicableVersion?->rules ?? [];
+        $rules = $applicableVersion->rules ?? [];
 
         $components = [];
         $rawComponents = $rules['components'] ?? [];
@@ -108,11 +108,11 @@ final readonly class PreviewRewardQualificationAction
             versionEffectiveFrom: $applicableVersion !== null ? CarbonImmutable::parse($applicableVersion->effectiveFrom)->setTimezone('UTC') : null,
             compatibleWith: $compatible,
             enrollmentExists: $consent !== null,
-            enrollmentActiveAtDecision: $consent?->activeAtDecision ?? false,
+            enrollmentActiveAtDecision: $consent->activeAtDecision ?? false,
             acceptanceId: $consent?->acceptanceId,
             acceptanceMaterialHash: $consent?->materialHash,
             acceptanceAcceptedAt: $consent?->acceptedAt,
-            hasPriorAcceptance: $consent?->hasPriorAcceptance ?? false,
+            hasPriorAcceptance: $consent->hasPriorAcceptance ?? false,
             relevantPeriodJoinedAt: $consent?->relevantJoinedAt,
             fixture: $facts,
             requestedComponent: $component,

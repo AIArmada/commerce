@@ -27,7 +27,7 @@ use Illuminate\Support\Carbon;
  * @property string $visibility
  * @property int $sort_order
  * @property string|null $notes
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */

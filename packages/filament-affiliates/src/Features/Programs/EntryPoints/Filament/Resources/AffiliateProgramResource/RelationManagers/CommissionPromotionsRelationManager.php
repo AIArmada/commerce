@@ -25,7 +25,6 @@ use Filament\Schemas\Schema;
 use Filament\Support\Components\Attributes\Unexposed;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
@@ -42,7 +41,7 @@ final class CommissionPromotionsRelationManager extends RelationManager
     }
 
     #[Unexposed]
-    public function getRelationship(): Relation | Builder
+    public function getRelationship(): Relation
     {
         return $this->getOwnerRecord()->hasMany(AffiliateCommissionPromotion::class, 'program_id')->orderByDesc('created_at');
     }

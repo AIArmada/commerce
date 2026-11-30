@@ -38,7 +38,7 @@ final class ManualPayoutProcessor implements PayoutProcessorInterface
         return true;
     }
 
-    public function getEstimatedArrival(PayoutRequest $payout): ?DateTimeInterface
+    public function getEstimatedArrival(PayoutRequest $payout): DateTimeInterface
     {
         return CarbonImmutable::now()->addDays(5);
     }
@@ -48,6 +48,10 @@ final class ManualPayoutProcessor implements PayoutProcessorInterface
         return 0;
     }
 
+    /**
+     * @param  array<string, mixed>  $details
+     * @return array<string, string>
+     */
     public function validateDetails(array $details): array
     {
         return [];

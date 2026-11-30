@@ -34,9 +34,9 @@ use Illuminate\Support\Carbon;
  * @property CarbonImmutable|null $processed_at
  * @property CarbonImmutable|null $ignored_at
  * @property CarbonImmutable|null $failed_at
- * @property array|null $payload
+ * @property array<string, mixed>|null $payload
  * @property string|null $failure_message
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Communication|null $communication

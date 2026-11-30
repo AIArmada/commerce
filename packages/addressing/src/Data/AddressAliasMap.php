@@ -52,6 +52,10 @@ final readonly class AddressAliasMap
         'googleEntityId' => 'googleEntityId',
     ];
 
+    /**
+     * @param  array<array-key, mixed>  $data
+     * @return array<array-key, mixed>
+     */
     public static function normalize(array $data): array
     {
         $mapped = [];

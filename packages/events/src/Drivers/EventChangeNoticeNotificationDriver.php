@@ -14,7 +14,6 @@ use AIArmada\Events\Notifications\EventChangeNoticeNotification;
 use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
 final class EventChangeNoticeNotificationDriver implements EventChangeNoticeNotificationDispatcher
@@ -203,9 +202,9 @@ final class EventChangeNoticeNotificationDriver implements EventChangeNoticeNoti
         }
 
         $query->with([
-            'participants' => static fn (HasMany $participants): HasMany => $participants
-                ->orderByDesc('is_primary')
-                ->orderBy('created_at'),
+            'participants' => static function (Relation $participants): void {
+                $participants->getQuery()->orderByDesc('is_primary')->orderBy('created_at');
+            },
             'participants.contactMethods',
         ]);
     }

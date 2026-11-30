@@ -225,6 +225,7 @@ final readonly class CreatePayout
     /**
      * @param  array<string, mixed>  $attributes
      * @param  array<string, mixed>|null  $payoutOverride
+     * @return array<string, mixed>|null
      */
     private function payoutMetadata(array $attributes, ?array $payoutOverride): ?array
     {

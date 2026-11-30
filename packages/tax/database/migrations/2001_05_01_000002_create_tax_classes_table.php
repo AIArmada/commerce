@@ -17,14 +17,12 @@ return new class extends Migration
             $table->string('slug');
             $table->text('description')->nullable();
 
-            // Flags
             $table->boolean('is_default')->default(false);
             $table->boolean('is_active')->default(true);
             $table->integer('position')->default(0);
 
             $table->timestampsTz();
 
-            // Indexes
             $table->index('slug');
             $table->index(['owner_type', 'owner_id', 'slug']);
             $table->index(['is_active', 'position']);

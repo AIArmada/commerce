@@ -31,7 +31,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $performed_by_id
  * @property CarbonImmutable|null $reversed_at
  * @property CarbonImmutable|null $expired_at
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Model|null $actionable

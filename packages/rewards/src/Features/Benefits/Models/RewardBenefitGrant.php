@@ -37,7 +37,6 @@ use LogicException;
  * @property int $quantity
  * @property string $fulfillment_adapter
  * @property string|null $external_ref
- * @property array|null $evidence
  * @property string $actor_type
  * @property string|null $actor_id
  * @property string $actor_role

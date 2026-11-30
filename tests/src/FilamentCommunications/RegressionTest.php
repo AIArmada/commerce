@@ -28,6 +28,7 @@ use AIArmada\Filament\Communications\Widgets\DeliveryStatusOverviewWidget;
 use Filament\Notifications\Notification;
 use Filament\Panel;
 use Filament\Resources\Pages\ViewRecord;
+use Filament\Resources\Resource;
 use Filament\Support\Contracts\TranslatableContentDriver;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
@@ -207,9 +208,9 @@ describe('navigation sort offsets', function (): void {
 
 describe('shared filter options', function (): void {
     test('all channel filters share the same options', function (string $resourceClass): void {
+        assert(is_subclass_of($resourceClass, Resource::class));
         $table = $resourceClass::table(Table::make(Mockery::mock(HasTable::class)));
 
-        /** @phpstan-ignore argument.templateType */
         expect($table->getFilter('channel')?->getOptions())->toBe(CommunicationFilterOptions::channels());
     })->with([
         CommunicationDeliveryResource::class,

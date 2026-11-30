@@ -51,7 +51,7 @@ use Illuminate\Support\Carbon;
  * @property CarbonImmutable|null $cancelled_at
  * @property CarbonImmutable|null $failed_at
  * @property CarbonImmutable|null $expires_at
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read RelatedCommunicationBatch|null $batch

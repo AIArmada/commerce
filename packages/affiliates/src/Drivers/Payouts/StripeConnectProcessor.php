@@ -162,7 +162,7 @@ final class StripeConnectProcessor implements PayoutProcessorInterface
         }
     }
 
-    public function getEstimatedArrival(PayoutRequest $payout): ?DateTimeInterface
+    public function getEstimatedArrival(PayoutRequest $payout): DateTimeInterface
     {
         return CarbonImmutable::now()->addDays(2);
     }
@@ -179,6 +179,10 @@ final class StripeConnectProcessor implements PayoutProcessorInterface
         return $percentageFee + 25;
     }
 
+    /**
+     * @param  array<string, mixed>  $details
+     * @return array<string, string>
+     */
     public function validateDetails(array $details): array
     {
         $accountId = $details['stripe_account_id'] ?? null;

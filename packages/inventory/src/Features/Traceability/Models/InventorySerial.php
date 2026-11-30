@@ -88,8 +88,6 @@ final class InventorySerial extends Model implements Auditable
     protected $hidden = ['owner_scope'];
 
     /**
-     * The attributes that are mass assignable.
-     *
      * @var list<string>
      */
     protected $fillable = [
@@ -141,25 +139,17 @@ final class InventorySerial extends Model implements Auditable
         ];
     }
 
-    /**
-     * Get the table associated with the model.
-     */
     public function getTable(): string
     {
         return config('inventory.database.tables.serials', 'inventory_serials');
     }
 
-    /**
-     * Get the inventoryable model.
-     */
     public function inventoryable(): MorphTo
     {
         return $this->morphTo();
     }
 
     /**
-     * Get the batch.
-     *
      * @return BelongsTo<InventoryBatch, $this>
      */
     public function batch(): BelongsTo
@@ -168,8 +158,6 @@ final class InventorySerial extends Model implements Auditable
     }
 
     /**
-     * Get the history.
-     *
      * @return HasMany<InventorySerialHistory, $this>
      */
     public function history(): HasMany
@@ -178,25 +166,16 @@ final class InventorySerial extends Model implements Auditable
             ->orderByDesc('occurred_at');
     }
 
-    /**
-     * Get the status as enum.
-     */
     public function getStatusEnum(): SerialStatus
     {
         return $this->status;
     }
 
-    /**
-     * Get the condition as enum.
-     */
     public function getConditionEnum(): SerialCondition
     {
         return SerialCondition::from($this->condition);
     }
 
-    /**
-     * Check if warranty is active.
-     */
     public function getIsWarrantyActiveAttribute(): bool
     {
         if ($this->warranty_expires_at === null) {
@@ -206,9 +185,6 @@ final class InventorySerial extends Model implements Auditable
         return $this->warranty_expires_at->isFuture();
     }
 
-    /**
-     * Get days until warranty expires.
-     */
     public function getDaysUntilWarrantyExpiresAttribute(): ?int
     {
         if ($this->warranty_expires_at === null) {
@@ -239,18 +215,12 @@ final class InventorySerial extends Model implements Auditable
         return 'inventory';
     }
 
-    /**
-     * Check if serial is available for sale.
-     */
     public function isAvailable(): bool
     {
         return $this->getStatusEnum()->isAllocatable()
             && $this->getConditionEnum()->isSellable();
     }
 
-    /**
-     * Check if transition to new status is allowed, delegating to the state object.
-     */
     public function canTransitionTo(string | SerialStatus $newStatus): bool
     {
         $targetClass = SerialStatus::resolveStateClass($newStatus instanceof SerialStatus ? $newStatus->getValue() : $newStatus);
@@ -258,9 +228,6 @@ final class InventorySerial extends Model implements Auditable
         return $this->status->canTransitionTo($targetClass);
     }
 
-    /**
-     * Update status with validation via the state object.
-     */
     public function transitionStatusTo(string | SerialStatus $newStatus): self
     {
         $targetClass = SerialStatus::resolveStateClass($newStatus instanceof SerialStatus ? $newStatus->getValue() : $newStatus);
@@ -283,8 +250,6 @@ final class InventorySerial extends Model implements Auditable
     }
 
     /**
-     * Scope to filter by status.
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -294,8 +259,6 @@ final class InventorySerial extends Model implements Auditable
     }
 
     /**
-     * Scope to filter available serials.
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -305,8 +268,6 @@ final class InventorySerial extends Model implements Auditable
     }
 
     /**
-     * Scope to filter in stock serials.
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -319,8 +280,6 @@ final class InventorySerial extends Model implements Auditable
     }
 
     /**
-     * Scope to filter by location.
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -330,8 +289,6 @@ final class InventorySerial extends Model implements Auditable
     }
 
     /**
-     * Scope to filter by condition.
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -341,8 +298,6 @@ final class InventorySerial extends Model implements Auditable
     }
 
     /**
-     * Scope to filter sellable serials.
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -358,8 +313,6 @@ final class InventorySerial extends Model implements Auditable
     }
 
     /**
-     * Scope to filter by warranty status.
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -369,8 +322,6 @@ final class InventorySerial extends Model implements Auditable
     }
 
     /**
-     * Scope to filter warranty expiring soon.
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -380,9 +331,6 @@ final class InventorySerial extends Model implements Auditable
             ->whereBetween('warranty_expires_at', [CarbonImmutable::now(), CarbonImmutable::now()->addDays($days)]);
     }
 
-    /**
-     * Handle model lifecycle events.
-     */
     protected static function booted(): void
     {
         static::saving(function (InventorySerial $serial): void {
@@ -485,17 +433,12 @@ final class InventorySerial extends Model implements Auditable
         });
     }
 
-    /**
-     * Create a new factory instance for the model.
-     */
     protected static function newFactory(): InventorySerialFactory
     {
         return InventorySerialFactory::new();
     }
 
     /**
-     * Get the attributes that should be cast.
-     *
      * @return array<string, string>
      */
     protected function casts(): array

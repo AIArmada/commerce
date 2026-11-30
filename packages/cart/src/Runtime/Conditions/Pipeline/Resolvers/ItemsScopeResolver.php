@@ -86,7 +86,7 @@ final class ItemsScopeResolver implements ConditionScopeResolverInterface
      */
     private function groups(array $items, ?ConditionGrouping $grouping): array
     {
-        $field = $grouping?->groupBy ?? $grouping?->preset;
+        $field = $grouping->groupBy ?? $grouping?->preset;
         $groups = [];
         $weights = [];
 

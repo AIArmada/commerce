@@ -18,6 +18,7 @@ final class RecordTrackingInteractionAction
         private readonly TrackingDeliveryEvents $deliveries,
     ) {}
 
+    /** @param array<string, mixed>|null $metadata */
     public function handle(
         string $tokenId,
         TrackingInteractionType | string $interactionType,

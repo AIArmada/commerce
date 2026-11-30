@@ -44,8 +44,5 @@ final class FilamentReferralsPlugin implements Plugin
             ]);
     }
 
-    public function boot(Panel $panel): void
-    {
-        // No-op: referral administration uses core package actions.
-    }
+    public function boot(Panel $panel): void {}
 }

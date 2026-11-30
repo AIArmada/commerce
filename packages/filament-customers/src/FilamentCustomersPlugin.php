@@ -79,8 +79,5 @@ class FilamentCustomersPlugin implements Plugin
         return $pages;
     }
 
-    public function boot(Panel $panel): void
-    {
-        // Boot logic here
-    }
+    public function boot(Panel $panel): void {}
 }

@@ -23,7 +23,6 @@ describe('CartDestroyed Event Dispatch', function (): void {
         // Destroy the cart
         Cart::destroy();
 
-        // Assert CartDestroyed event was dispatched
         Event::assertDispatched(CartDestroyed::class, function (CartDestroyed $event) use ($identifier, $instance) {
             return $event->identifier === $identifier
                 && $event->instance === $instance

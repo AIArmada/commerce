@@ -3,6 +3,10 @@
 declare(strict_types=1);
 
 namespace Stripe {
+    use ArrayAccess;
+    use Stripe\Service\AccountService;
+    use Stripe\Service\EventService;
+
     final class StripeObject
     {
         /**
@@ -16,6 +20,10 @@ namespace Stripe {
 
     final class StripeClient
     {
+        public AccountService $accounts;
+
+        public EventService $events;
+
         public mixed $checkout;
 
         public mixed $charges;
@@ -100,9 +108,9 @@ namespace Stripe {
     }
 
     /**
-     * @implements \ArrayAccess<array-key, mixed>
+     * @implements ArrayAccess<array-key, mixed>
      */
-    final class InvoiceLineItem implements \ArrayAccess
+    final class InvoiceLineItem implements ArrayAccess
     {
         public string $id;
 
@@ -133,6 +141,17 @@ namespace Stripe {
         public function offsetUnset(mixed $offset): void {}
     }
 
+    final class Event
+    {
+        /**
+         * @return array<string, mixed>
+         */
+        public function toArray(): array
+        {
+            return [];
+        }
+    }
+
     final class Price
     {
         public string $id;
@@ -157,5 +176,32 @@ namespace Stripe\Checkout {
         public int | string | null $amount_total = null;
 
         public ?string $currency = null;
+    }
+}
+
+namespace Stripe\Service {
+    use Stripe\Account;
+    use Stripe\Event;
+
+    final class AccountService
+    {
+        /**
+         * @param  array<string, mixed>|null  $params
+         */
+        public function retrieve(?string $id = null, ?array $params = null, mixed $opts = null): Account
+        {
+            return new Account;
+        }
+    }
+
+    final class EventService
+    {
+        /**
+         * @param  array<string, mixed>|null  $params
+         */
+        public function retrieve(string $id, ?array $params = null, mixed $opts = null): Event
+        {
+            return new Event;
+        }
     }
 }

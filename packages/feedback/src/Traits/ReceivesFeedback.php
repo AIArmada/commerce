@@ -36,6 +36,7 @@ trait ReceivesFeedback
         return app(ReadsSubjectTestimonials::class)->published($this->getMorphClass(), (string) $this->getKey());
     }
 
+    /** @param array<string, mixed> $overrides */
     public function createFeedbackFormFromTemplate(string $templateSlug, array $overrides = []): string
     {
         return app(CreatesFormsFromTemplates::class)->createForSubject(

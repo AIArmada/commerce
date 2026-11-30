@@ -23,6 +23,7 @@ trait CanReact
         return $this->morphMany(Reaction::class, 'reactor');
     }
 
+    /** @param array<string, mixed> $options */
     public function react(mixed $subject, string $type, array $options = []): Reaction
     {
         return app(ManageReactionsAction::class)->react($this->engagementActor(), $subject, $type, $options);

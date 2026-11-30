@@ -367,7 +367,7 @@ class EventRegistration extends Model
     }
 
     /**
-     * @return BelongsTo<EventRegistration, $this>
+     * @return BelongsTo<static, $this>
      */
     public function parentRegistration(): BelongsTo
     {
@@ -375,7 +375,7 @@ class EventRegistration extends Model
     }
 
     /**
-     * @return HasMany<EventRegistration, $this>
+     * @return HasMany<static, $this>
      */
     public function childRegistrations(): HasMany
     {

@@ -25,8 +25,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 trait HasLocationHierarchy
 {
     /**
-     * Get the parent location.
-     *
      * @return BelongsTo<InventoryLocation, $this>
      */
     public function parent(): BelongsTo
@@ -35,8 +33,6 @@ trait HasLocationHierarchy
     }
 
     /**
-     * Get direct children.
-     *
      * @return HasMany<InventoryLocation, $this>
      */
     public function children(): HasMany
@@ -45,8 +41,6 @@ trait HasLocationHierarchy
     }
 
     /**
-     * Get all descendants.
-     *
      * @return Collection<int, InventoryLocation>
      */
     public function getDescendantsAttribute(): Collection
@@ -63,8 +57,6 @@ trait HasLocationHierarchy
     }
 
     /**
-     * Get all ancestors.
-     *
      * @return Collection<int, InventoryLocation>
      */
     public function getAncestorsAttribute(): Collection
@@ -86,9 +78,6 @@ trait HasLocationHierarchy
             ->get();
     }
 
-    /**
-     * Get the root ancestor.
-     */
     public function getRoot(): ?InventoryLocation
     {
         if ($this->isRoot()) {
@@ -106,25 +95,16 @@ trait HasLocationHierarchy
             ->first();
     }
 
-    /**
-     * Check if this location is a root node.
-     */
     public function isRoot(): bool
     {
         return $this->parent_id === null;
     }
 
-    /**
-     * Check if this location is a leaf node (has no children).
-     */
     public function isLeaf(): bool
     {
         return ! $this->children()->exists();
     }
 
-    /**
-     * Check if this location is an ancestor of another.
-     */
     public function isAncestorOf(InventoryLocation $location): bool
     {
         if ($location->path === null || $this->path === null) {
@@ -134,17 +114,11 @@ trait HasLocationHierarchy
         return $this->sharesHierarchyOwner($location) && str_starts_with($location->path, $this->path . '/');
     }
 
-    /**
-     * Check if this location is a descendant of another.
-     */
     public function isDescendantOf(InventoryLocation $location): bool
     {
         return $location->isAncestorOf($this);
     }
 
-    /**
-     * Check if this location is a sibling of another.
-     */
     public function isSiblingOf(InventoryLocation $location): bool
     {
         return $this->sharesHierarchyOwner($location)
@@ -153,8 +127,6 @@ trait HasLocationHierarchy
     }
 
     /**
-     * Get siblings (locations with same parent).
-     *
      * @return Collection<int, InventoryLocation>
      */
     public function getSiblings(): Collection
@@ -187,8 +159,6 @@ trait HasLocationHierarchy
     }
 
     /**
-     * Scope query to root locations only.
-     *
      * @param  Builder<InventoryLocation>  $query
      * @return Builder<InventoryLocation>
      */
@@ -198,8 +168,6 @@ trait HasLocationHierarchy
     }
 
     /**
-     * Scope query to leaf locations only.
-     *
      * @param  Builder<InventoryLocation>  $query
      * @return Builder<InventoryLocation>
      */
@@ -209,8 +177,6 @@ trait HasLocationHierarchy
     }
 
     /**
-     * Scope query to a specific depth.
-     *
      * @param  Builder<InventoryLocation>  $query
      * @return Builder<InventoryLocation>
      */
@@ -220,8 +186,6 @@ trait HasLocationHierarchy
     }
 
     /**
-     * Scope query to locations within a subtree.
-     *
      * @param  Builder<InventoryLocation>  $query
      * @return Builder<InventoryLocation>
      */
@@ -242,8 +206,6 @@ trait HasLocationHierarchy
     }
 
     /**
-     * Get breadcrumb trail (ancestors + self).
-     *
      * @return Collection<int, InventoryLocation>
      */
     public function getBreadcrumbs(): Collection

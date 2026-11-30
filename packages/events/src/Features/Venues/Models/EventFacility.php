@@ -30,7 +30,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $location_label
  * @property string|null $notes
  * @property string $visibility
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Model $event

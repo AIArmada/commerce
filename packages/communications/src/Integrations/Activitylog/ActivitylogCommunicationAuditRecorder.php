@@ -26,6 +26,7 @@ final class ActivitylogCommunicationAuditRecorder implements CommunicationAuditR
         $this->logName = $logName ?? 'communications';
     }
 
+    /** @param array<string, mixed> $metadata */
     public function recordManualRetry(
         string $communicationId,
         ?string $actorType,
@@ -47,6 +48,7 @@ final class ActivitylogCommunicationAuditRecorder implements CommunicationAuditR
             ->log('Communication manually retried');
     }
 
+    /** @param array<string, mixed> $metadata */
     public function recordCancel(
         string $communicationId,
         ?string $actorType,
@@ -68,6 +70,7 @@ final class ActivitylogCommunicationAuditRecorder implements CommunicationAuditR
             ->log('Communication cancelled');
     }
 
+    /** @param array<string, mixed> $metadata */
     public function recordSuppressionCreate(
         string $suppressionId,
         ?string $actorType,
@@ -89,6 +92,7 @@ final class ActivitylogCommunicationAuditRecorder implements CommunicationAuditR
             ->log('Suppression created');
     }
 
+    /** @param array<string, mixed> $metadata */
     public function recordSuppressionLift(
         string $suppressionId,
         ?string $actorType,
@@ -110,6 +114,7 @@ final class ActivitylogCommunicationAuditRecorder implements CommunicationAuditR
             ->log('Suppression lifted');
     }
 
+    /** @param array<string, mixed> $metadata */
     public function recordPayloadRedact(
         string $communicationId,
         ?string $actorType,
@@ -131,6 +136,7 @@ final class ActivitylogCommunicationAuditRecorder implements CommunicationAuditR
             ->log('Communication payload redacted');
     }
 
+    /** @param array<string, mixed> $metadata */
     public function recordWebhookReplay(
         string $communicationId,
         ?string $actorType,
@@ -152,6 +158,10 @@ final class ActivitylogCommunicationAuditRecorder implements CommunicationAuditR
             ->log('Webhook replayed');
     }
 
+    /**
+     * @param  array<string, mixed>  $extra
+     * @return array<string, mixed>
+     */
     private function buildContext(string $action, array $extra = []): array
     {
         return array_merge([

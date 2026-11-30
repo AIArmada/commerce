@@ -31,6 +31,7 @@ final class ReportsPage extends Page implements HasForms
 
     public ?string $endDate = null;
 
+    /** @var array<string, mixed> */
     public array $reportData = [];
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-chart-bar';

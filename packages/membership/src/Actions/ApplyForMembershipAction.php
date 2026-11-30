@@ -28,6 +28,7 @@ final class ApplyForMembershipAction
 
     public function __construct(private readonly MembershipSubjectGuard $subjectGuard) {}
 
+    /** @param array<string, mixed> $meta */
     public function handle(Model $subject, Model $user, string $justification, array $meta = []): MembershipApplication
     {
         MembershipUserModel::assertPersisted($user);

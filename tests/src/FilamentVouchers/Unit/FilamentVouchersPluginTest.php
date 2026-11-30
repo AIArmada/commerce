@@ -11,40 +11,23 @@ use AIArmada\FilamentVouchers\Resources\VoucherWalletResource;
 use AIArmada\FilamentVouchers\Widgets\RedemptionTrendChart;
 use AIArmada\FilamentVouchers\Widgets\VoucherStatsWidget;
 use Filament\Panel;
-use Mockery\MockInterface;
 
 it('registers voucher resources, pages, and widgets', function (): void {
-    /** @var Panel&MockInterface $panel */
-    $panel = Mockery::mock(Panel::class);
+    $panel = Panel::make();
 
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('resources')
-        ->once()
-        ->with([
-            VoucherResource::class,
-            VoucherUsageResource::class,
-            VoucherWalletResource::class,
-        ])
-        ->andReturnSelf();
-
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('pages')
-        ->once()
-        ->with([
-            StackingConfigurationPage::class,
-            TargetingConfigurationPage::class,
-        ])
-        ->andReturnSelf();
-
-    // @phpstan-ignore method.notFound
-    $panel->shouldReceive('widgets')
-        ->once()
-        ->with([
-            VoucherStatsWidget::class,
-            RedemptionTrendChart::class,
-        ])
-        ->andReturnSelf();
-
-    // @phpstan-ignore argument.type
     (new FilamentVouchersPlugin)->register($panel);
+
+    expect($panel->getResources())->toBe([
+        VoucherResource::class,
+        VoucherUsageResource::class,
+        VoucherWalletResource::class,
+    ]);
+    expect($panel->getPages())->toBe([
+        StackingConfigurationPage::class,
+        TargetingConfigurationPage::class,
+    ]);
+    expect(array_values($panel->getWidgets()))->toEqualCanonicalizing([
+        VoucherStatsWidget::class,
+        RedemptionTrendChart::class,
+    ]);
 });

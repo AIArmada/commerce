@@ -111,6 +111,7 @@ class SeatMap extends Component
         $this->dispatch('selection-cleared');
     }
 
+    /** @return array<string, mixed> */
     public function getLayoutProperty(): array
     {
         $map = $this->resolveMap();
@@ -122,6 +123,7 @@ class SeatMap extends Component
         return app(SeatLayoutInterface::class)->describe($map->id, $this->sectionId);
     }
 
+    /** @return array<string, string> */
     public function getStatusProperty(): array
     {
         $map = $this->resolveMap();

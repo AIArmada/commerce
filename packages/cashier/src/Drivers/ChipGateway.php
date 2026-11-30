@@ -59,9 +59,6 @@ use Throwable;
  */
 class ChipGateway extends AbstractGateway
 {
-    /**
-     * Get the gateway name.
-     */
     public function name(): string
     {
         return 'chip';
@@ -76,17 +73,11 @@ class ChipGateway extends AbstractGateway
         return new ChipSubscription($subscription);
     }
 
-    /**
-     * Get the CHIP client/service.
-     */
     public function client(): ChipCollectService
     {
         return CashierChip::chip();
     }
 
-    /**
-     * Get the customer adapter for this gateway.
-     */
     public function customer(BillableContract $billable): CustomerContract
     {
         ActionGuard::assertBillableInScope($billable);
@@ -243,9 +234,6 @@ class ChipGateway extends AbstractGateway
         return new ChipPayment(new Payment($purchase));
     }
 
-    /**
-     * Create a new subscription builder.
-     */
     public function subscription(BillableContract $billable, string $type, string | array $prices = []): SubscriptionBuilderContract
     {
         ActionGuard::assertBillableInScope($billable);
@@ -253,9 +241,6 @@ class ChipGateway extends AbstractGateway
         return new ChipSubscriptionBuilder($billable, $type, $prices);
     }
 
-    /**
-     * Create a new checkout session builder.
-     */
     public function checkout(BillableContract $billable): CheckoutBuilderContract
     {
         ActionGuard::assertBillableInScope($billable);
@@ -508,9 +493,6 @@ class ChipGateway extends AbstractGateway
         return $paymentMethods;
     }
 
-    /**
-     * Find a specific payment method.
-     */
     public function findPaymentMethod(BillableContract $billable, string $paymentMethodId): ?PaymentMethodContract
     {
         ActionGuard::assertBillableInScope($billable);
@@ -530,9 +512,6 @@ class ChipGateway extends AbstractGateway
         return $method->id() === $paymentMethodId ? $method : null;
     }
 
-    /**
-     * Get the default payment method for a customer.
-     */
     public function defaultPaymentMethod(BillableContract $billable): ?PaymentMethodContract
     {
         ActionGuard::assertBillableInScope($billable);
@@ -636,9 +615,6 @@ class ChipGateway extends AbstractGateway
         return app(DispatchChipWebhookAction::class)->execute($event, $payload);
     }
 
-    /**
-     * Get the brand ID.
-     */
     public function brandId(): string
     {
         return $this->getConfig('brand_id', $this->client()->getBrandId());
@@ -655,9 +631,6 @@ class ChipGateway extends AbstractGateway
         return $this->client()->getPaymentMethods($filters);
     }
 
-    /**
-     * Cancel a purchase.
-     */
     public function cancelPurchase(string $purchaseId): mixed
     {
         return $this->runPurchaseOperation(
@@ -668,9 +641,6 @@ class ChipGateway extends AbstractGateway
         );
     }
 
-    /**
-     * Capture a purchase.
-     */
     public function capturePurchase(string $purchaseId, ?int $amount = null): mixed
     {
         ActionGuard::optionalBoundedAmount($amount, 'capture amount');
@@ -689,9 +659,6 @@ class ChipGateway extends AbstractGateway
         );
     }
 
-    /**
-     * Release a purchase.
-     */
     public function releasePurchase(string $purchaseId): mixed
     {
         return $this->runPurchaseOperation(

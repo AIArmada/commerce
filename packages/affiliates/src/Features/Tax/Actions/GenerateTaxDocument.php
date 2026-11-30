@@ -43,7 +43,7 @@ final readonly class GenerateTaxDocument
                 return ['existing' => TaxDocumentQuery::record($document)];
             }
 
-            $currency = $document?->currency ?? $currency;
+            $currency = $document->currency ?? $currency;
             $amount = $this->payouts->total($affiliateId, $year, $currency);
 
             if ($document === null && $amount < (int) config('affiliates.tax.1099_threshold', 60000)) {

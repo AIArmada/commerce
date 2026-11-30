@@ -43,7 +43,6 @@ final readonly class ClientData
         public ?string $brand_name,
         public ?string $registration_number,
         public ?string $tax_number,
-        // Private properties for API response handling
         private ?array $address_data = null,
         private ?string $identity_type = null,
         private ?string $identity_number = null,

@@ -11,9 +11,6 @@ final class SubscriptionRenewed
 {
     use Dispatchable;
 
-    /**
-     * The subscription instance.
-     */
     public readonly RecordReference $subscription;
 
     /**
@@ -21,9 +18,6 @@ final class SubscriptionRenewed
      */
     public readonly ?string $purchaseId;
 
-    /**
-     * Create a new event instance.
-     */
     public function __construct(RecordReference $subscription, ?string $purchaseId = null)
     {
         $this->subscription = $subscription;

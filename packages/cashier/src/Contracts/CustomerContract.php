@@ -14,19 +14,10 @@ interface CustomerContract
      */
     public function id(): string;
 
-    /**
-     * Get the customer email.
-     */
     public function email(): ?string;
 
-    /**
-     * Get the customer name.
-     */
     public function name(): ?string;
 
-    /**
-     * Get the customer phone.
-     */
     public function phone(): ?string;
 
     /**
@@ -36,9 +27,6 @@ interface CustomerContract
      */
     public function address(): ?array;
 
-    /**
-     * Get the gateway name.
-     */
     public function gateway(): string;
 
     /**
@@ -48,8 +36,5 @@ interface CustomerContract
      */
     public function toArray(): array;
 
-    /**
-     * Get the underlying gateway customer object.
-     */
     public function asGatewayCustomer(): mixed;
 }

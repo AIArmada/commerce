@@ -38,7 +38,7 @@ use Illuminate\Support\Carbon;
  * @property CarbonImmutable|null $archived_at
  * @property string|null $resolution
  * @property string|null $internal_notes
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Model|null $reportable
@@ -86,12 +86,12 @@ final class EventReport extends Model
         return $this->morphTo();
     }
 
-    protected static function eventOwnerMorphRelation(): ?string
+    protected static function eventOwnerMorphRelation(): string
     {
         return 'reportable';
     }
 
-    protected static function eventOwnerEventIdColumn(): ?string
+    protected static function eventOwnerEventIdColumn(): string
     {
         return 'event_id';
     }

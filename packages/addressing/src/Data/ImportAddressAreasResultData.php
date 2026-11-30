@@ -9,6 +9,7 @@ final readonly class ImportAddressAreasResultData
     /** @var array<int, ImportAddressAreaFailureData> */
     public array $failures;
 
+    /** @param array<int, ImportAddressAreaFailureData> $failures */
     public function __construct(
         public int $created = 0,
         public int $updated = 0,

@@ -51,9 +51,6 @@ enum ProductStatus: string
         return $this === self::Active;
     }
 
-    /**
-     * Returns the timestamp column name that should be set when transitioning TO this status.
-     */
     public static function timestampForTransition(?self $to): ?string
     {
         return match ($to) {
@@ -64,9 +61,6 @@ enum ProductStatus: string
         };
     }
 
-    /**
-     * Returns the timestamp column name that should be cleared when transitioning FROM a status.
-     */
     public static function clearTimestampForTransition(?self $from): ?string
     {
         return match ($from) {

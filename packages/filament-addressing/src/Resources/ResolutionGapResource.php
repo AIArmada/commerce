@@ -35,7 +35,7 @@ final class ResolutionGapResource extends Resource
         return config('filament-addressing.navigation.icons.resolution_gaps', parent::getNavigationIcon());
     }
 
-    public static function getNavigationSort(): ?int
+    public static function getNavigationSort(): int
     {
         return config('filament-addressing.navigation.sort', 80) + 4;
     }

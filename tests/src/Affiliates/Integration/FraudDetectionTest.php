@@ -57,7 +57,6 @@ beforeEach(function (): void {
 test('click velocity fraud is detected when threshold is exceeded', function (): void {
     Event::fake([FraudSignalDetected::class]);
 
-    // Get fresh service instance after event faking
     $fraudService = app(FraudApi::class);
 
     $request = Request::create('/landing', 'GET');
@@ -83,7 +82,6 @@ test('click velocity fraud is detected when threshold is exceeded', function ():
 test('geo anomaly fraud is detected for rapid IP changes', function (): void {
     Event::fake([FraudSignalDetected::class]);
 
-    // Get fresh service instance after event faking
     $fraudService = app(FraudApi::class);
 
     // Create recent touchpoint with different IP (within 5 minute window)
@@ -113,7 +111,6 @@ test('geo anomaly fraud is detected for rapid IP changes', function (): void {
 test('fingerprint repeat fraud is detected', function (): void {
     Event::fake([FraudSignalDetected::class]);
 
-    // Get fresh service instance after event faking
     $fraudService = app(FraudApi::class);
 
     $fingerprint = hash('sha256', 'Mozilla/5.0 Test|192.168.1.1');
@@ -145,7 +142,6 @@ test('fingerprint repeat fraud is detected', function (): void {
 test('conversion velocity fraud is detected when daily limit exceeded', function (): void {
     Event::fake([FraudSignalDetected::class]);
 
-    // Get fresh service instance after event faking
     $fraudService = app(FraudApi::class);
 
     // Create conversions to hit the daily limit
@@ -186,7 +182,6 @@ test('conversion velocity fraud is detected when daily limit exceeded', function
 test('self referral fraud is detected', function (): void {
     Event::fake([FraudSignalDetected::class]);
 
-    // Get fresh service instance after event faking
     $fraudService = app(FraudApi::class);
 
     config(['auth.providers.users.model' => User::class]);
@@ -222,7 +217,6 @@ test('self referral fraud is detected', function (): void {
 test('fast conversion fraud is detected for suspiciously quick conversions', function (): void {
     Event::fake([FraudSignalDetected::class]);
 
-    // Get fresh service instance after event faking
     $fraudService = app(FraudApi::class);
 
     // Enable conversion time fraud check
@@ -308,7 +302,6 @@ test('risk profile aggregates signals correctly', function (): void {
 test('clean click passes all fraud checks', function (): void {
     Event::fake([FraudSignalDetected::class]);
 
-    // Get fresh service instance after event faking
     $fraudService = app(FraudApi::class);
 
     $request = Request::create('/landing', 'GET');
@@ -327,7 +320,6 @@ test('clean click passes all fraud checks', function (): void {
 test('clean conversion passes all fraud checks', function (): void {
     Event::fake([FraudSignalDetected::class]);
 
-    // Get fresh service instance after event faking
     $fraudService = app(FraudApi::class);
 
     // Create attribution from 10 minutes ago
@@ -363,7 +355,6 @@ test('clean conversion passes all fraud checks', function (): void {
 test('multiple fraud signals accumulate to block traffic', function (): void {
     Event::fake([FraudSignalDetected::class]);
 
-    // Get fresh service instance after event faking
     $fraudService = app(FraudApi::class);
 
     $fingerprint = hash('sha256', 'Mozilla/5.0 Bot|192.168.1.1');
@@ -401,7 +392,6 @@ test('multiple fraud signals accumulate to block traffic', function (): void {
 
     $result = $fraudService->analyzeClick((string) $this->affiliate->getKey(), $request->ip(), $request->userAgent());
 
-    // Should have multiple signals
     expect(count($result->signals))->toBeGreaterThanOrEqual(2);
     expect($result->score)->toBeGreaterThan(50);
 });

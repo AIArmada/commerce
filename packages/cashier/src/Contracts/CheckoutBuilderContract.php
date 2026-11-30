@@ -9,14 +9,8 @@ namespace AIArmada\Cashier\Contracts;
  */
 interface CheckoutBuilderContract
 {
-    /**
-     * Set the customer for the checkout.
-     */
     public function customer(BillableContract $customer): static;
 
-    /**
-     * Add a price/product to the checkout.
-     */
     public function price(string $price, int $quantity = 1): static;
 
     /**
@@ -26,14 +20,8 @@ interface CheckoutBuilderContract
      */
     public function prices(array $prices): static;
 
-    /**
-     * Set the success URL.
-     */
     public function successUrl(string $url): static;
 
-    /**
-     * Set the cancel URL.
-     */
     public function cancelUrl(string $url): static;
 
     /**
@@ -46,14 +34,8 @@ interface CheckoutBuilderContract
      */
     public function coupon(string $coupon): static;
 
-    /**
-     * Allow promotion codes.
-     */
     public function allowPromotionCodes(bool $allow = true): static;
 
-    /**
-     * Collect tax ID from the customer.
-     */
     public function collectTaxIds(bool $collect = true): static;
 
     /**
@@ -63,13 +45,7 @@ interface CheckoutBuilderContract
      */
     public function metadata(array $metadata): static;
 
-    /**
-     * Set the trial period in days.
-     */
     public function trialDays(int $days): static;
 
-    /**
-     * Create the checkout session.
-     */
     public function create(): CheckoutContract;
 }

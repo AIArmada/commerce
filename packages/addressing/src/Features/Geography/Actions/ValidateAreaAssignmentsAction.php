@@ -72,7 +72,7 @@ final readonly class ValidateAreaAssignmentsAction implements AreaAssignmentVali
 
         foreach ($selectedAssignments as $role => $areaId) {
             $area = $areas->get($areaId);
-            $definition = is_string($role) ? $this->profiles->definitionForRole($countryCode, $role) : null;
+            $definition = $this->profiles->definitionForRole($countryCode, $role);
 
             if (! $area instanceof AddressArea || $definition === null) {
                 throw ValidationException::withMessages([

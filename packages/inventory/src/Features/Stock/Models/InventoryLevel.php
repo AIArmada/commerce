@@ -115,17 +115,12 @@ final class InventoryLevel extends AtomicInventoryLevelPersistence implements Au
         'metadata',
     ];
 
-    /**
-     * Get the table associated with the model.
-     */
     public function getTable(): string
     {
         return config('inventory.database.tables.levels', 'inventory_levels');
     }
 
     /**
-     * Get the location for this inventory level.
-     *
      * @return BelongsTo<InventoryLocation, $this>
      */
     public function location(): BelongsTo
@@ -133,25 +128,16 @@ final class InventoryLevel extends AtomicInventoryLevelPersistence implements Au
         return $this->belongsTo(InventoryLocation::class, 'location_id');
     }
 
-    /**
-     * Get the inventoryable model (Product, Variant, etc.)
-     */
     public function inventoryable(): MorphTo
     {
         return $this->morphTo();
     }
 
-    /**
-     * Get the available quantity (on_hand - reserved).
-     */
     public function getAvailableAttribute(): int
     {
         return max(0, $this->quantity_on_hand - $this->quantity_reserved);
     }
 
-    /**
-     * Check if inventory is low (below reorder point).
-     */
     public function isLowStock(?int $threshold = null): bool
     {
         $threshold ??= $this->reorder_point ?? config('inventory.default_reorder_point', 10);
@@ -159,9 +145,6 @@ final class InventoryLevel extends AtomicInventoryLevelPersistence implements Au
         return $this->available <= $threshold;
     }
 
-    /**
-     * Check if safety stock is breached.
-     */
     public function isSafetyStockBreached(): bool
     {
         if ($this->safety_stock === null) {
@@ -171,9 +154,6 @@ final class InventoryLevel extends AtomicInventoryLevelPersistence implements Au
         return $this->available <= $this->safety_stock;
     }
 
-    /**
-     * Check if stock exceeds maximum.
-     */
     public function isOverStocked(): bool
     {
         if ($this->max_stock === null) {
@@ -183,9 +163,6 @@ final class InventoryLevel extends AtomicInventoryLevelPersistence implements Au
         return $this->quantity_on_hand > $this->max_stock;
     }
 
-    /**
-     * Get the current alert status as enum.
-     */
     public function getAlertStatusEnum(): AlertStatus
     {
         if ($this->alert_status === null) {
@@ -195,17 +172,11 @@ final class InventoryLevel extends AtomicInventoryLevelPersistence implements Au
         return AlertStatus::from($this->alert_status);
     }
 
-    /**
-     * Check if available quantity is sufficient.
-     */
     public function hasAvailable(int $quantity): bool
     {
         return $this->available >= $quantity;
     }
 
-    /**
-     * Get the effective allocation strategy (own or global).
-     */
     public function getEffectiveAllocationStrategy(): AllocationStrategy
     {
         if ($this->allocation_strategy !== null) {
@@ -218,8 +189,6 @@ final class InventoryLevel extends AtomicInventoryLevelPersistence implements Au
     }
 
     /**
-     * Scope to filter by location.
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -229,8 +198,6 @@ final class InventoryLevel extends AtomicInventoryLevelPersistence implements Au
     }
 
     /**
-     * Scope to filter low stock items.
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -242,8 +209,6 @@ final class InventoryLevel extends AtomicInventoryLevelPersistence implements Au
     }
 
     /**
-     * Scope to filter items with available stock.
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -253,8 +218,6 @@ final class InventoryLevel extends AtomicInventoryLevelPersistence implements Au
     }
 
     /**
-     * Scope to filter by alert status.
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -264,8 +227,6 @@ final class InventoryLevel extends AtomicInventoryLevelPersistence implements Au
     }
 
     /**
-     * Scope to filter items needing reorder.
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -279,8 +240,6 @@ final class InventoryLevel extends AtomicInventoryLevelPersistence implements Au
     }
 
     /**
-     * Scope to filter safety stock breached items.
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -291,8 +250,6 @@ final class InventoryLevel extends AtomicInventoryLevelPersistence implements Au
     }
 
     /**
-     * Scope to filter over-stocked items.
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -302,9 +259,6 @@ final class InventoryLevel extends AtomicInventoryLevelPersistence implements Au
             ->whereRaw('quantity_on_hand > max_stock');
     }
 
-    /**
-     * Handle model lifecycle events.
-     */
     protected static function booted(): void
     {
         static::saving(function (InventoryLevel $level): void {
@@ -346,17 +300,12 @@ final class InventoryLevel extends AtomicInventoryLevelPersistence implements Au
         });
     }
 
-    /**
-     * Create a new factory instance for the model.
-     */
     protected static function newFactory(): InventoryLevelFactory
     {
         return InventoryLevelFactory::new();
     }
 
     /**
-     * Get the attributes that should be cast.
-     *
      * @return array<string, string>
      */
     protected function casts(): array

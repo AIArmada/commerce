@@ -10,8 +10,8 @@ use AIArmada\Tax\Services\TaxCalculator;
 use Illuminate\Support\Facades\Facade;
 
 /**
- * @method static TaxResultData calculateTax(int $amountInCents, string $taxClass = 'standard', ?string $zoneId = null, array $context = [])
- * @method static TaxResultData calculateShippingTax(int $shippingAmountInCents, ?string $zoneId = null, array $context = [])
+ * @method static TaxResultData calculateTax(int $amountInCents, string $taxClass = 'standard', ?string $zoneId = null, array<string, mixed> $context = [])
+ * @method static TaxResultData calculateShippingTax(int $shippingAmountInCents, ?string $zoneId = null, array<string, mixed> $context = [])
  *
  * @see TaxCalculator
  */

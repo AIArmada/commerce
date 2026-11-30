@@ -55,7 +55,7 @@ final class PaymentCallbackController extends Controller
             return $this->respondSuccess($session);
         }
 
-        return $this->respondFailure($outcome->result?->message ?? 'Payment verification failed', $session);
+        return $this->respondFailure($outcome->result->message ?? 'Payment verification failed', $session);
     }
 
     public function failure(Request $request): RedirectResponse | View

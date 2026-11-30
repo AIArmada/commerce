@@ -72,17 +72,11 @@ trait ManagesPaymentMethods
         return $paymentMethod === null ? null : new PaymentMethod($this, $paymentMethod);
     }
 
-    /**
-     * Determine if the customer has a default payment method.
-     */
     public function hasDefaultPaymentMethod(): bool
     {
         return $this->defaultPaymentMethod() !== null;
     }
 
-    /**
-     * Determine if the customer has any payment method.
-     */
     public function hasPaymentMethod(): bool
     {
         if (! $this->exists || $this->getKey() === null) {
@@ -102,9 +96,6 @@ trait ManagesPaymentMethods
         return Cashier::paymentMethodStore()->hasAnyForBillable($this->paymentMethodSubject());
     }
 
-    /**
-     * Get the default payment method for the customer.
-     */
     public function defaultPaymentMethod(): ?PaymentMethod
     {
         if (! $this->exists || $this->getKey() === null) {
@@ -138,9 +129,6 @@ trait ManagesPaymentMethods
         return $this->defaultPaymentMethod()?->lastFour();
     }
 
-    /**
-     * Update the default payment method for the customer.
-     */
     public function updateDefaultPaymentMethod(#[SensitiveParameter] string $paymentMethodId): static
     {
         $paymentMethod = Cashier::paymentMethodStore()->setDefaultForBillable($this->paymentMethodSubject(), $paymentMethodId);
@@ -156,9 +144,6 @@ trait ManagesPaymentMethods
         return $this;
     }
 
-    /**
-     * Update default payment method from CHIP.
-     */
     public function updateDefaultPaymentMethodFromChip(): self
     {
         $this->syncPaymentMethodsFromChip();
@@ -172,9 +157,6 @@ trait ManagesPaymentMethods
         return $this;
     }
 
-    /**
-     * Delete a payment method from the customer.
-     */
     public function deletePaymentMethod(#[SensitiveParameter] string $paymentMethodId): void
     {
         $store = Cashier::paymentMethodStore();
@@ -197,9 +179,6 @@ trait ManagesPaymentMethods
         $store->deleteForBillable($subject, $paymentMethodId);
     }
 
-    /**
-     * Delete all payment methods from the customer.
-     */
     public function deletePaymentMethods(): void
     {
         $tokens = Cashier::paymentMethodStore()->allForBillable($this->paymentMethodSubject());
@@ -360,7 +339,7 @@ trait ManagesPaymentMethods
 
         $token = Cashier::chip()->getClientRecurringToken($this->chipId(), $paymentMethodId);
 
-        if (! is_array($token) || $token === []) {
+        if ($token === []) {
             return null;
         }
 

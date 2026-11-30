@@ -109,7 +109,7 @@ final class CashierProcessor implements ProviderAwarePaymentProcessorInterface, 
      * cashier default when no provider was selected. Freezing it into the
      * attempt identity keeps a default change from re-routing a replay.
      */
-    public function resolveProvider(?string $selectedProvider = null): ?string
+    public function resolveProvider(?string $selectedProvider = null): string
     {
         $selectedProvider = is_string($selectedProvider) ? mb_trim($selectedProvider) : '';
 

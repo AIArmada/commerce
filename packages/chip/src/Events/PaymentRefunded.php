@@ -10,9 +10,6 @@ use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-/**
- * Event fired when a refund payment is completed.
- */
 final class PaymentRefunded
 {
     use Dispatchable;
@@ -55,33 +52,21 @@ final class PaymentRefunded
         return $this->payment?->getAmountInCents() ?? 0;
     }
 
-    /**
-     * Get the currency code.
-     */
     public function getCurrency(): string
     {
         return $this->payment?->getCurrency() ?? 'MYR';
     }
 
-    /**
-     * Get the purchase ID.
-     */
     public function getPurchaseId(): ?string
     {
         return $this->payment?->getRelatedPurchaseId();
     }
 
-    /**
-     * Get the reference.
-     */
     public function getReference(): ?string
     {
         return $this->payment?->getReference();
     }
 
-    /**
-     * Check if this is a test payment.
-     */
     public function isTest(): bool
     {
         return $this->payment?->isTest() ?? false;

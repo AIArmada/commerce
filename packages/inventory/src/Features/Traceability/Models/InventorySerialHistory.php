@@ -56,8 +56,6 @@ final class InventorySerialHistory extends Model
     protected static string $ownerScopeConfigKey = 'inventory.owner';
 
     /**
-     * The attributes that are mass assignable.
-     *
      * @var list<string>
      */
     protected $fillable = [
@@ -77,17 +75,12 @@ final class InventorySerialHistory extends Model
         'occurred_at',
     ];
 
-    /**
-     * Get the table associated with the model.
-     */
     public function getTable(): string
     {
         return config('inventory.database.tables.serial_history', 'inventory_serial_history');
     }
 
     /**
-     * Get the serial.
-     *
      * @return BelongsTo<InventorySerial, $this>
      */
     public function serial(): BelongsTo
@@ -95,25 +88,17 @@ final class InventorySerialHistory extends Model
         return $this->belongsTo(InventorySerial::class, 'serial_id');
     }
 
-    /**
-     * Get the related to model.
-     */
     public function relatedTo(): MorphTo
     {
         return $this->morphTo('related_to');
     }
 
-    /**
-     * Get the event type as enum.
-     */
     public function getEventTypeEnum(): SerialEventType
     {
         return SerialEventType::from($this->event_type);
     }
 
     /**
-     * Scope to filter by event type.
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -123,8 +108,6 @@ final class InventorySerialHistory extends Model
     }
 
     /**
-     * Scope to filter by date range.
-     *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -183,8 +166,6 @@ final class InventorySerialHistory extends Model
     }
 
     /**
-     * Get the attributes that should be cast.
-     *
      * @return array<string, string>
      */
     protected function casts(): array

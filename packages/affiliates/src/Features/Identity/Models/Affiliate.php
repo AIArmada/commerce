@@ -479,7 +479,7 @@ class Affiliate extends Model implements Auditable
                 ->orderBy('sort_order')
                 ->first();
 
-            return $this->cleanString($contactMethod?->normalized_value ?? $contactMethod?->value);
+            return $this->cleanString($contactMethod->normalized_value ?? $contactMethod?->value);
         });
     }
 
@@ -497,7 +497,7 @@ class Affiliate extends Model implements Auditable
                 ->orderBy('sort_order')
                 ->first();
 
-            return $this->cleanString($contactMethod?->normalized_value ?? $contactMethod?->value);
+            return $this->cleanString($contactMethod->normalized_value ?? $contactMethod?->value);
         });
     }
 

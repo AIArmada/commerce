@@ -76,7 +76,7 @@ final class IssuePromotionVouchersFromListAction extends Action
         });
     }
 
-    public static function getDefaultName(): ?string
+    public static function getDefaultName(): string
     {
         return 'issue_vouchers';
     }

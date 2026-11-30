@@ -95,7 +95,10 @@ final class ReferenceExportFile
         }
     }
 
-    /** @param array<string, int> $counts @param array<string, mixed> $footer */
+    /**
+     * @param  array<string, int>  $counts
+     * @param  array<string, mixed>  $footer
+     */
     private function validateFooter(array $footer, array $counts, string $digest, int $lineNumber): void
     {
         $expectedKeys = ['counts', 'kind', 'records_sha256'];

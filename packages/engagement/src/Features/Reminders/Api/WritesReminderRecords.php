@@ -9,6 +9,9 @@ use AIArmada\Engagement\Contracts\Remindable;
 
 interface WritesReminderRecords
 {
-    /** @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $options
+     * @return array<string, mixed>
+     */
     public function recordReminder(CanInteract $recipient, Remindable $subject, string $reminderType, array $options = []): array;
 }

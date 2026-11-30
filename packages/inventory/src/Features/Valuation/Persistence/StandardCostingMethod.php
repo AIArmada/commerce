@@ -53,7 +53,7 @@ final readonly class StandardCostingMethod
         ];
     }
 
-    public function consume(Model $model, int $quantity, ?string $locationId = null): array
+    public function consume(Model $model, int $quantity, ?string $locationId = null): never
     {
         throw new RuntimeException('Standard cost does not support layer-level consume.');
     }

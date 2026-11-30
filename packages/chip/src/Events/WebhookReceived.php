@@ -36,8 +36,6 @@ class WebhookReceived
     ) {}
 
     /**
-     * Create event from a raw webhook payload.
-     *
      * @param  array<string, mixed>  $payload
      */
     public static function fromPayload(array $payload): self
@@ -66,15 +64,10 @@ class WebhookReceived
         );
     }
 
-    /**
-     * Get the webhook event type enum if valid.
-     */
     public function getEventTypeEnum(): ?WebhookEventType
     {
         return WebhookEventType::fromString($this->eventType);
     }
-
-    // Purchase lifecycle events
 
     public function isCreated(): bool
     {
@@ -111,8 +104,6 @@ class WebhookReceived
         return $this->eventType === WebhookEventType::PurchaseCancelled->value;
     }
 
-    // Pending events
-
     public function isPendingExecute(): bool
     {
         return $this->eventType === WebhookEventType::PurchasePendingExecute->value;
@@ -142,8 +133,6 @@ class WebhookReceived
     {
         return $this->eventType === WebhookEventType::PurchasePendingRecurringTokenDelete->value;
     }
-
-    // Authorization/capture events
 
     public function isHold(): bool
     {
@@ -175,14 +164,10 @@ class WebhookReceived
         return $this->eventType === WebhookEventType::PurchaseSettled->value;
     }
 
-    // Recurring token events
-
     public function isRecurringTokenDeleted(): bool
     {
         return $this->eventType === WebhookEventType::PurchaseRecurringTokenDeleted->value;
     }
-
-    // Refund events
 
     public function isRefunded(): bool
     {
@@ -199,8 +184,6 @@ class WebhookReceived
         return $this->eventType === WebhookEventType::PaymentChargebackReversed->value;
     }
 
-    // Payout events
-
     public function isPayoutPending(): bool
     {
         return $this->eventType === WebhookEventType::PayoutPending->value;
@@ -215,8 +198,6 @@ class WebhookReceived
     {
         return $this->eventType === WebhookEventType::PayoutSuccess->value;
     }
-
-    // Category checks
 
     public function isPurchaseEvent(): bool
     {
@@ -247,8 +228,6 @@ class WebhookReceived
     {
         return $this->getEventTypeEnum()?->isFailureEvent() ?? false;
     }
-
-    // Data accessors
 
     public function getReference(): ?string
     {
@@ -302,9 +281,6 @@ class WebhookReceived
                 : (string) config('chip.defaults.currency', 'MYR'));
     }
 
-    /**
-     * Check if this is a test webhook.
-     */
     public function isTest(): bool
     {
         return (bool) ($this->payload['is_test'] ?? false);

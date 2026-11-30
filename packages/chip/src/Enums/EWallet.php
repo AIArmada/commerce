@@ -85,9 +85,6 @@ enum EWallet: string
         };
     }
 
-    /**
-     * Get human-readable wallet name
-     */
     public function label(): string
     {
         return match ($this) {

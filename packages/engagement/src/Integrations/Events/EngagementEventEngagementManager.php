@@ -31,6 +31,10 @@ final class EngagementEventEngagementManager implements EventEngagementManagerCo
         private readonly ReadsReminderState $reminderState,
     ) {}
 
+    /**
+     * @param  array<string, mixed>  $options
+     * @return array<string, mixed>
+     */
     public function follow(mixed $actor, mixed $eventTarget, array $options = []): array
     {
         $actor = EngagementModelGuard::requireContract($actor, CanInteract::class, 'actor');
@@ -39,6 +43,10 @@ final class EngagementEventEngagementManager implements EventEngagementManagerCo
         return $this->engagementManager->recordFollow($actor, $eventTarget, $options);
     }
 
+    /**
+     * @param  array<string, mixed>  $options
+     * @return array<string, mixed>
+     */
     public function bookmark(mixed $actor, mixed $eventTarget, array $options = []): array
     {
         $actor = EngagementModelGuard::requireContract($actor, CanInteract::class, 'actor');
@@ -47,6 +55,10 @@ final class EngagementEventEngagementManager implements EventEngagementManagerCo
         return $this->engagementManager->recordBookmark($actor, $eventTarget, $options);
     }
 
+    /**
+     * @param  array<string, mixed>  $options
+     * @return array<string, mixed>
+     */
     public function respond(mixed $actor, mixed $eventTarget, string $responseType, array $options = []): array
     {
         $actor = EngagementModelGuard::requireContract($actor, CanInteract::class, 'actor');
@@ -55,6 +67,10 @@ final class EngagementEventEngagementManager implements EventEngagementManagerCo
         return $this->engagementManager->recordResponse($actor, $eventTarget, $responseType, $options);
     }
 
+    /**
+     * @param  array<string, mixed>  $options
+     * @return array<string, mixed>
+     */
     public function subscribe(mixed $actor, mixed $eventTarget = null, array $options = []): array
     {
         $actor = EngagementModelGuard::requireContract($actor, CanInteract::class, 'actor');
@@ -71,6 +87,10 @@ final class EngagementEventEngagementManager implements EventEngagementManagerCo
         );
     }
 
+    /**
+     * @param  array<string, mixed>  $options
+     * @return array<string, mixed>
+     */
     public function remind(mixed $actor, mixed $eventTarget, array $options = []): array
     {
         $actor = EngagementModelGuard::requireContract($actor, CanInteract::class, 'actor');
@@ -84,6 +104,10 @@ final class EngagementEventEngagementManager implements EventEngagementManagerCo
         );
     }
 
+    /**
+     * @param  array<string, mixed>  $options
+     * @return array<string, mixed>
+     */
     public function share(mixed $actor, mixed $eventTarget, array $options = []): array
     {
         $actor = EngagementModelGuard::requireContract($actor, CanInteract::class, 'actor');
@@ -92,6 +116,7 @@ final class EngagementEventEngagementManager implements EventEngagementManagerCo
         return $this->engagementManager->recordShare($actor, $eventTarget, $options);
     }
 
+    /** @return array<string, mixed> */
     public function stateFor(mixed $actor, mixed $eventTarget): array
     {
         $actor = EngagementModelGuard::requireModel($actor, 'actor');

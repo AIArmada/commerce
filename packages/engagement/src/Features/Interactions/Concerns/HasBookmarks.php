@@ -24,8 +24,8 @@ trait HasBookmarks
     }
 
     /**
-     * @param  Builder<Bookmark>  $query
-     * @return Builder<Bookmark>
+     * @param  Builder<static>  $query
+     * @return Builder<static>
      */
     public function scopeActiveBookmarks(Builder $query): Builder
     {

@@ -289,7 +289,10 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
         });
     }
 
-    /** @return array<string, CapacityPool> */
+    /**
+     * @param  array<string>  $ids
+     * @return array<string, CapacityPool>
+     */
     private function lockPools(array $ids): array
     {
         $ids = array_values(array_unique($ids));

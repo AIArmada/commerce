@@ -53,7 +53,7 @@ final class PostalCodeResource extends Resource
         return 'Postcodes';
     }
 
-    public static function getNavigationSort(): ?int
+    public static function getNavigationSort(): int
     {
         return config('filament-addressing.navigation.sort', 80) + 3;
     }

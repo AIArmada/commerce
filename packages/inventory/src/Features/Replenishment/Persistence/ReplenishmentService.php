@@ -94,7 +94,7 @@ final class ReplenishmentService
             }
 
             $supplier = $this->getPrimarySupplier($model);
-            $leadTimeDays = $supplier?->lead_time_days ?? $level->leadTimeDays ?? 7;
+            $leadTimeDays = $supplier->lead_time_days ?? $level->leadTimeDays ?? 7;
 
             $avgDailyDemand = (int) ceil($this->demandForecastService->calculateAverageDailyDemand(
                 $model,
@@ -164,10 +164,10 @@ final class ReplenishmentService
         $annualDemand *= 365;
 
         if ($annualDemand === 0) {
-            return $supplier?->minimum_order_quantity ?? 1;
+            return $supplier->minimum_order_quantity ?? 1;
         }
 
-        $unitCost = $supplier?->unit_cost_minor ?? 1000;
+        $unitCost = $supplier->unit_cost_minor ?? 1000;
         $holdingCost = $unitCost * $holdingCostPercentage;
 
         if ($holdingCost <= 0) {
@@ -176,7 +176,7 @@ final class ReplenishmentService
 
         $eoq = (int) ceil(sqrt((2 * $annualDemand * $orderingCostMinor) / $holdingCost));
 
-        return max($eoq, $supplier?->minimum_order_quantity ?? 1);
+        return max($eoq, $supplier->minimum_order_quantity ?? 1);
     }
 
     /**

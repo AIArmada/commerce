@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Chip\Data;
 
-/**
- * Webhook processing health metrics.
- */
 final readonly class WebhookHealth
 {
     public function __construct(
@@ -19,9 +16,6 @@ final readonly class WebhookHealth
         public bool $isHealthy,
     ) {}
 
-    /**
-     * Create from statistics.
-     */
     public static function fromStats(
         int $total,
         int $processed,
@@ -33,7 +27,6 @@ final readonly class WebhookHealth
             ? round($processed / $total * 100, 2)
             : 100.0;
 
-        // Healthy if success rate > 95% and no excessive pending
         $isHealthy = $successRate >= 95 && $pending < 100;
 
         return new self(
@@ -47,9 +40,6 @@ final readonly class WebhookHealth
         );
     }
 
-    /**
-     * Get failure rate percentage.
-     */
     public function failureRate(): float
     {
         return $this->total > 0

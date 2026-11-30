@@ -45,7 +45,10 @@ final class InventoryLocationResource extends Resource
      */
     public static function getEloquentQuery(): Builder
     {
-        return InventoryOwnerScope::applyToLocationQuery(parent::getEloquentQuery());
+        /** @var Builder<InventoryLocation> $query */
+        $query = parent::getEloquentQuery();
+
+        return InventoryOwnerScope::applyToLocationQuery($query);
     }
 
     public static function getRecordRouteBindingEloquentQuery(): Builder

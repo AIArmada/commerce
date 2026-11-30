@@ -517,7 +517,7 @@ final class CheckoutServiceProvider extends PackageServiceProvider
             $this->app->alias(CheckoutInventory::class, InventoryCompensationInterface::class);
             $registry->registerLazy('reserve_inventory', fn () => new ReserveInventoryStep(
                 inventoryAdapter: app(CheckoutInventory::class),
-                stepRegistry: $registry,
+                stepRegistry: app(CheckoutStepRegistryInterface::class),
             ));
         } else {
             $registry->disable('reserve_inventory');

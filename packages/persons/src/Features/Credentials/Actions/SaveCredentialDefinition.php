@@ -39,7 +39,10 @@ final readonly class SaveCredentialDefinition
         });
     }
 
-    /** @param array<string, mixed> $attributes @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     */
     private function attributes(array $attributes): array
     {
         $data = array_intersect_key($attributes, array_flip(['name', 'short_form', 'field', 'credential_type', 'language_code']));

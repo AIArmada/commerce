@@ -72,7 +72,10 @@ final readonly class SaveRecipientPreference
         }
     }
 
-    /** @param array<string, mixed> $attributes @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     */
     private function attributes(array $attributes): array
     {
         return array_intersect_key($attributes, array_flip(['channel', 'category', 'scope_type', 'scope_key', 'locale', 'timezone', 'quiet_hours_start', 'quiet_hours_end', 'quiet_hours_timezone', 'enabled_at', 'disabled_at', 'opted_in_at', 'opted_out_at', 'verified_at', 'source', 'metadata']));

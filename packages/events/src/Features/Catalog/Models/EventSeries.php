@@ -28,7 +28,7 @@ use Illuminate\Support\Carbon;
  * @property EventSeriesVisibility $visibility
  * @property bool $is_dynamic
  * @property mixed|null $dynamic_rule_json
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */

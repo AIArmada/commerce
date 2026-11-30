@@ -26,7 +26,7 @@ use Illuminate\Support\Carbon;
  * @property string $status
  * @property bool $is_primary
  * @property CarbonImmutable|null $verified_at
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property string|null $platform
  * @property string|null $app_version
  * @property string|null $device_label

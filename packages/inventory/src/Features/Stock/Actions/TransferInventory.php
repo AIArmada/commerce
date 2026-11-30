@@ -69,7 +69,7 @@ final class TransferInventory
 
             $fromLevel = $levels->get($fromLocationId);
             $toLevel = $levels->get($toLocationId);
-            $available = $fromLevel?->available ?? 0;
+            $available = $fromLevel->available ?? 0;
 
             if (! $fromLevel instanceof InventoryLevel || $available < $quantity) {
                 throw InsufficientInventoryException::forLocation($fromLocationId, $quantity, $available);

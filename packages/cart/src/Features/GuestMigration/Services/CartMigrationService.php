@@ -13,12 +13,14 @@ use RuntimeException;
 
 class CartMigrationService
 {
+    /** @var array<string, mixed> */
     private array $config = [];
 
     private ?StorageInterface $storage = null;
 
     private CartIdentifierResolver $identifierResolver;
 
+    /** @param array<string, mixed> $config */
     public function __construct(
         array $config = [],
         ?StorageInterface $storage = null,

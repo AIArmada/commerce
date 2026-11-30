@@ -27,6 +27,10 @@ final readonly class ManageTestimonialDependenciesAction implements ManagesTesti
         $this->deleteForResponses([], [$answerId]);
     }
 
+    /**
+     * @param  list<string>  $responseIds
+     * @param  list<string>  $answerIds
+     */
     public function deleteForResponses(array $responseIds, array $answerIds): void
     {
         if ($responseIds === [] && $answerIds === []) {

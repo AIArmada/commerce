@@ -19,6 +19,7 @@ final readonly class ValidateFeedbackAnswersAction
 
     /**
      * @param  list<QuestionDefinition>  $questions
+     * @param  array<string, mixed>  $answerValues
      * @return list<QuestionDefinition>
      */
     public function execute(array $questions, array $answerValues): array
