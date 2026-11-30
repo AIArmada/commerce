@@ -41,9 +41,10 @@ final readonly class ReadConversionStatistics implements ConversionStatisticsRea
             $bindings = [];
 
             foreach ($chunk as $index => $window) {
-                $cases[] = 'WHEN occurred_at >= ? AND occurred_at <= ? THEN ' . $index;
+                $cases[] = 'WHEN occurred_at >= ? AND occurred_at <= ? THEN CAST(? AS INTEGER)';
                 $bindings[] = $window['from'];
                 $bindings[] = $window['until'];
+                $bindings[] = $index;
             }
 
             $rows = $this->query($connectionIdentity, $chunk[0]['from'], $chunk[array_key_last($chunk)]['until'], $statuses, $includeGlobal, true)

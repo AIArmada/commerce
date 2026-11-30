@@ -44,7 +44,7 @@ final readonly class DeleteAttributions implements AttributionRemoval
 
         $connection->transaction(function () use ($query, $connection): void {
             (clone $query)->lockForUpdate()->chunkById(100, function ($attributions) use ($connection): void {
-                $ids = $attributions->map(fn (AffiliateAttribution $attribution): string => (string) $attribution->getKey())->values()->all();
+                $ids = array_values($attributions->map(fn (AffiliateAttribution $attribution): string => (string) $attribution->getKey())->all());
 
                 AffiliateTouchpoint::query()->whereIn('affiliate_attribution_id', $ids)->delete();
                 $this->conversions->detachAttributions($ids, spl_object_id($connection));
