@@ -32,7 +32,9 @@ use Illuminate\Support\Carbon;
  */
 class TicketTypeSeatingOption extends Model
 {
+    /** @use HasFactory<TicketTypeSeatingOptionFactory> */
     use HasFactory;
+
     use HasOwner;
     use HasOwnerScopeConfig;
     use HasUuids;

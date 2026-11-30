@@ -37,7 +37,9 @@ use Illuminate\Support\Carbon;
  */
 class TicketTypeProduct extends Model
 {
+    /** @use HasFactory<TicketTypeProductFactory> */
     use HasFactory;
+
     use HasOwner;
     use HasOwnerScopeConfig;
     use HasUuids;
