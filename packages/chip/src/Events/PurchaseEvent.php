@@ -29,9 +29,6 @@ abstract class PurchaseEvent
         public readonly array $payload,
     ) {}
 
-    /**
-     * Get the webhook event type for this event.
-     */
     abstract public function eventType(): WebhookEventType;
 
     /**
@@ -49,33 +46,21 @@ abstract class PurchaseEvent
         );
     }
 
-    /**
-     * Get the event type string value.
-     */
     final public function getEventTypeValue(): string
     {
         return $this->eventType()->value;
     }
 
-    /**
-     * Get the purchase reference.
-     */
     final public function getReference(): ?string
     {
         return $this->purchase->reference;
     }
 
-    /**
-     * Get the purchase ID.
-     */
     final public function getPurchaseId(): string
     {
         return $this->purchase->id;
     }
 
-    /**
-     * Get the client ID.
-     */
     final public function getClientId(): ?string
     {
         return $this->purchase->client_id;
@@ -89,65 +74,41 @@ abstract class PurchaseEvent
         return $this->purchase->getAmountInCents();
     }
 
-    /**
-     * Get the currency code.
-     */
     final public function getCurrency(): string
     {
         return $this->purchase->getCurrency();
     }
 
-    /**
-     * Get the purchase status.
-     */
     final public function getStatus(): string
     {
         return $this->purchase->status;
     }
 
-    /**
-     * Get the customer email.
-     */
     final public function getCustomerEmail(): ?string
     {
         return $this->purchase->client->email ?? null;
     }
 
-    /**
-     * Get the customer name.
-     */
     final public function getCustomerName(): ?string
     {
         return $this->purchase->client->full_name ?? null;
     }
 
-    /**
-     * Get the recurring token if available.
-     */
     final public function getRecurringToken(): ?string
     {
         return $this->purchase->recurring_token;
     }
 
-    /**
-     * Check if this purchase has a recurring token.
-     */
     final public function hasRecurringToken(): bool
     {
         return $this->purchase->recurring_token !== null;
     }
 
-    /**
-     * Check if this is a test purchase.
-     */
     final public function isTest(): bool
     {
         return $this->purchase->is_test;
     }
 
-    /**
-     * Get the payment method used.
-     */
     final public function getPaymentMethod(): ?string
     {
         return $this->purchase->transaction_data->payment_method ?? null;
@@ -163,9 +124,6 @@ abstract class PurchaseEvent
         return $this->purchase->getMetadata();
     }
 
-    /**
-     * Get a specific metadata value.
-     */
     final public function getMetadataValue(string $key, mixed $default = null): mixed
     {
         $metadata = $this->getMetadata();

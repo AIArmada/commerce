@@ -16,9 +16,6 @@ final class PurchaseHold extends PurchaseEvent
         return WebhookEventType::PurchaseHold;
     }
 
-    /**
-     * Get the amount on hold.
-     */
     public function getHoldAmount(): int
     {
         return $this->getAmount();
