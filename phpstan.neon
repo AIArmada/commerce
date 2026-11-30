@@ -3,7 +3,7 @@ parameters:
         - packages
         - stubs/phpstan/trait_usage_harness.php
 
-    level: 7
+    level: 8
 
     configDirectories:
         - %currentWorkingDirectory%/packages/*/config
