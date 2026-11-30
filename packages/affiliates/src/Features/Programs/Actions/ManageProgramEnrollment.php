@@ -16,6 +16,7 @@ use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramTier;
 use AIArmada\Affiliates\Features\Programs\Queries\ProgramEligibilityQuery;
 use AIArmada\Affiliates\Features\Programs\Queries\ProgramMembershipQuery;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Events\Dispatcher;
@@ -111,7 +112,7 @@ final readonly class ManageProgramEnrollment implements ProgramEnrollment
 
     private function resolveProgram(string $programId): AffiliateProgram
     {
-        if (! config('affiliates.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             return AffiliateProgram::query()->sharedLock()->findOrFail($programId);
         }
 

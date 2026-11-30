@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReference;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramJoinReference;
 use AIArmada\Affiliates\Models\Concerns\ScopesByAffiliateOwner;
 use AIArmada\CommerceSupport\Support\OwnerScope;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -138,7 +139,7 @@ class AffiliateProgramMembership extends Pivot
 
     private static function guardProgramReferences(self $membership): void
     {
-        if ((bool) config('affiliates.owner.enabled', false)
+        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
             && $membership->program_id !== null
             && ! self::programExistsInCurrentOrGlobalScope($membership->program_id)) {
             throw new AuthorizationException('Cross-tenant program reference is not allowed.');

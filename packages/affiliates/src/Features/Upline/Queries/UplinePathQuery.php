@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Features\Upline\Models\AffiliateUpline;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\Affiliates\States\AffiliateStatus;
 use AIArmada\CommerceSupport\Support\IdentifierExpression;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use LogicException;
@@ -34,7 +35,7 @@ final readonly class UplinePathQuery
 
         $table = $identity->table;
         $purpose = $table . '.purpose';
-        $ownerEnabled = (bool) config('affiliates.owner.enabled', false);
+        $ownerEnabled = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled;
 
         return $paths->whereExists(function (QueryBuilder $query) use ($identity, $table, $purpose, $model, $column, $active, $ownerEnabled): void {
             $query->from($table)->selectRaw('1')

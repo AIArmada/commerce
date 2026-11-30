@@ -9,6 +9,7 @@ use AIArmada\Chip\Data\PaymentData;
 use AIArmada\Chip\Data\PurchaseData;
 use AIArmada\Chip\Features\Collect\Models\Purchase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Auth\Access\AuthorizationException;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
@@ -33,7 +34,7 @@ final class RefundChipPayment
             throw new InvalidArgumentException('Refund amount cannot exceed the purchase total.');
         }
 
-        if ((bool) config('chip.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled) {
             $owned = Purchase::query()
                 ->forOwner(OwnerContext::CURRENT, false)
                 ->whereKey($purchaseId)

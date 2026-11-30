@@ -14,6 +14,7 @@ use AIArmada\Cart\Support\CartMoney;
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeKey;
@@ -212,7 +213,7 @@ class Condition extends Model implements Auditable
 
     public static function ownerScopingEnabled(): bool
     {
-        return (bool) config('cart.owner.enabled', false);
+        return OwnerScopeConfigFactory::fromConfig('cart.owner')->enabled;
     }
 
     public static function resolveCurrentOwner(): ?EloquentModel
@@ -508,7 +509,7 @@ class Condition extends Model implements Auditable
      */
     public function scopeForOwner(Builder $query, EloquentModel | string | null $owner = OwnerContext::CURRENT, bool $includeGlobal = false): Builder
     {
-        if (! config('cart.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('cart.owner')->enabled) {
             return $query;
         }
 
@@ -546,7 +547,7 @@ class Condition extends Model implements Auditable
                 $condition->deactivated_at = CarbonImmutable::now();
             }
 
-            if (config('cart.owner.enabled', false)) {
+            if (OwnerScopeConfigFactory::fromConfig('cart.owner')->enabled) {
                 $ownerType = $condition->owner_type;
                 $ownerId = $condition->owner_id;
                 $currentOwner = self::resolveCurrentOwner();

@@ -7,6 +7,7 @@ namespace AIArmada\Affiliates\Features\Programs\Queries;
 use AIArmada\Affiliates\Features\Programs\Api\TrackingProgramGuard;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\CommerceSupport\Support\OwnerScope;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Str;
@@ -32,7 +33,7 @@ final readonly class LockTrackingProgram implements TrackingProgramGuard
             return;
         }
 
-        if (config('affiliates.owner.enabled', false) && AffiliateProgram::query()
+        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled && AffiliateProgram::query()
             ->withoutGlobalScope(OwnerScope::class)
             ->whereKey($programId)
             ->whereNull($program->ownerScopeConfig()->ownerTypeColumn)
@@ -55,7 +56,7 @@ final readonly class LockTrackingProgram implements TrackingProgramGuard
             throw new LogicException('Tracking program validation requires a shared active transaction.');
         }
 
-        if (! config('affiliates.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             AffiliateProgram::query()->sharedLock()->findOrFail($programId);
 
             return;

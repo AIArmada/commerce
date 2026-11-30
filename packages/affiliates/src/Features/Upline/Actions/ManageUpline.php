@@ -8,6 +8,7 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateNetworkMaintenance;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateNetworkMember;
 use AIArmada\Affiliates\Features\Upline\Models\AffiliateUpline;
 use AIArmada\Affiliates\Features\Upline\Queries\UplinePathQuery;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use InvalidArgumentException;
 
 final readonly class ManageUpline
@@ -44,7 +45,7 @@ final readonly class ManageUpline
             if ($sponsorId === $affiliateId || ($sponsorId !== null && AffiliateUpline::query()->forOwner()->where('ancestor_id', $affiliateId)->where('descendant_id', $sponsorId)->exists())) {
                 throw new InvalidArgumentException('A sponsor cannot be the affiliate or its descendant.');
             }
-            if ($sponsor !== null && config('affiliates.owner.enabled', false)
+            if ($sponsor !== null && OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
                 && ($affiliate->reference->ownerType !== $sponsor->reference->ownerType || $affiliate->reference->ownerId !== $sponsor->reference->ownerId)) {
                 throw new InvalidArgumentException('Affiliate and sponsor must belong to the same owner.');
             }
@@ -73,7 +74,7 @@ final readonly class ManageUpline
             foreach ($subtree as $descendantId => $depth) {
                 $member = $members[$descendantId];
 
-                if (! $member->commercial || (config('affiliates.owner.enabled', false)
+                if (! $member->commercial || (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
                     && ($member->reference->ownerType !== $affiliate->reference->ownerType || $member->reference->ownerId !== $affiliate->reference->ownerId))) {
                     throw new InvalidArgumentException('An upline member is not accessible.');
                 }

@@ -6,6 +6,7 @@ namespace AIArmada\Affiliates\Features\Support\Models\Concerns;
 
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\Affiliates\Features\Support\Models\AffiliateSupportTicket;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -30,7 +31,7 @@ trait ScopesByTicketAffiliateOwner
         });
 
         static::addGlobalScope('ticket_affiliate_owner', function (Builder $builder): void {
-            if (! (bool) config('affiliates.owner.enabled', false)) {
+            if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
                 return;
             }
 
@@ -45,7 +46,7 @@ trait ScopesByTicketAffiliateOwner
 
     protected static function guardTicketForeignKey(Model $model): void
     {
-        if (! (bool) config('affiliates.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             return;
         }
 

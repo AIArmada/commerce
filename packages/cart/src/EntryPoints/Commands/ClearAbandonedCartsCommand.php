@@ -7,6 +7,7 @@ namespace AIArmada\Cart\EntryPoints\Commands;
 use AIArmada\Cart\Features\LiveCart\Api\AbandonedCartCleanup;
 use AIArmada\Cart\Features\Snapshots\Api\AbandonmentSweep;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleColumns;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleParser;
 use Carbon\CarbonImmutable;
@@ -71,7 +72,7 @@ final class ClearAbandonedCartsCommand extends Command
             $this->info("Clearing carts abandoned before: {$cutoffDate->format('Y-m-d H:i:s')}");
         }
 
-        if ((bool) config('cart.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('cart.owner')->enabled) {
             $owner = OwnerContext::resolve();
             if ($owner === null) {
                 if (OwnerContext::isExplicitGlobal()) {
@@ -163,7 +164,7 @@ final class ClearAbandonedCartsCommand extends Command
         }
 
         if (
-            (bool) config('cart.owner.enabled', false)
+            OwnerScopeConfigFactory::fromConfig('cart.owner')->enabled
             && OwnerContext::resolve() === null
             && ! OwnerContext::isExplicitGlobal()
         ) {

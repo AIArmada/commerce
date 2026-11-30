@@ -8,6 +8,7 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use AIArmada\Affiliates\Features\Reporting\Api\DailyStatsReader;
 use AIArmada\Affiliates\Features\Reporting\Models\AffiliateDailyStat;
 use AIArmada\CommerceSupport\Support\CurrencyConverter;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 
@@ -29,7 +30,7 @@ final readonly class DailyStatsQuery implements DailyStatsReader
             ?? throw new ModelNotFoundException('Affiliate not found.');
         $query = AffiliateDailyStat::query()->where('affiliate_id', $affiliate->reference->id);
 
-        if (config('affiliates.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             $query->where('owner_type', $affiliate->reference->ownerType)->where('owner_id', $affiliate->reference->ownerId);
         }
 

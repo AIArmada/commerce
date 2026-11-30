@@ -8,6 +8,7 @@ use AIArmada\Chip\Data\WebhookResult;
 use AIArmada\Chip\Webhooks\WebhookEnricher;
 use AIArmada\Chip\Webhooks\WebhookRouter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class DispatchChipWebhookAction
@@ -22,7 +23,7 @@ class DispatchChipWebhookAction
     {
         $resolvedOwner = $owner ?? OwnerContext::resolve();
 
-        if ((bool) config('chip.owner.enabled', false) && $resolvedOwner === null && ! OwnerContext::isExplicitGlobal()) {
+        if (OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled && $resolvedOwner === null && ! OwnerContext::isExplicitGlobal()) {
             return WebhookResult::failed('Webhook dispatch requires an explicit owner context.');
         }
 

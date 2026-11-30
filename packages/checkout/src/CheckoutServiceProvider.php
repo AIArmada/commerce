@@ -62,6 +62,7 @@ use AIArmada\Checkout\Support\RegisterTaggedPaymentProcessors;
 use AIArmada\Chip\Facades\Chip;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Contracts\Payment\ValidatesWebhookConfiguration;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\ValidatesConfiguration;
 use AIArmada\Inventory\InventoryServiceProvider;
 use AIArmada\Promotions\PromotionsServiceProvider;
@@ -277,7 +278,7 @@ final class CheckoutServiceProvider extends PackageServiceProvider
 
     protected function validateOwnerConfiguration(): void
     {
-        if (! config('checkout.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('checkout.owner')->enabled) {
             return;
         }
 

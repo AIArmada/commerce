@@ -30,6 +30,7 @@ use AIArmada\Chip\Services\ChipSendService;
 use AIArmada\Chip\Services\WebhookEventDispatcher;
 use AIArmada\Chip\Services\WebhookService;
 use AIArmada\CommerceSupport\Contracts\Payment\PaymentGatewayInterface;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\ValidatesConfiguration;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Routing\Router;
@@ -354,7 +355,7 @@ final class ChipServiceProvider extends PackageServiceProvider
 
     protected function validateWebhookBrandIdMap(): void
     {
-        if (! config('chip.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled) {
             return;
         }
 
@@ -419,7 +420,7 @@ final class ChipServiceProvider extends PackageServiceProvider
 
     protected function validateSendWebhookOwner(): void
     {
-        if (! config('chip.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled) {
             return;
         }
 

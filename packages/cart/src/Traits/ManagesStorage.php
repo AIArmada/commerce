@@ -15,6 +15,7 @@ use AIArmada\CommerceSupport\Contracts\OwnerScopeConfigurable;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScope;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use Closure;
 use Exception;
@@ -408,7 +409,7 @@ trait ManagesStorage
 
         $query = $prototype->newQuery()->whereIn($prototype->getKeyName(), $ids);
 
-        if (! (bool) config('cart.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('cart.owner')->enabled) {
             return $query;
         }
 
@@ -439,7 +440,7 @@ trait ManagesStorage
         return OwnerQuery::applyToEloquentBuilder(
             $query->withoutGlobalScope(OwnerScope::class),
             $owner,
-            (bool) config('cart.owner.include_global', false),
+            OwnerScopeConfigFactory::fromConfig('cart.owner')->includeGlobal,
             $ownerTypeColumn,
             $ownerIdColumn,
         );

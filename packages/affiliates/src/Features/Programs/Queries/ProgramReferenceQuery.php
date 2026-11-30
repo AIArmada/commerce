@@ -8,6 +8,7 @@ use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -42,7 +43,7 @@ final readonly class ProgramReferenceQuery implements ProgramReferenceReader
             throw new AuthorizationException('Invalid program reference.');
         }
 
-        if ((bool) config('affiliates.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             OwnerWriteGuard::findOrFailForOwner(AffiliateProgram::class, $id);
 
             return;
@@ -63,7 +64,7 @@ final readonly class ProgramReferenceQuery implements ProgramReferenceReader
             throw (new ModelNotFoundException)->setModel(AffiliateProgram::class, [$id]);
         }
 
-        if ((bool) config('affiliates.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             OwnerWriteGuard::findOrFailForOwner(AffiliateProgram::class, $id);
         }
 
@@ -78,7 +79,7 @@ final readonly class ProgramReferenceQuery implements ProgramReferenceReader
             return false;
         }
 
-        if (! (bool) config('affiliates.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             return AffiliateProgram::query()->whereKey($id)->exists();
         }
 
@@ -93,7 +94,7 @@ final readonly class ProgramReferenceQuery implements ProgramReferenceReader
             return false;
         }
 
-        if (! config('affiliates.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             return AffiliateProgram::query()->whereKey($id)->exists();
         }
 
@@ -101,7 +102,7 @@ final readonly class ProgramReferenceQuery implements ProgramReferenceReader
             OwnerWriteGuard::findOrFailForOwner(
                 AffiliateProgram::class,
                 $id,
-                includeGlobal: (bool) config('affiliates.owner.include_global', false),
+                includeGlobal: OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal,
             );
 
             return true;
@@ -113,7 +114,7 @@ final readonly class ProgramReferenceQuery implements ProgramReferenceReader
     /** @return array<string, string> */
     public function options(string $search = '', int $limit = 50, ?bool $includeGlobal = null): array
     {
-        $query = AffiliateProgram::query()->forOwner(includeGlobal: $includeGlobal ?? (bool) config('affiliates.owner.include_global', false));
+        $query = AffiliateProgram::query()->forOwner(includeGlobal: $includeGlobal ?? OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal);
         $search = mb_trim($search);
 
         if ($search !== '') {
@@ -138,7 +139,7 @@ final readonly class ProgramReferenceQuery implements ProgramReferenceReader
 
         /** @var array<string, string> $labels */
         $labels = AffiliateProgram::query()
-            ->forOwner(includeGlobal: $includeGlobal ?? (bool) config('affiliates.owner.include_global', false))
+            ->forOwner(includeGlobal: $includeGlobal ?? OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal)
             ->whereKey($ids)
             ->pluck('name', 'id')
             ->all();

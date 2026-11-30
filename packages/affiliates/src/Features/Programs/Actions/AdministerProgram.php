@@ -12,6 +12,7 @@ use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramCreative;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramTier;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Illuminate\Support\Arr;
 use RuntimeException;
@@ -28,7 +29,7 @@ final readonly class AdministerProgram implements ProgramAdministration
         return (new AffiliateProgram)->getConnection()->transaction(function () use ($data): string {
             $program = new AffiliateProgram($this->attributes($data));
 
-            if ((bool) config('affiliates.owner.enabled', false)) {
+            if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
                 $owner = OwnerContext::resolveConfigured(AffiliateProgram::ownerScopeConfig());
                 OwnerContext::assertResolvedOrExplicitGlobal($owner, 'Program creation requires an owner context or explicit global context.');
 
@@ -83,7 +84,7 @@ final readonly class AdministerProgram implements ProgramAdministration
 
     private function lockProgram(string $programId): AffiliateProgram
     {
-        if ((bool) config('affiliates.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             OwnerWriteGuard::findOrFailForOwner(AffiliateProgram::class, $programId);
         }
 

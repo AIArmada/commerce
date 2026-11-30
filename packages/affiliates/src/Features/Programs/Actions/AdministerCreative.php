@@ -11,6 +11,7 @@ use AIArmada\Affiliates\Features\Programs\Api\CreativeAdministration;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramCreative;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use finfo;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -101,7 +102,7 @@ final readonly class AdministerCreative implements CreativeAdministration
     private function lockProgram(?string $programId): void
     {
         if ($programId === null) {
-            if ((bool) config('affiliates.owner.enabled', false) && ! OwnerContext::isExplicitGlobal()) {
+            if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled && ! OwnerContext::isExplicitGlobal()) {
                 throw new AuthorizationException('General creative administration requires explicit global context.');
             }
 
@@ -112,7 +113,7 @@ final readonly class AdministerCreative implements CreativeAdministration
             throw new RuntimeException('Creative administration requires a shared database connection.');
         }
 
-        if ((bool) config('affiliates.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             OwnerWriteGuard::findOrFailForOwner(AffiliateProgram::class, $programId);
         }
 
