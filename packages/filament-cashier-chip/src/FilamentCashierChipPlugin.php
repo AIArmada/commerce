@@ -189,8 +189,5 @@ final class FilamentCashierChipPlugin implements Plugin
             ->pages($pages);
     }
 
-    public function boot(Panel $panel): void
-    {
-        //
-    }
+    public function boot(Panel $panel): void {}
 }
