@@ -94,7 +94,7 @@ final readonly class UpdateSubscriptionItems
 
             $subscription->fill([
                 'chip_price' => $isSinglePrice ? $firstPrice : null,
-                'quantity' => $isSinglePrice ? $firstNewItem?->quantity : null,
+                'quantity' => $isSinglePrice ? $firstNewItem->quantity : null,
                 'ends_at' => null,
             ])->save();
 

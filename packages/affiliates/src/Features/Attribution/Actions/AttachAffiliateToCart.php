@@ -150,7 +150,7 @@ final readonly class AttachAffiliateToCart implements CartAttribution
         $this->pruneAttributionOverflow($identifier, $instance, $affiliate->reference->ownerType, $affiliate->reference->ownerId);
 
         if ($this->shouldDispatch('dispatch_attributed')) {
-            $this->events?->dispatch(
+            $this->events->dispatch(
                 new AffiliateAttributed(
                     $affiliate->data,
                     $attribution->toData()

@@ -39,7 +39,7 @@ final readonly class ConditionPipelineResult
 
     public function subtotal(): int
     {
-        return $this->getPhaseResult(ConditionPhase::CART_SUBTOTAL)?->finalAmount
+        return $this->getPhaseResult(ConditionPhase::CART_SUBTOTAL)->finalAmount
             ?? $this->initialAmount;
     }
 
@@ -109,7 +109,7 @@ final readonly class ConditionPipelineResult
 
     public function total(): int
     {
-        return $this->getPhaseResult(ConditionPhase::GRAND_TOTAL)?->finalAmount
+        return $this->getPhaseResult(ConditionPhase::GRAND_TOTAL)->finalAmount
             ?? $this->finalAmount;
     }
 

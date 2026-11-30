@@ -82,10 +82,11 @@ trait HasAddresses
         return $addresses->first(function (Address $address) use ($type, $now): bool {
             $pivot = $address->pivot;
 
-            return (bool) $pivot?->is_primary
-                && ($type === null || $pivot?->type === $type)
-                && ($pivot?->valid_from === null || $pivot->valid_from <= $now)
-                && ($pivot?->valid_until === null || $pivot->valid_until >= $now);
+            return $pivot instanceof Model
+                && (bool) $pivot->is_primary
+                && ($type === null || $pivot->type === $type)
+                && ($pivot->valid_from === null || $pivot->valid_from <= $now)
+                && ($pivot->valid_until === null || $pivot->valid_until >= $now);
         });
     }
 

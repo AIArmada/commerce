@@ -128,8 +128,8 @@ final readonly class AgingReport
             $alias = 'bucket_' . preg_replace('/[^a-z0-9]+/', '_', $bucket);
 
             $summary[$bucket] = [
-                'count' => (int) ($row?->{$alias . '_count'} ?? 0),
-                'amount_minor' => (int) ($row?->{$alias . '_amount'} ?? 0),
+                'count' => (int) ($row->{$alias . '_count'} ?? 0),
+                'amount_minor' => (int) ($row->{$alias . '_amount'} ?? 0),
             ];
         }
 

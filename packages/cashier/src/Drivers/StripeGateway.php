@@ -527,7 +527,7 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
                 break;
             }
 
-            $cursor = ($cursorKey === 'ending_before' ? $page->first() : $page->last())?->id();
+            $cursor = ($cursorKey === 'ending_before' ? $page->first() : $page->last())->id();
 
             if ($cursor === ($invoiceParameters[$cursorKey] ?? null)) {
                 break;

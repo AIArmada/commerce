@@ -56,7 +56,7 @@ final class OwnerScopedQuery
 
         $includeGlobal ??= $targetNative?->enabled === true
             ? ($targetEffective->includeGlobal ?? false)
-            : ($billableConfig?->includeGlobal ?? $targetEffective?->includeGlobal ?? false);
+            : ($billableConfig->includeGlobal ?? $targetEffective->includeGlobal ?? false);
 
         if ($owner === null) {
             $includeGlobal = false;

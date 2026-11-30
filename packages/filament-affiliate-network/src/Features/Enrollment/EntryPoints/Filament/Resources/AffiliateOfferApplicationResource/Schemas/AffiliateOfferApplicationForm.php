@@ -31,7 +31,7 @@ final class AffiliateOfferApplicationForm
 
                         Select::make('affiliate_id')
                             ->label('Affiliate')
-                            ->getOptionLabelUsing(fn (mixed $value): ?string => is_string($value) ? (app(AffiliateIdentityResolver::class)->find($value)?->code ?? $value) : null)
+                            ->getOptionLabelUsing(fn (mixed $value): ?string => is_string($value) ? (app(AffiliateIdentityResolver::class)->find($value)->code ?? $value) : null)
                             ->required()
                             ->disabled(),
 

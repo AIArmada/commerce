@@ -326,7 +326,7 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
             ),
             BuyableLineData::ATTRIBUTE_REQUIRES_SHIPPING => (bool) ($product->requires_shipping ?? true),
             BuyableLineData::ATTRIBUTE_IS_TAXABLE => (bool) ($product->is_taxable ?? true),
-            BuyableLineData::ATTRIBUTE_TAX_CLASS => $product?->tax_class,
+            BuyableLineData::ATTRIBUTE_TAX_CLASS => $product->tax_class ?? null,
             'inventoryable_type' => $this->getMorphClass(),
             'inventoryable_id' => (string) $this->getKey(),
             'product_id' => (string) $this->product_id,
