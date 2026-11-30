@@ -34,7 +34,7 @@ final class UnifiedInvoiceResource extends Resource
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedDocumentText;
 
-    public static function getNavigationSort(): ?int
+    public static function getNavigationSort(): int
     {
         return (int) config('filament-cashier.resources.navigation_sort.invoices', 20);
     }

@@ -23,7 +23,7 @@ final class BillingOverview extends Page
         return __('filament-cashier::portal.overview.title');
     }
 
-    public static function getNavigationSort(): ?int
+    public static function getNavigationSort(): int
     {
         return (int) config('filament-cashier.billing_portal.navigation_sort.overview');
     }

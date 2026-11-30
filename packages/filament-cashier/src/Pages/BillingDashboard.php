@@ -31,7 +31,7 @@ final class BillingDashboard extends BaseDashboard
         return config('filament-cashier.navigation.group');
     }
 
-    public static function getNavigationSort(): ?int
+    public static function getNavigationSort(): int
     {
         return (int) config('filament-cashier.pages.navigation_sort.billing_dashboard');
     }
