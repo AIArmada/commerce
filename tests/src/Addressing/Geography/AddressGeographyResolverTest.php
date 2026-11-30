@@ -17,9 +17,12 @@ it('resolves canonical country and state identities from address data', function
 
     expect($result->countryId)->toBe($country->id)
         ->and($result->stateId)->toBe($state->id)
+        ->and($result->stateCode)->toBe('CA')
         ->and($result->areaIds)->toBeEmpty();
 
-    expect($resolver->resolve(new AddressData(countryId: $country->id, stateId: $state->id))->stateId)->toBe($state->id);
+    expect($resolver->resolve(new AddressData(countryId: $country->id, stateId: $state->id))->stateId)->toBe($state->id)
+        ->and($resolver->resolve(new AddressData(countryCode: 'US', stateId: $state->id, state: 'US-CA'))->stateCode)->toBe('CA')
+        ->and(fn () => $resolver->resolve(new AddressData(countryCode: 'US', stateId: $state->id, state: 'US-NY')))->toThrow(ValidationException::class);
 });
 
 it('rejects contradictory country and state identities rather than inferring from postcodes', function (): void {

@@ -27,3 +27,17 @@ it('rejects a coverage association outside the jurisdiction country', function (
     expect(fn () => app(SaveTaxZoneAction::class)->execute(['name' => 'Invalid', 'code' => 'INVALID', 'country_id' => TaxGeography::country('US')->id, 'area_ids' => [$area->id]]))->toThrow(ValidationException::class)
         ->and(TaxZone::query()->where('code', 'INVALID')->exists())->toBeFalse();
 });
+
+it('changes the jurisdiction country atomically when old areas are explicitly cleared', function (): void {
+    $area = AddressArea::query()->where('source_id', 'my:district:kedah:langkawi')->firstOrFail();
+    $action = app(SaveTaxZoneAction::class);
+    $zone = $action->execute(['name' => 'Change country', 'code' => 'AUDIT-CHANGE', 'country_id' => TaxGeography::country('MY')->id, 'area_ids' => [$area->id]]);
+
+    expect(fn () => $action->execute(['country_id' => TaxGeography::country('US')->id, 'area_ids' => [$area->id]], $zone->id))->toThrow(ValidationException::class)
+        ->and($zone->refresh()->areas()->count())->toBe(1);
+
+    $changed = $action->execute(['country_id' => TaxGeography::country('US')->id, 'state_id' => null, 'area_ids' => []], $zone->id);
+
+    expect($changed->country_id)->toBe(TaxGeography::country('US')->id)
+        ->and($changed->areas()->count())->toBe(0);
+});

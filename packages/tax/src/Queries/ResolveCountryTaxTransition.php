@@ -83,6 +83,8 @@ final readonly class ResolveCountryTaxTransition
             }
         }
 
+        $coverage = $this->geography->execute($definition);
+
         $zone = TaxOwnerScope::applyStrict(TaxZone::query())
             ->where('code', $zoneCode)
             ->orderBy('id')
@@ -90,8 +92,6 @@ final readonly class ResolveCountryTaxTransition
             ->get();
 
         $zone = $zone->count() === 1 ? $zone->first() : null;
-
-        $coverage = $this->geography->execute($definition);
 
         if ($zone === null || ! $zone->is_active || $zone->country_id !== $coverage['country_id']
             || $zone->state_id !== $coverage['state_id']

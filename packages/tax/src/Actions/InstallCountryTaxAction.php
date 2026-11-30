@@ -55,8 +55,12 @@ final readonly class InstallCountryTaxAction
                 $classesCreated += 1;
             }
 
+            $installed = TaxOwnerScope::applyStrict(TaxZone::query())->whereIn('code', array_column($preset->zones, 'code'))->pluck('code')->all();
+            $missing = array_filter(array_column($preset->zones, null, 'code'), static fn (array $definition): bool => ! in_array($definition['code'], $installed, true));
+            $coverages = $this->geography->executeMany($missing);
+
             foreach ($preset->zones as $attributes) {
-                if (TaxOwnerScope::applyStrict(TaxZone::query())->where('code', $attributes['code'])->exists()) {
+                if (! isset($coverages[$attributes['code']])) {
                     $zonesSkipped += 1;
 
                     continue;
@@ -67,7 +71,7 @@ final readonly class InstallCountryTaxAction
                     $attributes['is_default'] = true;
                 }
 
-                $coverage = $this->geography->execute($attributes);
+                $coverage = $coverages[$attributes['code']];
                 unset($attributes['country_code'], $attributes['state_code'], $attributes['area_references']);
                 $zone = new TaxZone;
                 $this->persist($zone, array_replace($attributes, ['country_id' => $coverage['country_id'], 'state_id' => $coverage['state_id']]), $owner);

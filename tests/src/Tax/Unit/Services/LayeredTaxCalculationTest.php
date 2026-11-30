@@ -9,6 +9,7 @@ use AIArmada\Tax\Contracts\TaxJurisdictionPolicyInterface;
 use AIArmada\Tax\Models\TaxExemption;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
+use AIArmada\Tax\Queries\ResolveAdditiveTaxZones;
 use AIArmada\Tax\Services\TaxCalculationMemo;
 use AIArmada\Tax\Services\TaxCalculator;
 use Illuminate\Validation\ValidationException;
@@ -47,7 +48,7 @@ it('stacks independently confirmed county city and district rates over a state b
 
     expect($result->taxAmount)->toBe(700)
         ->and($result->ratePercentage)->toEqual(700)
-        ->and($result->zoneId)->toBe($state->id)
+        ->and($result->zoneId)->toBe(TaxRate::query()->findOrFail($result->rateId)->zone_id)
         ->and(array_column($result->breakdown, 'zone_code'))->toContain('US-TEST-STATE', 'US-TEST-COUNTY', 'US-TEST-CITY', 'US-TEST-DISTRICT')
         ->and($calculator->calculateTax(10000, zoneId: $state->id, context: $context)->taxAmount)->toBe(500);
 });
@@ -124,4 +125,38 @@ it('rejects unconfirmed local configuration and foreign policy zone IDs', functi
     });
 
     expect(fn () => app(TaxCalculator::class)->calculateTax(10000, context: ['address' => ['country' => 'US', 'state' => 'CA']]))->toThrow(InvalidArgumentException::class, 'inaccessible or unmatched');
+});
+
+it('reports the actually selected additive zone when the policy excludes the base', function (): void {
+    layeredTaxZone('AUDIT-BASE', 500);
+    $local = layeredTaxZone('AUDIT-LOCAL', 100, ['is_additive' => true]);
+    app()->instance(TaxJurisdictionPolicyInterface::class, new class implements TaxJurisdictionPolicyInterface
+    {
+        public function select(array $candidates, string $taxClass, array $context): array
+        {
+            return [$candidates[1]->id];
+        }
+    });
+
+    $result = app(TaxCalculator::class)->calculateTax(10000, context: ['address' => ['country' => 'US', 'state' => 'CA']]);
+
+    expect($result->taxAmount)->toBe(100)
+        ->and($result->zoneId)->toBe($local->id)
+        ->and($result->zoneName)->toBe($local->name);
+});
+
+it('uses the explicit calculation owner when verifying a matching base jurisdiction', function (): void {
+    config(['tax.features.owner.enabled' => true, 'tax.features.owner.include_global' => false]);
+    $owner = User::factory()->create();
+    $other = User::factory()->create();
+    $base = OwnerContext::withOwner($owner, fn () => layeredTaxZone('AUDIT-BASE', 500));
+    $local = OwnerContext::withOwner($owner, fn () => layeredTaxZone('AUDIT-LOCAL', 100, ['is_additive' => true]));
+    $foreign = OwnerContext::withOwner($other, fn () => layeredTaxZone('AUDIT-FOREIGN', 900));
+    $context = ['owner' => $owner, 'address' => ['country' => 'US', 'state' => 'CA']];
+
+    OwnerContext::withOwner(null, function () use ($base, $local, $foreign, $context): void {
+        $query = app(ResolveAdditiveTaxZones::class);
+        expect(array_map(static fn (TaxZone $zone): string => $zone->id, $query->execute($base, null, $context)))->toBe([$local->id])
+            ->and(fn () => $query->execute($foreign, null, $context))->toThrow(InvalidArgumentException::class);
+    });
 });

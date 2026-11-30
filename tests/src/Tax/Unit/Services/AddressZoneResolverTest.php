@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Tax\Exceptions\TaxZoneNotFoundException;
 use AIArmada\Tax\Models\TaxZone;
 use AIArmada\Tax\Services\ZoneResolver\AddressZoneResolver;
+use AIArmada\Tax\Services\ZoneResolver\CompositeZoneResolver;
 use AIArmada\Tax\Services\ZoneResolver\TaxZoneResolverInterface;
 use Illuminate\Support\Facades\DB;
 
@@ -191,4 +192,15 @@ describe('AddressZoneResolver', function (): void {
 
         expect(count($property->getValue($resolver)))->toBeLessThanOrEqual(500);
     });
+});
+
+it('uses the configured resolver priority when reporting an unmatched address', function (): void {
+    $resolver = new CompositeZoneResolver([new AddressZoneResolver(addressPriority: 'billing')]);
+
+    try {
+        $resolver->resolve(null, ['shipping_address' => ['country' => 'MY'], 'billing_address' => ['country' => 'US']]);
+        test()->fail('Expected an unmatched billing address.');
+    } catch (TaxZoneNotFoundException $exception) {
+        expect($exception->getMessage())->toContain('US');
+    }
 });

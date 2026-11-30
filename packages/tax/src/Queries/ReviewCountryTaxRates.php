@@ -44,6 +44,7 @@ final readonly class ReviewCountryTaxRates
             ->groupBy('zone_id');
         $presetRates = collect($preset->rates)->groupBy('zone_code');
 
+        $coverages = $this->geography->executeMany(array_filter(array_column($definitions, null, 'code'), static fn (array $definition): bool => $zones->get($definition['code'])?->count() === 1));
         $rows = [];
 
         foreach ($definitions as $definition) {
@@ -75,7 +76,7 @@ final readonly class ReviewCountryTaxRates
                 $zone->jurisdiction_level,
                 $zone->requires_jurisdiction_confirmation,
             );
-            $coverage = $this->geography->execute($definition);
+            $coverage = $coverages[$code];
             $expectedGeography = $this->geography(
                 $coverage['country_id'],
                 $coverage['state_id'],

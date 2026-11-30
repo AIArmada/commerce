@@ -7,6 +7,8 @@ use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\Tax\Actions\InstallCountryTaxAction;
+use AIArmada\Tax\Queries\ResolvePresetGeography;
+use Illuminate\Support\Facades\DB;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
 use AIArmada\Tax\Services\TaxCalculator;
@@ -122,3 +124,24 @@ it('installs each new international preset idempotently', function (string $coun
         ->and($second->zonesCreated)->toBe(0)
         ->and($second->ratesCreated)->toBe(0);
 })->with(['KR', 'TW', 'KH', 'LA', 'AE', 'SA', 'BH', 'OM', 'CH', 'NO', 'ZA', 'MX', 'CL', 'CO', 'PE', 'UY', 'AR']);
+
+it('batch resolves national and regional preset references without country or state N plus one queries', function (): void {
+    $definitions = [
+        'US' => ['country_code' => 'US'],
+        'US-CA' => ['country_code' => 'US', 'state_code' => 'CA'],
+        'US-TX' => ['country_code' => 'US', 'state_code' => 'TX'],
+    ];
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        $coverage = app(ResolvePresetGeography::class)->executeMany($definitions);
+        expect(count(DB::getQueryLog()))->toBe(2)
+            ->and($coverage['US']['state_id'])->toBeNull()
+            ->and($coverage['US-CA']['state_id'])->not->toBeNull()
+            ->and($coverage['US-TX']['state_id'])->not->toBe($coverage['US-CA']['state_id']);
+    } finally {
+        DB::disableQueryLog();
+    }
+});

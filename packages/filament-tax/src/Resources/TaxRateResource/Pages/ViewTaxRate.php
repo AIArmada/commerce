@@ -228,24 +228,31 @@ class ViewTaxRate extends ViewRecord
                     continue;
                 }
 
-                try {
-                    app(ResolveCountryTaxTransition::class)->execute(
-                        $country,
-                        $zone->code,
-                        $record->tax_class,
-                        $record->id,
-                        $predecessor['rate'],
-                        $successor['rate'],
-                        $boundary,
-                    );
-                } catch (InvalidArgumentException) {
-                    continue;
-                }
-
                 $instant = $boundary->format('Y-m-d\TH:i:s\Z');
                 $key = $predecessor['rate'] . '|' . $successor['rate'] . '|' . $instant;
                 $options[$key] = sprintf('%s%% → %s%% on %s', $predecessor['rate'] / 100, $successor['rate'] / 100, $instant);
             }
+        }
+
+        // Only one terminal non-overlapping transition can be valid for a rate.
+        if (count($options) !== 1) {
+            return [];
+        }
+
+        [$previous, $next, $boundary] = explode('|', (string) array_key_first($options));
+
+        try {
+            app(ResolveCountryTaxTransition::class)->execute(
+                $country,
+                $zone->code,
+                $record->tax_class,
+                $record->id,
+                (float) $previous,
+                (float) $next,
+                CarbonImmutable::parse($boundary, 'UTC'),
+            );
+        } catch (InvalidArgumentException) {
+            return [];
         }
 
         return $options;

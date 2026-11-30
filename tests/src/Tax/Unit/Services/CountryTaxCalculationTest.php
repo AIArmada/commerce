@@ -757,3 +757,23 @@ it('calculates Bolivia VAT exactly on gross consideration or the net price after
     expect(fn () => $calculator->calculateTax(10000, context: $context + $net))->toThrow(InvalidArgumentException::class)
         ->and($calculator->calculateTax(10000, context: array_replace($context, $net, ['calculated_at' => new DateTimeImmutable('2027-02-01T04:00:00Z')]))->taxAmount)->toBe(1300);
 });
+
+it('reuses canonical India supplier and destination geography across line items', function (): void {
+    app(InstallCountryTaxAction::class)->execute('IN');
+    $calculator = app(TaxCalculator::class);
+    $context = ['supplier_tax_address' => ['country' => 'IN', 'state' => 'CH'], 'tax_address' => ['country' => 'IN', 'state' => 'CH'], 'india_domestic_supply_confirmed' => true, 'prices_include_tax' => false, '_tax_memo' => new TaxCalculationMemo];
+    expect($calculator->calculateTax(10000, 'intra-ut-standard', context: $context)->taxAmount)->toBe(1800);
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        for ($i = 0; $i < 20; $i++) {
+            expect($calculator->calculateTax(10000, 'intra-ut-standard', context: $context)->taxAmount)->toBe(1800);
+        }
+
+        expect(collect(DB::getQueryLog())->filter(static fn (array $query): bool => str_contains($query['query'], 'address_countries') || str_contains($query['query'], 'address_states'))->count())->toBe(0);
+    } finally {
+        DB::disableQueryLog();
+    }
+});
