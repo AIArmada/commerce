@@ -22,7 +22,6 @@ return new class extends Migration
             $table->string('slug');
             $table->text('description')->nullable();
 
-            // Type
             $table->string('type')->default('custom'); // loyalty, behavior, demographic, custom
 
             // Automatic segment conditions (JSON rules)

@@ -19,13 +19,10 @@ return new class extends Migration
 
             $table->foreignUuid('customer_id');
 
-            // Who created the note
             $table->foreignUuid('created_by')->nullable();
 
-            // Note content
             $table->text('content');
 
-            // Visibility
             $table->boolean('is_internal')->default(true);
             $table->boolean('is_pinned')->default(false);
 

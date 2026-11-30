@@ -27,7 +27,6 @@ return new class extends Migration
             $table->boolean('requires_approval')->default(true);
             $table->timestampTz('deactivated_at')->nullable();
 
-            // Settings
             $table->{$jsonColumnType}('settings')->nullable();
             $table->{$jsonColumnType}('metadata')->nullable();
 

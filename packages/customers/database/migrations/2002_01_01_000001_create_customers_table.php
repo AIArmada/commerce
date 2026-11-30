@@ -17,13 +17,11 @@ return new class extends Migration
 
             $table->nullableUuidMorphs('owner');
 
-            // Link to User model
             $table->foreignUuid('user_id')->nullable();
 
             // Loose link to the shared persons identity (see LinkCustomerToPerson)
             $table->uuid('person_id')->nullable();
 
-            // Basic info
             $table->string('first_name');
             $table->string('last_name');
             $table->string('company')->nullable();
@@ -33,7 +31,6 @@ return new class extends Migration
             $table->boolean('accepts_marketing')->default(false);
             $table->boolean('is_guest')->default(false);
 
-            // Lifecycle
             $table->timestampTz('registered_at')->nullable();
             $table->timestampTz('activated_at')->nullable();
             $table->timestampTz('deactivated_at')->nullable();
