@@ -16,6 +16,7 @@ use AIArmada\FilamentDocs\Widgets\RecentDocumentsWidget;
 use AIArmada\FilamentDocs\Widgets\RevenueChartWidget;
 use AIArmada\FilamentDocs\Widgets\StatusBreakdownWidget;
 use Filament\Panel;
+use Filament\Resources\Resource;
 
 uses(TestCase::class);
 
@@ -69,9 +70,7 @@ it('can disable pages and widgets via fluent API', function (): void {
 });
 
 it('can use custom resource classes via fluent API', function (): void {
-    // DocResource is final by design; customization is full replacement,
-    // not subclassing. The plugin accepts any class-string replacement.
-    $customDocResource = get_class(new class {});
+    $customDocResource = get_class(new class extends Resource {});
 
     $plugin = FilamentDocsPlugin::make()
         ->docResource($customDocResource);
