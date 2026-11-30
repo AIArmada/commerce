@@ -37,9 +37,9 @@ final class GenerateMerchantStatement
                     ->whereNull('statement_id')
                     ->where(static fn ($query) => $query->whereNull('parent_leg_id')->orWhereNotNull('adjustment_sequence'))
                     ->whereBetween('occurred_at', [$periodStart, $periodEnd])
-                    ->orderBy('occurred_at')
+                    ->orderBy('id')
                     ->lockForUpdate()
-                    ->get();
+                    ->get(['id', 'parent_leg_id', 'revenue_minor', 'commission_minor', 'fee_minor', 'payout_minor']);
 
                 $statement = MerchantStatement::create($ownerAttributes + [
                     'site_id' => $siteId,
@@ -55,10 +55,10 @@ final class GenerateMerchantStatement
                     'payout_minor' => (int) $legs->sum('payout_minor'),
                 ]);
 
-                if ($legs->isNotEmpty()) {
+                foreach ($legs->chunk(500) as $chunk) {
                     NetworkConversionLeg::query()
                         ->withoutGlobalScopes()
-                        ->whereIn('id', $legs->modelKeys())
+                        ->whereIn('id', $chunk->modelKeys())
                         ->update(['statement_id' => $statement->getKey()]);
                 }
 
