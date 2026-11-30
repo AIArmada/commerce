@@ -436,6 +436,7 @@ class ProductsTable
         }
     }
 
+    /** @param array<string, mixed> $data */
     private static function importProducts(array $data, Closure $authorize): void
     {
         $csvFile = $data['csv_file'] ?? null;
@@ -501,6 +502,7 @@ class ProductsTable
         }
     }
 
+    /** @param array<string, mixed> $data */
     private static function exportProducts(array $data): StreamedResponse
     {
         $fields = array_values((array) ($data['fields'] ?? []));

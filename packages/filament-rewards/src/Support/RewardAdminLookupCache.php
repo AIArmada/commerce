@@ -56,6 +56,8 @@ final class RewardAdminLookupCache
      * Batch-load labels for the visible table page, one typed Eloquent query
      * per recipient morph type. Recipient global scopes and each model's own
      * connection apply; a raw cross-table subselect cannot preserve either.
+     *
+     * @param  iterable<mixed>  $records
      */
     public function preloadRecipients(
         iterable $records,
@@ -85,6 +87,8 @@ final class RewardAdminLookupCache
     /**
      * Batch-load fraud statuses for the visible table page, one bounded
      * source-reader call per batch rather than one read per distinct key.
+     *
+     * @param  iterable<mixed>  $records
      */
     public function preloadFraudStatuses(
         iterable $records,
@@ -120,6 +124,8 @@ final class RewardAdminLookupCache
 
     /**
      * Resolve labels for records that reference an award (payouts/appeals).
+     *
+     * @param  iterable<mixed>  $records
      */
     public function preloadRecipientsViaAward(
         iterable $records,
@@ -179,6 +185,8 @@ final class RewardAdminLookupCache
      * Mark records resolved by a safely scoped table query. A later
      * direct-record canView() on the same instance still misses the cache and
      * performs the scoped existence check, so direct access remains guarded.
+     *
+     * @param  iterable<mixed>  $records
      */
     public function markListed(iterable $records): void
     {

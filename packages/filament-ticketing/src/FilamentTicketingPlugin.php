@@ -41,6 +41,7 @@ final class FilamentTicketingPlugin implements Plugin
 
     public function boot(Panel $panel): void {}
 
+    /** @return list<class-string> */
     private function getResources(): array
     {
         $e = config('filament-ticketing.resources.enabled', []);
@@ -62,6 +63,7 @@ final class FilamentTicketingPlugin implements Plugin
         return $r;
     }
 
+    /** @return list<class-string> */
     private function getWidgets(): array
     {
         return [];
