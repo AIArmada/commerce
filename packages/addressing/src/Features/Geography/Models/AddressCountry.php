@@ -38,6 +38,7 @@ class AddressCountry extends TransactionalDeletionModel
 {
     /** @use HasFactory<AddressCountryFactory> */
     use HasFactory;
+
     use HasUuids;
 
     protected static function booted(): void

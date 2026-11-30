@@ -173,6 +173,7 @@ final class AddressAreaHierarchy
         }
     }
 
+    /** @param Collection<string, AddressArea> $areasById */
     private static function wouldCreateCycleFromCollection(
         Collection $areasById,
         string $currentAreaId,

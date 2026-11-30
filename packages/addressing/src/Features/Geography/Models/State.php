@@ -28,6 +28,7 @@ class State extends TransactionalDeletionModel
 {
     /** @use HasFactory<StateFactory> */
     use HasFactory;
+
     use HasUuids;
 
     protected static function booted(): void

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Addressing\Features\AddressLifecycle\Support;
 
+use AIArmada\Addressing\Features\AddressLifecycle\Models\AddressAreaAssignment;
 use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScope;
@@ -22,6 +23,8 @@ use Illuminate\Database\Eloquent\Scope;
  * address tables, keys, and additional visibility scopes apply. The booted
  * owner snapshot is discarded in favour of the current config, which also
  * keeps runtime `enabled`/`include_global` flips effective.
+ *
+ * @implements Scope<AddressAreaAssignment>
  */
 final class AddressAreaAssignmentOwnerScope implements Scope
 {

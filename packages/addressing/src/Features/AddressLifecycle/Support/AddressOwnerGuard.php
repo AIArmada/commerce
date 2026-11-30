@@ -19,6 +19,12 @@ use InvalidArgumentException;
 
 final class AddressOwnerGuard
 {
+    /**
+     * @template TDeclaring of Model
+     *
+     * @param  MorphToMany<Address, TDeclaring>  $relation
+     * @return MorphToMany<Address, TDeclaring>
+     */
     public static function applyToRelation(MorphToMany $relation): MorphToMany
     {
         $config = ModelResolver::addressableClass()::ownerScopeConfig();

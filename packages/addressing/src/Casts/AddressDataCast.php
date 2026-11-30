@@ -8,6 +8,7 @@ use AIArmada\Addressing\Data\AddressData;
 use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
 use Illuminate\Database\Eloquent\Model;
 
+/** @implements CastsAttributes<AddressData|null, mixed> */
 class AddressDataCast implements CastsAttributes
 {
     /**

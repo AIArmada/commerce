@@ -51,6 +51,7 @@ class AddressArea extends TransactionalDeletionModel
 {
     /** @use HasFactory<AddressAreaFactory> */
     use HasFactory;
+
     use HasSpatialLocation;
     use HasUuids;
 
@@ -231,6 +232,9 @@ class AddressArea extends TransactionalDeletionModel
      *
      * Filters the pivot by relationship type (default contains) and validity
      * window without joining the parent area row.
+     *
+     * @param  Builder<static>  $query
+     * @return Builder<static>
      */
     public function scopeWhereAncestorLink(
         Builder $query,
