@@ -880,7 +880,7 @@ the compiler will not catch a swapped call because both are `bool`-returning.
 
 `src/Pages/ManageTaxSettings.php:67-73` falls back to `defaultTaxRate = 0.0`,
 `defaultTaxName = 'Tax'`, and `taxIdLabel = 'Tax ID'`. The settings migration seeds
-`6.0` and `'SST'` (`tax/database/settings/2001_05_01_000001_create_tax_settings.php:12-13`).
+`6.0` and `'SST'` (`tax/database/settings/2025_05_01_000001_create_tax_settings.php:12-13`).
 
 If the settings rows are missing, the form renders a **0% tax named "Tax"** rather than the 6%
 SST the package actually intends for the default market — a silent wrong-default in a

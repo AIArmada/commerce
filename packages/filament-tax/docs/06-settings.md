@@ -92,7 +92,7 @@ class; defaults come from the `tax` package's settings migration (see
 | `validateTaxIds` | bool | `false` | Validate customer tax IDs |
 | `requireExemptionCertificate` | bool | `false` | Require a certificate for B2B exemptions |
 
-Defaults come from `packages/tax/database/settings/2001_05_01_000001_create_tax_settings.php`.
+Defaults come from `packages/tax/database/settings/2025_05_01_000001_create_tax_settings.php`.
 Three of them differ from the `??` fallbacks in `ManageTaxSettings::mount()` — `defaultTaxRate`
 (`6.0` vs `0.0`), `defaultTaxName` (`'SST'` vs `'Tax'`), and `taxIdLabel` (`'SST Number'` vs
 `'Tax ID'`). Read the value rather than assuming either one.
