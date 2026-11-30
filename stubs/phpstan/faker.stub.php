@@ -7,6 +7,13 @@ namespace Faker;
 use DateTimeImmutable;
 use DateTimeInterface;
 
+/**
+ * @method string state()
+ * @method string stateAbbr()
+ * @method string secondaryAddress()
+ * @method ($asText is true ? string : list<string>) words(int $nb = 3, bool $asText = false)
+ * @method ($asText is true ? string : list<string>) paragraphs(int $nb = 3, bool $asText = false)
+ */
 class Generator
 {
     public string $company;
@@ -66,7 +73,7 @@ class Generator
     public function paragraph(int $nbSentences = 3, bool $variableNbSentences = true): string {}
 
     /**
-     * @return array<int, string>|string
+     * @return ($asText is true ? string : list<string>)
      */
     public function paragraphs(int $nb = 3, bool $asText = false): array | string {}
 
@@ -118,7 +125,7 @@ class Generator
     public function word(): string {}
 
     /**
-     * @return array<int, string>|string
+     * @return ($asText is true ? string : list<string>)
      */
     public function words(int $nb = 3, bool $asText = false): array | string {}
 }

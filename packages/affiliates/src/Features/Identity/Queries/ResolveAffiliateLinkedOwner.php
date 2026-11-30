@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Identity\Queries;
 
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
@@ -39,7 +40,14 @@ final class ResolveAffiliateLinkedOwner
             ]);
         }
 
-        $userModel = (string) config('auth.providers.users.model', User::class);
+        $userModel = config('auth.providers.users.model', User::class);
+
+        if (! is_string($userModel) || ! is_subclass_of($userModel, Model::class)) {
+            throw ValidationException::withMessages([
+                'data.linked_user' => 'The configured user model is invalid.',
+            ]);
+        }
+
         $userId = (string) $linkedUserId;
 
         if (! $userModel::query()->whereKey($userId)->exists()) {
