@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentJnt\Actions;
 
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Jnt\Features\Orders\Models\JntOrder;
 use AIArmada\Jnt\Features\Waybills\Api\PrintableWaybill;
@@ -92,7 +93,7 @@ final class PrintAwbTableAction extends Action
 
     private static function recordIsAccessible(JntOrder $record): bool
     {
-        if (! config('jnt.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('jnt.owner')->enabled) {
             return true;
         }
 

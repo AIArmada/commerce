@@ -8,6 +8,7 @@ use AIArmada\Chip\Services\ChipCollectService;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
@@ -22,7 +23,7 @@ final class AccountBalanceWidget extends BaseWidget
     #[Override]
     public static function canView(): bool
     {
-        if (! (bool) config('chip.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled) {
             return true;
         }
 
@@ -73,7 +74,7 @@ final class AccountBalanceWidget extends BaseWidget
      */
     private function getAccountBalance(): array
     {
-        if ((bool) config('chip.owner.enabled', false)
+        if (OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled
             && (OwnerContext::resolve() !== null || ! OwnerContext::isExplicitGlobal())) {
             throw new RuntimeException('Company account balance requires explicit global owner context.');
         }

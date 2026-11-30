@@ -6,6 +6,7 @@ namespace AIArmada\Docs\Support;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Persistence\OwnerFilesystem;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
@@ -15,7 +16,7 @@ final class DocRichContentStorage
     {
         $directory = self::configuredDirectory();
 
-        if (! (bool) config('docs.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {
             return $directory;
         }
 

@@ -12,6 +12,7 @@ use AIArmada\Affiliates\Features\Payouts\States\FailedPayout;
 use AIArmada\Affiliates\Features\Payouts\States\PayoutStatus;
 use AIArmada\Affiliates\Features\Payouts\States\ProcessingPayout;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Resources\AffiliatePayoutResource;
 use AIArmada\FilamentAffiliates\Features\Payouts\Queries\PayoutExportService;
@@ -83,7 +84,7 @@ final class AffiliatePayoutsTable
                     ->action(function (AffiliatePayout $record): void {
                         Gate::authorize('update', $record);
 
-                        $payout = (bool) config('affiliates.owner.enabled', false)
+                        $payout = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
                             ? OwnerWriteGuard::findOrFailForOwner(AffiliatePayout::class, $record->getKey())
                             : AffiliatePayout::query()->whereKey($record->getKey())->firstOrFail();
 
@@ -99,7 +100,7 @@ final class AffiliatePayoutsTable
                     ->action(function (AffiliatePayout $record): void {
                         Gate::authorize('update', $record);
 
-                        $payout = (bool) config('affiliates.owner.enabled', false)
+                        $payout = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
                             ? OwnerWriteGuard::findOrFailForOwner(AffiliatePayout::class, $record->getKey())
                             : AffiliatePayout::query()->whereKey($record->getKey())->firstOrFail();
 
@@ -113,7 +114,7 @@ final class AffiliatePayoutsTable
                     ->action(function (AffiliatePayout $record) {
                         Gate::authorize('export', $record);
 
-                        $payout = (bool) config('affiliates.owner.enabled', false)
+                        $payout = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
             ? OwnerWriteGuard::findOrFailForOwner(AffiliatePayout::class, $record->getKey())
             : AffiliatePayout::query()->whereKey($record->getKey())->firstOrFail();
 
@@ -133,7 +134,7 @@ final class AffiliatePayoutsTable
     {
         Gate::authorize('update', $record);
 
-        $payout = (bool) config('affiliates.owner.enabled', false)
+        $payout = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
             ? OwnerWriteGuard::findOrFailForOwner(AffiliatePayout::class, $record->getKey())
             : AffiliatePayout::query()->whereKey($record->getKey())->firstOrFail();
 

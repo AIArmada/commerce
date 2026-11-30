@@ -6,6 +6,7 @@ namespace AIArmada\FilamentAffiliates\Features\Identity\EntryPoints\Filament\Res
 
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentVouchers\Resources\VoucherResource;
 use AIArmada\Vouchers\Data\VoucherType;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
@@ -40,7 +41,7 @@ final class VouchersRelationManager extends RelationManager
         $owner = $this->getOwnerRecord();
         $relation = $owner->hasMany(Voucher::class, 'affiliate_id');
 
-        if (config('vouchers.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('vouchers.owner')->enabled) {
             $relation->where('owner_type', $owner->getAttribute('owner_type'))
                 ->where('owner_id', $owner->getAttribute('owner_id'));
         }

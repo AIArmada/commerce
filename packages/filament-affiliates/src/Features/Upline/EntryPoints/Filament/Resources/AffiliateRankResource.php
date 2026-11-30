@@ -8,6 +8,7 @@ use AIArmada\Affiliates\Contracts\MerchantIdentity;
 use AIArmada\Affiliates\Features\Upline\Api\RankAdministration;
 use AIArmada\Affiliates\Features\Upline\Models\AffiliateRank;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
 use AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Resources\AffiliateRankResource\Pages\CreateAffiliateRank;
 use AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Resources\AffiliateRankResource\Pages\EditAffiliateRank;
@@ -93,7 +94,7 @@ final class AffiliateRankResource extends Resource
         $counts = $connection->table($reference->table)->selectRaw('COUNT(*)')
             ->whereColumn('rank_id', $model->qualifyColumn('id'));
 
-        if (config('affiliates.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             foreach (['owner_type', 'owner_id'] as $column) {
                 $left = $reference->table . '.' . $column;
                 $right = $model->qualifyColumn($column);
@@ -104,7 +105,7 @@ final class AffiliateRankResource extends Resource
 
         $query->addSelect(['affiliates_count' => $counts]);
 
-        if (! (bool) config('affiliates.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             /** @var Builder<Model> $unscopedQuery */
             $unscopedQuery = $query;
 

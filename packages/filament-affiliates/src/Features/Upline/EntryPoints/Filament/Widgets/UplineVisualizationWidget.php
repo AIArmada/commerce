@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\Affiliates\States\AffiliateStatus;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentAffiliates\Features\Identity\Api\AffiliateResourceAccess;
 use AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Resources\AffiliateUplineResource;
 use AIArmada\FilamentAffiliates\Support\ConversionCountProjection;
@@ -60,7 +61,7 @@ final class UplineVisualizationWidget extends Widget
     public function getUplineData(): array
     {
         /** @var Model|null $owner */
-        $owner = (bool) config('affiliates.owner.enabled', false)
+        $owner = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
             ? OwnerContext::resolve()
             : null;
 
@@ -68,7 +69,7 @@ final class UplineVisualizationWidget extends Widget
             // Get root affiliates (no parent)
             $roots = Affiliate::query()
                 ->when(
-                    (bool) config('affiliates.owner.enabled', false),
+                    OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled,
                     fn ($query) => $query->forOwner($owner),
                 )
                 ->whereNull('parent_affiliate_id')
@@ -83,7 +84,7 @@ final class UplineVisualizationWidget extends Widget
 
         $affiliate = Affiliate::query()
             ->when(
-                (bool) config('affiliates.owner.enabled', false),
+                OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled,
                 fn ($query) => $query->forOwner($owner),
             )
             ->whereKey($this->affiliateId)
@@ -102,20 +103,20 @@ final class UplineVisualizationWidget extends Widget
     public function getUplineStats(): array
     {
         /** @var Model|null $owner */
-        $owner = (bool) config('affiliates.owner.enabled', false)
+        $owner = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
             ? OwnerContext::resolve()
             : null;
 
         return [
             'total_affiliates' => Affiliate::query()
                 ->when(
-                    (bool) config('affiliates.owner.enabled', false),
+                    OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled,
                     fn ($query) => $query->forOwner($owner),
                 )
                 ->count(),
             'active_affiliates' => Affiliate::query()
                 ->when(
-                    (bool) config('affiliates.owner.enabled', false),
+                    OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled,
                     fn ($query) => $query->forOwner($owner),
                 )
                 ->where('status', AffiliateStatus::normalize(Active::class))
@@ -170,13 +171,13 @@ final class UplineVisualizationWidget extends Widget
     private function calculateAverageChildren(): float
     {
         /** @var Model|null $owner */
-        $owner = (bool) config('affiliates.owner.enabled', false)
+        $owner = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
             ? OwnerContext::resolve()
             : null;
 
         $counted = Affiliate::query()
             ->when(
-                (bool) config('affiliates.owner.enabled', false),
+                OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled,
                 fn ($query) => $query->forOwner($owner),
             )
             ->whereHas('children')

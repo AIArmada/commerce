@@ -10,6 +10,7 @@ use AIArmada\Cart\Features\Conditions\Models\Condition;
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Exception;
 use Filament\Actions\Action;
@@ -194,7 +195,7 @@ final class ApplyConditionAction extends Action
             return $query->globalOnly();
         }
 
-        return $query->forOwner($owner, (bool) config('cart.owner.include_global', false));
+        return $query->forOwner($owner, OwnerScopeConfigFactory::fromConfig('cart.owner')->includeGlobal);
     }
 
     /**

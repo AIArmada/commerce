@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentFeedback\Features\Analytics\Queries;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use AIArmada\Feedback\Features\Analytics\Queries\FeedbackAnalyticsQuery;
 
@@ -26,7 +27,7 @@ final class FeedbackDashboardMemo
     {
         $owner = OwnerContext::resolve();
 
-        if ((bool) config('feedback.owner.enabled', true)) {
+        if (OwnerScopeConfigFactory::fromConfig('feedback.owner')->enabled) {
             OwnerContext::assertResolvedOrExplicitGlobal($owner);
             $key = OwnerScopeKey::forOwner($owner);
         } else {

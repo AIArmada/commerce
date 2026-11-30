@@ -12,6 +12,7 @@ use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\CurrencyConverter;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentAffiliates\Features\Conversions\Api\AffiliateConversionResourceAccess;
 use AIArmada\FilamentAffiliates\Features\Identity\Api\AffiliateResourceAccess;
 use Carbon\CarbonImmutable;
@@ -37,7 +38,7 @@ final class PerformanceOverviewWidget extends StatsOverviewWidget
     protected function getStats(): array
     {
         /** @var Model|null $owner */
-        $owner = (bool) config('affiliates.owner.enabled', false)
+        $owner = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
             ? OwnerContext::resolve()
             : null;
 
@@ -97,7 +98,7 @@ final class PerformanceOverviewWidget extends StatsOverviewWidget
 
         $baseConversionQuery = fn () => AffiliateConversion::query()
             ->when(
-                (bool) config('affiliates.owner.enabled', false),
+                OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled,
                 fn ($query) => $query->forOwner($owner),
             );
 
@@ -122,7 +123,7 @@ final class PerformanceOverviewWidget extends StatsOverviewWidget
 
         $affiliates = Affiliate::query()
             ->when(
-                (bool) config('affiliates.owner.enabled', false),
+                OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled,
                 fn ($query) => $query->forOwner($owner),
             )
             ->toBase()

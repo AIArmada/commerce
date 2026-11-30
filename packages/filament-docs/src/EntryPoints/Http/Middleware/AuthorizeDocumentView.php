@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Events\OwnerNotResolvedForRequestEvent;
 use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerRouteBinding;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\FilamentDocs\Support\DocPermissions;
 use Closure;
@@ -50,7 +51,7 @@ final class AuthorizeDocumentView
 
     private function resolveDocument(Request $request, string $value): Doc
     {
-        if (! (bool) config('docs.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {
             $doc = Doc::query()->find($value);
 
             if (! $doc instanceof Doc) {
@@ -70,7 +71,7 @@ final class AuthorizeDocumentView
             $doc = OwnerRouteBinding::resolve(
                 modelClass: Doc::class,
                 value: $value,
-                includeGlobal: (bool) config('docs.owner.include_global', false),
+                includeGlobal: OwnerScopeConfigFactory::fromConfig('docs.owner')->includeGlobal,
             );
         } catch (AuthorizationException) {
             throw new NotFoundHttpException('Document not found.');

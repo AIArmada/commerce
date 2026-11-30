@@ -7,6 +7,7 @@ namespace AIArmada\FilamentAffiliates\Features\Commissions\EntryPoints\Filament\
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionTemplateAdministration;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionTemplate;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
 use AIArmada\FilamentAffiliates\Features\Commissions\EntryPoints\Filament\Resources\AffiliateCommissionTemplateResource\Pages\CreateAffiliateCommissionTemplate;
 use AIArmada\FilamentAffiliates\Features\Commissions\EntryPoints\Filament\Resources\AffiliateCommissionTemplateResource\Pages\EditAffiliateCommissionTemplate;
@@ -86,7 +87,7 @@ final class AffiliateCommissionTemplateResource extends Resource
         /** @var Builder<AffiliateCommissionTemplate> $query */
         $query = parent::getEloquentQuery();
 
-        if (! (bool) config('affiliates.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             /** @var Builder<Model> $unscopedQuery */
             $unscopedQuery = $query;
 

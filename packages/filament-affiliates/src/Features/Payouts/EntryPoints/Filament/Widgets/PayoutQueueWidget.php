@@ -10,6 +10,7 @@ use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
 use AIArmada\Affiliates\Features\Payouts\States\PendingPayout;
 use AIArmada\Affiliates\Features\Payouts\States\ProcessingPayout;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Resources\AffiliatePayoutResource;
 use Filament\Actions\Action;
@@ -49,7 +50,7 @@ final class PayoutQueueWidget extends BaseWidget
             ->whereColumn($conversion->qualifyColumn('affiliate_payout_id'), $payout->qualifyColumn('id'))
             ->selectRaw('COUNT(*)');
 
-        if (config('affiliates.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             foreach (['owner_type', 'owner_id'] as $column) {
                 $left = $conversion->qualifyColumn($column);
                 $right = $payout->qualifyColumn($column);
@@ -105,7 +106,7 @@ final class PayoutQueueWidget extends BaseWidget
                     ->action(function (AffiliatePayout $record): void {
                         Gate::authorize('update', $record);
 
-                        $payout = (bool) config('affiliates.owner.enabled', false)
+                        $payout = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
                     ? OwnerWriteGuard::findOrFailForOwner(AffiliatePayout::class, $record->getKey())
                     : AffiliatePayout::query()->whereKey($record->getKey())->firstOrFail();
 

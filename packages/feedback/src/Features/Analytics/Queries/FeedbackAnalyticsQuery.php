@@ -6,6 +6,7 @@ namespace AIArmada\Feedback\Features\Analytics\Queries;
 
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Feedback\Data\CsatResultData;
 use AIArmada\Feedback\Data\FeedbackAnalyticsData;
 use AIArmada\Feedback\Data\NpsResultData;
@@ -80,7 +81,7 @@ final class FeedbackAnalyticsQuery
     {
         $owner = null;
 
-        if (config('feedback.owner.enabled', true)) {
+        if (OwnerScopeConfigFactory::fromConfig('feedback.owner')->enabled) {
             $owner = OwnerContext::resolve();
             OwnerContext::assertResolvedOrExplicitGlobal($owner);
         }
