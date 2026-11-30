@@ -32,7 +32,6 @@ parameters:
 
     ignoreErrors:
         - identifier: 'missingType.generics'
-        - identifier: 'nullsafe.neverNull'
         - identifier: 'missingType.iterableValue'
         - identifier: 'return.unusedType'
         - identifier: 'trait.unused'
