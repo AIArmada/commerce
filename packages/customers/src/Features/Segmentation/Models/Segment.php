@@ -18,6 +18,7 @@ use AIArmada\Customers\Features\Segmentation\Queries\SegmentConditionValue;
 use AIArmada\Customers\Models\Customer;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -42,7 +43,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Model|null $owner
- * @property-read \Illuminate\Database\Eloquent\Collection<int, Customer> $customers
+ * @property-read Collection<int, Customer> $customers
  */
 class Segment extends Model implements Auditable
 {
@@ -176,7 +177,8 @@ class Segment extends Model implements Auditable
         if (! $this->is_automatic) {
             $relation = $this->customers();
 
-            return $relation->lazyById(500, $relation->getRelated()->getQualifiedKeyName(), $relation->getRelated()->getKeyName());
+            return $relation->lazyById(500, $relation->getRelated()->getQualifiedKeyName(), $relation->getRelated()->getKeyName())
+                ->map(static fn (Customer $customer): Customer => $customer);
         }
 
         return $this->matchingCustomersQuery()->lazyById(500);
