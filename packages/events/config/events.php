@@ -11,11 +11,6 @@ use AIArmada\Products\Models\Variant;
 
 $tablePrefix = env('EVENTS_TABLE_PREFIX', '');
 $appName = env('APP_NAME', 'Laravel');
-$ownerConfig = [
-    'enabled' => env('EVENTS_OWNER_ENABLED', true),
-    'include_global' => env('EVENTS_OWNER_INCLUDE_GLOBAL', false),
-    'auto_assign_on_create' => env('EVENTS_OWNER_AUTO_ASSIGN', true),
-];
 
 return [
 
@@ -120,11 +115,16 @@ return [
     ],
 
     /* Features / Behavior */
+    'owner' => [
+        'enabled' => env('EVENTS_OWNER_ENABLED'),
+        'include_global' => env('EVENTS_OWNER_INCLUDE_GLOBAL'),
+        'auto_assign_on_create' => env('EVENTS_OWNER_AUTO_ASSIGN'),
+    ],
+
     'features' => [
         'auto_issue_passes' => env('EVENTS_AUTO_ISSUE_PASSES', true),
         'auto_allocate_seats' => env('EVENTS_AUTO_ALLOCATE_SEATS', true),
         'auto_revoke_passes_on_cancel' => env('EVENTS_AUTO_REVOKE_PASSES_ON_CANCEL', true),
-        'owner' => $ownerConfig,
         'free_only' => [
             'default_registration_mode' => env('EVENTS_DEFAULT_REGISTRATION_MODE', 'required'),
             'auto_issue_passes_for_free' => env('EVENTS_AUTO_ISSUE_PASSES_FOR_FREE', true),

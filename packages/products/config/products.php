@@ -37,12 +37,13 @@ return [
     ],
 
     /* Features / Behavior */
+    'owner' => [
+        'enabled' => env('PRODUCTS_OWNER_ENABLED'),
+        'include_global' => env('PRODUCTS_OWNER_INCLUDE_GLOBAL'),
+        'auto_assign_on_create' => env('PRODUCTS_OWNER_AUTO_ASSIGN_ON_CREATE'),
+    ],
+
     'features' => [
-        'owner' => [
-            'enabled' => env('PRODUCTS_OWNER_ENABLED', false),
-            'include_global' => false,
-            'auto_assign_on_create' => true,
-        ],
 
         'variants' => [
             'sku_pattern' => '{parent_sku}-{option_codes}',
