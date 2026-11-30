@@ -14,7 +14,9 @@ use Illuminate\Cache\Repository;
 use Illuminate\Cache\TaggableStore;
 use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Cache;
 use InvalidArgumentException;
 use stdClass;
@@ -162,6 +164,25 @@ final class OwnerCache
         } catch (LockTimeoutException) {
             return $callback();
         }
+    }
+
+    public static function rememberQueryCount(Model | OwnerScopeIdentifiable | null $owner, string $logicalKey, int $ttl, Builder $query): int
+    {
+        $connection = $query->getConnection();
+
+        if (! $connection instanceof Connection) {
+            return $query->count();
+        }
+
+        $fingerprint = hash('sha256', serialize([
+            $connection->getName(),
+            $connection->getDatabaseName(),
+            $connection->getTablePrefix(),
+            $query->toSql(),
+            $query->getBindings(),
+        ]));
+
+        return self::remember($owner, $logicalKey . '.' . $fingerprint, $ttl, fn (): int => $query->count());
     }
 
     /**

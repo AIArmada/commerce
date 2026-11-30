@@ -39,7 +39,7 @@ final class ContentPerformanceReportService implements ContentPerformanceReportR
     {
         $grouped = $this->getTableQuery($trackedPropertyId, $from, $until, $signalSegmentId, $savedReportId)->toBase();
 
-        $totals = $grouped->getConnection()->query()
+        $totals = $grouped->newQuery()
             ->fromSub($grouped, 'content_groups')
             ->select('tracked_property_id')
             ->selectRaw('COUNT(*) as paths')

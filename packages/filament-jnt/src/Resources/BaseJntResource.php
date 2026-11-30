@@ -40,11 +40,11 @@ abstract class BaseJntResource extends Resource
         }
 
         $query = static::getEloquentQuery()->toBase();
-        $count = OwnerCache::remember(
+        $count = OwnerCache::rememberQueryCount(
             OwnerUiScope::resolveOwner(static::getModel()),
-            'filament-jnt.nav-badge.' . static::navigationSortKey() . '.' . hash('sha256', serialize([$query->getConnection()->getName(), $query->toSql(), $query->getBindings()])),
+            'filament-jnt.nav-badge.' . static::navigationSortKey(),
             30,
-            fn (): int => $query->count(),
+            $query,
         );
 
         return $count > 0 ? (string) $count : null;

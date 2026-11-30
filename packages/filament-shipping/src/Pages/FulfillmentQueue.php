@@ -85,11 +85,11 @@ class FulfillmentQueue extends Page implements HasTable
             ->whereState('status', Processing::class)
             ->toBase();
 
-        $count = OwnerCache::remember(
+        $count = OwnerCache::rememberQueryCount(
             OwnerContext::resolve(),
-            'filament-shipping.nav-badge.fulfillment.' . hash('sha256', serialize([$query->getConnection()->getName(), $query->toSql(), $query->getBindings()])),
+            'filament-shipping.nav-badge.fulfillment',
             30,
-            fn (): int => $query->count(),
+            $query,
         );
 
         return $count > 0 ? (string) $count : null;
@@ -108,11 +108,11 @@ class FulfillmentQueue extends Page implements HasTable
             ->where('created_at', '<=', CarbonImmutable::now()->startOfMinute()->subHours($urgentThreshold))
             ->toBase();
 
-        $urgentCount = OwnerCache::remember(
+        $urgentCount = OwnerCache::rememberQueryCount(
             OwnerContext::resolve(),
-            'filament-shipping.nav-badge.urgent.' . hash('sha256', serialize([$query->getConnection()->getName(), $query->toSql(), $query->getBindings()])),
+            'filament-shipping.nav-badge.urgent',
             30,
-            fn (): int => $query->count(),
+            $query,
         );
 
         return $urgentCount > 0 ? 'danger' : 'success';

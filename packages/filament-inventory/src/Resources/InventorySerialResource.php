@@ -126,11 +126,11 @@ final class InventorySerialResource extends Resource
     public static function getNavigationBadge(): ?string
     {
         $query = self::getEloquentQuery()->where('status', Available::getMorphClass())->toBase();
-        $count = OwnerCache::remember(
+        $count = OwnerCache::rememberQueryCount(
             OwnerUiScope::resolveOwner(InventorySerial::class),
-            'filament-inventory.nav-badge.serials.' . hash('sha256', serialize([$query->getConnection()->getName(), $query->toSql(), $query->getBindings()])),
+            'filament-inventory.nav-badge.serials',
             30,
-            fn (): int => $query->count(),
+            $query,
         );
 
         return $count > 0 ? (string) $count : null;

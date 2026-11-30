@@ -56,11 +56,11 @@ final class EventRegistrationParticipantResource extends Resource
 
         $query = static::getEloquentQuery()->toBase();
 
-        $count = OwnerCache::remember(
+        $count = OwnerCache::rememberQueryCount(
             OwnerContext::resolve(),
-            'filament-events.nav-badge.participants.' . hash('sha256', serialize([$query->getConnection()->getName(), $query->toSql(), $query->getBindings()])),
+            'filament-events.nav-badge.participants',
             30,
-            fn (): int => $query->count(),
+            $query,
         );
 
         return $count > 0 ? (string) $count : null;
