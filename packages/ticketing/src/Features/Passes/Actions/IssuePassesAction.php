@@ -28,7 +28,7 @@ final readonly class IssuePassesAction
                 throw new RuntimeException('Pass issuer returned an invalid issuance batch.');
             }
 
-            $passes = new Collection(array_map(static fn (string $id): Pass => $byId->get($id), $ids));
+            $passes = new Collection(array_map(static fn (string $id): Pass => $byId->get($id) ?? throw new RuntimeException('Issued pass no longer exists.'), $ids));
 
             foreach ($passes->values() as $index => $pass) {
                 $holderAttributes = $this->resolveHolderAttributesForPass($context->holderAttributes, $index);

@@ -14,6 +14,7 @@ use AIArmada\Vouchers\Features\Wallet\Models\VoucherWallet;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Collection;
+use InvalidArgumentException;
 
 /**
  * @mixin Model
@@ -38,7 +39,7 @@ trait HasVoucherWallet
      */
     public function addVoucherToWallet(string $voucherCode): VoucherWallet
     {
-        $holder = EloquentRecordReference::fromModel($this);
+        $holder = EloquentRecordReference::fromModel($this) ?? throw new InvalidArgumentException('Wallet holder must be persisted.');
         $claim = app(WalletClaim::class)->handle($voucherCode, $holder);
 
         return $this->voucherWallets()->whereKey($claim->id)->firstOrFail();

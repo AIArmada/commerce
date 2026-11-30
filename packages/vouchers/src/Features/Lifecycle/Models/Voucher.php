@@ -28,6 +28,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use LogicException;
 use OwenIt\Auditing\Contracts\Auditable;
 use Spatie\Activitylog\Support\LogOptions;
 use Spatie\ModelStates\HasStates;
@@ -580,7 +581,7 @@ class Voucher extends Model implements Auditable
             $code,
             $ownerType,
             $ownerId === null ? null : (string) $ownerId,
-            $this->getConnection()->getName(),
+            $this->getConnection()->getName() ?? throw new LogicException('Voucher requires a named connection.'),
         );
     }
 

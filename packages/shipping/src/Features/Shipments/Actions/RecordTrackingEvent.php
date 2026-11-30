@@ -23,6 +23,7 @@ use AIArmada\Shipping\ShippingManager;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 final class RecordTrackingEvent
 {
@@ -68,7 +69,7 @@ final class RecordTrackingEvent
             $latest = $shipment->events()->latest('occurred_at')->first();
 
             if ($latest !== null && $latest->is($event)) {
-                $this->updateShipmentStatus($shipment, $normalizedStatus, CarbonImmutable::make($event->occurred_at));
+                $this->updateShipmentStatus($shipment, $normalizedStatus, CarbonImmutable::make($event->occurred_at) ?? throw new RuntimeException('Tracking event requires an occurrence timestamp.'));
             }
 
             event(new TrackingUpdated($shipment, collect([$event])));
