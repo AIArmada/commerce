@@ -25,6 +25,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use LogicException;
 
 /**
  * @property string $id
@@ -197,6 +198,17 @@ class Pass extends Model
     public function seatAllocations(): MorphMany
     {
         return $this->morphMany(SeatAllocation::class, 'allocated_to');
+    }
+
+    public function requireState(): PassState
+    {
+        $status = $this->status;
+
+        if (! $status instanceof PassState) {
+            throw new LogicException('A pass must have a valid state before transitioning.');
+        }
+
+        return $status;
     }
 
     public function isValid(): bool
