@@ -33,7 +33,6 @@ parameters:
     ignoreErrors:
         - identifier: 'missingType.generics'
         - identifier: 'missingType.iterableValue'
-        - identifier: 'argument.type'
 
     excludePaths:
         analyseAndScan:
