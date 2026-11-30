@@ -15,7 +15,6 @@ return new class extends Migration
 
             $table->uuid('id')->primary();
 
-            // Owner (for multi-tenancy)
             $table->nullableUuidMorphs('owner');
 
             // Link to User model
@@ -29,10 +28,8 @@ return new class extends Migration
             $table->string('last_name');
             $table->string('company')->nullable();
 
-            // Status
             $table->string('status')->default('active');
 
-            // Preferences
             $table->boolean('accepts_marketing')->default(false);
             $table->boolean('is_guest')->default(false);
 
@@ -45,12 +42,10 @@ return new class extends Migration
             $table->timestampTz('marketing_consented_at')->nullable();
             $table->timestampTz('marketing_revoked_at')->nullable();
 
-            // Metadata
             $table->{$jsonColumnType}('metadata')->nullable();
 
             $table->timestampsTz();
 
-            // Indexes
             $table->index('person_id', 'customers_person_id_index');
             $table->index(['status', 'accepts_marketing']);
             $table->index('is_guest');
