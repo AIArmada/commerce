@@ -26,6 +26,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class City extends TransactionalDeletionModel
 {
+    /** @use HasFactory<CityFactory> */
     use HasFactory;
     use HasUuids;
 

@@ -49,6 +49,7 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
  */
 class AddressArea extends TransactionalDeletionModel
 {
+    /** @use HasFactory<AddressAreaFactory> */
     use HasFactory;
     use HasSpatialLocation;
     use HasUuids;
@@ -260,6 +261,9 @@ class AddressArea extends TransactionalDeletionModel
      *
      * Pairs with scopeWhereAncestorLink for hierarchy filters that must
      * still match root areas.
+     *
+     * @param  Builder<static>  $query
+     * @return Builder<static>
      */
     public function scopeWhereAncestorLinkMissing(Builder $query): Builder
     {

@@ -55,6 +55,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class Address extends TransactionalDeletionModel
 {
+    /** @use HasFactory<AddressFactory> */
     use HasFactory;
     use HasOwner;
     use HasOwnerScopeConfig;

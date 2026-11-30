@@ -36,6 +36,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class AddressCountry extends TransactionalDeletionModel
 {
+    /** @use HasFactory<AddressCountryFactory> */
     use HasFactory;
     use HasUuids;
 

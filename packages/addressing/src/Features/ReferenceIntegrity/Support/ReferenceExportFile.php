@@ -36,7 +36,7 @@ final class ReferenceExportFile
         }
     }
 
-    /** @return Generator<array<string, mixed>> */
+    /** @return Generator<int, array<string, mixed>, mixed, void> */
     public function records(string $path): Generator
     {
         $stream = $this->open($path);
