@@ -1386,11 +1386,14 @@ return [
         ],
     ],
     'BO' => [
-        'coverage' => 'manual-configuration',
+        'coverage' => 'explicit-basis-preset',
         'reviewed_on' => '2026-11-30',
         'sources' => [
+            'https://www.impuestos.gob.bo/index.php/rnd-2026/',
+            'https://www.impuestos.gob.bo/index.php/decretos/',
+            'https://gosocket.net/centro-de-recursos/bolivia-el-sin-prorroga-pruebas-piloto-de-la-ley-1733-iva-transparente-rnd-102600000045/',
             'https://www.impuestos.gob.bo/index.php/nota_prensa/proyecto-de-ley-transparenta-el-iva-y-fija-tasa-efectiva-real-del-13/',
-            'https://gacetaoficialdebolivia.gob.bo/normas/verGratis_gob/168412',
+            'https://gacetaoficialdebolivia.gob.bo/normas/verGratis_gob/281228',
             'https://www.lookuptax.com/docs/es/guia-fiscal/guia-iva-bolivia',
             'https://taxsummaries.pwc.com/bolivia/corporate/other-taxes',
         ],

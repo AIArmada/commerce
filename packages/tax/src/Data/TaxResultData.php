@@ -11,7 +11,7 @@ use Akaunting\Money\Money;
 final readonly class TaxResultData
 {
     /**
-     * @param  array<int, array{name: string, rate: int|float, amount: int, is_compound: bool, rate_id?: string, zone_id?: string, zone_code?: string, jurisdiction_level?: string}>  $breakdown
+     * @param  array<int, array{name: string, rate: int|float, amount: int, is_compound: bool, rate_id?: string, zone_id?: string, zone_code?: string, jurisdiction_level?: string, tax_base?: string}>  $breakdown
      */
     public function __construct(
         public int $taxAmount,

@@ -11,6 +11,7 @@ use AIArmada\Checkout\Support\CheckoutTaxSnapshot;
 use AIArmada\Tax\Contracts\TaxCalculatorInterface;
 use AIArmada\Tax\Data\TaxResultData;
 use AIArmada\Tax\Services\TaxCalculationMemo;
+use InvalidArgumentException;
 
 final class TaxAdapter implements CheckoutTaxProvider
 {
@@ -58,10 +59,17 @@ final class TaxAdapter implements CheckoutTaxProvider
             }
 
             $evaluatedAny = true;
+            $resolved = $contextResolver->resolve($session, (string) $lineId);
+            $taxClass = array_key_exists('tax_class', $resolved) ? $resolved['tax_class'] : ($taxableItem['tax_class'] ?? 'standard');
+
+            if (! is_string($taxClass) || mb_trim($taxClass) === '') {
+                throw new InvalidArgumentException('Checkout tax class must be a non-empty string.');
+            }
+
             $result = $taxCalculator->calculateTax(
                 amountInCents: $lineTaxableAmount,
-                taxClass: (string) ($taxableItem['tax_class'] ?? 'standard'),
-                context: $this->supplyContext($context, $contextResolver->resolve($session, (string) $lineId)),
+                taxClass: $taxClass,
+                context: $this->supplyContext($context, $resolved),
             );
 
             $taxableAmount += $lineTaxableAmount;
@@ -139,7 +147,7 @@ final class TaxAdapter implements CheckoutTaxProvider
      */
     private function supplyContext(array $base, array $resolved): array
     {
-        $protected = array_fill_keys(['_tax_memo', 'currency', 'calculated_at', 'customer_id', 'customer_type', 'exemptable', 'exemptable_id', 'exemptable_type', 'customer', 'owner', 'zone_id', 'is_shipping'], true);
+        $protected = array_fill_keys(['_tax_memo', 'currency', 'calculated_at', 'customer_id', 'customer_type', 'exemptable', 'exemptable_id', 'exemptable_type', 'customer', 'owner', 'zone_id', 'is_shipping', 'tax_class'], true);
 
         return array_replace($base, array_diff_key($resolved, $protected));
     }

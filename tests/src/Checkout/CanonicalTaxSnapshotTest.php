@@ -337,6 +337,7 @@ it('integrates trusted per-supply tax sourcing and shipping classes without trus
                 'supplier_tax_address' => ['country' => 'IN', 'state' => 'MH'],
                 'tax_address' => ['country' => 'IN', 'state' => 'DL'],
                 'india_domestic_supply_confirmed' => true,
+                'tax_class' => 'inter-state-standard',
                 'shipping_tax_class' => 'inter-state-reduced',
                 'prices_include_tax' => false,
                 'currency' => 'USD',
@@ -349,7 +350,7 @@ it('integrates trusted per-supply tax sourcing and shipping classes without trus
         'shipping_data' => ['country' => 'IN', 'state' => 'MH'],
         'shipping_total' => 1000,
         'cart_snapshot' => ['items' => [
-            ['id' => 'line-1', 'name' => 'Line', 'quantity' => 1, 'price' => 3000, 'tax_class' => 'inter-state-standard'],
+            ['id' => 'line-1', 'name' => 'Line', 'quantity' => 1, 'price' => 3000, 'tax_class' => 'standard'],
         ]],
     ]);
 

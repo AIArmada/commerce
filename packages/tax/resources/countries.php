@@ -1819,15 +1819,6 @@ return [
         'shipping_taxable' => true,
         'rates' => [],
     ],
-    'BO' => [
-        'name' => 'Bolivia VAT (tax base requires review)',
-        'type' => 'vat',
-        'currency' => 'BOB',
-        'tax_id_label' => 'Tax ID',
-        'prices_include_tax' => false,
-        'shipping_taxable' => true,
-        'rates' => [],
-    ],
     'BQ' => [
         'name' => 'Caribbean Netherlands ABB (island-specific)',
         'type' => 'consumption_tax',

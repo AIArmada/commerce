@@ -542,7 +542,6 @@ it('rejects missing rates in manually configured jurisdictions', function (strin
         ->toThrow(InvalidArgumentException::class);
 })->with([
     'BR',
-    'BO',
     'BQ',
     'IQ',
     'TZ',
@@ -738,4 +737,23 @@ it('calculates Indian shipping using an explicit trusted supply class', function
         ->and(fn () => $calculator->calculateShippingTax(10000, context: $context))->toThrow(InvalidArgumentException::class)
         ->and(fn () => $calculator->calculateShippingTax(10000, context: $context + ['shipping_tax_class' => null]))->toThrow(InvalidArgumentException::class)
         ->and(fn () => $calculator->calculateShippingTax(10000, context: $context + ['shipping_tax_class' => 'intra-state-reduced']))->toThrow(InvalidArgumentException::class);
+});
+
+it('calculates Bolivia VAT exactly on gross consideration or the net price after confirmed reform', function (): void {
+    app(InstallCountryTaxAction::class)->execute('BO');
+    $calculator = app(TaxCalculator::class);
+    $context = ['address' => ['country' => 'BO'], 'currency' => 'BOB', 'calculated_at' => new DateTimeImmutable('2026-11-30T12:00:00Z')];
+
+    $gross = $calculator->calculateTax(10000, context: $context + ['bolivia_vat_basis' => 'gross']);
+    expect($gross->taxAmount)->toBe(1300)
+        ->and($gross->breakdown[0]['tax_base'])->toBe('gross')
+        ->and($calculator->calculateTax(8700, context: $context + ['bolivia_vat_basis' => 'gross', 'prices_include_tax' => false])->taxAmount)->toBe(1300)
+        ->and($calculator->calculateTax(10000, context: $context + ['bolivia_vat_basis' => 'gross', 'prices_include_tax' => false])->taxAmount)->toBe(1494)
+        ->and(fn () => $calculator->calculateTax(10000, context: $context))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $calculator->calculateTax(10000, context: $context + ['bolivia_vat_basis' => 'net']))->toThrow(InvalidArgumentException::class);
+
+    // Synthetic commencement used solely to test the gate, not a statutory date.
+    $net = ['bolivia_vat_basis' => 'net', 'bolivia_net_vat_effective_from' => new DateTimeImmutable('2027-02-01T04:00:00Z'), 'prices_include_tax' => false];
+    expect(fn () => $calculator->calculateTax(10000, context: $context + $net))->toThrow(InvalidArgumentException::class)
+        ->and($calculator->calculateTax(10000, context: array_replace($context, $net, ['calculated_at' => new DateTimeImmutable('2027-02-01T04:00:00Z')]))->taxAmount)->toBe(1300);
 });

@@ -536,7 +536,6 @@ it('publishes complex jurisdictions without inventing a default rate', function 
         ->and(collect($system->preset()?->rates)->firstWhere('tax_class', 'standard'))->toBeNull();
 })->with([
     'BR',
-    'BO',
     'IQ',
     'SM',
     'GF',
@@ -628,4 +627,13 @@ it('replaces the combined India GST baseline with explicit component classes', f
         ->and($rates->where('tax_class', 'intra-state-standard')->pluck('rate', 'name')->all())->toBe(['CGST' => 900, 'SGST' => 900])
         ->and($rates->where('tax_class', 'intra-ut-reduced')->pluck('rate', 'name')->all())->toBe(['CGST' => 250, 'UTGST' => 250])
         ->and($rates->where('tax_class', 'inter-state-demerit')->pluck('rate', 'name')->all())->toBe(['IGST' => 4000]);
+});
+
+it('registers Bolivia statutory VAT without guessing the reform commencement date', function (): void {
+    $registry = app(TaxCountryRegistry::class);
+    $system = $registry->forCountry('BO');
+
+    expect($registry->bundledReview('BO')['coverage'])->toBe('explicit-basis-preset')
+        ->and($system->preset()->rates[0]['rate'])->toBe(1300)
+        ->and($system->preset()->rates[0])->not->toHaveKey('effective_from');
 });
