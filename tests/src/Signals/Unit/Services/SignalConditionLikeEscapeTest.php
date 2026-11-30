@@ -76,3 +76,21 @@ it('matches escaped wildcards with prefix and suffix operators', function (): vo
     expect($prefixed->pluck('id')->all())->toBe([$percent->id])
         ->and($suffixed->pluck('id')->all())->toBe([$percent->id]);
 });
+
+it('binds JSON property paths for escaped matching and membership', function (): void {
+    [$property, $percent] = seedLikeEscapeEvents();
+    $percent->update(['properties' => ['campaign-code' => 'promo_a']]);
+
+    $query = SignalEvent::query()->where('tracked_property_id', $property->id);
+
+    $contains = SignalCondition::applyToQuery(clone $query, [
+        ['field' => 'properties.campaign-code', 'operator' => 'contains', 'value' => 'promo_'],
+    ]);
+    $membership = SignalCondition::applyToQuery(clone $query, [
+        ['field' => 'properties.campaign-code', 'operator' => 'in', 'value' => 'promo_a,promo_b'],
+    ]);
+
+    expect($contains->getBindings())->toContain('%promo\\_%')
+        ->and($contains->pluck('id')->all())->toBe([$percent->id])
+        ->and($membership->pluck('id')->all())->toBe([$percent->id]);
+});

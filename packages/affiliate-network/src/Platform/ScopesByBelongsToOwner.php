@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Database\Query\Expression;
 use RuntimeException;
 use Throwable;
 
@@ -46,7 +47,7 @@ trait ScopesByBelongsToOwner
 
             if ($source !== null) {
                 $query = self::affiliateOwnerQuery($model, $source, $config);
-                $query->selectRaw(self::affiliateKeyExpression($model, $source));
+                $query->select([self::affiliateKeyExpression($model, $source)]);
                 $builder->whereIn($model->qualifyColumn('affiliate_id'), $query);
 
                 return;
@@ -110,17 +111,17 @@ trait ScopesByBelongsToOwner
         return static::ownerViaAffiliateIdentity() ? app(AffiliateIdentityResolver::class)->ownerTable() : null;
     }
 
-    private static function affiliateKeyExpression(Model $model, OwnerTableReference $source): string
+    private static function affiliateKeyExpression(Model $model, OwnerTableReference $source): Expression
     {
         $connection = $model->getConnection();
         $key = $connection->getQueryGrammar()->wrap($source->keyColumn);
 
-        return match ($connection->getDriverName()) {
+        return new Expression(match ($connection->getDriverName()) {
             'pgsql', 'sqlite' => 'CAST(' . $key . ' AS TEXT)',
             'mysql', 'mariadb' => 'CAST(' . $key . ' AS CHAR)',
             'sqlsrv' => 'CAST(' . $key . ' AS NVARCHAR(255))',
             default => $key,
-        };
+        });
     }
 
     private static function affiliateOwnerQuery(Model $model, OwnerTableReference $source, OwnerScopeConfig $config): QueryBuilder
@@ -157,7 +158,7 @@ trait ScopesByBelongsToOwner
 
         $ids = array_values(array_unique($ids));
         $query = self::affiliateOwnerQuery($model, $source, $config);
-        $query->whereIn($model->getConnection()->raw(self::affiliateKeyExpression($model, $source)), $ids);
+        $query->whereIn(self::affiliateKeyExpression($model, $source), $ids);
 
         if ($query->count() !== count($ids)) {
             throw new RuntimeException(sprintf('Cannot create, update, or delete %s without an accessible owner relation.', $model::class));
