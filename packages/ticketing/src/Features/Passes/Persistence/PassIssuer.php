@@ -96,7 +96,7 @@ final readonly class PassIssuer implements PassIssuerInterface
                         $pass->getConnection()->afterCommit(fn () => event(new PassIssued($passData, $context->issuedAt)));
                     }
 
-                    return $passes->modelKeys();
+                    return array_values(array_map(static fn (mixed $id): string => (string) $id, $passes->modelKeys()));
                 });
             } catch (UniqueConstraintViolationException $exception) {
                 if (! $this->replaceAllCollisions($passes)) {
@@ -311,11 +311,12 @@ final readonly class PassIssuer implements PassIssuerInterface
             return [];
         }
 
-        return Pass::query()
+        return array_values(Pass::query()
             ->withoutOwnerScope()
             ->whereIn($column, $values)
             ->pluck($column)
-            ->all();
+            ->map(static fn (mixed $value): string => (string) $value)
+            ->all());
     }
 
     /**

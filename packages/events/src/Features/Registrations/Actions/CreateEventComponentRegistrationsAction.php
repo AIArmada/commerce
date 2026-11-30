@@ -147,7 +147,7 @@ final class CreateEventComponentRegistrationsAction
      */
     private function participantPayloads(EventRegistration $parentRegistration): array
     {
-        return $parentRegistration->participants
+        return array_values($parentRegistration->participants
             ->map(function ($participant): array {
                 $payload = Arr::only($participant->toArray(), [
                     'name',
@@ -191,8 +191,7 @@ final class CreateEventComponentRegistrationsAction
 
                 return $payload;
             })
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

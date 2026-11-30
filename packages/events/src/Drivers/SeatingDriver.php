@@ -132,10 +132,9 @@ final class SeatingDriver implements EventSeatingDriver
                 throw new InsufficientSeatsException('Unable to convert the seat hold into an allocation.');
             }
 
-            return $allocations
+            return array_values($allocations
                 ->map(static fn (SeatAllocation $allocation): string => (string) $allocation->getKey())
-                ->values()
-                ->all();
+                ->all());
         });
     }
 

@@ -41,7 +41,7 @@ final readonly class ProgramPortalQuery implements ProgramPortalReader
         $activeIds = $programs->filter(fn (AffiliateProgram $program): bool => $memberships->get($program->id)?->isActive() ?? false)->modelKeys();
         $creatives = AffiliateProgramCreative::query()->whereIn('program_id', $activeIds)->with('media')->orderBy('id')->get()->groupBy('program_id');
 
-        return $programs->map(function (AffiliateProgram $program) use ($eligible, $memberships, $creatives): PortalProgramRecord {
+        return array_values($programs->map(function (AffiliateProgram $program) use ($eligible, $memberships, $creatives): PortalProgramRecord {
             $membership = $memberships->get($program->id);
             $active = $membership?->isActive() ?? false;
 
@@ -66,6 +66,6 @@ final readonly class ProgramPortalQuery implements ProgramPortalReader
                     ])->values()->all()
                     : [],
             );
-        })->values()->all();
+        })->all());
     }
 }

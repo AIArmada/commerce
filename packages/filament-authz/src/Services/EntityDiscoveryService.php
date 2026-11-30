@@ -140,11 +140,10 @@ class EntityDiscoveryService
      */
     public function getPermissions(?Panel $panel = null): array
     {
-        return $this->discover($panel)
+        return array_values($this->discover($panel)
             ->pluck('permission')
             ->unique()
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
