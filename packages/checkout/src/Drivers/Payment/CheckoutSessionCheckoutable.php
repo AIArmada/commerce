@@ -28,7 +28,7 @@ final readonly class CheckoutSessionCheckoutable implements CheckoutableInterfac
      */
     public function getCheckoutLineItems(): iterable
     {
-        return [new CheckoutSummaryLineItem($this->getCheckoutReference(), $this->request->description, $this->getCheckoutTotal())];
+        return [new CheckoutSummaryLineItem($this->getCheckoutReference(), $this->request->description ?? 'Checkout ' . $this->getCheckoutReference(), $this->getCheckoutTotal())];
     }
 
     public function getCheckoutSubtotal(): Money

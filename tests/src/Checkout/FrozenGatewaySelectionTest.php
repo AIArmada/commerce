@@ -994,7 +994,7 @@ function chk09FrozenAttemptSession(string $cartId, string $frozenGateway, string
 }
 
 describe('inbound callback routing uses the frozen attempt gateway', function (): void {
-    it('accepts the frozen gateway callback route and rejects the newly selected route', function (string $callbackType): void {
+    it('accepts the frozen gateway callback route and rejects the newly selected route', function (string $callbackType, string $method): void {
         foreach (['success', 'failure', 'cancel'] as $type) {
             config()->set("checkout.routes.callbacks.{$type}", [
                 'old' => "payment/old/{$type}",
@@ -1014,11 +1014,11 @@ describe('inbound callback routing uses the frozen attempt gateway', function ()
 
         $controller = app(PaymentCallbackController::class);
 
-        $frozenRoute = new Route(['GET'], "payment/old/{$callbackType}", [
+        $frozenRoute = new Route([$method], "payment/old/{$callbackType}", [
             'as' => "checkout.payment.old.{$callbackType}",
             'uses' => static function (): void {},
         ]);
-        $frozenRequest = Request::create("/checkout/payment/old/{$callbackType}", 'GET', [
+        $frozenRequest = Request::create("/checkout/payment/old/{$callbackType}", $method, [
             'session' => $session->id,
             'checkout_callback_token' => 'chk09-callback-token',
         ]);
@@ -1034,11 +1034,11 @@ describe('inbound callback routing uses the frozen attempt gateway', function ()
             expect($frozenResponse->getSession()->get('error'))->toBeNull();
         }
 
-        $selectedRoute = new Route(['GET'], "payment/new/{$callbackType}", [
+        $selectedRoute = new Route([$method], "payment/new/{$callbackType}", [
             'as' => "checkout.payment.new.{$callbackType}",
             'uses' => static function (): void {},
         ]);
-        $selectedRequest = Request::create("/checkout/payment/new/{$callbackType}", 'GET', [
+        $selectedRequest = Request::create("/checkout/payment/new/{$callbackType}", $method, [
             'session' => $session->id,
             'checkout_callback_token' => 'chk09-callback-token',
         ]);
@@ -1047,7 +1047,7 @@ describe('inbound callback routing uses the frozen attempt gateway', function ()
         $selectedResponse = $controller->{$callbackType}($selectedRequest);
 
         expect($selectedResponse->getSession()->get('error'))->toBe('Checkout session not found');
-    })->with(['success', 'failure', 'cancel']);
+    })->with(['success', 'failure', 'cancel'])->with(['GET', 'POST']);
 
     it('processes notifications for the frozen gateway and ignores the newly selected gateway', function (): void {
         $session = chk09FrozenAttemptSession('chk09-notification-frozen', 'chip', 'cashier');

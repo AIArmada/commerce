@@ -12,6 +12,7 @@ use AIArmada\Checkout\Data\PaymentResult;
 use AIArmada\Checkout\Data\PaymentStatus;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Runtime\ProviderAwarePaymentProcessorInterface;
+use AIArmada\Checkout\Runtime\ResolvesProviderCustomerDetails;
 use AIArmada\Checkout\Runtime\ResolvesProviderCustomerInterface;
 use AIArmada\Checkout\Runtime\WebhookCapablePaymentProcessorInterface;
 use AIArmada\Checkout\Support\CheckoutPaymentReference;
@@ -25,7 +26,7 @@ use Throwable;
  * Uses the Cashier package which wraps multiple payment gateways.
  * Requires a Billable customer model for payment processing.
  */
-final class CashierProcessor implements ProviderAwarePaymentProcessorInterface, ResolvesProviderCustomerInterface, WebhookCapablePaymentProcessorInterface
+final class CashierProcessor implements ProviderAwarePaymentProcessorInterface, ResolvesProviderCustomerDetails, ResolvesProviderCustomerInterface, WebhookCapablePaymentProcessorInterface
 {
     use ResolvesFrozenBillable;
 
@@ -47,6 +48,20 @@ final class CashierProcessor implements ProviderAwarePaymentProcessorInterface, 
     public function getWebhookPath(): string
     {
         return 'stripe';
+    }
+
+    /** @return array{name?: mixed, email?: mixed, phone?: mixed} */
+    public function resolveProviderCustomerDetails(object $billable, ?string $provider = null): array
+    {
+        if (($provider ?? $this->resolveProvider()) !== 'chip') {
+            return [];
+        }
+
+        return [
+            'name' => method_exists($billable, 'chipName') ? $billable->chipName() : null,
+            'email' => method_exists($billable, 'chipEmail') ? $billable->chipEmail() : null,
+            'phone' => method_exists($billable, 'chipPhone') ? $billable->chipPhone() : null,
+        ];
     }
 
     public function resolveProviderCustomerId(

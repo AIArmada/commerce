@@ -10,6 +10,7 @@ use AIArmada\Checkout\Contracts\PaymentCompensationInterface;
 use AIArmada\Checkout\Data\PaymentRequest;
 use AIArmada\Checkout\Data\PaymentResult;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Runtime\ResolvesProviderCustomerDetails;
 use AIArmada\Checkout\Runtime\ResolvesProviderCustomerInterface;
 use AIArmada\Checkout\Runtime\WebhookCapablePaymentProcessorInterface;
 use AIArmada\Checkout\Support\CheckoutPaymentReference;
@@ -22,7 +23,7 @@ use AIArmada\Chip\Gateways\ChipWebhookHandler;
 use AIArmada\CommerceSupport\Contracts\Payment\WebhookHandlerInterface;
 use Throwable;
 
-final class CashierChipProcessor implements PaymentCompensationInterface, ResolvesProviderCustomerInterface, WebhookCapablePaymentProcessorInterface
+final class CashierChipProcessor implements PaymentCompensationInterface, ResolvesProviderCustomerDetails, ResolvesProviderCustomerInterface, WebhookCapablePaymentProcessorInterface
 {
     use NormalizesCallbackAmounts;
     use ResolvesFrozenBillable;
@@ -61,6 +62,16 @@ final class CashierChipProcessor implements PaymentCompensationInterface, Resolv
     public function getWebhookPath(): string
     {
         return 'chip';
+    }
+
+    /** @return array{name?: mixed, email?: mixed, phone?: mixed} */
+    public function resolveProviderCustomerDetails(object $billable, ?string $provider = null): array
+    {
+        return [
+            'name' => method_exists($billable, 'chipName') ? $billable->chipName() : null,
+            'email' => method_exists($billable, 'chipEmail') ? $billable->chipEmail() : null,
+            'phone' => method_exists($billable, 'chipPhone') ? $billable->chipPhone() : null,
+        ];
     }
 
     public function resolveProviderCustomerId(

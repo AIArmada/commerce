@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use AIArmada\Checkout\Actions\ProcessCheckoutPaymentNotification;
+use AIArmada\Checkout\Data\PaymentAttemptClaim;
+use AIArmada\Checkout\Data\PaymentClaimStatus;
 use AIArmada\Checkout\Data\PaymentRequest;
 use AIArmada\Checkout\Data\PaymentStatus as CheckoutPaymentStatus;
 use AIArmada\Checkout\Drivers\Payment\PaymentGatewayAdapter;
@@ -10,11 +12,14 @@ use AIArmada\Checkout\EntryPoints\Webhooks\CheckoutSpatieSignatureValidator;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Runtime\CheckoutServiceInterface;
 use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
+use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
+use AIArmada\Checkout\Runtime\ResolvesProviderCustomerInterface;
 use AIArmada\Checkout\Services\PaymentGatewayResolver;
 use AIArmada\Checkout\States\AwaitingPayment;
 use AIArmada\Checkout\Support\CheckoutPaymentReference;
 use AIArmada\Checkout\Support\CheckoutResultFactory;
 use AIArmada\Checkout\Support\CheckoutWebhookRegistry;
+use AIArmada\Checkout\Support\PaymentRequestBuilder;
 use AIArmada\Checkout\Support\RegisterTaggedPaymentProcessors;
 use AIArmada\CommerceSupport\Contracts\Payment\CheckoutableInterface;
 use AIArmada\CommerceSupport\Contracts\Payment\CustomerInterface;
@@ -27,7 +32,9 @@ use AIArmada\CommerceSupport\Data\WebhookRequestData;
 use Akaunting\Money\Currency;
 use Akaunting\Money\Money;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Route;
 use Spatie\WebhookClient\WebhookConfig;
 
@@ -325,6 +332,37 @@ describe('Third-party payment gateway native support', function (): void {
 
         expect($resolver->hasGateway('toyyibpay'))->toBeTrue()
             ->and($resolver->resolve('toyyibpay'))->toBeInstanceOf(PaymentGatewayAdapter::class);
+    });
+
+    it('freezes the third-party processor customer identifier into the request', function (): void {
+        $billable = new class extends Model {};
+        $billable->setAttribute('id', (string) Str::uuid());
+        $session = new CheckoutSession;
+        $session->setAttribute('id', (string) Str::uuid());
+        $session->setRelation('billable', $billable);
+        $session->setRelation('customer', null);
+        $session->billing_data = ['email' => 'buyer@example.com'];
+
+        $processor = Mockery::mock(PaymentProcessorInterface::class . ', ' . ResolvesProviderCustomerInterface::class);
+        $processor->shouldReceive('resolveProviderCustomerId')->once()->with($billable, $session, null)->andReturn('customer_external_123');
+
+        $resolver = new PaymentGatewayResolver;
+        $resolver->register('third-party', $processor);
+        app()->instance(PaymentGatewayResolverInterface::class, $resolver);
+
+        $claim = new PaymentAttemptClaim(
+            status: PaymentClaimStatus::Claimed,
+            number: 1,
+            gateway: 'third-party',
+            amount: 1000,
+            currency: 'MYR',
+        );
+
+        $request = (new PaymentRequestBuilder)->build($session, $claim);
+
+        expect($request->providerCustomerId)->toBe('customer_external_123')
+            ->and($request->providerCustomerFrozen)->toBeTrue()
+            ->and($request->clientFrozen)->toBeTrue();
     });
 
     it('creates redirect payment, checks status, refunds, and voids via PaymentGatewayAdapter', function (): void {
