@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentShipping\Pages;
 
+use AIArmada\CommerceSupport\Persistence\OwnerCache;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentOrders\Resources\OrderResource;
 use AIArmada\FilamentShipping\Support\OwnerScopedQuery;
 use AIArmada\Orders\Contracts\FulfillmentHandler;
@@ -79,9 +81,16 @@ class FulfillmentQueue extends Page implements HasTable
             return null;
         }
 
-        $count = OwnerScopedQuery::apply(Order::query())
+        $query = OwnerScopedQuery::apply(Order::query())
             ->whereState('status', Processing::class)
-            ->count();
+            ->toBase();
+
+        $count = OwnerCache::remember(
+            OwnerContext::resolve(),
+            'filament-shipping.nav-badge.fulfillment.' . hash('sha256', serialize([$query->getConnection()->getName(), $query->toSql(), $query->getBindings()])),
+            30,
+            fn (): int => $query->count(),
+        );
 
         return $count > 0 ? (string) $count : null;
     }
@@ -94,10 +103,17 @@ class FulfillmentQueue extends Page implements HasTable
 
         $urgentThreshold = (int) config('filament-shipping.fulfillment.urgent_threshold_hours', 48);
 
-        $urgentCount = OwnerScopedQuery::apply(Order::query())
+        $query = OwnerScopedQuery::apply(Order::query())
             ->whereState('status', Processing::class)
-            ->where('created_at', '<=', CarbonImmutable::now()->subHours($urgentThreshold))
-            ->count();
+            ->where('created_at', '<=', CarbonImmutable::now()->startOfMinute()->subHours($urgentThreshold))
+            ->toBase();
+
+        $urgentCount = OwnerCache::remember(
+            OwnerContext::resolve(),
+            'filament-shipping.nav-badge.urgent.' . hash('sha256', serialize([$query->getConnection()->getName(), $query->toSql(), $query->getBindings()])),
+            30,
+            fn (): int => $query->count(),
+        );
 
         return $urgentCount > 0 ? 'danger' : 'success';
     }

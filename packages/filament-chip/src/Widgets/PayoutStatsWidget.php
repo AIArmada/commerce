@@ -8,6 +8,8 @@ use AIArmada\Chip\Features\Payouts\Models\SendInstruction;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\FilamentChip\Widgets\Concerns\RequiresChipOwnerContext;
 use Carbon\CarbonImmutable;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use DateTimeInterface;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
@@ -84,13 +86,20 @@ final class PayoutStatsWidget extends BaseWidget
         // at the integration boundary with explicit half-up rounding.
         $scale = 10 ** MoneyFormatter::precisionFor((string) config('filament-chip.default_currency', 'MYR'));
 
-        return (int) round((float) $totalMajor * $scale, 0, PHP_ROUND_HALF_UP);
+        return BigDecimal::of($totalMajor)->multipliedBy($scale)->toScale(0, RoundingMode::HalfUp)->toInt();
     }
 
     private function getSuccessRate(): float
     {
-        $successful = SendInstruction::query()->forOwner()->where('state', 'completed')->count();
-        $failed = SendInstruction::query()->forOwner()->whereIn('state', ['rejected', 'deleted'])->count();
+        $counts = SendInstruction::query()->forOwner()
+            ->whereIn('state', ['completed', 'rejected', 'deleted'])
+            ->selectRaw('state, COUNT(*) as aggregate')
+            ->groupBy('state')
+            ->toBase()
+            ->pluck('aggregate', 'state');
+
+        $successful = (int) ($counts['completed'] ?? 0);
+        $failed = (int) ($counts['rejected'] ?? 0) + (int) ($counts['deleted'] ?? 0);
 
         $total = $successful + $failed;
 
