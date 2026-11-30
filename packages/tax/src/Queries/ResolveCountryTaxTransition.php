@@ -101,7 +101,7 @@ final readonly class ResolveCountryTaxTransition
 
         if (! $zone->is_active || $zone->country_id !== $coverage['country_id']
             || $zone->state_id !== $coverage['state_id']
-            || ! $this->sameAreas($zone->areas()->pluck('address_area_id')->all(), $coverage['area_ids'])
+            || ! $this->sameAreas(array_values(array_map(static fn (mixed $id): string => (string) $id, $zone->areas()->pluck('address_area_id')->all())), $coverage['area_ids'])
             || $zone->priority !== ($definition['priority'] ?? 0)
             || $zone->is_additive !== ($definition['is_additive'] ?? false)
             || $zone->jurisdiction_level !== ($definition['jurisdiction_level'] ?? 'national')
