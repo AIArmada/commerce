@@ -263,7 +263,7 @@ it('fans queued evaluation out to each program owner without an ambient owner', 
     $reader->seed(RewardLedgerFixtures::fact('src-f1-job-1', $memberId));
     app()->instance(RewardSourceFactReader::class, $reader);
 
-    EvaluateRewardEntitlementJob::dispatchSync('src-f1-job-1');
+    EvaluateRewardEntitlementJob::dispatchSync('src-f1-job-1', systemEnumeration: true);
 
     $awardedProgramIds = RewardAward::query()
         ->where('source_business_key', 'src-f1-job-1')
@@ -310,7 +310,7 @@ it('rechecks an owned program awards under its own owner without an ambient owne
         ['correctionStatus' => RewardSourceCorrectionStatus::Corrected, 'correctionId' => 'corr-f1'],
     ));
 
-    (new RecheckRewardAwardsJob('src-f1-recheck-1'))->handle(
+    (new RecheckRewardAwardsJob('src-f1-recheck-1', systemEnumeration: true))->handle(
         $reader,
         new TransitionRewardAwardAction,
         app(InvalidateRewardMilestoneContributionAction::class),
@@ -439,7 +439,7 @@ it('records a per-award error for a deleted program owner while the sweep contin
 
     // Jobs must fail loudly on the orphaned tuple: retry/dead-letter is the
     // visible corruption signal.
-    expect(fn () => (new EvaluateRewardEntitlementJob('src-f1-orphan-1'))->handle(
+    expect(fn () => (new EvaluateRewardEntitlementJob('src-f1-orphan-1', systemEnumeration: true))->handle(
         $reader,
         new EvaluateRewardEntitlementAction($reader),
     ))->toThrow(InvalidArgumentException::class, 'deleted owner');

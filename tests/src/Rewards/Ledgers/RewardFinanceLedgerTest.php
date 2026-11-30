@@ -447,7 +447,7 @@ it('fans serialized evaluation out to each program owner without an ambient owne
     $reader->seed(RewardLedgerFixtures::fact('src-fin-sys-1', $memberId));
     app()->instance(RewardSourceFactReader::class, $reader);
 
-    EvaluateRewardEntitlementJob::dispatchSync('src-fin-sys-1');
+    EvaluateRewardEntitlementJob::dispatchSync('src-fin-sys-1', systemEnumeration: true);
 
     $awardedProgramIds = RewardAward::query()
         ->where('source_business_key', 'src-fin-sys-1')

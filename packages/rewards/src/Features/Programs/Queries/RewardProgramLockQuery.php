@@ -109,7 +109,7 @@ final readonly class RewardProgramLockQuery implements RewardProgramLockApi
         $query = RewardProgram::query();
 
         if ($systemEnumeration && config('rewards.owner.enabled', true)
-            && ! OwnerContext::hasOverride() && OwnerContext::resolve() === null) {
+            && OwnerContext::isExplicitGlobal()) {
             $query->withoutGlobalScopes();
         }
 
