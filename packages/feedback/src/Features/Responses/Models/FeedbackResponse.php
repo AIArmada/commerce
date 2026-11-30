@@ -41,7 +41,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property CarbonImmutable|null $marked_spam_at
  * @property string|null $ip_address
  * @property string|null $user_agent
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  * @property-read Collection<int, FeedbackAnswer> $answers

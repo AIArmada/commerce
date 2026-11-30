@@ -25,7 +25,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $date_value
  * @property CarbonImmutable|null $datetime_value
  * @property float|null $score
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  * @property-read FeedbackResponse $response

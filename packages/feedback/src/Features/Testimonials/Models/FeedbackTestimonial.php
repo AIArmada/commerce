@@ -37,7 +37,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property CarbonImmutable|null $rejected_at
  * @property CarbonImmutable|null $published_at
  * @property CarbonImmutable|null $hidden_at
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  * @property-read Model|Eloquent $subject

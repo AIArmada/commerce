@@ -38,8 +38,8 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property CarbonImmutable|null $published_at
  * @property CarbonImmutable|null $closed_at
  * @property CarbonImmutable|null $archived_at
- * @property array|null $settings
- * @property array|null $metadata
+ * @property array<string, mixed>|null $settings
+ * @property array<string, mixed>|null $metadata
  * @property string|null $created_by_type
  * @property string|null $created_by_id
  * @property CarbonImmutable $created_at
