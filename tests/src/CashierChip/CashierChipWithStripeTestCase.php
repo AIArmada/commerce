@@ -31,7 +31,6 @@ abstract class CashierChipWithStripeTestCase extends CashierChipTestCase
 
         if (! Schema::hasTable('webhook_calls')) {
             (require dirname(__DIR__, 3) . '/packages/commerce-support/database/migrations/1970_01_01_000004_create_webhook_calls_table.php.stub')->up();
-            (require dirname(__DIR__, 3) . '/packages/chip/database/migrations/2000_07_01_000003_add_chip_webhook_columns_to_webhook_calls_table.php')->up();
         }
 
         $this->loadMigrationsFrom(__DIR__ . '/../../../vendor/laravel/cashier/database/migrations');

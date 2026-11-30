@@ -21,43 +21,19 @@ return new class extends Migration
         }
 
         Schema::table($table, function (Blueprint $table): void {
-            $tableName = $table->getTable();
+            $table->foreignUuid('order_id')->nullable()->index();
 
-            if (! Schema::hasColumn($tableName, 'order_id')) {
-                $table->foreignUuid('order_id')->nullable()->index();
-            }
+            $table->string('tracking_number', 30)->nullable()->index();
 
-            if (! Schema::hasColumn($tableName, 'tracking_number')) {
-                $table->string('tracking_number', 30)->nullable()->index();
-            }
+            $table->string('order_reference', 50)->nullable()->index();
 
-            if (! Schema::hasColumn($tableName, 'order_reference')) {
-                $table->string('order_reference', 50)->nullable()->index();
-            }
+            $table->string('digest', 255)->nullable();
 
-            if (! Schema::hasColumn($tableName, 'digest')) {
-                $table->string('digest', 255)->nullable();
-            }
+            $table->string('processing_status', 32)->default('pending')->index();
 
-            if (! Schema::hasColumn($tableName, 'processing_status')) {
-                $table->string('processing_status', 32)->default('pending')->index();
-            }
+            $table->text('processing_error')->nullable();
 
-            if (! Schema::hasColumn($tableName, 'processing_error')) {
-                $table->text('processing_error')->nullable();
-            }
-
-            $this->addIndexIfMissing($table, ['processing_status', 'created_at'], 'jnt_webhook_calls_pending_idx');
+            $table->index(['processing_status', 'created_at'], 'jnt_webhook_calls_pending_idx');
         });
-    }
-
-    /**
-     * @param  list<string>  $columns
-     */
-    private function addIndexIfMissing(Blueprint $table, array $columns, string $name): void
-    {
-        if (! Schema::hasIndex($table->getTable(), $name)) {
-            $table->index($columns, $name);
-        }
     }
 };
