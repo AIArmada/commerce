@@ -14,7 +14,7 @@ use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
 use AIArmada\Signals\Support\SavedSignalReportDefinition;
 use AIArmada\Signals\Support\SignalReportRevenue;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Database\Query\Expression;
 
 final class AcquisitionReportService implements AcquisitionReportRead, ReportInterface
 {
@@ -54,9 +54,9 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
             'visitors' => $this->distinctActorCount(clone $query),
             'conversions' => (int) (clone $query)->where('event_category', 'conversion')->count(),
             'campaigns' => (int) (clone $query)
-                ->whereRaw("{$campaignExpression} IS NOT NULL")
-                ->distinct(DB::raw($campaignExpression))
-                ->count(DB::raw($campaignExpression)),
+                ->whereRaw(new Expression("{$campaignExpression} IS NOT NULL"))
+                ->distinct(new Expression($campaignExpression))
+                ->count(new Expression($campaignExpression)),
             ...SignalReportRevenue::shape($context['tracked_property_id'], SignalReportRevenue::byCurrency(clone $query)),
         ];
     }
@@ -72,7 +72,7 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
         $operator = ConnectionDriver::name($query->getConnection()) === 'pgsql' ? 'ILIKE' : 'LIKE';
 
         return $query->whereRaw(
-            "({$expression}) {$operator} ? " . LikeSearch::escapeClause($query),
+            new Expression("({$expression}) {$operator} ? " . LikeSearch::escapeClause($query)),
             [LikeSearch::contains($search)],
         );
     }
@@ -101,25 +101,25 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
         return $query
             ->select('tracked_property_id')
             ->selectRaw('MIN(CAST(id AS text)) as id')
-            ->selectRaw("COALESCE({$sourceExpression}, 'direct') as acquisition_source")
-            ->selectRaw("COALESCE({$mediumExpression}, 'direct') as acquisition_medium")
-            ->selectRaw("COALESCE({$campaignExpression}, '(none)') as acquisition_campaign")
-            ->selectRaw("COALESCE({$contentExpression}, '(none)') as acquisition_content")
-            ->selectRaw("COALESCE({$termExpression}, '(none)') as acquisition_term")
-            ->selectRaw("COALESCE({$referrerExpression}, '(direct)') as acquisition_referrer")
+            ->addSelect(new Expression("COALESCE({$sourceExpression}, 'direct') as acquisition_source"))
+            ->addSelect(new Expression("COALESCE({$mediumExpression}, 'direct') as acquisition_medium"))
+            ->addSelect(new Expression("COALESCE({$campaignExpression}, '(none)') as acquisition_campaign"))
+            ->addSelect(new Expression("COALESCE({$contentExpression}, '(none)') as acquisition_content"))
+            ->addSelect(new Expression("COALESCE({$termExpression}, '(none)') as acquisition_term"))
+            ->addSelect(new Expression("COALESCE({$referrerExpression}, '(direct)') as acquisition_referrer"))
             ->selectRaw('COUNT(*) as events')
             ->selectRaw('COUNT(DISTINCT COALESCE(signal_identity_id, signal_session_id, id)) as visitors')
             ->selectRaw("SUM(CASE WHEN event_category = 'conversion' THEN 1 ELSE 0 END) as conversions")
-            ->selectRaw(SignalReportRevenue::conditionalRevenueExpression() . ' as revenue_minor')
+            ->addSelect(new Expression(SignalReportRevenue::conditionalRevenueExpression() . ' as revenue_minor'))
             ->selectRaw('MAX(occurred_at) as last_seen_at')
             ->with('trackedProperty')
             ->groupBy('tracked_property_id')
-            ->groupByRaw($sourceExpression)
-            ->groupByRaw($mediumExpression)
-            ->groupByRaw($campaignExpression)
-            ->groupByRaw($contentExpression)
-            ->groupByRaw($termExpression)
-            ->groupByRaw($referrerExpression);
+            ->groupBy(new Expression($sourceExpression))
+            ->groupBy(new Expression($mediumExpression))
+            ->groupBy(new Expression($campaignExpression))
+            ->groupBy(new Expression($contentExpression))
+            ->groupBy(new Expression($termExpression))
+            ->groupBy(new Expression($referrerExpression));
     }
 
     /**

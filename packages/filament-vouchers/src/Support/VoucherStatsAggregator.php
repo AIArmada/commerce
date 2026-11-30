@@ -14,6 +14,7 @@ use AIArmada\Vouchers\Features\Lifecycle\States\Expired;
 use AIArmada\Vouchers\Features\Lifecycle\States\VoucherStatus;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Expression;
 
 final class VoucherStatsAggregator
 {
@@ -49,13 +50,13 @@ final class VoucherStatsAggregator
 
                 /** @var object{total: int|string, active: int|string, upcoming: int|string, expired: int|string} $counts */
                 $counts = $voucherQuery
-                    ->selectRaw(
+                    ->addSelect(new Expression(
                         'COUNT(*) as total, ' .
                         "COALESCE(SUM(CASE WHEN {$live['sql']} THEN 1 ELSE 0 END), 0) as active, " .
                         "COALESCE(SUM(CASE WHEN {$wrappedStartsAt} > ? THEN 1 ELSE 0 END), 0) as upcoming, " .
                         "COALESCE(SUM(CASE WHEN {$wrappedStatus} = ? OR ({$wrappedStatus} NOT IN (?, ?) AND {$wrappedExpiresAt} IS NOT NULL AND {$wrappedExpiresAt} <= ?) THEN 1 ELSE 0 END), 0) as expired",
-                        [...$live['bindings'], $now, $expiredStatus, $expiredStatus, $depletedStatus, $now],
-                    )
+                    ))
+                    ->addBinding([...$live['bindings'], $now, $expiredStatus, $expiredStatus, $depletedStatus, $now], 'select')
                     ->first();
 
                 /** @var object{manual_redemptions: int|string, total_discount_minor: int|string} $usageCounts */

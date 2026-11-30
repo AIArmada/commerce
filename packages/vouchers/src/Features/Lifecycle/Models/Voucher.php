@@ -26,6 +26,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Query\Expression;
 use Illuminate\Support\Carbon;
 use OwenIt\Auditing\Contracts\Auditable;
 use Spatie\Activitylog\Support\LogOptions;
@@ -215,7 +216,7 @@ class Voucher extends Model implements Auditable
     {
         $predicate = $this->livePredicate($query);
 
-        return $query->whereRaw($predicate['sql'], $predicate['bindings']);
+        return $query->whereRaw(new Expression($predicate['sql']), $predicate['bindings']);
     }
 
     /**

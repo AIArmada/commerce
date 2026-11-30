@@ -12,6 +12,7 @@ use AIArmada\Rewards\Features\Points\Models\RewardPointMovement;
 use AIArmada\Rewards\Features\Points\Persistence\RewardPointLotScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Expression;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -55,7 +56,7 @@ final class RewardPointLedger
             ->where(static fn (Builder $query): Builder => $query
                 ->whereNull('expires_at')
                 ->orWhere('expires_at', '>', $asOf))
-            ->whereRaw($availableSql, [
+            ->whereRaw(new Expression($availableSql), [
                 RewardPointMovementKind::Credit->value,
                 RewardPointMovementKind::Refund->value,
                 RewardPointMovementKind::Adjust->value,
@@ -241,14 +242,15 @@ final class RewardPointLedger
             ->where('l.family_key', $familyKey)
             ->where('l.unit', $unit)
             ->groupBy('l.id', 'l.available_at', 'l.expires_at', 'l.program_id', 'l.award_id')
-            ->selectRaw(
+            ->addSelect(new Expression(
                 'l.id, l.program_id, l.award_id, l.available_at, l.expires_at,'
                 . ' COALESCE(SUM(CASE WHEN m.kind IN (?, ?, ?) THEN m.delta'
                 . ' WHEN m.kind IN (?, ?) THEN -m.delta ELSE 0 END), 0) AS residual_excluding_reserve,'
                 . ' COALESCE(SUM(CASE WHEN m.kind = ? THEN m.delta ELSE 0 END), 0) AS spent_sum,'
                 . ' COALESCE(SUM(CASE WHEN m.kind = ? THEN m.delta ELSE 0 END), 0) AS expired_sum,'
                 . ' ' . $reservedSql . ' AS reserved',
-                [
+            ))
+            ->addBinding([
                     RewardPointMovementKind::Credit->value,
                     RewardPointMovementKind::Refund->value,
                     RewardPointMovementKind::Adjust->value,
@@ -257,8 +259,7 @@ final class RewardPointLedger
                     RewardPointMovementKind::Debit->value,
                     RewardPointMovementKind::Expire->value,
                     RewardPointMovementKind::Reserve->value,
-                ],
-            )
+                ], 'select')
             ->get();
 
         if ($rows->isEmpty()) {

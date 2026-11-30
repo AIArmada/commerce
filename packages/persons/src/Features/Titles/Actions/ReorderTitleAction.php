@@ -8,6 +8,7 @@ use AIArmada\Persons\Enums\TitleUsagePosition;
 use AIArmada\Persons\Features\Titles\Models\Title;
 use AIArmada\Persons\Features\Titles\Models\TitleCategory;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Query\Expression;
 use Illuminate\Validation\ValidationException;
 use LogicException;
 use RuntimeException;
@@ -237,7 +238,7 @@ final class ReorderTitleAction
         Title::query()
             ->whereIn('id', array_keys($orders))
             ->update([
-                'sort_order' => $connection->raw('CASE id ' . implode(' ', $quotedCases) . ' ELSE sort_order END'),
+                'sort_order' => new Expression('CASE id ' . implode(' ', $quotedCases) . ' ELSE sort_order END'),
             ]);
     }
 

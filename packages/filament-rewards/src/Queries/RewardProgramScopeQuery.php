@@ -11,7 +11,7 @@ use AIArmada\Rewards\Features\Finance\Models\RewardBudgetBucket;
 use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Database\Query\Expression;
 
 /**
  * Program-boundary scoping for admin table queries.
@@ -71,7 +71,7 @@ final class RewardProgramScopeQuery
 
         self::ensureBaseColumns($query);
 
-        return $query->addSelect(DB::raw(
+        return $query->addSelect(new Expression(
             'COALESCE((SELECT b.restocked_units - b.reserved_units - b.consumed_units'
             . ' FROM ' . $bucket->getTable() . ' b WHERE b.item_id = ' . $item->getTable() . '.id), 0)'
             . ' + ' . $item->getTable() . '.capacity AS stock_available'
@@ -95,7 +95,7 @@ final class RewardProgramScopeQuery
 
         self::ensureBaseColumns($query);
 
-        return $query->addSelect(DB::raw(
+        return $query->addSelect(new Expression(
             'COALESCE((SELECT b.funded_minor FROM ' . $bucket->getTable() . ' b'
             . ' WHERE b.program_id = ' . $program . ' AND b.currency = ' . $currency . '), 0) AS funded_minor,'
             . ' COALESCE((SELECT b.funded_minor - b.reserved_minor - b.net_spent_minor FROM ' . $bucket->getTable() . ' b'

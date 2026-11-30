@@ -15,6 +15,7 @@ use AIArmada\Vouchers\Features\Lifecycle\States\VoucherStatus;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Expression;
 use Illuminate\Support\Collection;
 use Throwable;
 
@@ -146,12 +147,12 @@ final class PromotionPerformanceInsights
         /** @var object{issued_vouchers: int|string, redeemed_promotion_vouchers: int|string, active_promotion_vouchers: int|string} $counts */
         $counts = $voucherModel->newQuery()
             ->whereIn('promotion_id', (clone $query)->select('id'))
-            ->selectRaw(
+            ->addSelect(new Expression(
                 'COUNT(*) as issued_vouchers, ' .
                 "COALESCE(SUM(CASE WHEN EXISTS (SELECT 1 FROM {$wrappedUsageTable} WHERE {$wrappedUsageVoucherId} = {$wrappedVoucherId}) THEN 1 ELSE 0 END), 0) as redeemed_promotion_vouchers, " .
                 "COALESCE(SUM(CASE WHEN {$wrappedVoucherStatus} = ? THEN 1 ELSE 0 END), 0) as active_promotion_vouchers",
-                [VoucherStatus::normalize(Active::class)],
-            )
+            ))
+            ->addBinding([VoucherStatus::normalize(Active::class)], 'select')
             ->first();
 
         return [
@@ -238,6 +239,7 @@ final class PromotionPerformanceInsights
         $influencedRevenueMinor = 0;
         $attributedDiscountMinor = 0;
         $currencies = [];
+        /** @var array<string, array{label: string, order_count: int, influenced_revenue_minor: int, attributed_discount_minor: int}> $promotionPerformance */
         $promotionPerformance = [];
 
         foreach ($orders as $order) {

@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\Promotions\Enums\PromotionType;
 use AIArmada\Promotions\Models\Promotion;
+use AIArmada\Vouchers\Runtime\VoucherServiceInterface;
 use AIArmada\Vouchers\Support\VoucherCodeGenerator;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -119,21 +120,15 @@ final class IssueVouchersFromPromotion
         }
     }
 
-    /**
-     * @return object{create: callable|mixed}
-     */
-    private function resolveVoucherService(): object
+    private function resolveVoucherService(): VoucherServiceInterface
     {
-        $contract = 'AIArmada\\Vouchers\\Runtime\\VoucherServiceInterface';
+        $contract = VoucherServiceInterface::class;
 
         if (! interface_exists($contract)) {
             throw new RuntimeException('Voucher issuance requires the vouchers package to be installed.');
         }
 
-        /** @var object $voucherService */
-        $voucherService = app($contract);
-
-        return $voucherService;
+        return app(VoucherServiceInterface::class);
     }
 
     /**

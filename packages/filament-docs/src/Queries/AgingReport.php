@@ -14,6 +14,7 @@ use AIArmada\Docs\States\Pending;
 use AIArmada\Docs\States\Sent;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Expression;
 use Illuminate\Support\Facades\DB;
 
 final readonly class AgingReport
@@ -119,7 +120,8 @@ final readonly class AgingReport
 
         $row = DB::query()
             ->fromSub(self::query()->toBase(), 'documents')
-            ->selectRaw(implode(', ', $selects), $bindings)
+            ->addSelect(new Expression(implode(', ', $selects)))
+            ->addBinding($bindings, 'select')
             ->first();
 
         $summary = [];
