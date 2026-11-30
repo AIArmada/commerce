@@ -13,7 +13,7 @@ final class FeedbackTestimonialsPendingWidget extends BaseWidget
 {
     public static function canView(): bool
     {
-        return FeedbackTestimonialResourceAccess::canViewAny();
+        return app(FeedbackTestimonialResourceAccess::class)->canViewAny();
     }
 
     protected function getStats(): array

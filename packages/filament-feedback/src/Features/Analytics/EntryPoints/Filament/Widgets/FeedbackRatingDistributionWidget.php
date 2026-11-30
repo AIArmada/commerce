@@ -13,7 +13,7 @@ final class FeedbackRatingDistributionWidget extends ChartWidget
 {
     public static function canView(): bool
     {
-        return FeedbackFormResourceAccess::canViewAny() && FeedbackResponseResourceAccess::canViewAny();
+        return app(FeedbackFormResourceAccess::class)->canViewAny() && app(FeedbackResponseResourceAccess::class)->canViewAny();
     }
 
     protected function getData(): array

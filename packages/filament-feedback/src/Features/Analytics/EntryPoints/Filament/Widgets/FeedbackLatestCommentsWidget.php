@@ -13,7 +13,7 @@ final class FeedbackLatestCommentsWidget extends Widget
 {
     public static function canView(): bool
     {
-        return FeedbackFormResourceAccess::canViewAny() && FeedbackResponseResourceAccess::canViewAny();
+        return app(FeedbackFormResourceAccess::class)->canViewAny() && app(FeedbackResponseResourceAccess::class)->canViewAny();
     }
 
     public function getView(): string
