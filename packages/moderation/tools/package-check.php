@@ -43,7 +43,7 @@ $options = getopt('', ['root:', 'json', 'diff-base:']);
 $rootPath = $options['root'] ?? dirname(__DIR__);
 $root = is_string($rootPath) ? realpath($rootPath) : false;
 $autoload = $root === false ? null : $root . '/vendor/autoload.php';
-if ($root !== false && ! is_file($autoload)) {
+if ($root !== false && $autoload !== null && ! is_file($autoload)) {
     $autoload = dirname($root, 2) . '/vendor/autoload.php';
 }
 if ($autoload === null || ! is_file($autoload)) {
