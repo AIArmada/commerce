@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentCashier\Widgets;
 
 use AIArmada\Cashier\Queries\BillingAnalyticsQuery;
+use AIArmada\FilamentCashier\Resources\UnifiedSubscriptionResource;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
@@ -12,7 +13,7 @@ final class UnifiedChurnWidget extends StatsOverviewWidget
 {
     public static function canView(): bool
     {
-        return \AIArmada\FilamentCashier\Resources\UnifiedSubscriptionResource::canViewAny();
+        return UnifiedSubscriptionResource::canViewAny();
     }
 
     protected ?string $pollingInterval = '120s';

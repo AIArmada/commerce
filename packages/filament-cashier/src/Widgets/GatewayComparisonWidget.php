@@ -8,6 +8,7 @@ use AIArmada\Cashier\Queries\MonthlySubscriptionRevenueQuery;
 use AIArmada\Cashier\Support\BillingCurrency;
 use AIArmada\Cashier\Support\GatewayDetector;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use AIArmada\FilamentCashier\Resources\UnifiedSubscriptionResource;
 use Carbon\CarbonImmutable;
 use Filament\Widgets\ChartWidget;
 
@@ -15,7 +16,7 @@ final class GatewayComparisonWidget extends ChartWidget
 {
     public static function canView(): bool
     {
-        return \AIArmada\FilamentCashier\Resources\UnifiedSubscriptionResource::canViewAny();
+        return UnifiedSubscriptionResource::canViewAny();
     }
 
     protected ?string $heading = null;

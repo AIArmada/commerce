@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentEvents\Widgets;
 
 use AIArmada\Events\Contracts\EventAdministrationStats;
+use AIArmada\FilamentEvents\Resources\EventResource;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
@@ -12,7 +13,7 @@ final class EventStatsWidget extends StatsOverviewWidget
 {
     public static function canView(): bool
     {
-        return \AIArmada\FilamentEvents\Resources\EventResource::canViewAny();
+        return EventResource::canViewAny();
     }
 
     protected static ?int $sort = 1;

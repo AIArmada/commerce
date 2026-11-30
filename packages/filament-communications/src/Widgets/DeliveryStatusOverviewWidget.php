@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Communications\Enums\DeliveryStatus;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery;
+use AIArmada\Filament\Communications\Resources\CommunicationDeliveryResource;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
@@ -15,7 +16,7 @@ final class DeliveryStatusOverviewWidget extends StatsOverviewWidget
 {
     public static function canView(): bool
     {
-        return \AIArmada\Filament\Communications\Resources\CommunicationDeliveryResource::canViewAny();
+        return CommunicationDeliveryResource::canViewAny();
     }
 
     protected static ?int $sort = 1;

@@ -7,6 +7,7 @@ namespace AIArmada\FilamentCashier\Widgets;
 use AIArmada\Cashier\Queries\BillingAnalyticsQuery;
 use AIArmada\Cashier\Support\BillingCurrency;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use AIArmada\FilamentCashier\Resources\UnifiedSubscriptionResource;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
@@ -14,7 +15,7 @@ final class TotalMrrWidget extends StatsOverviewWidget
 {
     public static function canView(): bool
     {
-        return \AIArmada\FilamentCashier\Resources\UnifiedSubscriptionResource::canViewAny();
+        return UnifiedSubscriptionResource::canViewAny();
     }
 
     protected ?string $pollingInterval = '60s';

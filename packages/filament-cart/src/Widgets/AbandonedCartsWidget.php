@@ -23,7 +23,7 @@ final class AbandonedCartsWidget extends BaseWidget
 {
     public static function canView(): bool
     {
-        return \AIArmada\FilamentCart\Resources\CartResource::canViewAny();
+        return CartResource::canViewAny();
     }
 
     protected static ?int $sort = 2;

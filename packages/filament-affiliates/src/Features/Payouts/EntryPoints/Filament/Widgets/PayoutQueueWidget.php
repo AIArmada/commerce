@@ -25,7 +25,7 @@ final class PayoutQueueWidget extends BaseWidget
 {
     public static function canView(): bool
     {
-        return \AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Resources\AffiliatePayoutResource::canViewAny();
+        return AffiliatePayoutResource::canViewAny();
     }
 
     protected static ?int $sort = 4;

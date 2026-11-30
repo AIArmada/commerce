@@ -7,6 +7,7 @@ namespace AIArmada\FilamentCart\Widgets;
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
 use AIArmada\Cart\Support\CartMoney;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
+use AIArmada\FilamentCart\Resources\CartResource;
 use AIArmada\FilamentCart\Support\OwnerScopedCacheContext;
 use Carbon\CarbonImmutable;
 use Filament\Support\Icons\Heroicon;
@@ -18,7 +19,7 @@ final class CartStatsWidget extends BaseWidget
 {
     public static function canView(): bool
     {
-        return \AIArmada\FilamentCart\Resources\CartResource::canViewAny();
+        return CartResource::canViewAny();
     }
 
     protected ?string $pollingInterval = '30s';
