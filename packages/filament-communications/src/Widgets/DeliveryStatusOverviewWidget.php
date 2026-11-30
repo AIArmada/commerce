@@ -15,7 +15,7 @@ final class DeliveryStatusOverviewWidget extends StatsOverviewWidget
 {
     public static function canView(): bool
     {
-        return \AIArmada\FilamentCommunications\Resources\CommunicationDeliveryResource::canViewAny();
+        return \AIArmada\Filament\Communications\Resources\CommunicationDeliveryResource::canViewAny();
     }
 
     protected static ?int $sort = 1;

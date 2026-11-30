@@ -163,6 +163,12 @@ final class CommunicationsServiceProvider extends PackageServiceProvider
         }
 
         Gate::policy(Communication::class, CommunicationPolicy::class);
+        Gate::policy(\AIArmada\Communications\Features\Aggregate\Models\CommunicationBatch::class, \AIArmada\Communications\Policies\CommunicationBatchPolicy::class);
+        Gate::policy(\AIArmada\Communications\Features\Aggregate\Models\CommunicationThread::class, \AIArmada\Communications\Policies\CommunicationThreadPolicy::class);
+        Gate::policy(\AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery::class, \AIArmada\Communications\Policies\CommunicationDeliveryPolicy::class);
+        Gate::policy(\AIArmada\Communications\Features\RecipientRouting\Models\CommunicationPreference::class, \AIArmada\Communications\Policies\CommunicationPreferencePolicy::class);
+        Gate::policy(\AIArmada\Communications\Features\Suppressions\Models\CommunicationSuppression::class, \AIArmada\Communications\Policies\CommunicationSuppressionPolicy::class);
+        Gate::policy(\AIArmada\Communications\Features\Templates\Models\CommunicationTemplate::class, \AIArmada\Communications\Policies\CommunicationTemplatePolicy::class);
     }
 
     public function bootingPackage(): void
