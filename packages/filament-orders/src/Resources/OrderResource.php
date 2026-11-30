@@ -35,7 +35,7 @@ final class OrderResource extends Resource
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-shopping-bag';
 
-    public static function getNavigationGroup(): ?string
+    public static function getNavigationGroup(): string
     {
         return (string) config('filament-orders.navigation.group', 'Sales');
     }
@@ -67,7 +67,7 @@ final class OrderResource extends Resource
         return $count > 0 ? (string) $count : null;
     }
 
-    public static function getNavigationBadgeColor(): ?string
+    public static function getNavigationBadgeColor(): string
     {
         return 'warning';
     }

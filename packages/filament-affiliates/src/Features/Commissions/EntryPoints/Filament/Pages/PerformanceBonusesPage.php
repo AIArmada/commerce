@@ -26,7 +26,6 @@ use Filament\Tables;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
-use Illuminate\Contracts\Support\Htmlable;
 use UnitEnum;
 
 final class PerformanceBonusesPage extends Page implements HasForms, HasTable
@@ -71,7 +70,7 @@ final class PerformanceBonusesPage extends Page implements HasForms, HasTable
         return static::canAccess();
     }
 
-    public function getTitle(): string | Htmlable
+    public function getTitle(): string
     {
         return __('Performance Bonuses');
     }

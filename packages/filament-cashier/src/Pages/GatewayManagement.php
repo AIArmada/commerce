@@ -82,10 +82,7 @@ final class GatewayManagement extends Page
         return $health;
     }
 
-    /**
-     * Get default gateway.
-     */
-    public function getDefaultGateway(): ?string
+    public function getDefaultGateway(): string
     {
         return app(GatewayManager::class)->getDefaultDriver();
     }

@@ -42,9 +42,9 @@ final class BillingDashboard extends BaseDashboard
     }
 
     /**
-     * @return array<string, int>|int
+     * @return array<string, int>
      */
-    public function getColumns(): int | array
+    public function getColumns(): array
     {
         return [
             'sm' => 1,

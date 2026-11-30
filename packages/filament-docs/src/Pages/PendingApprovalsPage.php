@@ -24,7 +24,6 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
-use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use UnitEnum;
@@ -60,7 +59,7 @@ final class PendingApprovalsPage extends Page implements HasTable
         return $count > 0 ? (string) $count : null;
     }
 
-    public static function getNavigationBadgeColor(): string | array | null
+    public static function getNavigationBadgeColor(): string
     {
         return 'warning';
     }
@@ -99,7 +98,7 @@ final class PendingApprovalsPage extends Page implements HasTable
         );
     }
 
-    public function getTitle(): string | Htmlable
+    public function getTitle(): string
     {
         return __('My Pending Approvals');
     }

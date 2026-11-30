@@ -327,7 +327,7 @@ final class InteractionRuleScanner
         };
     }
 
-    private function pathPattern(string $pageUrl): ?string
+    private function pathPattern(string $pageUrl): string
     {
         $path = parse_url($pageUrl, PHP_URL_PATH);
 

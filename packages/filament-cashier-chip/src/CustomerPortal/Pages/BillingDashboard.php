@@ -97,12 +97,12 @@ final class BillingDashboard extends Page
         return $widgets;
     }
 
-    public function getHeaderWidgetsColumns(): int | array
+    public function getHeaderWidgetsColumns(): int
     {
         return 4;
     }
 
-    public function getFooterWidgetsColumns(): int | array
+    public function getFooterWidgetsColumns(): array
     {
         return [
             'default' => 1,

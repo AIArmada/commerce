@@ -46,7 +46,7 @@ final class GrowthDashboard extends Dashboard
             && Gate::forUser($user)->allows('viewAny', Experiment::class);
     }
 
-    public function getColumns(): int | array
+    public function getColumns(): array
     {
         return [
             'md' => 2,

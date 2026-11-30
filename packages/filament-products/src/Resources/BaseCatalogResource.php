@@ -17,7 +17,7 @@ abstract class BaseCatalogResource extends Resource
         return config('filament-products.navigation.group', 'Catalog');
     }
 
-    final public static function getNavigationSort(): ?int
+    final public static function getNavigationSort(): int
     {
         return (int) config('filament-products.navigation.resources.' . static::navigationSortKey(), 2);
     }

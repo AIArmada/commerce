@@ -33,7 +33,7 @@ final class BillingOverview extends Page
         return __('filament-cashier::portal.overview.title');
     }
 
-    public function getHeaderWidgetsColumns(): int | array
+    public function getHeaderWidgetsColumns(): array
     {
         return [
             'sm' => 1,
