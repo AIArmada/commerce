@@ -11,8 +11,8 @@ use AIArmada\CashierChip\Features\Subscriptions\Models\Subscription;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
-use LogicException;
 use Illuminate\Support\Facades\DB;
+use LogicException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 final class ClaimRenewalAttempt
@@ -37,11 +37,11 @@ final class ClaimRenewalAttempt
                     ->lockForUpdate()
                     ->find($subscriptionId);
 
-                if (! $subscription instanceof Subscription) {
+                if (($subscription instanceof Subscription) === false) {
                     return null;
                 }
 
-                if (! self::canRenew($subscription)) {
+                if (self::canRenew($subscription) === false) {
                     return null;
                 }
 
@@ -92,7 +92,7 @@ final class ClaimRenewalAttempt
     {
         return in_array($subscription->chip_status, [SubscriptionStatus::Active, SubscriptionStatus::Trialing], true)
             && $subscription->next_billing_at !== null
-            && ! $subscription->next_billing_at->isFuture()
+            && $subscription->next_billing_at->isFuture() === false
             && ($subscription->ends_at === null || ($subscription->ends_at->isFuture() && $subscription->next_billing_at->lt($subscription->ends_at)));
     }
 }
