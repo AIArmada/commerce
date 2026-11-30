@@ -33,7 +33,10 @@ final class AttributeGroupResource extends BaseAttributeResource
      */
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery();
+        /** @var Builder<AttributeGroup> $query */
+        $query = parent::getEloquentQuery();
+
+        return $query;
     }
 
     public static function getNavigationLabel(): string

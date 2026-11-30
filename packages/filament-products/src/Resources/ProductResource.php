@@ -42,6 +42,7 @@ final class ProductResource extends BaseProductResource
      */
     public static function getEloquentQuery(): Builder
     {
+        /** @var Builder<Product> $query */
         $query = parent::getEloquentQuery()
             ->withCount(['variants']);
 
