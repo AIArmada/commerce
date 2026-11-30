@@ -9,6 +9,7 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Actions\GenerateMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\IssueMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\CommerceSupport\Support\OwnerBatchRunner;
+use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Model;
@@ -41,34 +42,28 @@ final class GenerateMerchantStatementsCommand extends Command
         ]);
 
         $created = $runner->run(function () use ($generate, $issue, $periodStart, $periodEnd): int {
-            $siteIds = NetworkConversionLeg::query()
+            $groups = OwnerScopeOverride::withoutIncludeGlobal(fn () => NetworkConversionLeg::query()
                 ->withoutGlobalScopes()
+                ->whereHas('site')
+                ->whereNotNull('site_id')
                 ->where('status', LegStatus::Posted)
                 ->whereNull('statement_id')
+                ->where(static fn ($query) => $query->whereNull('parent_leg_id')->orWhereNotNull('adjustment_sequence'))
                 ->whereBetween('occurred_at', [$periodStart, $periodEnd])
+                ->select(['site_id', 'commission_currency'])
                 ->distinct()
-                ->pluck('site_id')
-                ->filter(static fn (mixed $id): bool => is_string($id) && $id !== '');
+                ->orderBy('site_id')
+                ->orderBy('commission_currency')
+                ->get());
 
             $created = 0;
 
-            foreach ($siteIds as $siteId) {
-                $currencies = NetworkConversionLeg::query()
-                    ->withoutGlobalScopes()
-                    ->where('site_id', $siteId)
-                    ->where('status', LegStatus::Posted)
-                    ->whereNull('statement_id')
-                    ->whereBetween('occurred_at', [$periodStart, $periodEnd])
-                    ->distinct()
-                    ->pluck('commission_currency');
+            foreach ($groups as $group) {
+                $statement = $generate->execute((string) $group->site_id, $group->commission_currency, $periodStart, $periodEnd);
+                $created++;
 
-                foreach ($currencies as $currency) {
-                    $statement = $generate->execute((string) $siteId, (string) $currency, $periodStart, $periodEnd);
-                    $created++;
-
-                    if ((bool) $this->option('issue')) {
-                        $issue->execute((string) $statement->getKey());
-                    }
+                if ((bool) $this->option('issue')) {
+                    $issue->execute((string) $statement->getKey());
                 }
             }
 

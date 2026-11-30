@@ -99,8 +99,11 @@ final class GoalsReportService implements GoalsReportRead, ReportInterface
         return collect($this->configuration->goals($trackedPropertyId))
             ->map(function (GoalDefinition $goal) use ($from, $until, $signalSegmentId): array {
                 $query = $this->goalEventQuery($goal, $from, $until, $signalSegmentId);
-                $goalHits = (int) (clone $query)->count();
-                $visitors = $this->distinctActorCount(clone $query);
+                $metrics = (clone $query)->toBase()
+                    ->selectRaw('COUNT(*) AS goal_hits, COUNT(DISTINCT COALESCE(signal_identity_id, signal_session_id, id)) AS visitors, MAX(occurred_at) AS last_hit_at')
+                    ->first();
+                $goalHits = (int) ($metrics->goal_hits ?? 0);
+                $visitors = (int) ($metrics->visitors ?? 0);
                 $propertyCurrency = filled($goal->trackedPropertyId)
                     ? SignalCurrency::code($goal->currency)
                     : null;
@@ -116,7 +119,7 @@ final class GoalsReportService implements GoalsReportRead, ReportInterface
                     'visitors' => $visitors,
                     ...SignalReportRevenue::shape($goal->trackedPropertyId, SignalReportRevenue::byCurrency(clone $query), $propertyCurrency),
                     'goal_rate' => $visitors > 0 ? round(($goalHits / $visitors) * 100, 2) : 0.0,
-                    'last_hit_at' => (clone $query)->max('occurred_at'),
+                    'last_hit_at' => $metrics->last_hit_at ?? null,
                 ];
             })
             ->values()
@@ -148,15 +151,5 @@ final class GoalsReportService implements GoalsReportRead, ReportInterface
             );
 
         return $this->conditionQueryService->apply($query, $goal->conditions, 'all');
-    }
-
-    /**
-     * @param  Builder<SignalEvent>  $query
-     */
-    private function distinctActorCount(Builder $query): int
-    {
-        return (int) $query
-            ->selectRaw('COUNT(DISTINCT COALESCE(signal_identity_id, signal_session_id, id)) as aggregate')
-            ->value('aggregate');
     }
 }

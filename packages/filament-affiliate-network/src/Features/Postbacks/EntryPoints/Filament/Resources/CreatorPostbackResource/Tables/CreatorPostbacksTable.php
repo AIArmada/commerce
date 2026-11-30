@@ -5,22 +5,22 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliateNetwork\Features\Postbacks\EntryPoints\Filament\Resources\CreatorPostbackResource\Tables;
 
 use AIArmada\AffiliateNetwork\Data\PostbackEventType;
-use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Api\PostbacksApi;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Models\CreatorPostbackEndpoint;
-use AIArmada\AffiliateNetwork\Platform\ScopesByBelongsToOwner;
 use Filament\Actions;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 final class CreatorPostbacksTable
 {
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('offer'))
             ->columns([
                 TextColumn::make('affiliate_id')
                     ->label('Affiliate ID')
@@ -29,7 +29,7 @@ final class CreatorPostbacksTable
 
                 TextColumn::make('offer_id')
                     ->label('Offer')
-                    ->state(fn (CreatorPostbackEndpoint $record): string => self::offerName($record->offer_id)),
+                    ->state(fn (CreatorPostbackEndpoint $record): string => filled($record->offer?->name) ? (string) $record->offer->name : 'All offers'),
 
                 TextColumn::make('http_method')
                     ->label('Method')
@@ -87,18 +87,5 @@ final class CreatorPostbacksTable
                 ]),
             ])
             ->defaultSort('created_at', 'desc');
-    }
-
-    private static function offerName(?string $offerId): string
-    {
-        if ($offerId === null || $offerId === '') {
-            return 'All offers';
-        }
-
-        $name = AffiliateOffer::withoutGlobalScope(ScopesByBelongsToOwner::class)
-            ->whereKey($offerId)
-            ->value('name');
-
-        return is_string($name) && $name !== '' ? $name : 'All offers';
     }
 }
