@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentReferrals\Resources\ReferralProgramResource;
 
-use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentReferrals\Resources\ReferralProgramResource\Pages\CreateReferralProgram;
 use AIArmada\FilamentReferrals\Resources\ReferralProgramResource\Pages\EditReferralProgram;
 use AIArmada\FilamentReferrals\Resources\ReferralProgramResource\Pages\ListReferralPrograms;

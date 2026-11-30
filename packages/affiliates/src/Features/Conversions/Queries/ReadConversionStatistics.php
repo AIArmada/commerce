@@ -28,8 +28,8 @@ final readonly class ReadConversionStatistics implements ConversionStatisticsRea
     }
 
     /**
-     * @param list<array{from: DateTimeInterface, until: DateTimeInterface}> $windows
-     * @param list<string> $statuses
+     * @param  list<array{from: DateTimeInterface, until: DateTimeInterface}>  $windows
+     * @param  list<string>  $statuses
      * @return array<string, int> Number of qualifying windows per affiliate.
      */
     public function qualifyingWindowCounts(array $windows, int $minimumCount, int $connectionIdentity, array $statuses, bool $includeGlobal): array
