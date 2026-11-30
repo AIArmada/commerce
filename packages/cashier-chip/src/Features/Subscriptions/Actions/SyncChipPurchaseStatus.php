@@ -17,6 +17,7 @@ use AIArmada\CashierChip\Support\PaymentMethodMetadata;
 use AIArmada\Chip\Data\PurchaseData;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
@@ -259,7 +260,7 @@ final class SyncChipPurchaseStatus
 
     private function findSubscriptionForWebhook(Model $billable, string $subscriptionType): ?Subscription
     {
-        if ((bool) config('cashier-chip.features.owner.enabled', false) && OwnerContext::resolve() === null) {
+        if (OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->enabled && OwnerContext::resolve() === null) {
             return null;
         }
 
@@ -273,7 +274,7 @@ final class SyncChipPurchaseStatus
 
     private function alreadyProcessed(string $purchaseId): bool
     {
-        if ((bool) config('cashier-chip.features.owner.enabled', false) && OwnerContext::resolve() === null) {
+        if (OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->enabled && OwnerContext::resolve() === null) {
             return false;
         }
 

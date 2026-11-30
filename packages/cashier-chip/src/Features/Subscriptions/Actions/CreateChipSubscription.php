@@ -18,6 +18,7 @@ use AIArmada\CashierChip\Features\Subscriptions\Models\Subscription;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherCatalog;
 use Akaunting\Money\Money;
 use Carbon\CarbonImmutable;
@@ -159,7 +160,7 @@ final class CreateChipSubscription implements CreateSubscription
     /** @return array{owner_type?: string, owner_id?: string} */
     private function ownerAttributes(Model $billable): array
     {
-        if (! (bool) config('cashier-chip.features.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->enabled) {
             return [];
         }
 
@@ -169,7 +170,7 @@ final class CreateChipSubscription implements CreateSubscription
             throw new AuthorizationException('Owner context is required to create subscriptions when owner scoping is enabled.');
         }
 
-        if ((bool) config('cashier-chip.features.owner.validate_billable_owner', true)
+        if ((bool) config('cashier-chip.owner.validate_billable_owner', true)
             && ! app(CustomerOwnerResolver::class)->canAccess($billable, $owner)) {
             throw new AuthorizationException('Cross-tenant subscription write blocked.');
         }

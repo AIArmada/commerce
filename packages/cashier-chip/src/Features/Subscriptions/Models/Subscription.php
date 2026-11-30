@@ -26,6 +26,7 @@ use AIArmada\CashierChip\Invoice\Invoice;
 use AIArmada\CashierChip\Payment\Payment;
 use AIArmada\Chip\Data\PurchaseData;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use Akaunting\Money\Money;
@@ -104,7 +105,7 @@ class Subscription extends Model implements SubscriptionRecord
     use InteractsWithPaymentBehavior;
     use Prorates;
 
-    protected static string $ownerScopeConfigKey = 'cashier-chip.features.owner';
+    protected static string $ownerScopeConfigKey = 'cashier-chip.owner';
 
     /**
      * @var list<string>
@@ -192,12 +193,12 @@ class Subscription extends Model implements SubscriptionRecord
      */
     final public function scopeForOwner(Builder $query, ?Model $owner = null, ?bool $includeGlobal = null): Builder
     {
-        if (! (bool) config('cashier-chip.features.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->enabled) {
             return $query;
         }
 
         $owner ??= $this->resolveOwner();
-        $includeGlobal ??= (bool) config('cashier-chip.features.owner.include_global', false);
+        $includeGlobal ??= OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->includeGlobal;
 
         OwnerContext::assertResolvedOrExplicitGlobal(
             $owner,
@@ -1073,11 +1074,11 @@ class Subscription extends Model implements SubscriptionRecord
     protected static function booted(): void
     {
         static::creating(function (self $subscription): void {
-            if (! (bool) config('cashier-chip.features.owner.enabled', false)) {
+            if (! OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->enabled) {
                 return;
             }
 
-            if (! (bool) config('cashier-chip.features.owner.auto_assign_on_create', true)) {
+            if (! OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->autoAssignOnCreate) {
                 return;
             }
 
@@ -1088,7 +1089,7 @@ class Subscription extends Model implements SubscriptionRecord
             }
 
             if (
-                (bool) config('cashier-chip.features.owner.validate_billable_owner', true)
+                (bool) config('cashier-chip.owner.validate_billable_owner', true)
                 && is_string($subscription->billable_type)
                 && $subscription->billable_type !== ''
                 && $subscription->billable_id !== null
