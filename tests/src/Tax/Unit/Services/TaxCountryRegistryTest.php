@@ -196,7 +196,7 @@ it('publishes source and review status for each bundled country', function (): v
         }
     }
 
-    expect($registry->bundledReview(' us ')['coverage'] ?? null)->toBe('zones-only')
+    expect($registry->bundledReview(' us ')['coverage'] ?? null)->toBe('state-baseline-preset')
         ->and($registry->bundledReview('ZZ'))->toBeNull();
 });
 
@@ -499,7 +499,7 @@ it('reports all seeded Addressing countries without equating incomplete coverage
         ->and($coverage['AQ']['coverage'])->toBe('configuration-required')
         ->and($coverage['AQ']['reviewed_on'])->toBeNull()
         ->and($coverage['AF']['coverage'])->toBe('manual-configuration')
-        ->and($coverage['US']['coverage'])->toBe('zones-only')
+        ->and($coverage['US']['coverage'])->toBe('state-baseline-preset')
         ->and($registry->forCountry('AQ')->hasPreset())->toBeTrue()
         ->and($registry->forCountry('AQ')->type())->toBe(TaxSystemType::Unspecified)
         ->and($registry->forCountry('BN')->type())->toBe(TaxSystemType::None)
@@ -589,16 +589,21 @@ it('registers unresolved jurisdictions without claiming a tax review or a zero r
 })->with([
     'AQ',
     'IO',
-    'CU',
-    'TF',
-    'HM',
     'KP',
-    'PN',
     'GS',
     'SY',
-    'TK',
     'UM',
-    'VA',
-    'WF',
     'EH',
 ]);
+
+it('provides explicit state-level US baselines without a federal standard rate', function (): void {
+    $preset = app(TaxCountryRegistry::class)->forCountry('US')->preset();
+    $rates = collect($preset?->rates);
+
+    expect($rates->where('tax_class', 'standard'))->toBeEmpty()
+        ->and($rates->where('tax_class', 'state-baseline')->pluck('zone_code')->unique()->count())->toBe(51)
+        ->and($rates->firstWhere('zone_code', 'US-CA')['rate'])->toBe(725)
+        ->and($rates->firstWhere('zone_code', 'US-MN')['rate'])->toBe(687.5)
+        ->and($rates->firstWhere('zone_code', 'US-AK')['rate'])->toBe(0)
+        ->and($rates->where('zone_code', 'US-DC')->pluck('rate')->values()->all())->toBe([600, 700]);
+});

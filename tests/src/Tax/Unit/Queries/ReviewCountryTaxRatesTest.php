@@ -34,7 +34,7 @@ it('reports missing zones and explicitly identifies zones without rates', functi
     expect($reviewer->execute('SG')[0]['status'])->toBe('missing-zone');
 
     app(InstallCountryTaxAction::class)->execute('US');
-    expect($reviewer->execute('US', 'US-CA')[0]['status'])->toBe('no-baseline');
+    expect($reviewer->execute('US', 'US')[0]['status'])->toBe('no-baseline');
 });
 
 it('does not include global or sibling owner rates in a strict owner review', function (): void {

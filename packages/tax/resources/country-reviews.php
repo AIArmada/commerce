@@ -348,9 +348,11 @@ return [
         ],
     ],
     'US' => [
-        'coverage' => 'zones-only',
+        'coverage' => 'state-baseline-preset',
         'reviewed_on' => '2026-11-30',
         'sources' => [
+            'https://www.salestaxinstitute.com/resources/rates',
+            'https://taxfoundation.org/data/all/state/2026-sales-tax-rates-midyear/',
             'https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites',
         ],
     ],
@@ -1590,9 +1592,12 @@ return [
         ],
     ],
     'CU' => [
-        'coverage' => 'configuration-required',
-        'reviewed_on' => null,
-        'sources' => [],
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.cibercuba.com/s/gacetaoficial/ley-181-de-2025-de-asamblea-nacional-del-poder-popular',
+            'https://www.lookuptax.com/docs/country/cuba-sales-tax-guidelines-indirect-tax',
+        ],
     ],
     'ER' => [
         'coverage' => 'manual-configuration',
@@ -1602,14 +1607,18 @@ return [
         ],
     ],
     'TF' => [
-        'coverage' => 'configuration-required',
-        'reviewed_on' => null,
-        'sources' => [],
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/how-does-vat-work/territorial-scope_en',
+        ],
     ],
     'HM' => [
-        'coverage' => 'configuration-required',
-        'reviewed_on' => null,
-        'sources' => [],
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.antarctica.gov.au/about-antarctica/australia-in-antarctica/the-territory-of-heard-island-and-mcdonald-islands/',
+        ],
     ],
     'IR' => [
         'coverage' => 'manual-configuration',
@@ -1647,9 +1656,11 @@ return [
         ],
     ],
     'PN' => [
-        'coverage' => 'configuration-required',
-        'reviewed_on' => null,
-        'sources' => [],
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.gov.uk/foreign-travel-advice/pitcairn-island/entry-requirements',
+        ],
     ],
     'SH' => [
         'coverage' => 'manual-configuration',
@@ -1715,9 +1726,11 @@ return [
         'sources' => [],
     ],
     'TK' => [
-        'coverage' => 'configuration-required',
-        'reviewed_on' => null,
-        'sources' => [],
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.legislation.govt.nz/regulation/public/1991/0004/latest/whole.html',
+        ],
     ],
     'TM' => [
         'coverage' => 'national-preset',
@@ -1739,9 +1752,11 @@ return [
         'sources' => [],
     ],
     'VA' => [
-        'coverage' => 'configuration-required',
-        'reviewed_on' => null,
-        'sources' => [],
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/how-does-vat-work/territorial-scope_en',
+        ],
     ],
     'VG' => [
         'coverage' => 'no-general-consumption-tax',
@@ -1751,9 +1766,11 @@ return [
         ],
     ],
     'WF' => [
-        'coverage' => 'configuration-required',
-        'reviewed_on' => null,
-        'sources' => [],
+        'coverage' => 'manual-configuration',
+        'reviewed_on' => '2026-11-30',
+        'sources' => [
+            'https://www.wallis-et-futuna.gouv.fr/Demarches/Formalites-douanieres',
+        ],
     ],
     'EH' => [
         'coverage' => 'configuration-required',

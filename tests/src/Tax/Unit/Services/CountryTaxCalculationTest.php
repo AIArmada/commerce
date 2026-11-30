@@ -622,3 +622,31 @@ it('does not assume provincial service tax when the Pakistan province is absent 
             ->toThrow(InvalidArgumentException::class);
     }
 });
+
+it('calculates explicitly selected US state baselines using canonical Addressing states', function (string $state, int $amount): void {
+    app(InstallCountryTaxAction::class)->execute('US');
+    $context = ['address' => ['country' => 'US', 'state' => $state], 'currency' => 'USD'];
+
+    expect(app(TaxCalculator::class)->calculateTax(10000, 'state-baseline', context: $context)->taxAmount)->toBe($amount);
+})->with([
+    ['CA', 725],
+    ['TX', 625],
+    ['MN', 688],
+    ['AK', 0],
+]);
+
+it('requires a state for the explicitly selected US state baseline', function (): void {
+    app(InstallCountryTaxAction::class)->execute('US');
+
+    expect(fn () => app(TaxCalculator::class)->calculateTax(10000, 'state-baseline', context: ['address' => ['country' => 'US']]))
+        ->toThrow(InvalidArgumentException::class);
+});
+
+it('applies the scheduled District of Columbia state baseline transition', function (): void {
+    app(InstallCountryTaxAction::class)->execute('US');
+    $calculator = app(TaxCalculator::class);
+    $context = ['address' => ['country' => 'US', 'state' => 'DC'], 'currency' => 'USD'];
+
+    expect($calculator->calculateTax(10000, 'state-baseline', context: $context + ['calculated_at' => new DateTimeImmutable('2027-10-01T03:59:59Z')])->taxAmount)->toBe(600)
+        ->and($calculator->calculateTax(10000, 'state-baseline', context: $context + ['calculated_at' => new DateTimeImmutable('2027-10-01T04:00:00Z')])->taxAmount)->toBe(700);
+});

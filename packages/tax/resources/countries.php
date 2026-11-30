@@ -2099,13 +2099,13 @@ return [
         'rates' => ['standard' => 1000, 'eligible-reduced' => 500, 'eligible-water-education-transport' => 300, 'mobile-telephony' => 750, 'casino' => 2500, 'zero' => 0, 'exempt' => 0],
     ],
     'CU' => [
-        'name' => 'Cuba (tax configuration required)',
-        'type' => 'unspecified',
+        'name' => 'Cuba sales and services turnover tax',
+        'type' => 'consumption_tax',
         'currency' => 'CUP',
         'tax_id_label' => 'Tax ID',
         'prices_include_tax' => false,
         'shipping_taxable' => true,
-        'rates' => [],
+        'rates' => ['eligible-retail-sales-services' => 1000, 'designated-telecommunications' => 500],
     ],
     'ER' => [
         'name' => 'Eritrea sector-specific sales taxes',
