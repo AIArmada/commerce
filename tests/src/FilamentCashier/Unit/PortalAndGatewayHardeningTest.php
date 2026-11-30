@@ -20,6 +20,7 @@ use AIArmada\FilamentCashier\Resources\UnifiedInvoiceResource\Tables\InvoicesTab
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Auth\User as AuthenticatableUser;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 
 beforeEach(function (): void {
     app()->register(CashierServiceProvider::class);
@@ -50,6 +51,8 @@ function invoiceForUserId(string $userId): UnifiedInvoice
         'billable_id' => $userId,
         'type' => 'default',
     ]);
+
+    $model->setAttribute($model->getKeyName(), (string) Str::uuid());
 
     return UnifiedInvoice::fromChip($model, $userId);
 }

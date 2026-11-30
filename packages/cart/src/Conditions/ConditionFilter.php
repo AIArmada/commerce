@@ -31,11 +31,11 @@ final class ConditionFilter implements Arrayable, JsonSerializable
     public static function fromArray(array $data): self
     {
         if (! is_string($data['field'] ?? null)) {
-            throw new InvalidArgumentException('Filter field is required and must be a string.');
+            throw new InvalidArgumentException('Filter field is required.');
         }
 
         if (! is_string($data['operator'] ?? null)) {
-            throw new InvalidArgumentException('Filter operator is required and must be a string.');
+            throw new InvalidArgumentException('Filter operator is required.');
         }
 
         return new self(

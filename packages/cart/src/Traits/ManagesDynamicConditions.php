@@ -527,7 +527,7 @@ trait ManagesDynamicConditions
                 } elseif (is_callable($rule)) {
                     $directRules[] = $rule;
                 } else {
-                    throw new InvalidArgumentException('Rules must be factory keys or callables.');
+                    throw new InvalidArgumentException('Mixed rules must be strings (factory keys) or callables');
                 }
             }
 

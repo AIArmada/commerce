@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\FilamentCart\FilamentCartPlugin;
 use AIArmada\FilamentCart\Widgets\AbandonedCartsWidget;
 use AIArmada\FilamentCart\Widgets\CartStatsWidget;
@@ -82,11 +83,10 @@ describe('Widgets Instantiation', function (): void {
         $model->shouldReceive('getConnection')->once()->andReturn($connection);
         $connection->shouldReceive('getDriverName')->andReturn('sqlite');
         $builder->shouldReceive('getConnection')->andReturn($connection);
-        $builder->shouldReceive('getGrammar')->andReturn($grammar);
         $grammar->shouldReceive('wrap')->once()->with('metadata')->andReturn('"metadata"');
         $builder->shouldReceive('whereRaw')
             ->once()
-            ->with("\"metadata\" LIKE ? ESCAPE '\\'", ['%alice%'], 'and')
+            ->with(Mockery::on(static fn (IdentifierExpression $expression): bool => $expression->getValue($grammar) === "\"metadata\" LIKE ? ESCAPE '\\'"), ['%alice%'], 'and')
             ->andReturnSelf();
 
         $method->invoke($widget, $builder, 'alice');
