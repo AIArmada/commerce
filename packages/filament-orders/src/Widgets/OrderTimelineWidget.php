@@ -31,6 +31,7 @@ final class OrderTimelineWidget extends Widget implements HasForms
     #[Locked]
     public ?Order $record = null;
 
+    /** @var array<string, mixed>|null */
     public ?array $noteData = [];
 
     /** @var view-string */

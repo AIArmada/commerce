@@ -242,6 +242,7 @@ final class MergeCustomersPage extends Page implements HasForms
             ->send();
     }
 
+    /** @return list<Action> */
     protected function getFormActions(): array
     {
         return [

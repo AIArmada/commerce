@@ -203,6 +203,7 @@ final class ExperimentResultsPage extends Page implements HasForms
         return $this->formatMinorMoney($minor, $this->currentCurrency());
     }
 
+    /** @param array<string, mixed> $variant */
     public function formatMetricValue(string $metric, array $variant): string
     {
         $value = $this->numericMetricValue($metric, $variant);

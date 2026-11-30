@@ -32,8 +32,10 @@ use UnitEnum;
 
 final class PriceSimulator extends Page
 {
+    /** @var array<string, mixed>|null */
     public ?array $data = [];
 
+    /** @var array<string, mixed>|null */
     public ?array $result = null;
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-calculator';

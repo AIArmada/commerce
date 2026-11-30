@@ -25,6 +25,7 @@ final class ManageTaxSettings extends Page
 {
     use HasPageAuthz;
 
+    /** @var array<string, mixed>|null */
     public ?array $data = [];
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-receipt-percent';

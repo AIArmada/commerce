@@ -21,6 +21,7 @@ use UnitEnum;
 
 class ManageExchangeRates extends Page
 {
+    /** @var array<string, mixed>|null */
     public ?array $data = [];
 
     /** @var array<string, array<string, float>> */
