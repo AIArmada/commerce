@@ -63,9 +63,8 @@ final class LikeSearch
     }
 
     /**
-     * @template TBuilder of EloquentBuilder<*>|QueryBuilder
-     * @param  TBuilder  $query
-     * @return TBuilder
+     * @param  EloquentBuilder<*>|QueryBuilder  $query
+     * @return EloquentBuilder<*>|QueryBuilder
      */
     public static function whereLike(EloquentBuilder | QueryBuilder $query, string $column, string $pattern, string $boolean = 'and'): EloquentBuilder | QueryBuilder
     {
@@ -82,9 +81,8 @@ final class LikeSearch
     }
 
     /**
-     * @template TBuilder of EloquentBuilder<*>|QueryBuilder
-     * @param  TBuilder  $query
-     * @return TBuilder
+     * @param  EloquentBuilder<*>|QueryBuilder  $query
+     * @return EloquentBuilder<*>|QueryBuilder
      */
     public static function orWhereLike(EloquentBuilder | QueryBuilder $query, string $column, string $pattern): EloquentBuilder | QueryBuilder
     {

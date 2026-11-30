@@ -86,7 +86,7 @@ final class ResponseResource extends Resource
                     ->visible(fn (Response $record): bool => $record->isActive())
                     ->action(function (Response $record): void {
                         $record = ActionRecordResolver::resolve($record);
-                        app(ManageInteractionsAction::class)->cancelResponse(ActionRecordResolver::requireCapability($record->responder, CanInteract::class), $record->respondable);
+                        app(ManageInteractionsAction::class)->cancelResponse(ActionRecordResolver::requireCapability($record->responder, CanInteract::class), ActionRecordResolver::requireCapability($record->respondable, Respondable::class));
                     })
                     ->requiresConfirmation(),
                 Action::make('restore')

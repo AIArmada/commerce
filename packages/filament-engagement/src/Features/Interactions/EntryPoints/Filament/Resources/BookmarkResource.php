@@ -90,7 +90,7 @@ final class BookmarkResource extends Resource
                 Action::make('remove')
                     ->action(function (Bookmark $record): void {
                         $record = ActionRecordResolver::resolve($record);
-                        app(ManageInteractionsAction::class)->removeBookmark(ActionRecordResolver::requireCapability($record->bookmarker, CanInteract::class), $record->bookmarkable);
+                        app(ManageInteractionsAction::class)->removeBookmark(ActionRecordResolver::requireCapability($record->bookmarker, CanInteract::class), ActionRecordResolver::requireCapability($record->bookmarkable, Bookmarkable::class));
                     })
                     ->requiresConfirmation()
                     ->visible(fn (Bookmark $record) => $record->isActive()),
@@ -116,7 +116,7 @@ final class BookmarkResource extends Resource
                             }
 
                             app(ManageInteractionsAction::class)
-                                ->removeBookmark(ActionRecordResolver::requireCapability($record->bookmarker, CanInteract::class), $record->bookmarkable);
+                                ->removeBookmark(ActionRecordResolver::requireCapability($record->bookmarker, CanInteract::class), ActionRecordResolver::requireCapability($record->bookmarkable, Bookmarkable::class));
                         });
                     }),
             ])

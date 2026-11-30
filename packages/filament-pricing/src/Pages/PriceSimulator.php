@@ -103,7 +103,9 @@ final class PriceSimulator extends Page
 
                                 $query = CatalogReference::applyOwnerScope(Product::query(), 'products');
 
-                                return LikeSearch::whereLike($query, 'name', LikeSearch::contains($search))
+                                LikeSearch::whereLike($query, 'name', LikeSearch::contains($search));
+
+                                return $query
                                     ->limit(50)
                                     ->get()
                                     ->mapWithKeys(function (Product $product): array {

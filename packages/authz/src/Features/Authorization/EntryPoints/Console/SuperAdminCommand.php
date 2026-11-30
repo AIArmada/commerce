@@ -123,7 +123,9 @@ class SuperAdminCommand extends Command
                 $query = $userModel::query();
                 $pattern = LikeSearch::contains($search);
 
-                return LikeSearch::whereLike($query, $emailColumn, $pattern)
+                LikeSearch::whereLike($query, $emailColumn, $pattern);
+
+                return $query
                     ->select([(new $userModel)->getKeyName(), $emailColumn])
                     ->limit(10)
                     ->get()

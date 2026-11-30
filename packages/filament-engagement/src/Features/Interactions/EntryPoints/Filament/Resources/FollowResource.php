@@ -93,7 +93,7 @@ final class FollowResource extends Resource
                     ->action(function (Follow $record): Follow {
                         $record = ActionRecordResolver::resolve($record);
 
-                        return app(ManageInteractionsAction::class)->muteFollow(ActionRecordResolver::requireCapability($record->follower, CanInteract::class), $record->followable);
+                        return app(ManageInteractionsAction::class)->muteFollow(ActionRecordResolver::requireCapability($record->follower, CanInteract::class), ActionRecordResolver::requireCapability($record->followable, Followable::class));
                     })
                     ->requiresConfirmation()
                     ->visible(fn (Follow $record) => $record->isActive()),
@@ -101,14 +101,14 @@ final class FollowResource extends Resource
                     ->action(function (Follow $record): Follow {
                         $record = ActionRecordResolver::resolve($record);
 
-                        return app(ManageInteractionsAction::class)->unmuteFollow(ActionRecordResolver::requireCapability($record->follower, CanInteract::class), $record->followable);
+                        return app(ManageInteractionsAction::class)->unmuteFollow(ActionRecordResolver::requireCapability($record->follower, CanInteract::class), ActionRecordResolver::requireCapability($record->followable, Followable::class));
                     })
                     ->requiresConfirmation()
                     ->visible(fn (Follow $record) => $record->isMuted()),
                 Action::make('unfollow')
                     ->action(function (Follow $record): void {
                         $record = ActionRecordResolver::resolve($record);
-                        app(ManageInteractionsAction::class)->unfollow(ActionRecordResolver::requireCapability($record->follower, CanInteract::class), $record->followable);
+                        app(ManageInteractionsAction::class)->unfollow(ActionRecordResolver::requireCapability($record->follower, CanInteract::class), ActionRecordResolver::requireCapability($record->followable, Followable::class));
                     })
                     ->requiresConfirmation()
                     ->visible(fn (Follow $record) => $record->isActive()),
@@ -122,7 +122,7 @@ final class FollowResource extends Resource
                             }
 
                             app(ManageInteractionsAction::class)
-                                ->muteFollow(ActionRecordResolver::requireCapability($record->follower, CanInteract::class), $record->followable);
+                                ->muteFollow(ActionRecordResolver::requireCapability($record->follower, CanInteract::class), ActionRecordResolver::requireCapability($record->followable, Followable::class));
                         });
                     }),
                 BulkAction::make('unfollow')
@@ -133,7 +133,7 @@ final class FollowResource extends Resource
                             }
 
                             app(ManageInteractionsAction::class)
-                                ->unfollow(ActionRecordResolver::requireCapability($record->follower, CanInteract::class), $record->followable);
+                                ->unfollow(ActionRecordResolver::requireCapability($record->follower, CanInteract::class), ActionRecordResolver::requireCapability($record->followable, Followable::class));
                         });
                     }),
             ])

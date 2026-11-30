@@ -62,7 +62,9 @@ final class TiersRelationManager extends RelationManager
                                 if ($type === Product::class) {
                                     $query = CatalogReference::applyOwnerScope(Product::query(), 'products');
 
-                                    return LikeSearch::whereLike($query, 'name', LikeSearch::contains($search))
+                                    LikeSearch::whereLike($query, 'name', LikeSearch::contains($search));
+
+                                    return $query
                                         ->limit(50)
                                         ->pluck('name', 'id')
                                         ->toArray();

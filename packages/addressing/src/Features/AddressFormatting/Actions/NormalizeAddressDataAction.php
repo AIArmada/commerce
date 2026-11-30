@@ -172,6 +172,7 @@ final readonly class NormalizeAddressDataAction implements AddressNormalizer
      * arbitrary first row.
      *
      * @template TModel of Model
+     *
      * @param  Builder<TModel>  $query
      * @return TModel|null
      */

@@ -298,6 +298,7 @@ trait HasAddresses
 
     /**
      * @template TQuery of Builder<Address>|MorphToMany<Address, *>
+     *
      * @param  TQuery  $query
      * @return TQuery
      */
