@@ -88,12 +88,10 @@ it('clamps tampered analytics periods to the default range', function (): void {
     app()->instance(PurchaseAnalytics::class, $recording);
 
     $this->actingAs(User::factory()->create());
-    Gate::define('viewAny', fn (): bool => true);
-    config()->set('chip.owner.enabled', false);
-
+    Gate::define('purchase.viewAny', fn (): bool => true);
     $page = new AnalyticsDashboardPage;
     $page->period = '999999';
-    $page->loadMetrics();
+    OwnerContext::withOwner(null, fn () => $page->loadMetrics());
 
     expect($page->period)->toBe('30');
     expect($recording->seenStart)->not->toBeNull();

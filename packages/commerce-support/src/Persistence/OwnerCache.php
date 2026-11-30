@@ -180,23 +180,19 @@ final class OwnerCache
     {
         $connection = $query->getConnection();
 
-        if (! $connection instanceof Connection) {
-            return $callback();
+        if ($connection instanceof Connection && $connection->transactionLevel() === 0) {
+            $fingerprint = hash('sha256', serialize([
+                $connection->getName(),
+                $connection->getDatabaseName(),
+                $connection->getTablePrefix(),
+                $query->toSql(),
+                $query->getBindings(),
+            ]));
+
+            return self::remember($owner, $logicalKey . '.' . $fingerprint, $ttl, $callback);
         }
 
-        if ($connection->transactionLevel() > 0) {
-            return $callback();
-        }
-
-        $fingerprint = hash('sha256', serialize([
-            $connection->getName(),
-            $connection->getDatabaseName(),
-            $connection->getTablePrefix(),
-            $query->toSql(),
-            $query->getBindings(),
-        ]));
-
-        return self::remember($owner, $logicalKey . '.' . $fingerprint, $ttl, $callback);
+        return $callback();
     }
 
     /**
