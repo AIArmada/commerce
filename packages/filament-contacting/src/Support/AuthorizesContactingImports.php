@@ -22,13 +22,9 @@ trait AuthorizesContactingImports
 
         $modelClass = static::getModel();
 
-        if (Gate::getPolicyFor($modelClass) === null) {
-            return;
-        }
-
         $user = $this->resolveImportUser();
 
-        if (! Gate::forUser($user)->allows('create', $modelClass)) {
+        if ($user === null || Gate::getPolicyFor($modelClass) === null || ! Gate::forUser($user)->allows('create', $modelClass)) {
             throw new RowImportFailedException('You are not authorized to create this record.');
         }
     }
@@ -45,15 +41,11 @@ trait AuthorizesContactingImports
             throw new RowImportFailedException('Unable to resolve existing record for update authorization.');
         }
 
-        $persisted = $record->newQuery()->whereKey($record->getKey())->first() ?? $record;
-
-        if (Gate::getPolicyFor($persisted) === null) {
-            return;
-        }
+        $persisted = $record->newQuery()->whereKey($record->getKey())->first();
 
         $user = $this->resolveImportUser();
 
-        if (! Gate::forUser($user)->allows('update', $persisted)) {
+        if ($user === null || ! $persisted instanceof Model || Gate::getPolicyFor($persisted) === null || ! Gate::forUser($user)->allows('update', $persisted)) {
             throw new RowImportFailedException('You are not authorized to update this record.');
         }
     }
