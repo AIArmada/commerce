@@ -6,10 +6,10 @@ namespace AIArmada\Commerce\PHPStan\TraitUsageHarness;
 
 use AIArmada\Authz\Features\Authorization\Concerns\HasAuthzScope;
 use AIArmada\Authz\Features\Authorization\Models\AuthzScope;
-use AIArmada\CashierChip\Billing\Billable;
-use AIArmada\CashierChip\Billing\BillableModel;
 use AIArmada\Cashier\Concerns\Billable as UnifiedBillable;
 use AIArmada\Cashier\Contracts\BillableContract;
+use AIArmada\CashierChip\Billing\Billable;
+use AIArmada\CashierChip\Billing\BillableModel;
 use AIArmada\CommerceSupport\Features\Reporting\Concerns\HasReports;
 use AIArmada\CommerceSupport\Features\UserPreferences\Concerns\HasNotificationPreferences;
 use AIArmada\CommerceSupport\Features\UserPreferences\Concerns\HasSavedSearches;
@@ -53,6 +53,7 @@ use AIArmada\Moderation\Traits\HasModerationActions;
 use AIArmada\Vouchers\Features\Lifecycle\EntryPoints\Traits\HasVoucherOwnership;
 use AIArmada\Vouchers\Features\Lifecycle\EntryPoints\Traits\HasVoucherUsage;
 use AIArmada\Vouchers\Features\Wallet\EntryPoints\Traits\HasVoucherWallet;
+use Carbon\CarbonInterface;
 use Filament\PanelProvider;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -153,7 +154,7 @@ abstract class CashierChipBillableHarness extends Authenticatable implements Bil
 
 /**
  * @property string|null $preferred_gateway
- * @property \Carbon\CarbonInterface|string|null $trial_ends_at
+ * @property CarbonInterface|string|null $trial_ends_at
  */
 abstract class UnifiedCashierBillableHarness extends Authenticatable implements BillableContract
 {
