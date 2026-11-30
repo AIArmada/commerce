@@ -42,7 +42,7 @@ class CsvAddressAreaSource implements AddressAreaSource
 
             $headers = $file->fgetcsv();
 
-            if ($headers === false) {
+            if (! is_array($headers)) {
                 throw new InvalidArgumentException('CSV file is empty or has no headers.');
             }
 
@@ -58,7 +58,7 @@ class CsvAddressAreaSource implements AddressAreaSource
             while (! $file->eof()) {
                 $row = $file->fgetcsv();
 
-                if ($row === false || $row === [null]) {
+                if (! is_array($row) || $row === [null]) {
                     continue;
                 }
 

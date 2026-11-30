@@ -227,7 +227,9 @@ final class GooglePlaceGeographyMatcher
             })
             ->values();
 
-        return $matches->count() === 1 ? (string) $matches->first()->getKey() : null;
+        $match = $matches->first();
+
+        return $matches->count() === 1 && $match !== null ? (string) $match->getKey() : null;
     }
 
     public function resolveCityId(?string $cityName, ?string $stateId, ?string $countryId, ?string $countryCode = null): ?string
@@ -252,7 +254,9 @@ final class GooglePlaceGeographyMatcher
             ->filter(fn (City $city): bool => $this->normalizeLocationName($city->name, $countryCode) === $this->normalizeLocationName($cityName, $countryCode))
             ->values();
 
-        return $matches->count() === 1 ? (string) $matches->first()->getKey() : null;
+        $match = $matches->first();
+
+        return $matches->count() === 1 && $match !== null ? (string) $match->getKey() : null;
     }
 
     private function placeNameContainsAreaName(?string $placeName, ?string $areaName, ?string $countryCode): bool

@@ -78,7 +78,7 @@ final class CsvPostalCodeSource implements PostalCodeSource
     }
 
     /**
-     * @return Generator<int, list<string>>
+     * @return Generator<int, list<string|null>>
      */
     private function readCsv(string $path): Generator
     {

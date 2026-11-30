@@ -61,7 +61,7 @@ final class SearchAddressAreasAction implements AddressAreaSearch
 
         $results = $areaClass::query()
             ->where('is_active', true)
-            ->when($countryCode !== null, fn (Builder $builder): Builder => $builder->where('country_code', mb_strtoupper($countryCode)))
+            ->when($countryCode !== null, fn (Builder $builder): Builder => $builder->where('country_code', $countryCode))
             ->when($type !== null, fn (Builder $builder): Builder => $builder->where('type', $type))
             ->when($parentId !== null && $hierarchyType === null, fn (Builder $builder): Builder => $builder->where('parent_id', $parentId))
             ->when($parentId !== null && $hierarchyType !== null, /** @param Builder<AddressArea> $builder */ function (Builder $builder) use ($parentId, $hierarchyType): Builder {
@@ -76,7 +76,7 @@ final class SearchAddressAreasAction implements AddressAreaSearch
                         });
                 });
             })
-            ->when($postalCode !== null, fn (Builder $builder): Builder => $builder->whereHas('postalCodes', fn (Builder $codes): Builder => $codes->whereIn('code', $this->postalCodeLookupKeys($postalCode, $countryCode))))
+            ->when($postalCode !== null, fn (Builder $builder): Builder => $builder->whereHas('postalCodes', fn (Builder $codes): Builder => $codes->whereIn('code', $this->postalCodeLookupKeys($postalCode ?? '', $countryCode))))
             ->when($role !== null, fn (Builder $builder): Builder => $builder->whereHas('roles', fn (Builder $roles): Builder => $roles->where('role', $role)))
             ->where(function (Builder $builder) use ($containsPattern, $needle, $escapeClause): void {
                 if (mb_strlen($needle) < 3) {

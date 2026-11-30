@@ -374,12 +374,18 @@ final class AddressFormatRenderer
                 throw new InvalidArgumentException('Unable to read address format definitions.');
             }
 
-            self::$definitions = json_decode(
+            $definitions = json_decode(
                 $contents,
                 true,
                 512,
                 JSON_THROW_ON_ERROR,
             );
+
+            if (! is_array($definitions)) {
+                throw new InvalidArgumentException('Invalid address format definitions.');
+            }
+
+            self::$definitions = $definitions;
         }
 
         return self::$definitions;

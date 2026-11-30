@@ -138,6 +138,10 @@ final readonly class ResolveAddressGeographyAction implements AddressGeographyRe
 
         $state = $states->first();
 
+        if (! $state instanceof State) {
+            throw ValidationException::withMessages(['state' => 'The address state is missing.']);
+        }
+
         if ($address->stateId !== null && $address->state !== null && mb_trim($address->state) !== ''
             && ! in_array(mb_strtolower(mb_trim($address->state)), [mb_strtolower($state->name), mb_strtolower($state->code ?? ''), mb_strtolower($country->iso2 . '-' . $state->code)], true)) {
             throw ValidationException::withMessages(['state' => 'The address state name does not match its canonical identity.']);
