@@ -5,8 +5,8 @@ declare(strict_types=1);
 use AIArmada\Engagement\Notifications\EngagementReminderNotification;
 use Illuminate\Contracts\Queue\ShouldQueue;
 
-test('EngagementReminderNotification → it implements ShouldQueue', function (): void {
+test('EngagementReminderNotification → it delegates queuing to managed notification delivery', function (): void {
     $notification = new EngagementReminderNotification;
 
-    expect($notification)->toBeInstanceOf(ShouldQueue::class);
+    expect($notification)->not->toBeInstanceOf(ShouldQueue::class);
 });

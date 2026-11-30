@@ -20,7 +20,7 @@ final class SensitiveLogData
         $configured = config('chip.logging.sensitive_fields', []);
 
         $fields = array_map('mb_strtolower', array_merge([
-            'api_key', 'secret', 'password', 'token', 'authorization',
+            'api_key', 'api_secret', 'brand_id', 'secret', 'password', 'token', 'authorization',
             'recurring_token', 'recurring_token_id', 'token_id', 'access_token', 'refresh_token',
             'card_number', 'cvv', 'cvc', 'expiry', 'card_mask',
             'email', 'phone', 'mobile', 'full_name', 'first_name', 'last_name',

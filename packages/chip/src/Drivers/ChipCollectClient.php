@@ -167,14 +167,6 @@ class ChipCollectClient extends BaseHttpClient implements ChipCollectTransport
         throw new ChipApiException($message, $statusCode, $responseData);
     }
 
-    /**
-     * @return array<int, string>
-     */
-    protected function sensitiveFields(): array
-    {
-        return array_merge(parent::sensitiveFields(), ['brand_id']);
-    }
-
     protected function requestLogMessage(): string
     {
         return 'CHIP Collect API Request';

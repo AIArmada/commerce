@@ -161,18 +161,6 @@ class ChipSendClient extends BaseHttpClient implements ChipSendTransport
         throw new ChipApiException($message, $statusCode, $responseData);
     }
 
-    /**
-     * @return array<int, string>
-     */
-    protected function sensitiveFields(): array
-    {
-        return array_merge(parent::sensitiveFields(), [
-            'api_secret',
-            'account_number',
-            'bank_account',
-        ]);
-    }
-
     protected function requestLogMessage(): string
     {
         return 'CHIP Send API Request';
