@@ -52,8 +52,8 @@ return [
         'auto_revoke_passes_on_order_terminal' => env('TICKETING_AUTO_REVOKE_PASSES_ON_ORDER_TERMINAL', true),
     ],
     'owner' => [
-        'enabled' => env('TICKETING_OWNER_ENABLED', true),
-        'include_global' => false,
-        'auto_assign_on_create' => env('TICKETING_OWNER_AUTO_ASSIGN', true),
+        'enabled' => env('TICKETING_OWNER_ENABLED'),
+        'include_global' => env('TICKETING_OWNER_INCLUDE_GLOBAL'),
+        'auto_assign_on_create' => env('TICKETING_OWNER_AUTO_ASSIGN'),
     ],
 ];
