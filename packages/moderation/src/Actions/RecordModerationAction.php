@@ -16,6 +16,7 @@ final readonly class RecordModerationAction
 {
     public function __construct(private ModerationModelGuard $guard) {}
 
+    /** @param array<array-key, mixed>|null $metadata */
     public function execute(
         Model $actionable,
         ModerationActionType $type,

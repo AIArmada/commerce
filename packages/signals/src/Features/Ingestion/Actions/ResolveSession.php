@@ -205,11 +205,13 @@ final readonly class ResolveSession
         $model->owner_id = $trackedProperty->owner_id;
     }
 
+    /** @param array<string, mixed> $payload */
     private function resolveCountryCode(?Request $request, array $payload): ?string
     {
         return $this->resolveCountry($request, $payload)['code'];
     }
 
+    /** @param array<string, mixed> $payload */
     private function resolveCountrySource(?Request $request, array $payload): ?string
     {
         return $this->resolveCountry($request, $payload)['source'];

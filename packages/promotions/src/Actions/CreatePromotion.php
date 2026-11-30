@@ -14,6 +14,7 @@ final readonly class CreatePromotion
 {
     public function __construct(private PromotionInputValidator $validator) {}
 
+    /** @param array<string, mixed> $data */
     public function handle(array $data): Promotion
     {
         $this->assertOwnerContext();

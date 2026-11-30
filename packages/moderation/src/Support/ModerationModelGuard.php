@@ -74,6 +74,7 @@ final readonly class ModerationModelGuard
         return (new $class)->newQuery()->findOrFail($id);
     }
 
+    /** @param array<array-key, mixed>|null $metadata */
     public function validatePayload(?string $notes, ?array $metadata): void
     {
         if ($notes !== null && mb_strlen($notes) > 10000) {

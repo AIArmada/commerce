@@ -31,7 +31,7 @@ use LogicException;
  * @property CarbonImmutable|null $lifted_at
  * @property string|null $lifted_by_type
  * @property string|null $lifted_by_id
- * @property array|null $metadata
+ * @property array<array-key, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Model|Eloquent $blockable
