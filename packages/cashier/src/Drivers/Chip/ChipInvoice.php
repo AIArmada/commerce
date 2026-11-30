@@ -18,56 +18,35 @@ use Illuminate\Support\Collection;
  */
 class ChipInvoice implements InvoiceContract
 {
-    /**
-     * Create a new CHIP invoice wrapper.
-     */
     public function __construct(
         protected PurchaseData $purchase
     ) {}
 
-    /**
-     * Get the invoice ID.
-     */
     public function id(): string
     {
         return $this->purchase->id;
     }
 
-    /**
-     * Get the gateway name.
-     */
     public function gateway(): string
     {
         return 'chip';
     }
 
-    /**
-     * Get the invoice number.
-     */
     public function number(): ?string
     {
         return $this->purchase->purchase->notes ?? $this->purchase->notes ?? $this->purchase->id;
     }
 
-    /**
-     * Get the invoice date.
-     */
     public function date(): CarbonInterface
     {
         return $this->purchase->getCreatedAt();
     }
 
-    /**
-     * Get the due date.
-     */
     public function dueDate(): ?CarbonInterface
     {
         return $this->purchase->getDueDate();
     }
 
-    /**
-     * Get the invoice status.
-     */
     public function status(): string
     {
         return $this->purchase->status;
@@ -81,9 +60,6 @@ class ChipInvoice implements InvoiceContract
         return $this->purchase->purchase->getTotalInCents();
     }
 
-    /**
-     * Get the formatted total.
-     */
     public function total(): string
     {
         return MoneyFormatter::formatMinorWithCode($this->rawTotal(), $this->currency());
@@ -103,9 +79,6 @@ class ChipInvoice implements InvoiceContract
         return $this->purchase->purchase->getSubtotalInCents();
     }
 
-    /**
-     * Get the formatted subtotal.
-     */
     public function subtotal(): string
     {
         return MoneyFormatter::formatMinorWithCode($this->rawSubtotal(), $this->currency());
@@ -119,17 +92,11 @@ class ChipInvoice implements InvoiceContract
         return (int) ($this->purchase->purchase->total_tax_override?->getAmount() ?? 0);
     }
 
-    /**
-     * Get the formatted tax.
-     */
     public function tax(): string
     {
         return MoneyFormatter::formatMinorWithCode($this->rawTax(), $this->currency());
     }
 
-    /**
-     * Get the currency.
-     */
     public function currency(): string
     {
         return mb_strtoupper($this->purchase->purchase->currency);
@@ -154,9 +121,6 @@ class ChipInvoice implements InvoiceContract
         return $items;
     }
 
-    /**
-     * Determine if the invoice is paid.
-     */
     public function isPaid(): bool
     {
         return $this->purchaseStatus()->isSuccessful();
@@ -180,9 +144,6 @@ class ChipInvoice implements InvoiceContract
         ], true);
     }
 
-    /**
-     * Determine if the invoice is void.
-     */
     public function isVoid(): bool
     {
         return in_array($this->purchaseStatus(), [
@@ -194,17 +155,11 @@ class ChipInvoice implements InvoiceContract
         ], true);
     }
 
-    /**
-     * Determine if the invoice is a draft.
-     */
     public function isDraft(): bool
     {
         return false; // CHIP doesn't have draft status
     }
 
-    /**
-     * Get the customer.
-     */
     public function customer(): mixed
     {
         return $this->purchase->client;
@@ -215,26 +170,17 @@ class ChipInvoice implements InvoiceContract
         return $this->purchase->getClientId();
     }
 
-    /**
-     * Get the hosted invoice URL.
-     */
     public function hostedUrl(): ?string
     {
         return $this->purchase->getCheckoutUrl();
     }
 
-    /**
-     * Get the PDF download URL.
-     */
     public function pdfUrl(): ?string
     {
         // CHIP doesn't provide direct PDF URLs
         return null;
     }
 
-    /**
-     * Get the underlying gateway invoice object.
-     */
     public function asGatewayInvoice(): PurchaseData
     {
         return $this->purchase;
@@ -272,9 +218,6 @@ class ChipInvoice implements InvoiceContract
         ];
     }
 
-    /**
-     * Convert to JSON.
-     */
     public function toJson($options = 0): string
     {
         return json_encode($this->toArray(), $options);

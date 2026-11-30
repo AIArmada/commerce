@@ -13,80 +13,50 @@ use Carbon\CarbonInterface;
  */
 class ChipSubscriptionItem implements SubscriptionItemContract
 {
-    /**
-     * Create a new CHIP subscription item wrapper.
-     */
     public function __construct(
         protected SubscriptionItem $item
     ) {}
 
-    /**
-     * Get the item ID.
-     */
     public function id(): string
     {
         return (string) $this->item->id;
     }
 
-    /**
-     * Get the gateway item ID.
-     */
     public function gatewayId(): string
     {
         return $this->item->chip_id ?? (string) $this->item->id;
     }
 
-    /**
-     * Get the gateway name.
-     */
     public function gateway(): string
     {
         return 'chip';
     }
 
-    /**
-     * Get the price ID.
-     */
     public function priceId(): string
     {
         return $this->item->chip_price ?? '';
     }
 
-    /**
-     * Get the product ID.
-     */
     public function productId(): ?string
     {
         return $this->item->chip_product;
     }
 
-    /**
-     * Get the quantity.
-     */
     public function quantity(): ?int
     {
         return $this->item->quantity;
     }
 
-    /**
-     * Get the current period start.
-     */
     public function currentPeriodStart(): ?CarbonInterface
     {
         return $this->item->subscription?->currentPeriodStart();
     }
 
-    /**
-     * Get the current period end.
-     */
     public function currentPeriodEnd(): ?CarbonInterface
     {
         return $this->item->subscription?->currentPeriodEnd();
     }
 
-    /**
-     * Update the quantity.
-     */
     public function updateQuantity(int $quantity): static
     {
         $this->item->updateQuantity($quantity);
@@ -94,9 +64,6 @@ class ChipSubscriptionItem implements SubscriptionItemContract
         return $this;
     }
 
-    /**
-     * Increment the quantity.
-     */
     public function incrementQuantity(int $count = 1): static
     {
         $this->item->incrementQuantity($count);
@@ -104,9 +71,6 @@ class ChipSubscriptionItem implements SubscriptionItemContract
         return $this;
     }
 
-    /**
-     * Decrement the quantity.
-     */
     public function decrementQuantity(int $count = 1): static
     {
         $this->item->decrementQuantity($count);
@@ -126,9 +90,6 @@ class ChipSubscriptionItem implements SubscriptionItemContract
         return $this;
     }
 
-    /**
-     * Get the underlying subscription item model.
-     */
     public function asGatewayItem(): SubscriptionItem
     {
         return $this->item;

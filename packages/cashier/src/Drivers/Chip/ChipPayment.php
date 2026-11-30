@@ -19,14 +19,8 @@ use InvalidArgumentException;
  */
 class ChipPayment implements PaymentContract
 {
-    /**
-     * The payment instance.
-     */
     protected Payment | PaymentData | PurchaseData $payment;
 
-    /**
-     * Create a new CHIP payment wrapper.
-     */
     public function __construct(mixed $payment)
     {
         if (! $payment instanceof Payment && ! $payment instanceof PaymentData && ! $payment instanceof PurchaseData) {
@@ -36,9 +30,6 @@ class ChipPayment implements PaymentContract
         $this->payment = $payment;
     }
 
-    /**
-     * Get the payment ID.
-     */
     public function id(): string
     {
         if ($this->payment instanceof Payment) {
@@ -52,17 +43,11 @@ class ChipPayment implements PaymentContract
         return $this->payment->id;
     }
 
-    /**
-     * Get the gateway name.
-     */
     public function gateway(): string
     {
         return 'chip';
     }
 
-    /**
-     * Determine if the payment is pending.
-     */
     public function isPending(): bool
     {
         if ($this->payment instanceof Payment) {
@@ -87,9 +72,6 @@ class ChipPayment implements PaymentContract
         ], true);
     }
 
-    /**
-     * Determine if the payment succeeded.
-     */
     public function isSucceeded(): bool
     {
         if ($this->payment instanceof Payment) {
@@ -104,9 +86,6 @@ class ChipPayment implements PaymentContract
         return PurchaseStatus::from($this->payment->status)->isSuccessful();
     }
 
-    /**
-     * Determine if the payment failed.
-     */
     public function isFailed(): bool
     {
         if ($this->payment instanceof Payment) {
@@ -121,9 +100,6 @@ class ChipPayment implements PaymentContract
         return in_array(PurchaseStatus::from($this->payment->status), [PurchaseStatus::ERROR, PurchaseStatus::BLOCKED], true);
     }
 
-    /**
-     * Determine if the payment is expired.
-     */
     public function isExpired(): bool
     {
         if ($this->payment instanceof Payment) {
@@ -137,9 +113,6 @@ class ChipPayment implements PaymentContract
         return PurchaseStatus::from($this->payment->status) === PurchaseStatus::EXPIRED;
     }
 
-    /**
-     * Determine if the payment was cancelled.
-     */
     public function isCancelled(): bool
     {
         if ($this->payment instanceof Payment) {
@@ -161,9 +134,6 @@ class ChipPayment implements PaymentContract
         return $this->isCancelled();
     }
 
-    /**
-     * Determine if the payment was refunded.
-     */
     public function isRefunded(): bool
     {
         if ($this->payment instanceof Payment) {
@@ -177,9 +147,6 @@ class ChipPayment implements PaymentContract
         return PurchaseStatus::from($this->payment->status) === PurchaseStatus::REFUNDED;
     }
 
-    /**
-     * Determine if the payment is on hold.
-     */
     public function isOnHold(): bool
     {
         if ($this->payment instanceof Payment) {
@@ -193,9 +160,6 @@ class ChipPayment implements PaymentContract
         return PurchaseStatus::from($this->payment->status) === PurchaseStatus::HOLD;
     }
 
-    /**
-     * Determine if the payment is preauthorized.
-     */
     public function isPreauthorized(): bool
     {
         if ($this->payment instanceof Payment) {
@@ -218,9 +182,6 @@ class ChipPayment implements PaymentContract
         return $this->requiresRedirect();
     }
 
-    /**
-     * Determine if the payment requires redirect.
-     */
     public function requiresRedirect(): bool
     {
         if ($this->payment instanceof Payment) {
@@ -241,9 +202,6 @@ class ChipPayment implements PaymentContract
             && ! empty($this->payment->checkout_url);
     }
 
-    /**
-     * Get the redirect URL if required.
-     */
     public function redirectUrl(): ?string
     {
         if ($this->payment instanceof Payment) {
@@ -289,9 +247,6 @@ class ChipPayment implements PaymentContract
         return redirect()->to($url);
     }
 
-    /**
-     * Get the currency.
-     */
     public function currency(): string
     {
         if ($this->payment instanceof Payment) {
@@ -305,9 +260,6 @@ class ChipPayment implements PaymentContract
         return $this->payment->purchase->currency;
     }
 
-    /**
-     * Get the formatted amount.
-     */
     public function amount(): string
     {
         if ($this->payment instanceof Payment) {
@@ -340,9 +292,6 @@ class ChipPayment implements PaymentContract
         return (int) $amount;
     }
 
-    /**
-     * Get the payment status.
-     */
     public function status(): string
     {
         if ($this->payment instanceof Payment) {
@@ -372,9 +321,6 @@ class ChipPayment implements PaymentContract
         return is_array($metadata) ? $metadata : [];
     }
 
-    /**
-     * Get an optional gateway error code.
-     */
     public function errorCode(): ?string
     {
         return null;
@@ -394,9 +340,6 @@ class ChipPayment implements PaymentContract
         return $this;
     }
 
-    /**
-     * Get the recurring token from this purchase.
-     */
     public function recurringToken(): ?string
     {
         if ($this->payment instanceof Payment) {
@@ -410,9 +353,6 @@ class ChipPayment implements PaymentContract
         return $this->payment->recurring_token;
     }
 
-    /**
-     * Get the underlying payment.
-     */
     public function asGatewayPayment(): Payment | PaymentData | PurchaseData
     {
         return $this->payment;
@@ -442,9 +382,6 @@ class ChipPayment implements PaymentContract
         ];
     }
 
-    /**
-     * Convert to JSON.
-     */
     public function toJson($options = 0): string
     {
         return json_encode($this->toArray(), $options);

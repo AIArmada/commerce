@@ -18,54 +18,33 @@ use Stripe\Invoice as StripeInvoiceObject;
  */
 class StripeInvoice implements InvoiceContract
 {
-    /**
-     * The Stripe invoice instance.
-     */
     protected StripeInvoiceObject | Invoice $invoice;
 
-    /**
-     * Create a new Stripe invoice wrapper.
-     */
     public function __construct(StripeInvoiceObject | Invoice $invoice)
     {
         $this->invoice = $invoice;
     }
 
-    /**
-     * Get the invoice ID.
-     */
     public function id(): string
     {
         return $this->getStripeInvoice()->id;
     }
 
-    /**
-     * Get the gateway name.
-     */
     public function gateway(): string
     {
         return 'stripe';
     }
 
-    /**
-     * Get the invoice number.
-     */
     public function number(): ?string
     {
         return $this->getStripeInvoice()->number;
     }
 
-    /**
-     * Get the invoice date.
-     */
     public function date(): CarbonInterface
     {
         return Carbon::createFromTimestamp($this->getStripeInvoice()->created);
     }
 
-    /**
-     * Get the due date.
-     */
     public function dueDate(): ?CarbonInterface
     {
         $dueDate = $this->getStripeInvoice()->due_date;
@@ -73,9 +52,6 @@ class StripeInvoice implements InvoiceContract
         return $dueDate ? Carbon::createFromTimestamp($dueDate) : null;
     }
 
-    /**
-     * Get the invoice status.
-     */
     public function status(): string
     {
         return $this->getStripeInvoice()->status;
@@ -89,9 +65,6 @@ class StripeInvoice implements InvoiceContract
         return $this->getStripeInvoice()->total;
     }
 
-    /**
-     * Get the formatted total.
-     */
     public function total(): string
     {
         if ($this->invoice instanceof Invoice) {
@@ -109,9 +82,6 @@ class StripeInvoice implements InvoiceContract
         return $this->getStripeInvoice()->subtotal;
     }
 
-    /**
-     * Get the formatted subtotal.
-     */
     public function subtotal(): string
     {
         if ($this->invoice instanceof Invoice) {
@@ -129,9 +99,6 @@ class StripeInvoice implements InvoiceContract
         return $this->getStripeInvoice()->tax ?? 0;
     }
 
-    /**
-     * Get the formatted tax.
-     */
     public function tax(): string
     {
         if ($this->invoice instanceof Invoice) {
@@ -141,9 +108,6 @@ class StripeInvoice implements InvoiceContract
         return $this->formatAmount($this->rawTax());
     }
 
-    /**
-     * Get the currency.
-     */
     public function currency(): string
     {
         return mb_strtoupper($this->getStripeInvoice()->currency);
@@ -168,9 +132,6 @@ class StripeInvoice implements InvoiceContract
         return $items;
     }
 
-    /**
-     * Determine if the invoice is paid.
-     */
     public function isPaid(): bool
     {
         return $this->getStripeInvoice()->status === 'paid';
@@ -184,25 +145,16 @@ class StripeInvoice implements InvoiceContract
         return $this->getStripeInvoice()->status === 'open';
     }
 
-    /**
-     * Determine if the invoice is void.
-     */
     public function isVoid(): bool
     {
         return $this->getStripeInvoice()->status === 'void';
     }
 
-    /**
-     * Determine if the invoice is a draft.
-     */
     public function isDraft(): bool
     {
         return $this->getStripeInvoice()->status === 'draft';
     }
 
-    /**
-     * Get the customer.
-     */
     public function customer(): mixed
     {
         return $this->getStripeInvoice()->customer;
@@ -216,25 +168,16 @@ class StripeInvoice implements InvoiceContract
         return is_string($id) && $id !== '' ? $id : null;
     }
 
-    /**
-     * Get the hosted invoice URL.
-     */
     public function hostedUrl(): ?string
     {
         return $this->getStripeInvoice()->hosted_invoice_url;
     }
 
-    /**
-     * Get the PDF download URL.
-     */
     public function pdfUrl(): ?string
     {
         return $this->getStripeInvoice()->invoice_pdf;
     }
 
-    /**
-     * Get the underlying gateway invoice object.
-     */
     public function asGatewayInvoice(): StripeInvoiceObject
     {
         return $this->getStripeInvoice();
@@ -268,17 +211,11 @@ class StripeInvoice implements InvoiceContract
         ];
     }
 
-    /**
-     * Convert to JSON.
-     */
     public function toJson($options = 0): string
     {
         return json_encode($this->toArray(), $options);
     }
 
-    /**
-     * Get the Stripe invoice object.
-     */
     protected function getStripeInvoice(): StripeInvoiceObject
     {
         if ($this->invoice instanceof Invoice) {
@@ -288,9 +225,6 @@ class StripeInvoice implements InvoiceContract
         return $this->invoice;
     }
 
-    /**
-     * Format an amount.
-     */
     protected function formatAmount(int $amount): string
     {
         return MoneyFormatter::formatMinorWithCode($amount, $this->currency());

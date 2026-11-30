@@ -13,49 +13,31 @@ use Stripe\Customer;
  */
 class StripeCustomer implements CustomerContract
 {
-    /**
-     * Create a new Stripe customer wrapper.
-     */
     public function __construct(
         protected Customer $customer,
         protected ?BillableContract $billable = null
     ) {}
 
-    /**
-     * Get the customer ID.
-     */
     public function id(): string
     {
         return $this->customer->id;
     }
 
-    /**
-     * Get the gateway name.
-     */
     public function gateway(): string
     {
         return 'stripe';
     }
 
-    /**
-     * Get the customer email.
-     */
     public function email(): ?string
     {
         return $this->customer->email;
     }
 
-    /**
-     * Get the customer name.
-     */
     public function name(): ?string
     {
         return $this->customer->name;
     }
 
-    /**
-     * Get the customer phone.
-     */
     public function phone(): ?string
     {
         return $this->customer->phone;
@@ -92,17 +74,11 @@ class StripeCustomer implements CustomerContract
         return $this->customer->metadata?->toArray() ?? [];
     }
 
-    /**
-     * Get the billable model.
-     */
     public function owner(): ?BillableContract
     {
         return $this->billable;
     }
 
-    /**
-     * Get the underlying Stripe customer.
-     */
     public function asGatewayCustomer(): Customer
     {
         return $this->customer;

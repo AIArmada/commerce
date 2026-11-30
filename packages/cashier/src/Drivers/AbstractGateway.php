@@ -274,9 +274,6 @@ abstract class AbstractGateway implements GatewayContract
         return $this->resolveBillableByGatewayId($gatewayId);
     }
 
-    /**
-     * Resolve a billable by gateway customer ID.
-     */
     protected function resolveBillableByGatewayId(string $gatewayId): ?BillableContract
     {
         $gatewayId = mb_trim($gatewayId);
@@ -473,17 +470,11 @@ abstract class AbstractGateway implements GatewayContract
         };
     }
 
-    /**
-     * Get a configuration value.
-     */
     protected function getConfig(string $key, mixed $default = null): mixed
     {
         return data_get($this->config, $key, $default);
     }
 
-    /**
-     * Get the locale for formatting.
-     */
     protected function getLocale(): string
     {
         return $this->getConfig('locale', config('app.locale', 'en_US'));
@@ -501,9 +492,6 @@ abstract class AbstractGateway implements GatewayContract
         return BillingOwnerScope::requireBillableModel(is_string($override) ? $override : null);
     }
 
-    /**
-     * Get the gateway ID column name.
-     */
     protected function gatewayIdColumn(): string
     {
         return $this->name() . '_id';
