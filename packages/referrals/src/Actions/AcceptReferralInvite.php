@@ -57,8 +57,9 @@ final class AcceptReferralInvite
             return $lockedInvite;
         });
 
-        ReferralInviteAccepted::dispatch($invite->fresh());
+        $invite = $invite->fresh() ?? throw new LogicException('Accepted referral invite no longer exists.');
+        ReferralInviteAccepted::dispatch($invite);
 
-        return $invite->fresh();
+        return $invite;
     }
 }

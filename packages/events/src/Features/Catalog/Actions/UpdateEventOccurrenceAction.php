@@ -145,7 +145,7 @@ final class UpdateEventOccurrenceAction
 
         return [
             'changes' => $changes,
-            'occurrence' => $occurrence->fresh(),
+            'occurrence' => $occurrence->fresh() ?? throw new InvalidArgumentException('Updated event occurrence no longer exists.'),
         ];
     }
 

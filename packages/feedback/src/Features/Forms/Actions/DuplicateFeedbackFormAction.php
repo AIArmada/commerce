@@ -64,7 +64,7 @@ final class DuplicateFeedbackFormAction
                 $this->copyQuestion($form->id, $question, null);
             }
 
-            return $form->fresh();
+            return $form->refresh();
         });
     }
 

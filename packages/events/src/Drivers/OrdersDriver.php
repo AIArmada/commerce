@@ -242,7 +242,7 @@ final class OrdersDriver implements EventOrderDriver
             $refunds = $refunds->get();
 
             if ($refunds->count() === 1) {
-                $refund = $refunds->first();
+                $refund = $refunds->first() ?? throw new RuntimeException('Matched refund no longer exists.');
 
                 return $this->matchedRefund($refund);
             }
@@ -263,7 +263,7 @@ final class OrdersDriver implements EventOrderDriver
             $refunds = $refunds->get();
 
             if ($refunds->count() === 1) {
-                $refund = $refunds->first();
+                $refund = $refunds->first() ?? throw new RuntimeException('Matched refund no longer exists.');
 
                 return $this->matchedRefund($refund);
             }
@@ -284,7 +284,7 @@ final class OrdersDriver implements EventOrderDriver
             $refunds = $refunds->get();
 
             if ($refunds->count() === 1) {
-                return $this->matchedRefund($refunds->first());
+                return $this->matchedRefund($refunds->first() ?? throw new RuntimeException('Matched refund no longer exists.'));
             }
 
             return new EventRefundMatchData(refundId: null, matchedCount: $refunds->count(), pending: false, ownerType: null, ownerId: null);

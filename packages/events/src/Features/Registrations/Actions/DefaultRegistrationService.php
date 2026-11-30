@@ -1018,8 +1018,16 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
             $model->setUniqueIds();
 
             if ($model->usesTimestamps()) {
-                $model->setAttribute($model->getCreatedAtColumn(), $now);
-                $model->setAttribute($model->getUpdatedAtColumn(), $now);
+                $createdAtColumn = $model->getCreatedAtColumn();
+                $updatedAtColumn = $model->getUpdatedAtColumn();
+
+                if ($createdAtColumn !== null) {
+                    $model->setAttribute($createdAtColumn, $now);
+                }
+
+                if ($updatedAtColumn !== null) {
+                    $model->setAttribute($updatedAtColumn, $now);
+                }
             }
 
             $columns = array_keys($model->getAttributes());

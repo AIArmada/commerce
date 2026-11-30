@@ -150,7 +150,7 @@ final class CreateReferralInvite
         });
 
         if ($created['created']) {
-            ReferralInviteCreated::dispatch($created['result']->invite->fresh());
+            ReferralInviteCreated::dispatch($created['result']->invite->fresh() ?? throw new LogicException('Created referral invite no longer exists.'));
         }
 
         return $created['result'];

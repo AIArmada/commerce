@@ -147,7 +147,7 @@ final class QualifyReferral
         });
 
         if ($result['qualified']) {
-            ReferralQualified::dispatch($result['result']->invite->fresh(), $result['result']->rewards);
+            ReferralQualified::dispatch($result['result']->invite->fresh() ?? throw new LogicException('Qualified referral invite no longer exists.'), $result['result']->rewards);
         }
 
         return $result['result'];

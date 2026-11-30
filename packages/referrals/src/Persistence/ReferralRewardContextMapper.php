@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\Referrals\Data\ReferralRewardContext;
 use AIArmada\Referrals\Models\ReferralProgram;
 use AIArmada\Referrals\Models\ReferralReward;
+use LogicException;
 
 final readonly class ReferralRewardContextMapper
 {
@@ -38,7 +39,7 @@ final readonly class ReferralRewardContextMapper
             externalReference: $reward->external_reference,
             metadata: $reward->metadata ?? [],
             qualificationBusinessKey: $qualificationBusinessKey,
-            connectionName: $reward->getConnection()->getName(),
+            connectionName: $reward->getConnection()->getName() ?? throw new LogicException('Referral reward requires a named connection.'),
             ownerType: is_string($ownerType) && $ownerType !== '' ? $ownerType : null,
             ownerId: $ownerId === null || $ownerId === '' ? null : (string) $ownerId,
             manualReference: $manualReference,
