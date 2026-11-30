@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Tax\Actions\ReassignDeletedTaxClassRatesAction;
@@ -51,7 +52,7 @@ class TaxClass extends Model implements Auditable
 
     public const array RESERVED_SLUGS = [self::DEFAULT_SLUG, 'reduced', 'zero', 'exempt'];
 
-    protected static string $ownerScopeConfigKey = 'tax.features.owner';
+    protected static string $ownerScopeConfigKey = 'tax.owner';
 
     use LogsCommerceActivity;
 
@@ -85,7 +86,7 @@ class TaxClass extends Model implements Auditable
     protected static function booted(): void
     {
         static::saving(function (self $class): void {
-            if (config('tax.features.owner.enabled', false)) {
+            if (OwnerScopeConfigFactory::fromConfig('tax.owner')->enabled) {
                 $owner = OwnerContext::resolve();
 
                 if ($owner === null) {
@@ -98,7 +99,7 @@ class TaxClass extends Model implements Auditable
                             throw new AuthorizationException('Cannot mutate global tax classes without explicit global context.');
                         }
 
-                        if ((bool) config('tax.features.owner.auto_assign_on_create', true)) {
+                        if (OwnerScopeConfigFactory::fromConfig('tax.owner')->autoAssignOnCreate) {
                             $class->assignOwner($owner);
                         }
                     }

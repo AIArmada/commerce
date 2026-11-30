@@ -13,6 +13,7 @@ use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Tax\Actions\CascadeTaxZoneDeletionAction;
@@ -65,7 +66,7 @@ class TaxZone extends Model implements Auditable
     use HasOwnerScopeConfig;
     use HasUuids;
 
-    protected static string $ownerScopeConfigKey = 'tax.features.owner';
+    protected static string $ownerScopeConfigKey = 'tax.owner';
 
     use LogsCommerceActivity;
 
@@ -228,7 +229,7 @@ class TaxZone extends Model implements Auditable
     protected static function booted(): void
     {
         static::saving(function (self $zone): void {
-            if (config('tax.features.owner.enabled', false)) {
+            if (OwnerScopeConfigFactory::fromConfig('tax.owner')->enabled) {
                 $owner = OwnerContext::resolve();
 
                 if ($owner === null) {
@@ -241,7 +242,7 @@ class TaxZone extends Model implements Auditable
                             throw new AuthorizationException('Cannot mutate global tax zones without explicit global context.');
                         }
 
-                        if ((bool) config('tax.features.owner.auto_assign_on_create', true)) {
+                        if (OwnerScopeConfigFactory::fromConfig('tax.owner')->autoAssignOnCreate) {
                             $zone->assignOwner($owner);
                         }
                     }

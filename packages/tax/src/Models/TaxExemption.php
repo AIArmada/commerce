@@ -7,6 +7,7 @@ namespace AIArmada\Tax\Models;
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
@@ -70,7 +71,7 @@ class TaxExemption extends TaxModel implements Auditable
     use HasStates;
     use HasUuids;
 
-    protected static string $ownerScopeConfigKey = 'tax.features.owner';
+    protected static string $ownerScopeConfigKey = 'tax.owner';
 
     use LogsCommerceActivity;
 
@@ -128,7 +129,7 @@ class TaxExemption extends TaxModel implements Auditable
                 }
             }
 
-            if (! config('tax.features.owner.enabled', false)) {
+            if (! OwnerScopeConfigFactory::fromConfig('tax.owner')->enabled) {
                 return;
             }
 
@@ -145,7 +146,7 @@ class TaxExemption extends TaxModel implements Auditable
                     throw new AuthorizationException('Cannot mutate global tax exemptions without explicit global context.');
                 }
 
-                if ((bool) config('tax.features.owner.auto_assign_on_create', true)) {
+                if (OwnerScopeConfigFactory::fromConfig('tax.owner')->autoAssignOnCreate) {
                     $exemption->assignOwner($owner);
                 }
             }
@@ -174,7 +175,7 @@ class TaxExemption extends TaxModel implements Auditable
                         modelClass: $exemptableClass,
                         id: $exemption->exemptable_id,
                         owner: $owner,
-                        includeGlobal: (bool) config('tax.features.owner.include_global', false),
+                        includeGlobal: OwnerScopeConfigFactory::fromConfig('tax.owner')->includeGlobal,
                         message: 'Exemptable entity is not accessible in the current owner scope.',
                     );
                 } elseif (! $exemptableClass::query()->whereKey($exemption->exemptable_id)->exists()) {

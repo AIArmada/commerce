@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Tax\Commands;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Tax\Actions\ScheduleCountryTaxRateAction;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -54,7 +55,7 @@ final class ScheduleCountryTaxRateCommand extends Command
                 throw new InvalidArgumentException('Use either --global or both --owner-type and --owner-id.');
             }
 
-            if (! config('tax.features.owner.enabled', false) && $ownerType !== null) {
+            if (! OwnerScopeConfigFactory::fromConfig('tax.owner')->enabled && $ownerType !== null) {
                 throw new InvalidArgumentException('Owner targeting requires tax owner scoping to be enabled.');
             }
 
@@ -71,7 +72,7 @@ final class ScheduleCountryTaxRateCommand extends Command
             } elseif (is_string($ownerType) && is_string($ownerId)) {
                 $id = OwnerContext::withOwner(OwnerContext::fromTypeAndIdOrFail($ownerType, $ownerId), $schedule);
             } else {
-                if (config('tax.features.owner.enabled', false) && OwnerContext::resolve() === null && ! OwnerContext::isExplicitGlobal()) {
+                if (OwnerScopeConfigFactory::fromConfig('tax.owner')->enabled && OwnerContext::resolve() === null && ! OwnerContext::isExplicitGlobal()) {
                     throw new InvalidArgumentException('No tax owner is resolved. Specify --global or both --owner-type and --owner-id.');
                 }
 
