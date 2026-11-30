@@ -22,7 +22,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $applies_to_venue_type
  * @property int $sort_order
  * @property bool $is_active
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Collection<int, EventLocation> $eventLocations

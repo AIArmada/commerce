@@ -14,7 +14,7 @@ use Illuminate\Support\Carbon;
  * @property string $event_type
  * @property string $destination_key
  * @property string $endpoint
- * @property array|null $headers
+ * @property array<string, string|list<string>>|null $headers
  * @property string $body_json
  * @property string|null $signature
  * @property string $status

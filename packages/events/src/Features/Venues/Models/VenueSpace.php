@@ -38,7 +38,7 @@ use InvalidArgumentException;
  * @property string|null $directions
  * @property string $status
  * @property string $visibility
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Model|null $venue Null for a shared standalone space template.

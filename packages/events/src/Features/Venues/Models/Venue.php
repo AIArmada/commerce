@@ -56,7 +56,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * @property-read string|null $phone
  * @property-read string|null $email
  * @property-read string|null $website_url
- * @property array|null $metadata
+ * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Model|null $parentVenue
