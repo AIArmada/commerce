@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 
 final readonly class ProviderEventData
 {
+    /** @param array<string, mixed> $payload */
     public function __construct(
         public string $provider,
         public ?string $providerEventId,

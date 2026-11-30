@@ -6,6 +6,7 @@ namespace AIArmada\Communications\Data;
 
 final readonly class RecipientSnapshotData
 {
+    /** @param array<string, mixed> $extra */
     public function __construct(
         public string $identifier,
         public ?string $displayName = null,

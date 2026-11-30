@@ -8,6 +8,7 @@ use AIArmada\Communications\Data\RenderedContentData;
 
 interface ContentRenderer
 {
+    /** @param array<string, mixed> $variables */
     public function render(
         string $templateId,
         string $channel,

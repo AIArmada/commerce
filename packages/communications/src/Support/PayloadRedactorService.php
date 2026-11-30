@@ -14,16 +14,28 @@ class PayloadRedactorService implements PayloadRedactor
         'bank_account', 'routing_number', 'pin', 'passcode',
     ];
 
+    /**
+     * @param  array<array-key, mixed>  $payload
+     * @return array<array-key, mixed>
+     */
     public function redact(array $payload): array
     {
         return $this->redactRecursive($payload, array_fill_keys($this->configuredExactKeys(), true), $this->configuredSensitiveSubstrings());
     }
 
+    /**
+     * @param  array<array-key, mixed>  $request
+     * @return array<array-key, mixed>
+     */
     public function redactRequest(array $request): array
     {
         return $this->redact($request);
     }
 
+    /**
+     * @param  array<array-key, mixed>  $response
+     * @return array<array-key, mixed>
+     */
     public function redactResponse(array $response): array
     {
         return $this->redact($response);

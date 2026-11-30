@@ -6,6 +6,7 @@ namespace AIArmada\Communications\Data;
 
 final readonly class ProviderResultData
 {
+    /** @param array<array-key, mixed> $response */
     public function __construct(
         public bool $success,
         public ?string $providerMessageId = null,

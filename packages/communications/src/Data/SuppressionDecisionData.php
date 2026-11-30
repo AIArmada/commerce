@@ -6,6 +6,7 @@ namespace AIArmada\Communications\Data;
 
 final readonly class SuppressionDecisionData
 {
+    /** @param array<string, mixed> $metadata */
     public function __construct(
         public bool $suppressed,
         public ?string $reason = null,

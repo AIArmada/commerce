@@ -6,6 +6,7 @@ namespace AIArmada\Communications\Contracts;
 
 interface CommunicationAuditRecorder
 {
+    /** @param array<string, mixed> $metadata */
     public function recordManualRetry(
         string $communicationId,
         ?string $actorType,
@@ -14,6 +15,7 @@ interface CommunicationAuditRecorder
         array $metadata = [],
     ): void;
 
+    /** @param array<string, mixed> $metadata */
     public function recordCancel(
         string $communicationId,
         ?string $actorType,
@@ -22,6 +24,7 @@ interface CommunicationAuditRecorder
         array $metadata = [],
     ): void;
 
+    /** @param array<string, mixed> $metadata */
     public function recordSuppressionCreate(
         string $suppressionId,
         ?string $actorType,
@@ -30,6 +33,7 @@ interface CommunicationAuditRecorder
         array $metadata = [],
     ): void;
 
+    /** @param array<string, mixed> $metadata */
     public function recordSuppressionLift(
         string $suppressionId,
         ?string $actorType,
@@ -38,6 +42,7 @@ interface CommunicationAuditRecorder
         array $metadata = [],
     ): void;
 
+    /** @param array<string, mixed> $metadata */
     public function recordPayloadRedact(
         string $communicationId,
         ?string $actorType,
@@ -46,6 +51,7 @@ interface CommunicationAuditRecorder
         array $metadata = [],
     ): void;
 
+    /** @param array<string, mixed> $metadata */
     public function recordWebhookReplay(
         string $communicationId,
         ?string $actorType,

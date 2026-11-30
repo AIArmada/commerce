@@ -10,6 +10,7 @@ use Carbon\CarbonImmutable;
 
 final class NullProviderEventNormalizer implements ProviderEventNormalizer
 {
+    /** @param array<string, mixed> $payload */
     public function normalize(string $provider, array $payload): ProviderEventData
     {
         return new ProviderEventData(
