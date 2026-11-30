@@ -81,9 +81,9 @@ final class HolderAttributesValidator
 
         $relatedClass = Relation::getMorphedModel($holderType) ?? $holderType;
 
-        self::assertTypeAllowed($holderType, is_string($relatedClass) ? $relatedClass : null);
+        self::assertTypeAllowed($holderType, $relatedClass);
 
-        if (! is_string($relatedClass) || ! class_exists($relatedClass) || ! is_a($relatedClass, Model::class, true)) {
+        if (! class_exists($relatedClass) || ! is_a($relatedClass, Model::class, true)) {
             throw new InvalidArgumentException(sprintf('Holder type "%s" does not resolve to a model.', $holderType));
         }
 
