@@ -27,7 +27,9 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User;
+use LogicException;
 
 final class AffiliateForm
 {
@@ -47,7 +49,7 @@ final class AffiliateForm
                             ->disabled(fn (?Affiliate $record): bool => self::hasNonCommercialPurpose($record))
                             ->dehydrated(fn (?Affiliate $record): bool => ! self::hasNonCommercialPurpose($record))
                             ->rule(fn (mixed $component): Closure => function (string $attribute, string $value, Closure $fail) use ($component): void {
-                                $record = method_exists($component, 'getRecord') ? $component->getRecord() : null;
+                                $record = is_object($component) && method_exists($component, 'getRecord') ? $component->getRecord() : null;
                                 $ignore = $record instanceof Affiliate ? (string) $record->getKey() : null;
 
                                 if (! app(AffiliateDirectory::class)->codeAvailable($value, $ignore)) {
@@ -217,7 +219,7 @@ final class AffiliateForm
                             ->placeholder('No linked user')
                             ->helperText('Leave empty for admin-managed affiliates without portal access.')
                             ->getSearchResultsUsing(function (string $search): array {
-                                $userModel = config('auth.providers.users.model', User::class);
+                                $userModel = self::userModelClass();
                                 $query = $userModel::query();
                                 $pattern = LikeSearch::contains($search);
 
@@ -230,13 +232,15 @@ final class AffiliateForm
                                     ->toArray();
                             })
                             ->getOptionLabelUsing(function ($value): ?string {
-                                $userModel = config('auth.providers.users.model', User::class);
+                                $userModel = self::userModelClass();
 
-                                return $userModel::find($value)?->email;
+                                return is_string($value) || is_int($value)
+                                    ? $userModel::query()->whereKey($value)->first()?->getAttribute('email')
+                                    : null;
                             })
                             ->afterStateHydrated(function (Select $component): void {
                                 $record = $component->getRecord();
-                                $userModelClass = (string) config('auth.providers.users.model', User::class);
+                                $userModelClass = self::userModelClass();
                                 $userMorphClass = (new $userModelClass)->getMorphClass();
 
                                 if ($record instanceof Affiliate && $record->owner_type === $userMorphClass && $record->owner_id) {
@@ -245,7 +249,7 @@ final class AffiliateForm
                             })
                             ->afterStateUpdated(function (?string $state, Set $set): void {
                                 if ($state) {
-                                    $userModelClass = (string) config('auth.providers.users.model', User::class);
+                                    $userModelClass = self::userModelClass();
                                     $set('owner_type', (new $userModelClass)->getMorphClass());
                                     $set('owner_id', $state);
                                 } else {
@@ -290,5 +294,16 @@ final class AffiliateForm
     private static function hasNonCommercialPurpose(?Affiliate $affiliate): bool
     {
         return $affiliate !== null && ! $affiliate->isCommercialPurpose();
+    }
+
+    /** @return class-string<Model> */
+    private static function userModelClass(): string
+    {
+        $class = config('auth.providers.users.model', User::class);
+        if (! is_string($class) || ! is_a($class, Model::class, true)) {
+            throw new LogicException('Affiliate portal access requires a configured Eloquent user model.');
+        }
+
+        return $class;
     }
 }
