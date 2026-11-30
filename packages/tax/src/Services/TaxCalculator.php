@@ -7,6 +7,7 @@ namespace AIArmada\Tax\Services;
 use AIArmada\CommerceSupport\Support\MoneyNormalizer;
 use AIArmada\Tax\Contracts\CountryTaxSystemInterface;
 use AIArmada\Tax\Contracts\TaxCalculatorInterface;
+use AIArmada\Tax\Contracts\TaxJurisdictionPolicyInterface;
 use AIArmada\Tax\Data\CountryTaxRateData;
 use AIArmada\Tax\Data\CountryTaxZoneData;
 use AIArmada\Tax\Data\TaxResultData;
@@ -16,10 +17,12 @@ use AIArmada\Tax\Events\TaxZoneResolved;
 use AIArmada\Tax\Models\TaxExemption;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
+use AIArmada\Tax\Queries\ResolveAdditiveTaxZones;
 use AIArmada\Tax\Queries\TaxOwnerScope;
 use AIArmada\Tax\Services\RateApplier\TaxRateApplierInterface;
 use AIArmada\Tax\Services\ZoneResolver\TaxZoneResolverInterface;
 use AIArmada\Tax\Settings\TaxSettings;
+use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -59,27 +62,160 @@ class TaxCalculator implements TaxCalculatorInterface
             TaxZoneResolved::dispatch($zone, $zoneId, $context);
         }
 
-        $exemption = $this->checkExemption($context, $memo instanceof TaxCalculationMemo ? $memo : null);
-
-        if ($exemption !== null) {
-            TaxExemptionApplied::dispatch($exemption, $amountInCents, $zone?->id, $context);
-
-            return $this->createExemptResult($exemption, $zone, $context);
-        }
+        $memo = $memo instanceof TaxCalculationMemo ? $memo : null;
+        $additive = app(ResolveAdditiveTaxZones::class)->execute($zone, $zoneId, $context, $memo);
 
         if ($zone === null) {
+            $exemption = $this->checkExemption($context, $memo);
+
+            if ($exemption !== null) {
+                TaxExemptionApplied::dispatch($exemption, $amountInCents, null, $context);
+
+                return $this->createExemptResult($exemption, null, $context);
+            }
+
             return $this->createZeroResult(null, $context);
         }
 
-        $countrySystem = $this->resolveCountrySystem($zone, $context);
+        $candidates = [$zone, ...$additive];
+        $context['calculated_at'] ??= $memo?->effectiveAt() ?? CarbonImmutable::now('UTC');
+        $selected = app(TaxJurisdictionPolicyInterface::class)->select($candidates, $taxClass, $context);
+        $knownIds = array_map(static fn (TaxZone $candidate): string => $candidate->id, $candidates);
 
-        if (($context['is_shipping'] ?? false) && ! $this->resolveFlag('shipping_taxable', $zone, $context, $countrySystem)) {
+        foreach ($selected as $id) {
+            if (! is_string($id) || ! in_array($id, $knownIds, true)) {
+                throw new InvalidArgumentException('Tax jurisdiction policy selected an inaccessible or unmatched zone.');
+            }
+        }
+
+        $selectedIds = array_fill_keys($selected, true);
+        $rates = new Collection;
+        $zoneById = [];
+        $exemption = null;
+        $exemptCount = 0;
+        $selectedCount = 0;
+        $pricesIncludeTax = null;
+
+        foreach ($candidates as $candidate) {
+            if (! isset($selectedIds[$candidate->id])) {
+                continue;
+            }
+
+            $selectedCount++;
+            $candidateContext = array_replace($context, ['zone_id' => $candidate->id]);
+            $candidateExemption = $this->checkExemption($candidateContext, $memo);
+
+            if ($candidateExemption !== null) {
+                $exemption ??= $candidateExemption;
+                $exemptCount++;
+                TaxExemptionApplied::dispatch($candidateExemption, $amountInCents, $candidate->id, $candidateContext);
+
+                continue;
+            }
+
+            $countrySystem = $this->resolveCountrySystem($candidate, $candidateContext);
+
+            if (($context['is_shipping'] ?? false) && ! $this->resolveFlag('shipping_taxable', $candidate, $candidateContext, $countrySystem)) {
+                continue;
+            }
+
+            $candidateRates = $this->getRates($taxClass, $candidate, (bool) ($context['is_shipping'] ?? false), $candidateContext, $memo);
+            $candidateRates = $this->filterCountryRates($candidateRates, $candidate, $countrySystem, $candidateContext);
+
+            if ($candidateRates->isEmpty()) {
+                continue;
+            }
+
+            $inclusive = $this->resolveFlag('prices_include_tax', $candidate, $candidateContext, $countrySystem);
+
+            if ($pricesIncludeTax !== null && $pricesIncludeTax !== $inclusive) {
+                throw new InvalidArgumentException('Stacked tax jurisdictions must agree on tax-inclusive pricing.');
+            }
+
+            $pricesIncludeTax = $inclusive;
+            $zoneById[$candidate->id] = $candidate;
+            $rates = $rates->merge($candidateRates);
+        }
+
+        if ($rates->isEmpty()) {
+            if ($exemption !== null && $exemptCount === $selectedCount) {
+                return $this->createExemptResult($exemption, $zone, $context);
+            }
+
             return $this->createZeroResult($zone->id, $context, $zone);
         }
 
-        $rates = $this->getRates($taxClass, $zone, (bool) ($context['is_shipping'] ?? false), $context, $memo instanceof TaxCalculationMemo ? $memo : null);
-        if ($rates->isEmpty()) {
+        // Non-compound taxes share the same net base. Compound rates are ordered by
+        // priority across all jurisdictions, with ID as the stable tie-breaker.
+        $rates = $rates->sortBy([
+            ['is_compound', 'asc'],
+            ['priority', 'desc'],
+            ['id', 'asc'],
+        ])->values();
+        $pricesIncludeTax ??= false;
+        $result = $this->rateApplier->apply($amountInCents, $rates, $pricesIncludeTax);
+        $primaryRate = $result['primary_rate'];
+
+        if ($primaryRate === null) {
             return $this->createZeroResult($zone->id, $context, $zone);
+        }
+
+        $breakdown = $result['breakdown'];
+        $ratePercentage = $primaryRate->requiredRate();
+
+        if ($additive !== []) {
+            $multiplier = 1 + $rates->where('is_compound', false)->sum('rate') / 10000;
+
+            foreach ($rates->where('is_compound', true) as $rate) {
+                $multiplier *= 1 + $rate->getRateDecimal();
+            }
+
+            $ratePercentage = round(($multiplier - 1) * 10000, 6);
+
+            foreach ($rates as $index => $rate) {
+                $jurisdiction = $zoneById[$rate->zone_id];
+                $breakdown[$index] = array_merge($breakdown[$index], [
+                    'rate_id' => $rate->id,
+                    'zone_id' => $jurisdiction->id,
+                    'zone_code' => $jurisdiction->code,
+                    'jurisdiction_level' => $jurisdiction->jurisdiction_level,
+                ]);
+            }
+        }
+
+        $taxResult = new TaxResultData(
+            taxAmount: $result['total'],
+            rateId: $primaryRate->id,
+            rateName: $primaryRate->name,
+            ratePercentage: $ratePercentage,
+            zoneId: $zone->id,
+            zoneName: $zone->name,
+            includedInPrice: $pricesIncludeTax,
+            breakdown: $breakdown,
+            currency: $this->getCurrency($context),
+        );
+
+        TaxCalculated::dispatch($taxResult, $amountInCents, $taxClass, $zoneId, $context);
+
+        return $taxResult;
+    }
+
+    public function calculateShippingTax(int $shippingAmountInCents, ?string $zoneId = null, array $context = []): TaxResultData
+    {
+        $context['is_shipping'] = true;
+
+        return $this->calculateTax($shippingAmountInCents, 'standard', $zoneId, $context);
+    }
+
+    /**
+     * @param  Collection<int, TaxRate>  $rates
+     * @param  array<string, mixed>  $context
+     * @return Collection<int, TaxRate>
+     */
+    private function filterCountryRates(Collection $rates, TaxZone $zone, CountryTaxSystemInterface $countrySystem, array $context): Collection
+    {
+        if ($rates->isEmpty()) {
+            return $rates;
         }
 
         $filtered = $countrySystem->filterRates(
@@ -103,42 +239,8 @@ class TaxCalculator implements TaxCalculatorInterface
         );
 
         $allowedIds = array_fill_keys(array_map(static fn (CountryTaxRateData $rate): string => $rate->id, $filtered), true);
-        $rates = $rates->filter(static fn (TaxRate $rate): bool => isset($allowedIds[$rate->id]))->values();
+        return $rates->filter(static fn (TaxRate $rate): bool => isset($allowedIds[$rate->id]))->values();
 
-        if ($rates->isEmpty()) {
-            return $this->createZeroResult($zone->id, $context, $zone);
-        }
-
-        $pricesIncludeTax = $this->resolveFlag('prices_include_tax', $zone, $context, $countrySystem);
-        $result = $this->rateApplier->apply($amountInCents, $rates, $pricesIncludeTax);
-        $primaryRate = $result['primary_rate'];
-
-        if ($primaryRate === null) {
-            return $this->createZeroResult($zone->id, $context, $zone);
-        }
-
-        $taxResult = new TaxResultData(
-            taxAmount: $result['total'],
-            rateId: $primaryRate->id,
-            rateName: $primaryRate->name,
-            ratePercentage: $primaryRate->requiredRate(),
-            zoneId: $zone->id,
-            zoneName: $zone->name,
-            includedInPrice: $pricesIncludeTax,
-            breakdown: $result['breakdown'],
-            currency: $this->getCurrency($context),
-        );
-
-        TaxCalculated::dispatch($taxResult, $amountInCents, $taxClass, $zoneId, $context);
-
-        return $taxResult;
-    }
-
-    public function calculateShippingTax(int $shippingAmountInCents, ?string $zoneId = null, array $context = []): TaxResultData
-    {
-        $context['is_shipping'] = true;
-
-        return $this->calculateTax($shippingAmountInCents, 'standard', $zoneId, $context);
     }
 
     /**

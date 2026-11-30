@@ -6,6 +6,7 @@ namespace AIArmada\Tax\Services;
 
 use AIArmada\Tax\Models\TaxExemption;
 use AIArmada\Tax\Models\TaxRate;
+use AIArmada\Tax\Models\TaxZone;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Database\Eloquent\Collection;
@@ -64,10 +65,31 @@ final class TaxCalculationMemo
         return $this->exemptions[$key] = $resolver();
     }
 
+    /** @var array<string, list<TaxZone>> */
+    private array $jurisdictions = [];
+
+    /**
+     * @param  Closure(): list<TaxZone>  $resolver
+     * @return list<TaxZone>
+     */
+    public function jurisdictions(string $key, Closure $resolver): array
+    {
+        if (array_key_exists($key, $this->jurisdictions)) {
+            return $this->jurisdictions[$key];
+        }
+
+        if (count($this->jurisdictions) >= self::MAX_ENTRIES) {
+            $this->jurisdictions = [];
+        }
+
+        return $this->jurisdictions[$key] = $resolver();
+    }
+
     public function flush(): void
     {
         $this->rates = [];
         $this->exemptions = [];
+        $this->jurisdictions = [];
         $this->effectiveAt = null;
     }
 }
