@@ -20,6 +20,8 @@ final class PurchaseRevenueExpressions
 {
     /**
      * SQL expression evaluating to the purchase total in minor units.
+     *
+     * @return literal-string
      */
     public static function totalMinor(Builder $query): string
     {
@@ -32,6 +34,8 @@ final class PurchaseRevenueExpressions
 
     /**
      * SQL expression evaluating to the raw payment-method key.
+     *
+     * @return literal-string
      */
     public static function paymentMethodKey(Builder $query): string
     {
