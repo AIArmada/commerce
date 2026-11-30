@@ -12,10 +12,12 @@ use InvalidArgumentException;
 
 final readonly class ResolveTaxGeography
 {
-    public function __construct(private AddressGeographyResolver $geography) {}
+    public function __construct(
+        private AddressGeographyResolver $geography,
+    ) {}
 
     /**
-     * @param  array<string, mixed> $context
+     * @param  array<string, mixed>  $context
      */
     public function execute(array $context, ?TaxCalculationMemo $memo = null, ?string $priority = null): ?ResolvedAddressGeographyData
     {

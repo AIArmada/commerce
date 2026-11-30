@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Addressing\Data\AddressData;
 use AIArmada\Tax\Actions\InstallCountryTaxAction;
+use AIArmada\Tax\Exceptions\TaxZoneNotFoundException;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
 use AIArmada\Tax\Services\TaxCalculationMemo;
@@ -407,6 +408,57 @@ it('installs and calculates expanded consumption tax presets from canonical geog
     ['MR', 'MRU', 1600],
     ['PG', 'PGK', 1000],
     ['JM', 'JMD', 1500],
-    ['IL', 'ILS', 1800],
     ['LB', 'LBP', 1100],
+    ['TD', 'XAF', 1800],
+    ['DO', 'DOP', 1800],
+    ['EC', 'USD', 1500],
+    ['EG', 'EGP', 1400],
+    ['SV', 'USD', 1300],
+    ['GQ', 'XAF', 1500],
+    ['SZ', 'SZL', 1500],
+    ['ET', 'ETB', 1500],
+    ['GA', 'XAF', 1800],
+    ['GT', 'GTQ', 1200],
+    ['GY', 'GYD', 1400],
+    ['HN', 'HNL', 1500],
+    ['IM', 'GBP', 2000],
+    ['JE', 'GBP', 500],
+    ['JO', 'JOD', 1600],
+    ['MM', 'MMK', 500],
+    ['PA', 'PAB', 700],
+    ['PS', 'ILS', 1600],
+    ['LC', 'XCD', 1250],
+    ['TT', 'TTD', 1250],
+    ['VE', 'VES', 1600],
+    ['NC', 'XPF', 1100],
+    ['KW', 'KWD', 0],
+    ['BM', 'BMD', 0],
+    ['KY', 'KYD', 0],
+    ['GI', 'GIP', 0],
+    ['GL', 'DKK', 0],
+    ['MO', 'MOP', 0],
+    ['FJ', 'FJD', 1250],
+    ['DZ', 'DZD', 1900],
+    ['MV', 'MVR', 800],
+    ['RU', 'RUB', 2200],
+    ['IN', 'INR', 1800],
 ]);
+
+it('calculates Pakistan federal goods but refuses unconfigured standard or service rates', function (): void {
+    app(InstallCountryTaxAction::class)->execute('PK');
+    $calculator = app(TaxCalculator::class);
+    $context = ['address' => ['country' => 'PK'], 'currency' => 'PKR'];
+
+    expect($calculator->calculateTax(10000, 'goods-standard', context: $context)->taxAmount)->toBe(1800)
+        ->and(fn () => $calculator->calculateTax(10000, 'standard', context: $context))->toThrow(InvalidArgumentException::class);
+});
+
+it('does not turn unmatched sourcing geography into an implicit zero or foreign default rate', function (): void {
+    app(InstallCountryTaxAction::class)->execute('SG', true);
+    $calculator = app(TaxCalculator::class);
+
+    expect(fn () => $calculator->calculateTax(10000, context: ['address' => ['country' => 'AF']]))
+        ->toThrow(TaxZoneNotFoundException::class)
+        ->and(fn () => $calculator->calculateTax(10000, context: ['address' => ['country' => 'DE']]))
+        ->toThrow(TaxZoneNotFoundException::class);
+});

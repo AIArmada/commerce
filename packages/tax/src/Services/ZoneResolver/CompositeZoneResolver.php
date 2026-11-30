@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\Tax\Services\ZoneResolver;
 
 use AIArmada\Tax\Contracts\TaxZoneResolverCacheInterface;
+use AIArmada\Tax\Exceptions\TaxZoneNotFoundException;
 use AIArmada\Tax\Models\TaxZone;
+use AIArmada\Tax\Queries\ResolveTaxGeography;
+use AIArmada\Tax\Services\TaxCalculationMemo;
 
 final class CompositeZoneResolver implements TaxZoneResolverCacheInterface, TaxZoneResolverInterface
 {
@@ -32,6 +35,15 @@ final class CompositeZoneResolver implements TaxZoneResolverCacheInterface, TaxZ
 
             if ($zone !== null) {
                 return $zone;
+            }
+        }
+
+        if (config('tax.features.zone_resolution.use_customer_address', true)) {
+            $memo = $context['_tax_memo'] ?? null;
+            $address = app(ResolveTaxGeography::class)->execute($context, $memo instanceof TaxCalculationMemo ? $memo : null);
+
+            if ($address !== null) {
+                throw new TaxZoneNotFoundException('No configured tax zone matches the sourcing address', country: $address->countryCode);
             }
         }
 

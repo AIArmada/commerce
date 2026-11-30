@@ -130,6 +130,10 @@ class TaxCalculator implements TaxCalculatorInterface
             }
 
             $candidateRates = $this->getRates($taxClass, $candidate, (bool) ($context['is_shipping'] ?? false), $candidateContext, $memo);
+            if ($candidateRates->isEmpty() && $countrySystem->countryCode() === 'PK' && ! ($context['is_shipping'] ?? false)) {
+                throw new InvalidArgumentException('No configured Pakistan tax rate for the selected supply class and jurisdiction.');
+            }
+
             $candidateRates = $this->filterCountryRates($candidateRates, $candidate, $countrySystem, $candidateContext);
 
             if ($candidateRates->isEmpty()) {

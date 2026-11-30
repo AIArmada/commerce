@@ -12,10 +12,13 @@ use InvalidArgumentException;
 
 final readonly class ResolvePresetGeography
 {
-    public function __construct(private AddressGeographyResolver $geography, private AreaReferenceReader $references) {}
+    public function __construct(
+        private AddressGeographyResolver $geography,
+        private AreaReferenceReader $references,
+    ) {}
 
     /**
-     * @param  array{country_code: string, state_code?: string, area_references?: list<array{source: string, source_id: string}>} $definition
+     * @param  array{country_code: string, state_code?: string, area_references?: list<array{source: string, source_id: string}>}  $definition
      * @return  array{country_id: string, state_id: ?string, area_ids: list<string>}
      */
     public function execute(array $definition): array

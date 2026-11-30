@@ -252,7 +252,7 @@ it('keeps every bundled preset structurally consistent with its source catalog a
     $codes = $registry->availableCodes();
     $catalog = require dirname(__DIR__, 5) . '/packages/tax/resources/country-reviews.php';
 
-    expect($codes)->toHaveCount(110)
+    expect($codes)->toHaveCount(143)
         ->and(array_diff($codes, array_keys($catalog)))->toBeEmpty()
         ->and(array_diff(array_keys($catalog), $codes))->toBeEmpty();
 
@@ -387,8 +387,40 @@ it('registers expanded national consumption tax baselines', function (string $co
     ['MR', 'MRU', 1600],
     ['PG', 'PGK', 1000],
     ['JM', 'JMD', 1500],
-    ['IL', 'ILS', 1800],
     ['LB', 'LBP', 1100],
+    ['TD', 'XAF', 1800],
+    ['DO', 'DOP', 1800],
+    ['EC', 'USD', 1500],
+    ['EG', 'EGP', 1400],
+    ['SV', 'USD', 1300],
+    ['GQ', 'XAF', 1500],
+    ['SZ', 'SZL', 1500],
+    ['ET', 'ETB', 1500],
+    ['GA', 'XAF', 1800],
+    ['GT', 'GTQ', 1200],
+    ['GY', 'GYD', 1400],
+    ['HN', 'HNL', 1500],
+    ['IM', 'GBP', 2000],
+    ['JE', 'GBP', 500],
+    ['JO', 'JOD', 1600],
+    ['MM', 'MMK', 500],
+    ['PA', 'PAB', 700],
+    ['PS', 'ILS', 1600],
+    ['LC', 'XCD', 1250],
+    ['TT', 'TTD', 1250],
+    ['VE', 'VES', 1600],
+    ['NC', 'XPF', 1100],
+    ['KW', 'KWD', 0],
+    ['BM', 'BMD', 0],
+    ['KY', 'KYD', 0],
+    ['GI', 'GIP', 0],
+    ['GL', 'DKK', 0],
+    ['MO', 'MOP', 0],
+    ['FJ', 'FJD', 1250],
+    ['DZ', 'DZD', 1900],
+    ['MV', 'MVR', 800],
+    ['RU', 'RUB', 2200],
+    ['IN', 'INR', 1800],
 ]);
 
 it('reports all seeded Addressing countries without equating unreviewed with no VAT', function (): void {
@@ -404,4 +436,19 @@ it('reports all seeded Addressing countries without equating unreviewed with no 
         ->and($registry->forCountry('AF')->type())->toBe(TaxSystemType::Unspecified)
         ->and($registry->forCountry('BN')->type())->toBe(TaxSystemType::None)
         ->and($registry->forCountry('BN')->validateTaxId('123456'))->toBeFalse();
+});
+
+it('requires every bundled tax country to exist in the canonical Addressing catalog', function (): void {
+    $registry = app(TaxCountryRegistry::class);
+    $canonical = array_column($registry->geographicCoverage(), 'code');
+
+    expect(array_diff($registry->availableCodes(), $canonical))->toBeEmpty();
+});
+
+it('represents Pakistan federal goods separately from unconfigured provincial services', function (): void {
+    $system = app(TaxCountryRegistry::class)->forCountry('PK');
+    $rates = collect($system->preset()?->rates);
+
+    expect($rates->firstWhere('tax_class', 'goods-standard')['rate'] ?? null)->toBe(1800)
+        ->and($rates->firstWhere('tax_class', 'standard'))->toBeNull();
 });
