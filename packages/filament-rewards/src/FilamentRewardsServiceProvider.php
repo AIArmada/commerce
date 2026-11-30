@@ -25,8 +25,5 @@ final class FilamentRewardsServiceProvider extends PackageServiceProvider
         $this->app->scoped(RewardAdminLookupCache::class);
     }
 
-    public function packageBooted(): void
-    {
-        // No-op: Plugin handles resource registration
-    }
+    public function packageBooted(): void {}
 }

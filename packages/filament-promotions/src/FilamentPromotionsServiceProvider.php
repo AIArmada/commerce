@@ -23,8 +23,5 @@ final class FilamentPromotionsServiceProvider extends PackageServiceProvider
         $this->app->singleton(FilamentPromotionsPlugin::class);
     }
 
-    public function packageBooted(): void
-    {
-        // No-op: Plugin handles resource registration
-    }
+    public function packageBooted(): void {}
 }
