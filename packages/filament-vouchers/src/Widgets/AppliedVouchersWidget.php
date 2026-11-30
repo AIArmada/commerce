@@ -22,6 +22,11 @@ use Throwable;
 
 final class AppliedVouchersWidget extends BaseWidget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentVouchers\Resources\VoucherResource::canViewAny();
+    }
+
     use VerifiesRecordOwnerContext;
 
     #[Locked]

@@ -12,6 +12,11 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 
 final class VoucherStatsWidget extends BaseWidget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentVouchers\Resources\VoucherResource::canViewAny();
+    }
+
     protected function getStats(): array
     {
         $overview = app(VoucherStatsAggregator::class)->overview();

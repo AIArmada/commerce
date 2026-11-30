@@ -10,6 +10,11 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 
 final class FeedbackTestimonialsPendingWidget extends BaseWidget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentFeedback\Features\Testimonials\EntryPoints\Filament\Resources\FeedbackTestimonialResource::canViewAny();
+    }
+
     protected function getStats(): array
     {
         $testimonials = app(FeedbackDashboardMemo::class)->dashboard()['testimonials'];

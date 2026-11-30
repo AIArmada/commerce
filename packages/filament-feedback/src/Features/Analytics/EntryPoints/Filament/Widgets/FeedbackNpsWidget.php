@@ -10,6 +10,11 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 
 final class FeedbackNpsWidget extends BaseWidget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentFeedback\Features\Forms\EntryPoints\Filament\Resources\FeedbackFormResource::canViewAny() && \AIArmada\FilamentFeedback\Features\Responses\EntryPoints\Filament\Resources\FeedbackResponseResource::canViewAny();
+    }
+
     protected function getStats(): array
     {
         $nps = app(FeedbackDashboardMemo::class)->dashboard()['nps'];

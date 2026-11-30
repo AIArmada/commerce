@@ -34,6 +34,11 @@ use Throwable;
 #[Lazy]
 final class QuickApplyVoucherWidget extends Widget implements HasForms
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentVouchers\Resources\VoucherResource::canViewAny() && FilamentPermission::hasAbility('voucher.update');
+    }
+
     use InteractsWithForms;
     use VerifiesRecordOwnerContext;
 

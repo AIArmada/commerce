@@ -23,6 +23,11 @@ use Throwable;
 #[Lazy]
 final class VoucherCartStatsWidget extends BaseWidget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentVouchers\Resources\VoucherResource::canViewAny();
+    }
+
     use VerifiesRecordOwnerContext;
 
     #[Locked]

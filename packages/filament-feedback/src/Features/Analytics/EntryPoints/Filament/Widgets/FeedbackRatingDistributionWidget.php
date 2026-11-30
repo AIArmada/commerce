@@ -9,6 +9,11 @@ use Filament\Widgets\ChartWidget;
 
 final class FeedbackRatingDistributionWidget extends ChartWidget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentFeedback\Features\Forms\EntryPoints\Filament\Resources\FeedbackFormResource::canViewAny() && \AIArmada\FilamentFeedback\Features\Responses\EntryPoints\Filament\Resources\FeedbackResponseResource::canViewAny();
+    }
+
     protected function getData(): array
     {
         $distribution = app(FeedbackDashboardMemo::class)->dashboard()['rating_distribution'];

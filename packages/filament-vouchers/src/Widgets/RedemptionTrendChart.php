@@ -16,6 +16,11 @@ use Illuminate\Support\Collection;
 
 final class RedemptionTrendChart extends ChartWidget
 {
+    public static function canView(): bool
+    {
+        return \AIArmada\FilamentVouchers\Resources\VoucherUsageResource::canViewAny();
+    }
+
     public ?string $filter = '30';
 
     protected ?string $heading = 'Redemption Trend';
