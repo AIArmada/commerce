@@ -17,7 +17,7 @@ final readonly class DocumentPaymentTotals
     public static function paidMinor(Doc $document): int
     {
         $record = self::withPaidMinor(OwnerUiScope::apply(Doc::query(), includeGlobal: false))
-            ->findOrFail($document->getKey());
+            ->whereKey($document->getKey())->firstOrFail();
 
         return (int) $record->getAttribute('paid_minor');
     }

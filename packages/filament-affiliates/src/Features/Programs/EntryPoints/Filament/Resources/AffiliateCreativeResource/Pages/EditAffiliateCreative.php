@@ -18,6 +18,6 @@ final class EditAffiliateCreative extends EditRecord
     {
         app(CreativeAdministration::class)->update(null, (string) $record->getKey(), $data, CreativeAssetInput::bytes($data['asset'] ?? null), (bool) ($data['remove_asset'] ?? false));
 
-        return AffiliateCreativeResource::getEloquentQuery()->findOrFail($record->getKey());
+        return AffiliateCreativeResource::getEloquentQuery()->whereKey($record->getKey())->firstOrFail();
     }
 }

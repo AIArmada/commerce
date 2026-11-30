@@ -595,7 +595,7 @@ final readonly class CreateOrder
     private function lockEditableOrder(Order $order): Order
     {
         $this->assertOwnerBoundaryForMutation($order, __METHOD__);
-        $locked = $order->newQuery()->lockForUpdate()->findOrFail($order->getKey());
+        $locked = $order->newQuery()->lockForUpdate()->whereKey($order->getKey())->firstOrFail();
         $this->assertOwnerBoundaryForMutation($locked, __METHOD__);
 
         if (! $locked->canBeModified() || $locked->payments()->exists()) {

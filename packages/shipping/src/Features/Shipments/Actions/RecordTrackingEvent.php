@@ -36,7 +36,7 @@ final class RecordTrackingEvent
     public function handle(Shipment $shipment, TrackingEventData $eventData, ?StatusMapperInterface $mapper = null): ?ShipmentEvent
     {
         return DB::transaction(function () use ($shipment, $eventData, $mapper): ?ShipmentEvent {
-            $shipment = Shipment::query()->lockForUpdate()->findOrFail($shipment->getKey());
+            $shipment = Shipment::query()->lockForUpdate()->whereKey($shipment->getKey())->firstOrFail();
 
             $exists = $shipment->events()
                 ->where('carrier_event_code', $eventData->code)

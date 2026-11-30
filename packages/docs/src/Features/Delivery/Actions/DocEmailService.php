@@ -148,7 +148,7 @@ final class DocEmailService implements DocumentEmailSender
                 (string) $doc->getKey(),
             );
         } else {
-            $doc = $doc->newQuery()->findOrFail($doc->getKey());
+            $doc = $doc->newQuery()->whereKey($doc->getKey())->firstOrFail();
         }
 
         $trigger = $trigger ?? $template->trigger ?? 'send';
