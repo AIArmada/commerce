@@ -8,9 +8,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         Schema::create(config('inventory.database.tables.serial_history', 'inventory_serial_history'), function (Blueprint $table): void {
@@ -45,7 +42,6 @@ return new class extends Migration
             $table->timestampTz('occurred_at')->useCurrent();
             $table->timestampsTz();
 
-            // Indexes
             $table->index('serial_id');
             $table->index('event_type');
             $table->index('occurred_at');

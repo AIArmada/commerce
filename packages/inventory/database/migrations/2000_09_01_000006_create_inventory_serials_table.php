@@ -8,9 +8,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         Schema::create(config('inventory.database.tables.serials', 'inventory_serials'), function (Blueprint $table): void {
@@ -28,7 +25,6 @@ return new class extends Migration
             $table->foreignUuid('location_id')->nullable();
             $table->foreignUuid('batch_id')->nullable();
 
-            // Status tracking
             $table->string('status')->default('available');
             $table->string('condition')->default('new');
 
@@ -59,7 +55,6 @@ return new class extends Migration
 
             $table->timestampsTz();
 
-            // Indexes
             $table->index('location_id');
             $table->index('batch_id');
             $table->index('status');
