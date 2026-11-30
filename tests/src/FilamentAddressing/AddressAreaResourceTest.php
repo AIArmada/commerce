@@ -12,10 +12,21 @@ use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\Addressing\Features\Geography\Models\AddressAreaRelationship;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Support\ArrayAddressAreaSource;
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\FilamentAddressing\Resources\AddressAreaResource;
 use AIArmada\FilamentAddressing\Resources\AddressAreaResource\Pages\EditAddressArea;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+
+beforeEach(function (): void {
+    $this->actingAs(User::factory()->create());
+
+    foreach (['viewAny', 'view', 'create', 'update'] as $ability) {
+        Gate::define('address-area.' . $ability, fn (): bool => true);
+    }
+
+});
 
 it('area resource navigation can be disabled globally', function (): void {
     $original = config('filament-addressing.navigation.enabled', true);

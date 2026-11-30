@@ -117,7 +117,7 @@ it('exercises variant relation manager actions and bulk actions', function (): v
 
     expect($recordMutator)->not->toBeNull();
 
-    expect($recordMutator(['price' => 1000]))->toBe(['price' => 10]);
+    expect($recordMutator(['price' => 1000]))->toBe(['price' => '10.00']);
 
     $edit->mutateFormDataUsing(fn (array $data): array => $data);
     $edit->data(['price' => 10.0]);

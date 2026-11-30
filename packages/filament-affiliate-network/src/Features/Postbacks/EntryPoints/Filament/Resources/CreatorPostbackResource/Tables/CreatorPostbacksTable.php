@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliateNetwork\Features\Postbacks\EntryPoints\Filament\Resources\CreatorPostbackResource\Tables;
 
 use AIArmada\AffiliateNetwork\Data\PostbackEventType;
+use AIArmada\AffiliateNetwork\Features\Catalog\Api\OfferNameQuery;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Api\PostbacksApi;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Models\CreatorPostbackEndpoint;
 use Filament\Actions;
@@ -20,7 +21,7 @@ final class CreatorPostbacksTable
     public static function configure(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('offer'))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->addSelect(['offer_name' => OfferNameQuery::forColumn($query->getModel()->qualifyColumn('offer_id'))]))
             ->columns([
                 TextColumn::make('affiliate_id')
                     ->label('Affiliate ID')
@@ -29,7 +30,7 @@ final class CreatorPostbacksTable
 
                 TextColumn::make('offer_id')
                     ->label('Offer')
-                    ->state(fn (CreatorPostbackEndpoint $record): string => filled($record->offer?->name) ? (string) $record->offer->name : 'All offers'),
+                    ->state(fn (CreatorPostbackEndpoint $record): string => filled($record->getAttribute('offer_name')) ? (string) $record->getAttribute('offer_name') : 'All offers'),
 
                 TextColumn::make('http_method')
                     ->label('Method')

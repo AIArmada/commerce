@@ -20,6 +20,12 @@ final class AddressAreaImporterPolicy
 }
 
 beforeEach(function (): void {
+    $this->actingAs(User::factory()->create());
+
+    foreach (['create', 'update'] as $ability) {
+        Gate::define('address-area.' . $ability, fn (): bool => true);
+    }
+
     app(CountryDatasetSeeder::class)->execute();
     config()->set('filament-addressing.resources.areas.read_only', false);
 });

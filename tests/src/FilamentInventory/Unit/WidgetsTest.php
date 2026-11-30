@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\FilamentInventory\Widgets\AbcAnalysisChart;
 use AIArmada\FilamentInventory\Widgets\BackordersWidget;
 use AIArmada\FilamentInventory\Widgets\ExpiringBatchesWidget;
@@ -17,8 +18,11 @@ use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Stock\Models\InventoryMovement;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Gate;
 
 beforeEach(function (): void {
+    $this->actingAs(User::factory()->create());
+    Gate::define('inventory-level.viewAny', fn (): bool => true);
     config()->set('inventory.owner.enabled', false);
     config()->set('filament-inventory.cache.stats_ttl', 0);
 });

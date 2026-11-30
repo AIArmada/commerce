@@ -25,6 +25,7 @@ use Filament\Tables\Table;
 use Illuminate\Support\Str;
 use Livewire\Component;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Role;
 
 class LinkResourceHostComponent extends Component implements HasActions, HasSchemas, HasTable
 {
@@ -129,6 +130,11 @@ test('affiliate subjects are protected by default and explicit config overrides 
 });
 
 test('deactivate and reactivate actions stay visible only for ordinary links', function (): void {
+    config(['filament-links.staff_roles' => ['link-staff']]);
+    $user = User::factory()->create();
+    $user->assignRole(Role::findOrCreate('link-staff'));
+    $this->actingAs($user);
+
     config(['filament-links.protected_subject_types' => [AffiliateLink::class]]);
 
     $ordinaryActive = CreateLink::run([

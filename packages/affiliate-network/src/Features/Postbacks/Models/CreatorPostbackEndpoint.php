@@ -6,14 +6,11 @@ namespace AIArmada\AffiliateNetwork\Features\Postbacks\Models;
 
 use AIArmada\AffiliateNetwork\Data\PostbackEventType;
 use AIArmada\AffiliateNetwork\Database\Factories\CreatorPostbackEndpointFactory;
-use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Api\CreatorPostbackRecord;
-use AIArmada\AffiliateNetwork\Platform\ScopesByBelongsToOwner;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
@@ -74,12 +71,6 @@ class CreatorPostbackEndpoint extends Model
     public function deliveries(): HasMany
     {
         return $this->hasMany(CreatorPostbackDelivery::class, 'endpoint_id');
-    }
-
-    /** @return BelongsTo<AffiliateOffer, $this> */
-    public function offer(): BelongsTo
-    {
-        return $this->belongsTo(AffiliateOffer::class, 'offer_id')->withoutGlobalScope(ScopesByBelongsToOwner::class);
     }
 
     public function subscribesTo(PostbackEventType $eventType): bool

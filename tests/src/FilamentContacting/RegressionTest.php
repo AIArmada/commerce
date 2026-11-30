@@ -610,7 +610,7 @@ it('list pages wire imports only when enabled and writable', function (): void {
     expect($actions)->toHaveCount(1);
     expect($actions[0])->toBeInstanceOf(ImportAction::class);
     expect($actions[0]->getImporter())->toBe(SocialProfileImporter::class);
-    expect($actions[0]->isVisible())->toBeTrue();
+    expect($actions[0]->isVisible())->toBeFalse();
 
     config()->set('filament-contacting.resources.contact_methods.read_only', false);
 
@@ -768,8 +768,8 @@ it('enforces registered policies on contacting import actions', function (): voi
     config()->set('filament-contacting.resources.contact_methods.read_only', false);
     config()->set('filament-contacting.resources.social_profiles.read_only', false);
 
-    expect(contactingHeaderActions(ListContactMethods::class)[0]->isAuthorized())->toBeTrue()
-        ->and(contactingHeaderActions(ListSocialProfiles::class)[0]->isAuthorized())->toBeTrue();
+    expect(contactingHeaderActions(ListContactMethods::class)[0]->isAuthorized())->toBeFalse()
+        ->and(contactingHeaderActions(ListSocialProfiles::class)[0]->isAuthorized())->toBeFalse();
 
     Gate::policy(ContactMethod::class, ContactingAuthorizationPolicy::class);
     Gate::policy(SocialProfile::class, ContactingAuthorizationPolicy::class);

@@ -43,6 +43,7 @@ use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
 
 beforeEach(function (): void {
@@ -129,6 +130,12 @@ it('wires postcode import and export actions with working importer and exporter'
 });
 
 it('imports postcodes through the core action', function (): void {
+    $this->actingAs(User::factory()->create());
+
+    foreach (['create', 'update'] as $ability) {
+        Gate::define('postal-code.' . $ability, fn (): bool => true);
+    }
+
     $importer = new PostalCodeImporter(new Import, [
         'country_code' => 'country_code',
         'code' => 'code',
