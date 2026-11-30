@@ -21,44 +21,20 @@ interface SubscriptionItemContract extends Arrayable
      */
     public function id(): string;
 
-    /**
-     * Get the item's gateway ID.
-     */
     public function gatewayId(): string;
 
-    /**
-     * Get the gateway name.
-     */
     public function gateway(): string;
 
-    /**
-     * Get the item's price ID.
-     */
     public function priceId(): ?string;
 
-    /**
-     * Get the item's product ID.
-     */
     public function productId(): ?string;
 
-    /**
-     * Get the item's quantity.
-     */
     public function quantity(): ?int;
 
-    /**
-     * Update the quantity.
-     */
     public function updateQuantity(int $quantity): static;
 
-    /**
-     * Increment the quantity.
-     */
     public function incrementQuantity(int $count = 1): static;
 
-    /**
-     * Decrement the quantity.
-     */
     public function decrementQuantity(int $count = 1): static;
 
     /**
@@ -68,8 +44,5 @@ interface SubscriptionItemContract extends Arrayable
      */
     public function swap(string $price, array $options = []): static;
 
-    /**
-     * Get the underlying gateway subscription item.
-     */
     public function asGatewayItem(): mixed;
 }

@@ -15,14 +15,8 @@ use Symfony\Component\HttpFoundation\HeaderBag;
  */
 interface GatewayContract
 {
-    /**
-     * Get the gateway name/identifier.
-     */
     public function name(): string;
 
-    /**
-     * Get the gateway display name.
-     */
     public function displayName(): string;
 
     /**
@@ -30,14 +24,8 @@ interface GatewayContract
      */
     public function isAvailable(): bool;
 
-    /**
-     * Get the default currency for this gateway.
-     */
     public function currency(): string;
 
-    /**
-     * Get the currency locale for formatting.
-     */
     public function currencyLocale(): string;
 
     /**
@@ -48,9 +36,6 @@ interface GatewayContract
      */
     public function formatAmount(int $amount, ?string $currency = null): string;
 
-    /**
-     * Get the customer adapter for this gateway.
-     */
     public function customer(BillableContract $billable): CustomerContract;
 
     /**
@@ -103,14 +88,8 @@ interface GatewayContract
      */
     public function paymentMethods(BillableContract $billable, ?string $type = null): Collection;
 
-    /**
-     * Find a specific payment method.
-     */
     public function findPaymentMethod(BillableContract $billable, string $paymentMethodId): ?PaymentMethodContract;
 
-    /**
-     * Get the default payment method for a billable entity.
-     */
     public function defaultPaymentMethod(BillableContract $billable): ?PaymentMethodContract;
 
     /**
@@ -128,14 +107,8 @@ interface GatewayContract
      */
     public function charge(BillableContract $billable, int $amount, ?string $paymentMethod = null, array $options = []): PaymentContract;
 
-    /**
-     * Create a checkout session builder.
-     */
     public function checkout(BillableContract $billable): CheckoutBuilderContract;
 
-    /**
-     * Retrieve a checkout session by ID.
-     */
     public function retrieveCheckout(string $sessionId): ?CheckoutContract;
 
     /**
@@ -158,9 +131,6 @@ interface GatewayContract
      */
     public function invoices(BillableContract $billable, bool | array $parameters = false): Collection;
 
-    /**
-     * Find a specific invoice.
-     */
     public function findInvoice(BillableContract $billable, string $invoiceId): ?InvoiceContract;
 
     /**
@@ -180,9 +150,6 @@ interface GatewayContract
      */
     public function verifyWebhookSignature(string $payload, array | HeaderBag $headers): bool;
 
-    /**
-     * Get the webhook secret for this gateway.
-     */
     public function webhookSecret(): ?string;
 
     /**
@@ -197,8 +164,5 @@ interface GatewayContract
      */
     public function toSubscriptionContract(mixed $subscription): SubscriptionContract;
 
-    /**
-     * Get the underlying gateway client/service.
-     */
     public function client(): mixed;
 }
