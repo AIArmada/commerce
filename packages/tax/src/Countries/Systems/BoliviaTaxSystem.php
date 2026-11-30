@@ -69,7 +69,7 @@ final class BoliviaTaxSystem extends DataCountryTaxSystem implements GrossTaxBas
             throw new InvalidArgumentException('Bolivia VAT requires a single non-compound rate.');
         }
 
-        if (in_array($rates[0]->taxClass, ['zero', 'exempt'], true) && $rates[0]->rate != 0) {
+        if (in_array($rates[0]->taxClass, ['zero', 'exempt'], true) && (float) $rates[0]->rate !== 0.0) {
             throw new InvalidArgumentException('Bolivia zero or exempt tax classes must have a zero rate.');
         }
 

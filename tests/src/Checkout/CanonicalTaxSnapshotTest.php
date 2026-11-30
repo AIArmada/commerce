@@ -19,12 +19,14 @@ use AIArmada\Orders\Models\Order;
 use AIArmada\Tax\Actions\InstallCountryTaxAction;
 use AIArmada\Tax\Contracts\TaxCalculatorInterface;
 use AIArmada\Tax\Contracts\TaxJurisdictionPolicyInterface;
+use AIArmada\Tax\Countries\Systems\IndiaTaxSystem;
 use AIArmada\Tax\Data\TaxJurisdictionData;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
 use AIArmada\Tax\Services\ConfiguredTaxJurisdictionPolicy;
 use AIArmada\Tax\Services\RateApplier\StandardRateApplier;
 use AIArmada\Tax\Services\TaxCalculator;
+use AIArmada\Tax\Services\TaxCountryRegistry;
 use AIArmada\Tax\Services\ZoneResolver\AddressZoneResolver;
 use AIArmada\Tax\Settings\TaxSettings;
 use Illuminate\Support\Facades\DB;
@@ -327,6 +329,19 @@ it('preserves layered jurisdiction components in checkout totals and breakdowns'
 
 it('integrates trusted per-supply tax sourcing and shipping classes without trusting checkout snapshots', function (): void {
     TaxGeography::seed();
+    config(['tax.countries.systems' => [IndiaTaxSystem::class]]);
+    app()->forgetInstance(TaxCountryRegistry::class);
+    app()->instance(TaxCountryRegistry::class, app(TaxCountryRegistry::class));
+    TaxSettings::fake([
+        'enabled' => true,
+        'pricesIncludeTax' => false,
+        'shippingTaxable' => true,
+    ]);
+    app()->instance(TaxJurisdictionPolicyInterface::class, new ConfiguredTaxJurisdictionPolicy);
+    app()->instance(TaxCalculatorInterface::class, new TaxCalculator(
+        new AddressZoneResolver(enabled: true, addressPriority: 'shipping'),
+        new StandardRateApplier,
+    ));
     app(InstallCountryTaxAction::class)->execute('IN');
 
     app()->instance(CheckoutTaxContextResolver::class, new class implements CheckoutTaxContextResolver
