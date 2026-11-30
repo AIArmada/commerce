@@ -33,8 +33,6 @@ parameters:
         - identifier: 'return.unusedType'
         - identifier: 'trait.unused'
         - identifier: 'argument.type'
-        - identifier: 'larastan.noEnvCallsOutsideOfConfig'
-        - identifier: 'function.alreadyNarrowedType'
         - identifier: 'method.unused'
         -
             identifier: 'return.type'
