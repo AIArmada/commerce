@@ -261,7 +261,7 @@ final readonly class PassIssuer implements PassIssuerInterface
 
         foreach ($generators as $column => $generate) {
             $values = $passes->map(fn (Pass $pass): ?string => $pass->getAttribute($column))->filter()->values()->all();
-            $collisions = array_values(array_unique([...$this->findCollisions($column, $values), ...array_keys(array_filter(array_count_values($values), static fn (int $count): bool => $count > 1))]));
+            $collisions = array_values(array_unique([...$this->findCollisions($column, array_values($values)), ...array_keys(array_filter(array_count_values($values), static fn (int $count): bool => $count > 1))]));
 
             if ($collisions === []) {
                 continue;

@@ -13,6 +13,7 @@ use AIArmada\Ticketing\Support\HolderAttributesValidator;
 use AIArmada\Ticketing\Support\Integration\TicketingIntegration;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
+use LogicException;
 
 final readonly class AddTicketTypeToCartAction
 {
@@ -228,7 +229,7 @@ final readonly class AddTicketTypeToCartAction
             }
         }
 
-        return $cart->add(
+        $item = $cart->add(
             id: $ticketType->getKey(),
             name: $ticketType->name,
             price: $ticketType->price ?? 0,
@@ -236,5 +237,11 @@ final readonly class AddTicketTypeToCartAction
             attributes: $attributes,
             associatedModel: $ticketType,
         );
+
+        if (! $item instanceof CartItem) {
+            throw new LogicException('Adding a single ticket type must return a cart item.');
+        }
+
+        return $item;
     }
 }

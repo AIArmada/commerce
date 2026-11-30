@@ -39,8 +39,8 @@ final class TicketingServiceProvider extends PackageServiceProvider
         ];
 
         foreach ($modelDefaults as $key => $model) {
-            if (! $this->app['config']->get($key)) {
-                $this->app['config']->set($key, $model);
+            if (! $this->app->make('config')->get($key)) {
+                $this->app->make('config')->set($key, $model);
             }
         }
 

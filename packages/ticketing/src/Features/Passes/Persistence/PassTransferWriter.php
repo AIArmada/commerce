@@ -91,7 +91,7 @@ final readonly class PassTransferWriter implements PassTransferServiceInterface
             // holders were already equality-checked in
             // assertHolderBelongsToPass and keep their immutable tuple.)
             $newHolder->owner_type = $freshPass->owner_type;
-            $newHolder->owner_id = $freshPass->owner_id;
+            $newHolder->owner_id = $freshPass->owner_id === null ? null : (string) $freshPass->owner_id;
         }
 
         $newHolder->save();
@@ -123,7 +123,7 @@ final readonly class PassTransferWriter implements PassTransferServiceInterface
         $transfer->to_holder_id = $newHolder->getKey();
         $transfer->reason = $input->reason;
         $transfer->owner_type = $freshPass->owner_type;
-        $transfer->owner_id = $freshPass->owner_id;
+        $transfer->owner_id = $freshPass->owner_id === null ? null : (string) $freshPass->owner_id;
         $transfer->save();
 
         $transferredAt = CarbonImmutable::now();
