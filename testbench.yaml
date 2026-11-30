@@ -1,6 +1,9 @@
 providers:
   - Laravel\Boost\BoostServiceProvider
   - AIArmada\CommerceSupport\SupportServiceProvider
+  - AIArmada\Communications\CommunicationsServiceProvider
+  - AIArmada\Events\EventsServiceProvider
+  - AIArmada\Seating\SeatingServiceProvider
   - AIArmada\Affiliates\AffiliatesServiceProvider
   - AIArmada\Signals\SignalsServiceProvider
   - AIArmada\Growth\GrowthServiceProvider
