@@ -51,9 +51,6 @@ class FreeShippingEvaluator implements EvaluateFreeShipping
         return $policy->evaluate($subtotal, $context);
     }
 
-    /**
-     * Resolve the active free shipping policy.
-     */
     protected function resolvePolicy(): ?FreeShippingPolicyInterface
     {
         $policyKey = $this->config['policy'] ?? 'threshold';
