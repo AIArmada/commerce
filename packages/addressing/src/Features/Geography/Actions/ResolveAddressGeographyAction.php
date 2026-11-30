@@ -19,6 +19,8 @@ use Illuminate\Validation\ValidationException;
 
 final readonly class ResolveAddressGeographyAction implements AddressGeographyResolver
 {
+    private const int MAX_CONTAINMENT_DEPTH = 16;
+
     public function __construct(
         private AreaAssignmentValidator $validator,
         private AreaStateLookup $stateLookup,
@@ -73,7 +75,13 @@ final readonly class ResolveAddressGeographyAction implements AddressGeographyRe
         $visited = [];
         $pending = array_values(array_unique($areaIds));
 
+        $depth = 0;
+
         while ($pending !== []) {
+            if ($depth++ >= self::MAX_CONTAINMENT_DEPTH) {
+                throw ValidationException::withMessages(['address_areas' => 'Address area containment exceeds the supported depth.']);
+            }
+
             $frontier = ModelResolver::areaClass()::query()
                 ->whereIn('id', $pending)
                 ->where('country_id', $country->id)
@@ -104,7 +112,7 @@ final readonly class ResolveAddressGeographyAction implements AddressGeographyRe
         $ids = array_keys($visited);
         sort($ids);
 
-        return new ResolvedAddressGeographyData($country->id, $country->iso2, $state?->id, $ids);
+        return new ResolvedAddressGeographyData($country->id, $country->iso2, $state?->id, $ids, $state?->code);
     }
 
     private function resolveState(AddressData $address, AddressCountry $country): ?State
@@ -131,7 +139,7 @@ final readonly class ResolveAddressGeographyAction implements AddressGeographyRe
         $state = $states->first();
 
         if ($address->stateId !== null && $address->state !== null && mb_trim($address->state) !== ''
-            && ! in_array(mb_strtolower(mb_trim($address->state)), [mb_strtolower($state->name), mb_strtolower($state->code ?? '')], true)) {
+            && ! in_array(mb_strtolower(mb_trim($address->state)), [mb_strtolower($state->name), mb_strtolower($state->code ?? ''), mb_strtolower($country->iso2 . '-' . $state->code)], true)) {
             throw ValidationException::withMessages(['state' => 'The address state name does not match its canonical identity.']);
         }
 

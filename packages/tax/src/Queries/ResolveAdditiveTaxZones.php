@@ -15,14 +15,14 @@ final class ResolveAdditiveTaxZones
      * @param  array<string, mixed>  $context
      * @return list<TaxZone>
      */
-    public function execute(?TaxZone $base, ?string $explicitZoneId, array $context, ?TaxCalculationMemo $memo = null): array
+    public function execute(?TaxZone $base, ?string $explicitZoneId, array $context, ?TaxCalculationMemo $memo = null, ?string $priority = null): array
     {
         // A deliberately selected zone is a complete explicit calculation scope.
         if ($explicitZoneId !== null || ! config('tax.features.zone_resolution.use_customer_address', true)) {
             return [];
         }
 
-        $address = app(ResolveTaxGeography::class)->execute($context, $memo);
+        $address = app(ResolveTaxGeography::class)->execute($context, $memo, $priority);
 
         if ($address === null) {
             return [];
@@ -67,7 +67,7 @@ final class ResolveAdditiveTaxZones
                 $zones[] = $zone;
             }
 
-            if ($zones !== [] && ($base === null || ! TaxZone::forGeography($address)->whereKey($base->id)->exists())) {
+            if ($zones !== [] && ($base === null || ! TaxOwnerScope::apply(TaxZone::forGeography($address), $context)->whereKey($base->id)->exists())) {
                 throw new InvalidArgumentException('Additive jurisdictions require a matching base tax zone.');
             }
 

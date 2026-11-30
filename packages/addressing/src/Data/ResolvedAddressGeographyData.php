@@ -14,5 +14,6 @@ final readonly class ResolvedAddressGeographyData
         public string $countryCode,
         public ?string $stateId,
         public array $areaIds,
+        public ?string $stateCode = null,
     ) {}
 }

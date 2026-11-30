@@ -24,9 +24,10 @@ use AIArmada\Tax\Queries\ResolveTaxGeography;
 use AIArmada\Tax\Queries\TaxOwnerScope;
 use AIArmada\Tax\Services\RateApplier\GrossRateApplier;
 use AIArmada\Tax\Services\RateApplier\TaxRateApplierInterface;
+use AIArmada\Tax\Services\ZoneResolver\AddressZoneResolver;
+use AIArmada\Tax\Services\ZoneResolver\CompositeZoneResolver;
 use AIArmada\Tax\Services\ZoneResolver\TaxZoneResolverInterface;
 use AIArmada\Tax\Settings\TaxSettings;
-use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -59,15 +60,18 @@ class TaxCalculator implements TaxCalculatorInterface
             return $this->createZeroResult($zoneId, $context);
         }
 
-        $memo = $memo instanceof TaxCalculationMemo ? $memo : null;
-        $zone = $this->zoneResolver->resolve($zoneId, $memo === null ? $context : [...$context, '_tax_memo' => $memo]);
+        $memo = $memo instanceof TaxCalculationMemo ? $memo : new TaxCalculationMemo;
+        $addressPriority = $this->zoneResolver instanceof AddressZoneResolver || $this->zoneResolver instanceof CompositeZoneResolver
+            ? $this->zoneResolver->getAddressPriority()
+            : null;
+        $zone = $this->zoneResolver->resolve($zoneId, [...$context, '_tax_memo' => $memo]);
         $context['zone_id'] = $zone?->id;
 
         if ($zone !== null) {
             TaxZoneResolved::dispatch($zone, $zoneId, $context);
         }
 
-        $additive = app(ResolveAdditiveTaxZones::class)->execute($zone, $zoneId, $context, $memo);
+        $additive = app(ResolveAdditiveTaxZones::class)->execute($zone, $zoneId, $context, $memo, $addressPriority);
 
         if ($zone === null) {
             $exemption = $this->checkExemption($context, $memo);
@@ -82,7 +86,7 @@ class TaxCalculator implements TaxCalculatorInterface
         }
 
         $candidates = [$zone, ...$additive];
-        $context['calculated_at'] ??= $memo?->effectiveAt() ?? CarbonImmutable::now('UTC');
+        $context['calculated_at'] ??= $memo->effectiveAt();
         $jurisdictions = array_map(static fn (TaxZone $candidate): TaxJurisdictionData => new TaxJurisdictionData(
             $candidate->id,
             $candidate->code,
@@ -126,7 +130,7 @@ class TaxCalculator implements TaxCalculatorInterface
                 continue;
             }
 
-            $countrySystem = $this->resolveCountrySystem($candidate, $candidateContext);
+            $countrySystem = $this->resolveCountrySystem($candidate, $candidateContext, $memo, $addressPriority);
 
             if (($context['is_shipping'] ?? false) && ! $this->resolveFlag('shipping_taxable', $candidate, $candidateContext, $countrySystem)) {
                 continue;
@@ -145,7 +149,7 @@ class TaxCalculator implements TaxCalculatorInterface
                 }
             }
 
-            $candidateRates = $this->filterCountryRates($candidateRates, $candidate, $countrySystem, $candidateContext);
+            $candidateRates = $this->filterCountryRates($candidateRates, $candidate, $countrySystem, [...$candidateContext, '_tax_memo' => $memo]);
 
             if ($candidateRates->isEmpty()) {
                 continue;
@@ -222,13 +226,14 @@ class TaxCalculator implements TaxCalculatorInterface
             }
         }
 
+        $primaryZone = $zoneById[$primaryRate->zone_id] ?? $zone;
         $taxResult = new TaxResultData(
             taxAmount: $result['total'],
             rateId: $primaryRate->id,
             rateName: $primaryRate->name,
             ratePercentage: $ratePercentage,
-            zoneId: $zone->id,
-            zoneName: $zone->name,
+            zoneId: $primaryZone->id,
+            zoneName: $primaryZone->name,
             includedInPrice: $pricesIncludeTax,
             breakdown: $breakdown,
             currency: $this->getCurrency($context),
@@ -482,10 +487,10 @@ class TaxCalculator implements TaxCalculatorInterface
     /**
      * @param  array<string, mixed>  $context
      */
-    private function resolveCountrySystem(TaxZone $zone, array $context): CountryTaxSystemInterface
+    private function resolveCountrySystem(TaxZone $zone, array $context, TaxCalculationMemo $memo, ?string $priority): CountryTaxSystemInterface
     {
         $registry = $this->countryRegistry ?? app(TaxCountryRegistry::class);
-        $country = $zone->country?->iso2 ?? app(ResolveTaxGeography::class)->execute($context)?->countryCode;
+        $country = $zone->country?->iso2 ?? app(ResolveTaxGeography::class)->execute($context, $memo, $priority)?->countryCode;
 
         return $registry->forCountry($country);
     }

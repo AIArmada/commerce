@@ -40,7 +40,7 @@ final class CompositeZoneResolver implements TaxZoneResolverCacheInterface, TaxZ
 
         if (config('tax.features.zone_resolution.use_customer_address', true)) {
             $memo = $context['_tax_memo'] ?? null;
-            $address = app(ResolveTaxGeography::class)->execute($context, $memo instanceof TaxCalculationMemo ? $memo : null);
+            $address = app(ResolveTaxGeography::class)->execute($context, $memo instanceof TaxCalculationMemo ? $memo : null, $this->getAddressPriority());
 
             if ($address !== null) {
                 throw new TaxZoneNotFoundException('No configured tax zone matches the sourcing address', country: $address->countryCode);
@@ -54,6 +54,17 @@ final class CompositeZoneResolver implements TaxZoneResolverCacheInterface, TaxZ
         }
 
         return $this->defaultResolver->handleUnknown();
+    }
+
+    public function getAddressPriority(): string
+    {
+        foreach ($this->resolvers as $resolver) {
+            if ($resolver instanceof AddressZoneResolver && $resolver->isEnabled()) {
+                return $resolver->getAddressPriority();
+            }
+        }
+
+        return (string) config('tax.features.zone_resolution.address_priority', 'shipping');
     }
 
     public function clearCache(): void

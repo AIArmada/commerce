@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\Tax\Countries\Systems;
 
-use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\Tax\Countries\DataCountryTaxSystem;
 use AIArmada\Tax\Data\CountryTaxPresetData;
 use AIArmada\Tax\Data\CountryTaxRateData;
 use AIArmada\Tax\Data\CountryTaxZoneData;
 use AIArmada\Tax\Queries\ResolveTaxGeography;
+use AIArmada\Tax\Services\TaxCalculationMemo;
 use InvalidArgumentException;
 
 final class IndiaTaxSystem extends DataCountryTaxSystem
@@ -85,8 +85,10 @@ final class IndiaTaxSystem extends DataCountryTaxSystem
         }
 
         $resolver = app(ResolveTaxGeography::class);
-        $supplier = $resolver->execute(['tax_address' => $context['supplier_tax_address']]);
-        $destination = $resolver->execute(['tax_address' => $context['tax_address']]);
+        $memo = $context['_tax_memo'] ?? null;
+        $memo = $memo instanceof TaxCalculationMemo ? $memo : null;
+        $supplier = $resolver->execute(['tax_address' => $context['supplier_tax_address']], $memo);
+        $destination = $resolver->execute(['tax_address' => $context['tax_address']], $memo);
 
         if ($supplier === null || $destination === null || $supplier->countryCode !== 'IN' || $destination->countryCode !== 'IN'
             || $supplier->stateId === null || $destination->stateId === null
@@ -98,7 +100,7 @@ final class IndiaTaxSystem extends DataCountryTaxSystem
             $scope = 'inter-state';
             $components = ['IGST'];
         } else {
-            $stateCode = ModelResolver::stateClass()::query()->whereKey($destination->stateId)->value('code');
+            $stateCode = $destination->stateCode;
 
             if (! is_string($stateCode) || $stateCode === '') {
                 throw new InvalidArgumentException('Indian GST requires an active canonical state code.');

@@ -31,7 +31,7 @@ final class AddressZoneResolver implements TaxZoneResolverCacheInterface, TaxZon
         $this->addressPriority = $addressPriority;
     }
 
-    private function isEnabled(): bool
+    public function isEnabled(): bool
     {
         if ($this->enabled !== null) {
             return $this->enabled;
@@ -40,7 +40,7 @@ final class AddressZoneResolver implements TaxZoneResolverCacheInterface, TaxZon
         return (bool) config('tax.features.zone_resolution.use_customer_address', true);
     }
 
-    private function getAddressPriority(): string
+    public function getAddressPriority(): string
     {
         if ($this->addressPriority !== null) {
             return $this->addressPriority;
