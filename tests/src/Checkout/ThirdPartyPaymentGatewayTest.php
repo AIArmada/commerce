@@ -308,7 +308,6 @@ function makeFakeThirdPartyGateway(string $name = 'toyyibpay', string $secret = 
                 {
                     return ['id' => $this->paymentId];
                 }
-
             };
         }
     };

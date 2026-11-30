@@ -117,6 +117,7 @@ final readonly class PaymentGatewayAdapter implements CurrencyAwarePaymentRefund
 
         try {
             $existing = $this->gateway->getPayment($paymentId);
+
             return $this->refundInCurrency($paymentId, $amount, $existing->getAmount()->getCurrency()->getCurrency(), $reason);
         } catch (Throwable $e) {
             return PaymentResult::failed($e->getMessage(), [], $paymentId);
