@@ -18,6 +18,7 @@ final readonly class NormalizeAddressDataAction implements AddressNormalizer
 {
     public function __construct(private AddressCountryResolver $countryResolver) {}
 
+    /** @param array<array-key, mixed> $data */
     public function normalize(array $data): AddressData
     {
         $address = AddressData::from($data);

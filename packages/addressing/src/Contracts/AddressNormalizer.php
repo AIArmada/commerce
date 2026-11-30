@@ -8,5 +8,6 @@ use AIArmada\Addressing\Data\AddressData;
 
 interface AddressNormalizer
 {
+    /** @param array<array-key, mixed> $data */
     public function normalize(array $data): AddressData;
 }

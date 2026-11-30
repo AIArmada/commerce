@@ -6,6 +6,7 @@ namespace AIArmada\Addressing\Data;
 
 final readonly class PostalCodeData
 {
+    /** @param array<string, mixed> $metadata */
     public function __construct(
         public string $source,
         public string $sourceId,
