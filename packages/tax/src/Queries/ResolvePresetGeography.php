@@ -15,8 +15,8 @@ final readonly class ResolvePresetGeography
     public function __construct(private AddressGeographyResolver $geography, private AreaReferenceReader $references) {}
 
     /**
-     * @param array{country_code: string, state_code?: string, area_references?: list<array{source: string, source_id: string}>} $definition
-     * @return array{country_id: string, state_id: ?string, area_ids: list<string>}
+     * @param  array{country_code: string, state_code?: string, area_references?: list<array{source: string, source_id: string}>} $definition
+     * @return  array{country_id: string, state_id: ?string, area_ids: list<string>}
      */
     public function execute(array $definition): array
     {
@@ -26,7 +26,7 @@ final readonly class ResolvePresetGeography
         foreach ($definition['area_references'] ?? [] as $reference) {
             $id = $this->references->areaIdForSource($resolved->countryCode, $reference['source'], $reference['source_id']);
 
-            if ($id === null || ! ModelResolver::areaClass()::query()->whereKey($id)->where('country_id', $resolved->countryId)->where('is_active', true)->exists()) {
+            if ($id === null || ModelResolver::areaClass()::query()->whereKey($id)->where('country_id', $resolved->countryId)->where('is_active', true)->exists() === false) {
                 throw new InvalidArgumentException('Seed the required addressing geography before installing the tax preset: ' . $reference['source_id']);
             }
 

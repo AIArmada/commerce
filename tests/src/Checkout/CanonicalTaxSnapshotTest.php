@@ -2,14 +2,13 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\Fixtures\TaxGeography;
-
 use AIArmada\Checkout\Data\PaymentStatus;
 use AIArmada\Checkout\Drivers\TaxAdapter;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
 use AIArmada\Checkout\Steps\CreateOrderStep;
 use AIArmada\Checkout\Steps\ProcessPaymentStep;
+use AIArmada\Commerce\Tests\Fixtures\TaxGeography;
 use AIArmada\Customers\Models\Customer;
 use AIArmada\Orders\Contracts\OrderMetadataWriter;
 use AIArmada\Orders\Contracts\OrderServiceInterface;
@@ -18,9 +17,9 @@ use AIArmada\Orders\Models\Order;
 use AIArmada\Tax\Contracts\TaxCalculatorInterface;
 use AIArmada\Tax\Contracts\TaxJurisdictionPolicyInterface;
 use AIArmada\Tax\Data\TaxJurisdictionData;
-use AIArmada\Tax\Services\ConfiguredTaxJurisdictionPolicy;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
+use AIArmada\Tax\Services\ConfiguredTaxJurisdictionPolicy;
 use AIArmada\Tax\Services\RateApplier\StandardRateApplier;
 use AIArmada\Tax\Services\TaxCalculator;
 use AIArmada\Tax\Services\ZoneResolver\AddressZoneResolver;

@@ -2,9 +2,8 @@
 
 declare(strict_types=1);
 
-use AIArmada\Commerce\Tests\Fixtures\TaxGeography;
-
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Fixtures\TaxGeography;
 use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Data\RecordReference;
@@ -178,7 +177,7 @@ function roundTwoFindAction(Table $table, string $name): Action
 function roundTwoFindComponent(array $components, string $name): ?Component
 {
     foreach ($components as $component) {
-        if (! $component instanceof Component) {
+        if (($component instanceof Component) === false) {
             continue;
         }
 

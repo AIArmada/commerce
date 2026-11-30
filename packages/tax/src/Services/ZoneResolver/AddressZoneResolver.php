@@ -7,8 +7,8 @@ namespace AIArmada\Tax\Services\ZoneResolver;
 use AIArmada\Addressing\Data\ResolvedAddressGeographyData;
 use AIArmada\Tax\Contracts\TaxZoneResolverCacheInterface;
 use AIArmada\Tax\Models\TaxZone;
-use AIArmada\Tax\Queries\TaxOwnerScope;
 use AIArmada\Tax\Queries\ResolveTaxGeography;
+use AIArmada\Tax\Queries\TaxOwnerScope;
 use AIArmada\Tax\Services\TaxCalculationMemo;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -51,7 +51,7 @@ final class AddressZoneResolver implements TaxZoneResolverCacheInterface, TaxZon
 
     public function resolve(?string $zoneId, array $context): ?TaxZone
     {
-        if (! $this->isEnabled()) {
+        if ($this->isEnabled() === false) {
             return null;
         }
 
