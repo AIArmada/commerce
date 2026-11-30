@@ -5,17 +5,53 @@ declare(strict_types=1);
 namespace AIArmada\Checkout\EntryPoints\Webhooks;
 
 use AIArmada\Checkout\Actions\ProcessCheckoutPaymentNotification;
+use AIArmada\Checkout\Support\CheckoutWebhookRegistry;
+use AIArmada\CommerceSupport\Contracts\Payment\WebhookHandlerInterface;
+use AIArmada\CommerceSupport\Contracts\Payment\WebhookPayload;
+use AIArmada\CommerceSupport\Data\WebhookRequestData;
 use AIArmada\CommerceSupport\Features\Webhooks\EntryPoints\CommerceWebhookProcessor;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 final class ProcessCheckoutWebhook extends CommerceWebhookProcessor
 {
+    private ?WebhookPayload $parsedPayload = null;
+
+    private bool $payloadParsed = false;
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    protected function extractEventType(array $payload): string
+    {
+        $eventType = $this->parseWebhookPayload($payload)?->eventType;
+
+        return is_string($eventType) && $eventType !== '' && $eventType !== 'unknown'
+            ? $eventType
+            : parent::extractEventType($payload);
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    protected function extractEventId(array $payload): ?string
+    {
+        $parsed = $this->parseWebhookPayload($payload);
+
+        if ($parsed?->eventId !== null && $parsed->eventId !== '') {
+            return $parsed->eventId;
+        }
+
+        return parent::extractEventId($payload);
+    }
+
     /**
      * @param  array<string, mixed>  $payload
      */
     protected function processEvent(string $eventType, array $payload): void
     {
-        $gateway = $this->gatewayForWebhookCall();
+        $registry = app(CheckoutWebhookRegistry::class);
+        $gateway = $this->gatewayForWebhookCall($registry);
 
         if ($gateway === null) {
             Log::warning('Checkout webhook has no configured gateway route', [
@@ -26,10 +62,7 @@ final class ProcessCheckoutWebhook extends CommerceWebhookProcessor
             return;
         }
 
-        $expectedGateways = data_get(config('checkout.routes.webhooks', []), "{$gateway}.gateways", []);
-        $expectedGateways = is_array($expectedGateways)
-            ? array_values(array_filter($expectedGateways, static fn (mixed $value): bool => is_string($value)))
-            : [];
+        $expectedGateways = $registry->expectedGatewaysForKey($gateway);
 
         if ($expectedGateways === []) {
             Log::warning('Checkout webhook has no expected payment gateways', [
@@ -40,26 +73,72 @@ final class ProcessCheckoutWebhook extends CommerceWebhookProcessor
             return;
         }
 
+        $parsed = $this->parseWebhookPayload($payload);
+
+        if ($parsed === null) {
+            return;
+        }
+
         app(ProcessCheckoutPaymentNotification::class)->handle(
             payload: $payload,
+            expectedGateways: $expectedGateways,
             context: [
                 'source' => 'checkout.webhook',
                 'event_type' => $eventType,
                 'webhook_call_id' => $this->webhookCall->id,
                 'gateway' => $gateway,
             ],
-            expectedGateways: $expectedGateways,
+            webhookPayload: $parsed,
         );
     }
 
-    private function gatewayForWebhookCall(): ?string
+    private function gatewayForWebhookCall(CheckoutWebhookRegistry $registry): ?string
     {
-        foreach (config('checkout.routes.webhooks', []) as $gateway => $webhook) {
-            if (is_array($webhook) && ($webhook['config'] ?? null) === $this->webhookCall->name) {
-                return is_string($gateway) ? $gateway : null;
-            }
+        return $registry->keyForConfigName((string) $this->webhookCall->name);
+    }
+
+    private function resolveHandler(): ?WebhookHandlerInterface
+    {
+        $registry = app(CheckoutWebhookRegistry::class);
+        $key = $this->gatewayForWebhookCall($registry);
+
+        return $key !== null ? $registry->handlerForKey($key) : null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function parseWebhookPayload(array $payload): ?WebhookPayload
+    {
+        if ($this->payloadParsed) {
+            return $this->parsedPayload;
         }
 
-        return null;
+        $this->payloadParsed = true;
+        $handler = $this->resolveHandler();
+
+        if ($handler === null) {
+            return null;
+        }
+
+        try {
+            return $this->parsedPayload = $handler->parseWebhook($this->toWebhookRequestData($payload));
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function toWebhookRequestData(array $payload): WebhookRequestData
+    {
+        $encoded = json_encode($payload);
+        $headers = is_array($this->webhookCall->headers) ? $this->webhookCall->headers : [];
+
+        return new WebhookRequestData(
+            body: is_string($encoded) ? $encoded : '{}',
+            headers: $headers,
+        );
     }
 }

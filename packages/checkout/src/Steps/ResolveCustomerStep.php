@@ -7,12 +7,14 @@ namespace AIArmada\Checkout\Steps;
 use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Persistence\CheckoutSessionStore;
+use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
 use AIArmada\CommerceSupport\Contracts\Payment\PaymentSubjectContext;
 use AIArmada\CommerceSupport\Contracts\Payment\PaymentSubjectResolverInterface;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Customers\Models\Customer;
 use Illuminate\Database\Eloquent\Model;
+use Throwable;
 
 final class ResolveCustomerStep extends AbstractCheckoutStep
 {
@@ -65,7 +67,7 @@ final class ResolveCustomerStep extends AbstractCheckoutStep
             $this->storeCheckoutActorReference($session, $user instanceof Model ? $user : null);
 
             $resolved = $this->paymentSubjectResolver->resolve(new PaymentSubjectContext(
-                gateway: $session->selected_payment_gateway ?? (string) config('checkout.payment.default_gateway', 'chip'),
+                gateway: $this->resolveGatewayIdentifier($session),
                 actor: EloquentRecordReference::actor($user instanceof Model ? $user : null),
                 sessionCustomer: EloquentRecordReference::fromModel($customer),
                 sessionBillable: EloquentRecordReference::fromModel($billable),
@@ -190,5 +192,22 @@ final class ResolveCustomerStep extends AbstractCheckoutStep
                 'shipping_data' => $shippingData,
             ]);
         }
+    }
+
+    private function resolveGatewayIdentifier(CheckoutSession $session): string
+    {
+        if (is_string($session->selected_payment_gateway) && $session->selected_payment_gateway !== '') {
+            return $session->selected_payment_gateway;
+        }
+
+        if (app()->bound(PaymentGatewayResolverInterface::class)) {
+            try {
+                return app(PaymentGatewayResolverInterface::class)->getDefaultGateway();
+            } catch (Throwable) {
+                // Fall back to configured default when no processor is registered.
+            }
+        }
+
+        return (string) config('checkout.payment.default_gateway', 'chip');
     }
 }

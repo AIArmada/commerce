@@ -7,6 +7,10 @@ namespace AIArmada\Checkout\Support;
 use AIArmada\Checkout\Data\PaymentAttemptClaim;
 use AIArmada\Checkout\Data\PaymentRequest;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
+use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
+use AIArmada\Checkout\Runtime\ResolvesProviderCustomerDetails;
+use AIArmada\Checkout\Runtime\ResolvesProviderCustomerInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Route;
@@ -45,31 +49,36 @@ final class PaymentRequestBuilder
             || $billable === null
             || ($billableType !== null && $billableId !== null);
 
+        $processor = $billable !== null ? $this->resolveProcessor($claim) : null;
+        $providerDetails = $billable !== null && $processor instanceof ResolvesProviderCustomerDetails
+            ? $processor->resolveProviderCustomerDetails($billable, $claim->provider)
+            : [];
+
         $customerName = $this->cleanString($billingData['name'] ?? null);
+
         if ($customerName === null && $customer !== null) {
             $customerName = $this->cleanString($customer->full_name ?? $customer->first_name ?? null);
         }
 
         if ($customerName === null && $billable !== null) {
-            $customerName = method_exists($billable, 'chipName')
-                ? $this->cleanString($billable->chipName())
-                : $this->cleanString($billable->name ?? null);
+            $customerName = $this->cleanString($providerDetails['name'] ?? null)
+                ?? $this->cleanString($billable->name ?? null);
         }
 
         $customerEmail = $this->cleanString($billingData['email'] ?? null)
             ?? $this->resolveModelEmail($customer);
+
         if ($customerEmail === null && $billable !== null) {
-            $customerEmail = method_exists($billable, 'chipEmail')
-                ? $this->cleanString($billable->chipEmail())
-                : ($billable instanceof Model ? $this->resolveModelEmail($billable) : null);
+            $customerEmail = $this->cleanString($providerDetails['email'] ?? null)
+                ?? ($billable instanceof Model ? $this->resolveModelEmail($billable) : null);
         }
 
         $customerPhone = $this->cleanString($billingData['phone'] ?? null)
             ?? $this->resolveModelPhone($customer);
+
         if ($customerPhone === null && $billable !== null) {
-            $customerPhone = method_exists($billable, 'chipPhone')
-                ? $this->cleanString($billable->chipPhone())
-                : ($billable instanceof Model ? $this->resolveModelPhone($billable) : null);
+            $customerPhone = $this->cleanString($providerDetails['phone'] ?? null)
+                ?? ($billable instanceof Model ? $this->resolveModelPhone($billable) : null);
         }
 
         $client = [
@@ -114,7 +123,9 @@ final class PaymentRequestBuilder
             billableId: $billableId,
             client: $client,
             clientFrozen: true,
-            providerCustomerId: $billableFrozen ? $this->providerCustomerId($billable, $claim) : null,
+            providerCustomerId: $billableFrozen && $billable !== null && $processor instanceof ResolvesProviderCustomerInterface
+                ? $this->cleanString($processor->resolveProviderCustomerId($billable, $session, $claim->provider))
+                : null,
             providerCustomerFrozen: $billableFrozen,
             billableFrozen: $billableFrozen,
         );
@@ -135,46 +146,17 @@ final class PaymentRequestBuilder
         return Relation::getMorphedModel($type) ?? $type;
     }
 
-    private function providerCustomerId(?object $billable, PaymentAttemptClaim $claim): ?string
+    private function resolveProcessor(PaymentAttemptClaim $claim): ?PaymentProcessorInterface
     {
-        if ($billable === null) {
-            return null;
+        if (is_string($claim->gateway) && $claim->gateway !== '' && app()->bound(PaymentGatewayResolverInterface::class)) {
+            $resolver = app(PaymentGatewayResolverInterface::class);
+
+            if ($resolver->hasGateway($claim->gateway)) {
+                return $resolver->resolve($claim->gateway);
+            }
         }
 
-        $provider = is_string($claim->provider) ? mb_strtolower(mb_trim($claim->provider)) : '';
-
-        if ($provider === '') {
-            $provider = match ($claim->gateway) {
-                'cashier-chip', 'chip' => 'chip',
-                'cashier' => 'stripe',
-                default => '',
-            };
-        }
-
-        $providerId = match ($provider) {
-            'stripe' => $this->callModelStringMethod($billable, 'stripeId'),
-            'chip' => $this->callModelStringMethod($billable, 'chipId'),
-            default => null,
-        };
-
-        if ($providerId !== null || $provider !== '') {
-            return $providerId;
-        }
-
-        return $this->callModelStringMethod($billable, 'stripeId')
-            ?? $this->callModelStringMethod($billable, 'chipId');
-    }
-
-    private function callModelStringMethod(object $model, string $method): ?string
-    {
-        if (! method_exists($model, $method)) {
-            return null;
-        }
-
-        /** @var mixed $value */
-        $value = $model->{$method}();
-
-        return $this->cleanString($value);
+        return null;
     }
 
     /**
@@ -214,6 +196,21 @@ final class PaymentRequestBuilder
 
         if (Route::has($routeName)) {
             return route($routeName, [
+                $queryParam => $session->id,
+                'checkout_callback_token' => $callbackToken,
+            ]);
+        }
+
+        $dynamicRouteName = match ($type) {
+            'success' => 'checkout.payment.gateway.success',
+            'failure' => 'checkout.payment.gateway.failure',
+            'cancel' => 'checkout.payment.gateway.cancel',
+            default => 'checkout.payment.gateway.success',
+        };
+
+        if (Route::has($dynamicRouteName)) {
+            return route($dynamicRouteName, [
+                'gateway' => $gateway,
                 $queryParam => $session->id,
                 'checkout_callback_token' => $callbackToken,
             ]);

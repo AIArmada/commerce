@@ -6,6 +6,8 @@ namespace AIArmada\Checkout\Actions;
 
 use AIArmada\Checkout\Support\CheckoutNotificationCallbackResolver;
 use AIArmada\Checkout\Support\CheckoutPaymentReference;
+use AIArmada\Checkout\Support\UniversalPaymentStatusMapper;
+use AIArmada\CommerceSupport\Contracts\Payment\WebhookPayload;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -25,15 +27,20 @@ final class ProcessCheckoutPaymentNotification
      * @param  array<string, mixed>  $context
      * @param  array<int, string>  $expectedGateways
      */
-    public function handle(array $payload, array $expectedGateways, ?string $callbackType = null, array $context = []): void
-    {
+    public function handle(
+        array $payload,
+        array $expectedGateways,
+        ?string $callbackType = null,
+        array $context = [],
+        ?WebhookPayload $webhookPayload = null,
+    ): void {
         if ($expectedGateways === []) {
             Log::warning('Checkout payment notification has no trusted gateway context', $this->logContext($context));
 
             return;
         }
 
-        $sessionId = $this->extractSessionId($payload, $expectedGateways);
+        $sessionId = $this->extractSessionId($payload, $webhookPayload);
 
         if ($sessionId === null) {
             Log::warning('Checkout payment notification missing session reference', $this->logContext($context));
@@ -49,16 +56,20 @@ final class ProcessCheckoutPaymentNotification
             return;
         }
 
-        $callbackType ??= $this->callbackResolver->resolveCallbackType($payload);
+        $callbackType ??= $webhookPayload !== null
+            ? UniversalPaymentStatusMapper::toCallbackType($webhookPayload->status)
+            : $this->callbackResolver->resolveCallbackType($payload);
 
         if ($callbackType === null) {
             return;
         }
 
+        $normalizedPayload = $this->mergeWebhookEvidence($payload, $webhookPayload);
+
         $result = $this->handleCallback->handle(
             sessionId: $sessionId,
             callbackType: $callbackType,
-            payload: $payload,
+            payload: $normalizedPayload,
             expectedGateways: $expectedGateways,
         );
 
@@ -73,16 +84,17 @@ final class ProcessCheckoutPaymentNotification
     /**
      * @param  array<string, mixed>  $payload
      */
-    private function extractSessionId(array $payload, array $expectedGateways): ?string
+    private function extractSessionId(array $payload, ?WebhookPayload $webhookPayload): ?string
     {
         $references = [];
 
-        if (array_intersect($expectedGateways, ['chip', 'cashier-chip']) !== []) {
+        if ($webhookPayload !== null) {
+            $references[] = $webhookPayload->reference;
+            $references[] = Arr::get($webhookPayload->metadata, 'checkout_session_id');
+        } else {
             $references[] = Arr::get($payload, 'reference');
-        }
-
-        if (in_array('cashier', $expectedGateways, true)) {
             $references[] = Arr::get($payload, 'metadata.checkout_session_id');
+            $references[] = Arr::get($payload, 'purchase.metadata.checkout_session_id');
             $references[] = Arr::get($payload, 'data.object.metadata.checkout_session_id');
             $references[] = Arr::get($payload, 'data.object.client_reference_id');
         }
@@ -100,6 +112,31 @@ final class ProcessCheckoutPaymentNotification
         }
 
         return null;
+    }
+
+    /**
+     * Enrich the callback payload with normalized evidence from WebhookPayload
+     * so CheckoutService's attempt fencing works uniformly for any gateway shape.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    private function mergeWebhookEvidence(array $payload, ?WebhookPayload $webhookPayload): array
+    {
+        if ($webhookPayload === null) {
+            return $payload;
+        }
+
+        if ($webhookPayload->paymentId !== '') {
+            $payload['payment_id'] = $webhookPayload->paymentId;
+        }
+
+        if ($webhookPayload->metadata !== []) {
+            $existingMetadata = is_array($payload['metadata'] ?? null) ? $payload['metadata'] : [];
+            $payload['metadata'] = array_replace($existingMetadata, $webhookPayload->metadata);
+        }
+
+        return $payload;
     }
 
     /**

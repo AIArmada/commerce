@@ -9,7 +9,7 @@ final class MissingPaymentGatewayException extends CheckoutException
     public static function noGatewayInstalled(): self
     {
         return new self(
-            'No payment gateway package is installed. Please install at least one of: aiarmada/cashier, aiarmada/cashier-chip, or aiarmada/chip',
+            'No payment gateway is registered. Install a first-party gateway (aiarmada/cashier, aiarmada/cashier-chip, aiarmada/chip) or tag a custom PaymentProcessorInterface / PaymentGatewayInterface.',
             ['available_packages' => ['aiarmada/cashier', 'aiarmada/cashier-chip', 'aiarmada/chip']],
         );
     }

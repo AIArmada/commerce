@@ -12,8 +12,12 @@ use AIArmada\Checkout\Data\PaymentResult;
 use AIArmada\Checkout\Data\PaymentStatus;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Runtime\ProviderAwarePaymentProcessorInterface;
+use AIArmada\Checkout\Runtime\ResolvesProviderCustomerDetails;
+use AIArmada\Checkout\Runtime\ResolvesProviderCustomerInterface;
+use AIArmada\Checkout\Runtime\WebhookCapablePaymentProcessorInterface;
 use AIArmada\Checkout\Support\CheckoutPaymentReference;
 use AIArmada\Checkout\Support\ResolvesFrozenBillable;
+use AIArmada\CommerceSupport\Contracts\Payment\WebhookHandlerInterface;
 use Throwable;
 
 /**
@@ -22,7 +26,7 @@ use Throwable;
  * Uses the Cashier package which wraps multiple payment gateways.
  * Requires a Billable customer model for payment processing.
  */
-final class CashierProcessor implements ProviderAwarePaymentProcessorInterface
+final class CashierProcessor implements ProviderAwarePaymentProcessorInterface, ResolvesProviderCustomerDetails, ResolvesProviderCustomerInterface, WebhookCapablePaymentProcessorInterface
 {
     use ResolvesFrozenBillable;
 
@@ -34,6 +38,55 @@ final class CashierProcessor implements ProviderAwarePaymentProcessorInterface
     public function getName(): string
     {
         return 'Cashier (Multi-Gateway)';
+    }
+
+    public function getWebhookHandler(): WebhookHandlerInterface
+    {
+        return app(StripeWebhookHandler::class);
+    }
+
+    public function getWebhookPath(): string
+    {
+        return 'stripe';
+    }
+
+    /** @return array{name?: mixed, email?: mixed, phone?: mixed} */
+    public function resolveProviderCustomerDetails(object $billable, ?string $provider = null): array
+    {
+        if (($provider ?? $this->resolveProvider()) !== 'chip') {
+            return [];
+        }
+
+        return [
+            'name' => method_exists($billable, 'chipName') ? $billable->chipName() : null,
+            'email' => method_exists($billable, 'chipEmail') ? $billable->chipEmail() : null,
+            'phone' => method_exists($billable, 'chipPhone') ? $billable->chipPhone() : null,
+        ];
+    }
+
+    public function resolveProviderCustomerId(
+        object $billable,
+        CheckoutSession $session,
+        ?string $provider = null,
+    ): ?string {
+        $resolvedProvider = is_string($provider) && mb_trim($provider) !== ''
+            ? mb_strtolower(mb_trim($provider))
+            : mb_strtolower((string) $this->resolveProvider());
+
+        $method = match ($resolvedProvider) {
+            'stripe' => 'stripeId',
+            'chip' => 'chipId',
+            default => null,
+        };
+
+        if ($method === null || ! method_exists($billable, $method)) {
+            return null;
+        }
+
+        /** @var mixed $value */
+        $value = $billable->{$method}();
+
+        return is_scalar($value) && mb_trim((string) $value) !== '' ? mb_trim((string) $value) : null;
     }
 
     public function isAvailable(CheckoutSession $session): bool

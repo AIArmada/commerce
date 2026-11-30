@@ -7,6 +7,7 @@ namespace AIArmada\Checkout\EntryPoints\Http\Controllers;
 use AIArmada\Checkout\Actions\BuildCheckoutSessionViewData;
 use AIArmada\Checkout\Actions\HandleCheckoutPaymentCallback;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
 use AIArmada\Checkout\Services\PaymentAttemptManager;
 use AIArmada\Checkout\Support\CheckoutCallbackTokenPolicy;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -119,7 +120,7 @@ final class PaymentCallbackController extends Controller
     private function resolveCallback(Request $request): ?array
     {
         $queryParam = config('checkout.defaults.session_query_param', 'session');
-        $sessionId = $request->query($queryParam) ?? $request->query('checkout_session_id');
+        $sessionId = $request->query($queryParam) ?? $request->post($queryParam) ?? $request->query('checkout_session_id') ?? $request->post('checkout_session_id');
 
         if (! is_string($sessionId) || ! Str::isUuid($sessionId)) {
             return null;
@@ -154,7 +155,10 @@ final class PaymentCallbackController extends Controller
         // block legitimate gateway callbacks.
         $token = $request->query('checkout_callback_token')
             ?? $request->query('callback_token')
-            ?? $request->query('token');
+            ?? $request->query('token')
+            ?? $request->post('checkout_callback_token')
+            ?? $request->post('callback_token')
+            ?? $request->post('token');
 
         if (! is_string($token) || ! app(CheckoutCallbackTokenPolicy::class)->isValid($session, $token)) {
             RateLimiter::hit($rateLimitKey, $decaySeconds);
@@ -180,6 +184,19 @@ final class PaymentCallbackController extends Controller
             return ['matched' => false, 'gateway' => null];
         }
 
+        $routeGateway = $route->getName() !== null && str_starts_with($route->getName(), 'checkout.payment.gateway.')
+            ? $route->parameter('gateway')
+            : null;
+
+        if (is_string($routeGateway) && $routeGateway !== '') {
+            $resolver = app(PaymentGatewayResolverInterface::class);
+
+            return [
+                'matched' => true,
+                'gateway' => $resolver->hasGateway($routeGateway) ? $routeGateway : null,
+            ];
+        }
+
         $routeName = $route->getName();
 
         if (! is_string($routeName)) {
@@ -194,12 +211,15 @@ final class PaymentCallbackController extends Controller
             return ['matched' => true, 'gateway' => null];
         }
 
-        $configuredGateways = config("checkout.routes.callbacks.{$callbackType}", []);
+        if (! is_string($gateway) || $gateway === '') {
+            return ['matched' => true, 'gateway' => null];
+        }
 
-        if (! is_array($configuredGateways)
-            || ! is_string($gateway)
-            || ! array_key_exists($gateway, $configuredGateways)
-        ) {
+        $configuredGateways = config("checkout.routes.callbacks.{$callbackType}", []);
+        $isConfigured = is_array($configuredGateways) && array_key_exists($gateway, $configuredGateways);
+        $isRegistered = app(PaymentGatewayResolverInterface::class)->hasGateway($gateway);
+
+        if (! $isConfigured && ! $isRegistered) {
             return ['matched' => true, 'gateway' => null];
         }
 

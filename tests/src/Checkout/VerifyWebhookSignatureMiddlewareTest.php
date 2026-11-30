@@ -105,7 +105,7 @@ it('rejects unsigned query parameters on a correctly signed Stripe webhook', fun
     $payload = json_encode([
         'id' => 'evt_checkout_signed',
         'type' => 'checkout.session.completed',
-        'data' => ['object' => ['payment_status' => 'unpaid']],
+        'data' => ['object' => ['payment_status' => 'unpaid', 'client_reference_id' => 'chk_' . Str::uuid()]],
     ], JSON_THROW_ON_ERROR);
     $timestamp = time();
     $signature = hash_hmac('sha256', $timestamp . '.' . $payload, 'checkout-test-signing-secret');
@@ -122,6 +122,27 @@ it('rejects unsigned query parameters on a correctly signed Stripe webhook', fun
 
     expect($validator->isValid($signed, $config))->toBeTrue()
         ->and($validator->isValid($injected, $config))->toBeFalse();
+});
+
+it('rejects signed Stripe webhooks without a checkout session reference', function (): void {
+    config()->set('checkout.webhooks.verify_signature', true);
+    config()->set('checkout.webhooks.stripe.secret', 'checkout-test-signing-secret');
+
+    $payload = json_encode([
+        'id' => 'evt_unrelated',
+        'type' => 'payment_intent.succeeded',
+        'data' => ['object' => ['id' => 'pi_unrelated', 'status' => 'succeeded']],
+    ], JSON_THROW_ON_ERROR);
+    $timestamp = time();
+    $signature = hash_hmac('sha256', $timestamp . '.' . $payload, 'checkout-test-signing-secret');
+    $request = Request::create('/webhooks/stripe', 'POST', server: [
+        'CONTENT_TYPE' => 'application/json',
+        'HTTP_STRIPE_SIGNATURE' => "t={$timestamp},v1={$signature}",
+    ], content: $payload);
+
+    $config = app(WebhookConfigRepository::class)->getConfig('checkout.webhook.stripe');
+
+    expect(app(CheckoutSpatieSignatureValidator::class)->isValid($request, $config))->toBeFalse();
 });
 
 it('rejects query-only webhook references even when signature verification is disabled', function (): void {
@@ -143,7 +164,7 @@ it('deduplicates signed checkout replays and ignores provider-supplied owner met
         'id' => 'evt_checkout_replay',
         'object' => 'event',
         'type' => 'payment_intent.succeeded',
-        'data' => ['object' => ['id' => 'pi_checkout_replay', 'object' => 'payment_intent']],
+        'data' => ['object' => ['id' => 'pi_checkout_replay', 'object' => 'payment_intent', 'metadata' => ['checkout_session_id' => 'chk_' . Str::uuid()]]],
     ];
     $timestamp = time();
 
@@ -159,7 +180,8 @@ it('deduplicates signed checkout replays and ignores provider-supplied owner met
         expect(app(CheckoutSpatieSignatureValidator::class)->isValid($injected, $config))->toBeFalse();
 
         $request = Request::create('/webhooks/stripe', 'POST', server: $headers, content: $body);
-        expect((new CheckoutWebhookController)($request, $config)->getStatusCode())->toBe(200);
+        $request->setRouteResolver(static fn () => Route::getRoutes()->getByName('checkout.webhook.stripe'));
+        expect((new CheckoutWebhookController)($request)->getStatusCode())->toBe(200);
     }
 
     $calls = WebhookCall::query()->where('name', 'checkout.webhook.stripe')->orderBy('id')->get();

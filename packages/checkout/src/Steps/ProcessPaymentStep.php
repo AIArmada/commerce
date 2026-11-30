@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Steps;
 
+use AIArmada\Checkout\Contracts\CurrencyAwarePaymentRefund;
 use AIArmada\Checkout\Contracts\PaymentCompensationInterface;
 use AIArmada\Checkout\Data\PaymentAttemptClaim;
 use AIArmada\Checkout\Data\PaymentClaimStatus;
@@ -14,6 +15,7 @@ use AIArmada\Checkout\Data\PaymentStatus;
 use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Data\StepStatus;
 use AIArmada\Checkout\Events\CheckoutPaymentCompleted;
+use AIArmada\Checkout\Exceptions\MissingPaymentGatewayException;
 use AIArmada\Checkout\Exceptions\PaymentAttemptExecutionException;
 use AIArmada\Checkout\Exceptions\PaymentException;
 use AIArmada\Checkout\Models\CheckoutSession;
@@ -84,14 +86,21 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
             return $errors;
         }
 
-        $gateway = $session->selected_payment_gateway ?? config('checkout.payment.default_gateway');
-
         // An attempt that must be reconciled is validated against its frozen
         // gateway, never against a newly selected one that does not own it.
-        $gatewayToValidate = $this->attemptManager()->reconcilableGateway($session) ?? $gateway;
+        $gatewayToValidate = $this->attemptManager()->reconcilableGateway($session)
+            ?? $session->selected_payment_gateway;
 
-        if ($gatewayToValidate !== null && ! $this->paymentResolver->hasGateway($gatewayToValidate)) {
-            $errors['payment_gateway'] = "Selected payment gateway '{$gatewayToValidate}' is not available";
+        if ($gatewayToValidate !== null) {
+            if (! $this->paymentResolver->hasGateway($gatewayToValidate)) {
+                $errors['payment_gateway'] = "Selected payment gateway '{$gatewayToValidate}' is not available";
+            }
+        } else {
+            try {
+                $this->paymentResolver->getDefaultGateway();
+            } catch (MissingPaymentGatewayException) {
+                $errors['payment_gateway'] = 'No payment gateway is available';
+            }
         }
 
         return $errors;
@@ -312,8 +321,31 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
             $processor = $this->paymentResolver->resolve($gateway);
 
             if (! $processor instanceof PaymentCompensationInterface) {
-                return $this->failed('Payment processor cannot compensate this payment', [
-                    'payment' => 'The resolved processor must support refunds and voids',
+                if ($operation === 'refund' && ! $this->attemptManager()->hasPendingCompensation($session)) {
+                    $reason = 'Checkout compensation';
+                    $amount = $paymentData['amount'] ?? $frozenClaim['amount'] ?? $session->grand_total;
+                    $amount = is_int($amount) && $amount >= 0 ? $amount : $session->grand_total;
+                    $result = $processor->refund($paymentId, $amount, $reason);
+
+                    if ($result->status === PaymentStatus::Refunded) {
+                        return $this->compensated(
+                            $result->message ?? 'Payment compensated',
+                            [
+                                'operation' => $operation,
+                                'payment_id' => $paymentId,
+                                'payment_status' => $result->status->value,
+                                'provider' => $result->provider ?? $provider,
+                                'gateway_response' => $result->gatewayResponse,
+                            ],
+                        );
+                    }
+                }
+
+                return $this->observed('Payment compensation requires manual reconciliation', [
+                    'operation' => $operation,
+                    'payment_id' => $paymentId,
+                    'payment_status' => $paymentStatus->value,
+                    'provider' => $provider,
                 ]);
             }
 
@@ -328,8 +360,9 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
                 $reason = 'Checkout compensation';
                 $amount = $paymentData['amount'] ?? $frozenClaim['amount'] ?? $session->grand_total;
                 $amount = is_int($amount) && $amount >= 0 ? $amount : $session->grand_total;
+                $currency = $frozenClaim['currency'] ?? $paymentData['currency'] ?? $session->currency;
                 $result = $operation === 'refund'
-                    ? $this->refund($processor, $provider, $paymentId, $amount, $reason)
+                    ? $this->refund($processor, $provider, $paymentId, $amount, $reason, (string) $currency)
                     : $this->void($processor, $provider, $paymentId, $reason);
             }
 
@@ -416,7 +449,12 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
         string $paymentId,
         int $amount,
         string $reason,
+        string $currency,
     ): PaymentResult {
+        if ($processor instanceof CurrencyAwarePaymentRefund) {
+            return $processor->refundInCurrency($paymentId, $amount, $currency, $reason);
+        }
+
         if (
             is_string($provider)
             && $provider !== ''

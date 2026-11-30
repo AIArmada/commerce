@@ -8,16 +8,20 @@ use AIArmada\Checkout\Contracts\PaymentCompensationInterface;
 use AIArmada\Checkout\Data\PaymentRequest;
 use AIArmada\Checkout\Data\PaymentResult;
 use AIArmada\Checkout\Models\CheckoutSession;
-use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
+use AIArmada\Checkout\Runtime\ResolvesProviderCustomerDetails;
+use AIArmada\Checkout\Runtime\ResolvesProviderCustomerInterface;
+use AIArmada\Checkout\Runtime\WebhookCapablePaymentProcessorInterface;
 use AIArmada\Checkout\Support\ChipPaymentStatusMapper;
 use AIArmada\Checkout\Support\ChipPurchasePayloadBuilder;
 use AIArmada\Checkout\Support\NormalizesCallbackAmounts;
 use AIArmada\Chip\Facades\Chip;
 use AIArmada\Chip\Features\Collect\Api\PurchaseMirror;
+use AIArmada\Chip\Gateways\ChipWebhookHandler;
+use AIArmada\CommerceSupport\Contracts\Payment\WebhookHandlerInterface;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-final class ChipProcessor implements PaymentCompensationInterface, PaymentProcessorInterface
+final class ChipProcessor implements PaymentCompensationInterface, ResolvesProviderCustomerDetails, ResolvesProviderCustomerInterface, WebhookCapablePaymentProcessorInterface
 {
     use NormalizesCallbackAmounts;
 
@@ -45,6 +49,41 @@ final class ChipProcessor implements PaymentCompensationInterface, PaymentProces
 
         return filled(config('chip.collect.brand_id'))
             && filled(config('chip.collect.api_key'));
+    }
+
+    public function getWebhookHandler(): WebhookHandlerInterface
+    {
+        return app(ChipWebhookHandler::class);
+    }
+
+    public function getWebhookPath(): string
+    {
+        return 'chip';
+    }
+
+    /** @return array{name?: mixed, email?: mixed, phone?: mixed} */
+    public function resolveProviderCustomerDetails(object $billable, ?string $provider = null): array
+    {
+        return [
+            'name' => method_exists($billable, 'chipName') ? $billable->chipName() : null,
+            'email' => method_exists($billable, 'chipEmail') ? $billable->chipEmail() : null,
+            'phone' => method_exists($billable, 'chipPhone') ? $billable->chipPhone() : null,
+        ];
+    }
+
+    public function resolveProviderCustomerId(
+        object $billable,
+        CheckoutSession $session,
+        ?string $provider = null,
+    ): ?string {
+        if (! method_exists($billable, 'chipId')) {
+            return null;
+        }
+
+        /** @var mixed $value */
+        $value = $billable->chipId();
+
+        return is_scalar($value) && mb_trim((string) $value) !== '' ? mb_trim((string) $value) : null;
     }
 
     public function createPayment(CheckoutSession $session, PaymentRequest $request): PaymentResult
