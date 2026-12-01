@@ -225,7 +225,7 @@ test('supports explicit host lifecycle and part vocabularies without weakening t
 
         protected function acceptsReferenceStatus(string $status): bool
         {
-            return $status === 'reviewed';
+            return $status === 'reviewed' || parent::acceptsReferenceStatus($status);
         }
 
         protected function acceptsReferencePartType(string $type): bool
@@ -242,7 +242,37 @@ test('supports explicit host lifecycle and part vocabularies without weakening t
     ]);
 
     expect($host->save())->toBeTrue()
-        ->and($host->getRawOriginal('status'))->toBe('reviewed');
+        ->and($host->getRawOriginal('status'))->toBe('reviewed')
+        ->and($host->published_at)->toBeNull()
+        ->and($host->getPartsGrouped())->toBe([
+            ['type' => 'host-section', 'label' => 'host-section', 'value' => 'Introduction'],
+        ]);
+
+    expect($host->forceFill(['status' => 'published'])->save())->toBeTrue()
+        ->and($host->published_at)->not->toBeNull();
+
+    $publishedAt = $host->published_at;
+
+    expect($host->forceFill(['status' => 'reviewed'])->save())->toBeTrue()
+        ->and($host->published_at)->toEqual($publishedAt);
+
+    expect($host->forceFill(['status' => 'draft'])->save())->toBeTrue()
+        ->and($host->published_at)->toBeNull();
+
+    expect($host->forceFill(['status' => 'reviewed'])->save())->toBeTrue()
+        ->and($host->published_at)->toBeNull();
+
+    expect(fn (): bool => $host->forceFill([
+        'reference_parts' => [['type' => 'host-section', 'value' => null, 'label' => '   ']],
+    ])->save())->toThrow(ValidationException::class, 'Invalid reference_parts');
+
+    expect(fn (): bool => $host->forceFill([
+        'reference_parts' => [['type' => 'host-section', 'value' => '1', 'label' => 123]],
+    ])->save())->toThrow(ValidationException::class, 'Invalid reference_parts');
+
+    $host->forceFill([
+        'reference_parts' => [['type' => 'host-section', 'value' => null, 'label' => 'Introduction']],
+    ]);
 
     expect(fn (): bool => $host->forceFill(['status' => 'unknown'])->save())
         ->toThrow(ValidationException::class, 'Invalid reference status');
