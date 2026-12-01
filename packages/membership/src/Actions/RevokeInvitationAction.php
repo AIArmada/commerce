@@ -11,6 +11,7 @@ use AIArmada\Membership\Support\MembershipUserModel;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 final class RevokeInvitationAction
 {
@@ -32,7 +33,9 @@ final class RevokeInvitationAction
                 ->whereKey($guardedInvitation->getKey())
                 ->firstOrFail();
 
-            $lockedInvitation->transitionStatusTo(InvitationStatus::Revoked, $actor)->save();
+            if (! $lockedInvitation->transitionStatusTo(InvitationStatus::Revoked, $actor)->save()) {
+                throw new RuntimeException('Membership invitation revocation was cancelled.');
+            }
         });
     }
 }

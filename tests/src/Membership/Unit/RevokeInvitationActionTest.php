@@ -10,6 +10,7 @@ use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Models\MembershipInvitation;
 use AIArmada\Membership\Tests\Fixtures\TestSubject;
 use AIArmada\Membership\Tests\MembershipTestCase;
+use Illuminate\Contracts\Events\Dispatcher;
 
 uses(MembershipTestCase::class);
 
@@ -93,4 +94,27 @@ it('does not revoke an invitation whose expiry has been materialized', function 
     ))->toThrow(LogicException::class);
 
     expect($this->invitation->fresh()->revoked_at)->toBeNull();
+});
+
+it('throws and preserves the pending invitation when revocation persistence is cancelled', function (): void {
+    $invitation = $this->invitation;
+    $originalAttributes = $invitation->refresh()->getRawOriginal();
+    $dispatcher = app(Dispatcher::class);
+    MembershipInvitation::setEventDispatcher(clone $dispatcher);
+
+    try {
+        MembershipInvitation::updating(fn (MembershipInvitation $record): ?bool => $record->getKey() === $invitation->getKey() ? false : null);
+
+        expect(fn () => RevokeInvitationAction::make()->handle(
+            invitation: $invitation,
+            actor: $this->revoker,
+        ))->toThrow(RuntimeException::class, 'Membership invitation revocation was cancelled.');
+    } finally {
+        MembershipInvitation::setEventDispatcher($dispatcher);
+    }
+
+    expect($invitation->refresh()->getRawOriginal())->toBe($originalAttributes)
+        ->and($invitation->status)->toBe(InvitationStatus::Pending)
+        ->and($invitation->revoked_at)->toBeNull()
+        ->and($invitation->revoked_by)->toBeNull();
 });
