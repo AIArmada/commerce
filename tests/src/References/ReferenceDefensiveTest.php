@@ -217,8 +217,7 @@ test('effective contributors respect suppressed global parent inheritance', func
 test('supports explicit host lifecycle and part vocabularies without weakening the default model', function (): void {
     config()->set('references.owner.enabled', false);
 
-    $host = new class extends Reference
-    {
+    $host = new class extends Reference {
         protected function casts(): array
         {
             return [...parent::casts(), 'status' => 'string'];
