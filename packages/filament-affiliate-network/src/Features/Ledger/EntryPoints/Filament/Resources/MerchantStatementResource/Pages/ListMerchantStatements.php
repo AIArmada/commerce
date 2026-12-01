@@ -6,6 +6,7 @@ namespace AIArmada\FilamentAffiliateNetwork\Features\Ledger\EntryPoints\Filament
 
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\GenerateMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use AIArmada\AffiliateNetwork\Platform\RelatedModelResolver;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
@@ -56,9 +57,10 @@ final class ListMerchantStatements extends ListRecords
                         ->whereKey((string) $data['site_id'])
                         ->firstOrFail());
 
-                    $owner = OwnerContext::resolve();
+                    $config = OwnerScopeConfigFactory::forModelClass(RelatedModelResolver::resolve('site'));
+                    $owner = OwnerContext::resolveConfigured($config);
 
-                    if (OwnerScopeConfigFactory::fromConfig('affiliate-network.owner')->enabled) {
+                    if ($config->enabled) {
                         OwnerContext::assertResolvedOrExplicitGlobal($owner);
                     }
 
