@@ -1,0 +1,3378 @@
+{
+  "inventory_head": "370f65436aeb43511b3a9a04a10dac7839494b97",
+  "base": "4c3ac9452dcb64923c7024a657e27742041091f9",
+  "files": 10784,
+  "blocks": 7738,
+  "keep": {
+    "demo/bootstrap/app.php": {
+      "16": [
+        16,
+        "external"
+      ]
+    },
+    "demo/config/permission.php": {
+      "112": [
+        116,
+        "external"
+      ]
+    },
+    "packages/addressing/config/addressing.php": {
+      "474": [
+        474,
+        "config"
+      ],
+      "475": [
+        475,
+        "config"
+      ],
+      "476": [
+        476,
+        "config"
+      ],
+      "477": [
+        477,
+        "config"
+      ],
+      "478": [
+        478,
+        "config"
+      ],
+      "479": [
+        479,
+        "config"
+      ],
+      "480": [
+        480,
+        "config"
+      ],
+      "481": [
+        481,
+        "config"
+      ],
+      "482": [
+        482,
+        "config"
+      ],
+      "483": [
+        483,
+        "config"
+      ],
+      "484": [
+        484,
+        "config"
+      ],
+      "502": [
+        503,
+        "config"
+      ],
+      "508": [
+        508,
+        "config"
+      ],
+      "981": [
+        981,
+        "config"
+      ],
+      "983": [
+        983,
+        "config"
+      ],
+      "1001": [
+        1001,
+        "config"
+      ],
+      "1003": [
+        1003,
+        "config"
+      ]
+    },
+    "packages/addressing/src/Features/Geography/Actions/SeedAddressCitiesAction.php": {
+      "86": [
+        87,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Features/Geography/Actions/SeedAddressCountriesAction.php": {
+      "103": [
+        104,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Features/Geography/Actions/ValidateAreaAssignmentsAction.php": {
+      "115": [
+        116,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Afghanistan/AfghanistanAddressFormatter.php": {
+      "20": [
+        21,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Aland/AlandAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Aland/AlandGeographyProvider.php": {
+      "39": [
+        39,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Albania/AlbaniaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Algeria/AlgeriaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/AmericanSamoa/AmericanSamoaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Andorra/AndorraAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Andorra/AndorraGeographyProvider.php": {
+      "39": [
+        39,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Angola/AngolaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Angola/AngolaGeographyProvider.php": {
+      "72": [
+        74,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Anguilla/AnguillaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Anguilla/AnguillaGeographyProvider.php": {
+      "39": [
+        39,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/AntiguaAndBarbuda/AntiguaAndBarbudaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Argentina/ArgentinaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Argentina/ArgentinaGeographyProvider.php": {
+      "40": [
+        42,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Armenia/ArmeniaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Aruba/ArubaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Australia/AustraliaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Australia/AustraliaGeographyProvider.php": {
+      "117": [
+        117,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Austria/AustriaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Azerbaijan/AzerbaijanAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Azerbaijan/AzerbaijanGeographyProvider.php": {
+      "39": [
+        39,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Bahamas/BahamasAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Bahrain/BahrainAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Bangladesh/BangladeshAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Barbados/BarbadosAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Barbados/BarbadosGeographyProvider.php": {
+      "39": [
+        39,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Belarus/BelarusAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Belgium/BelgiumAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Belize/BelizeAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Benin/BeninAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Bermuda/BermudaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Bermuda/BermudaGeographyProvider.php": {
+      "39": [
+        39,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Bhutan/BhutanAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Bolivia/BoliviaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/BosniaAndHerzegovina/BosniaAndHerzegovinaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Botswana/BotswanaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Brazil/BrazilAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Brazil/BrazilGeographyProvider.php": {
+      "114": [
+        114,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Brunei/BruneiAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Brunei/BruneiGeographyProvider.php": {
+      "116": [
+        116,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Bulgaria/BulgariaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/BurkinaFaso/BurkinaFasoAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Burundi/BurundiAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Cambodia/CambodiaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Cambodia/CambodiaGeographyProvider.php": {
+      "72": [
+        72,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Cameroon/CameroonAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Canada/CanadaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Canada/CanadaGeographyProvider.php": {
+      "40": [
+        42,
+        "external"
+      ],
+      "131": [
+        131,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/CapeVerde/CapeVerdeAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/CaribbeanNetherlands/CaribbeanNetherlandsAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/CaymanIslands/CaymanIslandsAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/CentralAfricanRepublic/CentralAfricanRepublicAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Chad/ChadAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Chile/ChileAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/China/ChinaAddressFormatter.php": {
+      "20": [
+        21,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Colombia/ColombiaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Comoros/ComorosAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Congo/CongoAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/CostaRica/CostaRicaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Croatia/CroatiaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Cuba/CubaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Cyprus/CyprusAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/CzechRepublic/CzechRepublicAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/CzechRepublic/CzechRepublicGeographyProvider.php": {
+      "39": [
+        39,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/DemocraticRepublicOfCongo/DemocraticRepublicOfCongoAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Denmark/DenmarkAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Djibouti/DjiboutiAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Dominica/DominicaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/DominicanRepublic/DominicanRepublicAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Ecuador/EcuadorAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Egypt/EgyptAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/ElSalvador/ElSalvadorAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/EquatorialGuinea/EquatorialGuineaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Eritrea/EritreaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Estonia/EstoniaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Eswatini/EswatiniAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Ethiopia/EthiopiaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/FaroeIslands/FaroeIslandsAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/FaroeIslands/FaroeIslandsGeographyProvider.php": {
+      "39": [
+        39,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Fiji/FijiAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Finland/FinlandAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/France/FranceAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/FrenchGuiana/FrenchGuianaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/FrenchPolynesia/FrenchPolynesiaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/FrenchSouthernTerritories/FrenchSouthernTerritoriesAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Gabon/GabonAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Gambia/GambiaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Georgia/GeorgiaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Germany/GermanyAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Ghana/GhanaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Greece/GreeceAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Greece/GreeceGeographyProvider.php": {
+      "39": [
+        39,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Greenland/GreenlandAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Grenada/GrenadaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Guadeloupe/GuadeloupeAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Guam/GuamAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Guatemala/GuatemalaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Guernsey/GuernseyAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Guinea/GuineaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/GuineaBissau/GuineaBissauAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Guyana/GuyanaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Haiti/HaitiAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Haiti/HaitiGeographyProvider.php": {
+      "39": [
+        39,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Honduras/HondurasAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/HongKong/HongKongAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Hungary/HungaryAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Iceland/IcelandAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/India/IndiaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Indonesia/IndonesiaGeographyProvider.php": {
+      "120": [
+        122,
+        "external"
+      ],
+      "124": [
+        125,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Iran/IranAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Iraq/IraqAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Ireland/IrelandAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Ireland/IrelandGeographyProvider.php": {
+      "39": [
+        39,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/IsleOfMan/IsleOfManAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Italy/ItalyAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/IvoryCoast/IvoryCoastAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Jamaica/JamaicaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Japan/JapanAddressFormatter.php": {
+      "20": [
+        24,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Jersey/JerseyAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Jordan/JordanAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Kazakhstan/KazakhstanAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Kenya/KenyaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Kiribati/KiribatiAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Kiribati/KiribatiGeographyProvider.php": {
+      "39": [
+        39,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Kosovo/KosovoAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Kuwait/KuwaitAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Kyrgyzstan/KyrgyzstanAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Laos/LaosAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Latvia/LatviaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Latvia/LatviaGeographyProvider.php": {
+      "39": [
+        39,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Lebanon/LebanonAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Lebanon/LebanonGeographyProvider.php": {
+      "39": [
+        41,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Lesotho/LesothoAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Liberia/LiberiaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Liberia/LiberiaGeographyProvider.php": {
+      "39": [
+        40,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Libya/LibyaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Liechtenstein/LiechtensteinAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Lithuania/LithuaniaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Luxembourg/LuxembourgAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Luxembourg/LuxembourgGeographyProvider.php": {
+      "39": [
+        39,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Madagascar/MadagascarAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Malawi/MalawiAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Malaysia/MalaysiaGeographyProvider.php": {
+      "187": [
+        187,
+        "external"
+      ],
+      "200": [
+        200,
+        "external"
+      ],
+      "219": [
+        219,
+        "external"
+      ],
+      "223": [
+        223,
+        "external"
+      ],
+      "236": [
+        237,
+        "external"
+      ],
+      "284": [
+        284,
+        "external"
+      ],
+      "288": [
+        288,
+        "external"
+      ],
+      "310": [
+        310,
+        "external"
+      ],
+      "339": [
+        339,
+        "external"
+      ],
+      "367": [
+        367,
+        "external"
+      ],
+      "377": [
+        377,
+        "external"
+      ],
+      "393": [
+        393,
+        "external"
+      ],
+      "397": [
+        397,
+        "external"
+      ],
+      "429": [
+        429,
+        "external"
+      ],
+      "461": [
+        461,
+        "external"
+      ],
+      "495": [
+        495,
+        "external"
+      ],
+      "511": [
+        511,
+        "external"
+      ],
+      "521": [
+        521,
+        "external"
+      ],
+      "537": [
+        537,
+        "external"
+      ],
+      "547": [
+        547,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Maldives/MaldivesAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Mali/MaliAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Malta/MaltaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Malta/MaltaGeographyProvider.php": {
+      "39": [
+        39,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/MarshallIslands/MarshallIslandsAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Martinique/MartiniqueAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Mauritania/MauritaniaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Mauritius/MauritiusAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Mayotte/MayotteAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Mexico/MexicoAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Mexico/MexicoGeographyProvider.php": {
+      "72": [
+        74,
+        "external"
+      ],
+      "115": [
+        115,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Micronesia/MicronesiaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Moldova/MoldovaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Moldova/MoldovaGeographyProvider.php": {
+      "39": [
+        39,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Monaco/MonacoAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Mongolia/MongoliaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Montenegro/MontenegroAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Montserrat/MontserratAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Montserrat/MontserratGeographyProvider.php": {
+      "39": [
+        39,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Morocco/MoroccoAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Mozambique/MozambiqueAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Myanmar/MyanmarAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Namibia/NamibiaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Nauru/NauruAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Nepal/NepalAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Netherlands/NetherlandsAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Netherlands/NetherlandsGeographyProvider.php": {
+      "39": [
+        39,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/NewCaledonia/NewCaledoniaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/NewZealand/NewZealandAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Nicaragua/NicaraguaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Niger/NigerAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Nigeria/NigeriaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Niue/NiueAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/NorthKorea/NorthKoreaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/NorthMacedonia/NorthMacedoniaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Norway/NorwayAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Oman/OmanAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Pakistan/PakistanAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Palau/PalauAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Palestine/PalestineAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Panama/PanamaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/PapuaNewGuinea/PapuaNewGuineaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Paraguay/ParaguayAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Peru/PeruAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Philippines/PhilippinesAddressFormatter.php": {
+      "20": [
+        22,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Poland/PolandAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Poland/PolandGeographyProvider.php": {
+      "39": [
+        39,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Portugal/PortugalAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/PuertoRico/PuertoRicoAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Qatar/QatarAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Reunion/ReunionAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Romania/RomaniaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Russia/RussiaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Rwanda/RwandaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/SaintBarthelemy/SaintBarthelemyAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/SaintHelena/SaintHelenaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/SaintHelena/SaintHelenaGeographyProvider.php": {
+      "39": [
+        39,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/SaintKittsAndNevis/SaintKittsAndNevisAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/SaintKittsAndNevis/SaintKittsAndNevisGeographyProvider.php": {
+      "39": [
+        39,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/SaintLucia/SaintLuciaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/SaintLucia/SaintLuciaGeographyProvider.php": {
+      "39": [
+        39,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/SaintMartin/SaintMartinAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/SaintPierreAndMiquelon/SaintPierreAndMiquelonAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/SaintVincentAndTheGrenadines/SaintVincentAndTheGrenadinesAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/SaintVincentAndTheGrenadines/SaintVincentAndTheGrenadinesGeographyProvider.php": {
+      "39": [
+        39,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Samoa/SamoaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/SanMarino/SanMarinoAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/SaoTomeAndPrincipe/SaoTomeAndPrincipeAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/SaudiArabia/SaudiArabiaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/SaudiArabia/SaudiArabiaGeographyProvider.php": {
+      "39": [
+        40,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Senegal/SenegalAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Serbia/SerbiaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Seychelles/SeychellesAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/SierraLeone/SierraLeoneAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/SierraLeone/SierraLeoneGeographyProvider.php": {
+      "111": [
+        111,
+        "external"
+      ],
+      "118": [
+        118,
+        "external"
+      ],
+      "122": [
+        122,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Slovakia/SlovakiaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Slovakia/SlovakiaGeographyProvider.php": {
+      "39": [
+        39,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Slovenia/SloveniaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/SolomonIslands/SolomonIslandsAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Somalia/SomaliaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/SouthAfrica/SouthAfricaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/SouthKorea/SouthKoreaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/SouthSudan/SouthSudanAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Spain/SpainAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/SriLanka/SriLankaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Sudan/SudanAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Suriname/SurinameAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Sweden/SwedenAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Sweden/SwedenGeographyProvider.php": {
+      "39": [
+        39,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Switzerland/SwitzerlandAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Syria/SyriaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Taiwan/TaiwanAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Taiwan/TaiwanGeographyProvider.php": {
+      "39": [
+        39,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Tajikistan/TajikistanAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Tanzania/TanzaniaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Thailand/ThailandAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/TimorLeste/TimorLesteAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/TimorLeste/TimorLesteGeographyProvider.php": {
+      "161": [
+        161,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Togo/TogoAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Tonga/TongaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/TrinidadAndTobago/TrinidadAndTobagoAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Tunisia/TunisiaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Turkiye/TurkiyeAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Turkmenistan/TurkmenistanAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/TurksAndCaicos/TurksAndCaicosAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/TurksAndCaicos/TurksAndCaicosGeographyProvider.php": {
+      "39": [
+        39,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Tuvalu/TuvaluAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Tuvalu/TuvaluGeographyProvider.php": {
+      "99": [
+        100,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/USMinorOutlyingIslands/USMinorOutlyingIslandsAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/USVirginIslands/USVirginIslandsAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Uganda/UgandaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Ukraine/UkraineAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/UnitedArabEmirates/UnitedArabEmiratesAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/UnitedKingdom/UnitedKingdomAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/UnitedStates/UnitedStatesAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/UnitedStates/UnitedStatesGeographyProvider.php": {
+      "132": [
+        133,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Uruguay/UruguayAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Uzbekistan/UzbekistanAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Vanuatu/VanuatuAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Venezuela/VenezuelaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Vietnam/VietnamAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/WallisAndFutuna/WallisAndFutunaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Yemen/YemenAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Zambia/ZambiaAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Geography/Zimbabwe/ZimbabweAddressFormatter.php": {
+      "20": [
+        20,
+        "external"
+      ]
+    },
+    "packages/addressing/src/Support/AddressCountryResolver.php": {
+      "74": [
+        76,
+        "external"
+      ]
+    },
+    "packages/affiliates/config/affiliates.php": {
+      "64": [
+        64,
+        "config"
+      ],
+      "127": [
+        127,
+        "config"
+      ],
+      "207": [
+        207,
+        "config"
+      ],
+      "224": [
+        224,
+        "config"
+      ],
+      "251": [
+        251,
+        "config"
+      ],
+      "267": [
+        268,
+        "config"
+      ],
+      "287": [
+        287,
+        "config"
+      ],
+      "319": [
+        319,
+        "config"
+      ],
+      "356": [
+        356,
+        "config"
+      ],
+      "375": [
+        375,
+        "config"
+      ],
+      "385": [
+        385,
+        "config"
+      ],
+      "387": [
+        387,
+        "config"
+      ],
+      "391": [
+        391,
+        "config"
+      ],
+      "397": [
+        397,
+        "config"
+      ],
+      "454": [
+        454,
+        "config"
+      ],
+      "456": [
+        456,
+        "config"
+      ],
+      "457": [
+        457,
+        "config"
+      ]
+    },
+    "packages/affiliates/src/Features/Conversions/Actions/ApplyConversionAccounting.php": {
+      "441": [
+        444,
+        "external"
+      ]
+    },
+    "packages/affiliates/src/Features/Identity/Actions/ClaimAffiliateIdentity.php": {
+      "84": [
+        85,
+        "external"
+      ]
+    },
+    "packages/cart/config/cart.php": {
+      "20": [
+        20,
+        "config"
+      ],
+      "31": [
+        31,
+        "config"
+      ],
+      "39": [
+        39,
+        "config"
+      ],
+      "86": [
+        86,
+        "config"
+      ]
+    },
+    "packages/cart/src/Features/LiveCart/Persistence/DatabaseStorage.php": {
+      "966": [
+        971,
+        "external"
+      ]
+    },
+    "packages/cashier-chip/src/Concerns/PerformsCharges.php": {
+      "139": [
+        139,
+        "external"
+      ]
+    },
+    "packages/cashier-chip/src/Features/PaymentMethods/Persistence/PaymentMethodStore.php": {
+      "42": [
+        43,
+        "external"
+      ]
+    },
+    "packages/cashier-chip/src/Invoice/Invoice.php": {
+      "82": [
+        82,
+        "external"
+      ]
+    },
+    "packages/cashier-chip/src/Payment/InvoicePayment.php": {
+      "46": [
+        46,
+        "external"
+      ]
+    },
+    "packages/cashier/config/cashier.php": {
+      "91": [
+        91,
+        "config"
+      ],
+      "94": [
+        94,
+        "config"
+      ],
+      "97": [
+        97,
+        "config"
+      ],
+      "100": [
+        100,
+        "config"
+      ],
+      "103": [
+        103,
+        "config"
+      ],
+      "106": [
+        106,
+        "config"
+      ]
+    },
+    "packages/cashier/src/Checkout/CartCheckoutBuilder.php": {
+      "292": [
+        293,
+        "external"
+      ],
+      "304": [
+        305,
+        "external"
+      ]
+    },
+    "packages/cashier/src/Drivers/Chip/ChipInvoice.php": {
+      "160": [
+        160,
+        "external"
+      ],
+      "180": [
+        180,
+        "external"
+      ]
+    },
+    "packages/cashier/src/Drivers/Chip/ChipInvoiceLineItem.php": {
+      "69": [
+        69,
+        "external"
+      ]
+    },
+    "packages/cashier/src/Drivers/Chip/ChipPayment.php": {
+      "181": [
+        181,
+        "external"
+      ],
+      "195": [
+        195,
+        "external"
+      ],
+      "289": [
+        289,
+        "external"
+      ]
+    },
+    "packages/cashier/src/Drivers/ChipGateway.php": {
+      "553": [
+        553,
+        "external"
+      ]
+    },
+    "packages/cashier/src/Drivers/Stripe/StripePayment.php": {
+      "57": [
+        58,
+        "external"
+      ]
+    },
+    "packages/cashier/src/Drivers/Stripe/StripeSubscriptionBuilder.php": {
+      "124": [
+        125,
+        "external"
+      ]
+    },
+    "packages/cashier/src/Events/WebhookReceived.php": {
+      "65": [
+        65,
+        "external"
+      ]
+    },
+    "packages/checkout/config/checkout.php": {
+      "29": [
+        29,
+        "config"
+      ],
+      "30": [
+        30,
+        "config"
+      ],
+      "31": [
+        31,
+        "config"
+      ],
+      "154": [
+        154,
+        "config"
+      ],
+      "156": [
+        156,
+        "config"
+      ],
+      "234": [
+        234,
+        "config"
+      ]
+    },
+    "packages/checkout/src/Drivers/Payment/CashierProcessor.php": {
+      "158": [
+        162,
+        "external"
+      ]
+    },
+    "packages/checkout/src/Drivers/Payment/ChipRefundGateway.php": {
+      "34": [
+        36,
+        "external"
+      ]
+    },
+    "packages/checkout/src/EntryPoints/Webhooks/CheckoutSpatieSignatureValidator.php": {
+      "27": [
+        27,
+        "external"
+      ]
+    },
+    "packages/checkout/src/Support/ChipPurchasePayloadBuilder.php": {
+      "27": [
+        29,
+        "external"
+      ],
+      "55": [
+        58,
+        "external"
+      ],
+      "125": [
+        126,
+        "external"
+      ]
+    },
+    "packages/chip/config/chip.php": {
+      "157": [
+        157,
+        "config"
+      ]
+    },
+    "packages/chip/database/migrations/2000_07_01_000004_create_chip_bank_accounts_table.php": {
+      "17": [
+        17,
+        "external"
+      ]
+    },
+    "packages/chip/database/migrations/2000_07_01_000005_create_chip_clients_table.php": {
+      "29": [
+        29,
+        "external"
+      ],
+      "35": [
+        35,
+        "external"
+      ]
+    },
+    "packages/chip/database/migrations/2000_07_01_000006_create_chip_send_instructions_table.php": {
+      "17": [
+        17,
+        "external"
+      ]
+    },
+    "packages/chip/database/migrations/2000_07_01_000007_create_chip_send_limits_table.php": {
+      "19": [
+        19,
+        "external"
+      ]
+    },
+    "packages/chip/database/migrations/2000_07_01_000008_create_chip_send_webhooks_table.php": {
+      "16": [
+        16,
+        "external"
+      ]
+    },
+    "packages/chip/src/Data/ProductData.php": {
+      "248": [
+        250,
+        "external"
+      ]
+    },
+    "packages/chip/src/Data/PurchaseData.php": {
+      "82": [
+        82,
+        "external"
+      ]
+    },
+    "packages/chip/src/Data/WebhookData.php": {
+      "52": [
+        52,
+        "external"
+      ]
+    },
+    "packages/chip/src/Drivers/Http/BaseHttpClient.php": {
+      "375": [
+        378,
+        "rfc"
+      ],
+      "447": [
+        450,
+        "external"
+      ]
+    },
+    "packages/chip/src/Features/Collect/Actions/SyncPurchaseRefundState.php": {
+      "87": [
+        88,
+        "external"
+      ]
+    },
+    "packages/chip/src/Services/ChipCollectService.php": {
+      "83": [
+        85,
+        "external"
+      ]
+    },
+    "packages/commerce-support/src/Drivers/Http/PinnedHttpClient.php": {
+      "76": [
+        77,
+        "external"
+      ]
+    },
+    "packages/commerce-support/src/Persistence/OwnerCache.php": {
+      "224": [
+        224,
+        "external"
+      ]
+    },
+    "packages/commerce-support/src/SupportServiceProvider.php": {
+      "179": [
+        185,
+        "external"
+      ],
+      "213": [
+        216,
+        "external"
+      ]
+    },
+    "packages/customers/config/customers.php": {
+      "38": [
+        38,
+        "config"
+      ]
+    },
+    "packages/engagement/src/Features/Reminders/Actions/ManageRemindersAction.php": {
+      "117": [
+        117,
+        "external"
+      ]
+    },
+    "packages/events/config/events.php": {
+      "103": [
+        103,
+        "config"
+      ]
+    },
+    "packages/events/src/Features/Catalog/Actions/CloneEventContentsAction.php": {
+      "227": [
+        228,
+        "external"
+      ]
+    },
+    "packages/events/src/Features/Catalog/Actions/CreateEventSessionAction.php": {
+      "149": [
+        152,
+        "external"
+      ]
+    },
+    "packages/events/src/Features/Catalog/States/OccurrenceStatus/OccurrenceStatus.php": {
+      "18": [
+        19,
+        "external"
+      ]
+    },
+    "packages/events/src/Features/Registrations/States/RegistrationStatus/RegistrationStatus.php": {
+      "18": [
+        19,
+        "external"
+      ]
+    },
+    "packages/events/src/Features/Taxonomy/Actions/SyncEventClassificationsAction.php": {
+      "195": [
+        196,
+        "external"
+      ]
+    },
+    "packages/filament-addressing/config/filament-addressing.php": {
+      "74": [
+        74,
+        "config"
+      ],
+      "85": [
+        85,
+        "config"
+      ]
+    },
+    "packages/filament-affiliates/src/Features/Portal/EntryPoints/Filament/Pages/PortalRegistration.php": {
+      "332": [
+        334,
+        "external"
+      ]
+    },
+    "packages/filament-authz/src/Actions/ImpersonateAction.php": {
+      "176": [
+        177,
+        "external"
+      ]
+    },
+    "packages/filament-authz/src/Console/GeneratePoliciesCommand.php": {
+      "203": [
+        204,
+        "external"
+      ]
+    },
+    "packages/filament-authz/src/Console/SeederCommand.php": {
+      "295": [
+        297,
+        "external"
+      ]
+    },
+    "packages/filament-authz/src/Resources/PermissionResource.php": {
+      "49": [
+        49,
+        "external"
+      ]
+    },
+    "packages/filament-chip/src/Pages/AnalyticsDashboardPage.php": {
+      "68": [
+        69,
+        "external"
+      ]
+    },
+    "packages/filament-chip/src/Widgets/PayoutStatsWidget.php": {
+      "95": [
+        96,
+        "external"
+      ]
+    },
+    "packages/filament-events/src/Pages/EventPublicPreview.php": {
+      "44": [
+        48,
+        "external"
+      ]
+    },
+    "packages/filament-pricing/src/Pages/PriceSimulator.php": {
+      "309": [
+        311,
+        "external"
+      ]
+    },
+    "packages/filament-tax/src/Policies/TaxClassPolicy.php": {
+      "69": [
+        71,
+        "external"
+      ]
+    },
+    "packages/filament-tax/src/Policies/TaxExemptionPolicy.php": {
+      "89": [
+        91,
+        "external"
+      ]
+    },
+    "packages/filament-tax/src/Policies/TaxRatePolicy.php": {
+      "60": [
+        62,
+        "external"
+      ]
+    },
+    "packages/filament-tax/src/Policies/TaxZonePolicy.php": {
+      "60": [
+        62,
+        "external"
+      ]
+    },
+    "packages/filament-vouchers/src/FilamentVouchersServiceProvider.php": {
+      "53": [
+        54,
+        "external"
+      ]
+    },
+    "packages/filament-vouchers/src/Resources/VoucherUsageResource.php": {
+      "62": [
+        65,
+        "external"
+      ]
+    },
+    "packages/filament-vouchers/src/Widgets/RedemptionTrendChart.php": {
+      "48": [
+        50,
+        "external"
+      ]
+    },
+    "packages/growth/src/Actions/AggregateExperimentMetrics.php": {
+      "421": [
+        422,
+        "external"
+      ]
+    },
+    "packages/inventory/config/inventory.php": {
+      "83": [
+        83,
+        "config"
+      ],
+      "86": [
+        86,
+        "config"
+      ],
+      "89": [
+        89,
+        "config"
+      ],
+      "92": [
+        92,
+        "config"
+      ],
+      "95": [
+        95,
+        "config"
+      ],
+      "98": [
+        98,
+        "config"
+      ],
+      "101": [
+        101,
+        "config"
+      ],
+      "104": [
+        104,
+        "config"
+      ],
+      "107": [
+        107,
+        "config"
+      ]
+    },
+    "packages/inventory/database/migrations/2000_09_01_000016_create_inventory_reservations_table.php": {
+      "34": [
+        37,
+        "external"
+      ]
+    },
+    "packages/inventory/src/Features/Reservations/Persistence/CheckoutReservationService.php": {
+      "41": [
+        44,
+        "external"
+      ],
+      "74": [
+        76,
+        "external"
+      ]
+    },
+    "packages/inventory/src/Queries/CompositeComponents.php": {
+      "90": [
+        91,
+        "external"
+      ]
+    },
+    "packages/jnt/src/Builders/OrderBuilder.php": {
+      "444": [
+        444,
+        "external"
+      ],
+      "494": [
+        494,
+        "external"
+      ]
+    },
+    "packages/jnt/src/Drivers/JntShippingDriver.php": {
+      "290": [
+        290,
+        "external"
+      ]
+    },
+    "packages/jnt/src/Enums/ErrorCode.php": {
+      "212": [
+        212,
+        "external"
+      ]
+    },
+    "packages/jnt/src/Features/Tracking/EntryPoints/Http/WebhookController.php": {
+      "51": [
+        51,
+        "external"
+      ]
+    },
+    "packages/jnt/src/Features/Tracking/EntryPoints/Webhooks/JntSpatieSignatureValidator.php": {
+      "68": [
+        68,
+        "external"
+      ]
+    },
+    "packages/jnt/src/Features/Tracking/Support/WebhookService.php": {
+      "77": [
+        77,
+        "external"
+      ]
+    },
+    "packages/jnt/src/JntServiceProvider.php": {
+      "173": [
+        175,
+        "external"
+      ],
+      "216": [
+        217,
+        "external"
+      ]
+    },
+    "packages/orders/src/Features/Payments/Queries/RefundAllocator.php": {
+      "101": [
+        102,
+        "external"
+      ]
+    },
+    "packages/persons/config/persons.php": {
+      "28": [
+        28,
+        "config"
+      ],
+      "35": [
+        35,
+        "config"
+      ]
+    },
+    "packages/persons/src/Features/Identity/Actions/PersistPerson.php": {
+      "18": [
+        18,
+        "external"
+      ]
+    },
+    "packages/products/config/products.php": {
+      "6": [
+        7,
+        "config"
+      ]
+    },
+    "packages/products/src/Actions/GenerateVariantMatrix.php": {
+      "319": [
+        321,
+        "external"
+      ]
+    },
+    "packages/products/src/Services/CompositePackageService.php": {
+      "334": [
+        335,
+        "external"
+      ]
+    },
+    "packages/referrals/config/referrals.php": {
+      "21": [
+        21,
+        "config"
+      ]
+    },
+    "packages/rewards/config/rewards.php": {
+      "66": [
+        66,
+        "config"
+      ]
+    },
+    "packages/rewards/src/Features/Benefits/Actions/RedeemRewardBenefitAction.php": {
+      "139": [
+        141,
+        "external"
+      ]
+    },
+    "packages/rewards/src/Features/Entitlements/Actions/AppendRewardAdjustmentAction.php": {
+      "117": [
+        119,
+        "external"
+      ]
+    },
+    "packages/rewards/src/Features/Entitlements/Actions/EvaluateRewardEntitlementAction.php": {
+      "651": [
+        653,
+        "external"
+      ]
+    },
+    "packages/rewards/src/Features/Entitlements/Actions/GrantRewardBadgeAction.php": {
+      "102": [
+        104,
+        "external"
+      ]
+    },
+    "packages/rewards/src/Features/Entitlements/Actions/InvalidateRewardMilestoneContributionAction.php": {
+      "93": [
+        95,
+        "external"
+      ]
+    },
+    "packages/rewards/src/Features/Entitlements/Persistence/RewardSourceCoordinatorLock.php": {
+      "20": [
+        21,
+        "external"
+      ]
+    },
+    "packages/rewards/src/Features/Finance/Actions/RecordRewardFundingAction.php": {
+      "127": [
+        129,
+        "external"
+      ]
+    },
+    "packages/rewards/src/Features/Finance/Actions/RecordRewardFundingSourceAction.php": {
+      "87": [
+        88,
+        "external"
+      ]
+    },
+    "packages/rewards/src/Features/Points/Actions/ClawBackAwardPointsAction.php": {
+      "133": [
+        140,
+        "external"
+      ]
+    },
+    "packages/rewards/src/Features/Points/Actions/CreditRewardPointsAction.php": {
+      "131": [
+        134,
+        "external"
+      ]
+    },
+    "packages/rewards/src/Features/Points/Actions/ExpireRewardPointsAction.php": {
+      "78": [
+        80,
+        "external"
+      ]
+    },
+    "packages/rewards/src/Features/Points/Actions/RefundRewardPointsAction.php": {
+      "196": [
+        201,
+        "external"
+      ]
+    },
+    "packages/rewards/src/Features/Points/Actions/ReserveRewardPointsAction.php": {
+      "110": [
+        113,
+        "external"
+      ]
+    },
+    "packages/rewards/src/Support/RewardPublishAssembler.php": {
+      "329": [
+        330,
+        "external"
+      ]
+    },
+    "packages/seating/database/migrations/2001_01_01_000005_create_seat_allocations_table.php": {
+      "42": [
+        46,
+        "external"
+      ]
+    },
+    "packages/shipping/config/shipping.php": {
+      "73": [
+        73,
+        "config"
+      ],
+      "84": [
+        84,
+        "config"
+      ],
+      "89": [
+        89,
+        "config"
+      ],
+      "116": [
+        116,
+        "config"
+      ],
+      "117": [
+        117,
+        "config"
+      ],
+      "119": [
+        119,
+        "config"
+      ],
+      "120": [
+        120,
+        "config"
+      ],
+      "121": [
+        121,
+        "config"
+      ],
+      "136": [
+        136,
+        "config"
+      ],
+      "145": [
+        145,
+        "config"
+      ],
+      "146": [
+        146,
+        "config"
+      ]
+    },
+    "packages/signals/config/signals.php": {
+      "82": [
+        82,
+        "config"
+      ],
+      "86": [
+        86,
+        "config"
+      ],
+      "89": [
+        89,
+        "config"
+      ],
+      "92": [
+        92,
+        "config"
+      ],
+      "94": [
+        94,
+        "config"
+      ],
+      "95": [
+        95,
+        "config"
+      ],
+      "96": [
+        96,
+        "config"
+      ],
+      "100": [
+        100,
+        "config"
+      ]
+    },
+    "packages/signals/src/Features/Ingestion/Actions/IdentifySignalIdentity.php": {
+      "75": [
+        77,
+        "external"
+      ],
+      "80": [
+        82,
+        "external"
+      ]
+    },
+    "packages/signals/src/Features/Ingestion/EntryPoints/Http/SignalsIngestionRequestValidator.php": {
+      "25": [
+        26,
+        "external"
+      ]
+    },
+    "packages/signals/src/Features/Ingestion/EntryPoints/Listeners/RecordCommerceSignal.php": {
+      "37": [
+        38,
+        "external"
+      ],
+      "56": [
+        59,
+        "external"
+      ],
+      "110": [
+        116,
+        "external"
+      ]
+    },
+    "packages/vouchers/config/vouchers.php": {
+      "127": [
+        127,
+        "config"
+      ]
+    },
+    "tests/src/Addressing/Geography/AlandGeographyProviderTest.php": {
+      "35": [
+        37,
+        "external"
+      ],
+      "44": [
+        45,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/AlgeriaGeographyProviderTest.php": {
+      "25": [
+        27,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/AmericanSamoaGeographyProviderTest.php": {
+      "17": [
+        19,
+        "external"
+      ],
+      "32": [
+        33,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/AnguillaGeographyProviderTest.php": {
+      "15": [
+        15,
+        "external"
+      ],
+      "38": [
+        39,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/AntiguaAndBarbudaGeographyProviderTest.php": {
+      "14": [
+        15,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/ArubaGeographyProviderTest.php": {
+      "14": [
+        16,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/AustriaGeographyProviderTest.php": {
+      "89": [
+        89,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/BahamasGeographyProviderTest.php": {
+      "31": [
+        33,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/BahrainGeographyProviderTest.php": {
+      "17": [
+        17,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/BurundiGeographyProviderTest.php": {
+      "11": [
+        15,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/CaribbeanNetherlandsGeographyProviderTest.php": {
+      "14": [
+        15,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/CaymanIslandsGeographyProviderTest.php": {
+      "23": [
+        25,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/CzechRepublicGeographyProviderTest.php": {
+      "24": [
+        24,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/DjiboutiGeographyProviderTest.php": {
+      "24": [
+        25,
+        "external"
+      ],
+      "69": [
+        71,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/DominicaGeographyProviderTest.php": {
+      "14": [
+        15,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/EquatorialGuineaGeographyProviderTest.php": {
+      "22": [
+        22,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/FaroeIslandsGeographyProviderTest.php": {
+      "17": [
+        19,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/FijiGeographyProviderTest.php": {
+      "22": [
+        24,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/FrenchSouthernTerritoriesGeographyProviderTest.php": {
+      "14": [
+        15,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/GabonGeographyProviderTest.php": {
+      "23": [
+        24,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/GeographyProviderContractTest.php": {
+      "147": [
+        149,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/GreenlandGeographyProviderTest.php": {
+      "15": [
+        16,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/GrenadaGeographyProviderTest.php": {
+      "14": [
+        16,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/GuamGeographyProviderTest.php": {
+      "39": [
+        41,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/GuernseyGeographyProviderTest.php": {
+      "16": [
+        17,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/GuineaBissauGeographyProviderTest.php": {
+      "128": [
+        128,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/GuyanaGeographyProviderTest.php": {
+      "21": [
+        23,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/HaitiGeographyProviderTest.php": {
+      "38": [
+        39,
+        "external"
+      ],
+      "94": [
+        95,
+        "external"
+      ],
+      "102": [
+        103,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/HongKongGeographyProviderTest.php": {
+      "14": [
+        17,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/IraqGeographyProviderTest.php": {
+      "18": [
+        18,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/JamaicaGeographyProviderTest.php": {
+      "14": [
+        16,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/JerseyGeographyProviderTest.php": {
+      "12": [
+        14,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/KiribatiGeographyProviderTest.php": {
+      "33": [
+        36,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/KosovoGeographyProviderTest.php": {
+      "46": [
+        48,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/LaosGeographyProviderTest.php": {
+      "15": [
+        15,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/LibyaGeographyProviderTest.php": {
+      "22": [
+        26,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/MayotteGeographyProviderTest.php": {
+      "15": [
+        16,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/MonacoGeographyProviderTest.php": {
+      "14": [
+        15,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/MontenegroGeographyProviderTest.php": {
+      "55": [
+        55,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/MontserratGeographyProviderTest.php": {
+      "15": [
+        17,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/NauruGeographyProviderTest.php": {
+      "39": [
+        40,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/NewCaledoniaGeographyProviderTest.php": {
+      "12": [
+        14,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/NiueGeographyProviderTest.php": {
+      "15": [
+        16,
+        "external"
+      ],
+      "39": [
+        40,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/PalauGeographyProviderTest.php": {
+      "44": [
+        46,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/RussiaGeographyProviderTest.php": {
+      "23": [
+        23,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/RwandaGeographyProviderTest.php": {
+      "11": [
+        14,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/SaintBarthelemyGeographyProviderTest.php": {
+      "12": [
+        12,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/SaintLuciaGeographyProviderTest.php": {
+      "15": [
+        16,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/SaintMartinGeographyProviderTest.php": {
+      "12": [
+        12,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/SaintPierreAndMiquelonGeographyProviderTest.php": {
+      "12": [
+        12,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/SaoTomeAndPrincipeGeographyProviderTest.php": {
+      "14": [
+        15,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/SaudiArabiaGeographyProviderTest.php": {
+      "18": [
+        18,
+        "external"
+      ],
+      "69": [
+        70,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/SeychellesGeographyProviderTest.php": {
+      "14": [
+        17,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/TrinidadAndTobagoGeographyProviderTest.php": {
+      "23": [
+        25,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/TurksAndCaicosGeographyProviderTest.php": {
+      "15": [
+        17,
+        "external"
+      ],
+      "32": [
+        33,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/TuvaluGeographyProviderTest.php": {
+      "28": [
+        30,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/USMinorOutlyingIslandsGeographyProviderTest.php": {
+      "14": [
+        16,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/USVirginIslandsGeographyProviderTest.php": {
+      "15": [
+        16,
+        "external"
+      ],
+      "36": [
+        37,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Geography/UgandaGeographyProviderTest.php": {
+      "23": [
+        26,
+        "external"
+      ]
+    },
+    "tests/src/Addressing/Support/AddressFormatRendererTest.php": {
+      "39": [
+        39,
+        "external"
+      ],
+      "50": [
+        50,
+        "external"
+      ],
+      "54": [
+        54,
+        "external"
+      ],
+      "60": [
+        60,
+        "external"
+      ]
+    },
+    "tests/src/Affiliates/Feature/OutcomeRedispatchTest.php": {
+      "356": [
+        357,
+        "external"
+      ]
+    },
+    "tests/src/Affiliates/Feature/ScheduledPayoutAllocationTest.php": {
+      "54": [
+        55,
+        "external"
+      ]
+    },
+    "tests/src/Affiliates/Unit/PerformanceBonusServiceTest.php": {
+      "40": [
+        41,
+        "external"
+      ]
+    },
+    "tests/src/Checkout/CheckoutEngineTestCase.php": {
+      "122": [
+        125,
+        "external"
+      ]
+    },
+    "tests/src/Checkout/ThirdPartyPaymentGatewayTest.php": {
+      "357": [
+        357,
+        "external"
+      ]
+    },
+    "tests/src/Chip/Unit/Clients/ChipSendClientTest.php": {
+      "43": [
+        43,
+        "external"
+      ]
+    },
+    "tests/src/Chip/Unit/Services/LocalAnalyticsServiceTest.php": {
+      "58": [
+        59,
+        "external"
+      ]
+    },
+    "tests/src/CommerceSupport/Concerns/HasCommerceAuditTest.php": {
+      "128": [
+        128,
+        "external"
+      ]
+    },
+    "tests/src/CommerceSupport/TagTablesTest.php": {
+      "29": [
+        30,
+        "external"
+      ]
+    },
+    "tests/src/CommerceSupport/VerifiesRelationManagerOwnerContextTest.php": {
+      "250": [
+        255,
+        "external"
+      ],
+      "274": [
+        276,
+        "external"
+      ]
+    },
+    "tests/src/CommerceSupport/WebhooksTest.php": {
+      "225": [
+        226,
+        "external"
+      ]
+    },
+    "tests/src/Events/SiblingSessionParentCapacityTest.php": {
+      "331": [
+        332,
+        "external"
+      ]
+    },
+    "tests/src/Feedback/RegressionTest.php": {
+      "628": [
+        629,
+        "external"
+      ]
+    },
+    "tests/src/FilamentAuthz/Unit/RegressionTest.php": {
+      "168": [
+        168,
+        "external"
+      ]
+    },
+    "tests/src/FilamentCommerceSupport/NavigationConfiguratorLifecycleTest.php": {
+      "31": [
+        32,
+        "external"
+      ]
+    },
+    "tests/src/FilamentCommerceSupport/NavigationRegressionTest.php": {
+      "98": [
+        100,
+        "external"
+      ],
+      "386": [
+        387,
+        "external"
+      ]
+    },
+    "tests/src/FilamentRewards/RewardAdminAdaptTest.php": {
+      "757": [
+        758,
+        "external"
+      ]
+    },
+    "tests/src/FilamentRewards/RewardAdminAuthzTest.php": {
+      "59": [
+        73,
+        "external"
+      ]
+    },
+    "tests/src/Jnt/Unit/Enums/ErrorCodeTest.php": {
+      "63": [
+        63,
+        "external"
+      ]
+    },
+    "tests/src/Jnt/Unit/Services/BatchOperationsTest.php": {
+      "32": [
+        32,
+        "external"
+      ]
+    },
+    "tests/src/Jnt/Unit/Services/WebhookServiceTest.php": {
+      "221": [
+        221,
+        "external"
+      ]
+    },
+    "tests/src/Products/VariantSkuLengthTest.php": {
+      "140": [
+        141,
+        "external"
+      ]
+    },
+    "tests/src/Promotions/PromotionDeactivationTest.php": {
+      "66": [
+        67,
+        "external"
+      ]
+    },
+    "tests/src/Referrals/ReferralLifecycleTest.php": {
+      "1275": [
+        1276,
+        "external"
+      ]
+    },
+    "tests/src/Signals/Feature/CommerceSignalFailureIsolationTest.php": {
+      "634": [
+        636,
+        "external"
+      ],
+      "709": [
+        709,
+        "external"
+      ],
+      "1009": [
+        1013,
+        "external"
+      ],
+      "1050": [
+        1056,
+        "external"
+      ],
+      "1075": [
+        1076,
+        "external"
+      ],
+      "1185": [
+        1189,
+        "external"
+      ],
+      "1267": [
+        1270,
+        "external"
+      ],
+      "1287": [
+        1290,
+        "external"
+      ]
+    },
+    "tests/src/Signals/Feature/Engine/SignalsEngineListenerRetryTest.php": {
+      "22": [
+        22,
+        "external"
+      ],
+      "70": [
+        74,
+        "external"
+      ]
+    },
+    "tests/src/Signals/Feature/SignalEventScaleIndexTest.php": {
+      "85": [
+        85,
+        "external"
+      ]
+    },
+    "tests/src/Signals/Unit/RecordingTransactionTest.php": {
+      "19": [
+        19,
+        "external"
+      ],
+      "53": [
+        54,
+        "external"
+      ]
+    },
+    "tests/src/Signals/Unit/TransactionFailureClassifierTest.php": {
+      "17": [
+        17,
+        "external"
+      ],
+      "42": [
+        43,
+        "external"
+      ]
+    },
+    "tests/src/TestCase.php": {
+      "486": [
+        486,
+        "external"
+      ]
+    },
+    "tests/src/Vouchers/Unit/VoucherScopeAndCheckoutTest.php": {
+      "199": [
+        200,
+        "external"
+      ]
+    }
+  }
+}

@@ -1,4 +1,4 @@
-name: Temporary no-comments inventory
+name: Temporary no-comments sweep
 
 on:
   push:
@@ -8,83 +8,38 @@ permissions:
   contents: read
 
 jobs:
-  inventory:
+  sweep:
+    if: github.ref == 'refs/heads/chore/no-comments-monorepo-sweep'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7
         with:
-          persist-credentials: false
-      - name: Inventory owned PHP comments using native tokenizer
+          fetch-depth: 0
+      - name: Apply reviewed sweep and verify native PHP token equivalence
         shell: bash
         run: |
-          php -v
-          php <<'PHP'
-          <?php
-          $files = explode("\0", shell_exec('git ls-files -z'));
-          $counts = ['files' => 0, 'files_with_comments' => 0, 'comment_tokens' => 0, 'comment_blocks' => 0, 'comment_lines' => 0, 'docblocks' => 0];
-          $byRoot = [];
-          foreach ($files as $path) {
-              if ($path !== 'monorepo-builder.php' && !preg_match('~^(packages|tests|demo)/.*\.php$~D', $path)) {
-                  continue;
-              }
-              if (str_ends_with($path, '.blade.php') || str_starts_with($path, 'demo/public/') || preg_match('~(?:^|/)(vendor|node_modules)/~', $path)) {
-                  continue;
-              }
-              $source = file_get_contents($path);
-              if ($source === false) {
-                  throw new RuntimeException("Unable to read $path");
-              }
-              $tokens = token_get_all($source);
-              $root = explode('/', $path)[0];
-              $byRoot[$root] ??= ['files' => 0, 'comment_tokens' => 0, 'comment_blocks' => 0, 'comment_lines' => 0, 'docblocks' => 0];
-              $counts['files']++;
-              $byRoot[$root]['files']++;
-              $blocks = [];
-              $lastIndex = null;
-              foreach ($tokens as $index => $token) {
-                  if (!is_array($token)) {
-                      continue;
-                  }
-                  if ($token[0] === T_DOC_COMMENT) {
-                      $counts['docblocks']++;
-                      $byRoot[$root]['docblocks']++;
-                      continue;
-                  }
-                  if ($token[0] !== T_COMMENT) {
-                      continue;
-                  }
-                  $text = $token[1];
-                  $line = $token[2];
-                  $lines = substr_count(rtrim($text, "\r\n"), "\n") + 1;
-                  $counts['comment_tokens']++;
-                  $counts['comment_lines'] += $lines;
-                  $byRoot[$root]['comment_tokens']++;
-                  $byRoot[$root]['comment_lines'] += $lines;
-                  $previous = $blocks === [] ? null : $blocks[array_key_last($blocks)];
-                  $between = $lastIndex === null ? [] : array_slice($tokens, $lastIndex + 1, $index - $lastIndex - 1);
-                  $merge = $previous !== null && $line === $previous['end'] + 1
-                      && preg_match('~^(//|#)~', $text)
-                      && preg_match('~^(//|#)~', $previous['text'])
-                      && count($between) === 1 && is_array($between[0]) && $between[0][0] === T_WHITESPACE
-                      && preg_match('~^\r?\n[ \t]*$~D', $between[0][1]);
-                  if ($merge) {
-                      $key = array_key_last($blocks);
-                      $blocks[$key]['end'] = $line + $lines - 1;
-                      $blocks[$key]['text'] .= "\n" . $text;
-                  } else {
-                      $blocks[] = ['line' => $line, 'end' => $line + $lines - 1, 'text' => $text];
-                  }
-                  $lastIndex = $index;
-              }
-              if ($blocks !== []) {
-                  $counts['files_with_comments']++;
-              }
-              $counts['comment_blocks'] += count($blocks);
-              $byRoot[$root]['comment_blocks'] += count($blocks);
-              foreach ($blocks as $block) {
-                  echo 'INVENTORY ', json_encode(['path' => $path, ...$block], JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR), "\n";
-              }
-          }
-          echo 'INVENTORY_SUMMARY ', json_encode(['total' => $counts, 'by_root' => $byRoot], JSON_THROW_ON_ERROR), "\n";
-          PHP
+          set -euo pipefail
+          git diff --exit-code 370f65436aeb43511b3a9a04a10dac7839494b97 HEAD -- packages tests demo monorepo-builder.php
+          php -l .github/scripts/temporary-no-comments-sweep.php
+          php .github/scripts/temporary-no-comments-sweep.php
+          git diff --check
+          git diff --shortstat
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -u -- packages tests demo monorepo-builder.php
+          git commit -m 'chore: sweep redundant comments across the monorepo'
+          echo "SWEEP_COMMIT=$(git rev-parse HEAD)"
+      - name: Apply approved addressing contract fix
+        shell: bash
+        run: |
+          set -euo pipefail
+          php .github/scripts/temporary-no-comments-sweep.php fix
+          git diff --check
+          git diff --shortstat
+          git add -- packages/addressing/src/Support/AddressLineFilter.php packages/addressing/src/Features/AddressFormatting/Actions/FormatAddressAction.php tests/src/Addressing/Support/AddressLineFilterTest.php
+          git commit -m 'fix(addressing): return contiguous address lines'
+          echo "FIX_COMMIT=$(git rev-parse HEAD)"
+          git push origin HEAD:refs/heads/chore/no-comments-monorepo-sweep
