@@ -17,16 +17,32 @@ use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
+use Filament\Support\Components\Attributes\Unexposed;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 final class ViewReference extends ViewRecord
 {
     use VerifiesRecordOwnerContext;
 
     protected static string $resource = ReferenceResource::class;
+
+    #[Unexposed]
+    public function hydrate(): void
+    {
+        try {
+            parent::hydrate();
+        } catch (HttpExceptionInterface $exception) {
+            if ($exception->getStatusCode() === 403) {
+                $this->hydrateVerifiesRecordOwnerContext();
+            }
+
+            throw $exception;
+        }
+    }
 
     protected function failOwnerGuard(): void
     {

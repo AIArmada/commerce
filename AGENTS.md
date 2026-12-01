@@ -10,6 +10,9 @@ These files are intentionally split by concern for easier maintenance. Read and 
 - `00-overview` — contract, runtime baseline, verification baseline, repo navigation.
 - `general` — agent interaction, planning, change shape, proof, git safety.
 - `development` — tooling scope, code conventions, compatibility policy.
+- `laravel-dune` — feature boundaries, package architecture, and single-writer enforcement.
+- `no-comments` — comment hygiene, allowed exceptions, and mechanical enforcement.
+- `no-leftovers` — removal of obsolete implementation, temporary artifacts, and stale documentation.
 - `database` — schema, columns, lifecycle timestamps, migrations, persistence policy.
 - `model` — Eloquent base contract, relations, state-machine wiring.
 - `config` — config keys, section order, JSON column type.
@@ -486,6 +489,26 @@ final readonly class CancelOrderController
 - Our-Code Surprises Are Refactor Targets (`MUST KILL`): Never add a comment explaining why our own class, helper, or pipeline behaves surprisingly. Rename, extract, narrow the return type, or reshape the owning code so the behavior is obvious without prose.
 - Encode Claimed Constraints Instead of Prose: Never write `IMPORTANT`, `DO NOT REMOVE`, `DO NOT CHANGE`, `for now`, `too risky`, or `talk to X before changing` comments. Encode the invariant using the cheapest mechanical enforcer instead: stricter PHP types, runtime assertions (`LogicException`), Pest unit/architecture tests, or CI lint rules.
 - Pre-Commit Self-Check: Before finishing any edit or opening a PR, audit `git diff` for newly introduced `//`, `#`, or `/* */` comments and strip anything not strictly covered by the five exceptions above.
+
+=== .ai/no-leftovers rules ===
+
+# No-Leftovers Guidelines
+
+## Repository Hygiene
+
+- Remove superseded implementation, tests, configuration, bindings, documentation and references in the same change. Do not retain legacy fallbacks, aliases, disabled tests or dead helpers.
+- Do not commit backup files, scratch files, local debugging probes, agent memory, execution ledgers, or completed session handoffs.
+- Track verified outstanding work in GitHub Issues. Keep temporary audit artifacts outside the repository; retire existing historical reports after reconciling their remaining findings.
+- Preserve durable architectural decisions and current usage guidance in the owning package's canonical documentation. Do not retain entire completed plans merely as historical context; Git history preserves them.
+- Keep host-specific requirements and business materials outside the generic package monorepo.
+- Maintain one authoritative source for each contract or rule. Generate tool-specific copies only when discovery requires them.
+- Preserve legitimate fixtures, public extension points, reproducible data-validation tooling, and active configuration. Prove that a candidate is obsolete before removing it; lack of internal callers alone does not establish that a public API is dead.
+
+## Before Opening a Pull Request
+
+- Inspect the changed paths and search for references to removed files, symbols and keys across source, tests, docs and tooling.
+- Verify that no newly introduced temporary artifact, stale documentation, or compatibility path remains.
+- Reconcile unresolved findings before deleting their only record, and run the relevant repository checks.
 
 === .ai/packages rules ===
 

@@ -32,3 +32,10 @@ architecture-handoff-*.zip
 # Python bytecode caches
 __pycache__/
 *.py[cod]
+
+# Local backup and agent execution artifacts
+*.bak
+*.php.keep
+/.docs-audit/
+/.workbuddy-ai/
+/audits/.staging-verify/
