@@ -41,10 +41,7 @@ final readonly class RenewSubscriptions
 
     private function batchRunner(): OwnerBatchRunner
     {
-        return new OwnerBatchRunner(Subscription::class, [
-            'enabled' => 'cashier-chip.owner.enabled',
-            'include_global' => 'cashier-chip.owner.include_global',
-        ]);
+        return new OwnerBatchRunner(Subscription::class, 'cashier-chip.owner');
     }
 
     /** @return array{renewed:int,failed:int,unknown:int,skipped:int} */

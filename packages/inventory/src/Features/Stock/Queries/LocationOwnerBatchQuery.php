@@ -14,7 +14,7 @@ final readonly class LocationOwnerBatchQuery implements LocationOwnerBatch
     {
         $runner = new OwnerBatchRunner(
             InventoryLocation::class,
-            ['enabled' => 'inventory.owner.enabled'],
+            'inventory.owner',
         );
 
         return array_values($runner->forEach($callback)->all());

@@ -35,7 +35,7 @@ final class CleanupExpiredAllocationsCommand extends Command
 
         $runner = new OwnerBatchRunner(
             [InventoryAllocation::class, InventoryReservation::class],
-            ['enabled' => 'inventory.owner.enabled'],
+            'inventory.owner',
         );
 
         $runner->forEach(function () use ($allocationService, $reservationService, $isDryRun): void {

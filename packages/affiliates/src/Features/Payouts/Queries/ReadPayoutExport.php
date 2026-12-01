@@ -20,7 +20,7 @@ final readonly class ReadPayoutExport
     {
         $runner = new OwnerBatchRunner(
             AffiliatePayout::class,
-            ['enabled' => 'affiliates.owner.enabled', 'include_global' => 'affiliates.owner.include_global'],
+            'affiliates.owner',
         );
 
         $matches = $runner->forEach(function () use ($reference): array {

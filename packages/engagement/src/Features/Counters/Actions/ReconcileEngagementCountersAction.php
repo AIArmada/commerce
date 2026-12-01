@@ -95,10 +95,7 @@ final readonly class ReconcileEngagementCountersAction
     {
         return new OwnerBatchRunner(
             EngagementCounter::class,
-            [
-                'enabled' => 'engagement.owner.enabled',
-                'include_global' => 'engagement.owner.include_global',
-            ],
+            'engagement.owner',
         );
     }
 

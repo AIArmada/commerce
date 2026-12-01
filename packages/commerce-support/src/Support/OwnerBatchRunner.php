@@ -15,23 +15,14 @@ use Illuminate\Support\Collection;
  */
 final class OwnerBatchRunner
 {
-    private ?string $enabledConfigKey;
-
-    private ?string $includeGlobalConfigKey;
-
     /**
      * @param  class-string<TModel>|list<class-string<TModel>>  $modelClasses  Model(s) to discover owner tuples from
-     * @param  array{enabled?: string, include_global?: string}|null  $ownerConfig  Optional config keys;
-     *                                                                              omitted keys fall back to
-     *                                                                              the model's `ownerScopeConfig()`.
+     * @param  string|null  $configKey  Package owner configuration key for models without explicit scope configuration.
      */
     public function __construct(
         private readonly string | array $modelClasses,
-        ?array $ownerConfig = null,
-    ) {
-        $this->enabledConfigKey = $ownerConfig['enabled'] ?? null;
-        $this->includeGlobalConfigKey = $ownerConfig['include_global'] ?? null;
-    }
+        private readonly ?string $configKey = null,
+    ) {}
 
     public function run(callable $callback): mixed
     {
@@ -94,13 +85,7 @@ final class OwnerBatchRunner
 
     private function isOwnerDisabled(): bool
     {
-        if ($this->enabledConfigKey !== null) {
-            return ! (bool) config($this->enabledConfigKey, false);
-        }
-
-        $config = $this->modelOwnerScopeConfig();
-
-        return $config !== null && ! $config->enabled;
+        return ! $this->ownerScopeConfig()->enabled;
     }
 
     /**
@@ -194,27 +179,18 @@ final class OwnerBatchRunner
 
     private function resolveIncludeGlobal(): bool
     {
-        if ($this->includeGlobalConfigKey !== null) {
-            return (bool) config($this->includeGlobalConfigKey, false);
-        }
-
-        $config = $this->modelOwnerScopeConfig();
-
-        return $config !== null && $config->includeGlobal;
+        return $this->ownerScopeConfig()->includeGlobal;
     }
 
-    private function modelOwnerScopeConfig(): ?OwnerScopeConfig
+    private function ownerScopeConfig(): OwnerScopeConfig
     {
         $modelClass = is_array($this->modelClasses) ? ($this->modelClasses[0] ?? null) : $this->modelClasses;
 
-        if ($modelClass === null || ! method_exists($modelClass, 'ownerScopeConfig')) {
-            return null;
+        if ($modelClass !== null && method_exists($modelClass, 'ownerScopeConfig')) {
+            return OwnerScopeConfigFactory::forModelClass($modelClass);
         }
 
-        /** @var OwnerScopeConfig $config */
-        $config = $modelClass::ownerScopeConfig();
-
-        return $config;
+        return OwnerScopeConfigFactory::fromConfig($this->configKey);
     }
 
     private function reduce(Collection $results): mixed
