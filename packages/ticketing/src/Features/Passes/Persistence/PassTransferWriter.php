@@ -42,7 +42,9 @@ final readonly class PassTransferWriter implements PassTransferServiceInterface
                 throw new RuntimeException('Pass cannot be transferred in its current state.');
             }
 
-            if ($pass->owner_type === null && $pass->owner_id === null) {
+            $config = OwnerScopeConfigFactory::forModelClass($pass::class);
+
+            if ($config->enabled && $pass->getAttribute($config->ownerTypeColumn) === null && $pass->getAttribute($config->ownerIdColumn) === null) {
                 return OwnerContext::withOwner(null, fn (): string => $this->transferInput($pass, $input));
             }
 
@@ -83,9 +85,12 @@ final readonly class PassTransferWriter implements PassTransferServiceInterface
         $newHolder->pass_id = $freshPass->getKey();
         $newHolder->is_current = false;
 
-        if (! $newHolder->exists) {
-            $newHolder->owner_type = $freshPass->owner_type;
-            $newHolder->owner_id = $freshPass->owner_id === null ? null : (string) $freshPass->owner_id;
+        $config = OwnerScopeConfigFactory::forModelClass($freshPass::class);
+
+        if (! $newHolder->exists && $config->enabled) {
+            $holderConfig = OwnerScopeConfigFactory::forModelClass($newHolder::class);
+            $newHolder->setAttribute($holderConfig->ownerTypeColumn, $freshPass->getAttribute($config->ownerTypeColumn));
+            $newHolder->setAttribute($holderConfig->ownerIdColumn, $freshPass->getAttribute($config->ownerIdColumn));
         }
 
         $newHolder->save();
@@ -116,8 +121,12 @@ final readonly class PassTransferWriter implements PassTransferServiceInterface
         $transfer->from_holder_id = $previousHolder?->getKey();
         $transfer->to_holder_id = $newHolder->getKey();
         $transfer->reason = $input->reason;
-        $transfer->owner_type = $freshPass->owner_type;
-        $transfer->owner_id = $freshPass->owner_id === null ? null : (string) $freshPass->owner_id;
+        if ($config->enabled) {
+            $transferConfig = OwnerScopeConfigFactory::forModelClass($transfer::class);
+            $transfer->setAttribute($transferConfig->ownerTypeColumn, $freshPass->getAttribute($config->ownerTypeColumn));
+            $transfer->setAttribute($transferConfig->ownerIdColumn, $freshPass->getAttribute($config->ownerIdColumn));
+        }
+
         $transfer->save();
 
         $transferredAt = CarbonImmutable::now();
@@ -165,8 +174,12 @@ final readonly class PassTransferWriter implements PassTransferServiceInterface
             throw new InvalidArgumentException('The holder already belongs to a different pass.');
         }
 
-        if (OwnerScopeConfigFactory::fromConfig('ticketing.owner')->enabled
-            && ($newHolder->owner_type !== $pass->owner_type || (string) $newHolder->owner_id !== (string) $pass->owner_id)
+        $config = OwnerScopeConfigFactory::forModelClass($pass::class);
+        $holderConfig = OwnerScopeConfigFactory::forModelClass($newHolder::class);
+
+        if ($config->enabled
+            && ($newHolder->getAttribute($holderConfig->ownerTypeColumn) !== $pass->getAttribute($config->ownerTypeColumn)
+                || (string) $newHolder->getAttribute($holderConfig->ownerIdColumn) !== (string) $pass->getAttribute($config->ownerIdColumn))
         ) {
             throw new AuthorizationException('The holder is not accessible in the current owner scope.');
         }
