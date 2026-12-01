@@ -49,7 +49,6 @@ test('generatePdf creates and stores pdf', function (): void {
         'doc_number' => 'INV-001',
     ]);
 
-    // Mock PDF Facade
     $pdfBuilderMock = Mockery::mock(PdfBuilder::class);
     $pdfBuilderMock->shouldReceive('format')->andReturnSelf();
     $pdfBuilderMock->shouldReceive('orientation')->andReturnSelf();
@@ -80,7 +79,6 @@ test('generatePdf sanitizes doc_number to prevent path traversal', function (): 
         'doc_number' => 'INV/../../evil',
     ]);
 
-    // Mock PDF Facade
     $pdfBuilderMock = Mockery::mock(PdfBuilder::class);
     $pdfBuilderMock->shouldReceive('format')->andReturnSelf();
     $pdfBuilderMock->shouldReceive('orientation')->andReturnSelf();
@@ -122,12 +120,8 @@ test('downloadPdf generates pdf if missing', function (): void {
         'doc_type' => 'invoice',
         'doc_number' => 'INV-002',
     ]);
-    // pdf_path might be set but file missing
     $doc->forceFill(['pdf_path' => 'docs/' . $doc->id . '.pdf'])->save();
 
-    // File content missing in storage
-
-    // Mock PDF Facade
     $pdfBuilderMock = Mockery::mock(PdfBuilder::class);
     $pdfBuilderMock->shouldReceive('format')->andReturnSelf();
     $pdfBuilderMock->shouldReceive('orientation')->andReturnSelf();

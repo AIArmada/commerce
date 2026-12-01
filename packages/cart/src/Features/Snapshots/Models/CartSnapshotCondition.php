@@ -67,7 +67,7 @@ final class CartSnapshotCondition extends Model
         'value',
         'order',
         'attributes',
-        'item_id', // The cart item ID this condition applies to (if item-level)
+        'item_id',
         'operator',
         'is_charge',
         'is_dynamic',
@@ -82,7 +82,7 @@ final class CartSnapshotCondition extends Model
      * The attributes that should be cast.
      */
     protected $casts = [
-        'value' => 'string', // Keep as string to handle percentages and fixed amounts
+        'value' => 'string',
         'parsed_value' => 'string',
         'order' => 'integer',
         'attributes' => 'array',

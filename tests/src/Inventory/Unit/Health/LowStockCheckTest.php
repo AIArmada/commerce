@@ -78,11 +78,9 @@ describe('LowStockCheck', function (): void {
             'quantity_on_hand' => 15,
         ]);
 
-        // With default threshold (10), should be OK
         $result = $this->check->run();
         expect($result->status->equals(Status::ok()))->toBeTrue();
 
-        // With higher threshold (20), should warn - need fresh check instance
         $check2 = new LowStockCheck;
         $result = $check2->threshold(20)->run();
         expect($result->status->equals(Status::warning()))->toBeTrue();
@@ -91,7 +89,6 @@ describe('LowStockCheck', function (): void {
     it('reports both out of stock and low stock counts', function (): void {
         $item2 = InventoryItem::create(['name' => 'Item 2']);
 
-        // Out of stock item
         InventoryLevel::factory()->create([
             'inventoryable_type' => $this->item->getMorphClass(),
             'inventoryable_id' => $this->item->getKey(),
@@ -99,7 +96,6 @@ describe('LowStockCheck', function (): void {
             'quantity_on_hand' => 0,
         ]);
 
-        // Low stock item
         InventoryLevel::factory()->create([
             'inventoryable_type' => $item2->getMorphClass(),
             'inventoryable_id' => $item2->getKey(),

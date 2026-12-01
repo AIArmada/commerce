@@ -35,7 +35,6 @@ function makeOccurrence(Event $event, array $attributes = []): EventOccurrence
     ], $attributes));
 }
 
-// Creation honors the omitted/default versus explicit-null end contract.
 it('creates the primary occurrence with a default end when ends_at is omitted', function (): void {
     $occurrence = syncPrimary($this->event, [
         'title' => 'Launch Day',
@@ -56,7 +55,6 @@ it('creates an open-ended primary occurrence when ends_at is explicitly null', f
     expect($occurrence->ends_at)->toBeNull();
 });
 
-// Published/postponed null-end schedules pass through the lifecycle workflow.
 it('reschedules a published occurrence with an unknown end through the lifecycle', function (): void {
     $occurrence = makeOccurrence($this->event, [
         'status' => 'published',
@@ -115,7 +113,6 @@ it('rejects a postponed resync when the moved start passes the stored end', func
     ]);
 })->throws(InvalidArgumentException::class, 'end time must be after the start time');
 
-// Identical re-syncs are no-ops and never re-transition published occurrences.
 it('leaves a published occurrence untouched when the schedule is identical', function (): void {
     $occurrence = makeOccurrence($this->event, [
         'status' => 'published',
@@ -176,7 +173,6 @@ it('updates non-schedule attributes on a no-op sync without transitioning', func
         ->and($fresh->changeLogs)->toHaveCount(0);
 });
 
-// Terminal occurrences refuse schedule changes but tolerate identical re-syncs.
 it('refuses schedule changes on terminal occurrences', function (): void {
     makeOccurrence($this->event, [
         'status' => 'cancelled',
@@ -207,7 +203,6 @@ it('accepts an identical re-sync on a terminal occurrence', function (): void {
         ->and($result->fresh()->status->getValue())->toBe('completed');
 });
 
-// Timezone handling: wall clocks parse in the resolved timezone and store UTC.
 it('parses wall-clock strings in the given timezone and stores the UTC instant', function (): void {
     makeOccurrence($this->event, ['status' => 'scheduled']);
 
@@ -224,7 +219,6 @@ it('parses wall-clock strings in the given timezone and stores the UTC instant',
         ->and($fresh->timezone)->toBe('Asia/Kuala_Lumpur');
 });
 
-// Draft/scheduled occurrences update in place without lifecycle transitions.
 it('keeps a scheduled occurrence scheduled when the end is omitted or cleared', function (): void {
     makeOccurrence($this->event, [
         'status' => 'scheduled',
@@ -253,7 +247,6 @@ it('returns the primary occurrence when no start time is given', function (): vo
         ->and(syncPrimary(Event::factory()->create(), []))->toBeNull();
 });
 
-// Changed lifecycle syncs still apply requested non-schedule attributes.
 it('applies title and visibility when a published occurrence is rescheduled through sync', function (): void {
     makeOccurrence($this->event, [
         'status' => 'published',

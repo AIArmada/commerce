@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Event;
 
 describe('Condition Added Events', function (): void {
     beforeEach(function (): void {
-        Event::fake(); // Fake events BEFORE any cart operations
+        Event::fake();
         Cart::clear();
     });
 
@@ -22,7 +22,7 @@ describe('Condition Added Events', function (): void {
 
         Event::assertDispatched(CartConditionAdded::class, function (CartConditionAdded $event) {
             return $event->condition->getName() === 'VAT' &&
-                   $event->cart->total()->getAmount() === 11000;  // 110.00 as cents
+                   $event->cart->total()->getAmount() === 11000;
         });
     });
 
@@ -41,7 +41,7 @@ describe('Condition Added Events', function (): void {
 
 describe('Condition Removed Events', function (): void {
     beforeEach(function (): void {
-        Event::fake(); // Fake events BEFORE any cart operations
+        Event::fake();
         Cart::clear();
     });
 
@@ -65,7 +65,7 @@ describe('Condition Removed Events', function (): void {
         Event::assertDispatched(CartConditionRemoved::class, function (CartConditionRemoved $event) {
             $impact = abs($event->getConditionImpact());
 
-            return $impact === 2000.0; // Lost savings for 20% discount on 10000 cents = 2000 cents
+            return $impact === 2000.0;
         });
     });
 
@@ -76,7 +76,7 @@ describe('Condition Removed Events', function (): void {
         Cart::removeCondition('VAT');
 
         Event::assertDispatched(CartConditionRemoved::class, function (CartConditionRemoved $event) {
-            return $event->condition->getType() === 'tax'; // Removing tax, no lost savings
+            return $event->condition->getType() === 'tax';
         });
     });
 
@@ -93,7 +93,7 @@ describe('Condition Removed Events', function (): void {
 
 describe('Item Condition Events', function (): void {
     beforeEach(function (): void {
-        Event::fake(); // Fake events BEFORE any cart operations
+        Event::fake();
         Cart::clear();
     });
 
@@ -130,8 +130,8 @@ describe('Item Condition Events', function (): void {
 
 describe('Condition Event Configuration', function (): void {
     it('does not dispatch events when disabled in config', function (): void {
-        config(['cart.events' => false]); // Disable all cart events
-        Event::fake(); // Fake FIRST
+        config(['cart.events' => false]);
+        Event::fake();
         Cart::clear();
 
         Cart::add('item', 'Item', 100.00, 1);
@@ -141,12 +141,12 @@ describe('Condition Event Configuration', function (): void {
     });
 
     it('works with helper methods for condition events', function (): void {
-        Event::fake(); // Fake FIRST
+        Event::fake();
         Cart::clear();
 
         Cart::add('item', 'Item', 100.00, 1);
         Cart::addDiscount('SAVE10', '-10%');
-        Cart::addFee('Fee', '5.00'); // String value required
+        Cart::addFee('Fee', '5.00');
         Cart::addTax('Tax', '10%');
 
         Event::assertDispatched(CartConditionAdded::class, 3);

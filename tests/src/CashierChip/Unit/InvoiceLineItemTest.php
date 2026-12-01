@@ -17,7 +17,7 @@ describe('InvoiceLineItem', function (): void {
 
         $productData = ProductData::make(
             name: 'Test Product',
-            price: Money::MYR(1000), // RM10.00
+            price: Money::MYR(1000),
             quantity: 2
         );
 

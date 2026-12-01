@@ -532,7 +532,6 @@ class InMemoryStorage implements StorageInterface
             $newTargetVersion = $currentTarget['version'] + 1;
         }
 
-        // Apply source consumption; revert target on conflict.
         try {
             $freshSource = $this->carts[$sourceKey] ?? null;
 
@@ -561,7 +560,6 @@ class InMemoryStorage implements StorageInterface
 
             return CartRevision::of($freshSource['id'], $freshSource['version'] + 1);
         } catch (CartConflictException $exception) {
-            // Revert target write only if it is still ours (no competitor overwrote it).
             $targetNow = $this->carts[$targetKey] ?? null;
 
             if (

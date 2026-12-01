@@ -66,7 +66,6 @@ final class UplineVisualizationWidget extends Widget
             : null;
 
         if (! $this->affiliateId) {
-            // Get root affiliates (no parent)
             $roots = Affiliate::query()
                 ->when(
                     OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled,
@@ -164,8 +163,7 @@ final class UplineVisualizationWidget extends Widget
 
     private function calculateMaxDepth(): int
     {
-        // Simple approximation - count levels from closure table if available
-        return 5; // Default max depth
+        return 5;
     }
 
     private function calculateAverageChildren(): float

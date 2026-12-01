@@ -16,7 +16,6 @@ it('ships 33 departments with 1141 municipalities and localities under L1 parent
         ->and($l2)->toHaveCount(1141)
         ->and($l2->pluck('parentSourceId')->every(fn ($p) => $byId->has($p)))->toBeTrue();
 
-    // B20 F1 add + N-series renames (source_ids unchanged).
     expect($byId->get('co:municipality:san-jacinto-del-cauca')->parentSourceId)->toBe('co:department:bolivar')
         ->and($byId->get('co:municipality:talaiga-nuevo')->name)->toBe('Talaigua Nuevo')
         ->and($byId->get('co:municipality:bolivar')->name)->toBe('Ciudad Bolívar')
@@ -24,10 +23,8 @@ it('ships 33 departments with 1141 municipalities and localities under L1 parent
         ->and($byId->get('co:municipality:cartagena')->name)->toBe('Cartagena de Indias')
         ->and($byId->get('co:municipality:san-andres')->name)->toBe('San Andrés de Cuerquía')
         ->and($byId->get('co:municipality:san-pedro')->name)->toBe('San Pedro de los Milagros')
-        // Officially identical display names coexist, scoped by parent.
         ->and($byId->get('co:municipality:los-robles-la-paz')->name)->toBe('La Paz')
         ->and($byId->get('co:municipality:la-paz')->name)->toBe('La Paz')
-        // Verified keeps.
         ->and($byId->get('co:municipality:san-vicente')->name)->toBe('San Vicente')
         ->and($byId->get('co:municipality:alban')->name)->toBe('Albán');
 });

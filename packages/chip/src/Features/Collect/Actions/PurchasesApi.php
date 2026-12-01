@@ -67,10 +67,6 @@ final class PurchasesApi extends CollectApi implements PurchaseOperations
         $this->validatePurchaseData($data);
 
         if ($idempotencyKey === null) {
-            // AGENTS: null key = no duplicate protection at all (plain POST).
-            // Keyless callers accept double-create risk; see the keyless-path
-            // invariant in cashier's ChipCheckoutBuilder for why one path
-            // stays keyless deliberately.
             return $this->postCreate($data);
         }
 
@@ -138,7 +134,6 @@ final class PurchasesApi extends CollectApi implements PurchaseOperations
         }
 
         if ($this->cache === null) {
-            // The unique reservation index also prevents concurrent duplicate sends without a cache lock.
             return $this->createAndRecord($data, $idempotencyKey, $fingerprint);
         }
 
@@ -824,11 +819,6 @@ final class PurchasesApi extends CollectApi implements PurchaseOperations
 
             $idempotencyKey = mb_trim($idempotencyKey);
         } else {
-            // Fingerprint invariant: this fingerprint default IS the resolved key,
-            // so the header carries it like any explicit key (local and server
-            // collapse together). The keyless checkout-builder path is a
-            // separate route that must never gain fingerprinting: without a
-            // stable operation identity it would break buy-twice-identical.
             $idempotencyKey = 'checkout-' . $this->checkoutKeyFingerprint($data);
         }
 
@@ -964,10 +954,6 @@ final class PurchasesApi extends CollectApi implements PurchaseOperations
                 ? $this->normalizeMinorAmount($product['total_price_override'], 'product total price override')
                 : null;
 
-            // Discount is per-line: the server bound is discount <= price x quantity
-            // (400 product_subtotal_negative beyond it, sandbox-proven).
-            // Exact comparison: float64 misplaces valid boundary lines
-            // (200 x "1.005" with discount 201 must pass).
             try {
                 $discountExceedsGross = ProductData::discountExceedsLineGross($discount, $price, $quantity);
             } catch (InvalidArgumentException $e) {
@@ -1116,9 +1102,6 @@ final class PurchasesApi extends CollectApi implements PurchaseOperations
                 throw new ChipValidationException('Product quantity must be numeric.');
             }
 
-            // 2**53 is the float64-exactness boundary; larger whole floats
-            // would silently narrow on (int) cast, so they stay strings
-            // for the range check below.
             $normalized = floor($quantity) === $quantity && $quantity < 2 ** 53 ? (int) $quantity : (string) $quantity;
         } elseif (is_string($quantity)) {
             $value = mb_trim($quantity);

@@ -247,196 +247,103 @@ it('labels area types for every country', function (string $provider, array $are
         ->and($provider->areaTypeLabels())->toBe($area)
         ->and($provider->stateAreaTypeLabels())->toBe($state);
 })->with([
-    // Afghanistan
     [AfghanistanGeographyProvider::class, ['province' => 'Province', 'district' => 'District'], []],
-    // Aland
     [AlandGeographyProvider::class, ['municipality' => 'Kommun'], []],
-    // Albania
     [AlbaniaGeographyProvider::class, ['county' => 'Qark', 'municipality' => 'Bashki'], []],
-    // Algeria
     [AlgeriaGeographyProvider::class, ['wilaya' => 'Wilaya', 'daira' => 'Daira'], []],
-    // AmericanSamoa
     [AmericanSamoaGeographyProvider::class, ['district' => 'District', 'atoll' => 'Atoll', 'county' => 'County'], []],
-    // Andorra
     [AndorraGeographyProvider::class, ['parish' => 'Parròquia'], []],
-    // Angola
     [AngolaGeographyProvider::class, ['province' => 'Província', 'municipality' => 'Município'], []],
-    // Anguilla
     [AnguillaGeographyProvider::class, ['district' => 'District'], []],
-    // AntiguaAndBarbuda
     [AntiguaAndBarbudaGeographyProvider::class, ['parish' => 'Parish', 'dependency' => 'Dependency'], []],
-    // Argentina
     [ArgentinaGeographyProvider::class, ['province' => 'Provincia', 'city' => 'Ciudad', 'commune' => 'Comuna', 'department' => 'Departamento', 'partido' => 'Partido'], []],
-    // Armenia
     [ArmeniaGeographyProvider::class, ['region' => 'Marz', 'municipality' => 'Hamaynk', 'city' => 'City', 'district' => 'District'], []],
-    // Aruba
     [ArubaGeographyProvider::class, ['region' => 'Region', 'capital_city' => 'Capital City'], []],
-    // Australia
     [AustraliaGeographyProvider::class, ['state' => 'State', 'territory' => 'Territory', 'city' => 'City', 'shire' => 'Shire', 'town' => 'Town', 'region' => 'Region', 'borough' => 'Borough', 'municipality' => 'Municipality', 'rural_city' => 'Rural City', 'council' => 'Council'], []],
-    // Austria
     [AustriaGeographyProvider::class, ['state' => 'Bundesland', 'district' => 'Bezirk', 'statutory_city' => 'Statutarstadt'], []],
-    // Azerbaijan
     [AzerbaijanGeographyProvider::class, ['district' => 'Rayon', 'municipality' => 'Şəhər', 'autonomous_republic' => 'Muxtar Respublika', 'local_municipality' => 'Bələdiyyə'], []],
-    // Bahamas
     [BahamasGeographyProvider::class, ['district' => 'District', 'island' => 'Island'], []],
-    // Bahrain
     [BahrainGeographyProvider::class, ['governorate' => 'Governorate'], []],
-    // Bangladesh
     [BangladeshGeographyProvider::class, ['division' => 'Division', 'district' => 'District'], []],
-    // Barbados
     [BarbadosGeographyProvider::class, ['parish' => 'Parish'], []],
-    // Belarus
     [BelarusGeographyProvider::class, ['oblast' => 'Oblast', 'city' => 'City', 'district' => 'District'], []],
-    // Belgium
     [BelgiumGeographyProvider::class, ['region' => 'Region', 'province' => 'Province'], [
         ['state_code' => 'VLG', 'type_labels' => ['region' => 'Gewest', 'province' => 'Provincie']],
         ['state_code' => 'WAL', 'type_labels' => ['region' => 'Région', 'province' => 'Province']],
     ]],
-    // Belize
     [BelizeGeographyProvider::class, ['district' => 'District'], []],
-    // Benin
     [BeninGeographyProvider::class, ['department' => 'Département', 'commune' => 'Commune'], []],
-    // Bermuda
     [BermudaGeographyProvider::class, ['parish' => 'Parish', 'municipality' => 'Municipality'], []],
-    // Bhutan
     [BhutanGeographyProvider::class, ['district' => 'Dzongkhag', 'gewog' => 'Gewog'], []],
-    // Bolivia
     [BoliviaGeographyProvider::class, ['department' => 'Departamento', 'province' => 'Provincia'], []],
-    // BosniaAndHerzegovina
     [BosniaAndHerzegovinaGeographyProvider::class, ['entity' => 'Entitet', 'district' => 'Distrikt', 'municipality' => 'Općina'], [
         ['state_code' => 'SRP', 'type_labels' => ['municipality' => 'Opština']],
     ]],
-    // Botswana
     [BotswanaGeographyProvider::class, ['district' => 'District', 'city' => 'City', 'town' => 'Town', 'subdistrict' => 'Subdistrict'], []],
-    // Brazil
     [BrazilGeographyProvider::class, ['state' => 'Estado', 'federal_district' => 'Distrito Federal', 'municipality' => 'Município', 'district' => 'Distrito'], []],
-    // Brunei
     [BruneiGeographyProvider::class, ['district' => 'Daerah', 'mukim' => 'Mukim'], []],
-    // Bulgaria
     [BulgariaGeographyProvider::class, ['district' => 'Oblast', 'municipality' => 'Municipality'], []],
-    // BurkinaFaso
     [BurkinaFasoGeographyProvider::class, ['region' => 'Région', 'province' => 'Province'], []],
-    // Burundi
     [BurundiGeographyProvider::class, ['province' => 'Province', 'commune' => 'Commune'], []],
-    // Cambodia
     [CambodiaGeographyProvider::class, ['province' => 'Khet', 'municipality' => 'Krong', 'district' => 'Srok', 'section' => 'Khan'], []],
-    // Cameroon
     [CameroonGeographyProvider::class, ['region' => 'Région', 'department' => 'Département'], []],
-    // Canada
     [CanadaGeographyProvider::class, ['province' => 'Province', 'territory' => 'Territory', 'municipality' => 'Municipality', 'indigenous_reserve' => 'Indigenous Reserve', 'unorganized' => 'Unorganized'], []],
-    // CapeVerde
     [CapeVerdeGeographyProvider::class, ['municipality' => 'Concelho', 'geographical_region' => 'Região Geográfica', 'parish' => 'Freguesia'], []],
-    // CaribbeanNetherlands
     [CaribbeanNetherlandsGeographyProvider::class, ['special_municipality' => 'Bijzondere Gemeente'], []],
-    // CaymanIslands
     [CaymanIslandsGeographyProvider::class, ['island' => 'Island', 'district' => 'District'], []],
-    // CentralAfricanRepublic
     [CentralAfricanRepublicGeographyProvider::class, ['prefecture' => 'Préfecture', 'economic_prefecture' => 'Préfecture Économique', 'subprefecture' => 'Sous-préfecture'], []],
-    // Chad
     [ChadGeographyProvider::class, ['province' => 'Province', 'department' => 'Département'], []],
-    // Chile
     [ChileGeographyProvider::class, ['region' => 'Región', 'province' => 'Provincia'], []],
-    // China
     [ChinaGeographyProvider::class, ['province' => 'Province', 'autonomous_region' => 'Autonomous Region', 'municipality' => 'Municipality', 'special_administrative_region' => 'Special Administrative Region', 'prefecture_city' => 'Prefecture City', 'prefecture' => 'Prefecture', 'autonomous_prefecture' => 'Autonomous Prefecture', 'league' => 'League'], []],
-    // Colombia
     [ColombiaGeographyProvider::class, ['department' => 'Departamento', 'capital_district' => 'Distrito Capital', 'municipality' => 'Municipio', 'locality' => 'Localidad', 'non_municipalized_area' => 'Área No Municipalizada'], []],
-    // Comoros
     [ComorosGeographyProvider::class, ['island' => 'Île', 'prefecture' => 'Préfecture'], []],
-    // Congo
     [CongoGeographyProvider::class, ['department' => 'Département', 'district' => 'District'], []],
-    // CostaRica
     [CostaRicaGeographyProvider::class, ['province' => 'Provincia', 'canton' => 'Cantón'], []],
-    // Croatia
     [CroatiaGeographyProvider::class, ['county' => 'Županija', 'municipality' => 'Općina', 'town' => 'Grad'], []],
-    // Cuba
     [CubaGeographyProvider::class, ['province' => 'Provincia', 'special_municipality' => 'Municipio Especial', 'municipality' => 'Municipio'], []],
-    // Cyprus
     [CyprusGeographyProvider::class, ['district' => 'District', 'locality' => 'Locality'], []],
-    // CzechRepublic
     [CzechRepublicGeographyProvider::class, ['region' => 'Kraj', 'capital_city' => 'Hlavní Město', 'district' => 'Okres'], []],
-    // DemocraticRepublicOfCongo
     [DemocraticRepublicOfCongoGeographyProvider::class, ['province' => 'Province', 'territory' => 'Territoire'], []],
-    // Denmark
     [DenmarkGeographyProvider::class, ['region' => 'Region', 'municipality' => 'Kommune'], []],
-    // Djibouti
     [DjiboutiGeographyProvider::class, ['region' => 'Région', 'city' => 'Ville', 'subprefecture' => 'Sous-préfecture'], []],
-    // Dominica
     [DominicaGeographyProvider::class, ['parish' => 'Parish'], []],
-    // DominicanRepublic
     [DominicanRepublicGeographyProvider::class, ['region' => 'Región', 'province' => 'Provincia', 'district' => 'Distrito', 'municipality' => 'Municipio'], []],
-    // Ecuador
     [EcuadorGeographyProvider::class, ['province' => 'Provincia', 'canton' => 'Cantón'], []],
-    // Egypt
     [EgyptGeographyProvider::class, ['governorate' => 'Governorate', 'district' => 'District'], []],
-    // ElSalvador
     [ElSalvadorGeographyProvider::class, ['department' => 'Departamento', 'municipality' => 'Municipio'], []],
-    // EquatorialGuinea
     [EquatorialGuineaGeographyProvider::class, ['region' => 'Región', 'province' => 'Provincia'], []],
-    // Eritrea
     [EritreaGeographyProvider::class, ['region' => 'Zoba', 'subregion' => 'Subregion'], []],
-    // Estonia
     [EstoniaGeographyProvider::class, ['county' => 'Maakond', 'rural_municipality' => 'Vald', 'urban_municipality' => 'Linn'], []],
-    // Eswatini
     [EswatiniGeographyProvider::class, ['region' => 'Region', 'inkhundla' => 'Inkhundla'], []],
-    // Ethiopia
     [EthiopiaGeographyProvider::class, ['region' => 'Kilil', 'city' => 'City', 'zone' => 'Zone', 'woreda' => 'Woreda'], []],
-    // FaroeIslands
     [FaroeIslandsGeographyProvider::class, ['municipality' => 'Kommuna', 'region' => 'Region'], []],
-    // Fiji
     [FijiGeographyProvider::class, ['division' => 'Division', 'dependency' => 'Dependency', 'province' => 'Province'], []],
-    // Finland
     [FinlandGeographyProvider::class, ['region' => 'Maakunta', 'city' => 'Kaupunki', 'municipality' => 'Kunta'], []],
-    // France
     [FranceGeographyProvider::class, ['region' => 'Région', 'department' => 'Département'], []],
-    // FrenchGuiana
     [FrenchGuianaGeographyProvider::class, ['overseas_region' => 'Région', 'commune' => 'Commune'], []],
-    // FrenchPolynesia
     [FrenchPolynesiaGeographyProvider::class, ['division' => 'Subdivision', 'commune' => 'Commune'], []],
-    // FrenchSouthernTerritories
     [FrenchSouthernTerritoriesGeographyProvider::class, ['district' => 'District'], []],
-    // Gabon
     [GabonGeographyProvider::class, ['province' => 'Province', 'department' => 'Département'], []],
-    // Gambia
     [GambiaGeographyProvider::class, ['region' => 'Region', 'city' => 'City', 'district' => 'District'], []],
-    // Georgia
     [GeorgiaGeographyProvider::class, ['region' => 'Mkhare', 'autonomous_republic' => 'Autonomous Republic', 'city' => 'City', 'municipality' => 'Municipality', 'district' => 'District'], []],
-    // Germany
     [GermanyGeographyProvider::class, ['state' => 'Land', 'rural_district' => 'Landkreis', 'urban_district' => 'Kreisfreie Stadt'], []],
-    // Ghana
     [GhanaGeographyProvider::class, ['region' => 'Region', 'metropolitan_city' => 'Metropolitan City', 'municipality' => 'Municipality', 'district' => 'District'], []],
-    // Greece
     [GreeceGeographyProvider::class, ['administrative_region' => 'Periféreia', 'municipality' => 'Dímos'], []],
-    // Greenland
     [GreenlandGeographyProvider::class, ['municipality' => 'Kommune'], []],
-    // Grenada
     [GrenadaGeographyProvider::class, ['parish' => 'Parish', 'dependency' => 'Dependency'], []],
-    // Guadeloupe
     [GuadeloupeGeographyProvider::class, ['district' => 'Arrondissement', 'commune' => 'Commune'], []],
-    // Guam
     [GuamGeographyProvider::class, ['village' => 'Village'], []],
-    // Guatemala
     [GuatemalaGeographyProvider::class, ['department' => 'Departamento', 'municipality' => 'Municipio'], []],
-    // Guernsey
     [GuernseyGeographyProvider::class, ['parish' => 'Parish', 'dependency' => 'Dependency'], []],
-    // Guinea
     [GuineaGeographyProvider::class, ['administrative_region' => 'Région', 'governorate' => 'Gouvernorat', 'prefecture' => 'Préfecture'], []],
-    // GuineaBissau
     [GuineaBissauGeographyProvider::class, ['region' => 'Região', 'autonomous_sector' => 'Sector Autónomo', 'sector' => 'Sector'], []],
-    // Guyana
     [GuyanaGeographyProvider::class, ['region' => 'Region', 'town' => 'Town', 'neighbourhood_democratic_council' => 'Neighbourhood Democratic Council'], []],
-    // Haiti
     [HaitiGeographyProvider::class, ['department' => 'Département', 'arrondissement' => 'Arrondissement'], []],
-    // Honduras
     [HondurasGeographyProvider::class, ['department' => 'Departamento', 'municipality' => 'Municipio'], []],
-    // HongKong
     [HongKongGeographyProvider::class, ['district' => 'District'], []],
-    // Hungary
     [HungaryGeographyProvider::class, ['county' => 'Vármegye', 'city_with_county_rights' => 'Megyei Jogú Város', 'capital_city' => 'Főváros', 'district' => 'Járás'], []],
-    // Iceland
     [IcelandGeographyProvider::class, ['region' => 'Landsvæði', 'municipality' => 'Sveitarfélag'], []],
-    // India
     [IndiaGeographyProvider::class, ['state' => 'State', 'union_territory' => 'Union Territory', 'district' => 'District'], []],
-    // Indonesia
     [IndonesiaGeographyProvider::class, ['city' => 'Kota', 'district' => 'Kecamatan', 'village' => 'Desa', 'urban_village' => 'Kelurahan', 'province' => 'Province', 'regency' => 'Regency'], [
         ['state_code' => 'AC', 'type_labels' => ['village' => 'Gampong', 'urban_village' => 'Gampong']],
         ['state_code' => 'SB', 'type_labels' => ['village' => 'Nagari']],
@@ -448,61 +355,33 @@ it('labels area types for every country', function (string $provider, array $are
         ['state_code' => 'PE', 'type_labels' => ['district' => 'Distrik', 'village' => 'Kampung']],
         ['state_code' => 'PD', 'type_labels' => ['district' => 'Distrik', 'village' => 'Kampung']],
     ]],
-    // Iran
     [IranGeographyProvider::class, ['province' => 'Ostan', 'county' => 'Shahrestan'], []],
-    // Iraq
     [IraqGeographyProvider::class, ['governorate' => 'Muhafaza', 'district' => 'Qadaa'], []],
-    // Ireland
     [IrelandGeographyProvider::class, ['province' => 'Province', 'county' => 'County'], []],
-    // IsleOfMan
     [IsleOfManGeographyProvider::class, ['sheading' => 'Sheading', 'parish' => 'Parish', 'town' => 'Town', 'district' => 'District', 'village' => 'Village'], []],
-    // Italy
     [ItalyGeographyProvider::class, ['region' => 'Regione', 'province' => 'Province', 'metropolitan_city' => 'Metropolitan City', 'free_municipal_consortium' => 'Free Municipal Consortium', 'decentralization_entity' => 'Decentralization Entity', 'autonomous_province' => 'Autonomous Province'], []],
-    // IvoryCoast
     [IvoryCoastGeographyProvider::class, ['autonomous_district' => 'District Autonome', 'district' => 'District', 'region' => 'Région'], []],
-    // Jamaica
     [JamaicaGeographyProvider::class, ['parish' => 'Parish'], []],
-    // Japan
     [JapanGeographyProvider::class, ['prefecture' => 'Prefecture', 'city' => 'City', 'town' => 'Town', 'village' => 'Village', 'ward' => 'Ward'], []],
-    // Jersey
     [JerseyGeographyProvider::class, ['parish' => 'Parish', 'vingtaine' => 'Vingtaine', 'canton' => 'Canton', 'cueillette' => 'Cueillette'], []],
-    // Jordan
     [JordanGeographyProvider::class, ['governorate' => 'Muhafaza', 'liwa' => 'Liwa'], []],
-    // Kazakhstan
     [KazakhstanGeographyProvider::class, ['region' => 'Oblys', 'city' => 'Qala', 'district' => 'Audan'], []],
-    // Kenya
     [KenyaGeographyProvider::class, ['county' => 'County', 'constituency' => 'Constituency'], []],
-    // Kiribati
     [KiribatiGeographyProvider::class, ['island' => 'Island', 'council' => 'Council'], []],
-    // Kosovo
     [KosovoGeographyProvider::class, ['district' => 'Rajoni', 'municipality' => 'Komuna'], []],
-    // Kuwait
     [KuwaitGeographyProvider::class, ['governorate' => 'Muhafaza', 'area' => 'Area'], []],
-    // Kyrgyzstan
     [KyrgyzstanGeographyProvider::class, ['region' => 'Oblus', 'city' => 'Shaar', 'district' => 'Raion'], []],
-    // Laos
     [LaosGeographyProvider::class, ['province' => 'Khoueng', 'district' => 'Muang', 'prefecture' => 'Prefecture'], []],
-    // Latvia
     [LatviaGeographyProvider::class, ['municipality' => 'Novads', 'state_city' => 'Valstspilsēta', 'parish' => 'Pagasts', 'town' => 'Pilsēta', 'city' => 'Pilsēta'], []],
-    // Lebanon
     [LebanonGeographyProvider::class, ['governorate' => 'Muhafaza', 'caza' => 'Caza'], []],
-    // Lesotho
     [LesothoGeographyProvider::class, ['district' => 'District', 'constituency' => 'Constituency'], []],
-    // Liberia
     [LiberiaGeographyProvider::class, ['county' => 'County', 'district' => 'District'], []],
-    // Libya
     [LibyaGeographyProvider::class, ['popularate' => 'Popularate', 'baladiya' => 'Baladiya'], []],
-    // Liechtenstein
     [LiechtensteinGeographyProvider::class, ['commune' => 'Gemeinde'], []],
-    // Lithuania
     [LithuaniaGeographyProvider::class, ['county' => 'Apskritis', 'district_municipality' => 'Rajono Savivaldybė', 'city_municipality' => 'Miesto Savivaldybė', 'municipality' => 'Savivaldybė'], []],
-    // Luxembourg
     [LuxembourgGeographyProvider::class, ['canton' => 'Canton', 'commune' => 'Commune'], []],
-    // Madagascar
     [MadagascarGeographyProvider::class, ['province' => 'Faritany', 'region' => 'Faritra', 'district' => 'Distrika'], []],
-    // Malawi
     [MalawiGeographyProvider::class, ['region' => 'Region', 'district' => 'District'], []],
-    // Malaysia
     [MalaysiaGeographyProvider::class, [
         'state' => 'State',
         'wilayah_persekutuan' => 'Wilayah Persekutuan',
@@ -522,219 +401,112 @@ it('labels area types for every country', function (string $provider, array $are
         ['state_code' => '03', 'type_labels' => ['district' => 'Jajahan', 'minor_district' => 'Jajahan Kecil']],
         ['state_code' => '06', 'type_labels' => ['minor_district' => 'Daerah Kecil']],
     ]],
-    // Maldives
     [MaldivesGeographyProvider::class, ['atoll' => 'Atoll', 'city' => 'City', 'island' => 'Island'], []],
-    // Mali
     [MaliGeographyProvider::class, ['district' => 'District', 'region' => 'Région', 'cercle' => 'Cercle'], []],
-    // Malta
     [MaltaGeographyProvider::class, ['local_council' => 'Local Council'], []],
-    // MarshallIslands
     [MarshallIslandsGeographyProvider::class, ['chain' => 'Chain', 'municipality' => 'Municipality'], []],
-    // Martinique
     [MartiniqueGeographyProvider::class, ['district' => 'Arrondissement', 'commune' => 'Commune'], []],
-    // Mauritania
     [MauritaniaGeographyProvider::class, ['region' => 'Wilaya', 'department' => 'Moughataa'], []],
-    // Mauritius
     [MauritiusGeographyProvider::class, ['district' => 'District', 'dependency' => 'Dependency', 'city' => 'City', 'town' => 'Town', 'village' => 'Village'], []],
-    // Mayotte
     [MayotteGeographyProvider::class, ['commune' => 'Commune'], []],
-    // Mexico
     [MexicoGeographyProvider::class, ['state' => 'Estado', 'municipality' => 'Municipio', 'borough' => 'Alcaldía'], []],
-    // Micronesia
     [MicronesiaGeographyProvider::class, ['state' => 'State', 'municipality' => 'Municipality', 'city' => 'City'], []],
-    // Moldova
     [MoldovaGeographyProvider::class, ['district' => 'Raion', 'commune' => 'Comună', 'city' => 'Oraș', 'autonomous_territorial_unit' => 'Autonomous Territorial Unit', 'territorial_unit' => 'Territorial Unit'], []],
-    // Monaco
     [MonacoGeographyProvider::class, ['quarter' => 'Quartier'], []],
-    // Mongolia
     [MongoliaGeographyProvider::class, ['province' => 'Aimag', 'sum' => 'Sum', 'duureg' => 'Düüreg', 'capital_city' => 'Capital City'], []],
-    // Montenegro
     [MontenegroGeographyProvider::class, ['municipality' => 'Opština'], []],
-    // Montserrat
     [MontserratGeographyProvider::class, ['parish' => 'Parish'], []],
-    // Morocco
     [MoroccoGeographyProvider::class, ['region' => 'Région', 'prefecture' => 'Préfecture', 'province' => 'Province'], []],
-    // Mozambique
     [MozambiqueGeographyProvider::class, ['province' => 'Província', 'city' => 'Cidade', 'district' => 'Distrito'], []],
-    // Myanmar
     [MyanmarGeographyProvider::class, ['region' => 'Region', 'state' => 'State', 'union_territory' => 'Union Territory', 'district' => 'District'], []],
-    // Namibia
     [NamibiaGeographyProvider::class, ['region' => 'Region', 'constituency' => 'Constituency'], []],
-    // Nauru
     [NauruGeographyProvider::class, ['district' => 'District'], []],
-    // Nepal
     [NepalGeographyProvider::class, ['province' => 'Pradesh', 'district' => 'Jilla'], []],
-    // Netherlands
     [NetherlandsGeographyProvider::class, ['province' => 'Provincie', 'municipality' => 'Gemeente'], []],
-    // NewCaledonia
     [NewCaledoniaGeographyProvider::class, ['province' => 'Province', 'commune' => 'Commune'], []],
-    // NewZealand
     [NewZealandGeographyProvider::class, ['region' => 'Region', 'special_island_authority' => 'Special Island Authority', 'district' => 'District', 'city' => 'City', 'council' => 'Council', 'locality' => 'Locality'], []],
-    // Nicaragua
     [NicaraguaGeographyProvider::class, ['department' => 'Departamento', 'autonomous_region' => 'Región Autónoma', 'municipality' => 'Municipio'], []],
-    // Niger
     [NigerGeographyProvider::class, ['region' => 'Région', 'urban_community' => 'Communauté Urbaine', 'department' => 'Département', 'commune' => 'Commune'], []],
-    // Nigeria
     [NigeriaGeographyProvider::class, ['lga' => 'LGA', 'state' => 'State', 'area_council' => 'Area Council'], []],
-    // Niue
     [NiueGeographyProvider::class, ['village' => 'Village'], []],
-    // NorthKorea
     [NorthKoreaGeographyProvider::class, ['province' => 'Province', 'capital_city' => 'Capital City', 'special_city' => 'Special City', 'district' => 'District'], []],
-    // NorthMacedonia
     [NorthMacedoniaGeographyProvider::class, ['municipality' => 'Opština'], []],
-    // Norway
     [NorwayGeographyProvider::class, ['county' => 'Fylke', 'municipality' => 'Kommune', 'arctic_region' => 'Arctic Region'], []],
-    // Oman
     [OmanGeographyProvider::class, ['governorate' => 'Muhafaza', 'wilayat' => 'Wilayat'], []],
-    // Pakistan
     [PakistanGeographyProvider::class, ['province' => 'Province', 'territory' => 'Territory', 'district' => 'District'], []],
-    // Palau
     [PalauGeographyProvider::class, ['state' => 'State'], []],
-    // Palestine
     [PalestineGeographyProvider::class, ['governorate' => 'Muhafaza'], []],
-    // Panama
     [PanamaGeographyProvider::class, ['province' => 'Provincia', 'indigenous_region' => 'Comarca Indígena', 'district' => 'Distrito'], []],
-    // PapuaNewGuinea
     [PapuaNewGuineaGeographyProvider::class, ['province' => 'Province', 'autonomous_region' => 'Autonomous Region', 'district' => 'District'], []],
-    // Paraguay
     [ParaguayGeographyProvider::class, ['department' => 'Departamento', 'capital_district' => 'Distrito Capital', 'district' => 'Distrito'], []],
-    // Peru
     [PeruGeographyProvider::class, ['region' => 'Región', 'municipality' => 'Municipalidad', 'province' => 'Provincia'], []],
-    // Philippines
     [PhilippinesGeographyProvider::class, ['province' => 'Province', 'region' => 'Region', 'city' => 'City', 'municipality' => 'Municipality', 'sub_municipality' => 'Sub Municipality', 'barangay' => 'Barangay'], []],
-    // Poland
     [PolandGeographyProvider::class, ['voivodeship' => 'Województwo', 'land_county' => 'Powiat Ziemski', 'city_county' => 'Powiat Grodzki'], []],
-    // Portugal
     [PortugalGeographyProvider::class, ['autonomous_region' => 'Região Autónoma', 'district' => 'Distrito', 'municipality' => 'Município'], []],
-    // PuertoRico
     [PuertoRicoGeographyProvider::class, ['municipality' => 'Municipio', 'barrio_pueblo' => 'Barrio-Pueblo', 'barrio' => 'Barrio'], []],
-    // Qatar
     [QatarGeographyProvider::class, ['municipality' => 'Municipality', 'zone' => 'Zone'], []],
-    // Reunion
     [ReunionGeographyProvider::class, ['district' => 'Arrondissement', 'commune' => 'Commune'], []],
-    // Romania
     [RomaniaGeographyProvider::class, ['department' => 'Județ', 'municipality' => 'Municipiu', 'commune' => 'Comună', 'town' => 'Oraș', 'sector' => 'Sector'], []],
-    // Russia
     [RussiaGeographyProvider::class, ['oblast' => 'Oblast', 'republic' => 'Republic', 'krai' => 'Krai', 'okrug' => 'Okrug', 'federal_city' => 'Federal City', 'autonomous_oblast' => 'Autonomous Oblast'], []],
-    // Rwanda
     [RwandaGeographyProvider::class, ['province' => 'Province', 'city' => 'City', 'district' => 'District'], []],
-    // SaintBarthelemy
     [SaintBarthelemyGeographyProvider::class, ['overseas_collectivity' => 'Overseas Collectivity'], []],
-    // SaintHelena
     [SaintHelenaGeographyProvider::class, ['district' => 'District', 'island' => 'Island'], []],
-    // SaintKittsAndNevis
     [SaintKittsAndNevisGeographyProvider::class, ['state' => 'State', 'parish' => 'Parish', 'village' => 'Village'], []],
-    // SaintLucia
     [SaintLuciaGeographyProvider::class, ['district' => 'District'], []],
-    // SaintMartin
     [SaintMartinGeographyProvider::class, ['overseas_collectivity' => 'Overseas Collectivity'], []],
-    // SaintPierreAndMiquelon
     [SaintPierreAndMiquelonGeographyProvider::class, ['overseas_collectivity' => 'Overseas Collectivity'], []],
-    // SaintVincentAndTheGrenadines
     [SaintVincentAndTheGrenadinesGeographyProvider::class, ['parish' => 'Parish'], []],
-    // Samoa
     [SamoaGeographyProvider::class, ['district' => 'District', 'village' => 'Village'], []],
-    // SanMarino
     [SanMarinoGeographyProvider::class, ['municipality' => 'Castello'], []],
-    // SaoTomeAndPrincipe
     [SaoTomeAndPrincipeGeographyProvider::class, ['district' => 'Distrito', 'autonomous_region' => 'Região Autónoma'], []],
-    // SaudiArabia
     [SaudiArabiaGeographyProvider::class, ['region' => 'Region', 'governorate' => 'Muhafaza'], []],
-    // Senegal
     [SenegalGeographyProvider::class, ['region' => 'Région', 'department' => 'Département'], []],
-    // Serbia
     [SerbiaGeographyProvider::class, ['district' => 'Okrug', 'province' => 'Pokrajina', 'city' => 'Grad', 'municipality' => 'Opština', 'city_municipality' => 'Gradska opština'], []],
-    // Seychelles
     [SeychellesGeographyProvider::class, ['district' => 'District'], []],
-    // SierraLeone
     [SierraLeoneGeographyProvider::class, ['province' => 'Province', 'area' => 'Area', 'district' => 'District'], []],
-    // Singapore
     [SingaporeGeographyProvider::class, ['postal_district' => 'Postal District', 'postal_sector' => 'Postal Sector', 'region' => 'Region', 'planning_area' => 'Planning Area'], []],
-    // Slovakia
     [SlovakiaGeographyProvider::class, ['region' => 'Kraj', 'district' => 'Okres'], []],
-    // Slovenia
     [SloveniaGeographyProvider::class, ['municipality' => 'Občina', 'urban_municipality' => 'Mestna občina'], []],
-    // SolomonIslands
     [SolomonIslandsGeographyProvider::class, ['province' => 'Province', 'capital_territory' => 'Capital Territory', 'ward' => 'Ward'], []],
-    // Somalia
     [SomaliaGeographyProvider::class, ['region' => 'Region', 'district' => 'District'], []],
-    // SouthAfrica
     [SouthAfricaGeographyProvider::class, ['province' => 'Province', 'district_municipality' => 'District Municipality', 'city_municipality' => 'City Municipality'], []],
-    // SouthKorea
     [SouthKoreaGeographyProvider::class, ['province' => 'Province', 'metropolitan_city' => 'Metropolitan City', 'special_city' => 'Special City', 'special_self_governing_province' => 'Special Self Governing Province', 'special_self_governing_city' => 'Special Self Governing City', 'city' => 'City', 'county' => 'County', 'district' => 'District'], []],
-    // SouthSudan
     [SouthSudanGeographyProvider::class, ['state' => 'State', 'county' => 'County'], []],
-    // Spain
     [SpainGeographyProvider::class, ['autonomous_community' => 'Comunidad Autónoma', 'autonomous_city' => 'Ciudad Autónoma', 'province' => 'Provincia'], []],
-    // SriLanka
     [SriLankaGeographyProvider::class, ['province' => 'Province', 'district' => 'District'], []],
-    // Sudan
     [SudanGeographyProvider::class, ['state' => 'State', 'district' => 'District'], []],
-    // Suriname
     [SurinameGeographyProvider::class, ['district' => 'District', 'resort' => 'Ressort'], []],
-    // Sweden
     [SwedenGeographyProvider::class, ['county' => 'Län', 'municipality' => 'Kommun'], []],
-    // Switzerland
     [SwitzerlandGeographyProvider::class, ['canton' => 'Canton', 'district' => 'District'], []],
-    // Syria
     [SyriaGeographyProvider::class, ['province' => 'Province', 'district' => 'District'], []],
-    // Taiwan
     [TaiwanGeographyProvider::class, ['special_municipality' => 'Special Municipality', 'county' => 'County', 'city' => 'City', 'district' => 'District', 'mountain_indigenous_district' => 'Mountain Indigenous District', 'county_administered_city' => 'County Administered City', 'urban_township' => 'Urban Township', 'rural_township' => 'Rural Township', 'mountain_indigenous_township' => 'Mountain Indigenous Township'], []],
-    // Tajikistan
     [TajikistanGeographyProvider::class, ['region' => 'Viloyat', 'district' => 'Nohiya', 'city' => 'Shahr', 'capital_territory' => 'Capital Territory', 'autonomous_region' => 'Autonomous Region', 'districts_under_republic_administration' => 'Districts Under Republic Administration'], []],
-    // Tanzania
     [TanzaniaGeographyProvider::class, ['region' => 'Region', 'district' => 'District'], []],
-    // Thailand
     [ThailandGeographyProvider::class, ['province' => 'Changwat', 'metropolitan_administration' => 'Metropolitan Administration', 'amphoe' => 'Amphoe', 'khet' => 'Khet'], []],
-    // TimorLeste
     [TimorLesteGeographyProvider::class, ['municipality' => 'Municipality', 'special_administrative_region' => 'Special Administrative Region', 'administrative_post' => 'Administrative Post'], []],
-    // Togo
     [TogoGeographyProvider::class, ['region' => 'Région', 'prefecture' => 'Préfecture'], []],
-    // Tonga
     [TongaGeographyProvider::class, ['division' => 'Division', 'district' => 'District'], []],
-    // TrinidadAndTobago
     [TrinidadAndTobagoGeographyProvider::class, ['region' => 'Region', 'borough' => 'Borough', 'city' => 'City', 'ward' => 'Ward'], []],
-    // Tunisia
     [TunisiaGeographyProvider::class, ['governorate' => 'Gouvernorat', 'delegation' => 'Délégation'], []],
-    // Turkiye
     [TurkiyeGeographyProvider::class, ['province' => 'İl', 'district' => 'İlçe'], []],
-    // Turkmenistan
     [TurkmenistanGeographyProvider::class, ['region' => 'Welaýat', 'city' => 'Şäher', 'district' => 'Etrap'], []],
-    // TurksAndCaicos
     [TurksAndCaicosGeographyProvider::class, ['district' => 'District'], []],
-    // Tuvalu
     [TuvaluGeographyProvider::class, ['island_council' => 'Island Council', 'town_council' => 'Town Council'], []],
-    // USMinorOutlyingIslands
     [USMinorOutlyingIslandsGeographyProvider::class, ['island' => 'Island'], []],
-    // USVirginIslands
     [USVirginIslandsGeographyProvider::class, ['district' => 'District', 'subdistrict' => 'Subdistrict'], []],
-    // Uganda
     [UgandaGeographyProvider::class, ['region' => 'Region', 'district' => 'District', 'city' => 'City'], []],
-    // Ukraine
     [UkraineGeographyProvider::class, ['oblast' => 'Oblast', 'city' => 'City', 'republic' => 'Republic', 'raion' => 'Raion'], []],
-    // UnitedArabEmirates
     [UnitedArabEmiratesGeographyProvider::class, ['emirate' => 'Emirate'], []],
-    // UnitedKingdom
     [UnitedKingdomGeographyProvider::class, ['nation' => 'Nation', 'county' => 'County', 'council_area' => 'Council Area', 'county_borough' => 'County Borough', 'district' => 'District'], []],
-    // UnitedStates
     [UnitedStatesGeographyProvider::class, ['state' => 'State', 'district' => 'District', 'territory' => 'Territory', 'county' => 'County', 'parish' => 'Parish', 'borough' => 'Borough', 'census_area' => 'Census Area', 'city' => 'City', 'municipality' => 'Municipality', 'planning_region' => 'Planning Region'], []],
-    // Uruguay
     [UruguayGeographyProvider::class, ['department' => 'Departamento', 'municipality' => 'Municipio'], []],
-    // Uzbekistan
     [UzbekistanGeographyProvider::class, ['city' => 'Shahar', 'region' => 'Region', 'republic' => 'Republic', 'tuman' => 'Tuman'], []],
-    // Vanuatu
     [VanuatuGeographyProvider::class, ['province' => 'Province', 'area_council' => 'Area Council', 'municipality' => 'Municipality'], []],
-    // Venezuela
     [VenezuelaGeographyProvider::class, ['state' => 'Estado', 'capital_district' => 'Distrito Capital', 'federal_dependency' => 'Dependencias Federales', 'municipality' => 'Municipio'], []],
-    // Vietnam
     [VietnamGeographyProvider::class, ['province' => 'Tỉnh', 'municipality' => 'Thành phố', 'commune' => 'Xã', 'ward' => 'Phường', 'special_zone' => 'Đặc khu'], []],
-    // WallisAndFutuna
     [WallisAndFutunaGeographyProvider::class, ['administrative_precinct' => 'Circonscription', 'district' => 'District'], []],
-    // Yemen
     [YemenGeographyProvider::class, ['governorate' => 'Muhafaza', 'municipality' => 'Municipality', 'district' => 'District'], []],
-    // Zambia
     [ZambiaGeographyProvider::class, ['province' => 'Province', 'district' => 'District'], []],
-    // Zimbabwe
     [ZimbabweGeographyProvider::class, ['province' => 'Province', 'district' => 'District'], []],
 ]);
 it('implements the area type label contract for every configured provider', function (): void {

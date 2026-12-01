@@ -154,7 +154,6 @@ it('aggregates per-question NPS and CSAT over answer scores', function (): void 
     $npsResult = app(FeedbackAnalyticsQuery::class)->nps($form->id, 'recommendation');
     $csatResult = app(FeedbackAnalyticsQuery::class)->csat($form->id, 'satisfaction');
 
-    // Response total is 12 (promoter range); per-question aggregates must not see it.
     expect($npsResult->promoterCount)->toBe(1)
         ->and($npsResult->responseCount)->toBe(1)
         ->and($csatResult->unsatisfiedCount)->toBe(1)
@@ -621,14 +620,12 @@ it('derives invitation expiry from the date rather than the stored status', func
         'expires_at' => CarbonImmutable::now()->addDay(),
     ]);
 
-    // Nothing sweeps the status column: the stored value stays 'sent' …
     expect($due->fresh()->status)->toBe(FeedbackInvitationStatus::Sent)
         ->and($due->isExpired())->toBeTrue()
         ->and($due->effective_status)->toBe(FeedbackInvitationStatus::Expired)
         // Filament reads column state via data_get, so the badge needs the
         // attribute to resolve that way and not only as a direct read.
         ->and(data_get($due, 'effective_status'))->toBe(FeedbackInvitationStatus::Expired)
-        // … while a live invitation is unaffected.
         ->and($freshInvitation->fresh()->isExpired())->toBeFalse()
         ->and($freshInvitation->fresh()->effective_status)->toBe(FeedbackInvitationStatus::Sent);
 });
@@ -704,7 +701,6 @@ it('averages per-question scores over answers on the trait', function (): void {
         isAnonymous: true,
     ));
 
-    // Response total is 10; the q2 answer average must be 0, not 10.
     expect($traitSubject->averageFeedbackScore('q2'))->toBe(0.0)
         ->and($traitSubject->averageFeedbackScore('q1'))->toBe(10.0);
 });

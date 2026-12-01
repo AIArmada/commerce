@@ -42,10 +42,8 @@ describe('ReceiveInventory', function (): void {
     });
 
     it('updates existing inventory level', function (): void {
-        // First receive
         $this->action->handle($this->item, $this->location->id, 5);
 
-        // Second receive
         $this->action->handle($this->item, $this->location->id, 3);
 
         $level = $this->item->inventoryLevels()->where('location_id', $this->location->id)->first();

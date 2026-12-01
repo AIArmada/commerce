@@ -29,5 +29,3 @@ it('can be created with category', function (): void {
 
     expect($result->category)->toBe('vip');
 });
-
-/* Property-readback subset removed; covered by the two creation tests above. */

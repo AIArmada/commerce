@@ -483,7 +483,6 @@ it('sync job links unlinked customers and skips unsupported models', function ()
     Cashier::useCustomerModel(Model::class);
 
     try {
-        // Explicit try/catch: not->toThrow(Throwable::class) is vacuous on interfaces.
         $thrown = null;
 
         try {
@@ -704,7 +703,6 @@ it('subscription infolist tolerates a missing customer', function (): void {
 
     expect($entry)->not->toBeNull();
 
-    // Explicit try/catch: not->toThrow(Throwable::class) is vacuous on interfaces.
     $thrown = null;
 
     try {

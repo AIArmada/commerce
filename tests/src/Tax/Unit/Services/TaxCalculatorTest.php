@@ -27,7 +27,7 @@ describe('TaxCalculator', function (): void {
         TaxRate::create([
             'zone_id' => $zone->id,
             'name' => 'Standard Rate',
-            'rate' => 600, // 6%
+            'rate' => 600,
             'tax_class' => 'standard',
             'is_active' => true,
         ]);
@@ -35,7 +35,7 @@ describe('TaxCalculator', function (): void {
         $result = $this->calculator->calculateTax(10000, 'standard', $zone->id);
 
         $this->assertInstanceOf(TaxResultData::class, $result);
-        $this->assertEquals(600, $result->taxAmount); // 6% of 10000 cents = 600 cents
+        $this->assertEquals(600, $result->taxAmount);
         $this->assertEquals($zone->id, $result->zoneId);
         $this->assertFalse($result->includedInPrice);
     });
@@ -81,22 +81,20 @@ describe('TaxCalculator', function (): void {
         TaxRate::create([
             'zone_id' => $zone->id,
             'name' => 'Default Rate',
-            'rate' => 1000, // 10%
+            'rate' => 1000,
             'tax_class' => 'standard',
             'is_active' => true,
         ]);
 
-        // No zone specified and no address
         $result = $this->calculator->calculateTax(20000, 'standard');
 
-        $this->assertEquals(2000, $result->taxAmount); // 10% of 20000
+        $this->assertEquals(2000, $result->taxAmount);
         $this->assertEquals($zone->id, $result->zoneId);
     });
 
     it('calculate tax with zero rate fallback', function (): void {
         config(['tax.features.zone_resolution.unknown_zone_behavior' => 'zero']);
 
-        // No zones or rates configured
         $result = $this->calculator->calculateTax(10000, 'standard');
 
         $this->assertEquals(0, $result->taxAmount);
@@ -119,14 +117,14 @@ describe('TaxCalculator', function (): void {
         TaxRate::create([
             'zone_id' => $zone->id,
             'name' => 'Inclusive Rate',
-            'rate' => 1000, // 10%
+            'rate' => 1000,
             'tax_class' => 'standard',
             'is_active' => true,
         ]);
 
         $result = $this->calculator->calculateTax(11000, 'standard', $zone->id);
 
-        $this->assertEquals(1000, $result->taxAmount); // Extract 10% from 11000
+        $this->assertEquals(1000, $result->taxAmount);
         $this->assertTrue($result->includedInPrice);
     });
 
@@ -142,14 +140,13 @@ describe('TaxCalculator', function (): void {
         TaxRate::create([
             'zone_id' => $zone->id,
             'name' => 'Rounding Rate',
-            'rate' => 875, // 8.75%
+            'rate' => 875,
             'tax_class' => 'standard',
             'is_active' => true,
         ]);
 
         $result = $this->calculator->calculateTax(10000, 'standard', $zone->id);
 
-        // 10000 * 0.0875 = 875, rounded to 875
         $this->assertEquals(875, $result->taxAmount);
     });
 
@@ -182,20 +179,17 @@ describe('TaxCalculator', function (): void {
             'customer_type' => 'App\\Models\\Customer',
         ];
 
-        // Debug: check what exemptions exist
         $exemptions = TaxExemption::all();
         $this->assertCount(1, $exemptions);
         $exemption = $exemptions->first();
         $this->assertNull($exemption->tax_zone_id, 'tax_zone_id should be null');
 
-        // Debug: check if the query finds the exemption
         $found = TaxExemption::query()
             ->where('exemptable_id', $customerId)
             ->where('status', 'approved')
             ->first();
         $this->assertNotNull($found, 'Exemption should be found by basic query');
 
-        // Test forZone separately
         $foundWithZone = TaxExemption::query()
             ->where('exemptable_id', $customerId)
             ->where('status', 'approved')
@@ -236,7 +230,6 @@ describe('TaxCalculator', function (): void {
             'is_active' => true,
         ]);
 
-        // Exemption only for zone 1
         TaxExemption::create([
             'exemptable_id' => 'customer-123',
             'exemptable_type' => 'App\\Models\\Customer',
@@ -250,11 +243,9 @@ describe('TaxCalculator', function (): void {
             'customer_type' => 'App\\Models\\Customer',
         ];
 
-        // Should be exempt in zone 1
         $result1 = $this->calculator->calculateTax(10000, 'standard', $zone1->id, $context);
         $this->assertEquals(0, $result1->taxAmount);
 
-        // Should NOT be exempt in zone 2
         $result2 = $this->calculator->calculateTax(10000, 'standard', $zone2->id, $context);
         $this->assertEquals(800, $result2->taxAmount);
     });
@@ -338,7 +329,7 @@ describe('TaxCalculator', function (): void {
 
         $result = $this->calculator->calculateShippingTax(5000, $zone->id);
 
-        $this->assertEquals(300, $result->taxAmount); // 6% of 5000
+        $this->assertEquals(300, $result->taxAmount);
     });
 
     it('calculate shipping tax disabled', function (): void {
@@ -371,7 +362,7 @@ describe('TaxCalculator', function (): void {
             'name' => 'Reduced Rate',
             'rate' => 300,
             'tax_class' => 'reduced',
-            'priority' => 10, // Higher priority
+            'priority' => 10,
             'is_active' => true,
         ]);
 
@@ -389,7 +380,6 @@ describe('TaxCalculator', function (): void {
             'is_active' => true,
         ]);
 
-        // Lower priority rate
         TaxRate::create([
             'zone_id' => $zone->id,
             'name' => 'Low Priority',
@@ -399,7 +389,6 @@ describe('TaxCalculator', function (): void {
             'is_active' => true,
         ]);
 
-        // Higher priority rate
         TaxRate::create([
             'zone_id' => $zone->id,
             'name' => 'High Priority',
@@ -411,7 +400,6 @@ describe('TaxCalculator', function (): void {
 
         $result = $this->calculator->calculateTax(10000, 'standard', $zone->id);
 
-        // Two non-compound rates can both apply: 600 + 800 = 1400.
         $this->assertEquals(1400, $result->taxAmount);
         $this->assertFalse($result->hasCompoundTaxes());
     });
@@ -419,7 +407,6 @@ describe('TaxCalculator', function (): void {
     it('calculate tax with unknown zone error behavior', function (): void {
         config(['tax.features.zone_resolution.unknown_zone_behavior' => 'error']);
 
-        // No zones configured, should throw error
         $this->calculator->calculateTax(10000, 'standard');
     })->throws(TaxZoneNotFoundException::class);
 
@@ -443,8 +430,6 @@ describe('TaxCalculator', function (): void {
         $this->assertEquals(0, $result->taxAmount);
         $this->assertEquals('Unknown Zone', $result->zoneName);
     });
-
-    /* Address-priority merged into EdgeCases 'billing address priority via config' (both-zones variant). */
 
     it('calculate tax with disabled exemptions', function (): void {
         config(['tax.features.exemptions.enabled' => false]);
@@ -476,7 +461,6 @@ describe('TaxCalculator', function (): void {
         ];
         $result = $this->calculator->calculateTax(10000, 'standard', $zone->id, $context);
 
-        // Exemption should be ignored, tax should be calculated
         $this->assertEquals(600, $result->taxAmount);
         $this->assertNull($result->exemptionReason);
     });

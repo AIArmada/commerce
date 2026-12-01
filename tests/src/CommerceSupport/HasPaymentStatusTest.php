@@ -5,7 +5,6 @@ declare(strict_types=1);
 use AIArmada\CommerceSupport\Contracts\Payment\PaymentStatus;
 
 it('defines all payment status transition rules', function (): void {
-    // Test that each status has defined transitions
     $statuses = PaymentStatus::cases();
 
     expect($statuses)->not->toBeEmpty();
@@ -15,7 +14,6 @@ it('defines all payment status transition rules', function (): void {
 
         expect($allowed)->toBeArray();
 
-        // Terminal states should have no transitions
         if ($status->isTerminal() && ! in_array($status, [PaymentStatus::PAID, PaymentStatus::PARTIALLY_REFUNDED], true)) {
             expect($allowed)->toBeEmpty()
                 ->and($status->canTransitionTo($status))->toBeFalse();

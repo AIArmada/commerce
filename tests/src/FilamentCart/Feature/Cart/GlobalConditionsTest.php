@@ -102,7 +102,6 @@ it('respects the enable_global_conditions flag', function (): void {
     config(['cart.conditions.apply_global' => true]);
 });
 
-// Multiple Conditions Tests
 it('applies multiple global conditions together', function (): void {
     Condition::factory()->create([
         'name' => 'global-tax',
@@ -172,7 +171,6 @@ it('handles conditions with different targets correctly', function (): void {
     expect($totalCondition->getTargetDefinition()->toDsl())->toBe('cart@grand_total/aggregate');
 });
 
-// Dynamic Condition Tests - Item Updates
 it('prevents conditions from being applied when rules do not match', function (): void {
     Condition::factory()->create([
         'name' => 'three-item-discount',
@@ -185,12 +183,10 @@ it('prevents conditions from being applied when rules do not match', function ()
         'rules' => ['factory_keys' => ['min-items'], 'context' => ['min' => 3]],
     ]);
 
-    // Add 2 distinct items - rule requires 3
     CartFacade::add('sku-001', 'Product', 1000, 1);
     CartFacade::add('sku-002', 'Product', 1000, 1);
     expect(CartFacade::getConditions()->has('three-item-discount'))->toBeFalse();
 
-    // Add 3rd item - now rule matches
     CartFacade::add('sku-003', 'Product', 1000, 1);
     expect(CartFacade::getConditions()->has('three-item-discount'))->toBeTrue();
 });
@@ -216,7 +212,6 @@ it('applies conditions when item count reaches threshold via adding items', func
     expect(CartFacade::getConditions()->has('bulk-discount'))->toBeTrue();
 });
 
-// Dynamic Condition Tests - Total-based Rules
 it('applies conditions based on minimum total', function (): void {
     Condition::factory()->create([
         'name' => 'free-shipping',
@@ -302,7 +297,6 @@ it('handles total range conditions correctly', function (): void {
     expect(CartFacade::getConditions()->has('mid-tier-bonus'))->toBeFalse();
 });
 
-// Dynamic Condition Tests - Multiple Rules
 it('requires all rules to match for condition to apply', function (): void {
     Condition::factory()->create([
         'name' => 'exclusive-deal',
@@ -351,7 +345,6 @@ it('does not apply condition when one of multiple rules fails', function (): voi
     expect(CartFacade::getConditions()->has('combo-discount'))->toBeTrue();
 });
 
-// Dynamic Condition Tests - Specific Items
 it('applies conditions when specific items are in cart', function (): void {
     Condition::factory()->create([
         'name' => 'featured-product-bonus',
@@ -391,7 +384,6 @@ it('does not apply condition without specific required items', function (): void
     expect(CartFacade::getConditions()->has('bundle-discount'))->toBeTrue();
 });
 
-// Dynamic Condition Tests - Item Categories
 it('applies conditions based on product categories', function (): void {
     Condition::factory()->create([
         'name' => 'electronics-tax',
@@ -431,7 +423,6 @@ it('does not apply category condition when category not present', function (): v
     expect(CartFacade::getConditions()->has('clothing-discount'))->toBeTrue();
 });
 
-// Dynamic Condition Tests - Mixed Scenarios
 it('applies appropriate tier discount based on cart total', function (): void {
     Condition::factory()->create([
         'name' => 'tier-1-discount',
@@ -551,17 +542,16 @@ it('handles complex multi-rule scenarios', function (): void {
     expect(CartFacade::getConditions()->has('premium-bundle-deal'))->toBeFalse();
 
     CartFacade::add('premium-001', 'Premium A', 3000, 1, ['category' => 'premium']);
-    expect(CartFacade::getConditions()->has('premium-bundle-deal'))->toBeFalse(); // Total: 5000, need 8000+
+    expect(CartFacade::getConditions()->has('premium-bundle-deal'))->toBeFalse();
 
     CartFacade::add('premium-002', 'Premium B', 3000, 1, ['category' => 'premium']);
-    expect(CartFacade::getConditions()->has('premium-bundle-deal'))->toBeTrue(); // Total: 8000, min 3 items, has premium
+    expect(CartFacade::getConditions()->has('premium-bundle-deal'))->toBeTrue();
 
     CartFacade::clear();
     CartFacade::add('premium-001', 'Premium A', 6000, 3, ['category' => 'premium']);
-    expect(CartFacade::getConditions()->has('premium-bundle-deal'))->toBeFalse(); // Total: 18000, exceeds max 15000
+    expect(CartFacade::getConditions()->has('premium-bundle-deal'))->toBeFalse();
 });
 
-// Item-Level Condition Tests
 it('applies item-level conditions based on item quantity threshold', function (): void {
     Condition::factory()->create([
         'name' => 'bulk-item-discount',
@@ -606,7 +596,6 @@ it('applies item-level conditions based on item price threshold', function (): v
     expect($item->conditions->has('premium-item-fee'))->toBeTrue();
 });
 
-// Edge Cases
 it('handles empty cart gracefully', function (): void {
     Condition::factory()->create([
         'name' => 'always-active',
@@ -668,7 +657,6 @@ it('reapplies conditions after cart is cleared and items added again', function 
     expect(CartFacade::getConditions()->has('bulk-order'))->toBeTrue();
 });
 
-// Condition Activation/Deactivation
 it('does not apply conditions that become deactivated between cart operations', function (): void {
     $condition = Condition::factory()->create([
         'name' => 'seasonal-promo',
@@ -689,7 +677,6 @@ it('does not apply conditions that become deactivated between cart operations', 
     expect(CartFacade::getConditions()->has('seasonal-promo'))->toBeFalse();
 });
 
-// Snapshot Verification
 it('creates condition snapshots with correct global flag', function (): void {
     Condition::factory()->create([
         'name' => 'snapshot-test',
@@ -733,7 +720,6 @@ it('creates and removes snapshots when conditions are dynamically evaluated', fu
     expect(SnapshotCondition::where('name', 'dynamic-fee')->exists())->toBeFalse();
 });
 
-// Edge Cases and Stress Tests
 it('applies conditions correctly during sequential cart builds', function (): void {
     Condition::factory()->create([
         'name' => 'flash-deal',
@@ -786,13 +772,11 @@ it('correctly handles overlapping condition rules', function (): void {
         'rules' => ['factory_keys' => ['total-at-least', 'min-items'], 'context' => ['amount' => 2000, 'min' => 3]],
     ]);
 
-    // Add 2 items with $30 total - only condition-a applies (min_total: $20)
     CartFacade::add('sku-001', 'Product', 1000, 1);
     CartFacade::add('sku-002', 'Product', 1000, 1);
     expect(CartFacade::getConditions()->has('condition-a'))->toBeTrue();
     expect(CartFacade::getConditions()->has('condition-b'))->toBeFalse();
 
-    // Add 3rd item - now both conditions apply (min_total: $20, min_items: 3)
     CartFacade::add('sku-003', 'Product', 1000, 1);
     expect(CartFacade::getConditions()->has('condition-a'))->toBeTrue();
     expect(CartFacade::getConditions()->has('condition-b'))->toBeTrue();
@@ -860,7 +844,6 @@ it('handles exact boundary values for min and max rules', function (): void {
 });
 
 it('removes deactivated global conditions from active carts', function (): void {
-    // Create an active global condition
     $condition = Condition::factory()->create([
         'name' => 'flash-sale',
         'display_name' => 'Flash Sale 25% Off',
@@ -872,22 +855,17 @@ it('removes deactivated global conditions from active carts', function (): void 
         'is_active' => true,
     ]);
 
-    // Add items to cart - global condition should be applied
     CartFacade::add('sku-001', 'Product', 1000, 2);
     expect(CartFacade::getConditions()->has('flash-sale'))->toBeTrue();
 
-    // Admin deactivates the flash sale (e.g., promotion ended)
     $condition->update(['is_active' => false]);
 
-    // Next cart operation should remove the deactivated condition
     CartFacade::add('sku-002', 'Product', 500, 1);
 
-    // Condition should be removed from cart
     expect(CartFacade::getConditions()->has('flash-sale'))->toBeFalse();
 });
 
 it('removes deactivated dynamic global conditions from active carts', function (): void {
-    // Create a dynamic global condition with rules
     $condition = Condition::factory()->create([
         'name' => 'limited-time-bulk-discount',
         'display_name' => 'Limited Time: 15% Off 3+ Items',
@@ -904,22 +882,17 @@ it('removes deactivated dynamic global conditions from active carts', function (
         ],
     ]);
 
-    // Add items to meet the rule condition
     CartFacade::add('sku-001', 'Product', 1000, 1);
     CartFacade::add('sku-002', 'Product', 1000, 1);
     CartFacade::add('sku-003', 'Product', 1000, 1);
 
-    // Dynamic condition should be registered and applied
     expect(CartFacade::getDynamicConditions()->has('limited-time-bulk-discount'))->toBeTrue();
     expect(CartFacade::getConditions()->has('limited-time-bulk-discount'))->toBeTrue();
 
-    // Admin ends the promotion
     $condition->update(['is_active' => false]);
 
-    // Next cart operation should remove the deactivated dynamic condition
     CartFacade::add('sku-004', 'Product', 500, 1);
 
-    // Both the registration and applied condition should be removed
     expect(CartFacade::getDynamicConditions()->has('limited-time-bulk-discount'))->toBeFalse();
     expect(CartFacade::getConditions()->has('limited-time-bulk-discount'))->toBeFalse();
 });

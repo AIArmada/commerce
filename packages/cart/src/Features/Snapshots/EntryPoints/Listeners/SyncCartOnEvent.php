@@ -38,7 +38,6 @@ final class SyncCartOnEvent
     public function handle(
         CartCreated | CartCleared | CartDestroyed | ItemAdded | ItemUpdated | ItemRemoved | CartConditionAdded | CartConditionRemoved | ItemConditionAdded | ItemConditionRemoved $event
     ): void {
-        // CartDestroyed: cart no longer exists → delete normalized cart
         if ($event instanceof CartDestroyed) {
             $this->syncManager->deleteByIdentity(
                 instance: $event->instance,
@@ -53,8 +52,6 @@ final class SyncCartOnEvent
             return;
         }
 
-        // All other events (including CartCleared): cart exists → sync its state
-        // CartCleared means the cart exists but is empty - normalized cart must mirror this truth
         $this->syncManager->sync($event->cart);
     }
 }

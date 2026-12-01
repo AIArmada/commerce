@@ -17,9 +17,6 @@ it('pins the verified Kuwait tree of 6 governorates and 135 areas', function ():
         ->and($areas->where('parentSourceId', 'kw:governorate:hawalli'))->toHaveCount(17)
         ->and($areas->where('parentSourceId', 'kw:governorate:mubarak-al-kabeer'))->toHaveCount(13);
 
-    // ISO 3166-2:KW codes; Areas-of-Kuwait oracle: Kuwait City
-    // capital area under Al Asimah, governorate/area name twins
-    // (Jahra, Hawalli) share names by design.
     expect($byId->get('kw:governorate:al-ahmadi')->code)->toBe('AH')
         ->and($byId->get('kw:governorate:al-asimah')->code)->toBe('KU')
         ->and($byId->get('kw:governorate:al-farwaniyah')->code)->toBe('FA')

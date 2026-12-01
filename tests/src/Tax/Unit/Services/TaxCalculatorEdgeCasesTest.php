@@ -36,7 +36,6 @@ describe('TaxCalculatorEdgeCases', function (): void {
             'is_active' => true,
         ]);
 
-        // Non-compound rate (5%)
         TaxRate::create([
             'zone_id' => $zone->id,
             'name' => 'Base Rate',
@@ -47,7 +46,6 @@ describe('TaxCalculatorEdgeCases', function (): void {
             'is_active' => true,
         ]);
 
-        // Compound rate (3%)
         TaxRate::create([
             'zone_id' => $zone->id,
             'name' => 'Compound Rate',
@@ -81,7 +79,6 @@ describe('TaxCalculatorEdgeCases', function (): void {
             'is_active' => true,
         ]);
 
-        // Non-compound rate (5%)
         TaxRate::create([
             'zone_id' => $zone->id,
             'name' => 'Federal Tax',
@@ -92,7 +89,6 @@ describe('TaxCalculatorEdgeCases', function (): void {
             'is_active' => true,
         ]);
 
-        // Compound rate (3%) - applied on base + federal
         TaxRate::create([
             'zone_id' => $zone->id,
             'name' => 'State Tax',
@@ -105,10 +101,6 @@ describe('TaxCalculatorEdgeCases', function (): void {
 
         $result = $this->calculator->calculateTax(10000, 'standard', $zone->id);
 
-        // Base: 10000
-        // Federal: 10000 * 5% = 500
-        // State (compound): (10000 + 500) * 3% = 315
-        // Total: 500 + 315 = 815
         $this->assertEquals(815, $result->taxAmount);
         $this->assertFalse($result->includedInPrice);
         $this->assertTrue($result->hasCompoundTaxes());
@@ -474,8 +466,6 @@ describe('TaxCalculatorEdgeCases', function (): void {
 
         $this->assertEquals(0, $result->taxAmount);
     });
-
-    /* Fallback-via-config merged into 'fallback zone id resolution' above. */
 
     it('billing address priority via config', function (): void {
         config(['tax.features.zone_resolution.address_priority' => 'billing']);

@@ -86,7 +86,6 @@ class ArgentinaGeographyProvider implements CountryAddressAreaMetadataProvider, 
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Area names use Spanish official forms (partido matches its headline).
         return [
             'province' => 'Provincia',
             'city' => 'Ciudad',

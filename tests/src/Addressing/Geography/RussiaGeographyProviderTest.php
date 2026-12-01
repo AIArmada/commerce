@@ -2,9 +2,6 @@
 
 declare(strict_types=1);
 
-// B11 pins for Russia (no prior RussiaGeographyProviderTest.php existed).
-// Place at tests/src/Addressing/Geography/RussiaGeographyProviderTest.php.
-
 use AIArmada\Addressing\Geography\Russia\RussiaGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
@@ -33,12 +30,10 @@ it('pins the verified Russia tree of 83 ISO federal subjects', function (): void
         'YAR', 'YEV', 'ZAB',
     ]);
 
-    // Single-level hierarchy: no parents anywhere.
     expect($areas->every(static fn ($area): bool => $area->parentSourceId === null))->toBeTrue();
 
     $byId = $areas->keyBy->sourceId;
 
-    // Type/name spot pins (Nenets is an okrug; krai/okrug keep suffixes).
     expect($byId->get('ru:okrug:nenets-okrug')->code)->toBe('NEN')
         ->and($byId->get('ru:krai:zabaykalsky-krai')->name)->toBe('Zabaykalsky Krai')
         ->and($byId->get('ru:krai:kamchatka-krai')->code)->toBe('KAM')
@@ -66,35 +61,30 @@ it('bundles the 43531 GeoNames RU codes as singleton subject primaries', functio
     $byCode = $postcodes->keyBy->code;
     $area = static fn (string $code): string => (string) $byCode->get($code)->areaSourceId;
 
-    // Baikonur 468xxx (Kazakhstan) absent; no Crimea/new-territory ranges.
     foreach (['468320', '468321', '468322', '468323', '468324', '468325', '468700'] as $dropped) {
         expect($byCode->has($dropped))->toBeFalse();
     }
     expect($postcodes->every(static fn ($row): bool => ! in_array(mb_substr((string) $row->code, 0, 2), ['26', '27', '28', '29'], true)))->toBeTrue();
 
-    // B11 fix: the 626 block sits in Tyumen, not Khanty-Mansi.
     expect($area('626150'))->toBe('ru:oblast:tyumen')
         ->and($area('626020'))->toBe('ru:oblast:tyumen')
         ->and($area('626240'))->toBe('ru:oblast:tyumen')
         ->and($area('626380'))->toBe('ru:oblast:tyumen');
 
-    // Rescue-block anchors.
     expect($area('628011'))->toBe('ru:okrug:khanty-mansi-okrug')
         ->and($area('629000'))->toBe('ru:okrug:yamalo-nenets-okrug')
         ->and($area('166000'))->toBe('ru:okrug:nenets-okrug')
         ->and($area('679000'))->toBe('ru:autonomous_oblast:jewish-autonomous-oblast')
         ->and($area('689000'))->toBe('ru:okrug:chukotka-okrug');
 
-    // Stale-GeoNames remaps and documented keeps.
-    expect($area('672000'))->toBe('ru:krai:zabaykalsky-krai') // ex-Chita
-        ->and($area('687000'))->toBe('ru:krai:zabaykalsky-krai') // Agin-Buryat
-        ->and($area('683000'))->toBe('ru:krai:kamchatka-krai') // ex-Oblast
-        ->and($area('688000'))->toBe('ru:krai:kamchatka-krai') // Koryak
+    expect($area('672000'))->toBe('ru:krai:zabaykalsky-krai')
+        ->and($area('687000'))->toBe('ru:krai:zabaykalsky-krai')
+        ->and($area('683000'))->toBe('ru:krai:kamchatka-krai')
+        ->and($area('688000'))->toBe('ru:krai:kamchatka-krai')
         ->and($area('101000'))->toBe('ru:federal_city:moscow')
-        ->and($area('144700'))->toBe('ru:federal_city:moscow') // UFPS-MO office in Moscow
+        ->and($area('144700'))->toBe('ru:federal_city:moscow')
         ->and($area('144000'))->toBe('ru:oblast:moscow-oblast');
 
-    // Per-subject primaries (post-fix: Tyumen 485, KHM 238).
     $sc = $postcodes->countBy(static fn ($row): string => (string) $row->areaSourceId);
 
     expect($sc)->toHaveCount(83)
@@ -109,7 +99,6 @@ it('bundles the 43531 GeoNames RU codes as singleton subject primaries', functio
         ->and($sc->get('ru:federal_city:moscow'))->toBe(1422)
         ->and($sc->get('ru:oblast:arkhangelsk'))->toBe(606);
 
-    // 3-digit prefix coherence (ru-WP table): only the two known overlaps.
     $shared = $postcodes->groupBy(static fn ($row): string => mb_substr((string) $row->code, 0, 3))
         ->filter(static fn ($rows): bool => $rows->pluck('areaSourceId')->unique()->count() > 1);
 

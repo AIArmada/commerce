@@ -47,7 +47,6 @@ final readonly class SeedAddressStatesAction implements StateDatasetSeeder
 
         $stateClass = ModelResolver::stateClass();
 
-        // ponytail: cache country lookups by iso2 to avoid per-row queries.
         $countryIds = ModelResolver::countryClass()::query()->pluck('id', 'iso2')->all();
 
         $created = 0;

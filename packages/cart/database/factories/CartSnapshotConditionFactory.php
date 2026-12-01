@@ -35,7 +35,7 @@ final class CartSnapshotConditionFactory extends Factory
 
         return [
             'cart_id' => CartSnapshot::factory(),
-            'cart_item_id' => null, // Cart-level by default
+            'cart_item_id' => null,
             'name' => $this->faker->words(2, true) . '_' . $type,
             'type' => $type,
             'target' => $target,

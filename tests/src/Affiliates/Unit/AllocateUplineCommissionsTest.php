@@ -72,7 +72,6 @@ test('upline allocation does not cross a foreign owner boundary', function (): v
     $parent = OwnerContext::withOwner($other, fn () => createTestAffiliate());
     $child = OwnerContext::withOwner($owner, fn () => createTestAffiliate());
 
-    // Simulate a corrupt pointer without using the guarded identity writer.
     $child->getConnection()->table($child->getTable())->where('id', $child->id)->update(['parent_affiliate_id' => $parent->id]);
 
     OwnerContext::withOwner($owner, function () use ($child): void {

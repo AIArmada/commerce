@@ -31,9 +31,6 @@ it('pins the verified ER tree of 11/7/14/10/12/4 subregions', function (): void 
         ->and($areas->where('parentSourceId', 'er:region:debub'))->toHaveCount(12)
         ->and($areas->where('parentSourceId', 'er:region:southern-red-sea'))->toHaveCount(4);
 
-    // B9 fix carried forward: Debub's 12th subregion is Emni Haili
-    // (UN OCHA COD ER610 + GeoNames ADM2 + two en-wp lists), not
-    // Kudo Be'ur (only the "Subregions of Eritrea" list).
     expect($byId->get('er:subregion:emni-haili')->name)->toBe('Emni Haili')
         ->and($byId->get('er:subregion:emni-haili')->parentSourceId)->toBe('er:region:debub')
         ->and($byId->has('er:subregion:kudo-be-ur'))->toBeFalse();

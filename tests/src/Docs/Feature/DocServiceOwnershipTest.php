@@ -158,7 +158,6 @@ test('payment recording and document deletion reject mismatched financial eviden
             'owner_id' => $other->getKey(),
         ]);
 
-        // Simulate an inconsistent document state without hiding the financial evidence.
         $doc->refresh()->forceFill(['status' => Sent::class, 'paid_at' => null])->save();
 
         expect(fn () => app(DocumentRecords::class)->update($doc, ['currency' => 'USD']))

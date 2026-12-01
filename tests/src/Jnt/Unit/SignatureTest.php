@@ -24,5 +24,3 @@ it('generates correct signature digest', function (): void {
     expect($digest)->toBeString()
         ->and($digest)->toBe($expected);
 });
-
-/* Negative-digest assertion removed: exact digest is pinned by 'generates correct signature digest'. */

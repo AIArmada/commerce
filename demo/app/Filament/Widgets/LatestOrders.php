@@ -17,7 +17,6 @@ final class LatestOrders extends BaseWidget
 
     protected int|string|array $columnSpan = [
         'default' => 'full',
-        // 'lg' => 1,
     ];
 
     protected static ?string $heading = 'Latest Orders';

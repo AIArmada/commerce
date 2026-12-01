@@ -69,7 +69,6 @@ class HondurasGeographyProvider implements CountryAddressAreaMetadataProvider, C
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Spanish administrative terms.
         return [
             'department' => 'Departamento',
             'municipality' => 'Municipio',

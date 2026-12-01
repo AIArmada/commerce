@@ -69,7 +69,6 @@ class GabonGeographyProvider implements CountryAddressAreaMetadataProvider, Coun
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // French administrative terms.
         return [
             'province' => 'Province',
             'department' => 'Département',

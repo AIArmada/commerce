@@ -24,10 +24,8 @@ return new class extends Migration
             $table->string('slug');
             $table->text('description')->nullable();
 
-            // Type: manual or automatic (rule-based)
             $table->string('type')->default('manual');
 
-            // For automatic collections
             $table->{$jsonColumnType}('conditions')->nullable();
 
             $table->unsignedInteger('position')->default(0);

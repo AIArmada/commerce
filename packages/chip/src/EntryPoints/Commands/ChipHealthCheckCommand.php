@@ -36,9 +36,7 @@ final class ChipHealthCheckCommand extends Command
 
         $allHealthy = true;
 
-        // Check CHIP Collect API
         if ($checkCollect) {
-            // Only check Collect API if credentials are configured
             if (config('chip.collect.api_key') && config('chip.collect.brand_id')) {
                 $this->line('📦 <fg=cyan>Checking CHIP Collect API...</>');
                 $collectHealthy = $this->checkCollectApi();
@@ -53,9 +51,7 @@ final class ChipHealthCheckCommand extends Command
             }
         }
 
-        // Check CHIP Send API
         if ($checkSend) {
-            // Only check Send API if credentials are configured
             if (config('chip.send.api_key') && config('chip.send.api_secret')) {
                 $this->line('💸 <fg=cyan>Checking CHIP Send API...</>');
                 $sendHealthy = $this->checkSendApi();
@@ -70,13 +66,11 @@ final class ChipHealthCheckCommand extends Command
             }
         }
 
-        // Display configuration status
         if ($this->option('verbose')) {
             $this->displayConfiguration();
             $this->newLine();
         }
 
-        // Final summary
         if ($allHealthy) {
             $this->info('✅ All systems operational');
 
@@ -105,10 +99,8 @@ final class ChipHealthCheckCommand extends Command
             return false;
         }
 
-        // Service can be instantiated, which means configuration is valid
         $this->info('   ✅ Service configured');
 
-        // Try to make an API call for connectivity check
         try {
             $methods = $service->getPaymentMethods();
             $this->info('   ✅ API reachable');
@@ -117,12 +109,10 @@ final class ChipHealthCheckCommand extends Command
                 $this->line('      Available payment methods: ' . count($availableMethods));
             }
         } catch (Throwable $e) {
-            // API call failed - log as warning but don't fail the check
             $this->warn('   ⚠️  API connectivity issue');
             if ($this->option('verbose')) {
                 $this->line("      Error: {$e->getMessage()}");
             }
-            // Don't return false - configuration is valid, connectivity issues are warnings
         }
 
         return true;
@@ -145,10 +135,8 @@ final class ChipHealthCheckCommand extends Command
             return false;
         }
 
-        // Service can be instantiated, which means configuration is valid
         $this->info('   ✅ Service configured');
 
-        // Try to make an API call for connectivity check
         try {
             $accounts = $service->listAccounts();
             $this->info('   ✅ API reachable');
@@ -156,12 +144,10 @@ final class ChipHealthCheckCommand extends Command
                 $this->line('      Accounts retrieved: ' . count($accounts));
             }
         } catch (Throwable $e) {
-            // API call failed - log as warning but don't fail the check
             $this->warn('   ⚠️  API connectivity issue');
             if ($this->option('verbose')) {
                 $this->line("      Error: {$e->getMessage()}");
             }
-            // Don't return false - configuration is valid, connectivity issues are warnings
         }
 
         return true;
@@ -174,11 +160,9 @@ final class ChipHealthCheckCommand extends Command
     {
         $this->line('⚙️  <fg=cyan>Configuration Status</>');
 
-        // Environment
         $environment = config('chip.environment', 'sandbox');
         $this->line("   Environment: <fg=yellow>{$environment}</>");
 
-        // Logging
         $loggingEnabled = config('chip.logging.log_requests', false);
         $status = $loggingEnabled ? '<fg=green>Enabled</>' : '<fg=red>Disabled</>';
         $this->line("   Logging: {$status}");

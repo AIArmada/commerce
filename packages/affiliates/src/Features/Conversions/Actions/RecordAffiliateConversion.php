@@ -143,8 +143,6 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         $conversions = [];
         $firstConversion = null;
 
-        // Lock every credited identity in a stable order. Deletion and
-        // concurrent recording must serialize against the same affiliate rows.
         $connection = (new AffiliateConversion)->getConnection();
 
         $ids = array_values(array_unique([$affiliate->reference->id, ...array_map('strval', array_keys($weights))]));

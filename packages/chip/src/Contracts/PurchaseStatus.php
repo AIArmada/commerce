@@ -12,41 +12,33 @@ namespace AIArmada\Chip\Contracts;
  */
 enum PurchaseStatus: string
 {
-    // Initial states
     case CREATED = 'created';
     case SENT = 'sent';
     case VIEWED = 'viewed';
 
-    // Payment processing states
     case PENDING_EXECUTE = 'pending_execute';
     case PENDING_CHARGE = 'pending_charge';
 
-    // Authorization states
     case HOLD = 'hold';
     case PENDING_CAPTURE = 'pending_capture';
     case PENDING_RELEASE = 'pending_release';
     case PREAUTHORIZED = 'preauthorized';
 
-    // Success states
     case PAID = 'paid';
     case CLEARED = 'cleared';
     case SETTLED = 'settled';
 
-    // Refund states
     case PENDING_REFUND = 'pending_refund';
     case REFUNDED = 'refunded';
 
-    // Payment deadline states
     case ERROR = 'error';
     case BLOCKED = 'blocked';
     case CANCELLED = 'cancelled';
     case OVERDUE = 'overdue';
     case EXPIRED = 'expired';
 
-    // Release states
     case RELEASED = 'released';
 
-    // Chargeback
     case CHARGEBACK = 'chargeback';
 
     public function label(): string

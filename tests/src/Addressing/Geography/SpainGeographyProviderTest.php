@@ -31,7 +31,6 @@ it('bundles the B9-verified 11068-code 5-digit overlay with 26 dual-province lin
     $primary = static fn (string $code): string => (string) $byCode->get($code)->firstWhere('isPrimary', true)->areaSourceId;
     $secondary = static fn (string $code): ?string => (string) ($byCode->get($code)->firstWhere('isPrimary', false)->areaSourceId ?? '');
 
-    // Madrid + Barcelona + autonomous-city cluster anchors.
     expect($primary('28001'))->toBe('es:province:madrid')
         ->and($primary('28004'))->toBe('es:province:madrid')
         ->and($primary('28050'))->toBe('es:province:madrid')
@@ -43,19 +42,16 @@ it('bundles the B9-verified 11068-code 5-digit overlay with 26 dual-province lin
         ->and($primary('51001'))->toBe('es:autonomous_city:ceuta')
         ->and($primary('52001'))->toBe('es:autonomous_city:melilla');
 
-    // B9 fills: renumber gaps + operator-asserted codes missing from GeoNames.
     expect($primary('01070'))->toBe('es:province:araba')
         ->and($primary('09117'))->toBe('es:province:burgos')
         ->and($primary('21431'))->toBe('es:province:huelva')
         ->and($primary('24359'))->toBe('es:province:leon')
         ->and($primary('50221'))->toBe('es:province:zaragoza');
 
-    // B9 primary moves: Correos + CartoCiudad/INE overrule stale GeoNames.
     expect($primary('28310'))->toBe('es:province:madrid')
         ->and($primary('42269'))->toBe('es:province:soria')
         ->and($primary('06691'))->toBe('es:province:caceres');
 
-    // Kept cross-prefix primaries + single-source holds (unchanged singles).
     expect($primary('14449'))->toBe('es:province:ciudad-real')
         ->and($primary('22806'))->toBe('es:province:zaragoza')
         ->and($primary('26127'))->toBe('es:province:soria')
@@ -63,7 +59,6 @@ it('bundles the B9-verified 11068-code 5-digit overlay with 26 dual-province lin
         ->and($primary('23296'))->toBe('es:province:jaen')
         ->and($primary('45217'))->toBe('es:province:toledo');
 
-    // B9 new dual legs (Correos + independent second signal each).
     expect($secondary('13249'))->toBe('es:province:albacete')
         ->and($secondary('14113'))->toBe('es:province:sevilla')
         ->and($secondary('16612'))->toBe('es:province:albacete')
@@ -72,19 +67,16 @@ it('bundles the B9-verified 11068-code 5-digit overlay with 26 dual-province lin
         ->and($secondary('28600'))->toBe('es:province:toledo')
         ->and($secondary('45216'))->toBe('es:province:madrid');
 
-    // B9 dropped legs leave single primaries behind.
     expect($secondary('28189'))->toBe('')
         ->and($secondary('28310'))->toBe('')
         ->and($secondary('42269'))->toBe('')
         ->and($primary('28189'))->toBe('es:province:madrid');
 
-    // Exact dual inventory: 19 kept (Treviño trio, enclaves, border splits) + 7 new.
     $multi = $byCode->filter(static fn ($rows): bool => $rows->count() > 1)->keys()->map(static fn ($code): string => mb_str_pad((string) $code, 5, '0', STR_PAD_LEFT))->sort()->values()->all();
     expect($multi)->toBe(['01118', '01211', '01427', '03657', '08281', '13110', '13249', '14113', '16612', '18312',
         '22583', '22584', '22808', '26212', '26528', '28190', '28600', '33554', '34492', '39232', '39250',
         '39419', '43421', '44591', '45216', '50686']);
 
-    // B9 removals: 87 dead codes absent (operator 404/fuzzy + zero municipal holders).
     $dead = ['03115', '03459', '03519', '03589', '06012', '07608', '08805', '09233', '09285', '09360', '10150',
         '10396', '11200', '11574', '12512', '13434', '15591', '16112', '16147', '19131', '26226', '27795', '27844',
         '28279', '28339', '28419', '28459', '28513', '28851', '28870', '29395', '30070', '30071', '30080', '30196',
@@ -97,7 +89,6 @@ it('bundles the B9-verified 11068-code 5-digit overlay with 26 dual-province lin
     $still = array_values(array_filter($dead, static fn (string $code): bool => $byCode->has($code)));
     expect($still)->toBe([]);
 
-    // Per-province primary counts pin the add/move provinces.
     $counts = $postcodes->where('isPrimary', true)->countBy('areaSourceId');
     expect($counts->get('es:province:araba'))->toBe(81)
         ->and($counts->get('es:province:burgos'))->toBe(216)

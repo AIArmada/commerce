@@ -67,7 +67,6 @@ trait Billable
                 $gatewaySubscriptions = $this->gateway($gateway)->subscriptions($this);
                 $subscriptions = $subscriptions->merge($gatewaySubscriptions);
             } catch (GatewayException) {
-                // Gateway not available, skip
             } catch (Throwable $e) {
                 Log::warning('Cashier gateway subscription lookup failed.', [
                     'gateway' => $gateway,
@@ -91,7 +90,6 @@ trait Billable
                     return $subscription;
                 }
             } catch (GatewayException) {
-                // Gateway not available, skip
             } catch (Throwable $e) {
                 Log::warning('Cashier gateway subscription lookup failed.', [
                     'gateway' => $gateway,
@@ -126,7 +124,6 @@ trait Billable
                     return true;
                 }
             } catch (GatewayException) {
-                // Gateway not available, skip
             } catch (Throwable $e) {
                 Log::warning('Cashier gateway subscription lookup failed.', [
                     'gateway' => $gateway,

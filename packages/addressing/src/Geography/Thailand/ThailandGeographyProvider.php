@@ -69,8 +69,6 @@ class ThailandGeographyProvider implements CountryAddressAreaMetadataProvider, C
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Amphoe, Khet, and Metropolitan Administration match their headlines;
-        // the English-generic province type uses its proper Thai term.
         return [
             'province' => 'Changwat',
             'metropolitan_administration' => 'Metropolitan Administration',
@@ -82,8 +80,6 @@ class ThailandGeographyProvider implements CountryAddressAreaMetadataProvider, C
     /** @return list<array{state_code: string, type_labels: array<string, string>}> */
     public function stateAreaTypeLabels(): array
     {
-        // Bangkok's khet-vs-amphoe split is already a type difference,
-        // not a per-state terminology override.
         return [];
     }
 

@@ -57,9 +57,6 @@ final class SyncEventOrderRegistrationsAction
     private function syncPaid(RegistrationSummary $summary): void
     {
         $this->connection()->transaction(function () use ($summary): void {
-            // Serialize overlapping fulfillment deliveries per
-            // registration: approve on a locked fresh copy so only the
-            // delivery that performs the transition emits the approval.
             $this->registrations->lock($summary->id);
 
             $this->registrationService->approve($summary->id);
@@ -70,8 +67,6 @@ final class SyncEventOrderRegistrationsAction
     private function syncFree(RegistrationSummary $summary): void
     {
         $this->connection()->transaction(function () use ($summary): void {
-            // Same locked approve as the paid path, but the payment
-            // status is already 'free' from creation: never write it.
             $this->registrations->lock($summary->id);
 
             $this->registrationService->approve($summary->id);

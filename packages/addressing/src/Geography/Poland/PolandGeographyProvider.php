@@ -83,7 +83,6 @@ class PolandGeographyProvider implements CountryAddressAreaMetadataProvider, Cou
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Polish administrative terms.
         return [
             'voivodeship' => 'Województwo',
             'land_county' => 'Powiat Ziemski',

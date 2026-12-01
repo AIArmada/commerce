@@ -69,7 +69,6 @@ class ComorosGeographyProvider implements CountryAddressAreaMetadataProvider, Co
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // French administrative terms.
         return [
             'island' => 'Île',
             'prefecture' => 'Préfecture',

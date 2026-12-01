@@ -122,7 +122,6 @@ describe('AffiliateUpline Model', function (): void {
     });
 
     it('can add affiliate to network with sponsor', function (): void {
-        // Add root to network first
         app(UplineApi::class)->add((string) $this->rootAffiliate->getKey());
 
         $newAffiliate = Affiliate::create([
@@ -137,7 +136,6 @@ describe('AffiliateUpline Model', function (): void {
 
         app(UplineApi::class)->add((string) $newAffiliate->getKey(), (string) $this->rootAffiliate->getKey());
 
-        // Should have self-reference
         $selfReference = AffiliateUpline::query()
             ->where('ancestor_id', $newAffiliate->id)
             ->where('descendant_id', $newAffiliate->id)
@@ -146,7 +144,6 @@ describe('AffiliateUpline Model', function (): void {
         expect($selfReference)->not->toBeNull()
             ->and($selfReference->depth)->toBe(0);
 
-        // Should have path from root
         $pathFromRoot = AffiliateUpline::query()
             ->where('ancestor_id', $this->rootAffiliate->id)
             ->where('descendant_id', $newAffiliate->id)
@@ -157,7 +154,6 @@ describe('AffiliateUpline Model', function (): void {
     });
 
     it('can get ancestors of affiliate', function (): void {
-        // Set up network structure
         app(UplineApi::class)->add((string) $this->rootAffiliate->getKey());
         app(UplineApi::class)->add((string) $this->childAffiliate->getKey(), (string) $this->rootAffiliate->getKey());
         app(UplineApi::class)->add((string) $this->grandchildAffiliate->getKey(), (string) $this->childAffiliate->getKey());
@@ -170,7 +166,6 @@ describe('AffiliateUpline Model', function (): void {
     });
 
     it('can get descendants of affiliate', function (): void {
-        // Set up network structure
         app(UplineApi::class)->add((string) $this->rootAffiliate->getKey());
         app(UplineApi::class)->add((string) $this->childAffiliate->getKey(), (string) $this->rootAffiliate->getKey());
         app(UplineApi::class)->add((string) $this->grandchildAffiliate->getKey(), (string) $this->childAffiliate->getKey());
@@ -183,7 +178,6 @@ describe('AffiliateUpline Model', function (): void {
     });
 
     it('can get affiliates at specific depth', function (): void {
-        // Set up network structure
         app(UplineApi::class)->add((string) $this->rootAffiliate->getKey());
         app(UplineApi::class)->add((string) $this->childAffiliate->getKey(), (string) $this->rootAffiliate->getKey());
         app(UplineApi::class)->add((string) $this->grandchildAffiliate->getKey(), (string) $this->childAffiliate->getKey());
@@ -198,7 +192,6 @@ describe('AffiliateUpline Model', function (): void {
     });
 
     it('can get direct children', function (): void {
-        // Set up network structure
         app(UplineApi::class)->add((string) $this->rootAffiliate->getKey());
         app(UplineApi::class)->add((string) $this->childAffiliate->getKey(), (string) $this->rootAffiliate->getKey());
         app(UplineApi::class)->add((string) $this->grandchildAffiliate->getKey(), (string) $this->childAffiliate->getKey());
@@ -210,7 +203,6 @@ describe('AffiliateUpline Model', function (): void {
     });
 
     it('can get descendant count', function (): void {
-        // Set up network structure
         app(UplineApi::class)->add((string) $this->rootAffiliate->getKey());
         app(UplineApi::class)->add((string) $this->childAffiliate->getKey(), (string) $this->rootAffiliate->getKey());
         app(UplineApi::class)->add((string) $this->grandchildAffiliate->getKey(), (string) $this->childAffiliate->getKey());
@@ -221,14 +213,12 @@ describe('AffiliateUpline Model', function (): void {
     });
 
     it('can remove affiliate from network', function (): void {
-        // Set up network structure
         app(UplineApi::class)->add((string) $this->rootAffiliate->getKey());
         app(UplineApi::class)->add((string) $this->childAffiliate->getKey(), (string) $this->rootAffiliate->getKey());
         app(UplineApi::class)->add((string) $this->grandchildAffiliate->getKey(), (string) $this->childAffiliate->getKey());
 
         app(UplineApi::class)->remove((string) $this->childAffiliate->getKey());
 
-        // Child and grandchild paths should be removed
         $childPaths = AffiliateUpline::query()
             ->where('descendant_id', $this->childAffiliate->id)
             ->count();

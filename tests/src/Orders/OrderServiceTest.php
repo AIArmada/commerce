@@ -172,7 +172,7 @@ describe('Order actions', function (): void {
             expect($item->name)->toBe('Test Product')
                 ->and($item->quantity)->toBe(3)
                 ->and($item->unit_price)->toBe(2000)
-                ->and($item->total)->toBe(6180); // (3*2000) + 180
+                ->and($item->total)->toBe(6180);
         });
 
         it('can add addresses to an order', function (): void {
@@ -216,7 +216,6 @@ describe('Order actions', function (): void {
                 'grand_total' => 0,
             ]);
 
-            // Add items
             app(OrderAdministration::class)->addItem((string) $order->getKey(), [
                 'name' => 'Item 1',
                 'quantity' => 1,
@@ -238,9 +237,9 @@ describe('Order actions', function (): void {
             app(OrderAdministration::class)->recalculateTotals((string) $order->getKey());
             $updatedOrder = $order->refresh();
 
-            expect($updatedOrder->subtotal)->toBe(10000) // (1 * 5000) + (2 * 2500), ex-tax
-                ->and($updatedOrder->tax_total)->toBe(450) // 300 + 150 (tax_amounts)
-                ->and($updatedOrder->grand_total)->toBe(10750); // 10000 + 450 + 500 - 200
+            expect($updatedOrder->subtotal)->toBe(10000)
+                ->and($updatedOrder->tax_total)->toBe(450)
+                ->and($updatedOrder->grand_total)->toBe(10750);
         });
 
         it('maps the typed cart contract through a cart manager', function (): void {
@@ -258,7 +257,6 @@ describe('Order actions', function (): void {
             $cartManager = Mockery::mock(CartManagerInterface::class);
             $cartManager->expects('getCurrentCart')->once()->andReturn($cart);
 
-            // Create a simple test model
             $customer = new class extends Model
             {
                 protected $table = 'users';

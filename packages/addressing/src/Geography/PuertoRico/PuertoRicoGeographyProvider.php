@@ -77,7 +77,6 @@ class PuertoRicoGeographyProvider implements CountryAddressAreaMetadataProvider,
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Spanish administrative terms.
         return [
             'municipality' => 'Municipio',
             'barrio_pueblo' => 'Barrio-Pueblo',

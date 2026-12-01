@@ -26,7 +26,6 @@ it('pins the ISO 3166-2:IE tree with a single Dublin county', function (): void 
         ->and($areas->where('parentSourceId', 'ie:province:connacht'))->toHaveCount(5)
         ->and($areas->where('parentSourceId', 'ie:province:ulster'))->toHaveCount(3);
 
-    // ISO codes; LK/TA/WD are the ISO second parts (single-letter L/T/W are vehicle marks, not ISO).
     expect($byId->get('ie:province:connacht')->code)->toBe('C')
         ->and($byId->get('ie:county:dublin')->code)->toBe('D')
         ->and($byId->get('ie:county:cork')->code)->toBe('CO')
@@ -34,7 +33,6 @@ it('pins the ISO 3166-2:IE tree with a single Dublin county', function (): void 
         ->and($byId->get('ie:county:tipperary')->code)->toBe('TA')
         ->and($byId->get('ie:county:waterford')->code)->toBe('WD');
 
-    // Dublin shape hold: one post-county row, no Fingal / South Dublin / Dun Laoghaire split.
     expect($areas->filter(fn ($a): bool => str_contains((string) $a->sourceId, 'dublin')))->toHaveCount(1)
         ->and($byId->get('ie:county:dublin')->parentSourceId)->toBe('ie:province:leinster');
 });
@@ -53,7 +51,6 @@ it('bundles the verified 139-key Eircode routing overlay with exact primaries an
     $byCode = $postcodes->groupBy->code;
     $primary = static fn (string $code): string => (string) $byCode->get($code)->firstWhere('isPrimary', true)->areaSourceId;
 
-    // Crosswalk anchors from the wiki post-county x Autoaddress x OSM pass.
     expect($primary('A41'))->toBe('ie:county:dublin')
         ->and($primary('A63'))->toBe('ie:county:wicklow')
         ->and($primary('A91'))->toBe('ie:county:louth')
@@ -75,8 +72,6 @@ it('bundles the verified 139-key Eircode routing overlay with exact primaries an
         ->and($primary('Y14'))->toBe('ie:county:wicklow')
         ->and($primary('Y35'))->toBe('ie:county:wexford');
 
-    // The two straddler duals: A82 Kells (Meath) primary + Kingscourt/Virginia (Cavan);
-    // A92 Ardee/Drogheda (Louth) primary + Laytown-Bettystown-Mornington (Meath).
     $legs82 = $byCode->get('A82')
         ->mapWithKeys(static fn ($row): array => [(string) $row->areaSourceId => $row->isPrimary])
         ->all();
@@ -87,11 +82,9 @@ it('bundles the verified 139-key Eircode routing overlay with exact primaries an
         ->all();
     expect($legs92)->toBe(['ie:county:louth' => true, 'ie:county:meath' => false]);
 
-    // No other key straddles: exactly A82 and A92 carry two legs.
     $multi = $byCode->filter(static fn ($rows): bool => $rows->count() > 1)->keys()->sort()->values()->all();
     expect($multi)->toBe(['A82', 'A92']);
 
-    // Every county holds at least one routing key; Dublin holds the most.
     $counts = $postcodes->where('isPrimary', true)->countBy('areaSourceId');
     expect($counts)->toHaveCount(26)
         ->and($counts->get('ie:county:dublin'))->toBe(34)

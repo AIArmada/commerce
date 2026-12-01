@@ -15,7 +15,7 @@ return new class extends Migration
         Schema::create($tableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('program_id')->nullable();
-            $table->string('type'); // banner, text_link, email
+            $table->string('type');
             $table->string('name');
             $table->text('description')->nullable();
             $table->integer('width')->nullable();

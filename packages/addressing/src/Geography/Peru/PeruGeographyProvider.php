@@ -69,7 +69,6 @@ class PeruGeographyProvider implements CountryAddressAreaMetadataProvider, Count
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Spanish administrative terms.
         return [
             'region' => 'Región',
             'municipality' => 'Municipalidad',

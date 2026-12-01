@@ -369,7 +369,6 @@ it('scopes integer-ID models too (option lists must be owner-safe)', function ()
     expect(BankAccount::query()->forOwner()->count())->toBe(1);
 });
 
-// Cross-tenant regression tests
 it('rejects cross-tenant reads', function (): void {
     Schema::dropIfExists('tenants');
     Schema::create('tenants', function (Blueprint $table): void {
@@ -408,7 +407,6 @@ it('rejects cross-tenant reads', function (): void {
     $ownerB->name = 'B';
     $ownerB->save();
 
-    // Create a purchase for OwnerA
     $purchaseId = '11111111-1111-1111-1111-111111111111';
     Purchase::withoutEvents(function () use ($ownerA, $purchaseId): void {
         forceCreatePurchase([
@@ -420,7 +418,6 @@ it('rejects cross-tenant reads', function (): void {
         ]);
     });
 
-    // Set context to OwnerB
     app()->bind(OwnerResolverInterface::class, fn () => new class($ownerB) implements OwnerResolverInterface
     {
         public function __construct(private Model $owner) {}
@@ -431,7 +428,6 @@ it('rejects cross-tenant reads', function (): void {
         }
     });
 
-    // OwnerB should not see OwnerA's purchase
     expect(Purchase::query()->forOwner()->where('id', $purchaseId)->exists())->toBeFalse();
     expect(Purchase::query()->forOwner()->count())->toBe(0);
 });
@@ -474,7 +470,6 @@ it('rejects cross-tenant writes on direct record mutation', function (): void {
     $ownerB->name = 'B';
     $ownerB->save();
 
-    // Create a purchase for OwnerA
     Purchase::withoutEvents(function () use ($ownerA): void {
         forceCreatePurchase([
             'id' => '11111111-1111-1111-1111-111111111111',
@@ -485,7 +480,6 @@ it('rejects cross-tenant writes on direct record mutation', function (): void {
         ]);
     });
 
-    // Set context to OwnerB
     app()->bind(OwnerResolverInterface::class, fn () => new class($ownerB) implements OwnerResolverInterface
     {
         public function __construct(private Model $owner) {}
@@ -496,15 +490,11 @@ it('rejects cross-tenant writes on direct record mutation', function (): void {
         }
     });
 
-    // OwnerB's query should be empty (can't find OwnerA's purchase)
     expect(Purchase::query()->forOwner()->count())->toBe(0);
 
-    // Attempting to query without owner scope and update would be bad; verify we can't with scope
-    // The key test: if we try to update from a cross-tenant context, the record is invisible
     $ownerAPurchase = Purchase::query()->withoutOwnerScope()->first();
     expect($ownerAPurchase)->not->toBeNull();
 
-    // But from OwnerB context, it should not be updatable (would require explicit withoutOwnerScope)
     $visible = Purchase::query()->forOwner()->first();
     expect($visible)->toBeNull();
 });
@@ -549,7 +539,6 @@ it('protects global rows from cross-tenant writes', function (): void {
     $ownerB->name = 'B';
     $ownerB->save();
 
-    // Create a global (ownerless) purchase
     $globalPurchaseId = '99999999-9999-9999-9999-999999999999';
     Purchase::withoutEvents(function () use ($globalPurchaseId): void {
         forceCreatePurchase([
@@ -561,7 +550,6 @@ it('protects global rows from cross-tenant writes', function (): void {
         ]);
     });
 
-    // Set context to OwnerA
     app()->bind(OwnerResolverInterface::class, fn () => new class($ownerA) implements OwnerResolverInterface
     {
         public function __construct(private Model $owner) {}
@@ -572,10 +560,8 @@ it('protects global rows from cross-tenant writes', function (): void {
         }
     });
 
-    // OwnerA can see the global row
     expect(Purchase::query()->forOwner()->count())->toBe(1);
 
-    // Switch to OwnerB
     app()->bind(OwnerResolverInterface::class, fn () => new class($ownerB) implements OwnerResolverInterface
     {
         public function __construct(private Model $owner) {}
@@ -586,10 +572,8 @@ it('protects global rows from cross-tenant writes', function (): void {
         }
     });
 
-    // OwnerB can also see the global row (both tenants share global records)
     expect(Purchase::query()->forOwner()->count())->toBe(1);
 
-    // The global row is the same for both
     $globalRowA = Purchase::query()->forOwner()->first();
     $globalRowB = Purchase::query()->forOwner()->first();
     expect($globalRowA->id)->toBe($globalRowB->id)->toBe($globalPurchaseId);

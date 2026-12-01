@@ -168,8 +168,6 @@ final class SubmitFeedbackResponseAction
             return null;
         }
 
-        // Submitted and reviewed responses both satisfy one-response-per-respondent.
-        // Rejected and spam responses do not: the respondent may correct and resubmit.
         return FeedbackResponse::query()
             ->lockForUpdate()
             ->where('feedback_form_id', $form->id)

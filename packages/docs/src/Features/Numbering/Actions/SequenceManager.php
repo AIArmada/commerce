@@ -126,7 +126,6 @@ final readonly class SequenceManager implements DocumentSequence
         $sequence = $this->getActiveSequence($type, $owner, false);
 
         if (! $sequence) {
-            // Create a temporary preview
             $prefix = DocType::tryFrom($type)?->defaultPrefix() ?? mb_strtoupper(mb_substr($type, 0, 3));
             $padding = config('docs.numbering.format.suffix_length', 6);
             $number = mb_str_pad('1', $padding, '0', STR_PAD_LEFT);
@@ -237,7 +236,6 @@ final readonly class SequenceManager implements DocumentSequence
      */
     public function parse(string $docNumber): array
     {
-        // Common patterns: PREFIX-YYMM-000001, PREFIX-000001, PREFIX/YY/000001
         $parts = preg_split('/[-\/]/', $docNumber);
 
         if (! $parts || count($parts) < 2) {

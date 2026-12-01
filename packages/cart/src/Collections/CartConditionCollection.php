@@ -169,7 +169,6 @@ final class CartConditionCollection extends Collection
             $amountCents
         );
 
-        // Return as Laravel Money object (default currency from config)
         return new Money(
             $result,
             new Currency(CartMoney::currency()),

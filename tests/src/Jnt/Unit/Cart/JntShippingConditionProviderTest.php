@@ -125,7 +125,6 @@ describe('JntShippingCalculator condition provider', function (): void {
             'countryCode' => 'MYS',
         ]);
 
-        // Add item with weight to get a valid quote
         $cart->add([
             'id' => 'weighted-item',
             'name' => 'Weighted Item',
@@ -151,8 +150,6 @@ describe('JntShippingCalculator condition provider', function (): void {
             'postCode' => '50000',
         ]);
 
-        // No items, so zero weight
-
         $provider = createRealCalculator();
         $conditions = $provider->getConditionsFor($cart);
 
@@ -172,7 +169,7 @@ describe('JntShippingCalculator condition provider', function (): void {
             'service_name' => 'J&T Express',
             'amount' => 999,
             'calculated_at' => now()->toISOString(),
-            'cart_weight' => 0, // Match the cart's actual weight (no items)
+            'cart_weight' => 0,
         ]);
 
         $provider = createRealCalculator();
@@ -220,7 +217,6 @@ describe('JntShippingCalculator condition provider', function (): void {
             'countryCode' => 'MYS',
         ]);
 
-        // Add item with weight
         $cart->add([
             'id' => 'new-item',
             'name' => 'New Item',
@@ -229,19 +225,17 @@ describe('JntShippingCalculator condition provider', function (): void {
             'attributes' => ['weight' => 3000],
         ]);
 
-        // Old cached quote with different weight
         $cart->setMetadata('jnt_shipping_quote', [
             'service_name' => 'J&T Express',
             'amount' => 800,
             'calculated_at' => now()->toISOString(),
-            'cart_weight' => 1000, // Different from current weight
+            'cart_weight' => 1000,
         ]);
 
         $provider = createRealCalculator();
         $conditions = $provider->getConditionsFor($cart);
 
         expect($conditions)->toHaveCount(1);
-        // Should have recalculated, not used cached 800
         expect($conditions[0]->getValue())->not->toBe('800');
     });
 });

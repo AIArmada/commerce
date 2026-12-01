@@ -84,16 +84,12 @@ it('can get only charge conditions', function (): void {
 it('can apply all conditions to a value', function (): void {
     $collection = new CartConditionCollection;
 
-    // Create conditions with specific order
     $discount = new CartCondition('Discount', 'discount', 'cart@cart_subtotal/aggregate', '-10%', [], 1);
     $tax = new CartCondition('Tax', 'tax', 'cart@cart_subtotal/aggregate', '8%', [], 2);
 
     $collection->addCondition($discount);
     $collection->addCondition($tax);
 
-    // Start with $100
-    // Apply 10% discount: $100 * 0.9 = $90
-    // Apply 8% tax: $90 * 1.08 = $97.20
     $result = $collection->applyAll(10000);
     expect($result->getAmount())->toBe(9720);
 });

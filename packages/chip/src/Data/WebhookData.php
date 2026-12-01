@@ -85,7 +85,6 @@ final readonly class WebhookData
             );
         }
 
-        // Handle webhook configuration data (persisted endpoint definition)
         /** @var array<string, mixed> $events */
         $events = $data['events'] ?? [];
         $events = array_combine(array_map('strval', array_keys($events)), array_values($events));

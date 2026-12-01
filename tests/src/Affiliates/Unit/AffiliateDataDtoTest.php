@@ -338,7 +338,7 @@ describe('AffiliateData', function (): void {
                 name: 'Test',
                 status: 'active',
                 commissionType: 'percentage',
-                commissionRate: 1000, // 10.00%
+                commissionRate: 1000,
                 currency: 'USD',
             );
 
@@ -352,7 +352,7 @@ describe('AffiliateData', function (): void {
                 name: 'Test',
                 status: 'active',
                 commissionType: 'fixed',
-                commissionRate: 500, // 5.00 USD
+                commissionRate: 500,
                 currency: 'USD',
             );
 

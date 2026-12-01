@@ -217,7 +217,6 @@ it('covers resource pages and read-only list base class', function (): void {
         }
     }
 
-    // Cover list record pages' header actions.
     $listBank = new ListBankAccounts;
     $m = (new ReflectionClass($listBank))->getMethod('getHeaderActions');
     expect($m->invoke($listBank))->toBeArray();

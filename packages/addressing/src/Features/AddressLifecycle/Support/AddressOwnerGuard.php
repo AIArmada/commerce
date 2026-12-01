@@ -126,12 +126,6 @@ final class AddressOwnerGuard
             return;
         }
 
-        // Models without HasOwner enforce their own boundary through global
-        // scopes (for example owner-via-parent scopes in consumer packages).
-        // A normally scoped existence check therefore proves writability for
-        // the resolved owner without addressing knowing the consumer's scope.
-        // Explicit global context is privileged system work and may attach
-        // to any existing model.
         $query = OwnerContext::isExplicitGlobal()
             ? $modelClass::query()->withoutGlobalScopes()
             : $modelClass::query();

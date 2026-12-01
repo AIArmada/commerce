@@ -13,12 +13,11 @@ use AIArmada\Customers\Enums\CustomerStatus;
 
 echo "=== STARTING SEGMENT VERIFICATION ===\n";
 
-// 1. Create Segment
 echo "1. Creating Segment...\n";
 try {
     $segment = Segment::create([
         'name' => 'Marketing VIPs',
-        'slug' => 'marketing-vips-' . time(), // unique
+        'slug' => 'marketing-vips-' . time(),
         'type' => SegmentType::Custom,
         'is_automatic' => true,
         'conditions' => [
@@ -32,7 +31,6 @@ try {
     exit(1);
 }
 
-// 2. Create Matching Customer
 echo "2. Creating Matching Customer...\n";
 $c1 = Customer::create([
     'first_name' => 'Test',
@@ -43,7 +41,6 @@ $c1 = Customer::create([
 ]);
 echo "Customer C1 created: {$c1->id} (Accepts Marketing: Yes)\n";
 
-// 3. Create Non-Matching Customer
 echo "3. Creating Non-Matching Customer...\n";
 $c2 = Customer::create([
     'first_name' => 'Test',
@@ -54,12 +51,10 @@ $c2 = Customer::create([
 ]);
 echo "Customer C2 created: {$c2->id} (Accepts Marketing: No)\n";
 
-// 4. Run Logic
 echo "4. Running Rebuild Logic...\n";
 $count = app(RebuildAllSegments::class)->rebuildSegment($segment);
 echo "Rebuilt list. Count: {$count}\n";
 
-// 5. Verification
 $segment->load('customers');
 $hasC1 = $segment->customers->contains($c1->id);
 $hasC2 = $segment->customers->contains($c2->id);

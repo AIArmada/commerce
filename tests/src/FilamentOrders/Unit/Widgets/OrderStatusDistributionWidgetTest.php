@@ -44,7 +44,6 @@ it('builds a status distribution chart scoped to the current owner plus global',
     $ownerA = TestOwner::query()->create(['name' => 'Owner A']);
     $ownerB = TestOwner::query()->create(['name' => 'Owner B']);
 
-    // Owner A: 2 processing, 1 pending
     OwnerContext::withOwner($ownerA, function () use ($ownerA): void {
         foreach ([Processing::class, Processing::class, PendingPayment::class] as $status) {
             $order = Order::query()->make([
@@ -59,7 +58,6 @@ it('builds a status distribution chart scoped to the current owner plus global',
         }
     });
 
-    // Owner B: should be ignored
     OwnerContext::withOwner($ownerB, function () use ($ownerB): void {
         $order = Order::query()->make([
             'status' => Processing::class,
@@ -72,7 +70,6 @@ it('builds a status distribution chart scoped to the current owner plus global',
         $order->save();
     });
 
-    // Global: 1 processing
     OwnerContext::withOwner(null, function (): void {
         Order::query()->create([
             'owner_type' => null,

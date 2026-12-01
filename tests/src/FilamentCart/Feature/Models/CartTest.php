@@ -63,9 +63,9 @@ describe('Cart Model', function (): void {
             'identifier' => 'test-1',
             'instance' => 'default',
             'currency' => 'USD',
-            'subtotal' => 1050, // $10.50
-            'total' => 1200, // $12.00
-            'savings' => 100, // $1.00
+            'subtotal' => 1050,
+            'total' => 1200,
+            'savings' => 100,
         ]);
 
         expect($cart->formattedSubtotal)->toBe('$10.50');

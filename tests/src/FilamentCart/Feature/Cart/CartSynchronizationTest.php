@@ -46,14 +46,13 @@ describe('cart synchronization', function (): void {
     });
 
     it('removes normalized cart when last item is removed and cart auto-destroys', function (): void {
-        config(['cart.empty_cart_behavior' => 'destroy']); // Enable auto-destroy
+        config(['cart.empty_cart_behavior' => 'destroy']);
 
         CartFacade::add('sku-001', 'Product', 5000, 1);
         expect(CartSnapshot::count())->toBe(1);
 
         CartFacade::remove('sku-001');
 
-        // Auto-destroy triggers CartDestroyed → normalized cart deleted
         expect(CartSnapshot::count())->toBe(0);
         expect(CartItem::count())->toBe(0);
         expect(CartCondition::count())->toBe(0);
@@ -89,7 +88,6 @@ describe('cart synchronization', function (): void {
 
         CartFacade::clear();
 
-        // Cart exists but is empty - normalized cart should reflect this
         expect(CartSnapshot::count())->toBe(1);
         $snapshot = CartSnapshot::first();
         expect($snapshot->items_count)->toBe(0);
@@ -100,11 +98,9 @@ describe('cart synchronization', function (): void {
     });
 
     it('does not persist empty carts when only totals are inspected', function (): void {
-        // Destroy cart to remove the empty snapshot created by beforeEach clear()
         CartFacade::destroy();
         expect(CartSnapshot::count())->toBe(0);
 
-        // Just reading totals should not create a cart snapshot
         CartFacade::getTotalQuantity();
         expect(CartSnapshot::count())->toBe(0);
     });
@@ -129,7 +125,6 @@ describe('cart synchronization', function (): void {
 
         CartFacade::remove('sku-001');
 
-        // Cart is preserved (not destroyed) → normalized cart reflects empty state
         expect(CartSnapshot::count())->toBe(1);
         $snapshot = CartSnapshot::first();
         expect($snapshot->items_count)->toBe(0);

@@ -62,8 +62,6 @@ final class DocEmailTemplate extends Model implements Auditable
 
     protected static function booted(): void
     {
-        // creating (not saving): runs after HasOwner's auto-assign (trait boots
-        // register first). Owner tuples are immutable afterwards.
         self::creating(function (DocEmailTemplate $template): void {
             $template->owner_scope = OwnerScopeKey::forAttributes($template->getAttributes());
         });
@@ -96,8 +94,6 @@ final class DocEmailTemplate extends Model implements Auditable
      */
     protected function renderTemplate(string $template, array $variables): string
     {
-        // Substitute each placeholder once. A value containing another
-        // placeholder is data, not a second template.
         return preg_replace_callback('/\{\{\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\}\}/u', static function (array $matches) use ($variables): string {
             $key = $matches[1];
 

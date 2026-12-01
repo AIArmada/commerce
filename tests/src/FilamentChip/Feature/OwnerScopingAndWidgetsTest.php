@@ -204,7 +204,6 @@ it('generates revenue data for the last 30 days', function (): void {
     expect(max($data['amounts']))->toBeGreaterThanOrEqual(30);
 });
 
-// Cross-tenant regression tests for Filament resource
 it('resource rejects cross-tenant reads', function (): void {
     Schema::dropIfExists('tenants');
     Schema::create('tenants', function (Blueprint $table): void {
@@ -243,7 +242,6 @@ it('resource rejects cross-tenant reads', function (): void {
     $ownerB->name = 'B';
     $ownerB->save();
 
-    // Create purchases for both owners
     Purchase::withoutEvents(function () use ($ownerA, $ownerB): void {
         forcePurchase([
             'id' => '11111111-1111-1111-1111-111111111111',
@@ -264,7 +262,6 @@ it('resource rejects cross-tenant reads', function (): void {
         ]);
     });
 
-    // Set context to OwnerA
     app()->bind(OwnerResolverInterface::class, fn () => new class($ownerA) implements OwnerResolverInterface
     {
         public function __construct(private Model $owner) {}
@@ -275,10 +272,8 @@ it('resource rejects cross-tenant reads', function (): void {
         }
     });
 
-    // OwnerA's resource should show 1 record
     expect(PurchaseResource::getEloquentQuery()->count())->toBe(1);
 
-    // Switch context to OwnerB
     app()->bind(OwnerResolverInterface::class, fn () => new class($ownerB) implements OwnerResolverInterface
     {
         public function __construct(private Model $owner) {}
@@ -289,7 +284,6 @@ it('resource rejects cross-tenant reads', function (): void {
         }
     });
 
-    // OwnerB's resource should show 1 record (only their own)
     expect(PurchaseResource::getEloquentQuery()->count())->toBe(1);
     expect(PurchaseResource::getEloquentQuery()->first()->id)->toBe('22222222-2222-2222-2222-222222222222');
 });
@@ -334,7 +328,6 @@ it('widget metrics reject cross-tenant data', function (): void {
 
     $today = now();
 
-    // Create purchases for both owners
     Purchase::withoutEvents(function () use ($ownerA, $ownerB, $today): void {
         forcePurchase([
             'status' => 'paid',
@@ -357,7 +350,6 @@ it('widget metrics reject cross-tenant data', function (): void {
         ]);
     });
 
-    // Set context to OwnerA
     app()->bind(OwnerResolverInterface::class, fn () => new class($ownerA) implements OwnerResolverInterface
     {
         public function __construct(private Model $owner) {}
@@ -375,11 +367,9 @@ it('widget metrics reject cross-tenant data', function (): void {
     /** @var array<string, array{count: int, amount: int}> $breakdownA */
     $breakdownA = $methodA->invoke($widgetA);
 
-    // OwnerA should only see FPX (5000)
     expect($breakdownA)->toHaveKey('FPX');
     expect($breakdownA['FPX']['amount'])->toBe(5000);
 
-    // Switch context to OwnerB
     app()->bind(OwnerResolverInterface::class, fn () => new class($ownerB) implements OwnerResolverInterface
     {
         public function __construct(private Model $owner) {}
@@ -390,7 +380,6 @@ it('widget metrics reject cross-tenant data', function (): void {
         }
     });
 
-    // Recreate widget with new context
     app()->forgetInstance(PaymentMethodsWidget::class);
     $widgetB = app(PaymentMethodsWidget::class);
     $refB = new ReflectionClass($widgetB);
@@ -399,7 +388,6 @@ it('widget metrics reject cross-tenant data', function (): void {
     /** @var array<string, array{count: int, amount: int}> $breakdownB */
     $breakdownB = $methodB->invoke($widgetB);
 
-    // OwnerB should only see Card (10000)
     expect($breakdownB)->toHaveKey('Card');
     expect($breakdownB['Card']['amount'])->toBe(10000);
 });

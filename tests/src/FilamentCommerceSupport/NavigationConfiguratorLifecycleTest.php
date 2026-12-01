@@ -73,9 +73,6 @@ it('refreshes captured navigation for a new long-lived worker request', function
 
     expect(NavigationConfigurator::isCaptured())->toBeTrue();
 
-    // A later request on the same worker sees drifted runtime config and
-    // freshly saved settings; refreshForRequest() rebuilds from genuine
-    // defaults before re-applying the saved settings.
     config()->set('commerce-support.filament.navigation.items', ['stale' => ['group' => 'Stale']]);
     $settings->groups = ['Operations' => ['label' => 'Operations', 'sort' => 20]];
     $settings->overrides = [];

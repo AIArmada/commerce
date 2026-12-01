@@ -225,9 +225,6 @@ final class CompositeCartRevalidator
                 return 'price';
             }
 
-            // Preserve the distinction between changed pricing and changed
-            // catalogue policy. A percentage configuration may change yet
-            // round to the same price; that still invalidates the quote.
             if (($line->attributes['components_fingerprint'] ?? null) !== $fresh->fingerprint) {
                 return 'contents';
             }

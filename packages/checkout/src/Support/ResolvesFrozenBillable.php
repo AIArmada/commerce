@@ -49,9 +49,6 @@ trait ResolvesFrozenBillable
         $type = $request->billableType;
         $id = $request->billableId;
 
-        // Explicit frozen guest/no-billable identity. Falling back here would
-        // turn a guest attempt into a charge against whoever is associated
-        // with the session now.
         if ($type === null && $id === null) {
             return null;
         }

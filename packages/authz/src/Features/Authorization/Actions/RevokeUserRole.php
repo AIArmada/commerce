@@ -19,7 +19,6 @@ final readonly class RevokeUserRole
         try {
             $user->removeRole($roleName);
         } catch (RoleDoesNotExist) {
-            // An already absent role requires no mutation.
         }
     }
 }

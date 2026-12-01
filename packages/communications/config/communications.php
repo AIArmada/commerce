@@ -8,7 +8,6 @@ $tablePrefix = env('COMMUNICATIONS_TABLE_PREFIX', '');
 
 return [
 
-    /* Database */
     'database' => [
         'table_prefix' => $tablePrefix,
         'json_column_type' => env('COMMUNICATIONS_JSON_COLUMN_TYPE', 'jsonb'),
@@ -33,18 +32,15 @@ return [
         ],
     ],
 
-    /* Defaults */
     'defaults' => [
         'priority' => env('COMMUNICATIONS_DEFAULT_PRIORITY', 'normal'),
         'max_attempts' => (int) env('COMMUNICATIONS_DEFAULT_MAX_ATTEMPTS', 3),
     ],
 
-    /* Planning */
     'planning' => [
         'max_deliveries' => (int) env('COMMUNICATIONS_PLANNING_MAX_DELIVERIES', 500),
     ],
 
-    /* Tracking */
     'tracking' => [
         'allowed_hosts' => array_values(array_filter(array_map(
             static fn (string $host): string => mb_trim($host),
@@ -52,14 +48,12 @@ return [
         ))),
     ],
 
-    /* Attachments */
     'attachments' => [
         'allowed_disks' => null,
         'allowed_mimes' => null,
         'max_size_bytes' => (int) env('COMMUNICATIONS_ATTACHMENTS_MAX_SIZE_BYTES', 10485760),
     ],
 
-    /* Features / Behavior */
     'owner' => [
         'enabled' => env('COMMUNICATIONS_OWNER_ENABLED'),
         'include_global' => env('COMMUNICATIONS_OWNER_INCLUDE_GLOBAL'),
@@ -76,7 +70,6 @@ return [
         'auto_capture_ignored_channels' => [],
     ],
 
-    /* Integrations */
     'integrations' => [
         'activitylog' => [
             'enabled' => (bool) env('COMMUNICATIONS_ACTIVITYLOG_ENABLED', false),
@@ -86,12 +79,10 @@ return [
         ],
     ],
 
-    /* HTTP */
     'http' => [
         'route_prefix' => env('COMMUNICATIONS_ROUTE_PREFIX', 'communications'),
     ],
 
-    /* Webhooks */
     'webhooks' => [
         'middleware' => ['api', 'throttle:communications-webhooks', VerifyWebhookSignature::class],
         'providers' => [],
@@ -105,24 +96,20 @@ return [
         'route_name_prefix' => env('COMMUNICATIONS_WEBHOOKS_ROUTE_NAME_PREFIX', 'communications.webhooks.'),
     ],
 
-    /* Cache */
     'cache' => [
         'idempotency_store' => env('COMMUNICATIONS_IDEMPOTENCY_STORE', env('CACHE_STORE', 'array')),
         'idempotency_ttl' => (int) env('COMMUNICATIONS_IDEMPOTENCY_TTL', 3600),
     ],
 
-    /* Logging */
     'logging' => [
         'payload_retention_days' => (int) env('COMMUNICATIONS_PAYLOAD_RETENTION_DAYS', 90),
     ],
 
-    /* Redaction */
     'redaction' => [
         'sensitive_substrings' => [],
         'exact_keys' => [],
     ],
 
-    /* Delivery Fencing */
     'fencing' => [
         'attempt_metadata_key' => env('COMMUNICATIONS_FENCING_METADATA_KEY', 'delivery_fence'),
     ],

@@ -274,9 +274,6 @@ it('exposes the shared-postcode Batu Pahat towns as postal localities', function
 });
 
 it('exposes the Negeri Sembilan expansion town', function (): void {
-    // Lubok China left this sweep: the Melaka book-to-row pass proved it a
-    // gazetted UPI pekan, so it now carries the administrative_subdivision
-    // role instead. It is covered by the Melaka book-to-row test.
     $provider = app(MalaysiaGeographyProvider::class);
     $areas = $provider->addressAreaSource()->areas()->collect()->keyBy->sourceId;
 
@@ -292,11 +289,6 @@ it('exposes the Negeri Sembilan expansion town', function (): void {
 });
 
 it('exposes the Perlis and Penang expansion towns', function (): void {
-    // Tikam Batu left this sweep: the Kedah book-to-row pass proved it a
-    // gazetted UPI bandar, so it now carries the administrative_subdivision
-    // role instead. It is covered by the Kedah book-to-row test.
-    // Kangar and Kaki Bukit likewise: the Perlis book-to-row pass proved
-    // them gazetted UPI town (bandar/pekan), covered by the Perlis test.
     $provider = app(MalaysiaGeographyProvider::class);
     $areas = $provider->addressAreaSource()->areas()->collect()->keyBy->sourceId;
 
@@ -348,11 +340,6 @@ it('exposes the Pahang, Perak, and Selangor expansion towns', function (): void 
 
     $roles = $provider->areaRoles();
 
-    // Mengkarak left this sweep: the Pahang book-to-row pass proved it a gazetted
-    // UPI pekan, so it now carries the administrative_subdivision role instead.
-    // Simpang Lima likewise: the Perak book-to-row pass retyped it locality to pekan.
-    // Serdang and Balakong likewise: the Selangor book-to-row pass proved them
-    // gazetted UPI pekan and bandar respectively.
     expect($roles['my:subdistrict:district:pahang:bentong:bukit-tinggi'][0]['role'])->toBe('postal_locality')
         ->and($roles['my:subdistrict:district:perak:kerian:simpang-lima'][0]['role'])->toBe('administrative_subdivision')
         ->and($roles['my:subdistrict:district:selangor:petaling:seri-kembangan'][0]['role'])->toBe('postal_locality')
@@ -414,7 +401,6 @@ it('exposes the Sabah rectified towns as postal localities', function (): void {
     $areas = $provider->addressAreaSource()->areas()->collect()->keyBy->sourceId;
 
     $expected = [
-        // [suffix, parent district]
         'tuaran:pekan-tamparuli' => 'tuaran',
         'kuala-penyu:pekan-menumbok' => 'kuala-penyu',
         'membakut:pekan-membakut' => 'membakut',
@@ -501,13 +487,6 @@ it('places the Sabah rectified postcodes on exactly one primary area', function 
 
     $byCode = $source->postalCodes()->collect()->groupBy->code;
 
-    // Pingan Pingan was once treated as a phantom Kota Marudu overflow,
-    // but it is a real Pos Malaysia office set: delivery code 89130 plus
-    // PO-box/window/lockbag codes 89137-89139, each with its own
-    // postcode.my locality page (Kota Marudu, Sabah), and all four sit in
-    // a Pos-live cell (Kota Marudu, Oct 2026 probe). The rectification
-    // directories simply do not cover this office.
-
     $primaries = static fn (string $code): array => $byCode->get($code, collect())
         ->filter(static fn (PostalCodeData $row): bool => $row->isPrimary)
         ->map(static fn (PostalCodeData $row): string => (string) $row->areaSourceId)
@@ -529,9 +508,6 @@ it('places the Sabah rectified postcodes on exactly one primary area', function 
         ->map(static fn (PostalCodeData $row): string => (string) $row->areaSourceId)
         ->all();
 
-    // Tandek left 89050 in the Oct-2026 retry: MOH addressed
-    // "PEKAN TANDEK 89100" + school PO-box zone + directory 89100
-    // beat the directory-only 89050 (zero addressed usage).
     expect($secondaries('89050'))->toContain(
         'my:subdistrict:district:sabah:kudat:pekan-karakit',
         'my:subdistrict:district:sabah:kudat:pekan-sikuati',
@@ -554,10 +530,6 @@ it('exposes Sarawak daerah kecil as the administrative subdivision tier', functi
     $provider = app(MalaysiaGeographyProvider::class);
     $areas = $provider->addressAreaSource()->areas()->collect()->keyBy->sourceId;
 
-    // Padawan rejoined as the 18th DK in the Oct-2026 L3-program pass:
-    // the "is a district" removal premise was rebutted (state portal
-    // sub-district column + Kuching division DK office + 11-Aug-1983
-    // gazette history), so it is a gazetted DK under Kuching again.
     foreach (['betong:debak', 'betong:spaoh', 'kabong:roban', 'pusa:maludam', 'saratok:nanga-budu', 'lundu:sematan', 'lawas:sundar', 'lawas:trusan', 'limbang:nanga-medamit', 'telang-usan:long-lama', 'dalat:oya', 'mukah:balingian', 'lubok-antu:engkilili', 'asajaya:sadong-jaya', 'marudi:bario', 'subis:sibuti', 'subis:niah-suai', 'kuching:padawan'] as $suffix) {
         $area = $areas->get('my:subdistrict:district:sarawak:' . $suffix);
 
@@ -586,7 +558,6 @@ it('exposes the Sarawak rectified towns as postal localities', function (): void
     $areas = $provider->addressAreaSource()->areas()->collect()->keyBy->sourceId;
 
     $expected = [
-        // [suffix, parent district]
         'betong:betong' => 'betong',
         'betong:pekan-debak' => 'betong',
         'betong:pekan-spaoh' => 'betong',
@@ -712,12 +683,6 @@ it('places the Sarawak rectified postcodes on exactly one primary area', functio
 
     $byCode = $source->postalCodes()->collect()->groupBy->code;
 
-    // 94111 was once treated as a phantom Lundu overflow, but it is
-    // Tanjung Datu's special postcode: Pos Malaysia issued it to the
-    // Tanjung Datu Lighthouse with Malaysia Book of Records recognition
-    // (Sarawak Tribune, Nov 2024), so it resolves on Lundu town. Its
-    // primary is asserted in the chain below.
-
     $primaries = static fn (string $code): array => $byCode->get($code, collect())
         ->filter(static fn (PostalCodeData $row): bool => $row->isPrimary)
         ->map(static fn (PostalCodeData $row): string => (string) $row->areaSourceId)
@@ -745,10 +710,6 @@ it('places the Sarawak rectified postcodes on exactly one primary area', functio
         ->map(static fn (PostalCodeData $row): string => (string) $row->areaSourceId)
         ->all();
 
-    // Oct-2026 retry: Pakan owns 96510 primary (gazette x2 + bank x2
-    // + school) and lost its directory-only 96100 secondary; Beluru
-    // gains a 98050 dual leg (gazette + Sarawak-gov SKAS + school);
-    // Lachau + Sungai Tenggang join 95000 as new Pantu pekan rows.
     expect($primaries('96510'))->toBe(['my:subdistrict:district:sarawak:pakan:pakan'])
         ->and($primaries('96100'))->toBe(['my:subdistrict:district:sarawak:sarikei:sarikei']);
 
@@ -793,8 +754,6 @@ it('exposes the Kelantan UPI bandars alongside their same-stem mukims', function
     $provider = app(MalaysiaGeographyProvider::class);
     $areas = $provider->addressAreaSource()->areas()->collect()->keyBy->sourceId;
 
-    // UPI lists both MUKIM X and BANDAR X here; the bandar keeps the prefixed
-    // name because the bare name belongs to the mukim (Johor Kluang precedent).
     foreach (['bachok', 'tumpat', 'pasir-puteh', 'kuala-krai', 'machang', 'gua-musang', 'tanah-merah'] as $district) {
         $bandar = $areas->get("my:subdistrict:district:kelantan:{$district}:bandar-{$district}");
 
@@ -803,10 +762,8 @@ it('exposes the Kelantan UPI bandars alongside their same-stem mukims', function
             ->and($bandar->parentSourceId)->toBe("my:district:kelantan:{$district}", $district);
     }
 
-    // Tanah Merah type swap: the bare row is the UPI mukim, the prefixed row the bandar.
     expect($areas->get('my:subdistrict:district:kelantan:tanah-merah:tanah-merah')->type)->toBe('mukim');
 
-    // Pasir Mas has no UPI mukim, so the bare bandar stands alone and the dup row is gone.
     expect($areas->get('my:subdistrict:district:kelantan:pasir-mas:pasir-mas')->type)->toBe('bandar')
         ->and($areas->has('my:subdistrict:district:kelantan:pasir-mas:bandar-pasir-mas'))->toBeFalse();
 
@@ -838,7 +795,6 @@ it('exposes the Kelantan book-to-row completed mukim tiers', function (): void {
     expect($areas->get('my:subdistrict:district:kelantan:lojing:balar')->parentSourceId)->toBe('my:district:kelantan:lojing')
         ->and($areas->get('my:subdistrict:district:kelantan:pasir-mas:apa-apa')->name)->toBe('Apa-Apa');
 
-    // Full-tier counts pin the UPI completion: 89 Kota Bharu mukims, 7 Lojing mukims.
     $forParent = static fn (string $parent): int => $areas
         ->filter(static fn (AddressAreaData $area): bool => $area->parentSourceId === $parent && $area->type === 'mukim')
         ->count();
@@ -846,7 +802,6 @@ it('exposes the Kelantan book-to-row completed mukim tiers', function (): void {
     expect($forParent('my:district:kelantan:kota-bharu'))->toBe(89)
         ->and($forParent('my:district:kelantan:lojing'))->toBe(7);
 
-    // Kampung spelling choice over the UPI Kampong form, matching the two older rows.
     $names = $provider->areaNames();
 
     expect($names['my:subdistrict:district:kelantan:kota-bharu:kampung-sireh'])->toContain(
@@ -870,7 +825,6 @@ it('places the Kelantan pekan primaries on the pekan rows', function (): void {
         ->and($primaries('16810'))->toBe(['my:subdistrict:district:kelantan:pasir-puteh:pekan-selising'])
         ->and($primaries('16070'))->toBe(['my:subdistrict:district:kelantan:bachok:jelawat']);
 
-    // Pasir Mas town codes consolidated on the bare bandar after the dup removal.
     expect($primaries('17000'))->toBe(['my:subdistrict:district:kelantan:pasir-mas:pasir-mas'])
         ->and($primaries('17070'))->toBe(['my:subdistrict:district:kelantan:pasir-mas:pasir-mas']);
 
@@ -879,7 +833,6 @@ it('places the Kelantan pekan primaries on the pekan rows', function (): void {
         ->map(static fn (PostalCodeData $row): string => (string) $row->areaSourceId)
         ->all();
 
-    // Tanah Merah town codes stay primary on the bandar, secondary on the swapped mukim.
     expect($primaries('17500'))->toBe(['my:subdistrict:district:kelantan:tanah-merah:bandar-tanah-merah'])
         ->and($secondaries('17500'))->toContain('my:subdistrict:district:kelantan:tanah-merah:tanah-merah');
 });
@@ -913,14 +866,11 @@ it('exposes the Pahang book-to-row completed bandar and pekan tiers', function (
             ->and($area->level)->toBe(3, $suffix);
     }
 
-    // Retypes: Gambang was a mistyped mukim, Benta/Padang Tengku are UPI pekans,
-    // and the Mengkarak postal locality is a gazetted UPI pekan.
     expect($areas->get('my:subdistrict:district:pahang:kuantan:gambang')->type)->toBe('bandar')
         ->and($areas->get('my:subdistrict:district:pahang:lipis:benta')->type)->toBe('pekan')
         ->and($areas->get('my:subdistrict:district:pahang:lipis:padang-tengku')->type)->toBe('pekan')
         ->and($areas->get('my:subdistrict:district:pahang:bera:mengkarak')->type)->toBe('pekan');
 
-    // Full-tier counts pin the UPI completion.
     $forParent = static fn (string $parent): int => $areas
         ->filter(static fn (AddressAreaData $area): bool => $area->parentSourceId === $parent && in_array($area->type, ['mukim', 'bandar', 'pekan'], true))
         ->count();
@@ -959,7 +909,6 @@ it('places the Pahang town-code primaries on the bandar and pekan rows', functio
         ->and($primaries('28700'))->toBe(['my:subdistrict:district:pahang:bentong:bandar-bentong'])
         ->and($primaries('26100'))->toBe(['my:subdistrict:district:pahang:kuantan:pekan-beserah']);
 
-    // 26150 has no Beserah-town evidence, so it stays primary on Sungai Karang.
     expect($primaries('26150'))->toBe(['my:subdistrict:district:pahang:kuantan:sungai-karang']);
 });
 
@@ -985,13 +934,10 @@ it('exposes the Johor book-to-row completed bandar and pekan tiers', function ()
             ->and($area->level)->toBe(3, $suffix);
     }
 
-    // Panchor was a mistyped mukim: UPI lists only Bandar Panchor (06/43).
     expect($areas->get('my:subdistrict:district:johor:muar:panchor')->type)->toBe('bandar');
 
-    // The Bandar Segamat mukim duplicate is gone (UPI has no such entity).
     expect($areas->has('my:subdistrict:district:johor:segamat:bandar-segamat'))->toBeFalse();
 
-    // Full-tier counts pin the UPI completion.
     $forParent = static fn (string $parent): int => $areas
         ->filter(static fn (AddressAreaData $area): bool => $area->parentSourceId === $parent && in_array($area->type, ['mukim', 'bandar', 'pekan'], true))
         ->count();
@@ -1043,8 +989,6 @@ it('places the Johor town-code primaries on the bandar and pekan rows', function
         ->and($primaries('84700'))->toBe(['my:subdistrict:district:johor:tangkak:pekan-grisek'])
         ->and($primaries('84710'))->toBe(['my:subdistrict:district:johor:tangkak:pekan-grisek']);
 
-    // Untouched primaries stay put: Segamat town, retyped Panchor, and the
-    // Negeri Sembilan-held Gemas code shared with Gemas Bahru.
     expect($primaries('85000'))->toBe(['my:subdistrict:district:johor:segamat:segamat'])
         ->and($primaries('84500'))->toBe(['my:subdistrict:district:johor:muar:panchor'])
         ->and($primaries('73400'))->toBe(['my:subdistrict:district:negeri-sembilan:tampin:bandar-gemas']);
@@ -1090,21 +1034,17 @@ it('exposes the Kedah book-to-row completed bandar and pekan tiers', function ()
             ->and($area->level)->toBe(3, $suffix);
     }
 
-    // Retypes: four mistyped town mukims plus the Tikam Batu locality conversion.
     expect($areas->get('my:subdistrict:district:kedah:kubang-pasu:bandar-jitra')->type)->toBe('bandar')
         ->and($areas->get('my:subdistrict:district:kedah:kuala-muda:bandar-sungai-petani')->type)->toBe('bandar')
         ->and($areas->get('my:subdistrict:district:kedah:baling:bandar-baling')->type)->toBe('bandar')
         ->and($areas->get('my:subdistrict:district:kedah:kulim:bandar-kulim')->type)->toBe('bandar')
         ->and($areas->get('my:subdistrict:district:kedah:kuala-muda:tikam-batu')->type)->toBe('bandar');
 
-    // Consolidated duplicates are gone (their links moved to the bare bandars).
     expect($areas->has('my:subdistrict:district:kedah:kota-setar:bandar-alor-setar'))->toBeFalse()
         ->and($areas->has('my:subdistrict:district:kedah:pendang:bandar-pendang'))->toBeFalse()
         ->and($areas->has('my:subdistrict:district:kedah:pokok-sena:pekan-pokok-sena'))->toBeFalse()
         ->and($areas->has('my:subdistrict:district:kedah:sik:pekan-sik'))->toBeFalse();
 
-    // Full-tier counts pin the UPI completion (Yan 11: the book lists Guar
-    // Cempedak/Chempedak as two code-40 rows for one town).
     $forParent = static fn (string $parent): int => $areas
         ->filter(static fn (AddressAreaData $area): bool => $area->parentSourceId === $parent && in_array($area->type, ['mukim', 'bandar', 'pekan'], true))
         ->count();
@@ -1154,7 +1094,6 @@ it('places the Kedah town-code primaries on the bandar and pekan rows', function
         ->and($primaries('09700'))->toBe(['my:subdistrict:district:kedah:kulim:pekan-karangan'])
         ->and($primaries('09800'))->toBe(['my:subdistrict:district:kedah:bandar-baharu:bandar-serdang']);
 
-    // Consolidation keeps every town code on the surviving bare bandar.
     expect($primaries('05000'))->toBe(['my:subdistrict:district:kedah:kota-setar:alor-setar'])
         ->and($primaries('06700'))->toBe(['my:subdistrict:district:kedah:pendang:pendang'])
         ->and($primaries('06400'))->toBe(['my:subdistrict:district:kedah:pokok-sena:pokok-sena'])
@@ -1186,10 +1125,8 @@ it('exposes the Melaka book-to-row completed bandar and pekan tiers', function (
             ->and($area->level)->toBe(3, $suffix);
     }
 
-    // Lubok China converts from postal locality to gazetted pekan in place.
     expect($areas->get('my:subdistrict:district:melaka:alor-gajah:lubok-china')->type)->toBe('pekan');
 
-    // Full-tier counts pin the UPI completion.
     $forParent = static fn (string $parent): int => $areas
         ->filter(static fn (AddressAreaData $area): bool => $area->parentSourceId === $parent && in_array($area->type, ['mukim', 'bandar', 'pekan'], true))
         ->count();
@@ -1230,7 +1167,6 @@ it('places the Melaka town-code primaries on the bandar and pekan rows', functio
         ->and($primaries('77400'))->toBe(['my:subdistrict:district:melaka:jasin:pekan-sungai-rambai'])
         ->and($primaries('77409'))->toBe(['my:subdistrict:district:melaka:jasin:pekan-sungai-rambai']);
 
-    // Lubok China keeps its town code through the locality-to-pekan conversion.
     expect($primaries('78100'))->toBe(['my:subdistrict:district:melaka:alor-gajah:lubok-china']);
 });
 
@@ -1277,14 +1213,10 @@ it('exposes the Negeri Sembilan book-to-row completed bandar and pekan tiers', f
             ->and($area->level)->toBe(3, $suffix);
     }
 
-    // Retypes: Chengkau was an inverted pekan (UPI lists mukim 04 plus pekan
-    // 76); the two Bandar-prefixed mukims are the gazetted town bandars.
     expect($areas->get('my:subdistrict:district:negeri-sembilan:rembau:chengkau')->type)->toBe('mukim')
         ->and($areas->get('my:subdistrict:district:negeri-sembilan:seremban:bandar-seremban')->type)->toBe('bandar')
         ->and($areas->get('my:subdistrict:district:negeri-sembilan:jempol:bandar-seri-jempol')->type)->toBe('bandar');
 
-    // Full-tier counts pin the UPI completion (Seremban 41: the book lists
-    // Bandar Seremban under both code 40 and code 41 for one town).
     $forParent = static fn (string $parent): int => $areas
         ->filter(static fn (AddressAreaData $area): bool => $area->parentSourceId === $parent && in_array($area->type, ['mukim', 'bandar', 'pekan'], true))
         ->count();
@@ -1326,7 +1258,6 @@ it('places the Negeri Sembilan town-code primaries on the bandar and pekan rows'
         ->and($primaries('73400'))->toBe(['my:subdistrict:district:negeri-sembilan:tampin:bandar-gemas'])
         ->and($primaries('73500'))->toBe(['my:subdistrict:district:negeri-sembilan:jempol:pekan-rompin']);
 
-    // Retyped town rows keep their codes; locked-bag codes follow the town.
     expect($primaries('71300'))->toBe(['my:subdistrict:district:negeri-sembilan:rembau:rembau'])
         ->and($primaries('72100'))->toBe(['my:subdistrict:district:negeri-sembilan:jempol:bahau'])
         ->and($primaries('72120'))->toBe(['my:subdistrict:district:negeri-sembilan:jempol:bandar-seri-jempol'])
@@ -1367,7 +1298,6 @@ it('places the Perak town-code primaries on the bandar and pekan rows', function
         ->and($primaries('31050'))->toBe(['my:subdistrict:district:perak:kuala-kangsar:bandar-sungai-siput'])
         ->and($primaries('33300'))->toBe(['my:subdistrict:district:perak:hulu-perak:bandar-gerik']);
 
-    // Retyped pekan rows keep their codes; covering mukims stay secondary-only.
     expect($primaries('34850'))->toBe(['my:subdistrict:district:perak:larut-matang:changkat-jering'])
         ->and($primaries('34140'))->toBe(['my:subdistrict:district:perak:selama:rantau-panjang'])
         ->and($primaries('31750'))->toBe(['my:subdistrict:district:perak:kinta:bandar-tronoh']);
@@ -1377,7 +1307,6 @@ it('exposes the Perlis gazetted towns as bandar and pekan rows under the state',
     $provider = app(MalaysiaGeographyProvider::class);
     $areas = $provider->addressAreaSource()->areas()->collect()->keyBy->sourceId;
 
-    // TIADA DAERAH: Perlis subdistricts hang directly under the state at level 2.
     expect($areas->get('my:subdistrict:state:perlis:bandar-arau')->type)->toBe('bandar')
         ->and($areas->get('my:subdistrict:state:perlis:bandar-arau')->level)->toBe(2)
         ->and($areas->get('my:subdistrict:state:perlis:bandar-arau')->parentSourceId)->toBe('my:state:perlis')
@@ -1410,7 +1339,6 @@ it('places the Perlis town-code primaries on the bandar and pekan rows', functio
         ->and($primaries('02609'))->toBe(['my:subdistrict:state:perlis:bandar-arau'])
         ->and($primaries('02000'))->toBe(['my:subdistrict:state:perlis:pekan-kuala-perlis']);
 
-    // Retyped towns keep their codes; non-gazetted towns stay postal localities.
     expect($primaries('01000'))->toBe(['my:subdistrict:state:perlis:kangar'])
         ->and($primaries('02200'))->toBe(['my:subdistrict:state:perlis:kaki-bukit'])
         ->and($primaries('02100'))->toBe(['my:subdistrict:state:perlis:padang-besar'])
@@ -1443,7 +1371,6 @@ it('places the 10470 primary on Tanjong Tokong and keeps Sungai Jawi principal',
         ->map(static fn (PostalCodeData $row): string => (string) $row->areaSourceId)
         ->all();
 
-    // Every 10470 street is Tokong-area; Tanjong Pinang shares the code.
     expect($primaries('10470'))->toBe(['my:subdistrict:district:pulau-pinang:timur-laut:tanjong-tokong'])
         ->and($primaries('14200'))->toBe(['my:subdistrict:district:pulau-pinang:seberang-perai-selatan:sungai-jawi']);
 });
@@ -1484,13 +1411,10 @@ it('places the Selangor town-code primaries on the bandar and pekan rows', funct
         ->and($primaries('47000'))->toBe(['my:subdistrict:district:selangor:gombak:bandar-sungai-buloh'])
         ->and($primaries('48100'))->toBe(['my:subdistrict:district:selangor:gombak:batu-arang']);
 
-    // City primaries stay put; cross-state primaries stay out of state.
     expect($primaries('42700'))->toBe(['my:subdistrict:district:selangor:kuala-langat:banting'])
         ->and($primaries('43400'))->toBe(['my:subdistrict:district:selangor:petaling:serdang'])
         ->and($primaries('35900'))->toBe(['my:subdistrict:district:perak:muallim:tanjong-malim']);
 
-    // 42920 resolves on the Pulau Indah town row with Mukim Klang as
-    // secondary (postcode.my "42920 Pulau Lumut", Pos-live cell).
     expect($primaries('42920'))->toBe(['my:subdistrict:district:selangor:klang:pulau-indah']);
 
     $secondaries = static fn (string $code): array => $byCode->get($code, collect())
@@ -1560,7 +1484,6 @@ it('places the Terengganu town-code primaries on the pekan rows', function (): v
         ->and($primaries('21400'))->toBe(['my:subdistrict:district:terengganu:marang:pekan-bukit-payung'])
         ->and($primaries('24050'))->toBe(['my:subdistrict:district:terengganu:kemaman:pekan-air-putih']);
 
-    // Bandar primaries stay; the Paka postal town keeps its code.
     expect($primaries('24000'))->toBe(['my:subdistrict:district:terengganu:kemaman:cukai'])
         ->and($primaries('23100'))->toBe(['my:subdistrict:district:terengganu:dungun:paka']);
 });
@@ -1569,8 +1492,6 @@ it('exposes the WPKL gazetted towns as linkless admin rows under the territory',
     $provider = app(MalaysiaGeographyProvider::class);
     $areas = $provider->addressAreaSource()->areas()->collect()->keyBy->sourceId;
 
-    // TIADA DAERAH: towns hang directly under the territory at level 2,
-    // and KL postal routing stays on the state + constituencies by design.
     expect($areas->get('my:subdistrict:state:wilayah-persekutuan-kuala-lumpur:bandar-kuala-lumpur')->type)->toBe('bandar')
         ->and($areas->get('my:subdistrict:state:wilayah-persekutuan-kuala-lumpur:bandar-kuala-lumpur')->level)->toBe(2)
         ->and($areas->get('my:subdistrict:state:wilayah-persekutuan-kuala-lumpur:pekan-batu-caves')->type)->toBe('pekan')
@@ -1636,12 +1557,6 @@ it('resolves the proven gap postcodes on their postal towns', function (): void 
 
     $byCode = $source->postalCodes()->collect()->groupBy->code;
 
-    // Pos Malaysia getStateByPostcode returns "Post Code Not Exist" for
-    // these (verified twice, Oct 2026); they stay out of the dataset.
-    // 14700, 42425, 42900, 42907 were packaged phantoms: each sits in a
-    // fully dead API neighborhood (146xx-148xx, 4242x, 4290x) and was
-    // purged Oct 2026. Pulau Indah is 42920; Telok Panglima Garang is
-    // 42500/42507/42509.
     foreach (['22564', '27800', '29115', '29452', '29466', '94100', '48500', '56300', '64999', '74300', '14700', '42425', '42900', '42907'] as $code) {
         expect($byCode->has($code))->toBeFalse($code);
     }
@@ -1651,11 +1566,6 @@ it('resolves the proven gap postcodes on their postal towns', function (): void 
         ->map(static fn (PostalCodeData $row): string => (string) $row->areaSourceId)
         ->all();
 
-    // Each code below is proven by addressed usage (school, clinic,
-    // agency, or business address) or a clean courier listing, on top of
-    // a non-400 Pos range check; the primary mirrors the sibling base
-    // code for the same postal town. Pos 200s alone prove only a live
-    // range, never exact existence.
     expect($primaries('72130'))->toBe(['my:subdistrict:district:negeri-sembilan:jempol:bandar-seri-jempol'])
         ->and($primaries('76470'))->toBe(['my:subdistrict:district:melaka:melaka-tengah:melaka'])
         ->and($primaries('15250'))->toBe(['my:subdistrict:district:kelantan:kota-bharu:kota-bharu'])
@@ -1669,11 +1579,6 @@ it('resolves the proven gap postcodes on their postal towns', function (): void 
         ->and($primaries('85007'))->toBe(['my:subdistrict:district:johor:segamat:segamat'])
         ->and($primaries('86009'))->toBe(['my:subdistrict:district:johor:kluang:bandar-kluang'])
         ->and($primaries('89070'))->toBe(['my:subdistrict:district:sabah:kudat:pekan-kudat'])
-        // 11460 (Padang Tembak) takes the George Town primary: no Padang
-        // Tembak row exists (250 Jalan Air Itam uses 11460 George Town).
-        // 40750/47580/80120 come from Samsung's delivery list, which
-        // carries zero known-dead codes. (94111 Tanjung Datu is covered
-        // by the Sarawak rectified-postcodes test instead.)
         ->and($primaries('11460'))->toBe(['my:subdistrict:district:pulau-pinang:timur-laut:bandar-george-town'])
         ->and($primaries('40750'))->toBe(['my:subdistrict:district:selangor:petaling:shah-alam'])
         ->and($primaries('46661'))->toBe(['my:subdistrict:district:selangor:petaling:petaling-jaya'])
@@ -1685,23 +1590,15 @@ it('resolves the proven gap postcodes on their postal towns', function (): void 
         ->and($primaries('81150'))->toBe(['my:subdistrict:district:johor:johor-bahru:johor-bahru'])
         ->and($primaries('83720'))->toBe(['my:subdistrict:district:johor:batu-pahat:yong-peng']);
 
-    // Excluded as unproven (Oct 2026 re-verification): live Pos range
-    // but no addressed usage, clean listing, or directory page found.
-    // These are NOT disproven — reinstate with concrete proof only.
     foreach (['34210', '32910', '31958', '32699', '77453', '77483', '20126', '21455', '21710', '22009', '25562', '27101', '27356', '28108', '28293', '28773', '28781', '48040', '63009', '73530', '55555'] as $code) {
         expect($byCode->has($code))->toBeFalse($code);
     }
 
-    // The surviving codes behind the purged phantoms keep resolving
-    // (42920 now points at the Bandar Pulau Indah town row).
     expect($primaries('42920'))->toBe(['my:subdistrict:district:selangor:klang:pulau-indah'])
         ->and($primaries('42500'))->toBe(['my:subdistrict:district:selangor:kuala-langat:bandar-telok-panglima-garang'])
         ->and($primaries('42507'))->toBe(['my:subdistrict:district:selangor:kuala-langat:bandar-telok-panglima-garang'])
         ->and($primaries('42509'))->toBe(['my:subdistrict:district:selangor:kuala-langat:bandar-telok-panglima-garang']);
 
-    // 21040 keeps its Kuala Terengganu primary and gains the Marang
-    // mukims covering Kampung Temiang, Kampung Jerong Seberang, and
-    // Kampung Jerong Tuan (Pengkalan Berangan/Jerung cluster).
     $secondaries = static fn (string $code): array => $byCode->get($code, collect())
         ->reject(static fn (PostalCodeData $row): bool => $row->isPrimary)
         ->map(static fn (PostalCodeData $row): string => (string) $row->areaSourceId)

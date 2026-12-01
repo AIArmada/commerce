@@ -38,21 +38,6 @@ use Illuminate\Support\Facades\Event;
 
 use function Pest\Laravel\mock;
 
-/*
-|--------------------------------------------------------------------------
-| CHK-04: a stale throw must not fail a newer active generation
-|--------------------------------------------------------------------------
-|
-| The exception path previously fenced only on the persisted status being
-| Completed or AwaitingPayment. When attempt 1 resumed with a gateway
-| exception after another flow had already claimed attempt 2 (still in
-| PaymentProcessing), the stale execution marked the payment step failed,
-| compensated the replacement attempt, failed the lifecycle, wrote the
-| error, and notified a failure. These regressions bind every failure write
-| to the execution's claimed generation under the row lock.
-|
-*/
-
 beforeEach(function (): void {
     Model::clearBootedModels();
 });
@@ -309,9 +294,6 @@ describe('active-generation thrown-error fencing', function (): void {
             onCreate: function (CheckoutSession $session, PaymentRequest $request) use ($tracker, $holder): PaymentResult {
                 $sessionId = (string) $session->getKey();
 
-                // Another flow: a verified failure callback for attempt 1,
-                // then an explicit retry claims attempt 2. Attempt 2's create
-                // response has not been recorded when attempt 1 resumes.
                 (new HandleCheckoutPaymentCallback($holder->service, new CheckoutCallbackStatePolicy))
                     ->handle($sessionId, 'failure', [
                         'payment_id' => 'pay_chk04a_old',
@@ -556,20 +538,6 @@ describe('active-generation thrown-error fencing', function (): void {
     });
 });
 
-/*
-|--------------------------------------------------------------------------
-| CHK-04 residual: the interval after the ownership check releases its lock
-|--------------------------------------------------------------------------
-|
-| A single ownership check before compensation still leaves a window while
-| the gateway is being voided/refunded. A replacement claim or a completed
-| outcome that lands inside that window must turn every remaining
-| compensation-log, step-state, lifecycle, error, and notification write
-| into an observation. These regressions run the race from inside a step's
-| compensation, after the operation token was issued.
-|
-*/
-
 describe('failure-operation interval fencing', function (): void {
     it('stops stale compensation writes when a replacement claim lands mid-compensation', function (): void {
         config()->set('checkout.payment.retry_limit', 3);
@@ -588,9 +556,6 @@ describe('failure-operation interval fencing', function (): void {
             public ?string $sessionId = null;
         };
 
-        // The replacement claim lands while the stale run is voiding attempt
-        // 1's gateway payment: after the operation token was issued and the
-        // lock released, but before the compensation result is recorded.
         $processor = chk04aProcessor(
             onCreate: function (CheckoutSession $session, PaymentRequest $request) use ($tracker): PaymentResult {
                 $tracker->sessionId = (string) $session->getKey();
@@ -645,9 +610,6 @@ describe('failure-operation interval fencing', function (): void {
             public ?CheckoutService $service = null;
         };
 
-        // The verified success callback lands while the stale run is voiding
-        // the failed attempt's payment. The completion owns the outcome; the
-        // stale operation must observe it instead of writing a failure.
         $processor = chk04aProcessor(
             onCreate: function (CheckoutSession $session, PaymentRequest $request) use ($tracker): PaymentResult {
                 $tracker->sessionId = (string) $session->getKey();
@@ -685,18 +647,6 @@ describe('failure-operation interval fencing', function (): void {
         Event::assertNotDispatched(CheckoutFailed::class);
     });
 });
-
-/*
-|--------------------------------------------------------------------------
-| CHK-04 residual: failure authority is execution-bound
-|--------------------------------------------------------------------------
-|
-| A returned failure, validation failure, or thrown failure belongs to the
-| execution that observed it. A newer claim or an authoritative outcome on
-| the same generation revokes that execution's authority before it can
-| compensate or finish the checkout.
-|
-*/
 
 describe('execution-bound failure authority', function (): void {
     it('does not fail or void attempt 2 from attempt 1 returned failure', function (): void {

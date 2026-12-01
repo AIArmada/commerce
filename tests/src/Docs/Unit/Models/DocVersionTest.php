@@ -31,7 +31,6 @@ test('doc version diff', function (): void {
     $v1 = DocVersion::factory()->create(['snapshot' => ['field' => 'Old Value', 'static' => 'Same']]);
     $v2 = DocVersion::factory()->create(['snapshot' => ['field' => 'New Value', 'static' => 'Same']]);
 
-    // Diff v2 against v1 (comparing new to old)
     $diff = $v2->diff($v1);
 
     expect($diff)->toHaveKey('field')

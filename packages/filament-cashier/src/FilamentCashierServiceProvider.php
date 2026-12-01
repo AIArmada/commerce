@@ -23,8 +23,5 @@ final class FilamentCashierServiceProvider extends PackageServiceProvider
         $this->app->singleton(FilamentCashierPlugin::class);
     }
 
-    public function packageBooted(): void
-    {
-        //
-    }
+    public function packageBooted(): void {}
 }

@@ -23,6 +23,4 @@ final class ListPurchases extends ReadOnlyListRecords
     {
         return 'Review every purchase ingested from CHIP Collect with rich, read-only insights.';
     }
-
-    // Read-only list page does not expose create actions or widgets.
 }

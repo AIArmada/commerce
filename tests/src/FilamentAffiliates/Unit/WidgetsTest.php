@@ -8,11 +8,7 @@ use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
 use AIArmada\Affiliates\Features\Payouts\States\PendingPayout;
 use AIArmada\Affiliates\States\Active;
-use AIArmada\FilamentAffiliates\Features\Fraud\EntryPoints\Filament\Widgets\FraudAlertWidget;
 use AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Widgets\PayoutQueueWidget;
-use AIArmada\FilamentAffiliates\Features\Reporting\EntryPoints\Filament\Widgets\AffiliateStatsWidget;
-use AIArmada\FilamentAffiliates\Features\Reporting\EntryPoints\Filament\Widgets\PerformanceOverviewWidget;
-use AIArmada\FilamentAffiliates\Features\Reporting\EntryPoints\Filament\Widgets\RealTimeActivityWidget;
 use AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Widgets\UplineVisualizationWidget;
 use Illuminate\Support\Str;
 
@@ -23,11 +19,6 @@ beforeEach(function (): void {
     Affiliate::query()->delete();
 });
 
-// AffiliateStatsWidget Tests
-// PerformanceOverviewWidget Tests
-// RealTimeActivityWidget Tests
-// FraudAlertWidget Tests
-// PayoutQueueWidget Tests
 it('PayoutQueueWidget table heading includes pending count', function (): void {
     $affiliate = Affiliate::create([
         'code' => 'WIDG-' . Str::uuid(),
@@ -56,7 +47,6 @@ it('PayoutQueueWidget table heading includes pending count', function (): void {
     expect($heading)->toContain('Pending Payouts');
 });
 
-// UplineVisualizationWidget Tests
 it('UplineVisualizationWidget can mount with affiliate id', function (): void {
     $widget = new UplineVisualizationWidget;
     $widget->mount('test-affiliate-id');

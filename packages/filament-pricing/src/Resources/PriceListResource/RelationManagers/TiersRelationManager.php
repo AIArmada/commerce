@@ -260,7 +260,6 @@ final class TiersRelationManager extends RelationManager
             ])
             ->defaultSort('min_quantity', 'asc')
             ->filters([
-                //
             ])
             ->headerActions([
                 Actions\CreateAction::make()

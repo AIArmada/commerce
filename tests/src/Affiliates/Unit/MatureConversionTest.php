@@ -10,7 +10,6 @@ use AIArmada\Affiliates\Features\Conversions\States\QualifiedConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\States\Active;
 
-// MatureConversion Action Tests
 test('MatureConversion returns false for non-qualified conversion', function (): void {
     $action = app(ConversionMaturity::class);
 
@@ -59,7 +58,7 @@ test('MatureConversion returns false for conversion with future maturity date', 
         'commission_minor' => 5000,
         'commission_currency' => 'USD',
         'status' => QualifiedConversion::class,
-        'occurred_at' => now(), // Just occurred, not mature yet
+        'occurred_at' => now(),
     ]);
 
     $result = $action->mature($conversion->id);
@@ -67,7 +66,6 @@ test('MatureConversion returns false for conversion with future maturity date', 
     expect($result)->toBeFalse();
 });
 
-// ProcessConversionMaturity Action Tests
 test('ProcessConversionMaturity matures due conversions and skips the rest', function (): void {
     $action = app(ConversionMaturity::class);
 

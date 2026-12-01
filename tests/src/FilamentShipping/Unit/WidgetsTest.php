@@ -26,10 +26,6 @@ use Illuminate\Support\Facades\Schema;
 
 uses(TestCase::class);
 
-// ============================================
-// Filament Shipping Widgets Tests
-// ============================================
-
 describe('ShippingDashboardWidget', function (): void {
     it('can be instantiated', function (): void {
         $widget = new ShippingDashboardWidget;

@@ -375,10 +375,6 @@ it('fulfils each referral side against its own role, recipient, and family', fun
     config()->set('rewards.outcomes', ['referral_qualified']);
     config()->set('rewards.recipient_types', [$recipientType]);
 
-    // Distinct point values on the two sides stay legal because each side
-    // binds its own rewards family: one program's points component carries
-    // one value, so a same-family (or family-less) program cannot promise
-    // 10 to the referrer and 20 to the referee.
     $referralProgram = $this->newProgram($owner, [
         'referrer_reward' => ['driver' => 'reward_points', 'points' => 10, 'family_key' => 'referral-share'],
         'referee_reward' => ['driver' => 'reward_points', 'points' => 20, 'family_key' => 'referee-join'],
@@ -395,7 +391,6 @@ it('fulfils each referral side against its own role, recipient, and family', fun
     $refereeBusinessKey = 'referrals:qualified:' . $refereeReward->invite_id . ':referee';
 
     $reader = new FakeRewardSourceFactReader;
-    // The referrer is the attributed sharer of the invited registration.
     $reader->seed(RewardLedgerFixtures::fact(
         $businessKey,
         (string) $referrer->getKey(),
@@ -403,7 +398,6 @@ it('fulfils each referral side against its own role, recipient, and family', fun
         'referral_qualified',
         ['actorId' => (string) $invitee->getKey()],
     ));
-    // The referee is the acting registrant on the same attribution.
     $reader->seed(RewardLedgerFixtures::fact(
         $refereeBusinessKey,
         (string) $referrer->getKey(),
@@ -461,17 +455,12 @@ it('fulfils each referral side against its own role, recipient, and family', fun
         ->where('component', 'points')
         ->firstOrFail();
 
-    // Exactly one candidate was evaluated: the frozen sharer role bound to
-    // the referrer, inside the family-bound program. The whole-fact dispatch
-    // evaluated every (program, component, side) tuple and left orphans.
     expect($fulfilled->status)->toBe(ReferralRewardStatus::Fulfilled)
         ->and(RewardAward::query()->count())->toBe(1)
         ->and($referrerAward->beneficiary_role)->toBe(RewardBeneficiaryRole::Sharer)
         ->and($referrerAward->family_key)->toBe('referral-share')
         ->and($referrerAward->amount_snapshot['points'])->toBe(10);
 
-    // The referee side binds its own family and the acting registrant. The
-    // family-bound program pays 15 points, one short of the frozen 20.
     [$refereeProgram, $refereeVersion] = OwnerContext::withOwner(
         $owner,
         fn (): array => RewardLedgerFixtures::seedVersionedProgram(
@@ -504,8 +493,6 @@ it('fulfils each referral side against its own role, recipient, and family', fun
         ->and($mismatched->metadata['fulfillment_failure'])->toBe('The rewards points rail could not settle this side.')
         ->and(RewardAward::query()->where('source_business_key', $refereeBusinessKey)->count())->toBe(0);
 
-    // The host approves and fulfils the referral side's rewards award, so
-    // the referrer's points are spendable before the referral reverses.
     OwnerContext::withOwner($owner, function () use ($referrerAward, $staff, $start): void {
         TransitionRewardAwardAction::run($referrerAward, RewardAwardStatus::Approved, 'user', (string) $staff->getKey(), 'staff', 'approve', null, null, $start);
         TransitionRewardAwardAction::run($referrerAward, RewardAwardStatus::Fulfilled, 'user', (string) $staff->getKey(), 'staff', 'fulfil', null, null, $start);
@@ -516,9 +503,6 @@ it('fulfils each referral side against its own role, recipient, and family', fun
 
     expect($spendableBefore->available)->toBe(10);
 
-    // The same source key can carry a milestone contribution whose cycle has
-    // no program owner. The correction sweep records that contribution error,
-    // but it must still claw back this referral side's award successfully.
     $orphanCycle = RewardMilestoneCycle::create([
         'recipient_type' => $recipientType,
         'recipient_id' => (string) $referrer->getKey(),
@@ -559,9 +543,6 @@ it('fulfils each referral side against its own role, recipient, and family', fun
 
     $reversed = OwnerContext::withOwner($owner, fn () => ReverseReferralReward::run($fulfilled, 'host confirmed reversal'));
 
-    // The reversal drives and verifies the rewards correction: the award is
-    // no longer live and the spendable balance excludes the clawed-back
-    // points.
     expect($reversed->status)->toBe(ReferralRewardStatus::Reversed)
         ->and($referrerAward->fresh()->status)->toBe(RewardAwardStatus::Reversed)
         ->and(RewardAward::query()
@@ -646,8 +627,6 @@ it('blocks the referral reversal when the rewards award cannot be reversed', fun
         TransitionRewardAwardAction::run($award, RewardAwardStatus::Fulfilled, 'user', (string) $staff->getKey(), 'staff', 'fulfil', null, null, $start);
     });
 
-    // An active reservation with unknown external status: the default null
-    // resolver attests nothing, so the awards reversal refuses.
     OwnerContext::withOwner($owner, function () use ($award, $referrer, $recipientType, $start): void {
         ReserveRewardPointsAction::run(
             $recipientType,
@@ -707,8 +686,6 @@ it('fulfils the referrer side only from the family-bound rewards program', funct
     ));
     app()->instance(RewardSourceFactReader::class, $reader);
 
-    // Two active programs both pay 10 points; only the spec-bound family may
-    // create the fulfilling award.
     foreach (['wrong-family', 'correct-family'] as $family) {
         [$program, $version] = OwnerContext::withOwner(
             $owner,
@@ -916,8 +893,6 @@ it('issues single-use beneficiary-bound vouchers and refuses foreign redemption'
     $code = (string) $fulfilled->external_reference;
     $voucher = Voucher::query()->where('code', $code)->firstOrFail();
 
-    // The adapter forces single use, the frozen value, and the frozen
-    // beneficiary as the assignee marker the vouchers package enforces.
     expect($voucher->usage_limit)->toBe(1)
         ->and($voucher->usage_limit_per_user)->toBe(1)
         ->and((int) $voucher->value)->toBe(2500)
@@ -1111,8 +1086,6 @@ it('refuses tenant writes on global programs while global reads stay visible', f
 
     $program = globalReferralProgram('global-write-' . $suffix);
 
-    // Two lives on the global program: one qualified (rewards minted), one
-    // merely accepted (revocable).
     $qualifiedCreated = globalReferralInvite($program, $referrer, $qualifiedInvitee->email);
     $qualified = OwnerContext::withOwner(null, fn (): ReferralInvite => AcceptReferralInvite::run((string) $qualifiedCreated->token, $qualifiedInvitee, $qualifiedInvitee->email));
     $qualified = OwnerContext::withOwner(null, fn (): array => QualifyReferral::run($qualified, 'registration:global-write-' . $suffix)->rewards);
@@ -1121,14 +1094,10 @@ it('refuses tenant writes on global programs while global reads stay visible', f
     $revocableCreated = globalReferralInvite($program, $referrer, $revocableInvitee->email);
     $revocable = OwnerContext::withOwner(null, fn (): ReferralInvite => AcceptReferralInvite::run((string) $revocableCreated->token, $revocableInvitee, $revocableInvitee->email));
 
-    // Visibility: include_global still lets a tenant SEE the global program.
     OwnerContext::withOwner($tenant, function () use ($program): void {
         expect(ReferralProgram::query()->whereKey($program->getKey())->exists())->toBeTrue();
     });
 
-    // Writes: the guard resolves for writes with includeGlobal=false, so a
-    // tenant context cannot fulfil a global-program reward or revoke a
-    // global-program invite.
     OwnerContext::withOwner($tenant, function () use ($reward, $revocable): void {
         expect(fn () => FulfillReferralReward::run($reward))->toThrow(AuthorizationException::class);
         expect(fn () => RevokeReferralInvite::run($revocable))->toThrow(AuthorizationException::class);
@@ -1146,20 +1115,13 @@ it('refuses tenant writes on global programs while global reads stay visible', f
 
 it('expires due invites per owner across tenants and the global program', function (): void {
     $start = CarbonImmutable::parse('2026-05-01 12:00:00 UTC');
-    $horizon = $start->addDays(2); // the command's "now"
+    $horizon = $start->addDays(2);
     CarbonImmutable::setTestNow($start);
 
     $ownerA = $this->newOwner();
     $ownerB = $this->newOwner();
     $referrer = User::factory()->create();
 
-    // Tenant A, tenant B, and the global program each own a due program and
-    // a future program. Only the due invites may expire. Everything a given
-    // owner creates stays inside that owner's context. Both invites of a pair
-    // are created at $start so the clock never walks between owners: the due
-    // program carries a one-day window (deadline $start + 1d, already past the
-    // $horizon) and the future program a thirty-day window (deadline still
-    // ahead of $horizon).
     $seedPair = static function (?User $owner, string $label, string $dueEmail, string $futureEmail) use ($referrer): array {
         $attributes = static fn (int $days): array => [
             'name' => $label . ' referral',
@@ -1217,11 +1179,6 @@ it('suppresses include_global inside every per-owner expire pass', function (): 
     $horizon = $start->addDays(2);
     CarbonImmutable::setTestNow($start);
 
-    // A host that opts into global read visibility. Each per-owner pass is a
-    // WRITE pass, so it must not inherit that visibility: the guard resolves
-    // writes with includeGlobal=false, so a pass that scans a global program
-    // would hand the guard a row it refuses and abort the whole scheduled
-    // sweep part-way through the tenant list.
     config(['referrals.owner.include_global' => true]);
 
     $owner = $this->newOwner();
@@ -1250,11 +1207,6 @@ it('suppresses include_global inside every per-owner expire pass', function (): 
     $tenantInvite = $seedDueInvite($owner, 'expire-scope-tenant', 'expire-scope-tenant@example.com');
     $globalInvite = $seedDueInvite(null, 'expire-scope-global', 'expire-scope-global@example.com');
 
-    // Every invite the sweep writes is written from inside a per-owner pass,
-    // so recording the override state on each expiry update samples exactly
-    // the windows that must be suppressed. (The tuple order the enumeration
-    // happens to produce is not part of the contract: the global pass would
-    // otherwise mask a tenant pass that still sees the global program.)
     $suppressionWhileExpiring = [];
 
     ReferralInvite::updating(function () use (&$suppressionWhileExpiring): void {
@@ -1268,7 +1220,6 @@ it('suppresses include_global inside every per-owner expire pass', function (): 
     expect($exitCode)->toBe(0)
         ->and($tenantInvite->fresh()->status)->toBe(ReferralInviteStatus::Expired)
         ->and($globalInvite->fresh()->status)->toBe(ReferralInviteStatus::Expired)
-        // One expiry per pass, and no pass may run with include-global live.
         ->and($suppressionWhileExpiring)->toHaveCount(2)
         ->and(array_filter($suppressionWhileExpiring, static fn (bool $suppressed): bool => ! $suppressed))->toBeEmpty();
 
@@ -1373,21 +1324,16 @@ it('rejects an invalid program edit and leaves the stored program unchanged', fu
         'ends_at' => '2026-02-01T00:00:00Z',
     ]);
 
-    // Identical rules to creation: an edit cannot smuggle in a currency that
-    // creation would have refused.
     expect(fn (): ReferralProgram => OwnerContext::withOwner(
         $owner,
         fn (): ReferralProgram => UpdateReferralProgram::run($program, ['currency' => '!!!']),
     ))->toThrow(InvalidArgumentException::class);
 
-    // A name that slugifies to nothing is rejected exactly like creation.
     expect(fn (): ReferralProgram => OwnerContext::withOwner(
         $owner,
         fn (): ReferralProgram => UpdateReferralProgram::run($program, ['name' => '!!!']),
     ))->toThrow(InvalidArgumentException::class);
 
-    // A partial edit only supplies ends_at; the ordering check still merges
-    // the stored starts_at, so an inverted window is refused.
     expect(fn (): ReferralProgram => OwnerContext::withOwner(
         $owner,
         fn (): ReferralProgram => UpdateReferralProgram::run($program, ['ends_at' => '2026-01-01T00:00:00Z']),
@@ -1404,14 +1350,11 @@ it('refuses to reactivate an archived program or rewrite its owner through the u
     $owner = $this->newOwner();
     $program = $this->newProgram($owner, ['status' => 'archived']);
 
-    // Lifecycle changes flow only through the matrix-checked status actions;
-    // an update payload may never name a status.
     expect(fn (): ReferralProgram => OwnerContext::withOwner(
         $owner,
         fn (): ReferralProgram => UpdateReferralProgram::run($program, ['status' => 'active']),
     ))->toThrow(InvalidArgumentException::class);
 
-    // Owner tuples are immutable after creation.
     expect(fn (): ReferralProgram => OwnerContext::withOwner(
         $owner,
         fn (): ReferralProgram => UpdateReferralProgram::run($program, ['owner_id' => 'foreign-owner']),
@@ -1430,8 +1373,6 @@ it('applies a valid program edit through the core update action', function (): v
         'metadata' => ['channel' => 'email'],
     ]);
 
-    // An edit that does not touch the name keeps the stored slug, so an
-    // unrelated change never rewrites the program's public identifier.
     $partial = OwnerContext::withOwner($owner, fn (): ReferralProgram => UpdateReferralProgram::run($program, [
         'invite_expiry_days' => 21,
         'ends_at' => '2027-01-01T00:00:00Z',
@@ -1459,7 +1400,6 @@ it('applies a valid program edit through the core update action', function (): v
 
     expect($metadataCleared->metadata)->toBeNull();
 
-    // A name-only edit re-derives the slug exactly as creation would.
     $renamed = OwnerContext::withOwner($owner, fn (): ReferralProgram => UpdateReferralProgram::run($metadataCleared, [
         'name' => 'Member referral v2',
     ]));
@@ -1520,8 +1460,6 @@ it('rejects configured non-default owner columns and status in an update payload
         'currency' => 'MYR',
     ], $extra);
 
-    // Both the host-configured owner columns and the literal defaults stay
-    // immutable, and status may only move through the status actions.
     expect(fn (): array => $normalizer->normalize($attributes(['tenant_key' => 'foreign']), forUpdate: true))
         ->toThrow(InvalidArgumentException::class, 'tenant_key');
     expect(fn (): array => $normalizer->normalize($attributes(['tenant_kind' => 'tenant']), forUpdate: true))
@@ -1531,7 +1469,6 @@ it('rejects configured non-default owner columns and status in an update payload
     expect(fn (): array => $normalizer->normalize($attributes(['status' => 'active']), forUpdate: true))
         ->toThrow(InvalidArgumentException::class, 'status');
 
-    // Creation still accepts a status and ignores owner keys.
     $created = $normalizer->normalize($attributes(['status' => 'active']));
 
     expect($created['status'])->toBe(ReferralProgramStatus::Active);

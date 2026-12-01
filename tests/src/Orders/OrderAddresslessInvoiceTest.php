@@ -297,7 +297,6 @@ it('requires the owning context to render an owned order invoice', function (): 
         return $order->fresh(['items', 'addresses']) ?? $order;
     });
 
-    // The ambient context resolves the default test owner, not $owner.
     view()->addNamespace('orders', dirname(__DIR__, 3) . '/packages/orders/resources/views');
 
     expect(fn () => (new GenerateInvoice)->download((string) $order->getKey()))

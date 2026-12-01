@@ -236,16 +236,11 @@ final class RewardBudgetLedger
                 throw $exception;
             }
 
-            // Locking re-read: current on every isolation, so a racing
-            // duplicate is replayed instead of misreported.
             $existing = RewardBudgetMovement::query()
                 ->where('movement_key', $movementKey)
                 ->lockForUpdate()
                 ->first();
 
-            // Replay requires the FULL money terms — kind, program,
-            // currency, amount, and award — never kind/amount alone.
-            // Provenance (actor/decided) stays with the first writer.
             if ($existing instanceof RewardBudgetMovement
                 && $existing->kind === $kind
                 && (string) $existing->program_id === $programId

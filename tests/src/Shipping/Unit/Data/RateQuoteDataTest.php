@@ -4,10 +4,6 @@ declare(strict_types=1);
 
 use AIArmada\Shipping\Data\RateQuoteData;
 
-// ============================================
-// RateQuoteData DTO Tests
-// ============================================
-
 it('creates rate quote with required fields', function (): void {
     $quote = new RateQuoteData(
         carrier: 'jnt',
@@ -126,8 +122,8 @@ it('can create copy with modified rate', function (): void {
     $modifiedQuote = $quote->withRate(0);
 
     expect($modifiedQuote->rate)->toBe(0);
-    expect($modifiedQuote->carrier)->toBe('jnt'); // Other fields preserved
-    expect($quote->rate)->toBe(800); // Original unchanged
+    expect($modifiedQuote->carrier)->toBe('jnt');
+    expect($quote->rate)->toBe(800);
 });
 
 it('can create copy with modified note', function (): void {
@@ -143,9 +139,9 @@ it('can create copy with modified note', function (): void {
     $modifiedQuote = $quote->withNote('Free shipping promotion');
 
     expect($modifiedQuote->note)->toBe('Free shipping promotion');
-    expect($modifiedQuote->carrier)->toBe('jnt'); // Other fields preserved
-    expect($modifiedQuote->rate)->toBe(800); // Other fields preserved
-    expect($quote->note)->toBeNull(); // Original unchanged
+    expect($modifiedQuote->carrier)->toBe('jnt');
+    expect($modifiedQuote->rate)->toBe(800);
+    expect($quote->note)->toBeNull();
 });
 
 it('returns estimated delivery date when available', function (): void {

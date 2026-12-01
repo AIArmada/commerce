@@ -46,8 +46,6 @@ it('returns the instance when the product vanishes mid-apply', function (): void
 
     Attribute::create(['code' => 'vanished_note', 'name' => 'Note', 'type' => AttributeType::Text]);
 
-    // Simulate the concurrent-delete race: remove the product row the moment
-    // the new value row is created, so fresh() resolves to null.
     Event::listen('eloquent.created: ' . AttributeValue::class, function () use ($product): void {
         DB::table((new Product)->getTable())->where('id', $product->id)->delete();
     });
@@ -85,7 +83,6 @@ it('refuses attribute values attached to non-catalog models', function (): void 
         'value' => 'junk',
     ]))->toThrow(InvalidArgumentException::class, 'products or variants');
 
-    // Catalog parents still work.
     $value = AttributeValue::create([
         'attribute_id' => $attribute->id,
         'attributable_type' => $product->getMorphClass(),

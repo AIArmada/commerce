@@ -70,7 +70,6 @@ final class CartItemResource extends Resource
     public static function getRelations(): array
     {
         return [
-            //
         ];
     }
 
@@ -108,7 +107,7 @@ final class CartItemResource extends Resource
 
     public static function canCreate(): bool
     {
-        return false; // Read-only resource
+        return false;
     }
 
     /**
@@ -116,7 +115,7 @@ final class CartItemResource extends Resource
      */
     public static function canEdit($record): bool
     {
-        return false; // Read-only resource
+        return false;
     }
 
     /**
@@ -124,6 +123,6 @@ final class CartItemResource extends Resource
      */
     public static function canDelete($record): bool
     {
-        return false; // Read-only resource
+        return false;
     }
 }

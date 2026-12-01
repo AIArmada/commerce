@@ -85,7 +85,7 @@ describe('CartItem LineItemInterface implementation', function (): void {
         $discountAmount = $item->getLineItemDiscount();
 
         expect($discountAmount)->toBeInstanceOf(Money::class)
-            ->and($discountAmount->getAmount())->toEqual(1000); // 10% of 10000
+            ->and($discountAmount->getAmount())->toEqual(1000);
     });
 
     it('returns zero discount when no discount conditions', function (): void {
@@ -155,7 +155,7 @@ describe('CartItem LineItemInterface implementation', function (): void {
         $subtotal = $item->getLineItemSubtotal();
 
         expect($subtotal)->toBeInstanceOf(Money::class)
-            ->and($subtotal->getAmount())->toBe(15000); // 5000 * 3
+            ->and($subtotal->getAmount())->toBe(15000);
     });
 
     it('returns line item subtotal with the specified discount application', function (string $application, int $expected): void {

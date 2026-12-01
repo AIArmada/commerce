@@ -99,58 +99,53 @@ describe('CashbackVoucherCondition', function (): void {
 
     describe('discount calculation', function (): void {
         it('returns zero discount at checkout', function (): void {
-            $voucher = createCashbackVoucherDataFor(rate: 500); // 5%
+            $voucher = createCashbackVoucherDataFor(rate: 500);
             $condition = new CashbackVoucherCondition($voucher, $voucher->valueConfig);
 
-            $cart = createCashbackTestCart(10000); // $100
+            $cart = createCashbackTestCart(10000);
 
-            // Cashback doesn't reduce cart total
             expect($condition->calculateDiscount($cart))->toBe(0);
         });
     });
 
     describe('cashback calculation', function (): void {
         it('calculates percentage cashback', function (): void {
-            $voucher = createCashbackVoucherDataFor(rate: 500, rateType: 'percentage'); // 5%
+            $voucher = createCashbackVoucherDataFor(rate: 500, rateType: 'percentage');
             $condition = new CashbackVoucherCondition($voucher, $voucher->valueConfig);
 
-            $cart = createCashbackTestCart(10000); // $100
+            $cart = createCashbackTestCart(10000);
 
-            // 5% of $100 = $5 = 500 cents
             expect($condition->calculateCashback($cart))->toBe(500);
         });
 
         it('calculates fixed cashback', function (): void {
-            $voucher = createCashbackVoucherDataFor(rate: 1000, rateType: 'fixed'); // $10
+            $voucher = createCashbackVoucherDataFor(rate: 1000, rateType: 'fixed');
             $condition = new CashbackVoucherCondition($voucher, $voucher->valueConfig);
 
-            $cart = createCashbackTestCart(5000); // $50
+            $cart = createCashbackTestCart(5000);
 
-            // Fixed $10 = 1000 cents
             expect($condition->calculateCashback($cart))->toBe(1000);
         });
 
         it('calculates per-item cashback', function (): void {
-            $voucher = createCashbackVoucherDataFor(rate: 100, rateType: 'per_item'); // $1 per item
+            $voucher = createCashbackVoucherDataFor(rate: 100, rateType: 'per_item');
             $condition = new CashbackVoucherCondition($voucher, $voucher->valueConfig);
 
-            $cart = createCashbackTestCart(5000, quantity: 5); // 5 items
+            $cart = createCashbackTestCart(5000, quantity: 5);
 
-            // 5 items × $1 = $5 = 500 cents
             expect($condition->calculateCashback($cart))->toBe(500);
         });
 
         it('respects max cashback limit', function (): void {
             $voucher = createCashbackVoucherDataFor(
-                rate: 1000, // 10%
+                rate: 1000,
                 rateType: 'percentage',
-                maxCashback: 500 // Max $5
+                maxCashback: 500
             );
             $condition = new CashbackVoucherCondition($voucher, $voucher->valueConfig);
 
-            $cart = createCashbackTestCart(10000); // $100
+            $cart = createCashbackTestCart(10000);
 
-            // 10% of $100 = $10, but capped at $5
             expect($condition->calculateCashback($cart))->toBe(500);
         });
 
@@ -158,11 +153,11 @@ describe('CashbackVoucherCondition', function (): void {
             $voucher = createCashbackVoucherDataFor(
                 rate: 500,
                 rateType: 'percentage',
-                minOrderValue: 10000 // Min $100
+                minOrderValue: 10000
             );
             $condition = new CashbackVoucherCondition($voucher, $voucher->valueConfig);
 
-            $cart = createCashbackTestCart(5000); // $50 < $100
+            $cart = createCashbackTestCart(5000);
 
             expect($condition->calculateCashback($cart))->toBe(0);
         });
@@ -173,34 +168,34 @@ describe('CashbackVoucherCondition', function (): void {
             $voucher = createCashbackVoucherDataFor(minOrderValue: null);
             $condition = new CashbackVoucherCondition($voucher, $voucher->valueConfig);
 
-            $cart = createCashbackTestCart(1000); // $10
+            $cart = createCashbackTestCart(1000);
 
             expect($condition->meetsRequirements($cart))->toBeTrue();
         });
 
         it('meets requirements when above minimum', function (): void {
-            $voucher = createCashbackVoucherDataFor(minOrderValue: 5000); // Min $50
+            $voucher = createCashbackVoucherDataFor(minOrderValue: 5000);
             $condition = new CashbackVoucherCondition($voucher, $voucher->valueConfig);
 
-            $cart = createCashbackTestCart(10000); // $100 > $50
+            $cart = createCashbackTestCart(10000);
 
             expect($condition->meetsRequirements($cart))->toBeTrue();
         });
 
         it('does not meet requirements when below minimum', function (): void {
-            $voucher = createCashbackVoucherDataFor(minOrderValue: 10000); // Min $100
+            $voucher = createCashbackVoucherDataFor(minOrderValue: 10000);
             $condition = new CashbackVoucherCondition($voucher, $voucher->valueConfig);
 
-            $cart = createCashbackTestCart(5000); // $50 < $100
+            $cart = createCashbackTestCart(5000);
 
             expect($condition->meetsRequirements($cart))->toBeFalse();
         });
 
         it('meets requirements when exactly at minimum', function (): void {
-            $voucher = createCashbackVoucherDataFor(minOrderValue: 5000); // Min $50
+            $voucher = createCashbackVoucherDataFor(minOrderValue: 5000);
             $condition = new CashbackVoucherCondition($voucher, $voucher->valueConfig);
 
-            $cart = createCashbackTestCart(5000); // $50 = $50
+            $cart = createCashbackTestCart(5000);
 
             expect($condition->meetsRequirements($cart))->toBeTrue();
         });

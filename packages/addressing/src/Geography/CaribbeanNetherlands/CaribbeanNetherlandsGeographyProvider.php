@@ -59,7 +59,6 @@ class CaribbeanNetherlandsGeographyProvider implements CountryAddressAreaMetadat
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Dutch administrative term (bijzondere gemeenten).
         return [
             'special_municipality' => 'Bijzondere Gemeente',
         ];

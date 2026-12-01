@@ -172,12 +172,10 @@ it('reconciles a paid event that arrives after a failure event for the same purc
         ),
     );
 
-    // Failure is processed first (session -> PaymentFailed, compensation runs).
     $listener->handle(PurchasePaymentFailure::fromPayload(
         adversaryChipEventPayload($sessionId, 'purchase.payment_failure', 'error'),
     ));
 
-    // The same purchase is then genuinely paid at the gateway.
     $listener->handle(PurchasePaid::fromPayload(
         adversaryChipEventPayload($sessionId, 'purchase.paid', 'paid'),
     ));

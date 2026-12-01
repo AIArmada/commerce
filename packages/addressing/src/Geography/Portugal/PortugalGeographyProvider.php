@@ -69,7 +69,6 @@ class PortugalGeographyProvider implements CountryAddressAreaMetadataProvider, C
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Portuguese administrative terms.
         return [
             'autonomous_region' => 'Região Autónoma',
             'district' => 'Distrito',

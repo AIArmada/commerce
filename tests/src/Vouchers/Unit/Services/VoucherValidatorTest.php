@@ -204,8 +204,6 @@ describe('VoucherValidator', function (): void {
         });
     });
 
-    /* VoucherValidationResult factory asserts removed; covered by Data/VoucherValidationResultTest. */
-
     describe('getUser method', function (): void {
         it('returns null when Auth user is null', function (): void {
             config(['vouchers.owner.enabled' => false]);
@@ -224,7 +222,6 @@ describe('VoucherValidator', function (): void {
         it('returns null when Auth user is not a Model', function (): void {
             config(['vouchers.owner.enabled' => false]);
 
-            // Use a non-Model object
             $nonModelUser = new stdClass;
             $nonModelUser->id = 123;
 

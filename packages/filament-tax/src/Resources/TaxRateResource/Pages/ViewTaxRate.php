@@ -234,7 +234,6 @@ class ViewTaxRate extends ViewRecord
             }
         }
 
-        // Only one terminal non-overlapping transition can be valid for a rate.
         if (count($options) !== 1) {
             return [];
         }

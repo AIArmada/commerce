@@ -69,7 +69,6 @@ class CroatiaGeographyProvider implements CountryAddressAreaMetadataProvider, Co
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Croatian administrative terms.
         return [
             'county' => 'Županija',
             'municipality' => 'Općina',

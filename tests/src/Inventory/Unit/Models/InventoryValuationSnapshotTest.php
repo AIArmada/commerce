@@ -150,15 +150,13 @@ describe('InventoryValuationSnapshot', function (): void {
                 'costing_method' => CostingMethod::WeightedAverage,
                 'snapshot_date' => CarbonImmutable::now(),
                 'total_quantity' => 100,
-                'total_value_minor' => 11000, // Current value
+                'total_value_minor' => 11000,
                 'average_unit_cost_minor' => 110,
                 'currency' => 'USD',
                 'sku_count' => 5,
-                'variance_from_previous_minor' => 1000, // Variance
+                'variance_from_previous_minor' => 1000,
             ]);
 
-            // Previous value = 11000 - 1000 = 10000
-            // Percentage = (1000 / 10000) * 100 = 10%
             expect($snapshot->variancePercentage())->toBe(10.0);
         });
 
@@ -186,7 +184,7 @@ describe('InventoryValuationSnapshot', function (): void {
                 'average_unit_cost_minor' => 50,
                 'currency' => 'USD',
                 'sku_count' => 5,
-                'variance_from_previous_minor' => 5000, // Previous would be 0
+                'variance_from_previous_minor' => 5000,
             ]);
 
             expect($snapshot->variancePercentage())->toBeNull();

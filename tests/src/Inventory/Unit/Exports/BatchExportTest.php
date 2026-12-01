@@ -49,7 +49,6 @@ describe('getRows', function (): void {
     });
 
     it('filters expiring batches', function (): void {
-        // Expiring within 30 days
         InventoryBatch::factory()->create([
             'inventoryable_type' => $this->product->getMorphClass(),
             'inventoryable_id' => $this->product->id,
@@ -57,7 +56,6 @@ describe('getRows', function (): void {
             'expires_at' => now()->addDays(15),
         ]);
 
-        // Expiring in 60 days (outside window)
         InventoryBatch::factory()->create([
             'inventoryable_type' => $this->product->getMorphClass(),
             'inventoryable_id' => $this->product->id,
@@ -65,7 +63,6 @@ describe('getRows', function (): void {
             'expires_at' => now()->addDays(60),
         ]);
 
-        // Already expired
         InventoryBatch::factory()->create([
             'inventoryable_type' => $this->product->getMorphClass(),
             'inventoryable_id' => $this->product->id,
@@ -104,7 +101,6 @@ describe('getRows', function (): void {
         $export = new BatchExport;
         $rows = iterator_to_array($export->getRows());
 
-        // Days until expiry is in column index 10
         expect($rows[0][10])->toBeBetween(9, 11);
     });
 });

@@ -62,8 +62,6 @@ it('keeps the order awaiting payment after a partial payment', function (): void
 
     $flushHooks();
 
-    // Every accepted payment still emits its own receipt event with the
-    // actual amount so revenue recognition sees partial settlements.
     Event::assertDispatchedTimes(OrderPaid::class, 1);
     Event::assertDispatched(
         OrderPaid::class,
@@ -91,7 +89,6 @@ it('settles the order exactly once when the final payment completes the balance'
         ->and($result->getTotalPaid())->toBe(10000)
         ->and($result->isFullyPaid())->toBeTrue();
 
-    // Only the settling payment stages fulfillment, exactly once.
     $rows = partialPaymentOutboxRows();
 
     expect($rows)->toHaveCount(2)
@@ -145,8 +142,6 @@ it('replays accepted payment identities without new state changes or effects', f
     $action->execute($order, 'txn_replay_partial', 'stripe', 1000);
     $action->execute($order->refresh(), 'txn_replay_final', 'stripe', 9000);
 
-    // Replays arrive after the order moved to Processing (a non-payable
-    // state): the identity lookup must run before the lifecycle gate.
     $action->execute($order->refresh(), 'txn_replay_partial', 'stripe', 1000);
     $action->execute($order->refresh(), 'txn_replay_final', 'stripe', 9000);
 

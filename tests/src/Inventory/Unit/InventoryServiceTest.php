@@ -91,8 +91,6 @@ describe('InventoryService', function (): void {
         $level = $this->inventoryService->getLevel($this->item, $this->locationA->id);
         expect($level)->not->toBeNull();
 
-        // Reserved stock is ledger-managed; the fixture bypasses mass
-        // assignment like the allocation service does internally.
         $level->forceFill(['quantity_reserved' => 15])->save();
 
         $this->inventoryService->ship($this->item, $this->locationA->id, 10);

@@ -12,7 +12,6 @@ it('ships 755 localities under their districts with postal locality roles', func
 
     expect($areas->where('type', 'locality'))->toHaveCount(755)
         ->and($byId->get('cy:locality:paralimni')->parentSourceId)->toBe('cy:district:famagusta-magusa')
-        // B20 P1/P5 adds + P2 dedup + R1-R5 renames.
         ->and($byId->get('cy:locality:ammochostos')->parentSourceId)->toBe('cy:district:famagusta-magusa')
         ->and($byId->get('cy:locality:agios-fotios')->parentSourceId)->toBe('cy:district:paphos-pafos')
         ->and($byId->get('cy:locality:ampelitis')->parentSourceId)->toBe('cy:district:paphos-pafos')

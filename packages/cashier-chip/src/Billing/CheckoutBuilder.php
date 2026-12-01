@@ -213,7 +213,6 @@ class CheckoutBuilder
             'allow_promotion_codes' => $this->allowPromotionCodes,
         ], $options);
 
-        // Remove null values
         $options = array_filter($options, fn ($value) => ! is_null($value));
 
         return Checkout::create($this->owner, $amount, $options);

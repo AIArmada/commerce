@@ -58,7 +58,6 @@ final class OrderTimelineWidget extends Widget implements HasForms
 
         $events = collect([]);
 
-        // Order created event
         $customerName = $this->record->customer?->getAttribute('full_name')
             ?? $this->record->customer?->getAttribute('name')
             ?? 'Guest';
@@ -72,7 +71,6 @@ final class OrderTimelineWidget extends Widget implements HasForms
             'timestamp' => $this->record->created_at,
         ]);
 
-        // Payment events
         foreach ($this->record->payments ?? [] as $payment) {
             $currency = $this->record->currency ?? (string) config('orders.currency.default', 'MYR');
             $statusLabel = $payment->status->label();
@@ -92,7 +90,6 @@ final class OrderTimelineWidget extends Widget implements HasForms
             ]);
         }
 
-        // Shipment events
         if ($this->record->shipped_at) {
             $shippingData = $this->record->metadata['shipping'] ?? [];
             $carrier = is_array($shippingData) ? ($shippingData['carrier'] ?? 'Unknown') : 'Unknown';
@@ -112,7 +109,6 @@ final class OrderTimelineWidget extends Widget implements HasForms
             ]);
         }
 
-        // Notes
         foreach ($this->record->orderNotes as $note) {
             $causerName = $note->user?->getAttribute('name')
                 ?? $note->user?->getAttribute('full_name')

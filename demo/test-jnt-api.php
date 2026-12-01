@@ -15,7 +15,6 @@ use Illuminate\Contracts\Console\Kernel;
 
 echo "=== JNT API Test (Using Official Sample) ===\n\n";
 
-// Show config
 echo 'Environment: ' . config('jnt.environment') . "\n";
 echo 'Customer Code: ' . config('jnt.customer_code') . "\n";
 echo 'API Account: ' . config('jnt.api_account') . "\n";
@@ -26,7 +25,6 @@ try {
 
     echo "Testing JNT API connection with official sample data...\n";
 
-    // Use EXACT sample data from JNT documentation
     $sender = new AddressData(
         name: 'J&T sender',
         phone: '60123456',

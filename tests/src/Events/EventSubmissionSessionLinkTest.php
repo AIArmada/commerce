@@ -36,7 +36,6 @@ beforeEach(function (): void {
     });
 });
 
-// The target pair stays the owner target; it is never the submitted graph.
 it('keeps target ownership semantics intact for submission writes', function (): void {
     OwnerContext::withOwner($this->owner, function (): void {
         expect(fn () => EventSubmission::factory()->create([
@@ -81,7 +80,6 @@ it('allows global submissions only in explicit global context', function (): voi
     });
 });
 
-// Session linkage points at the submitted session, not the owner target.
 it('links a submission to a session of the submitted event and occurrence', function (): void {
     OwnerContext::withOwner($this->owner, function (): void {
         $submission = EventSubmission::factory()->create([

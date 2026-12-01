@@ -20,7 +20,6 @@ it('pins the verified Bangladesh tree of 8 divisions and 64 districts', function
         ->and($areas->where('parentSourceId', 'bd:division:rangpur'))->toHaveCount(8)
         ->and($areas->where('parentSourceId', 'bd:division:sylhet'))->toHaveCount(4);
 
-    // ISO 3166-2:BD oracle: division letters A-H, district codes 01-64.
     expect($byId->get('bd:division:barishal')->code)->toBe('A')
         ->and($byId->get('bd:division:mymensingh')->code)->toBe('H')
         ->and($byId->get('bd:district:bandarban')->code)->toBe('01')
@@ -28,8 +27,6 @@ it('pins the verified Bangladesh tree of 8 divisions and 64 districts', function
         ->and($byId->get('bd:district:thakurgaon')->parentSourceId)->toBe('bd:division:rangpur')
         ->and($byId->get('bd:district:chapai-nawabganj')->parentSourceId)->toBe('bd:division:rajshahi');
 
-    // Post-2018 spellings; BD-41 deliberately Netrokona (official portal +
-    // Districts oracle) against lagging ISO Netrakona.
     expect($byId->get('bd:district:bogura')->name)->toBe('Bogura')
         ->and($byId->get('bd:district:jashore')->name)->toBe('Jashore')
         ->and($byId->get('bd:district:chattogram')->name)->toBe('Chattogram')
@@ -52,16 +49,12 @@ it('bundles the verified 1373-code overlay with exact primaries and fills', func
     $byCode = $postcodes->groupBy->code;
     $primary = static fn (string $code): string => (string) $byCode->get($code)->firstWhere('isPrimary', true)->areaSourceId;
 
-    // GPO anchors: UPU addressing profile + official finder agree.
     expect($primary('1000'))->toBe('bd:district:dhaka')
         ->and($primary('1100'))->toBe('bd:district:dhaka')
         ->and($primary('4000'))->toBe('bd:district:chattogram')
         ->and($primary('6000'))->toBe('bd:district:rajshahi')
         ->and($primary('9000'))->toBe('bd:district:khulna');
 
-    // Cross-block keeps: the official finder confirms these live outside
-    // their district home block (Lohajong 133x, Chhatak 3893, Pirganj
-    // 5470, Gopalganj Sadar 8013); Demra 1360 is official-confirmed.
     expect($primary('1333'))->toBe('bd:district:munshiganj')
         ->and($primary('1334'))->toBe('bd:district:munshiganj')
         ->and($primary('1335'))->toBe('bd:district:munshiganj')
@@ -70,8 +63,6 @@ it('bundles the verified 1373-code overlay with exact primaries and fills', func
         ->and($primary('8013'))->toBe('bd:district:gopalganj')
         ->and($primary('1360'))->toBe('bd:district:dhaka');
 
-    // Post-2018 fills: Mapanet + postcodebase + GPO directory (2024
-    // official Cumilla page for 3505/3512/3547/3573).
     expect($primary('1236'))->toBe('bd:district:dhaka')
         ->and($primary('1706'))->toBe('bd:district:gazipur')
         ->and($primary('2206'))->toBe('bd:district:mymensingh')
@@ -97,8 +88,6 @@ it('bundles the verified 1373-code overlay with exact primaries and fills', func
         ->and($primary('8217'))->toBe('bd:district:barishal')
         ->and($primary('8611'))->toBe('bd:district:patuakhali');
 
-    // Rejected lookalikes stay absent: Mapanet-lineage typos (1661-1665,
-    // 2461, 4240, 8920/8921, 1218, 1231, 1921) and superseded 3515.
     foreach (['1661', '1662', '1663', '1664', '1665', '2461', '4240', '8920', '8921', '1218', '1231', '1921', '3515'] as $code) {
         expect($byCode->has($code))->toBeFalse();
     }

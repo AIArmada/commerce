@@ -33,8 +33,6 @@ it('pins the verified Oman tree of 11 governorates and 63 wilayats', function ()
         ->and($areas->where('parentSourceId', 'om:governorate:muscat'))->toHaveCount(6)
         ->and($areas->where('parentSourceId', 'om:governorate:musandam'))->toHaveCount(4);
 
-    // ISO 3166-2:OM codes; post-2022 wilayats under their current parents;
-    // Buraimi holds the 2006-split trio while Dhahirah keeps Ibri/Yanqul/Dhank.
     expect($byId->get('om:governorate:muscat')->code)->toBe('MA')
         ->and($byId->get('om:wilayat:jebel-akhdar')->parentSourceId)->toBe('om:governorate:ad-dakhiliyah')
         ->and($byId->get('om:wilayat:sinaw')->parentSourceId)->toBe('om:governorate:ash-sharqiyah-north')
@@ -57,14 +55,10 @@ it('bundles the verified 99-code overlay with exact wilayat primaries', function
     $byCode = $postcodes->groupBy->code;
     $primary = static fn (string $code): string => (string) $byCode->get($code)->firstWhere('isPrimary', true)->areaSourceId;
 
-    // UPU 01/2026 anchors: Ruwi 112, Al Khuwair 133, Sohar 311.
     expect($primary('112'))->toBe('om:wilayat:muttrah')
         ->and($primary('133'))->toBe('om:wilayat:bawshar')
         ->and($primary('311'))->toBe('om:wilayat:sohar');
 
-    // Muscat locality resolutions: Central PO sits at Airport Heights (Seeb),
-    // Hay Al Mina at Port Sultan Qaboos (Muttrah); Wattayah adjudicated
-    // Muttrah over the OSM Bawshar polygon (see gate carry-forward).
     expect($primary('111'))->toBe('om:wilayat:seeb')
         ->and($primary('114'))->toBe('om:wilayat:muttrah')
         ->and($primary('115'))->toBe('om:wilayat:bawshar')
@@ -74,9 +68,6 @@ it('bundles the verified 99-code overlay with exact wilayat primaries', function
         ->and($primary('127'))->toBe('om:wilayat:muttrah')
         ->and($primary('131'))->toBe('om:wilayat:muttrah');
 
-    // Village resolutions: census locality + OSM agree; 423/424 split beats
-    // the YBK 423-dupe; 517/518 follow current Buraimi admin over the stale
-    // Parcelforce region label; Lizugh sits in Samail, not Nizwa.
     expect($primary('219'))->toBe('om:wilayat:taqah')
         ->and($primary('221'))->toBe('om:wilayat:mirbat')
         ->and($primary('316'))->toBe('om:wilayat:suwayq')
@@ -88,8 +79,6 @@ it('bundles the verified 99-code overlay with exact wilayat primaries', function
         ->and($primary('615'))->toBe('om:wilayat:samail')
         ->and($primary('621'))->toBe('om:wilayat:jebel-akhdar');
 
-    // Five wilayats are codeless in every directory: no Duqm/Mahout office
-    // rows, no Mazyona/Shalim/Wadi-Al-Maawil allocation anywhere.
     expect($postcodes->where('areaSourceId', 'om:wilayat:duqm'))->toHaveCount(0)
         ->and($postcodes->where('areaSourceId', 'om:wilayat:mahout'))->toHaveCount(0)
         ->and($postcodes->where('areaSourceId', 'om:wilayat:al-mazyona'))->toHaveCount(0)

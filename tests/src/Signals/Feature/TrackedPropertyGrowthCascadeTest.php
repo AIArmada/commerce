@@ -22,8 +22,6 @@ it('deletes a property cleanly when growth tables are absent, even after they ex
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
 
-    // Prime: growth tables exist (as in suites that run growth migrations),
-    // so a delete observes the growth cascade path.
     $this->loadMigrationsFrom(dirname(__DIR__, 4) . '/packages/growth/database/migrations');
     $this->artisan('migrate');
 
@@ -37,7 +35,6 @@ it('deletes a property cleanly when growth tables are absent, even after they ex
         'write_key' => 'priming-property-key',
     ])->delete();
 
-    // Schema rebuilt without growth (a fresh signals-only worker state).
     Schema::dropIfExists($growthTable);
 
     $property = TrackedProperty::query()->create([

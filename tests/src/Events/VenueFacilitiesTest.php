@@ -138,8 +138,6 @@ it('rejects mismatched place ids on update', function (): void {
     [$venueA, $spaceA, $type] = createVenueFacilityCatalog();
     [$venueB, $spaceB] = createVenueFacilityCatalog();
 
-    // Each rejection starts from its own persisted valid row so a failed
-    // attempt can never leak mutated in-memory state into the next case.
     $spaceMismatch = VenueFacility::factory()->create([
         'venue_id' => $venueA->id,
         'venue_space_id' => $spaceA->id,
@@ -528,7 +526,6 @@ it('runs facility crud against remapped tables without hardcoded leaks', functio
     expect(VenueFacility::query()->count())->toBe(0)
         ->and(FacilityType::query()->whereKey($type)->exists())->toBeTrue();
 
-    // Every write above hit the remapped tables; the default tables stayed empty.
     expect(DB::table($defaults['venues'])->count())->toBe(0)
         ->and(DB::table($defaults['venue_spaces'])->count())->toBe(0)
         ->and(DB::table($defaults['facility_types'])->count())->toBe(0)

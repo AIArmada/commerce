@@ -13,7 +13,6 @@ namespace AIArmada\Chip\Enums;
  */
 enum WebhookEventType: string
 {
-    // Purchase events
     case PurchaseCreated = 'purchase.created';
     case PurchasePaid = 'purchase.paid';
     case PurchasePaymentFailure = 'purchase.payment_failure';
@@ -33,16 +32,13 @@ enum WebhookEventType: string
     case PurchasePendingRecurringTokenDelete = 'purchase.pending_recurring_token_delete';
     case PurchasePendingRefund = 'purchase.pending_refund';
 
-    // Payment events
     case PaymentRefunded = 'payment.refunded';
     case PaymentChargedBack = 'payment.charged_back';
     case PaymentChargebackReversed = 'payment.chargeback_reversed';
 
-    // Remaining purchase events
     case PurchaseViewed = 'purchase.viewed';
     case PurchaseSettled = 'purchase.settled';
 
-    // Payout events
     case PayoutCreated = 'payout.created';
     case PayoutPending = 'payout.pending';
     case PayoutFailed = 'payout.failed';

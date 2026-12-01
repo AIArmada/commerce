@@ -49,21 +49,6 @@ use Illuminate\Support\Facades\Event;
 
 use function Pest\Laravel\mock;
 
-/*
-|--------------------------------------------------------------------------
-| CHK-03: the actual gateway/provider is frozen into the attempt identity
-|--------------------------------------------------------------------------
-|
-| The current gateway selection and provider hint may shape a brand-new
-| attempt generation, but a recovered (crashed or uncertain) attempt must
-| be driven entirely through its frozen identity: the original processor,
-| request gateway, concrete provider, payment method, and idempotency key.
-| Availability is judged for the attempt that is actually recovered, not
-| for a newly selected gateway, and status, compensation, and orphan paths
-| resolve the same frozen identity.
-|
-*/
-
 beforeEach(function (): void {
     Model::clearBootedModels();
 });
@@ -808,8 +793,6 @@ describe('frozen gateway and provider selection', function (): void {
 
         expect(data_get($pending->payment_data, 'payment_attempt.provider'))->toBe('chip');
 
-        // The cashier default flips between the claim and the recovery. The
-        // frozen attempt must replay through the original concrete provider.
         config()->set('cashier.default', 'stripe');
 
         $recovered = $service->retryPayment(chk03KeepPrepStepsValid($session->fresh()));
@@ -857,8 +840,6 @@ describe('frozen gateway and provider selection', function (): void {
 
         expect($session->fresh()->payment_attempts)->toBe(1);
 
-        // A definitive failure releases a replacement generation, and the
-        // changed selection plus cleared provider now apply to it.
         chk03MutateSelection($session->fresh(), 'new', null);
 
         $retried = $service->retryPayment(chk03KeepPrepStepsValid($session->fresh()));
@@ -949,20 +930,6 @@ describe('frozen gateway and provider selection', function (): void {
             ->and($newTracker->creates)->toBe(0);
     });
 });
-
-/*
-|--------------------------------------------------------------------------
-| CHK-09: inbound callbacks route through the frozen attempt gateway
-|--------------------------------------------------------------------------
-|
-| The mutable selection may change after an attempt is claimed. Return URLs
-| and provider notifications that arrive for the frozen gateway must still
-| reach the attempt's processor, and URLs/notifications for the newly
-| selected gateway must not. The route controller and the notification
-| action share one authoritative resolver and revalidate it under the row
-| lock inside the callback handler.
-|
-*/
 
 function chk09FrozenAttemptSession(string $cartId, string $frozenGateway, string $selectedGateway): CheckoutSession
 {

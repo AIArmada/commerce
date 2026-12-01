@@ -55,7 +55,6 @@ it('links 530 postcodes with the B16 operator-confirmed duals and GN-only exclus
 
     $byCode = $postcodes->groupBy->code;
 
-    // INPOSDOM dual-lists both municipalities; population-majority primary.
     expect($byCode->get('71100')->map->areaSourceId->sort()->values()->all())
         ->toBe(['do:municipality:guayabal', 'do:municipality:pueblo-viejo'])
         ->and($byCode->get('71100')->where('isPrimary', true)->first()->areaSourceId)->toBe('do:municipality:pueblo-viejo')
@@ -63,7 +62,6 @@ it('links 530 postcodes with the B16 operator-confirmed duals and GN-only exclus
         ->toBe(['do:municipality:cabral', 'do:municipality:jaquimeyes'])
         ->and($byCode->get('81100')->where('isPrimary', true)->first()->areaSourceId)->toBe('do:municipality:cabral');
 
-    // GN-only DN-sector codes absent from the live operator, excluded.
     foreach (['10110', '10131', '10203', '10206', '11111', '11708'] as $bad) {
         expect($byCode->has($bad))->toBeFalse();
     }

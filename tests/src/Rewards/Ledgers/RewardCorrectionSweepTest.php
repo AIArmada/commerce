@@ -119,7 +119,6 @@ it('reverses tainted keys explicitly with a full report', function (): void {
         ->and($approved->refresh()->status)->toBe(RewardAwardStatus::Reversed)
         ->and(RewardMilestoneContribution::query()->where('source_business_key', 'src-sweep-1-2')->whereNotNull('revoked_at')->count())->toBe(1);
 
-    // Re-runs converge: settled work skips.
     $rerun = ApplyRewardSourceCorrectionsAction::run(
         'user',
         $staff,
@@ -169,7 +168,6 @@ it('rechecks awards through the fact reader when a correction lands', function (
 
     expect($award->status)->toBe(RewardAwardStatus::Approved);
 
-    // Current fact: nothing to do.
     (new RecheckRewardAwardsJob('src-sweep-3-1'))->handle(
         $reader,
         new TransitionRewardAwardAction,
@@ -178,7 +176,6 @@ it('rechecks awards through the fact reader when a correction lands', function (
 
     expect($award->refresh()->status)->toBe(RewardAwardStatus::Approved);
 
-    // Corrected fact: the approved award reverses.
     $reader->seed(RewardLedgerFixtures::fact(
         'src-sweep-3-1',
         $memberId,
@@ -230,7 +227,6 @@ it('rechecks through the key source when the key has no readable fact', function
         }
     };
 
-    // No readable fact and no taint: nothing to do.
     (new RecheckRewardAwardsJob('src-sweep-4-unknown'))->handle(
         $reader,
         new TransitionRewardAwardAction,
@@ -240,7 +236,6 @@ it('rechecks through the key source when the key has no readable fact', function
 
     expect($award->refresh()->status)->toBe(RewardAwardStatus::Approved);
 
-    // No readable fact but the key source reports taint: the award reverses.
     $unseeded = new FakeRewardSourceFactReader;
 
     (new RecheckRewardAwardsJob('src-sweep-4-1'))->handle(
@@ -256,7 +251,6 @@ it('rechecks through the key source when the key has no readable fact', function
 it('fans queued evaluation out to each program owner without an ambient owner', function (): void {
     [$owned, $global, $memberId] = RewardLedgerFixtures::seedOwnedAndGlobalEnrolled('f1-job');
 
-    // Queue/console reality: the resolver returns no owner and no override exists.
     app()->instance(OwnerResolverInterface::class, new NullOwnerResolver);
 
     $reader = new FakeRewardSourceFactReader;
@@ -390,7 +384,6 @@ it('sweeps owned-program awards and the command exits success without an ambient
         ->and($held->refresh()->status)->toBe(RewardAwardStatus::Rejected)
         ->and($approved->refresh()->status)->toBe(RewardAwardStatus::Reversed);
 
-    // The command inherits the per-award owner fan-out: still SUCCESS.
     $this->artisan('rewards:apply-source-corrections', [
         '--keys' => 'src-f1-sweep-1,src-f1-sweep-2',
     ])->assertSuccessful();
@@ -437,14 +430,11 @@ it('records a per-award error for a deleted program owner while the sweep contin
     app()->instance(OwnerResolverInterface::class, new NullOwnerResolver);
     app()->instance(RewardSourceFactReader::class, $reader);
 
-    // Jobs must fail loudly on the orphaned tuple: retry/dead-letter is the
-    // visible corruption signal.
     expect(fn () => (new EvaluateRewardEntitlementJob('src-f1-orphan-1', systemEnumeration: true))->handle(
         $reader,
         new EvaluateRewardEntitlementAction($reader),
     ))->toThrow(InvalidArgumentException::class, 'deleted owner');
 
-    // The sweep records the per-award error and still settles the rest.
     $report = ApplyRewardSourceCorrectionsAction::run(
         'user',
         RewardLedgerFixtures::staffId(),

@@ -18,7 +18,6 @@ final class ResolveAdditiveTaxZones
      */
     public function execute(?TaxZone $base, ?string $explicitZoneId, array $context, ?TaxCalculationMemo $memo = null, ?string $priority = null): array
     {
-        // A deliberately selected zone is a complete explicit calculation scope.
         if ($explicitZoneId !== null || ! config('tax.features.zone_resolution.use_customer_address', true)) {
             return [];
         }
@@ -51,7 +50,6 @@ final class ResolveAdditiveTaxZones
                     throw new InvalidArgumentException('An additive jurisdiction must belong to exactly one country.');
                 }
 
-                // An owned version of a jurisdiction shadows its global counterpart.
                 if (isset($seen[$zone->code])) {
                     if ($seen[$zone->code]->owner_id === $zone->owner_id && $seen[$zone->code]->owner_type === $zone->owner_type) {
                         throw new InvalidArgumentException('Duplicate additive jurisdiction code.');

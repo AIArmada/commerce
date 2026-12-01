@@ -12,7 +12,6 @@ it('pins the verified Wallis and Futuna tree of 3 kingdoms and 3 Uvea districts'
     expect($areas->where('type', 'administrative_precinct'))->toHaveCount(3)
         ->and($areas->where('type', 'district'))->toHaveCount(3);
 
-    // ISO 3166-2:WF codes.
     expect($byId->get('wf:administrative_precinct:uvea')->code)->toBe('UV')
         ->and($byId->get('wf:administrative_precinct:alo')->code)->toBe('AL')
         ->and($byId->get('wf:administrative_precinct:sigave')->code)->toBe('SG')
@@ -27,7 +26,6 @@ it('bundles the 3 Wallis and Futuna postcodes as kingdom primaries', function ()
 
     $postcodes = $source->postalCodes()->collect();
 
-    // La Poste Hexasmal: 98600 UVEA, 98610 ALO, 98620 SIGAVE.
     expect($postcodes)->toHaveCount(3)
         ->and($postcodes->every(static fn ($row): bool => $row->isPrimary))->toBeTrue();
 

@@ -97,8 +97,6 @@ function filamentDocs_flattenGlobalsSchemaComponents(Schema $schema): array
 }
 
 it('eager loads relation columns to avoid N+1 (AUD-B4)', function (): void {
-    // Control: a bare query carries no eager loads, so the assertions below
-    // only pass because the tables add them.
     expect(Doc::query()->getEagerLoads())->toBe([]);
 
     $scopedDocs = DocsTable::configure(filamentDocs_makeGlobalsTable())

@@ -28,7 +28,6 @@ it('bundles the 8 Montserrat sub-post-office codes as Saint Peter primaries', fu
 
     $postcodes = $source->postalCodes()->collect();
 
-    // UPU msrEn: first digit is the parish; all 8 codes are 1xxx.
     expect($postcodes)->toHaveCount(8)
         ->and($postcodes->every(static fn ($row): bool => $row->isPrimary))->toBeTrue();
 

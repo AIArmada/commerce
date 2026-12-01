@@ -63,7 +63,6 @@ describe('Cart Metadata Management', function (): void {
         $result = $this->cart->setMetadata('key1', 'value1');
         expect($result)->toBe($this->cart);
 
-        // Test method chaining
         $this->cart
             ->setMetadata('key2', 'value2')
             ->setMetadata('key3', 'value3');
@@ -104,26 +103,19 @@ describe('Cart Metadata Management', function (): void {
     });
 
     test('metadata persists across cart operations but not clear', function (): void {
-        // Set metadata
         $this->cart->setMetadata('persistent_key', 'persistent_value');
 
-        // Add items to cart
         $this->cart->add('item1', 'Product 1', 10.00, 1);
         $this->cart->add('item2', 'Product 2', 20.00, 2);
 
-        // Update quantities
         $this->cart->update('item1', ['quantity' => 3]);
 
-        // Remove an item
         $this->cart->remove('item2');
 
-        // Metadata should persist through these operations
         expect($this->cart->getMetadata('persistent_key'))->toBe('persistent_value');
 
-        // Clear cart - this removes everything including metadata
         $this->cart->clear();
 
-        // After clear, metadata should be gone
         expect($this->cart->getMetadata('persistent_key'))->toBeNull();
     });
 
@@ -164,19 +156,14 @@ describe('Cart Metadata Management', function (): void {
     });
 
     test('does not interfere with existing last_added_item_id functionality', function (): void {
-        // Add an item which should set last_added_item_id
         $this->cart->add('item1', 'Product 1', 10.00, 1);
 
-        // Set custom metadata
         $this->cart->setMetadata('custom_key', 'custom_value');
 
-        // The last_added_item_id should still work
         expect($this->cart->getMetadata('custom_key'))->toBe('custom_value');
 
-        // Add another item
         $this->cart->add('item2', 'Product 2', 20.00, 1);
 
-        // Both should work independently
         expect($this->cart->getMetadata('custom_key'))->toBe('custom_value');
     });
 });

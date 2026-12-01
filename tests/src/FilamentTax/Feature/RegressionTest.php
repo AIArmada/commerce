@@ -317,7 +317,6 @@ it('hides every tax table action without permission', function (): void {
         'tax.exemptions.reject',
     );
 
-    // Actions memoize authorization per instance, so rebuild after granting.
     $granted = collect($buildTables())->flatMap(fn (Table $table): array => roundTwoTableActions($table));
 
     expect($granted)->toHaveCount($actions->count());

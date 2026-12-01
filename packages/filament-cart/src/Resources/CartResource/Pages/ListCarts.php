@@ -29,7 +29,6 @@ final class ListCarts extends ListRecords
     protected function getHeaderWidgets(): array
     {
         return [
-            // Can add cart statistics widgets here
         ];
     }
 }

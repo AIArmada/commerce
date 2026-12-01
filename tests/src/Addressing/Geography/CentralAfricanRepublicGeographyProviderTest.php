@@ -30,7 +30,7 @@ it('ships 85 subprefectures per the 2021 law and 2024 decree', function (): void
 it('drops stale pre-split duplicates and the Vakaga junk row', function (): void {
     $ids = app(CentralAfricanRepublicGeographyProvider::class)->addressAreaSource()->areas()->map->sourceId;
 
-    expect($ids->contains('cf:subprefecture:batangafo'))->toBeFalse() // Ouham copy; Ouham-Fafa keeps :ouham-fafa:batangafo
+    expect($ids->contains('cf:subprefecture:batangafo'))->toBeFalse()
         ->and($ids->contains('cf:subprefecture:ouham-pende:paoua'))->toBeFalse()
         ->and($ids->contains('cf:subprefecture:ouham-pende:ngaoundaye'))->toBeFalse()
         ->and($ids->contains('cf:subprefecture:prefectures-of-the-central-african-republic'))->toBeFalse();

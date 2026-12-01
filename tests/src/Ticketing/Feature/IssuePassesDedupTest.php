@@ -101,8 +101,6 @@ it('restores the order owner context when ambient context is missing', function 
         return [$ticketType, createDedupOrderWithTicketItem('ORD-DEDUP-CTX', $ticketType, 2)];
     });
 
-    // Queue worker with no ambient owner: the listener must restore the
-    // order's owner so issuance and the dedup count resolve scoped.
     OwnerContext::flushState();
     app()->instance(OwnerResolverInterface::class, new NullOwnerResolver);
 

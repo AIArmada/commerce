@@ -87,7 +87,6 @@ test('reconciliation refuses to complete a mixed-currency payout', function (): 
     $payout = homogeneityPayout($affiliate, 'MYR');
     $conversion = homogeneityConversion($affiliate, 'USD');
 
-    // Bypass the model guard the way a raw query would.
     AffiliateConversion::query()->whereKey($conversion->id)->update(['affiliate_payout_id' => $payout->id]);
     $payout->forceFill(['status' => ProcessingPayout::value()])->save();
 

@@ -30,9 +30,6 @@ final class PaymentRequestBuilder
         $customer = $session->customer;
         $billable = $session->billable;
 
-        // Freeze the authorized concrete model class, not the stored morph
-        // alias. A later morph-map change must not redirect the replay to a
-        // different customer model.
         $billableType = $billable instanceof Model
             ? $billable::class
             : $this->concreteBillableType($session->billable_type);
@@ -40,11 +37,6 @@ final class PaymentRequestBuilder
             ? (string) $billable->getKey()
             : (is_string($session->billable_id) ? $session->billable_id : null);
 
-        // Only Eloquent models (or the session's persisted type/id pair) can
-        // be resolved by identity on replay. A host-supplied contract object
-        // without a local identity must keep using the live session billable;
-        // freezing it as an explicit guest would turn a billable charge into
-        // a guest charge. The no-billable case is an explicit frozen guest.
         $billableFrozen = $billable instanceof Model
             || $billable === null
             || ($billableType !== null && $billableId !== null);

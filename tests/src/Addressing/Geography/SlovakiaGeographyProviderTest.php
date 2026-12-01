@@ -2,11 +2,6 @@
 
 declare(strict_types=1);
 
-// B11 verification pins for Slovakia (no prior test file existed).
-// Post-state: 8 regions + 79 districts; 3480 codes / 3514 links;
-// 215 Košice-city office codes stay at region level, 114 KI office
-// codes moved to district level (see gate_sk.py / doc05.txt).
-
 use AIArmada\Addressing\Geography\Slovakia\SlovakiaGeographyProvider;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 
@@ -20,12 +15,10 @@ it('pins the verified Slovakia tree of 8 regions and 79 districts', function ():
         ->and($areas->where('level', 1))->toHaveCount(8)
         ->and($areas->where('level', 2))->toHaveCount(79);
 
-    // ISO 3166-2:SK region codes.
     expect($areas->where('level', 1)->pluck('code')->sort()->values()->all())->toBe(
         ['BC', 'BL', 'KI', 'NI', 'PV', 'TA', 'TC', 'ZI']
     );
 
-    // Per-region district membership: 13/8/11/7/13/9/7/11.
     expect($areas->where('parentSourceId', 'sk:region:banska-bystrica'))->toHaveCount(13)
         ->and($areas->where('parentSourceId', 'sk:region:bratislava'))->toHaveCount(8)
         ->and($areas->where('parentSourceId', 'sk:region:kosice'))->toHaveCount(11)
@@ -35,7 +28,6 @@ it('pins the verified Slovakia tree of 8 regions and 79 districts', function ():
         ->and($areas->where('parentSourceId', 'sk:region:trnava'))->toHaveCount(7)
         ->and($areas->where('parentSourceId', 'sk:region:zilina'))->toHaveCount(11);
 
-    // Urban districts parent to the city regions.
     expect($byId->get('sk:district:bratislava-i')->parentSourceId)->toBe('sk:region:bratislava')
         ->and($byId->get('sk:district:bratislava-v')->parentSourceId)->toBe('sk:region:bratislava')
         ->and($byId->get('sk:district:kosice-i')->parentSourceId)->toBe('sk:region:kosice')
@@ -60,28 +52,23 @@ it('bundles the 3480 GeoNames SK codes as 3514 district/region links', function 
     $byCode = $postcodes->groupBy->code;
     $primary = static fn (string $code): string => (string) $byCode->get($code)->firstWhere('isPrimary', true)->areaSourceId;
 
-    // Every code carries exactly one primary; 33 codes multi-linked (32 dual + 1 triple).
     expect($byCode->every(static fn ($rows): bool => $rows->where('isPrimary', true)->count() === 1))->toBeTrue()
         ->and($byCode->filter(static fn ($rows): bool => $rows->count() > 1))->toHaveCount(33);
 
-    // UPU SVK example pins.
     expect($primary('010 01'))->toBe('sk:district:zilina')
         ->and($primary('960 01'))->toBe('sk:district:zvolen')
         ->and($primary('058 06'))->toBe('sk:district:poprad')
         ->and($primary('917 01'))->toBe('sk:district:trnava');
 
-    // Bratislava 2nd-digit rule pins (orsr.sk verified street rows).
     expect($primary('851 01'))->toBe('sk:district:bratislava-v')
         ->and($primary('841 04'))->toBe('sk:district:bratislava-iv')
         ->and($primary('811 01'))->toBe('sk:district:bratislava-i')
         ->and($primary('821 01'))->toBe('sk:district:bratislava-ii')
         ->and($primary('831 01'))->toBe('sk:district:bratislava-iii');
 
-    // Rajec office codes resolve to Žilina (zero GeoNames rows; WP Rajec).
     expect($primary('015 14'))->toBe('sk:district:zilina')
         ->and($primary('015 41'))->toBe('sk:district:zilina');
 
-    // B11 moves: KI office codes at district level.
     expect($primary('075 12'))->toBe('sk:district:trebisov')
         ->and($primary('077 01'))->toBe('sk:district:trebisov')
         ->and($primary('052 06'))->toBe('sk:district:spisska-nova-ves')
@@ -90,11 +77,9 @@ it('bundles the 3480 GeoNames SK codes as 3514 district/region links', function 
         ->and($primary('045 23'))->toBe('sk:district:kosice-okolie')
         ->and($primary('044 54'))->toBe('sk:district:kosice-ii');
 
-    // Košice-city office codes stay at region level (no digit rule).
     expect($primary('040 02'))->toBe('sk:region:kosice')
         ->and($postcodes->where('isPrimary', true)->where('areaSourceId', 'sk:region:kosice'))->toHaveCount(215);
 
-    // Multi-link secondaries (GeoNames row-majority primaries).
     $secondary = static fn (string $code): array => $byCode->get($code)->where('isPrimary', false)->pluck('areaSourceId')->all();
 
     expect($primary('040 01'))->toBe('sk:district:kosice-i')
@@ -104,7 +89,6 @@ it('bundles the 3480 GeoNames SK codes as 3514 district/region links', function 
         ->and($primary('027 32'))->toBe('sk:district:liptovsky-mikulas')
         ->and($secondary('027 32'))->toBe(['sk:district:tvrdosin']);
 
-    // Per-region primary counts.
     $areas = app(SlovakiaGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
     $regionOf = fn (string $sid): string => str_contains($sid, ':region:')
         ? $sid
@@ -122,7 +106,6 @@ it('bundles the 3480 GeoNames SK codes as 3514 district/region links', function 
         'sk:region:zilina' => 371,
     ]);
 
-    // Per-district primaries: largest blocks, moved districts, singletons.
     $mc = $postcodes->where('isPrimary', true)->countBy(static fn ($row): string => (string) $row->areaSourceId);
 
     expect($mc)->toHaveCount(80)

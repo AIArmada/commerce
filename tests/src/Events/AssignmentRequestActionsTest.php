@@ -112,9 +112,6 @@ test('approved assignments sync their configured role to the resolved authz scop
 
     expect($scopeId)->not->toBeNull();
 
-    // Planted through the query builder so the fixture keeps its explicit
-    // team id: authz's Role::create() resolves the ambient permissions team
-    // instead of honoring a caller-supplied team id.
     $role = Role::query()->create([
         'name' => 'lead',
         'guard_name' => 'web',

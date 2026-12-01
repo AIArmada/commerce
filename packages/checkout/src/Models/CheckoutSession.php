@@ -69,13 +69,7 @@ class CheckoutSession extends Model
 
     protected static string $ownerScopeConfigKey = 'checkout.owner';
 
-    public function initializeHasStates(): void
-    {
-        // CheckoutSession keeps its own pending default in $attributes and via
-        // explicit writes in the service layer. Skipping the trait initializer
-        // here prevents freshly hydrated models from being primed with the
-        // default state before database attributes are read back.
-    }
+    public function initializeHasStates(): void {}
 
     /**
      * Host-supplied input only. Every server-computed field (owner tuple,

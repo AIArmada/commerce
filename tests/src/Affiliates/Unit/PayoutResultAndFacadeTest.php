@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use AIArmada\Affiliates\Data\PayoutResult;
 
-// PayoutResult Tests
 test('PayoutResult can be created with success and external reference', function (): void {
     $result = PayoutResult::success('TXN_12345', ['provider' => 'paypal']);
 

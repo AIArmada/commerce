@@ -36,7 +36,6 @@ it('rejects attribute values whose definition belongs to another owner', functio
             'value' => 'poison',
         ]))->toThrow(AuthorizationException::class);
 
-        // Relation creates must obey the same definition rule.
         expect(fn () => $productA->attributeValues()->create([
             'attribute_id' => $attributeB->id,
             'value' => 'poison',
@@ -72,7 +71,6 @@ it('rejects missing definitions and missing targets without partial writes', fun
             'value' => 'orphan target',
         ]))->toThrow(AuthorizationException::class);
 
-        // Forged morph targets remain on the allowlist.
         $user = User::query()->create(['name' => 'Stray Target', 'email' => 'value-stray-target@example.com', 'password' => 'secret']);
 
         expect(fn () => AttributeValue::create([
@@ -120,14 +118,12 @@ it('keeps persisted definition and target identity immutable', function (): void
         expect(fn () => $value->update(['attributable_type' => Variant::class]))
             ->toThrow(InvalidArgumentException::class, 'immutable');
 
-        // Direct assignment must not bypass the guard.
         $value->attribute_id = $otherAttribute->id;
         expect(fn () => $value->save())->toThrow(InvalidArgumentException::class, 'immutable');
 
         $value->attributable_id = $variant->id;
         expect(fn () => $value->save())->toThrow(InvalidArgumentException::class, 'immutable');
 
-        // Supported value edits still work.
         $value->refresh();
         $value->update(['value' => 'updated', 'locale' => 'en']);
     });
@@ -209,8 +205,6 @@ it('allows global definitions only under the include-global policy', function ()
         'value' => 'permitted global',
     ]));
 
-    // The owner global scope snapshots include_global at boot, so resolve the
-    // definition with the owning context's include-global policy explicitly.
     $value->load(['attribute' => fn ($query) => $query->forOwner($owner, includeGlobal: true)]);
 
     expect($value->owner_id)->toBe((string) $owner->getKey())
@@ -238,7 +232,6 @@ it('preserves typed values and locale isolation through direct models and the ca
         ->and($result->getCustomAttribute('integrity_note'))->toBe('Default')
         ->and(AttributeValue::query()->count())->toBe(4);
 
-    // Re-setting a locale replaces it without duplicating rows.
     app(CustomAttributeValues::class)->set($result, 'integrity_note', 'Updated English', 'en');
 
     expect($result->getCustomAttribute('integrity_note', 'en'))->toBe('Updated English')
@@ -289,7 +282,6 @@ it('blocks cross-owner, global, and missing-context writes', function (): void {
     expect($valueA->value)->toBe('owned by A')
         ->and($globalValue->value)->toBe('global');
 
-    // Without a resolvable owner context, owner-protected creates fail fast.
     app()->instance(OwnerResolverInterface::class, new class implements OwnerResolverInterface
     {
         public function resolve(): ?RecordReference
@@ -336,7 +328,6 @@ it('rejects tenant attribute values on a global target', function (): void {
 
     expect(AttributeValue::query()->withoutOwnerScope()->count())->toBe(0);
 
-    // Global values on the global target remain valid from explicit-global context.
     $globalValue = OwnerContext::withOwner(null, fn (): AttributeValue => AttributeValue::create([
         'attribute_id' => $globalAttribute->id,
         'attributable_type' => Product::class,
@@ -346,7 +337,6 @@ it('rejects tenant attribute values on a global target', function (): void {
 
     expect([$globalValue->owner_type, $globalValue->owner_id])->toBe([null, null]);
 
-    // Deleting the global target cascades its values through the owner-visible lineage.
     OwnerContext::withOwner(null, fn () => $globalProduct->delete());
 
     expect(AttributeValue::query()->withoutOwnerScope()->whereKey($globalValue->id)->exists())->toBeFalse()

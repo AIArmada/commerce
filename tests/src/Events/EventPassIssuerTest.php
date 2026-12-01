@@ -31,7 +31,7 @@ it('issues passes for registration items', function (): void {
 
     $passes = app(IssueEventRegistrationPassesAction::class)->handle((string) $registration->getKey());
 
-    expect($passes)->toHaveCount(4); // 2 items * 2 admits = 4 passes
+    expect($passes)->toHaveCount(4);
 });
 
 it('prefers session seat maps over event seat maps', function (): void {

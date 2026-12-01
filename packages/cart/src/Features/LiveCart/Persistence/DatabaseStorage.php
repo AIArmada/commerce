@@ -168,7 +168,6 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
     {
         $this->validateDataSize($conditions, 'conditions');
 
-        // Convert empty arrays to null for better database efficiency
         return $this->replace($identifier, $instance, [
             'conditions' => empty($conditions) ? null : $this->encodeData($conditions, 'conditions'),
         ], 'conditions update', $expectedRevision);
@@ -185,7 +184,6 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
         $this->validateDataSize($items, 'items');
         $this->validateDataSize($conditions, 'conditions');
 
-        // Items should always have data when using putBoth, but conditions might be empty
         $itemsJson = $this->encodeData($items, 'items');
         $conditionsJson = empty($conditions) ? null : $this->encodeData($conditions, 'conditions');
 
@@ -217,14 +215,10 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
      */
     public function flush(): void
     {
-        // Only allow flush in testing environments to prevent accidental data loss
         if (! app()->environment(['testing', 'local'])) {
             throw new RuntimeException('Flush operation is only allowed in testing and local environments');
         }
 
-        // Always delete through the owner predicate (global-only rows when no
-        // owner is set). Never truncate: in a global context that would wipe
-        // every owner's carts.
         $query = $this->database->table($this->table);
         CartOwnerScope::applyForOwner($query, $this->ownerType, $this->ownerId);
         $query->delete();
@@ -332,7 +326,6 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
 
             $merged = array_merge($snapshot->metadata ?? [], $metadata);
 
-            // Filter out null values and convert empty metadata to null
             $merged = array_filter($merged, fn ($value) => $value !== null);
             $this->validateDataSize($merged, 'metadata');
 
@@ -445,8 +438,6 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
             return $this->has($oldIdentifier, $instance);
         }
 
-        // Existence checks run inside the transaction with row locks so a
-        // concurrent swap into the same target cannot slip past the check.
         return $this->database->transaction(function () use ($oldIdentifier, $newIdentifier, $instance) {
             $source = $this->applyLockForUpdate(
                 $this->baseQuery($oldIdentifier, $instance)
@@ -641,7 +632,6 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
             return null;
         }
 
-        // Handle both Carbon objects and string timestamps
         return $cart->created_at instanceof DateTimeInterface
             ? $cart->created_at->format('c')
             : (string) $cart->created_at;
@@ -659,7 +649,6 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
             return null;
         }
 
-        // Handle both Carbon objects and string timestamps
         return $cart->updated_at instanceof DateTimeInterface
             ? $cart->updated_at->format('c')
             : (string) $cart->updated_at;
@@ -762,20 +751,16 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
      */
     private function validateDataSize(array $data, string $type): void
     {
-        // Get size limits from config or use defaults
         $limits = CartLimits::fromConfig();
         $maxItems = $limits->maxItems;
         $maxDataSize = $limits->maxDataSizeBytes;
 
-        // Check item count limit
         if ($type === 'items' && count($data) > $maxItems) {
             throw new InvalidArgumentException("Cart cannot contain more than {$maxItems} items");
         }
 
-        // Validate serializability before checking size
         $this->validateSerializable($data, $type);
 
-        // Check data size limit
         try {
             $jsonSize = mb_strlen(json_encode($data, JSON_THROW_ON_ERROR));
             if ($jsonSize > $maxDataSize) {
@@ -827,7 +812,6 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
             }
 
             if (is_object($value)) {
-                // Allow objects that implement JsonSerializable or have toArray/toJson methods
                 if ($value instanceof JsonSerializable) {
                     continue;
                 }
@@ -836,7 +820,6 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
                     continue;
                 }
 
-                // Reject closures explicitly
                 if ($value instanceof Closure) {
                     throw new InvalidArgumentException(
                         "Cart {$type} contains a Closure at '{$currentPath}' which cannot be serialized. " .
@@ -844,7 +827,6 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
                     );
                 }
 
-                // Reject other non-serializable objects
                 throw new InvalidArgumentException(
                     sprintf(
                         "Cart %s contains non-serializable object of type '%s' at '%s'. " .

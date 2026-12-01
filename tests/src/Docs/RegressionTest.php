@@ -81,8 +81,6 @@ function regressionItems(): array
     return [['name' => 'Item', 'quantity' => 1, 'unit_price_minor' => 100]];
 }
 
-// --- per-owner doc numbers no longer collide ---
-
 test('two owners can hold identically formatted sequence numbers', function (): void {
     config()->set('docs.owner.enabled', true);
 
@@ -109,8 +107,6 @@ test('duplicate explicit doc numbers are rejected with a domain error', function
     ])))->toThrow(InvalidArgumentException::class, 'already in use');
 });
 
-// --- pdf_path is no longer mass-assignable ---
-
 test('pdf_path cannot be mass-assigned but update ignores it safely', function (): void {
     $doc = Doc::query()->create([
         'doc_number' => 'REPAIR-FILL-1',
@@ -131,8 +127,6 @@ test('pdf_path cannot be mass-assigned but update ignores it safely', function (
         ->and($updated->fresh()->notes)->toBe('updated');
 });
 
-// --- doc_type config key traversal ---
-
 test('dotted doc types fall back to global storage defaults', function (): void {
     config()->set('docs.storage.disk', 'local');
     config()->set('docs.types.invoice.storage.disk', 'invoices');
@@ -144,8 +138,6 @@ test('dotted doc types fall back to global storage defaults', function (): void 
         ->and(DocTypeKey::sanitize('invoice'))->toBe('invoice')
         ->and(DocTypeKey::sanitize('custom_type-1'))->toBe('custom_type-1');
 });
-
-// --- SSRF embeds blocked ---
 
 test('link-local embed urls are stripped while public ips render', function (): void {
     $renderer = app(TiptapJsonRenderer::class);
@@ -161,8 +153,6 @@ test('link-local embed urls are stripped while public ips render', function (): 
     expect($evil)->not->toContain('<img')
         ->and($public)->toContain('https://93.184.216.34/logo.png');
 });
-
-// --- queued emails transition via job ---
 
 test('queued sends dispatch a job that marks the email sent', function (): void {
     config()->set('docs.email.queue_enabled', true);
@@ -182,7 +172,6 @@ test('queued sends dispatch a job that marks the email sent', function (): void 
     expect($email->fresh()->status)->toBe(EmailStatus::Sent)
         ->and($email->fresh()->sent_at)->not->toBeNull();
 
-    // Idempotent redelivery does not resend.
     (new SendDocEmailJob((string) $email->id, (string) $doc->id, attachPdf: false))->handle(app(DeliverDocEmail::class));
     Mail::assertSent(DocMail::class, 1);
 });
@@ -202,8 +191,6 @@ test('queued document email cannot deliver a different document', function (): v
     expect($email->fresh()->status)->toBe(EmailStatus::Queued);
 });
 
-// --- sequence first-use race ---
-
 test('duplicate default sequences for one owner are rejected', function (): void {
     config()->set('docs.owner.enabled', true);
 
@@ -215,8 +202,6 @@ test('duplicate default sequences for one owner are rejected', function (): void
     expect(fn (): DocSequence => $manager->createDefaultSequence('invoice', $owner))
         ->toThrow(QueryException::class);
 });
-
-// --- single atomic numbering path, unpredictable suffixes ---
 
 test('create numbers sequentially from the atomic sequence', function (): void {
     $service = app(DocumentRecords::class);
@@ -235,8 +220,6 @@ test('strategy suffixes are dot-free crypto random values', function (): void {
         ->and($numbers->first())->toMatch('/^INV\d{2}-[A-Z0-9]{6}$/')
         ->and($numbers->first())->not->toContain('.');
 });
-
-// --- update allowlist + state machine + owner check ---
 
 test('update ignores immutable keys and recalculates totals', function (): void {
     $doc = Doc::factory()->create([
@@ -330,8 +313,6 @@ test('cross-owner updates are rejected', function (): void {
         ->toThrow(AuthorizationException::class);
 });
 
-// --- unvalidated caller totals ---
-
 test('item-less creation validates stored monetary fields', function (): void {
     expect(fn (): Doc => app(DocumentRecords::class)->createFromType(DocType::Invoice, ['total_minor' => -5]))
         ->toThrow(InvalidArgumentException::class);
@@ -349,8 +330,6 @@ test('explicit totals contradicting items are rejected', function (): void {
         'total_minor' => 999999,
     ])))->toThrow(InvalidArgumentException::class, 'total_minor');
 });
-
-// --- version restore through the service ---
 
 test('restore applies the snapshot through the service and records a version', function (): void {
     $service = app(DocumentRecords::class);
@@ -390,8 +369,6 @@ test('restore ignores immutable snapshot keys', function (): void {
         ->and($fresh->doc_number)->toBe('REPAIR-RST-1')
         ->and($fresh->pdf_path)->toBeNull();
 });
-
-// --- paid-total filtering + method validation + server timestamps ---
 
 test('refunded payments do not reduce the outstanding balance', function (): void {
     $doc = Doc::factory()->create(['status' => Sent::class, 'total_minor' => 100]);
@@ -437,8 +414,6 @@ test('payment method is validated, status is forced paid, and the submitted date
         ->and($payment->paid_at->equalTo($submittedPaidAt))->toBeTrue();
 });
 
-// --- unknown statuses throw ---
-
 test('unresolvable statuses throw instead of becoming draft', function (): void {
     expect(fn (): string => DocStatus::resolveStateClassFor('bogus-status'))
         ->toThrow(InvalidArgumentException::class, 'Unknown document status');
@@ -446,8 +421,6 @@ test('unresolvable statuses throw instead of becoming draft', function (): void 
     expect(fn (): Doc => app(DocumentRecords::class)->create(DocData::from(['status' => 'bogus-status'])))
         ->toThrow(InvalidArgumentException::class);
 });
-
-// --- bounded reminder scans ---
 
 test('reminder scans honor the batch limit', function (): void {
     foreach (range(1, 3) as $i) {
@@ -461,8 +434,6 @@ test('reminder scans honor the batch limit', function (): void {
     expect(app(DueDocReminders::class)->dueSoon(30, 2))->toHaveCount(2)
         ->and(app(DueDocReminders::class)->dueSoon(30))->toHaveCount(3);
 });
-
-// --- mail reuses fresh PDFs ---
 
 test('mail attachments reuse an existing stored pdf', function (): void {
     Storage::fake('local');
@@ -486,8 +457,6 @@ test('mail attachments reuse an existing stored pdf', function (): void {
 
     expect($attachments)->toHaveCount(1);
 });
-
-// --- CC validation ---
 
 test('invalid cc metadata is dropped without breaking the envelope', function (): void {
     $doc = Doc::factory()->create();
@@ -514,8 +483,6 @@ test('invalid cc metadata is dropped without breaking the envelope', function ()
         ->and((new DocMail($mixed, $doc))->envelope()->cc)->toHaveCount(2);
 });
 
-// --- recipient validation ---
-
 test('sends with invalid recipients are rejected before persisting', function (): void {
     config()->set('docs.email.queue_enabled', false);
 
@@ -526,8 +493,6 @@ test('sends with invalid recipients are rejected before persisting', function ()
 
     expect($doc->emails()->count())->toBe(0);
 });
-
-// --- throttled public routes + expiring tracking tokens ---
 
 test('public tracking and share routes are throttled', function (): void {
     foreach (['docs.track.open', 'docs.track.click', 'docs.share.show', 'docs.share.pdf'] as $name) {
@@ -565,8 +530,6 @@ test('expired tracking tokens stop working', function (): void {
     expect(app(TrackDocEmail::class)->trackOpen($token))->toBeFalse();
 });
 
-// --- stored PDFs are removed with the doc ---
-
 test('deleting a doc removes its stored pdf', function (): void {
     Storage::fake('local');
 
@@ -579,8 +542,6 @@ test('deleting a doc removes its stored pdf', function (): void {
     Storage::disk('local')->assertMissing('docs/' . $doc->id . '.pdf');
 });
 
-// --- sequential version numbers ---
-
 test('versions increment sequentially', function (): void {
     $doc = Doc::factory()->create();
 
@@ -590,8 +551,6 @@ test('versions increment sequentially', function (): void {
     expect($first->version_number)->toBe(1)
         ->and($second->version_number)->toBe(2);
 });
-
-// --- preview re-checks bound docs ---
 
 test('preview of a cross-owner bound doc returns not found', function (): void {
     config()->set('docs.owner.enabled', true);
@@ -607,8 +566,6 @@ test('preview of a cross-owner bound doc returns not found', function (): void {
         fn (): mixed => app(DocPreviewController::class)($doc, app(DocumentRendering::class))
     ))->toThrow(NotFoundHttpException::class);
 });
-
-// --- capped rich content rendering ---
 
 test('over-deep and over-wide rich content is rejected', function (): void {
     $deep = ['type' => 'text', 'text' => 'x'];
@@ -629,16 +586,12 @@ test('over-deep and over-wide rich content is rejected', function (): void {
         ->toThrow(InvalidArgumentException::class, 'node count');
 });
 
-// --- preview without locks ---
-
 test('preview does not create sequences or require a transaction', function (): void {
     $preview = app(SequenceManager::class)->preview('invoice');
 
     expect($preview)->toBe(app(SequenceManager::class)->preview('invoice'))
         ->and(DocSequence::query()->count())->toBe(0);
 });
-
-// --- doc types are validated ---
 
 test('unknown doc types are rejected at the boundary', function (): void {
     expect(fn (): DocData => DocData::from(['doc_type' => 'bogus']))
@@ -647,8 +600,6 @@ test('unknown doc types are rejected at the boundary', function (): void {
     expect(fn (): Doc => app(DocumentRecords::class)->create(new DocData(docType: 'bogus')))
         ->toThrow(InvalidArgumentException::class, 'Unknown document type');
 });
-
-// --- atomic creation with an initial version ---
 
 test('create records an initial version and rolls back on failure', function (): void {
     $doc = app(DocumentRecords::class)->create(DocData::from(['items' => regressionItems()]));
@@ -662,8 +613,6 @@ test('create records an initial version and rolls back on failure', function ():
 
     expect(Doc::query()->count())->toBe(1);
 });
-
-// --- constrained pdf options ---
 
 test('caller pdf options are constrained to safe values', function (): void {
     Storage::fake('local');
@@ -688,8 +637,6 @@ test('caller pdf options are constrained to safe values', function (): void {
 
     expect($path)->toBe(DocPdfPath::forDocument('invoice', (string) $doc->id, (string) $doc->fresh()->pdf_fingerprint));
 });
-
-// --- Cache sanity for the sequence lock path ---
 
 test('sequence generation works under the default test cache driver', function (): void {
     Cache::flush();

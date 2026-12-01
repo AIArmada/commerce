@@ -189,14 +189,14 @@ test('throws exception when applying voucher below minimum cart value', function
         'code' => 'MIN100',
         'type' => VoucherType::Fixed,
         'status' => 'active',
-        'value' => 2000, // 2000 cents = $20.00
+        'value' => 2000,
         'currency' => 'MYR',
-        'min_cart_value' => 10000, // 10000 cents = $100.00
+        'min_cart_value' => 10000,
         'starts_at' => now()->subDay(),
         'expires_at' => now()->addMonth(),
     ]);
 
-    Cart::add('sku-min-100', 'Test Product', 5000, 1); // 5000 cents = $50.00
+    Cart::add('sku-min-100', 'Test Product', 5000, 1);
 
     Cart::applyVoucher('MIN100');
 })->throws(InvalidVoucherException::class);
@@ -315,7 +315,6 @@ test('respects maximum vouchers per cart', function (): void {
 
     Cart::applyVoucher('FIRST');
 
-    // Should throw exception because max is 1
     Cart::applyVoucher('SECOND');
 })->throws(InvalidVoucherException::class, 'Maximum of 1 vouchers reached');
 
@@ -371,7 +370,7 @@ test('throws exception when applying same voucher twice', function (): void {
     Cart::add('sku-duplicate', 'Test Product', 90.00, 1);
 
     Cart::applyVoucher('DUPLICATE');
-    Cart::applyVoucher('DUPLICATE'); // Should throw
+    Cart::applyVoucher('DUPLICATE');
 })->throws(InvalidVoucherException::class, 'already applied');
 
 test('can check if cart can add more vouchers', function (): void {

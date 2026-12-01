@@ -69,7 +69,6 @@ class LaosGeographyProvider implements CountryAddressAreaMetadataProvider, Count
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Lao administrative terms.
         return [
             'province' => 'Khoueng',
             'district' => 'Muang',

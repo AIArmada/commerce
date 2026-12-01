@@ -69,7 +69,6 @@ class SpainGeographyProvider implements CountryAddressAreaMetadataProvider, Coun
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Spanish administrative terms.
         return [
             'autonomous_community' => 'Comunidad Autónoma',
             'autonomous_city' => 'Ciudad Autónoma',

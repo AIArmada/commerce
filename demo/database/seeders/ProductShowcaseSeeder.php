@@ -43,9 +43,6 @@ final class ProductShowcaseSeeder extends Seeder
     {
         $this->command->info('🎭 Creating Products Showcase Data...');
 
-        // =====================================================================
-        // ATTRIBUTE GROUPS & SETS
-        // =====================================================================
         $this->command->info('  → Creating Attribute Groups...');
 
         $generalGroup = AttributeGroup::create([
@@ -83,12 +80,8 @@ final class ProductShowcaseSeeder extends Seeder
             'position' => 5,
         ]);
 
-        // =====================================================================
-        // ATTRIBUTES
-        // =====================================================================
         $this->command->info('  → Creating Attributes...');
 
-        // General Attributes
         $brandAttr = Attribute::create([
             'code' => 'brand',
             'name' => 'Brand',
@@ -149,7 +142,6 @@ final class ProductShowcaseSeeder extends Seeder
             'suffix' => 'months',
         ]);
 
-        // Technical Attributes
         $screenSizeAttr = Attribute::create([
             'code' => 'screen_size',
             'name' => 'Screen Size',
@@ -237,7 +229,6 @@ final class ProductShowcaseSeeder extends Seeder
             'position' => 5,
         ]);
 
-        // Dimension Attributes
         $productWeightAttr = Attribute::create([
             'code' => 'product_weight',
             'name' => 'Product Weight',
@@ -253,7 +244,6 @@ final class ProductShowcaseSeeder extends Seeder
             'suffix' => 'kg',
         ]);
 
-        // Fashion Attributes
         $materialAttr = Attribute::create([
             'code' => 'material',
             'name' => 'Material',
@@ -308,7 +298,6 @@ final class ProductShowcaseSeeder extends Seeder
             'position' => 3,
         ]);
 
-        // Marketing Attributes
         $launchDateAttr = Attribute::create([
             'code' => 'launch_date',
             'name' => 'Launch Date',
@@ -335,7 +324,6 @@ final class ProductShowcaseSeeder extends Seeder
             'position' => 2,
         ]);
 
-        // Attach attributes to groups
         $this->attachAttributesToGroup($generalGroup, [
             $brandAttr->id => ['position' => 1],
             $countryAttr->id => ['position' => 2],
@@ -365,9 +353,6 @@ final class ProductShowcaseSeeder extends Seeder
             $highlightsAttr->id => ['position' => 2],
         ]);
 
-        // =====================================================================
-        // ATTRIBUTE SETS
-        // =====================================================================
         $this->command->info('  → Creating Attribute Sets...');
 
         $electronicsSet = AttributeSet::create([
@@ -394,7 +379,6 @@ final class ProductShowcaseSeeder extends Seeder
             'position' => 3,
         ]);
 
-        // Attach groups to sets
         $this->attachGroupsToSet($electronicsSet, [
             $generalGroup->id => ['position' => 1],
             $technicalGroup->id => ['position' => 2],
@@ -415,7 +399,6 @@ final class ProductShowcaseSeeder extends Seeder
             $marketingGroup->id => ['position' => 3],
         ]);
 
-        // Attach attributes to sets
         $this->attachAttributesToSet($electronicsSet, [
             $brandAttr->id => ['position' => 1],
             $countryAttr->id => ['position' => 2],
@@ -450,17 +433,12 @@ final class ProductShowcaseSeeder extends Seeder
             $highlightsAttr->id => ['position' => 6],
         ]);
 
-        // =====================================================================
-        // ADDITIONAL CATEGORIES (Add to existing)
-        // =====================================================================
         $this->command->info('  → Adding more Categories...');
 
-        // Find or create parent categories
         $electronicsCategory = Category::where('slug', 'electronics')->first();
         $fashionCategory = Category::where('slug', 'fashion')->first();
         $homeCategory = Category::where('slug', 'home-living')->first();
 
-        // Add more child categories
         if ($electronicsCategory) {
             Category::firstOrCreate(
                 ['slug' => 'tablets'],
@@ -522,12 +500,8 @@ final class ProductShowcaseSeeder extends Seeder
             );
         }
 
-        // =====================================================================
-        // COLLECTIONS
-        // =====================================================================
         $this->command->info('  → Creating Collections...');
 
-        // Manual Collection - Best Sellers
         $bestSellers = Collection::create([
             'name' => 'Best Sellers',
             'slug' => 'best-sellers',
@@ -540,7 +514,6 @@ final class ProductShowcaseSeeder extends Seeder
             'meta_description' => 'Shop our most popular products',
         ]);
 
-        // Manual Collection - New Arrivals
         $newArrivals = Collection::create([
             'name' => 'New Arrivals',
             'slug' => 'new-arrivals',
@@ -551,7 +524,6 @@ final class ProductShowcaseSeeder extends Seeder
             'published_at' => now(),
         ]);
 
-        // Automatic Collection - On Sale
         $onSale = Collection::create([
             'name' => 'On Sale',
             'slug' => 'on-sale',
@@ -568,7 +540,6 @@ final class ProductShowcaseSeeder extends Seeder
             'published_at' => now(),
         ]);
 
-        // Automatic Collection - Featured Products
         $featured = Collection::create([
             'name' => 'Featured Products',
             'slug' => 'featured',
@@ -585,7 +556,6 @@ final class ProductShowcaseSeeder extends Seeder
             'published_at' => now(),
         ]);
 
-        // Seasonal Collection - Summer Sale (with scheduling)
         $summerSale = Collection::create([
             'name' => 'Summer Sale 2026',
             'slug' => 'summer-sale-2026',
@@ -593,7 +563,7 @@ final class ProductShowcaseSeeder extends Seeder
             'type' => 'manual',
             'is_featured' => true,
             'position' => 5,
-            'published_at' => now()->addDays(30), // Future publish
+            'published_at' => now()->addDays(30),
             'unpublished_at' => now()->addDays(90),
             'metadata' => [
                 'campaign_id' => 'SUMMER26',
@@ -601,7 +571,6 @@ final class ProductShowcaseSeeder extends Seeder
             ],
         ]);
 
-        // Premium Collection
         $premium = Collection::create([
             'name' => 'Premium Selection',
             'slug' => 'premium',
@@ -609,7 +578,7 @@ final class ProductShowcaseSeeder extends Seeder
             'type' => 'automatic',
             'conditions' => [
                 'rules' => [
-                    ['field' => 'price', 'operator' => 'greater_than', 'value' => 100000], // > RM1000
+                    ['field' => 'price', 'operator' => 'greater_than', 'value' => 100000],
                 ],
                 'match' => 'all',
             ],
@@ -618,9 +587,6 @@ final class ProductShowcaseSeeder extends Seeder
             'published_at' => now(),
         ]);
 
-        // =====================================================================
-        // SHOWCASE PRODUCTS
-        // =====================================================================
         $this->command->info('  → Creating Showcase Products...');
 
         $smartphoneCategory = Category::where('slug', 'smartphones')->first();
@@ -629,7 +595,6 @@ final class ProductShowcaseSeeder extends Seeder
         $mensCategory = Category::where('slug', 'mens-clothing')->first();
         $shoesCategory = Category::where('slug', 'shoes')->first();
 
-        // Product 1: iPhone 16 Pro Max - Configurable with full attributes
         $iphone = Product::create([
             'name' => 'iPhone 16 Pro Max',
             'slug' => 'iphone-16-pro-max',
@@ -639,7 +604,7 @@ final class ProductShowcaseSeeder extends Seeder
             'type' => ProductType::Configurable,
             'status' => ProductStatus::Active,
             'visibility' => ProductVisibility::CatalogSearch,
-            'price' => 629900, // RM6,299
+            'price' => 629900,
             'compare_price' => 669900,
             'cost' => 450000,
             'currency' => 'MYR',
@@ -657,7 +622,6 @@ final class ProductShowcaseSeeder extends Seeder
             ],
         ]);
 
-        // Add attribute values to iPhone
         AttributeValue::create([
             'attribute_id' => $brandAttr->id,
             'attributable_type' => Product::class,
@@ -721,7 +685,6 @@ final class ProductShowcaseSeeder extends Seeder
             'value' => "• A18 Pro chip for unprecedented performance\n• 48MP Fusion camera with 5x optical zoom\n• Titanium design - lightest Pro Max ever\n• All-day battery life\n• USB-C with USB 3 speeds",
         ]);
 
-        // Add options and variants for iPhone
         $storageOption = Option::create([
             'product_id' => $iphone->id,
             'name' => 'storage',
@@ -745,7 +708,6 @@ final class ProductShowcaseSeeder extends Seeder
         $colorWhite = OptionValue::create(['option_id' => $colorOption->id, 'name' => 'White Titanium', 'position' => 3]);
         $colorBlack = OptionValue::create(['option_id' => $colorOption->id, 'name' => 'Black Titanium', 'position' => 4]);
 
-        // Create variants
         $variants = [
             ['storage' => $storage256, 'color' => $colorTitanium, 'price' => 629900, 'sku' => 'IP16PM-256-NT'],
             ['storage' => $storage256, 'color' => $colorBlue, 'price' => 629900, 'sku' => 'IP16PM-256-BT'],
@@ -771,17 +733,14 @@ final class ProductShowcaseSeeder extends Seeder
             $isFirst = false;
         }
 
-        // Attach iPhone to categories and collections
         if ($smartphoneCategory) {
             $iphone->categories()->attach($smartphoneCategory->id);
         }
         $bestSellers->products()->attach($iphone->id, ['position' => 1]);
         $newArrivals->products()->attach($iphone->id, ['position' => 1]);
 
-        // Add tags
         $iphone->attachTags(['smartphone', 'apple', 'flagship', '5g', 'pro']);
 
-        // Product 2: Digital Product - Software License
         $software = Product::create([
             'name' => 'Microsoft 365 Family',
             'slug' => 'microsoft-365-family',
@@ -791,12 +750,12 @@ final class ProductShowcaseSeeder extends Seeder
             'type' => ProductType::Digital,
             'status' => ProductStatus::Active,
             'visibility' => ProductVisibility::CatalogSearch,
-            'price' => 43900, // RM439
+            'price' => 43900,
             'compare_price' => 49900,
             'currency' => 'MYR',
             'is_featured' => false,
             'is_taxable' => true,
-            'requires_shipping' => false, // Digital product
+            'requires_shipping' => false,
             'tax_class' => 'digital',
             'published_at' => now(),
             'metadata' => [
@@ -811,13 +770,12 @@ final class ProductShowcaseSeeder extends Seeder
             'attribute_id' => $brandAttr->id,
             'attributable_type' => Product::class,
             'attributable_id' => $software->id,
-            'value' => 'generic', // Microsoft not in our list, using generic
+            'value' => 'generic',
         ]);
 
         $bestSellers->products()->attach($software->id, ['position' => 2]);
         $software->attachTags(['software', 'subscription', 'office', 'productivity', 'digital']);
 
-        // Product 3: Service Product
         $consultation = Product::create([
             'name' => 'Personal Technology Consultation',
             'slug' => 'personal-technology-consultation',
@@ -837,7 +795,6 @@ final class ProductShowcaseSeeder extends Seeder
 
         $consultation->attachTags(['consultation', 'service', 'professional']);
 
-        // Product 4: Subscription Product
         $subscription = Product::create([
             'name' => 'Premium Membership',
             'slug' => 'premium-membership',
@@ -847,7 +804,7 @@ final class ProductShowcaseSeeder extends Seeder
             'type' => ProductType::Subscription,
             'status' => ProductStatus::Active,
             'visibility' => ProductVisibility::CatalogSearch,
-            'price' => 4900, // RM49/month
+            'price' => 4900,
             'currency' => 'MYR',
             'is_featured' => true,
             'is_taxable' => true,
@@ -862,7 +819,6 @@ final class ProductShowcaseSeeder extends Seeder
 
         $subscription->attachTags(['subscription', 'membership', 'premium']);
 
-        // Product 4: Simple Fashion Product with Color attribute
         $tshirt = Product::create([
             'name' => 'Premium Cotton T-Shirt',
             'slug' => 'premium-cotton-tshirt',
@@ -872,7 +828,7 @@ final class ProductShowcaseSeeder extends Seeder
             'type' => ProductType::Simple,
             'status' => ProductStatus::Active,
             'visibility' => ProductVisibility::CatalogSearch,
-            'price' => 8900, // RM89
+            'price' => 8900,
             'compare_price' => 12900,
             'currency' => 'MYR',
             'weight' => 0.2,
@@ -894,7 +850,7 @@ final class ProductShowcaseSeeder extends Seeder
             'attribute_id' => $primaryColorAttr->id,
             'attributable_type' => Product::class,
             'attributable_id' => $tshirt->id,
-            'value' => '#1a1a1a', // Black
+            'value' => '#1a1a1a',
         ]);
 
         AttributeValue::create([
@@ -909,7 +865,6 @@ final class ProductShowcaseSeeder extends Seeder
         }
         $tshirt->attachTags(['clothing', 'cotton', 't-shirt', 'casual', 'unisex']);
 
-        // Product 5: Luxury Product for Premium Collection
         $luxuryWatch = Product::create([
             'name' => 'Luxury Chronograph Watch',
             'slug' => 'luxury-chronograph-watch',
@@ -919,7 +874,7 @@ final class ProductShowcaseSeeder extends Seeder
             'type' => ProductType::Simple,
             'status' => ProductStatus::Active,
             'visibility' => ProductVisibility::CatalogSearch,
-            'price' => 899900, // RM8,999
+            'price' => 899900,
             'compare_price' => 999900,
             'cost' => 500000,
             'currency' => 'MYR',
@@ -940,20 +895,19 @@ final class ProductShowcaseSeeder extends Seeder
             'attribute_id' => $countryAttr->id,
             'attributable_type' => Product::class,
             'attributable_id' => $luxuryWatch->id,
-            'value' => 'CH', // Switzerland (not in our list, will show as-is)
+            'value' => 'CH',
         ]);
 
         AttributeValue::create([
             'attribute_id' => $warrantyAttr->id,
             'attributable_type' => Product::class,
             'attributable_id' => $luxuryWatch->id,
-            'value' => '60', // 5 years
+            'value' => '60',
         ]);
 
         $premium->products()->attach($luxuryWatch->id, ['position' => 1]);
         $luxuryWatch->attachTags(['luxury', 'watch', 'swiss', 'automatic', 'premium']);
 
-        // Product 6: Composite Product with real component SKUs
         $gamingHeadset = Product::create([
             'name' => 'Gaming Headset',
             'slug' => 'gaming-headset',
@@ -963,7 +917,7 @@ final class ProductShowcaseSeeder extends Seeder
             'type' => ProductType::Simple,
             'status' => ProductStatus::Active,
             'visibility' => ProductVisibility::CatalogSearch,
-            'price' => 24900, // RM249
+            'price' => 24900,
             'currency' => 'MYR',
             'weight' => 0.4,
             'is_featured' => false,
@@ -983,7 +937,7 @@ final class ProductShowcaseSeeder extends Seeder
             'type' => ProductType::Simple,
             'status' => ProductStatus::Active,
             'visibility' => ProductVisibility::CatalogSearch,
-            'price' => 34900, // RM349
+            'price' => 34900,
             'currency' => 'MYR',
             'weight' => 1.1,
             'is_featured' => false,
@@ -1003,7 +957,7 @@ final class ProductShowcaseSeeder extends Seeder
             'type' => ProductType::Simple,
             'status' => ProductStatus::Active,
             'visibility' => ProductVisibility::CatalogSearch,
-            'price' => 19900, // RM199
+            'price' => 19900,
             'currency' => 'MYR',
             'weight' => 0.1,
             'is_featured' => false,
@@ -1024,9 +978,9 @@ final class ProductShowcaseSeeder extends Seeder
                 'type' => ProductType::Composite,
                 'status' => ProductStatus::Active,
                 'visibility' => ProductVisibility::CatalogSearch,
-                'price' => 59900, // RM599
+                'price' => 59900,
                 'price_mode' => CompositePriceMode::Fixed->value,
-                'compare_price' => 79900, // Save RM200
+                'compare_price' => 79900,
                 'currency' => 'MYR',
                 'weight' => 2.5,
                 'is_featured' => true,
@@ -1049,7 +1003,6 @@ final class ProductShowcaseSeeder extends Seeder
         $bestSellers->products()->attach($gamingComposite->id, ['position' => 3]);
         $gamingComposite->attachTags(['gaming', 'composite', 'accessories', 'value-pack']);
 
-        // Product 7: Draft Product (not published)
         $draftProduct = Product::create([
             'name' => 'Upcoming Product (Draft)',
             'slug' => 'upcoming-product-draft',
@@ -1066,7 +1019,6 @@ final class ProductShowcaseSeeder extends Seeder
             'published_at' => null,
         ]);
 
-        // Product 8: Archived Product
         $archivedProduct = Product::create([
             'name' => 'Discontinued Model',
             'slug' => 'discontinued-model',

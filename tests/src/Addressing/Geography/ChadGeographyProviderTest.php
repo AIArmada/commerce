@@ -18,10 +18,6 @@ it('pins the verified Chad tree of 23 provinces and 63 departments', function ()
         ->and($areas->where('parentSourceId', 'td:province:lac'))->toHaveCount(2)
         ->and($areas->where('parentSourceId', 'td:province:ndjamena'))->toHaveCount(0);
 
-    // ISO 3166-2:TD codes (2018 23-province set); pre-2024
-    // Departments-of-Chad oracle: Mourtcha under Ennedi-Ouest,
-    // Lac Wey under Logone Occidental, Borkou Yala under Borkou,
-    // N'Djamena terminal.
     expect($byId->get('td:province:ndjamena')->code)->toBe('ND')
         ->and($byId->get('td:province:ennedi-est')->code)->toBe('EE')
         ->and($byId->get('td:province:ennedi-ouest')->code)->toBe('EO')

@@ -89,17 +89,14 @@ it('self-heals a past-due invitation on read instead of relying on a sweep', fun
         'expires_at' => now()->addMinute(),
     ]));
 
-    // The date is the authority: isExpired() is true before any write happens.
     expect($due->isExpired())->toBeTrue()
         ->and($upcoming->isExpired())->toBeFalse();
 
-    // The re-invite path uses the expiry action.
     expect(ExpireMembershipInvitationAction::run($due))->toBeTrue()
         ->and($due->fresh()->status)->toBe(InvitationStatus::Expired)
         ->and(ExpireMembershipInvitationAction::run($upcoming))->toBeFalse()
         ->and($upcoming->fresh()->status)->toBe(InvitationStatus::Pending);
 
-    // A second call is a no-op, so the transition is idempotent.
     expect(ExpireMembershipInvitationAction::run($due->fresh()))->toBeFalse();
 });
 
@@ -113,7 +110,6 @@ it('refuses a past-due invitation at the accept gate without any sweep', functio
         'expires_at' => now()->subMinute(),
     ]));
 
-    // Stored status is still pending; isValid() must reject on the date alone.
     expect($invitation->fresh()->status)->toBe(InvitationStatus::Pending)
         ->and($invitation->fresh()->isValid())->toBeFalse();
 });

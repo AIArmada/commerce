@@ -28,12 +28,10 @@ it('keeps manager swaps inside the current owner scope', function (): void {
 
     $manager = new CartManager($this->storage);
 
-    // An owner-scoped manager must not see (or move) the global source cart.
     expect($manager->forOwner($ownerA)->swap('global-guest', 'user-a', 'default'))->toBeFalse();
     expect($this->storage->getItems('global-guest', 'default'))->toHaveCount(1);
     expect($this->storage->withOwner($ownerA)->getItems('user-a', 'default'))->toBeEmpty();
 
-    // A swap fully inside the scope still works and leaves global rows alone.
     $this->storage->withOwner($ownerA)->putItems('scoped-guest', 'default', [
         'product-2' => ['id' => 'product-2', 'name' => 'Scoped', 'price' => 200, 'quantity' => 1, 'attributes' => []],
     ], CartRevision::none());

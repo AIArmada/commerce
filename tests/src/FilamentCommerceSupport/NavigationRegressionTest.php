@@ -107,7 +107,6 @@ function navmgrConfigureSettingsRepository(): void
     ]);
 }
 
-// Shallow per-entry merge permanently dropped file-level keys.
 it('deep-merges item overrides per entry instead of shadowing file keys', function (): void {
     config()->set('commerce-support.filament.navigation.items', [
         'Navmgr\\FakeResource' => ['group' => 'Catalog', 'sort' => 5, 'label' => 'Foo'],
@@ -124,7 +123,6 @@ it('deep-merges item overrides per entry instead of shadowing file keys', functi
     ]);
 });
 
-// Same defect on the groups side.
 it('deep-merges group overrides per entry instead of shadowing file keys', function (): void {
     config()->set('commerce-support.filament.navigation.groups', [
         'Catalog' => ['label' => 'Catalog', 'icon' => 'heroicon-o-tag', 'sort' => 1],
@@ -141,7 +139,6 @@ it('deep-merges group overrides per entry instead of shadowing file keys', funct
     ]);
 });
 
-// Corrupted non-array settings entries must not fatal apply().
 it('skips non-array settings entries during apply', function (): void {
     config()->set('commerce-support.filament.navigation.items', [
         'Navmgr\\FakeResource' => ['group' => 'Catalog', 'sort' => 5],
@@ -166,7 +163,6 @@ it('skips non-array settings entries during apply', function (): void {
         ->and($groups['Catalog'])->toBe(['label' => 'Catalog', 'sort' => 3]);
 });
 
-// Captured statics never refresh in-process without reset().
 it('recaptures file config after reset', function (): void {
     config()->set('commerce-support.filament.navigation.groups', ['A' => ['label' => 'A']]);
     navmgrMockSettings([], [], false);
@@ -184,8 +180,6 @@ it('recaptures file config after reset', function (): void {
     expect(NavigationConfigurator::getOriginalGroupConfig())->toBe(['B' => ['label' => 'B']]);
 });
 
-// Saved items carry the group label after a rename; bucketing must
-// match by key OR label or items detach into Ungrouped on the next mount.
 it('buckets renamed-label items into their group instead of ungrouped', function (): void {
     $page = new ManageCommerceNavigation('navmgr-test');
     $method = new ReflectionMethod(ManageCommerceNavigation::class, 'buildSidebarForForm');
@@ -202,7 +196,6 @@ it('buckets renamed-label items into their group instead of ungrouped', function
         ->and($sections[0]['items'][0]['component'])->toBe('Navmgr\\FakeResource');
 });
 
-// End-to-end: a renamed save round-trips without detaching items.
 it('keeps renamed items attached across a save and rebuild', function (): void {
     $settings = navmgrMockSettings(
         [],
@@ -225,7 +218,6 @@ it('keeps renamed items attached across a save and rebuild', function (): void {
         ->and(collect($catalog['items'])->firstWhere('component', 'Navmgr\\FakeResource'))->not->toBeNull();
 });
 
-// Typed sort values must be honored instead of silently discarded.
 it('honors explicitly typed sort values on save', function (): void {
     $settings = navmgrMockSettings(
         ['Catalog' => ['label' => 'Catalog', 'sort' => 7]],
@@ -240,7 +232,6 @@ it('honors explicitly typed sort values on save', function (): void {
         ->and($settings->groups['Catalog']['sort'])->toBe(3);
 });
 
-// Untouched sort inputs follow drag position so reordering works.
 it('falls back to positional sorts for untouched inputs', function (): void {
     $settings = navmgrMockSettings(
         [],
@@ -251,7 +242,6 @@ it('falls back to positional sorts for untouched inputs', function (): void {
         navmgrSection('Catalog', [navmgrItem('Navmgr\\FakeResource', ['sort' => 5])]),
     ])->save();
 
-    // Submitted sort equals the mounted sort, so drag position (index 0 + 1) wins.
     expect($settings->overrides['Navmgr\\FakeResource']['sort'])->toBe(1);
 });
 
@@ -267,8 +257,6 @@ it('resolves sorts with clamping and positional defaults', function (): void {
         ->and($method->invoke($page, -3, null, 0))->toBe(0);
 });
 
-// The ungrouped section uses an empty key; the legacy sentinel is
-// rejected as a real group key so it can never swallow a group.
 it('uses an empty key for the ungrouped section', function (): void {
     $page = new ManageCommerceNavigation('navmgr-test');
     $method = new ReflectionMethod(ManageCommerceNavigation::class, 'buildSidebarForForm');
@@ -280,8 +268,6 @@ it('uses an empty key for the ungrouped section', function (): void {
         ->and($sections[0]['sort'])->toBe(0);
 });
 
-// save() must run form validation: unknown components are rejected
-// and nothing is persisted.
 it('rejects unlisted components instead of persisting them', function (): void {
     navmgrMockSettings([], [], false);
 
@@ -292,7 +278,6 @@ it('rejects unlisted components instead of persisting them', function (): void {
     expect(fn () => $page->save())->toThrow(ValidationException::class);
 });
 
-// The reserved ungrouped sentinel is rejected as a group key.
 it('rejects the reserved ungrouped key as a group key', function (): void {
     navmgrMockSettings([], [], false);
 
@@ -303,8 +288,6 @@ it('rejects the reserved ungrouped key as a group key', function (): void {
     expect(fn () => $page->save())->toThrow(ValidationException::class);
 });
 
-// Icon values must be heroicon names (or blank); bad values render
-// broken navigation for every admin.
 it('rejects non-heroicon icon values', function (): void {
     navmgrMockSettings([], [], false);
 
@@ -325,8 +308,6 @@ it('accepts valid heroicon icon values', function (): void {
     expect($settings->groups['Catalog']['icon'])->toBe('heroicon-o-shopping-bag');
 });
 
-// Previously stored (now unregistered) components must keep
-// round-tripping instead of failing validation and blocking every save.
 it('lets previously stored components round-trip through validation', function (): void {
     $settings = navmgrMockSettings(
         [],
@@ -340,8 +321,6 @@ it('lets previously stored components round-trip through validation', function (
     expect($settings->overrides)->toHaveKey('Navmgr\\StaleResource');
 });
 
-// A duplicate component in two groups keeps the first occurrence
-// instead of silently last-winning.
 it('keeps the first occurrence of duplicate components', function (): void {
     $settings = navmgrMockSettings(
         [],
@@ -356,7 +335,6 @@ it('keeps the first occurrence of duplicate components', function (): void {
     expect($settings->overrides['Navmgr\\FakeResource']['group'])->toBe('Catalog');
 });
 
-// Repeaters are bounded so settings payloads cannot bloat.
 it('rejects oversized sidebars beyond the repeater limits', function (): void {
     navmgrMockSettings([], [], false);
 
@@ -466,10 +444,6 @@ it('honors per-resource enabled flags', function (): void {
     expect($panel)->toBeInstanceOf(Panel::class);
 });
 
-// Group-field visibility must read the sibling group_key, not each
-// field's own state.
-// Missing settings storage degrades to in-memory defaults instead of
-// 500ing, and reads never write.
 it('falls back to empty settings when rows are missing', function (): void {
     navmgrConfigureSettingsRepository();
     app()->forgetInstance(CommerceNavigationSettings::class);
@@ -525,7 +499,6 @@ it('reports storage failures on save instead of throwing', function (): void {
 
     navmgrPage([])->save();
 
-    // apply() was skipped: the failed save changed nothing at runtime.
     expect(config('commerce-support.filament.navigation.items'))->toBe([
         'Navmgr\\Kept' => ['group' => 'Catalog'],
     ]);
@@ -539,8 +512,6 @@ it('denies save when the manager lacks the configured permission', function (): 
     expect(fn () => navmgrPage([])->save())->toThrow(HttpException::class);
 });
 
-// Static methods must never be invoked on unregistered persisted
-// class names.
 it('never calls navigation methods on unregistered classes', function (): void {
     $page = new ManageCommerceNavigation('navmgr-test');
     $method = new ReflectionMethod(ManageCommerceNavigation::class, 'normalizeOverrideForSidebar');
@@ -551,8 +522,6 @@ it('never calls navigation methods on unregistered classes', function (): void {
         ->and($row['component'])->toBe(NavmgrLabelBombFixture::class);
 });
 
-// Timezone sort falls back to 100 like its siblings.
-// Corrupted sidebar entries must not fatal the manager page.
 it('tolerates non-array sidebar entries when building the form', function (): void {
     $page = new ManageCommerceNavigation('navmgr-test');
     $method = new ReflectionMethod(ManageCommerceNavigation::class, 'buildSidebarForForm');
@@ -570,8 +539,6 @@ final class NavmgrLabelBombFixture
     }
 }
 
-// [NEW] Components may declare enum navigation groups
-// (`string | UnitEnum | null`); the options list must not fatal on them.
 it('tolerates enum navigation groups in component options', function (): void {
     navmgrMockSettings([], [], false);
 

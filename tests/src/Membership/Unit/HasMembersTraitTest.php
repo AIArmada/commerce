@@ -189,7 +189,6 @@ it('rolls back deletion and child cleanup with the caller transaction', function
             throw new RuntimeException('rollback the whole unit');
         });
     } catch (RuntimeException) {
-        // expected
     }
 
     expect(TestSubject::query()->find($this->subject->getKey()))->not->toBeNull()

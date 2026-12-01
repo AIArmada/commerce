@@ -146,9 +146,6 @@ final readonly class RequestRewardPayoutAction
                 throw new InvalidArgumentException('Payee method must match the payout processor.');
             }
 
-            // The frozen destination is validated by the bound
-            // processor's own contract — a payee that can never be paid
-            // refuses here even if it predates registration-time checks.
             $destination = RewardPayoutTerms::detailsFor($processor, (string) $payeeRow->account_ref);
             RewardPayoutTerms::assertValidDestination($processor, $destination);
 
@@ -205,11 +202,6 @@ final readonly class RequestRewardPayoutAction
             $programId = $locked->programId;
             $balances = RewardBudgetLedger::lockedBalances($programId, $currency);
 
-            // Attempt 1 converts the held obligation into the payout
-            // reserve: the obligation's reserve is released first and the
-            // availability gate credits exactly what this call retired, so
-            // the gate prices only the incremental gross (fees), never the
-            // award twice.
             $retired = $this->retireHeldObligation(
                 $locked,
                 $programId,
@@ -389,11 +381,6 @@ final readonly class RequestRewardPayoutAction
         $evidence['attempt'] = $attempt;
         $evidence['requeued_at'] = $decided->toIso8601String();
 
-        // The failed attempt's operation is terminal; the retry binds a
-        // fresh one under its own reference. The released external
-        // reference stays bound and re-links into the new operation. The
-        // prior operation id chains into evidence so the attempt history
-        // is complete.
         if ($existing->external_payout_id !== null) {
             $priors = $evidence['prior_payouts'] ?? [];
             $priors[] = [

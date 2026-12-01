@@ -32,7 +32,6 @@ beforeEach(function (): void {
 });
 
 it('reports gateway health and default gateway without network calls', function (): void {
-    // Default gateway now falls back to core cashier config.
     config()->set('cashier.default', 'chip');
 
     $user = User::query()->create([

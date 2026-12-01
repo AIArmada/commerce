@@ -69,7 +69,6 @@ class NewCaledoniaGeographyProvider implements CountryAddressAreaMetadataProvide
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // French administrative terms.
         return [
             'province' => 'Province',
             'commune' => 'Commune',

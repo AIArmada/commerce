@@ -13,7 +13,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 test('filament plugin navigation badges are owner-scoped (no cross-tenant aggregation)', function (): void {
-    // Defensive: ensure the Filament Cart snapshot models actually scope by owner.
     config()->set('filament-cart.owner.enabled', true);
     config()->set('filament-cart.owner.include_global', false);
 

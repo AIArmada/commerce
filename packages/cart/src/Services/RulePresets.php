@@ -84,10 +84,6 @@ final class RulePresets
         self::$factory = self::$octaneFactory;
     }
 
-    // =========================================================================
-    // CART VALUE RULES
-    // =========================================================================
-
     /**
      * Require minimum cart subtotal.
      *
@@ -123,10 +119,6 @@ final class RulePresets
     {
         return self::factory()->createRules('subtotal-between', ['min' => $minCents, 'max' => $maxCents]);
     }
-
-    // =========================================================================
-    // QUANTITY RULES
-    // =========================================================================
 
     /**
      * Require minimum total quantity of items.
@@ -171,10 +163,6 @@ final class RulePresets
     {
         return self::factory()->createRules('max-items', ['max' => $maximum]);
     }
-
-    // =========================================================================
-    // PRODUCT/ITEM RULES
-    // =========================================================================
 
     /**
      * Require specific product in cart.
@@ -231,10 +219,6 @@ final class RulePresets
         return self::factory()->createRules('item-id-prefix', ['prefix' => $prefix]);
     }
 
-    // =========================================================================
-    // TIME-BASED RULES
-    // =========================================================================
-
     /**
      * Only valid during specific date range.
      *
@@ -290,10 +274,6 @@ final class RulePresets
         return self::factory()->createRules('day-of-week', ['days' => $days]);
     }
 
-    // =========================================================================
-    // CUSTOMER RULES
-    // =========================================================================
-
     /**
      * Require customer to have specific tag.
      *
@@ -344,10 +324,6 @@ final class RulePresets
         return self::factory()->createRules('metadata-flag-true', ['key' => $metadataKey]);
     }
 
-    // =========================================================================
-    // METADATA RULES
-    // =========================================================================
-
     /**
      * Require specific metadata key to exist.
      *
@@ -392,10 +368,6 @@ final class RulePresets
     {
         return self::factory()->createRules('metadata-not-equals', ['key' => $key, 'value' => true]);
     }
-
-    // =========================================================================
-    // CART STATE RULES
-    // =========================================================================
 
     /**
      * Require cart to not be empty.
@@ -450,10 +422,6 @@ final class RulePresets
     {
         return self::factory()->createRules('cart-condition-type-exists', ['type' => $conditionType]);
     }
-
-    // =========================================================================
-    // UTILITY RULES
-    // =========================================================================
 
     /**
      * Always pass (useful for testing or placeholder).

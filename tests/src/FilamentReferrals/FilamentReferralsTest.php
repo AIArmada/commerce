@@ -394,8 +394,6 @@ it('rejects an invalid program edit and leaves the stored program unchanged', fu
     $originalEndsAt = $program->ends_at;
     $this->setCurrentOwner($owner);
 
-    // The form's length rules let "!!!" through; the core update action
-    // rejects it and the page reports the failure on the currency field.
     Livewire::actingAs($owner)
         ->test(EditReferralProgramPage::class, ['record' => $program->getKey()])
         ->fillForm(['currency' => '!!!'])
@@ -404,8 +402,6 @@ it('rejects an invalid program edit and leaves the stored program unchanged', fu
 
     expect($program->fresh()->currency)->toBe('MYR');
 
-    // A window that inverts against the stored starts_at is refused the same
-    // way creation would refuse it.
     Livewire::actingAs($owner)
         ->test(EditReferralProgramPage::class, ['record' => $program->getKey()])
         ->fillForm(['ends_at' => '2025-12-01 00:00:00'])
@@ -423,8 +419,6 @@ it('does not reactivate an archived program through the edit page', function ():
     ]);
     $this->setCurrentOwner($owner);
 
-    // The status select is non-dehydrated on edit, so a tampered payload
-    // cannot move the program back to Active while other edits still apply.
     Livewire::actingAs($owner)
         ->test(EditReferralProgramPage::class, ['record' => $program->getKey()])
         ->fillForm([

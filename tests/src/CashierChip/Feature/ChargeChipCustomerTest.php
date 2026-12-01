@@ -104,10 +104,7 @@ describe('ChargeChipCustomer', function (): void {
                 return $this;
             }
 
-            public function deletePaymentMethod(string $paymentMethodId): void
-            {
-                // no-op
-            }
+            public function deletePaymentMethod(string $paymentMethodId): void {}
 
             public function subscriptions(): MorphMany
             {

@@ -47,7 +47,6 @@ abstract class CashierChipTestCase extends Orchestra
         Cashier::useSubscriptionItemModel(SubscriptionItem::class);
         Cashier::rememberOctaneDefaults();
 
-        // Manually require factories due to autoload issues in test environment
         if (file_exists(__DIR__ . '/../../../../packages/cashier-chip/database/factories/SubscriptionFactory.php')) {
             require_once __DIR__ . '/../../../../packages/cashier-chip/database/factories/SubscriptionFactory.php';
         }
@@ -55,7 +54,6 @@ abstract class CashierChipTestCase extends Orchestra
             require_once __DIR__ . '/../../../../packages/cashier-chip/database/factories/SubscriptionItemFactory.php';
         }
 
-        // Enable fake CHIP service for all tests
         $this->fakeChip = Cashier::fake();
     }
 
@@ -91,22 +89,18 @@ abstract class CashierChipTestCase extends Orchestra
             'prefix' => '',
         ]);
 
-        // Configure session
         $app['config']->set('session.driver', 'array');
 
-        // Configure cache
         $app['config']->set('cache.default', 'array');
         $app['config']->set('cache.stores.array', [
             'driver' => 'array',
             'serialize' => false,
         ]);
 
-        // Configure CHIP settings for testing
         $app['config']->set('chip.collect.api_key', 'test_secret_key');
         $app['config']->set('chip.collect.brand_id', 'test_brand_id');
         $app['config']->set('chip.environment', 'sandbox');
 
-        // Configure Cashier CHIP settings
         $app['config']->set('cashier-chip.currency', 'MYR');
         $app['config']->set('cashier-chip.currency_locale', 'ms_MY');
         $app['config']->set('cashier-chip.webhooks.secret', 'test_webhook_secret');
@@ -122,7 +116,6 @@ abstract class CashierChipTestCase extends Orchestra
      */
     protected function defineDatabaseMigrations(): void
     {
-        // Create users table first (before cashier-chip migrations run)
         Schema::create('users', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
@@ -133,8 +126,6 @@ abstract class CashierChipTestCase extends Orchestra
             $table->timestamps();
         });
 
-        // Create activity_log table for spatie/laravel-activitylog (chip models
-        // log creates/updates through LogsCommerceActivity).
         if (! Schema::hasTable('activity_log')) {
             Schema::create('activity_log', function (Blueprint $table): void {
                 $table->id();
@@ -149,12 +140,10 @@ abstract class CashierChipTestCase extends Orchestra
             });
         }
 
-        // Create webhook_calls table for Spatie webhook-client
         if (! Schema::hasTable('webhook_calls')) {
             (require dirname(__DIR__, 3) . '/packages/commerce-support/database/migrations/1970_01_01_000004_create_webhook_calls_table.php.stub')->up();
         }
 
-        // Load package migrations
         $this->loadMigrationsFrom(__DIR__ . '/../../../packages/cashier-chip/database/migrations');
     }
 

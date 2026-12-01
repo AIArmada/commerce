@@ -25,7 +25,6 @@ it('ships 429 May-2019 counties under provinces with parent links', function ():
         ->and($l2->where('parentSourceId', 'ir:province:qom'))->toHaveCount(1)
         ->and($byId->get('ir:county:abadan')->parentSourceId)->toBe('ir:province:khuzestan');
 
-    // Full per-province county table (COD v01 May-2019 exact).
     $counts = $l2->countBy('parentSourceId');
 
     expect($counts->get('ir:province:markazi'))->toBe(12)
@@ -62,8 +61,6 @@ it('ships 429 May-2019 counties under provinces with parent links', function ():
 it('pins the 31 ISO 3166-2:IR province codes', function (): void {
     $byId = app(IranGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
 
-    // IR-09 is formally Khorasan-e Razavi (the wiki "Central Khorasan"
-    // English gloss is unofficial); the rest match the en names exactly.
     expect($byId->get('ir:province:markazi')->code)->toBe('00')
         ->and($byId->get('ir:province:gilan')->code)->toBe('01')
         ->and($byId->get('ir:province:mazandaran')->code)->toBe('02')
@@ -102,7 +99,6 @@ it('links the 109 Mapanet 5-digit codes to provinces with exactly one primary ea
 
     $postcodes = $source->postalCodes()->collect();
 
-    // 109 codes / 111 links: the 45617 + 97716 duals.
     expect($postcodes)->toHaveCount(111)
         ->and($postcodes->pluck('code')->unique())->toHaveCount(109)
         ->and($postcodes->every(static fn ($row): bool => (bool) preg_match('/^\\d{5}$/', (string) $row->code)))->toBeTrue()
@@ -112,34 +108,26 @@ it('links the 109 Mapanet 5-digit codes to provinces with exactly one primary ea
 
     $primary = $postcodes->where('isPrimary', true)->keyBy->code;
 
-    // M7 move: 96914 is Gonabad city (Razavi Khorasan), not South Khorasan.
     expect((string) $primary->get('96914')->areaSourceId)->toBe('ir:province:razavi-khorasan');
 
-    // Khorasan misfile keeps: Bojnurd rows under the Razavi r1, Ferdows
-    // and Sarayan rows under the North Khorasan r1.
     expect((string) $primary->get('94614')->areaSourceId)->toBe('ir:province:north-khorasan')
         ->and((string) $primary->get('94714')->areaSourceId)->toBe('ir:province:north-khorasan')
         ->and((string) $primary->get('97716')->areaSourceId)->toBe('ir:province:south-khorasan')
         ->and((string) $primary->get('96714')->areaSourceId)->toBe('ir:province:south-khorasan')
         ->and((string) $primary->get('97614')->areaSourceId)->toBe('ir:province:south-khorasan');
 
-    // Same-name-row keeps: the Sari row sits in Pakdasht (Tehran), the
-    // Nahavand row in Takestan (Qazvin), Arzuiyeh rows in Kerman.
     expect((string) $primary->get('11369')->areaSourceId)->toBe('ir:province:tehran')
         ->and((string) $primary->get('33134')->areaSourceId)->toBe('ir:province:tehran')
         ->and((string) $primary->get('45617')->areaSourceId)->toBe('ir:province:qazvin')
         ->and((string) $primary->get('78514')->areaSourceId)->toBe('ir:province:kerman')
         ->and((string) $primary->get('37184')->areaSourceId)->toBe('ir:province:qom');
 
-    // Duals: Abhar-area rows share 45617 with Qazvin; Gazi/Jazin rows
-    // (Jazin RD, Bajestan) share 97716 with South Khorasan.
     $secondaries = $postcodes->where('isPrimary', false);
 
     expect($secondaries)->toHaveCount(2)
         ->and((string) $secondaries->where('code', '45617')->first()->areaSourceId)->toBe('ir:province:zanjan')
         ->and((string) $secondaries->where('code', '97716')->first()->areaSourceId)->toBe('ir:province:razavi-khorasan');
 
-    // Per-province primary counts (Alborz codeless: no Mapanet r1).
     $counts = $primary->countBy(static fn ($row): string => (string) $row->areaSourceId);
 
     expect($counts->get('ir:province:hamadan'))->toBe(11)

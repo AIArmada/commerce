@@ -4,10 +4,6 @@ declare(strict_types=1);
 
 use AIArmada\Shipping\Features\Rates\EntryPoints\Cart\ShippingCondition;
 
-// ============================================
-// ShippingCondition Tests
-// ============================================
-
 it('creates shipping condition with required fields', function (): void {
     $condition = new ShippingCondition(
         name: 'Standard Shipping',
@@ -99,7 +95,7 @@ it('formats value with currency when not free shipping', function (): void {
     $condition = new ShippingCondition(
         name: 'Standard Shipping',
         type: 'shipping',
-        value: 1050, // 10.50 in cents
+        value: 1050,
         attributes: ['currency' => 'MYR'],
     );
 

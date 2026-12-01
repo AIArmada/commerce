@@ -225,8 +225,6 @@ it('does not reserve against the order total fallback for a never-paid order', f
 
     $order->refresh();
 
-    // Refundable cash is money actually received: no payment, no
-    // reservation — there is no grand-total fallback.
     expect($order->refunds()->count())->toBe(0)
         ->and($order->getTotalPendingRefunded())->toBe(0)
         ->and($order->getTotalPaid())->toBe(0);

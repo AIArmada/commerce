@@ -2,12 +2,6 @@
 
 declare(strict_types=1);
 
-// ============================================
-// Filament Shipping Actions Tests
-// ============================================
-// Note: We test action configuration (name/label/icon/etc.) without executing
-// the underlying action closures (carrier calls, DB writes, notifications).
-
 use AIArmada\FilamentShipping\Actions\ApproveReturnAction;
 use AIArmada\FilamentShipping\Actions\CancelShipmentAction;
 use AIArmada\FilamentShipping\Actions\PrintLabelAction;

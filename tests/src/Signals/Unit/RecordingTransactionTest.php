@@ -139,10 +139,6 @@ it('marks recognized machinery failures while identity passes through', function
     $deadlock = new DeadlockException('custom boom', 0, new RuntimeException('inner'));
     $callback = new RuntimeException('callback boom');
 
-    // Provenance beats recognition: an escaped failure that differs from
-    // the callback failure is transaction machinery, so a lost
-    // connection during rollback is marked even though the same failure
-    // from the callback itself would propagate untouched.
     $markedConcurrency = RecordingTransaction::classifyEscaped($concurrency, $callback);
     $markedLost = RecordingTransaction::classifyEscaped($lost, $callback);
 
@@ -174,8 +170,6 @@ it('marks unrecognized machinery failures with both failure classes', function (
             'control_failure_class' => QueryException::class,
             'callback_failure_class' => RuntimeException::class,
         ])
-        // The marker message must stay detector-neutral so surrounding
-        // transactions never mistake it for a retryable failure.
         ->and(TransactionFailureClassifier::causedByConcurrencyError($marked))->toBeFalse()
         ->and(TransactionFailureClassifier::causedByLostConnection($marked))->toBeFalse()
         ->and($marked->getMessage())->not->toContain('no such savepoint');

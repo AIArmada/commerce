@@ -360,7 +360,6 @@ describe('failed deliveries can be reclaimed', function (): void {
             ->and($stored->getAttribute('event_id'))->not->toBeNull()
             ->and($stored->processing_time_ms)->not->toBeNull();
 
-        // A failed holder retains its claim until a redelivery supersedes it.
         $stored->forceFill([
             'status' => 'failed',
             'processed' => false,
@@ -696,7 +695,6 @@ describe('half-up minor-unit math', function (): void {
             Money::MYR(100),
         );
 
-        // Server formula: 199 x 1.5 - 100 = 198.5, single half-up.
         expect($product->getTotalPriceInCents())->toBe(199);
     });
 

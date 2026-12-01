@@ -182,10 +182,7 @@ class AddressAreaImporter extends Importer
             ->first() ?? $record;
     }
 
-    public function saveRecord(): void
-    {
-        // The core import action already persisted the row.
-    }
+    public function saveRecord(): void {}
 
     private function buildAddressAreaData(): AddressAreaData
     {
@@ -256,7 +253,6 @@ class AddressAreaImporter extends Importer
 
     public static function getCompletedNotificationBody(Import $import): string
     {
-        // The import finished, so cached filter option lists may be stale.
         AddressingFilterOptions::forgetAreaOptions();
 
         $body = 'Your area import has completed and '

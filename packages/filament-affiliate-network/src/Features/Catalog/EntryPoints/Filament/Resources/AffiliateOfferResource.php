@@ -86,7 +86,6 @@ final class AffiliateOfferResource extends Resource
      */
     public static function getEloquentQuery(): Builder
     {
-        // Admin resource: bypass per-site owner scope to show all offers network-wide.
         /** @var Builder<AffiliateOffer> $query */
         $query = parent::getEloquentQuery()
             ->with([

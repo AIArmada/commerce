@@ -9,7 +9,6 @@ use Illuminate\Support\Facades\Artisan;
 
 describe('BonusConfig', function (): void {
     beforeEach(function (): void {
-        // Settings cache outlives RefreshDatabase rollbacks within a process.
         Artisan::call('settings:clear-cache');
     });
 
@@ -49,8 +48,6 @@ describe('BonusConfig', function (): void {
             'positions' => [1 => 7500],
         ]]);
 
-        // An unloadable settings object: property access throws before any
-        // value is read, exercising the config fallback branch.
         $unloadable = (new ReflectionClass(AffiliateBonusSettings::class))->newInstanceWithoutConstructor();
         app()->instance(AffiliateBonusSettings::class, $unloadable);
 

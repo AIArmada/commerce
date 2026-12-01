@@ -30,8 +30,6 @@ final class UnwritableCapacityCheckoutSession extends CheckoutSession
 }
 
 beforeEach(function (): void {
-    // The shared package TestCase does not eagerly boot Inventory. Load its
-    // real provider here to exercise the production reservation binding.
     app()->register(InventoryServiceProvider::class);
     app()->instance(ScopedCapacityCheckoutProviderInterface::class, new TestCapacityCheckoutProvider);
     app(ScopedCapacityReservationServiceInterface::class)

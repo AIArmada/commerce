@@ -225,7 +225,6 @@ trait ManagesPaymentMethods
 
         $idempotencyKey = mb_trim($idempotencyKey);
 
-        // Ensure customer exists on CHIP - create if not already exists
         if (! $this->hasChipId()) {
             $this->createAsChipCustomer();
         }

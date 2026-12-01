@@ -69,9 +69,6 @@ final readonly class ReconcilePayout implements PayoutReconciliation
                 }
             }
 
-            // Provider events can arrive stale or out of order (including for
-            // terminal payouts). Only declared state-machine transitions run;
-            // anything else is ignored rather than forced.
             if (! $locked->status->canTransitionTo($statusClass)) {
                 return false;
             }

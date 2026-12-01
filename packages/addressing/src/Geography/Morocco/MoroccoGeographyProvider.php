@@ -69,7 +69,6 @@ class MoroccoGeographyProvider implements CountryAddressAreaMetadataProvider, Co
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // French administrative terms.
         return [
             'region' => 'Région',
             'prefecture' => 'Préfecture',

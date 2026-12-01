@@ -26,9 +26,6 @@ it('bundles the 9 IM districts across 27 parish links', function (): void {
 
     $primary = static fn (string $code): string => (string) $byCode->get($code)->firstWhere('isPrimary', true)->areaSourceId;
 
-    // WP IM postcode-area coverage + GeoNames IM dump + Photon
-    // hamlet checks. IM4 takes 7 areas (Marown via Braaid/Crosby);
-    // IM7 Ballasalla GN row is centroid noise (IM9/Malew).
     expect($primary('IM1'))->toBe('im:town:douglas')
         ->and($primary('IM4'))->toBe('im:parish:braddan')
         ->and($primary('IM6'))->toBe('im:district:michael')

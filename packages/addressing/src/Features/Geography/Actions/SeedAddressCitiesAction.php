@@ -37,7 +37,6 @@ final readonly class SeedAddressCitiesAction implements CityDatasetSeeder
         $cityClass = ModelResolver::cityClass();
         $stateClass = ModelResolver::stateClass();
 
-        // ponytail: 150k+ rows — cache country/state lookups.
         $countryIds = ModelResolver::countryClass()::query()->pluck('id', 'iso2')->all();
         $stateIds = $stateClass::query()
             ->get(['id', 'country_id', 'code'])
@@ -51,8 +50,6 @@ final readonly class SeedAddressCitiesAction implements CityDatasetSeeder
         $now = CarbonImmutable::now()->toDateTimeString();
 
         foreach ($chunks as $chunk) {
-            // Scope the preload to this chunk's countries: same keys resolve,
-            // fewer unrelated same-name rows cross country boundaries.
             $chunkCountryIds = [];
 
             foreach ($chunk as $row) {
@@ -86,7 +83,7 @@ final readonly class SeedAddressCitiesAction implements CityDatasetSeeder
                 }
 
                 $stateCode = $row['state_code'] ?? null;
-                // ponytail: upstream city/state datasets drift (518 cities reference
+                // upstream city/state datasets drift (518 cities reference
                 // codes absent from states.json) — keep the code string, null the link.
                 $stateId = $stateCode !== null
                     ? ($stateIds[$countryId . '|' . $stateCode] ?? null)

@@ -101,8 +101,6 @@ final readonly class RecordRewardFundingSourceAction
                     throw $exception;
                 }
 
-                // A concurrent recorder won; replay on same terms, refuse
-                // on conflicting ones.
                 $winner = RewardFundingSource::query()
                     ->where('source_ref', $sourceRef)
                     ->where('currency', $currency)

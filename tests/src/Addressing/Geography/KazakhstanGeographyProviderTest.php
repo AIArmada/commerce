@@ -32,7 +32,6 @@ it('pins the verified Kazakhstan tree of 17 regions, 3 cities, and 170 districts
         ->and($areas->where('parentSourceId', 'kz:region:ulytau'))->toHaveCount(2)
         ->and($areas->where('parentSourceId', 'kz:region:west-kazakhstan'))->toHaveCount(12);
 
-    // ISO 3166-2:KZ codes (2022 scheme: numeric, incl. Abai/Jetisu/Ulytau).
     expect($byId->get('kz:region:abai')->code)->toBe('10')
         ->and($byId->get('kz:region:akmola')->code)->toBe('11')
         ->and($byId->get('kz:region:aktobe')->code)->toBe('15')
@@ -54,7 +53,6 @@ it('pins the verified Kazakhstan tree of 17 regions, 3 cities, and 170 districts
         ->and($byId->get('kz:region:ulytau')->code)->toBe('62')
         ->and($byId->get('kz:region:west-kazakhstan')->code)->toBe('27');
 
-    // M6 fix: the 9 Almaty-region audandar parent to the region, not the city.
     foreach (['balkhash', 'enbekshikazakh', 'ile', 'karasay', 'kegen', 'raiymbek', 'talgar', 'uygur', 'zhambyl'] as $slug) {
         expect($byId->get("kz:district:{$slug}")->parentSourceId)->toBe('kz:region:almaty');
     }
@@ -74,16 +72,13 @@ it('bundles the 2525 KZ postcodes as L1 singleton links', function (): void {
 
     $byCode = $postcodes->keyBy->code;
 
-    // UPU KAZ anchors: Astana 010000/010013.
     expect((string) $byCode->get('010013')->areaSourceId)->toBe('kz:city:astana')
         ->and((string) $byCode->get('010000')->areaSourceId)->toBe('kz:city:astana');
 
-    // Build corrections: 0218xx Akmola + 151309 North Kazakhstan.
     expect((string) $byCode->get('021800')->areaSourceId)->toBe('kz:region:akmola')
         ->and((string) $byCode->get('021812')->areaSourceId)->toBe('kz:region:akmola')
         ->and((string) $byCode->get('151309')->areaSourceId)->toBe('kz:region:north-kazakhstan');
 
-    // Nominatim adjudications + Samar split + Shymkent enclave.
     expect((string) $byCode->get('040200')->areaSourceId)->toBe('kz:region:jetisu')
         ->and((string) $byCode->get('040313')->areaSourceId)->toBe('kz:region:almaty')
         ->and((string) $byCode->get('040213')->areaSourceId)->toBe('kz:region:jetisu')
@@ -91,15 +86,12 @@ it('bundles the 2525 KZ postcodes as L1 singleton links', function (): void {
         ->and((string) $byCode->get('071007')->areaSourceId)->toBe('kz:region:east-kazakhstan')
         ->and((string) $byCode->get('160818')->areaSourceId)->toBe('kz:city:shymkent');
 
-    // M6 flip: 070209 Tarbagatai joins its Ayagoz block in Abai.
     expect((string) $byCode->get('070209')->areaSourceId)->toBe('kz:region:abai');
 
-    // Thin spots stay thin (documented gaps).
     expect($postcodes->where('areaSourceId', 'kz:region:ulytau')->pluck('code')->sort()->values()->all())
         ->toBe(['100700', '100701', '100702'])
         ->and($postcodes->where('areaSourceId', 'kz:city:shymkent')->pluck('code')->all())->toBe(['160818']);
 
-    // Per-L1 counts.
     $counts = $postcodes->countBy(static fn ($row): string => (string) $row->areaSourceId);
 
     expect($counts->get('kz:region:jambyl'))->toBe(227)

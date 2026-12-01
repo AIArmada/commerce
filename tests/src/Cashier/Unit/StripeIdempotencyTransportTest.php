@@ -15,20 +15,6 @@ beforeEach(function (): void {
     config()->set('cashier.tests.owner.enabled', false);
 });
 
-/*
-|--------------------------------------------------------------------------
-| CHK-06: the frozen key reaches Stripe's transport, not just metadata
-|--------------------------------------------------------------------------
-|
-| The real Stripe SDK turns the `idempotency_key` request option into the
-| `Idempotency-Key` HTTP header. These regressions capture the SDK's
-| outbound request (installed SDK seam, no hand-rolled fake of the gateway)
-| and assert the header, the absence of an invented `idempotency_key`
-| parameter, and the collapse of repeated redrives onto one provider
-| payment for the same key.
-|
-*/
-
 final class Chk06StripeTransportClient implements ClientInterface
 {
     /** @var list<array{method: string, url: string, headers: list<string>, params: array<string, mixed>}> */

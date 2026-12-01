@@ -64,7 +64,6 @@ final class TopOffersWidget extends BaseWidget
 
         return $table
             ->query(
-                // Admin leaderboard: intentionally cross-tenant network-wide — explicit global context.
                 OwnerContext::withOwner(
                     null,
                     fn (): Builder => AffiliateOffer::withoutGlobalScope(ScopesByBelongsToOwner::class)
@@ -87,10 +86,6 @@ final class TopOffersWidget extends BaseWidget
                 Tables\Columns\TextColumn::make('site.name')
                     ->label('Site'),
 
-                // Deliberately not sortable: the widget renders the cached
-                // top-10-by-clicks, so column sorting would only reorder that
-                // fixed set and mislead (e.g. "top by revenue" would exclude
-                // the true revenue leaders outside the clicks top 10).
                 Tables\Columns\TextColumn::make('links_sum_clicks')
                     ->label('Clicks')
                     ->numeric(),

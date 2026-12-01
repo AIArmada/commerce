@@ -27,7 +27,6 @@ class PurchaseCancelledHandler implements WebhookHandler
             return WebhookResult::skipped('Purchase is not eligible for cancellation');
         }
 
-        // Dispatch Laravel event
         PurchaseCancelled::dispatch(
             PurchaseData::from($payload->rawPayload),
             $payload->rawPayload,

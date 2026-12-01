@@ -51,7 +51,6 @@ describe('ShippingZoneResolver', function (): void {
     });
 
     it('falls back to default zone when no match', function (): void {
-        // Create a default zone
         ShippingZone::create([
             'owner_type' => 'TestOwner',
             'owner_id' => 'test-owner-123',
@@ -96,7 +95,6 @@ describe('ShippingZoneResolver', function (): void {
     });
 
     it('caches resolution results', function (): void {
-        // Create US zone
         ShippingZone::create([
             'owner_type' => 'TestOwner',
             'owner_id' => 'test-owner-123',
@@ -118,12 +116,10 @@ describe('ShippingZoneResolver', function (): void {
             state: 'NY'
         );
 
-        // First call
         $zone1 = $this->resolver->resolve($address, 'test-owner-123', 'TestOwner');
-        // Second call should use cache
         $zone2 = $this->resolver->resolve($address, 'test-owner-123', 'TestOwner');
 
-        expect($zone1)->toBe($zone2); // Same instance from cache
+        expect($zone1)->toBe($zone2);
         expect($zone1->name)->toBe('US Zone');
     });
 
@@ -157,7 +153,7 @@ describe('ShippingZoneResolver', function (): void {
         $zone2 = $this->resolver->resolve($address, 'test-owner-123', 'TestOwner');
 
         expect($zone2?->name)->toBe('US Zone');
-        expect($zone2)->not->toBe($zone1); // Fresh instance after clear
+        expect($zone2)->not->toBe($zone1);
     });
 
     it('invalidates cached resolutions after a zone changes', function (): void {
@@ -184,7 +180,6 @@ describe('ShippingZoneResolver', function (): void {
     });
 
     it('can get all matching zones', function (): void {
-        // Create US zone
         ShippingZone::create([
             'owner_type' => 'TestOwner',
             'owner_id' => 'test-owner-123',
@@ -196,7 +191,6 @@ describe('ShippingZoneResolver', function (): void {
             'active' => true,
         ]);
 
-        // Create default zone
         ShippingZone::create([
             'owner_type' => 'TestOwner',
             'owner_id' => 'test-owner-123',
@@ -221,12 +215,11 @@ describe('ShippingZoneResolver', function (): void {
 
         $zones = $this->resolver->resolveAll($address, 'test-owner-123', 'TestOwner');
 
-        expect($zones)->toHaveCount(2); // US Zone + Default Zone
-        expect($zones->first()->name)->toBe('US Zone'); // Higher priority first
+        expect($zones)->toHaveCount(2);
+        expect($zones->first()->name)->toBe('US Zone');
     });
 
     it('can check if address is serviceable', function (): void {
-        // Create US zone
         ShippingZone::create([
             'owner_type' => 'TestOwner',
             'owner_id' => 'test-owner-123',
@@ -262,7 +255,6 @@ describe('ShippingZoneResolver', function (): void {
     });
 
     it('can test zone matching with details', function (): void {
-        // Create US zone
         ShippingZone::create([
             'owner_type' => 'TestOwner',
             'owner_id' => 'test-owner-123',
@@ -310,7 +302,6 @@ describe('ShippingZoneResolver', function (): void {
     });
 
     it('provides test result for default zone match', function (): void {
-        // Create only default zone
         ShippingZone::create([
             'owner_type' => 'TestOwner',
             'owner_id' => 'test-owner-123',
@@ -354,7 +345,7 @@ describe('ShippingZoneResolver', function (): void {
 
         ShippingRate::create([
             'zone_id' => $zone->id,
-            'carrier_code' => null, // Null carrier code matches all carriers
+            'carrier_code' => null,
             'method_code' => 'standard',
             'name' => 'Standard Shipping',
             'calculation_type' => 'flat',
@@ -364,7 +355,7 @@ describe('ShippingZoneResolver', function (): void {
 
         ShippingRate::create([
             'zone_id' => $zone->id,
-            'carrier_code' => null, // Null carrier code matches all carriers
+            'carrier_code' => null,
             'method_code' => 'express',
             'name' => 'Express Shipping',
             'calculation_type' => 'flat',
@@ -372,7 +363,6 @@ describe('ShippingZoneResolver', function (): void {
             'active' => true,
         ]);
 
-        // Create a fresh resolver to avoid cache issues
         $resolver = new ShippingZoneResolver;
 
         $address = new AddressData(

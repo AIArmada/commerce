@@ -18,7 +18,6 @@ it('pins the verified Saint-Martin single collectivity and code 97150', function
 
     $postcodes = $source->postalCodes()->collect();
 
-    // UPU mafEn: single code 97150 left of the locality.
     expect($postcodes)->toHaveCount(1)
         ->and((string) $postcodes->first()->code)->toBe('97150')
         ->and((string) $postcodes->first()->areaSourceId)->toBe('mf:overseas_collectivity:saint-martin')

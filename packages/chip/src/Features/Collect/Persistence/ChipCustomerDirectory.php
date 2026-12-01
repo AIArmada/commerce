@@ -59,8 +59,6 @@ final class ChipCustomerDirectory implements ChipCustomerDirectoryInterface
                 'CHIP customer lookup requires an owner or explicit global context.'
             );
 
-            // Apply the ambient scope explicitly instead of relying on the
-            // implicit global scope, so the ownership boundary stays visible.
             $query->withoutOwnerScope();
 
             if ($resolved instanceof Model) {

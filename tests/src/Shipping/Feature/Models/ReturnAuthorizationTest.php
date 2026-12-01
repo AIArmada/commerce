@@ -169,7 +169,7 @@ describe('ReturnAuthorization Model', function (): void {
         $noExpiry = ReturnAuthorization::create([
             'owner_type' => 'TestOwner',
             'owner_id' => 'test-owner-123',
-            'status' => 'approved', // Not pending
+            'status' => 'approved',
             'type' => 'refund',
             'reason' => 'defective',
             'expires_at' => now()->subDay(),
@@ -270,7 +270,6 @@ describe('ReturnAuthorization Model', function (): void {
             'reason' => 'defective',
         ]);
 
-        // Create a return shipment associated with this RMA
         $returnShipment = Shipment::create([
             'owner_type' => 'TestOwner',
             'owner_id' => 'test-owner-123',

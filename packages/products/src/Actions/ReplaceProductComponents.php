@@ -68,9 +68,6 @@ final readonly class ReplaceProductComponents
             }
 
             if ($parentVariant instanceof Variant) {
-                // Re-read the selected tier under the same transaction as the
-                // graph replacement. A stale enabled flag must not allow the
-                // final component of a published tier to be removed.
                 $parentVariant = Variant::query()
                     ->whereKey($parentVariant->getKey())
                     ->where('product_id', $parent->getKey())
@@ -104,8 +101,6 @@ final readonly class ReplaceProductComponents
 
             $current = $this->service->componentsFor($parent, $parentVariant);
 
-            // Recalculate the persisted parent shipping flag from the exact
-            // composition, including when a draft package becomes empty.
             if (! $parent->save()) {
                 throw new RuntimeException('Composite shipping synchronization was cancelled.');
             }

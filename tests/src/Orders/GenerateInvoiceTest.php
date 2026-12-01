@@ -24,7 +24,6 @@ describe('GenerateInvoice Action', function (): void {
             $action = new GenerateInvoice;
             $path = storage_path('app/test-invoice.pdf');
 
-            // Mock the PDF facade to avoid actual file generation
             $mockBuilder = Mockery::mock(PdfBuilder::class);
             $mockBuilder->shouldReceive('format')->andReturnSelf();
             $mockBuilder->shouldReceive('margins')->andReturnSelf();

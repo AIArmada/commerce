@@ -108,7 +108,6 @@ final class ValidationRuleBuilder
         }
 
         if ($type === FeedbackQuestionType::Matrix || $type === FeedbackQuestionType::Likert) {
-            // Matrix/Likert payloads may be a single selected value or a per-row map.
             $rules[] = $this->optionMembershipRule($question, false);
 
             return $rules;

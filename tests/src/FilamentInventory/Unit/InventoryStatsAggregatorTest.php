@@ -49,7 +49,6 @@ beforeEach(function (): void {
     ]);
     app(ReservationStockStore::class)->reserve($levelB->id, 1);
 
-    // Movement history within window
     InventoryMovement::create([
         'inventoryable_type' => 'Product',
         'inventoryable_id' => 'sku-1',

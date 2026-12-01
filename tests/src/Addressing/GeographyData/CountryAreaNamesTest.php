@@ -660,8 +660,6 @@ it('resolves canonical area names', function (string $provider, array $expected)
     ]],
 
     'Montserrat' => [MontserratGeographyProvider::class, [
-        // B1: Saint Patrick was a phantom parish (a destroyed
-        // village, GeoNames PPLW); only three parishes exist.
         'ms:parish:saint-georges' => 'Saint Georges',
     ]],
 

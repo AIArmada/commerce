@@ -78,16 +78,12 @@ abstract class OrdersEngineTestCase extends Orchestra
         $app['config']->set('orders.integrations.docs.enabled', false);
         $app['config']->set('orders.notifications.payment_confirmation.enabled', false);
 
-        // Keep the owen-it auditing observer and spatie activity logging
-        // inert: the engine database only carries the orders schema.
         $app['config']->set('audit.enabled', false);
         $app['config']->set('activitylog.enabled', false);
     }
 
     protected function getPackageProviders($app): array
     {
-        // ActionServiceProvider is discovery-registered in host apps; it turns
-        // the AsAction outbox commands into resolvable console commands.
         return [
             CommerceSupportServiceProvider::class,
             ActionServiceProvider::class,

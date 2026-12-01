@@ -55,7 +55,7 @@ describe('Product data object with Money', function (): void {
         $totalPrice = $product->getTotalPrice();
 
         expect($totalPrice)->toBeInstanceOf(Money::class)
-            ->and($totalPrice->getAmount())->toBe(41139); // (39800 - 990) x 1.06, half-up
+            ->and($totalPrice->getAmount())->toBe(41139);
     });
 
     it('honors the total price override in local totals', function (): void {

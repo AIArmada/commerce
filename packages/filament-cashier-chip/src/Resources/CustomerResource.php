@@ -99,8 +99,6 @@ final class CustomerResource extends BaseCashierChipResource
             return false;
         }
 
-        // The relation manager is bound to the `subscriptions` relationship
-        // name; registering it for chipSubscriptions-only models crashes.
         return method_exists($modelClass, 'subscriptions');
     }
 }

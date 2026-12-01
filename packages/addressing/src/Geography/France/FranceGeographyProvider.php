@@ -69,8 +69,6 @@ class FranceGeographyProvider implements CountryAddressAreaMetadataProvider, Cou
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Area names use French official forms, so the type labels use
-        // the French administrative terms.
         return [
             'region' => 'Région',
             'department' => 'Département',
@@ -80,8 +78,6 @@ class FranceGeographyProvider implements CountryAddressAreaMetadataProvider, Cou
     /** @return list<array{state_code: string, type_labels: array<string, string>}> */
     public function stateAreaTypeLabels(): array
     {
-        // Metropolitan and overseas regions share the same terms; Corsica's
-        // single-territory collectivity is still typed region.
         return [];
     }
 

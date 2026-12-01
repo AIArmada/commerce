@@ -61,7 +61,6 @@ it('counts usage for free orders through the fulfillment event', function (): vo
 });
 
 it('registers promotion usage on the fulfillment event', function (): void {
-    // PromotionsServiceProvider is not auto-loaded by the suite TestCase.
     app()->register(PromotionsServiceProvider::class);
 
     expect(Event::getRawListeners()[OrderFulfillmentRequired::class] ?? [])

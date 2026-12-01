@@ -242,8 +242,6 @@ abstract class AddressingGeographyTestCase extends Orchestra
 
         $countDeclared = static fn (array $declared): int => array_sum(array_map(count(...), $declared));
 
-        // The metadata sync silently skips dangling declarations, so declared
-        // rows must equal persisted rows: any gap is dropped data.
         $persistedRoles = AddressAreaRole::query()
             ->where('source', $providerKey)
             ->whereHas('area', fn ($query) => $query->where('country_id', $countryKey))

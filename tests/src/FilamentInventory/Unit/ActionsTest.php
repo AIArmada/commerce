@@ -155,7 +155,6 @@ it('executes cycle count action for both no-variance and variance cases', functi
     $callback = $action->getActionFunction();
     expect($callback)->not()->toBeNull();
 
-    // variance 0 branch
     $callback($item, [
         'location_id' => $location->id,
         'system_quantity' => 10,
@@ -163,7 +162,6 @@ it('executes cycle count action for both no-variance and variance cases', functi
         'counter' => 'Alice',
     ]);
 
-    // variance branch (triggers adjustment)
     $callback($item, [
         'location_id' => $location->id,
         'system_quantity' => 10,

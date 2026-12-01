@@ -59,7 +59,6 @@ it('preserves provider identity and terminal timestamp on a completed replay', f
 
     Event::assertDispatchedTimes(OrderRefunded::class, 1);
 
-    // Replay with a different provider id must not replace identity or timestamp.
     $action->completePending($refund->fresh(), 'provider-second');
 
     $order->refresh();

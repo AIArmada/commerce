@@ -30,11 +30,9 @@ it('pins the B17-verified 00002 fix and post-merger legs', function (): void {
 
     $byCode = $postcodes->groupBy->code;
 
-    // 00002 is Posti's own FI-00002 Helsinki (GN Hattula row is inconsistent).
     expect($byCode->get('00002')->first()->areaSourceId)->toBe('fi:city:helsinki')
         ->and($byCode->get('00100')->first()->areaSourceId)->toBe('fi:city:helsinki');
 
-    // Merged municipalities keep old codes under successor legs.
     foreach (['19410', '19430', '19480'] as $code) {
         expect($byCode->get($code)->first()->areaSourceId)->toBe('fi:municipality:mantyharju');
     }

@@ -17,14 +17,12 @@ return new class extends Migration
             $table->string('exemptable_type');
             $table->string('exemptable_id');
 
-            // Optional: specific zone or null for all zones
             $table->foreignUuid('tax_zone_id')->nullable();
 
             $table->string('reason');
             $table->string('certificate_number')->nullable();
             $table->string('document_path')->nullable();
 
-            // Status: pending, approved, rejected
             $table->string('status')->default('pending');
             $table->text('rejection_reason')->nullable();
 

@@ -57,7 +57,6 @@ final class CartIntegrationRegistrar
             $this->handlePaymentSuccess($event);
         });
 
-        // Handle payment failure (release inventory, etc.)
         if (config('cashier.cart.handle_failure', true)) {
             $this->events->listen(PaymentFailed::class, function (PaymentFailed $event): void {
                 $this->handlePaymentFailure($event);
@@ -70,7 +69,6 @@ final class CartIntegrationRegistrar
      */
     private function extendCartManager(): void
     {
-        // Add checkout macro to cart manager if configured
         if (! config('cashier.cart.register_checkout_macro', true)) {
             return;
         }
@@ -119,12 +117,10 @@ final class CartIntegrationRegistrar
                 );
             }
 
-            // Record affiliate conversion if affiliates package is present
             if (class_exists(AffiliatesServiceProvider::class)) {
                 $this->recordAffiliateConversion($cart, $event);
             }
 
-            // Clear the cart
             if (config('cashier.cart.clear_on_success', true)) {
                 $cart->destroy();
             }

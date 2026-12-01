@@ -29,9 +29,6 @@ final class TaxShowcaseSeeder extends Seeder
     {
         $this->command->info('🎭 Creating Tax Showcase Data...');
 
-        // =====================================================================
-        // TAX CLASSES
-        // =====================================================================
         $this->command->info('  → Creating Tax Classes...');
 
         $standardClass = TaxClass::create([
@@ -79,12 +76,8 @@ final class TaxShowcaseSeeder extends Seeder
             'position' => 5,
         ]);
 
-        // =====================================================================
-        // TAX ZONES
-        // =====================================================================
         $this->command->info('  → Creating Tax Zones...');
 
-        // Malaysia - Default Zone
         $malaysiaZone = TaxZone::create([
             'name' => 'Malaysia (All States)',
             'code' => 'MY-ALL',
@@ -98,7 +91,6 @@ final class TaxShowcaseSeeder extends Seeder
             'is_active' => true,
         ]);
 
-        // Malaysia - Labuan (Special Economic Zone)
         $labuanZone = TaxZone::create([
             'name' => 'Labuan (Special Zone)',
             'code' => 'MY-LBN',
@@ -112,7 +104,6 @@ final class TaxShowcaseSeeder extends Seeder
             'is_active' => true,
         ]);
 
-        // Malaysia - Sabah & Sarawak
         $eastMalaysiaZone = TaxZone::create([
             'name' => 'East Malaysia',
             'code' => 'MY-EAST',
@@ -126,7 +117,6 @@ final class TaxShowcaseSeeder extends Seeder
             'is_active' => true,
         ]);
 
-        // Singapore
         $singaporeZone = TaxZone::create([
             'name' => 'Singapore',
             'code' => 'SG',
@@ -140,7 +130,6 @@ final class TaxShowcaseSeeder extends Seeder
             'is_active' => true,
         ]);
 
-        // Thailand
         $thailandZone = TaxZone::create([
             'name' => 'Thailand',
             'code' => 'TH',
@@ -154,7 +143,6 @@ final class TaxShowcaseSeeder extends Seeder
             'is_active' => true,
         ]);
 
-        // Indonesia
         $indonesiaZone = TaxZone::create([
             'name' => 'Indonesia',
             'code' => 'ID',
@@ -168,7 +156,6 @@ final class TaxShowcaseSeeder extends Seeder
             'is_active' => true,
         ]);
 
-        // European Union
         $euZone = TaxZone::create([
             'name' => 'European Union',
             'code' => 'EU',
@@ -182,7 +169,6 @@ final class TaxShowcaseSeeder extends Seeder
             'is_active' => true,
         ]);
 
-        // International (Rest of World)
         $rowZone = TaxZone::create([
             'name' => 'Rest of World',
             'code' => 'ROW',
@@ -196,18 +182,14 @@ final class TaxShowcaseSeeder extends Seeder
             'is_active' => true,
         ]);
 
-        // =====================================================================
-        // TAX RATES
-        // =====================================================================
         $this->command->info('  → Creating Tax Rates...');
 
-        // Malaysia Standard Rates (SST = 10% for services, 6% for goods)
         TaxRate::create([
             'zone_id' => $malaysiaZone->id,
             'tax_class' => 'standard',
             'name' => 'SST Standard (Goods)',
             'description' => 'Sales and Service Tax for standard goods',
-            'rate' => 600, // 6.00%
+            'rate' => 600,
             'is_compound' => false,
             'is_shipping' => true,
             'priority' => 10,
@@ -219,7 +201,7 @@ final class TaxShowcaseSeeder extends Seeder
             'tax_class' => 'digital',
             'name' => 'SST Digital Services',
             'description' => 'Digital service tax',
-            'rate' => 800, // 8.00%
+            'rate' => 800,
             'is_compound' => false,
             'is_shipping' => false,
             'priority' => 10,
@@ -231,7 +213,7 @@ final class TaxShowcaseSeeder extends Seeder
             'tax_class' => 'reduced',
             'name' => 'SST Reduced',
             'description' => 'Reduced rate for essential goods',
-            'rate' => 0, // 0%
+            'rate' => 0,
             'is_compound' => false,
             'is_shipping' => false,
             'priority' => 10,
@@ -243,85 +225,79 @@ final class TaxShowcaseSeeder extends Seeder
             'tax_class' => 'luxury',
             'name' => 'Luxury Tax',
             'description' => 'Additional tax for luxury goods',
-            'rate' => 1000, // 10.00%
-            'is_compound' => true, // Applied after standard tax
+            'rate' => 1000,
+            'is_compound' => true,
             'is_shipping' => false,
             'priority' => 5,
             'is_active' => true,
         ]);
 
-        // Labuan Special Rates
         TaxRate::create([
             'zone_id' => $labuanZone->id,
             'tax_class' => 'standard',
             'name' => 'Labuan Tax Incentive',
             'description' => 'Special economic zone - reduced rate',
-            'rate' => 300, // 3.00%
+            'rate' => 300,
             'is_compound' => false,
             'is_shipping' => true,
             'priority' => 10,
             'is_active' => true,
         ]);
 
-        // East Malaysia Rates
         TaxRate::create([
             'zone_id' => $eastMalaysiaZone->id,
             'tax_class' => 'standard',
             'name' => 'East Malaysia SST',
             'description' => 'Slightly lower rate for East Malaysia',
-            'rate' => 500, // 5.00%
+            'rate' => 500,
             'is_compound' => false,
             'is_shipping' => true,
             'priority' => 10,
             'is_active' => true,
         ]);
 
-        // Singapore GST
         TaxRate::create([
             'zone_id' => $singaporeZone->id,
             'tax_class' => 'standard',
             'name' => 'Singapore GST',
             'description' => 'Goods and Services Tax',
-            'rate' => 900, // 9.00%
+            'rate' => 900,
             'is_compound' => false,
             'is_shipping' => true,
             'priority' => 10,
             'is_active' => true,
         ]);
 
-        // Thailand VAT
         TaxRate::create([
             'zone_id' => $thailandZone->id,
             'tax_class' => 'standard',
             'name' => 'Thailand VAT',
             'description' => 'Value Added Tax',
-            'rate' => 700, // 7.00%
+            'rate' => 700,
             'is_compound' => false,
             'is_shipping' => true,
             'priority' => 10,
             'is_active' => true,
         ]);
 
-        // Indonesia PPN
         TaxRate::create([
             'zone_id' => $indonesiaZone->id,
             'tax_class' => 'standard',
             'name' => 'Indonesia PPN',
             'description' => 'Pajak Pertambahan Nilai',
-            'rate' => 1100, // 11.00%
+            'rate' => 1100,
             'is_compound' => false,
             'is_shipping' => true,
             'priority' => 10,
             'is_active' => true,
         ]);
 
-        // EU VAT (Average)
         TaxRate::create([
             'zone_id' => $euZone->id,
             'tax_class' => 'standard',
             'name' => 'EU VAT Standard',
             'description' => 'Standard EU VAT Rate',
-            'rate' => 2000, // 20.00%
+            'rate' => 2000,
             'is_compound' => false,
             'is_shipping' => true,
             'priority' => 10,
@@ -333,36 +309,30 @@ final class TaxShowcaseSeeder extends Seeder
             'tax_class' => 'reduced',
             'name' => 'EU VAT Reduced',
             'description' => 'Reduced VAT for essential goods',
-            'rate' => 700, // 7.00%
+            'rate' => 700,
             'is_compound' => false,
             'is_shipping' => false,
             'priority' => 10,
             'is_active' => true,
         ]);
 
-        // Rest of World - Zero Rate (Export)
         TaxRate::create([
             'zone_id' => $rowZone->id,
             'tax_class' => 'standard',
             'name' => 'Export (Zero Rate)',
             'description' => 'Zero-rated for international exports',
-            'rate' => 0, // 0%
+            'rate' => 0,
             'is_compound' => false,
             'is_shipping' => false,
             'priority' => 10,
             'is_active' => true,
         ]);
 
-        // =====================================================================
-        // TAX EXEMPTIONS
-        // =====================================================================
         $this->command->info('  → Creating Tax Exemptions...');
 
-        // Get a user for exemptions
         $user = User::first();
 
         if ($user !== null) {
-            // Approved exemption - Government organization
             TaxExemption::create([
                 'exemptable_id' => $user->id,
                 'exemptable_type' => $user->getMorphClass(),
@@ -377,11 +347,10 @@ final class TaxShowcaseSeeder extends Seeder
                 'expires_at' => now()->addYear(),
             ]);
 
-            // Pending exemption - Business
             TaxExemption::create([
                 'exemptable_id' => $user->id,
                 'exemptable_type' => $user->getMorphClass(),
-                'tax_zone_id' => null, // All zones
+                'tax_zone_id' => null,
                 'reason' => 'Registered Non-Profit Organization',
                 'certificate_number' => 'NPO-2024-005678',
                 'document_path' => null,
@@ -392,7 +361,6 @@ final class TaxShowcaseSeeder extends Seeder
                 'expires_at' => now()->addYears(2),
             ]);
 
-            // Rejected exemption
             TaxExemption::create([
                 'exemptable_id' => $user->id,
                 'exemptable_type' => $user->getMorphClass(),
@@ -407,7 +375,6 @@ final class TaxShowcaseSeeder extends Seeder
                 'expires_at' => now()->addYear(),
             ]);
 
-            // Expired exemption (Approved but past expiry)
             TaxExemption::create([
                 'exemptable_id' => $user->id,
                 'exemptable_type' => $user->getMorphClass(),
@@ -419,7 +386,7 @@ final class TaxShowcaseSeeder extends Seeder
                 'rejection_reason' => null,
                 'verified_at' => now()->subYears(2),
                 'starts_at' => now()->subYears(2),
-                'expires_at' => now()->subMonths(6), // Already expired
+                'expires_at' => now()->subMonths(6),
             ]);
         }
 

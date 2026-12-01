@@ -348,7 +348,6 @@ describe('PurchaseBuilder Interface Integration', function (): void {
 
     describe('combined usage', function (): void {
         it('builds complete purchase from checkoutable and customer', function (): void {
-            // Mock line items
             $lineItem = Mockery::mock(LineItemInterface::class);
             $lineItem->shouldReceive('getLineItemName')->andReturn('Premium Widget');
             $lineItem->shouldReceive('getLineItemPrice')->andReturn(Money::MYR(9900));
@@ -357,7 +356,6 @@ describe('PurchaseBuilder Interface Integration', function (): void {
             $lineItem->shouldReceive('getLineItemTaxPercent')->andReturn(6.0);
             $lineItem->shouldReceive('getLineItemCategory')->andReturn('electronics');
 
-            // Mock checkoutable
             $checkoutable = Mockery::mock(CheckoutableInterface::class);
             $checkoutable->shouldReceive('getCheckoutCurrency')->andReturn('MYR');
             $checkoutable->shouldReceive('getCheckoutLineItems')->andReturn([$lineItem]);
@@ -369,7 +367,6 @@ describe('PurchaseBuilder Interface Integration', function (): void {
             $checkoutable->shouldReceive('getCheckoutNotes')->andReturn(null);
             $checkoutable->shouldReceive('getCheckoutMetadata')->andReturn([]);
 
-            // Mock customer
             $customer = Mockery::mock(CustomerInterface::class);
             $customer->shouldReceive('getCustomerEmail')->andReturn('customer@example.com');
             $customer->shouldReceive('getCustomerName')->andReturn('John Customer');
@@ -392,7 +389,6 @@ describe('PurchaseBuilder Interface Integration', function (): void {
                 ->sendReceipt(true)
                 ->toArray();
 
-            // Verify purchase data
             expect($data['purchase']['currency'])->toBe('MYR')
                 ->and($data['purchase']['products'])->toHaveCount(1)
                 ->and($data['purchase']['products'][0]['name'])->toBe('Premium Widget')
@@ -403,15 +399,12 @@ describe('PurchaseBuilder Interface Integration', function (): void {
                 ->and($data['purchase']['total_discount_override'])->toBe(990)
                 ->and($data['purchase']['total_override'])->toBe(8910);
 
-            // Verify reference
             expect($data['reference'])->toBe('ORDER-2025-001');
 
-            // Verify client data
             expect($data['client']['email'])->toBe('customer@example.com')
                 ->and($data['client']['full_name'])->toBe('John Customer')
                 ->and($data['client']['phone'])->toBe('+60123456789');
 
-            // Verify redirects
             expect($data['success_redirect'])->toBe('https://example.com/success')
                 ->and($data['failure_redirect'])->toBe('https://example.com/failed')
                 ->and($data['success_callback'])->toBe('https://example.com/webhooks/chip');

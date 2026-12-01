@@ -248,6 +248,5 @@ it('owner-scopes the RevenueChart widget dataset', function (): void {
     /** @var array<int, float|int|string> $series */
     $series = $data['datasets'][0]['data'];
 
-    // The final data point corresponds to today.
     expect((float) end($series))->toBe(15.0);
 });

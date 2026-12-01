@@ -19,11 +19,11 @@ return new class extends Migration
 
             $table->foreignUuid('option_id');
 
-            $table->string('name'); // e.g., Small, Medium, Large, Red, Blue
+            $table->string('name');
             $table->unsignedInteger('position')->default(0);
 
-            $table->string('swatch_color', 7)->nullable(); // Hex color
-            $table->string('swatch_image')->nullable(); // URL or path
+            $table->string('swatch_color', 7)->nullable();
+            $table->string('swatch_image')->nullable();
 
             $table->{$jsonColumnType}('metadata')->nullable();
 

@@ -320,7 +320,7 @@ describe('StockThresholdService', function (): void {
                 'max_stock' => null,
             ]);
 
-            expect($this->service->getSuggestedReorderQuantity($level))->toBe(35); // (20 * 2) - 5
+            expect($this->service->getSuggestedReorderQuantity($level))->toBe(35);
         });
     });
 

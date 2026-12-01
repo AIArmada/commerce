@@ -66,10 +66,8 @@ final class VoucherWalletStatsWidget extends BaseWidget
         $redeemed = $counts['redeemed'];
         $available = $counts['available'];
 
-        // Calculate unique vouchers in wallets
         $uniqueVouchers = $counts['unique_vouchers'];
 
-        // Calculate unique holders (users/stores/teams) who have vouchers in their wallets
         $uniqueOwners = $counts['unique_holders'];
 
         return [

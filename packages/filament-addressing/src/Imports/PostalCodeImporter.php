@@ -230,10 +230,7 @@ class PostalCodeImporter extends Importer
             ->first() ?? $record;
     }
 
-    public function saveRecord(): void
-    {
-        // The core import action already persisted the row.
-    }
+    public function saveRecord(): void {}
 
     private function buildPostalCodeData(): PostalCodeData
     {

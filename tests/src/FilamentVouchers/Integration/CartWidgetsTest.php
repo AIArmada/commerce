@@ -119,11 +119,9 @@ it('covers cart-related widgets and voucher suggestions', function (): void {
 
     expect($quick->form(Schema::make($quick)))->toBeInstanceOf(Schema::class);
 
-    // Non-cart branch
     $quick->record = null;
     expect(fn () => $quick->applyVoucher())->toThrow(HttpException::class);
 
-    // Cart branch (VoucherException)
     $applicator = Mockery::mock(CartVoucherApplicator::class);
     $applicator->shouldReceive('handle')->once()->with($live, 'FAIL')->andThrow(new VoucherException('Cannot apply'));
     app()->instance(CartVoucherApplicator::class, $applicator);
@@ -132,7 +130,6 @@ it('covers cart-related widgets and voucher suggestions', function (): void {
     $quick->voucherCode = 'FAIL';
     $quick->applyVoucher();
 
-    // Cart branch (Throwable)
     app()->instance(CartInstanceManager::class, new class
     {
         public function resolveForSnapshot(CartSnapshotData $snapshot): object
@@ -144,7 +141,6 @@ it('covers cart-related widgets and voucher suggestions', function (): void {
     $quick->voucherCode = 'ERR';
     $quick->applyVoucher();
 
-    // Cart branch (success)
     app()->instance(CartInstanceManager::class, $manager);
     $applicator = Mockery::mock(CartVoucherApplicator::class);
     $condition = new VoucherCondition(VoucherSnapshot::fromModel($voucher));

@@ -8,10 +8,6 @@ use AIArmada\Jnt\Features\Tracking\Support\JntStatusMapper;
 use AIArmada\Shipping\Contracts\StatusMapperInterface;
 use AIArmada\Shipping\Data\TrackingStatus as NormalizedTrackingStatus;
 
-// ============================================
-// JntStatusMapper Tests
-// ============================================
-
 beforeEach(function (): void {
     $this->mapper = new JntStatusMapper;
 });

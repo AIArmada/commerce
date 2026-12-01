@@ -11,10 +11,6 @@ use AIArmada\Shipping\Data\ShipmentData;
 use AIArmada\Shipping\Data\TrackingStatus;
 use AIArmada\Shipping\Drivers\ManualShippingDriver;
 
-// ============================================
-// ManualShippingDriver Tests
-// ============================================
-
 beforeEach(function (): void {
     $this->driver = new ManualShippingDriver;
 });
@@ -22,7 +18,6 @@ beforeEach(function (): void {
 it('reports no supported capabilities', function (): void {
     $driver = new ManualShippingDriver;
 
-    // Manual driver doesn't support any automated capabilities
     expect($driver->supports(DriverCapability::RateQuotes))->toBeFalse();
     expect($driver->supports(DriverCapability::LabelGeneration))->toBeFalse();
     expect($driver->supports(DriverCapability::Tracking))->toBeFalse();
@@ -51,7 +46,7 @@ it('calculates rates based on weight', function (): void {
         postcode: '40000',
     );
 
-    $packages = [new PackageData(weight: 2000)]; // 2kg
+    $packages = [new PackageData(weight: 2000)];
 
     $rates = $this->driver->getRates($origin, $destination, $packages);
 
@@ -59,12 +54,12 @@ it('calculates rates based on weight', function (): void {
     expect($rates[0])->toBeInstanceOf(RateQuoteData::class);
     expect($rates[0]->carrier)->toBe('manual');
     expect($rates[0]->service)->toBe('standard');
-    expect($rates[0]->rate)->toBe(0); // Default rate is 0
+    expect($rates[0]->rate)->toBe(0);
 });
 
 it('applies custom configuration for rates', function (): void {
     $customDriver = new ManualShippingDriver([
-        'default_rate' => 1000, // RM10.00
+        'default_rate' => 1000,
     ]);
 
     $origin = new AddressData(
@@ -81,11 +76,10 @@ it('applies custom configuration for rates', function (): void {
         postcode: '40000',
     );
 
-    $packages = [new PackageData(weight: 3000)]; // 3kg
+    $packages = [new PackageData(weight: 3000)];
 
     $rates = $customDriver->getRates($origin, $destination, $packages);
 
-    // Manual driver uses flat default_rate
     expect($rates[0]->rate)->toBe(1000);
 });
 
@@ -201,7 +195,7 @@ it('uses custom estimated days from config', function (): void {
 it('applies free shipping when cart total meets threshold', function (): void {
     $customDriver = new ManualShippingDriver([
         'default_rate' => 1500,
-        'free_shipping_threshold' => 10000, // RM100
+        'free_shipping_threshold' => 10000,
     ]);
 
     $origin = new AddressData(
@@ -220,16 +214,15 @@ it('applies free shipping when cart total meets threshold', function (): void {
 
     $packages = [new PackageData(weight: 500)];
 
-    // Cart total above threshold
     $rates = $customDriver->getRates($origin, $destination, $packages, ['cart_total' => 15000]);
 
-    expect($rates[0]->rate)->toBe(0); // Free shipping
+    expect($rates[0]->rate)->toBe(0);
 });
 
 it('does not apply free shipping when cart total below threshold', function (): void {
     $customDriver = new ManualShippingDriver([
         'default_rate' => 1500,
-        'free_shipping_threshold' => 10000, // RM100
+        'free_shipping_threshold' => 10000,
     ]);
 
     $origin = new AddressData(
@@ -248,10 +241,9 @@ it('does not apply free shipping when cart total below threshold', function (): 
 
     $packages = [new PackageData(weight: 500)];
 
-    // Cart total below threshold
     $rates = $customDriver->getRates($origin, $destination, $packages, ['cart_total' => 5000]);
 
-    expect($rates[0]->rate)->toBe(1500); // Default rate
+    expect($rates[0]->rate)->toBe(1500);
 });
 
 it('uses custom currency from config', function (): void {

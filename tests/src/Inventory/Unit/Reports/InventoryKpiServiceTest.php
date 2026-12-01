@@ -102,7 +102,6 @@ describe('InventoryKpiService', function (): void {
         });
 
         it('calculates fill rate from shipments', function (): void {
-            // Full shipment
             InventoryMovement::factory()->create([
                 'inventoryable_type' => $this->item->getMorphClass(),
                 'inventoryable_id' => $this->item->getKey(),
@@ -145,7 +144,6 @@ describe('InventoryKpiService', function (): void {
             $today = CarbonImmutable::now();
             $tomorrow = $today->addDay();
 
-            // Even with just 1 day period, should return a rate
             $rate = $this->service->calculateStockoutRate(
                 $this->item->getMorphClass(),
                 $this->item->getKey(),
@@ -203,7 +201,6 @@ describe('InventoryKpiService', function (): void {
         });
 
         it('calculates accuracy from cycle counts', function (): void {
-            // Accurate count (zero adjustment)
             InventoryMovement::factory()->create([
                 'inventoryable_type' => $this->item->getMorphClass(),
                 'inventoryable_id' => $this->item->getKey(),
@@ -220,7 +217,6 @@ describe('InventoryKpiService', function (): void {
         });
 
         it('reduces accuracy for non-zero adjustments', function (): void {
-            // Inaccurate count
             InventoryMovement::factory()->create([
                 'inventoryable_type' => $this->item->getMorphClass(),
                 'inventoryable_id' => $this->item->getKey(),

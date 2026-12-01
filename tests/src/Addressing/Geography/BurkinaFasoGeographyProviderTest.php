@@ -41,7 +41,6 @@ it('ships the post-reform composition with the Boulkiemdé accent fix', function
     $byId = $areas->keyBy->sourceId;
     $l2 = $areas->where('level', 2);
 
-    // Region -> province counts per the COD-AB Apr-2026 admin1/admin2 table.
     $expected = [
         'bf:region:bankui' => 3, 'bf:region:djoro' => 4, 'bf:region:goulmou' => 2,
         'bf:region:guiriko' => 3, 'bf:region:kadiogo' => 1, 'bf:region:kuilse' => 3,
@@ -57,7 +56,6 @@ it('ships the post-reform composition with the Boulkiemdé accent fix', function
         expect($l2->where('parentSourceId', $region))->toHaveCount($count, $region);
     }
 
-    // M3 accent fix: ISO 3166-2:BF + COD-AB + province article all read Boulkiemdé.
     expect($byId->get('bf:province:boulkiemde')->name)->toBe('Boulkiemdé')
         ->and($byId->get('bf:province:boulkiemde')->code)->toBe('BLK')
         ->and($byId->get('bf:province:boulkiemde')->parentSourceId)->toBe('bf:region:nando');
@@ -77,21 +75,20 @@ it('links the 467 La Poste finder codes to their provinces', function (): void {
     $byCode = $postcodes->groupBy->code;
     $primary = static fn (string $code): string => (string) $byCode->get($code)->firstWhere('isPrimary', true)->areaSourceId;
 
-    // UPU BFA profile examples + finder-verified split-province and homonym anchors.
-    expect($primary('10000'))->toBe('bf:province:kadiogo') // OUAGADOUGOU commune
-        ->and($primary('10010'))->toBe('bf:province:kadiogo') // CISSIN quartier
-        ->and($primary('70000'))->toBe('bf:province:boulgou') // TENKODOGO
-        ->and($primary('90200'))->toBe('bf:province:houet') // BAMA commune
-        ->and($primary('91001'))->toBe('bf:province:kenedougou') // ORODARA agence (UPU 91001 BAMA is illustrative)
-        ->and($primary('31000'))->toBe('bf:province:bazega') // KOMBISSIRI
-        ->and($primary('62200'))->toBe('bf:province:karo-peli') // ARBINDA
-        ->and($primary('62000'))->toBe('bf:province:djelgodji') // DJIBO
-        ->and($primary('79250'))->toBe('bf:province:dyamongou') // KANTCHARI
-        ->and($primary('79000'))->toBe('bf:province:gobnangou') // DIAPAGA
-        ->and($primary('70500'))->toBe('bf:province:boulgou') // BOUSSOUMA (Boulgou homonym)
-        ->and($primary('50250'))->toBe('bf:province:sandbondtenga') // BOUSSOUMA (Sanmatenga homonym)
-        ->and($primary('70550'))->toBe('bf:province:boulgou') // CINKANSE postal locality
-        ->and($primary('42350'))->toBe('bf:province:sissili'); // NIAMBOURI (= Niabouri)
+    expect($primary('10000'))->toBe('bf:province:kadiogo')
+        ->and($primary('10010'))->toBe('bf:province:kadiogo')
+        ->and($primary('70000'))->toBe('bf:province:boulgou')
+        ->and($primary('90200'))->toBe('bf:province:houet')
+        ->and($primary('91001'))->toBe('bf:province:kenedougou')
+        ->and($primary('31000'))->toBe('bf:province:bazega')
+        ->and($primary('62200'))->toBe('bf:province:karo-peli')
+        ->and($primary('62000'))->toBe('bf:province:djelgodji')
+        ->and($primary('79250'))->toBe('bf:province:dyamongou')
+        ->and($primary('79000'))->toBe('bf:province:gobnangou')
+        ->and($primary('70500'))->toBe('bf:province:boulgou')
+        ->and($primary('50250'))->toBe('bf:province:sandbondtenga')
+        ->and($primary('70550'))->toBe('bf:province:boulgou')
+        ->and($primary('42350'))->toBe('bf:province:sissili');
 });
 
 it('keeps every code inside its province prefix block', function (): void {
@@ -99,7 +96,6 @@ it('keeps every code inside its province prefix block', function (): void {
     $rows = array_map(str_getcsv(...), file($dir . '/burkina-faso-postal-code-areas.csv'));
     array_shift($rows);
 
-    // Split provinces share their parent block (62 = ex-Soum, 79 = ex-Tapoa).
     $blocks = [
         '10' => ['bf:province:kadiogo'], '20' => ['bf:province:bassitenga'],
         '21' => ['bf:province:ganzourgou'], '22' => ['bf:province:kourweogo'],

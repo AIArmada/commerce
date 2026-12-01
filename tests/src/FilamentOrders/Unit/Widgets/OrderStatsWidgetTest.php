@@ -49,7 +49,6 @@ it('calculates stats using an owner-scoped query', function (): void {
     $ownerA = TestOwner::query()->create(['name' => 'Owner A']);
     $ownerB = TestOwner::query()->create(['name' => 'Owner B']);
 
-    // Today (owner A): 1 paid order
     $orderA = OwnerContext::withOwner($ownerA, function () use ($ownerA): Order {
         $order = Order::query()->make([
             'status' => Created::class,
@@ -67,7 +66,6 @@ it('calculates stats using an owner-scoped query', function (): void {
         return $order;
     });
 
-    // Today (owner B): should be ignored
     $orderB = OwnerContext::withOwner($ownerB, function () use ($ownerB): Order {
         $order = Order::query()->make([
             'status' => Created::class,
@@ -85,7 +83,6 @@ it('calculates stats using an owner-scoped query', function (): void {
         return $order;
     });
 
-    // Today (global): 1 paid order
     $orderGlobal = OwnerContext::withOwner(null, function (): Order {
         $order = Order::query()->create([
             'owner_type' => null,
@@ -115,7 +112,6 @@ it('calculates stats using an owner-scoped query', function (): void {
         $order->save();
     });
 
-    // Yesterday (owner A): 1 paid order
     $orderYesterday = OwnerContext::withOwner($ownerA, function () use ($ownerA): Order {
         $order = Order::query()->make([
             'status' => Created::class,

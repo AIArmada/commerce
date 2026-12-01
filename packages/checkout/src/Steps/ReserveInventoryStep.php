@@ -111,9 +111,6 @@ final class ReserveInventoryStep extends AbstractCheckoutStep
                 $line = CartLineSnapshot::fromArray($item);
 
                 if ($line->hasComponents()) {
-                    // The composite parent is commercial identity only. Only
-                    // actual component inventory is reserved, and each package
-                    // quantity multiplies its per-package component quantity.
                     foreach ($line->expandedComponents() as $component) {
                         if (! $component['tracks_inventory']) {
                             continue;
@@ -178,9 +175,6 @@ final class ReserveInventoryStep extends AbstractCheckoutStep
                 'expires_in' => $reservationTtl,
             ]);
         } catch (InsufficientInventoryException $e) {
-            // A short component is a shopper-facing stock change, not an
-            // infrastructure fault: fail the step so compensation releases the
-            // partial reservation and the shopper can review the cart.
             return $this->failed('The selected quantity is no longer available.', [
                 'inventory' => $e->getMessage(),
             ]);

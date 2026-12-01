@@ -155,10 +155,8 @@ final class DocEmailService implements DocumentEmailSender
         $trigger = $trigger ?? $template->trigger ?? 'send';
         $template = $template ?? $this->findTemplate($doc, $trigger);
 
-        // Build variables for template
         $templateVars = $this->buildVariables($doc, $variables);
 
-        // Render subject and body
         $subject = $subjectOverride
             ?? $template?->renderSubject($templateVars)
             ?? $this->getDefaultSubject($doc);
@@ -170,7 +168,6 @@ final class DocEmailService implements DocumentEmailSender
             throw new InvalidArgumentException('Document email subject must be nonempty, at most 255 characters, and contain no control characters.');
         }
 
-        // Create email record
         return OwnerContext::withOwner(OwnerContext::fromTypeAndIdOrFail($doc->owner_type, $doc->owner_id), fn (): DocEmail => $doc->emails()->create([
             'doc_email_template_id' => $template?->id,
             'recipient_email' => $recipientEmail,

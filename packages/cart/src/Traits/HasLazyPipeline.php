@@ -122,7 +122,6 @@ trait HasLazyPipeline
     protected function getSubtotalWithLazyPipeline(): int
     {
         if (! $this->isLazyPipelineEnabled()) {
-            // Ensure dynamic conditions are evaluated before pipeline
             $this->evaluateDynamicConditionsIfDirty();
 
             return $this->evaluateConditionPipeline()->subtotal();
@@ -137,7 +136,6 @@ trait HasLazyPipeline
     protected function getTotalWithLazyPipeline(): int
     {
         if (! $this->isLazyPipelineEnabled()) {
-            // Ensure dynamic conditions are evaluated before pipeline
             $this->evaluateDynamicConditionsIfDirty();
 
             return $this->evaluateConditionPipeline()->total();

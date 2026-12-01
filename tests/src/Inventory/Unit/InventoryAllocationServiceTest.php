@@ -101,7 +101,7 @@ describe('InventoryAllocationService', function (): void {
             ->and(InventoryMovement::query()->where('inventoryable_id', $this->item->getKey())->count())->toBe(3);
         expect($levelA?->quantity_reserved)->toBe(0);
         expect($levelB?->quantity_reserved)->toBe(0);
-        expect($levelA?->quantity_on_hand + $levelB?->quantity_on_hand)->toBe(8); // 16 received - 8 committed
+        expect($levelA?->quantity_on_hand + $levelB?->quantity_on_hand)->toBe(8);
         expect(InventoryAllocation::query()->forCart('cart-3')->count())->toBe(0);
     });
 
@@ -148,7 +148,6 @@ describe('InventoryAllocationService', function (): void {
         $levelA = $this->inventoryService->getLevel($this->item, $this->locationA->id)?->fresh();
         expect($levelA?->quantity_reserved)->toBe(5);
 
-        // Allocate again with same cart - should release first
         $this->allocationService->allocate($this->item, 3, 'cart-realloc');
 
         $levelA = $this->inventoryService->getLevel($this->item, $this->locationA->id)?->fresh();
@@ -156,7 +155,6 @@ describe('InventoryAllocationService', function (): void {
     });
 
     it('release all for cart releases all allocations', function (): void {
-        // Create a second item and allocations
         $item2 = InventoryItem::create(['name' => 'Second Item']);
         $this->inventoryService->receive($item2, $this->locationA->id, 10);
 
@@ -216,7 +214,7 @@ describe('InventoryAllocationService', function (): void {
     it('get total available', function (): void {
         $available = $this->allocationService->getTotalAvailable($this->item);
 
-        expect($available)->toBe(16); // 10 + 6 from setup
+        expect($available)->toBe(16);
     });
 
     it('validate availability returns available true when all items available', function (): void {
@@ -295,7 +293,6 @@ describe('InventoryAllocationService', function (): void {
     it('allocate uses fifo strategy', function (): void {
         config()->set('inventory.allocation_strategy', 'fifo');
 
-        // Location A was created first, so it should be used first
         $allocations = $this->allocationService->allocate($this->item, 5, 'cart-fifo');
 
         expect($allocations)->toHaveCount(1);
@@ -305,10 +302,8 @@ describe('InventoryAllocationService', function (): void {
     it('allocate uses least stock strategy', function (): void {
         config()->set('inventory.allocation_strategy', 'least_stock');
 
-        // LeastStock allocates from locations with MOST available stock first to balance
         $allocations = $this->allocationService->allocate($this->item, 5, 'cart-least');
 
-        // Location A has 10, Location B has 6, so A should be used first
         expect($allocations->first()->location_id)->toBe($this->locationA->id);
     });
 
@@ -317,7 +312,6 @@ describe('InventoryAllocationService', function (): void {
         config()->set('inventory.events.low_inventory', true);
         config()->set('inventory.events.out_of_inventory', true);
 
-        // Allocate and commit all stock from location A
         $this->allocationService->allocate($this->item, 10, 'cart-deplete');
         $this->allocationService->commit('cart-deplete', 'ORD-DEPLETE');
 
@@ -328,11 +322,9 @@ describe('InventoryAllocationService', function (): void {
         Event::fake();
         config()->set('inventory.events.low_inventory', true);
 
-        // Set low stock threshold
         $level = $this->inventoryService->getLevel($this->item, $this->locationA->id);
         $level->update(['reorder_point' => 5]);
 
-        // Allocate 8 of 10, leaving 2 which is below reorder_point of 5
         $this->allocationService->allocate($this->item, 8, 'cart-low');
         $this->allocationService->commit('cart-low', 'ORD-LOW');
 
@@ -342,7 +334,6 @@ describe('InventoryAllocationService', function (): void {
     it('split allocation disabled requires single location', function (): void {
         config()->set('inventory.allow_split_allocation', false);
 
-        // Can't allocate 12 because neither location has enough (A has 10, B has 6)
         expect(fn () => $this->allocationService->allocate($this->item, 12, 'cart-no-split'))
             ->toThrow(InsufficientInventoryException::class, 'Insufficient inventory');
     });

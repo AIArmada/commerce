@@ -32,7 +32,6 @@ describe('CleanWebhooksCommand', function (): void {
     });
 
     it('shows count and does not delete in dry-run mode', function (): void {
-        // Create old webhook
         Webhook::forceCreate([
             'title' => 'Test Webhook',
             'event_type' => 'purchase.paid',
@@ -50,11 +49,10 @@ describe('CleanWebhooksCommand', function (): void {
             ->expectsOutput('Dry run mode - no webhooks will be deleted.')
             ->assertSuccessful();
 
-        expect(Webhook::count())->toBe(1); // Still exists
+        expect(Webhook::count())->toBe(1);
     });
 
     it('deletes webhooks when confirmed', function (): void {
-        // Create old webhook
         Webhook::forceCreate([
             'title' => 'Test Webhook',
             'event_type' => 'purchase.paid',
@@ -94,7 +92,7 @@ describe('CleanWebhooksCommand', function (): void {
             ->expectsOutput('Operation cancelled.')
             ->assertSuccessful();
 
-        expect(Webhook::count())->toBe(1); // Still exists
+        expect(Webhook::count())->toBe(1);
     });
 
     it('respects custom days option', function (): void {
@@ -104,18 +102,16 @@ describe('CleanWebhooksCommand', function (): void {
             'events' => ['purchase.paid'],
             'payload' => ['test' => 'data'],
             'status' => 'processed',
-            'created_at' => now()->subDays(10), // Only 10 days old
+            'created_at' => now()->subDays(10),
             'created_on' => now()->subDays(10)->timestamp,
             'updated_on' => now()->subDays(10)->timestamp,
             'callback' => 'http://example.com/webhook',
         ]);
 
-        // Default 30 days should not find it
         $this->artisan(CleanWebhooksCommand::class, ['--days' => 30])
             ->expectsOutput('No webhooks found matching the criteria.')
             ->assertSuccessful();
 
-        // 5 days should find it
         $this->artisan(CleanWebhooksCommand::class, ['--days' => 5, '--dry-run' => true])
             ->expectsOutputToContain('Found 1 webhook(s)')
             ->assertSuccessful();
@@ -134,12 +130,10 @@ describe('CleanWebhooksCommand', function (): void {
             'callback' => 'http://example.com/webhook',
         ]);
 
-        // Default status 'processed' should not find 'failed'
         $this->artisan(CleanWebhooksCommand::class, ['--status' => 'processed'])
             ->expectsOutput('No webhooks found matching the criteria.')
             ->assertSuccessful();
 
-        // status 'all' should find it
         $this->artisan(CleanWebhooksCommand::class, ['--status' => 'all', '--dry-run' => true])
             ->expectsOutputToContain('Found 1 webhook(s)')
             ->assertSuccessful();
@@ -209,7 +203,6 @@ describe('RetryWebhooksCommand', function (): void {
 
         $this->app->instance(WebhookRetryManager::class, $retryManager);
 
-        // With limit 2, should only show 2
         $this->artisan(RetryWebhooksCommand::class, ['--limit' => 2, '--dry-run' => true])
             ->expectsOutputToContain('Found 2 webhook(s) eligible for retry')
             ->assertSuccessful();

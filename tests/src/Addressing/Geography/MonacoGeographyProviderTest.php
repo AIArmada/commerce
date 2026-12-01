@@ -29,7 +29,6 @@ it('pins the verified Monaco ISO quarter codes', function (): void {
     $areas = app(MonacoGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
 
-    // ISO 3166-2:MC codes, exact set (B5 re-verified).
     expect($byId->get('mc:quarter:fontvieille')->code)->toBe('FO')
         ->and($byId->get('mc:quarter:monaco-ville')->code)->toBe('MO')
         ->and($byId->get('mc:quarter:monte-carlo')->code)->toBe('MC')

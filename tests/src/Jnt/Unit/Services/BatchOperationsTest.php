@@ -12,7 +12,6 @@ use Illuminate\Support\Facades\Http;
 
 function createTestService(): JntExpressService
 {
-    // Force sync driver for concurrency facade globally
     config(['concurrency.default' => 'sync']);
 
     $service = new JntExpressService(
@@ -36,7 +35,6 @@ function createTestService(): JntExpressService
         ]
     );
 
-    // Bind instance to container so static tasks in Concurrency::run() resolve this configured instance
     app()->instance(JntExpressService::class, $service);
 
     return $service;
@@ -104,7 +102,7 @@ describe('Batch Create Orders', function (): void {
         expect($result['failed'])->toHaveCount(1);
         expect($result['successful'][0]->orderId)->toBe('ORDER1');
         expect($result['successful'][1]->orderId)->toBe('ORDER3');
-        expect($result['failed'][0]['orderId'])->toBe('ORDER2'); // The 2nd order (ORDER2) is the one that failed
+        expect($result['failed'][0]['orderId'])->toBe('ORDER2');
         expect($result['failed'][0]['error'])->toContain('500');
     });
 
@@ -196,7 +194,6 @@ describe('Batch Track Parcels', function (): void {
         expect($result['failed'])->toHaveCount(1);
         expect($result['failed'][0]['identifier'])->toBe('ORDER2');
         expect($result['failed'][0]['type'])->toBe('orderId');
-        // Exception object is not returned across concurrent boundaries
     });
 
     it('returns empty arrays when no identifiers provided', function (): void {
@@ -302,7 +299,6 @@ describe('Batch Print Waybills', function (): void {
         expect($result['successful'])->toHaveCount(2);
         expect($result['failed'])->toHaveCount(0);
 
-        // Verify that printOrder was called twice (once for each order)
         Http::assertSentCount(2);
     });
 
@@ -320,7 +316,6 @@ describe('Batch Print Waybills', function (): void {
         expect($result['failed'])->toHaveCount(1);
         expect($result['failed'][0]['orderId'])->toBe('ORDER2');
         expect($result['failed'][0])->toHaveKey('error');
-        // Exception object is not returned across concurrent boundaries
     });
 
     it('returns empty arrays when no order IDs provided', function (): void {
@@ -345,7 +340,6 @@ describe('Batch Operations - Integration Scenarios', function (): void {
                 ->push(['code' => '1', 'msg' => 'success', 'data' => ['content' => 'PDF2']]),
         ]);
 
-        // Step 1: Create orders
         $createResult = createTestService()->batchCreateOrders([
             ['txlogisticId' => 'ORDER1', 'sender' => [], 'receiver' => [], 'items' => [], 'packageInfo' => []],
             ['txlogisticId' => 'ORDER2', 'sender' => [], 'receiver' => [], 'items' => [], 'packageInfo' => []],
@@ -353,13 +347,11 @@ describe('Batch Operations - Integration Scenarios', function (): void {
 
         expect($createResult['successful'])->toHaveCount(2);
 
-        // Step 2: Track orders
         $orderIds = array_map(fn (OrderData $order): string => $order->orderId, $createResult['successful']);
         $trackResult = createTestService()->batchTrackParcels(orderIds: $orderIds);
 
         expect($trackResult['successful'])->toHaveCount(2);
 
-        // Step 3: Print waybills
         $printResult = createTestService()->batchPrintWaybills(orderIds: $orderIds);
 
         expect($printResult['successful'])->toHaveCount(2);

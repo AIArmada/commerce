@@ -11,7 +11,6 @@ use AIArmada\Affiliates\Features\Conversions\States\QualifiedConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\States\Active;
 
-// CommissionRuleCalculation Tests
 test('CommissionRuleCalculation calculate returns CommissionCalculationResult', function (): void {
     $engine = app(CommissionRuleCalculation::class);
 
@@ -118,6 +117,5 @@ test('CommissionRuleCalculation getApplicableRules filters rules and always read
         'priority' => 1,
     ]);
 
-    // A subsequent calculation observes new rules without a mutable tenant-shared cache.
     expect($engine->calculate((string) $affiliate->getKey(), 10000)->appliedRules)->toHaveCount(2);
 });

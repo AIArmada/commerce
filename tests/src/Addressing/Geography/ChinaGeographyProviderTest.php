@@ -33,7 +33,6 @@ it('pins the B19 postal surgery: 16 retargets, 2 swaps, 1 drop, 5 fills', functi
     expect($byCode)->toHaveCount(2353)
         ->and($postcodes)->toHaveCount(2353);
 
-    // GeoNames-admin2 retargets.
     expect($byCode->get('015400')->first()->areaSourceId)->toBe('cn:prefecture_city:bayannur')
         ->and($byCode->get('121000')->first()->areaSourceId)->toBe('cn:prefecture_city:jinzhou')
         ->and($byCode->get('244100')->first()->areaSourceId)->toBe('cn:prefecture_city:tongling')
@@ -42,7 +41,6 @@ it('pins the B19 postal surgery: 16 retargets, 2 swaps, 1 drop, 5 fills', functi
         ->and($byCode->get('317300')->first()->areaSourceId)->toBe('cn:prefecture_city:taizhou-zhejiang')
         ->and($byCode->get('810600')->first()->areaSourceId)->toBe('cn:prefecture_city:haidong');
 
-    // Swaps + drop + surviving twin.
     expect($byCode->has('057800'))->toBeFalse()
         ->and($byCode->get('054900')->first()->areaSourceId)->toBe('cn:prefecture_city:xingtai')
         ->and($byCode->has('040000'))->toBeFalse()
@@ -50,7 +48,6 @@ it('pins the B19 postal surgery: 16 retargets, 2 swaps, 1 drop, 5 fills', functi
         ->and($byCode->has('671100'))->toBeFalse()
         ->and($byCode->get('651100')->first()->areaSourceId)->toBe('cn:prefecture_city:yuxi');
 
-    // Zero-link prefectures now covered + holds kept.
     expect($byCode->get('158100')->first()->areaSourceId)->toBe('cn:prefecture_city:jixi')
         ->and($byCode->get('666100')->first()->areaSourceId)->toBe('cn:autonomous_prefecture:xishuangbanna')
         ->and($byCode->get('838000')->first()->areaSourceId)->toBe('cn:prefecture_city:turpan')

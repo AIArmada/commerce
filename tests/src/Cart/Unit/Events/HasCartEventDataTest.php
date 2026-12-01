@@ -10,7 +10,6 @@ use Tests\Support\Cart\InMemoryStorage;
 
 describe('HasCartEventData trait', function (): void {
     beforeEach(function (): void {
-        // Create a concrete implementation to test the trait
         $this->event = new class implements CartEventInterface
         {
             use HasCartEventData;

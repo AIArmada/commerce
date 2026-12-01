@@ -76,7 +76,6 @@ describe('ExpiryMonitorService', function (): void {
     });
 
     it('gets expiry risk assessment with categorized batches', function (): void {
-        // Critical - expiring in 7 days
         InventoryBatch::factory()->forInventoryable(
             InventoryItem::class,
             $this->item->id,
@@ -88,7 +87,6 @@ describe('ExpiryMonitorService', function (): void {
             'status' => 'active',
         ]);
 
-        // Warning - expiring in 30 days
         InventoryBatch::factory()->forInventoryable(
             InventoryItem::class,
             $this->item->id,
@@ -100,7 +98,6 @@ describe('ExpiryMonitorService', function (): void {
             'status' => 'active',
         ]);
 
-        // Attention - expiring in 90 days
         InventoryBatch::factory()->forInventoryable(
             InventoryItem::class,
             $this->item->id,
@@ -120,7 +117,6 @@ describe('ExpiryMonitorService', function (): void {
     });
 
     it('calculates total at risk value', function (): void {
-        // Critical batch
         InventoryBatch::factory()->forInventoryable(
             InventoryItem::class,
             $this->item->id,
@@ -134,22 +130,20 @@ describe('ExpiryMonitorService', function (): void {
 
         $assessment = $this->service->getExpiryRiskAssessment();
 
-        expect($assessment['total_at_risk_value'])->toBe(1000); // 10 * 100
+        expect($assessment['total_at_risk_value'])->toBe(1000);
     });
 
     it('gets slow moving expiring batches', function (): void {
-        // Batch with more stock than can be sold before expiry
         InventoryBatch::factory()->forInventoryable(
             InventoryItem::class,
             $this->item->id,
         )->create([
             'location_id' => $this->location->id,
             'expires_at' => CarbonImmutable::now()->addDays(10),
-            'quantity_on_hand' => 100, // More than 10 days * 5 daily sales = 50
+            'quantity_on_hand' => 100,
             'status' => 'active',
         ]);
 
-        // Batch that can be sold before expiry
         $item2 = InventoryItem::create(['name' => 'Item 2']);
         InventoryBatch::factory()->forInventoryable(
             InventoryItem::class,
@@ -157,7 +151,7 @@ describe('ExpiryMonitorService', function (): void {
         )->create([
             'location_id' => $this->location->id,
             'expires_at' => CarbonImmutable::now()->addDays(30),
-            'quantity_on_hand' => 10, // Less than 30 days * 5 daily sales = 150
+            'quantity_on_hand' => 10,
             'status' => 'active',
         ]);
 
@@ -168,7 +162,6 @@ describe('ExpiryMonitorService', function (): void {
     });
 
     it('gets disposal candidates', function (): void {
-        // Expired batch
         InventoryBatch::factory()->forInventoryable(
             InventoryItem::class,
             $this->item->id,
@@ -180,7 +173,6 @@ describe('ExpiryMonitorService', function (): void {
             'status' => 'expired',
         ]);
 
-        // Near expiry batch
         $item2 = InventoryItem::create(['name' => 'Item 2']);
         InventoryBatch::factory()->forInventoryable(
             InventoryItem::class,
@@ -220,7 +212,6 @@ describe('ExpiryMonitorService', function (): void {
     });
 
     it('generates expiry alerts', function (): void {
-        // Critical
         InventoryBatch::factory()->forInventoryable(
             InventoryItem::class,
             $this->item->id,
@@ -232,7 +223,6 @@ describe('ExpiryMonitorService', function (): void {
             'status' => 'active',
         ]);
 
-        // Warning
         $item2 = InventoryItem::create(['name' => 'Item 2']);
         InventoryBatch::factory()->forInventoryable(
             InventoryItem::class,

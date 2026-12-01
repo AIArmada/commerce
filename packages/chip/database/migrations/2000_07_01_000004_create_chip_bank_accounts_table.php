@@ -13,26 +13,23 @@ return new class extends Migration
         $tablePrefix = config('chip.database.table_prefix', 'chip_');
 
         Schema::create($tablePrefix . 'bank_accounts', function (Blueprint $table): void {
-            // Core API fields - Bank Account structure from CHIP Send API
             $table->integer('id')->primary(); // API uses integer IDs, not UUIDs
 
-            $table->string('account_number'); // Account number (length varies by bank)
+            $table->string('account_number');
             $table->string('bank_code', 10)
                 ->comment('Expected CHIP bank codes such as MBBEMYKL, HLBBMYKL, etc.');
             $table->string('name');
 
-            // Status and verification - exact states from API
             $table->string('status', 16)
                 ->default('pending')
                 ->comment('Backed by AIArmada\\Chip\\Enums\\BankAccountStatus enum.');
             $table->integer('group_id')->nullable();
-            $table->string('reference'); // Unique submission reference
+            $table->string('reference');
 
             $table->boolean('is_debiting_account')->default(false);
             $table->boolean('is_crediting_account')->default(false);
 
-            // API timestamps (DateTime strings)
-            $table->timestampTz('created_at'); // Object creation time in UTC
+            $table->timestampTz('created_at');
             $table->timestampTz('updated_at');
             $table->timestampTz('deleted_at')->nullable();
 

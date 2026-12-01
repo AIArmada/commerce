@@ -119,7 +119,6 @@ test('owner scoped bonus awards isolate between tenants', function (): void {
         'minimum_payout_minor' => 5000,
     ]);
 
-    // Award bonus under owner1
     OwnerContext::withOwner($owner1, function () use ($affiliate1): void {
         $conversion = AffiliateConversion::create([
             'commission_currency' => 'USD',
@@ -136,7 +135,6 @@ test('owner scoped bonus awards isolate between tenants', function (): void {
         expect($conversion->owner_id)->not->toBeNull();
     });
 
-    // Award bonus under owner2
     OwnerContext::withOwner($owner2, function () use ($affiliate2): void {
         $conversion = AffiliateConversion::create([
             'commission_currency' => 'USD',
@@ -153,7 +151,6 @@ test('owner scoped bonus awards isolate between tenants', function (): void {
         expect($conversion->owner_id)->not->toBeNull();
     });
 
-    // Verify isolation: each owner sees only their own conversion
     OwnerContext::withOwner($owner1, function (): void {
         $count = AffiliateConversion::forOwner()->count();
         expect($count)->toBe(1);

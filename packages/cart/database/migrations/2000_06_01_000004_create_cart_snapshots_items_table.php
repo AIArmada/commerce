@@ -18,9 +18,9 @@ return new class extends Migration
         Schema::create($tableName, function (Blueprint $table) use ($jsonType, $usePostgresGin, $tableName): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('cart_id');
-            $table->string('item_id')->index(); // The original cart item ID
+            $table->string('item_id')->index();
             $table->string('name');
-            $table->unsignedInteger('price'); // Price in cents (from Money object)
+            $table->unsignedInteger('price');
             $table->unsignedInteger('quantity');
             $table->{$jsonType}('attributes')->nullable();
             $table->{$jsonType}('conditions')->nullable();

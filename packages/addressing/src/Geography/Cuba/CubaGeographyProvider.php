@@ -69,7 +69,6 @@ class CubaGeographyProvider implements CountryAddressAreaMetadataProvider, Count
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Spanish administrative terms.
         return [
             'province' => 'Provincia',
             'special_municipality' => 'Municipio Especial',

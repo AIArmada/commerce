@@ -20,18 +20,6 @@ beforeEach(function (): void {
     config()->set('cashier.tests.owner.enabled', false);
 });
 
-/*
-|--------------------------------------------------------------------------
-| CHK-10: provider customer identity is frozen through the real SDK
-|--------------------------------------------------------------------------
-|
-| A frozen checkout request carries the Stripe customer observed at claim
-| time. The installed Stripe SDK is the transport seam: these tests capture
-| the outbound PaymentIntent parameters and prove that mutating the local
-| billable (or leaving its stripe_id null) cannot change a replay.
-|
-*/
-
 final class Chk10StripeTransportClient implements ClientInterface
 {
     /** @var list<array{params: array<string, mixed>, headers: list<string>}> */
@@ -155,8 +143,6 @@ it('sends the frozen Stripe customer after the billable stripe_id mutates', func
             'providerCustomerId' => 'cus_frozen_chk10',
         ]);
 
-        // The same persisted customer changes its provider identity after the
-        // request was frozen. The replay must still target the frozen customer.
         OwnerContext::withOwner(null, static function () use ($billable): void {
             $billable->forceFill([
                 'stripe_id' => 'cus_mutated_chk10',

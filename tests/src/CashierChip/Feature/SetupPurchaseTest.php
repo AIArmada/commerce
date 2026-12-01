@@ -15,7 +15,6 @@ beforeEach(function (): void {
         'chip_id' => 'cli_test123',
     ]);
 
-    // Add the client to the fake so getClient works
     Cashier::getFake()->getFakeClient()->createClient([
         'id' => $this->user->chip_id,
         'email' => $this->user->email,
@@ -50,8 +49,6 @@ describe('createSetupPurchase', function (): void {
     });
 
     it('creates purchase with skip_capture and force_recurring flags', function (): void {
-        // The fake client's createPurchase method stores the data
-        // We can verify the purchase was created with correct parameters
         $purchase = $this->user->createSetupPurchase([
             'idempotency_key' => 'setup-attempt-3',
             'chip' => [

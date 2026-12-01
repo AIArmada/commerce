@@ -79,7 +79,6 @@ class MadagascarGeographyProvider implements CountryAddressAreaMetadataProvider,
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Malagasy administrative terms.
         return [
             'province' => 'Faritany',
             'region' => 'Faritra',

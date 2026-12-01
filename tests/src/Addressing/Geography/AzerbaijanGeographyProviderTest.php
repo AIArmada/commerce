@@ -66,8 +66,6 @@ it('pins the verified Azerbaijan tree of 78 first-level areas', function (): voi
 
     $byId = $areas->keyBy->sourceId;
 
-    // ISO 3166-2:AZ codes, including the non-obvious ones (CAB/CAL/CUL/QOB/
-    // GYG/UCA/XAC/XIZ/XCI/XVD); NX is the autonomous republic.
     expect($byId->get('az:autonomous_republic:nakhchivan')->code)->toBe('NX')
         ->and($byId->get('az:district:jabrayil')->code)->toBe('CAB')
         ->and($byId->get('az:district:jalilabad')->code)->toBe('CAL')
@@ -93,12 +91,10 @@ it('bundles the 1186 district postcodes as single primary L1 links', function ()
 
     $byCode = $postcodes->keyBy->code;
 
-    // UPU AZE profile anchors: AZ1010/AZ1014/AZ1000 Baku.
     expect((string) $byCode->get('AZ 1010')->areaSourceId)->toBe('az:municipality:baku')
         ->and((string) $byCode->get('AZ 1014')->areaSourceId)->toBe('az:municipality:baku')
         ->and((string) $byCode->get('AZ 1000')->areaSourceId)->toBe('az:municipality:baku');
 
-    // City/district splits: NN00+eponym+N Sayli branches hold the city.
     expect((string) $byCode->get('AZ 5500')->areaSourceId)->toBe('az:municipality:shaki')
         ->and((string) $byCode->get('AZ 5511')->areaSourceId)->toBe('az:district:shaki')
         ->and((string) $byCode->get('AZ 4200')->areaSourceId)->toBe('az:municipality:lankaran')
@@ -106,13 +102,11 @@ it('bundles the 1186 district postcodes as single primary L1 links', function ()
         ->and((string) $byCode->get('AZ 6600')->areaSourceId)->toBe('az:municipality:yevlakh')
         ->and((string) $byCode->get('AZ 6611')->areaSourceId)->toBe('az:district:yevlakh');
 
-    // Nominatim-reverse pins (GN coords).
     expect((string) $byCode->get('AZ 8000')->areaSourceId)->toBe('az:district:khizi')
         ->and((string) $byCode->get('AZ 2600')->areaSourceId)->toBe('az:municipality:khankendi')
         ->and((string) $byCode->get('AZ 3900')->areaSourceId)->toBe('az:district:qubadli')
         ->and((string) $byCode->get('AZ 4100')->areaSourceId)->toBe('az:district:lachin');
 
-    // Per-area primary counts (68 of 78 L1 covered; Nakhchivan + Jabrayil gap).
     $counts = $postcodes->countBy(static fn ($row): string => (string) $row->areaSourceId);
 
     expect($counts)->toHaveCount(68)

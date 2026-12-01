@@ -12,8 +12,6 @@ it('pins the verified Aland tree of 16 municipalities', function (): void {
     expect($areas->where('type', 'municipality'))->toHaveCount(16)
         ->and($areas->where('level', 1))->toHaveCount(16);
 
-    // 01-16 synthetic. Names 16/16 vs Municipalities of Aland +
-    // GeoNames AX admin2.
     expect($byId->get('ax:municipality:mariehamn')->code)->toBe('01')
         ->and($byId->get('ax:municipality:jomala')->code)->toBe('02')
         ->and($byId->get('ax:municipality:finstrom')->code)->toBe('03')

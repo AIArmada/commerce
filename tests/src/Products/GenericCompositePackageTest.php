@@ -113,7 +113,6 @@ it('limits mixed packages only by finite component capacity', function (): void 
         ->and($package->compositeAvailability()->components[1]['available'])->toBeNull()
         ->and($package->getBuyableStock())->toBe(4);
 
-    // Applications can impose a finite capacity even on an untracked service.
     $resolver->capacity[(string) $service->id] = 5;
 
     expect($package->compositeAvailability()->packages)->toBe(2)

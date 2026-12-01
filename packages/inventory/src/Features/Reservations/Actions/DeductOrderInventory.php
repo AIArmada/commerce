@@ -54,9 +54,6 @@ final class DeductOrderInventory
             return;
         }
 
-        // A half-null tuple is corrupt data, not a global order: the
-        // resolver maps any null field to global context, so reject the
-        // asymmetric shape before it can run as global work.
         if (($event->owner_type === null) !== ($event->owner_id === null)) {
             Log::warning('Inventory deduction skipped: order owner tuple is half-null.', [
                 'order_id' => $event->order->getKey(),
@@ -65,9 +62,6 @@ final class DeductOrderInventory
             return;
         }
 
-        // This chain runs on the queue worker, where no ambient owner
-        // survives serialization. Restore the order's owner from the
-        // event tuple so owner-scoped lookups resolve correctly.
         try {
             $owner = OwnerContext::fromTypeAndId($event->owner_type, $event->owner_id);
         } catch (InvalidArgumentException $exception) {
@@ -118,10 +112,6 @@ final class DeductOrderInventory
                 return;
             }
 
-            // The event carries a serialized copy: re-read the live
-            // lifecycle under a lock so a delayed deduction never
-            // consumes stock after a terminal transition. Same terminal
-            // set as the outbox relay suppression.
             $fresh = OrderInventoryIdentity::find($event, lock: true);
 
             if ($fresh === null) {

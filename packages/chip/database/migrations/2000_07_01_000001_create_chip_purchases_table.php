@@ -15,40 +15,32 @@ return new class extends Migration
         $tablePrefix = config('chip.database.table_prefix', 'chip_');
 
         Schema::create($tablePrefix . 'purchases', function (Blueprint $table): void {
-            // Core API fields - exact match with CHIP API
             $table->uuid('id')->primary();
             $table->string('type')->default('purchase');
-            $table->bigInteger('created_on'); // Unix timestamp as per API
-            $table->bigInteger('updated_on'); // Unix timestamp as per API
+            $table->bigInteger('created_on');
+            $table->bigInteger('updated_on');
 
-            // Client details - stored as JSON per API structure
             $jsonType = (string) commerce_json_column_type('chip', 'jsonb');
-            $table->{$jsonType}('client'); // Full client object from API
+            $table->{$jsonType}('client');
 
-            // Purchase details - stored as JSON per API structure
-            $table->{$jsonType}('purchase'); // Full purchase object from API
+            $table->{$jsonType}('purchase');
 
-            // Core identifiers - all UUIDs as per API
             $table->uuid('brand_id');
             $table->uuid('company_id')->nullable();
             $table->uuid('user_id')->nullable();
             $table->uuid('billing_template_id')->nullable();
             $table->uuid('client_id')->nullable();
 
-            // Payment details - stored as JSON when present
-            $table->{$jsonType}('payment')->nullable(); // Full payment object from API
+            $table->{$jsonType}('payment')->nullable();
 
-            // Additional API objects
             $table->{$jsonType}('issuer_details');
             $table->{$jsonType}('transaction_data');
             $table->{$jsonType}('status_history');
 
-            // Status and workflow - All official CHIP purchase statuses
             $table->string('status', 32)
                 ->default('created')
                 ->comment('Backed by AIArmada\\Chip\\Contracts\\PurchaseStatus enum.');
 
-            // Analytics denormalized columns for efficient querying
             $table->string('payment_method', 32)->nullable()
                 ->comment('Denormalized from transaction_data for analytics queries.');
             $table->unsignedBigInteger('total_minor')->default(0)
@@ -74,8 +66,8 @@ return new class extends Migration
             $table->string('reference', 128)->nullable();
             $table->string('reference_generated')->nullable();
             $table->text('notes')->nullable();
-            $table->string('issued')->nullable(); // ISO 8601 date format
-            $table->bigInteger('due')->nullable(); // Unix timestamp
+            $table->string('issued')->nullable();
+            $table->bigInteger('due')->nullable();
 
             $table->string('refund_availability', 32)
                 ->default('all')
@@ -124,7 +116,6 @@ return new class extends Migration
             $table->index(['status', 'created_at']);
         });
 
-        // Optional: create GIN index for metadata when using jsonb on PostgreSQL
         if (
             commerce_json_column_type('chip', 'jsonb') === 'jsonb'
             && ConnectionDriver::name(Schema::getConnection()) === 'pgsql'
@@ -132,7 +123,6 @@ return new class extends Migration
             $tableName = $tablePrefix . 'purchases';
             DB::statement("CREATE INDEX chip_purchases_metadata_gin_index ON \"{$tableName}\" USING GIN (\"metadata\")");
 
-            // Add optimized expression indexes for cart_id lookups (PostgreSQL only)
             DB::statement("
                 CREATE INDEX chip_purchases_metadata_cart_id_idx
                 ON {$tablePrefix}purchases ((metadata->>'cart_id'))

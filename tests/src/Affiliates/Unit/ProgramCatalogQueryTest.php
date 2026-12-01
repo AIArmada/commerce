@@ -103,11 +103,9 @@ describe('ProgramCatalogQuery', function (): void {
 
         $snapshot = $this->service->previewById((string) $this->program->getKey())->payload;
 
-        // base rate untouched by variable extras
         expect($snapshot['subjects'][0]['effective']['rate_bp'])->toBe(1000);
         expect($snapshot['variable_extras']['volume_tiers'])->toHaveCount(1);
         expect($snapshot['variable_extras']['promotions'])->toHaveCount(1);
-        // snapshot must not burn promo usage
         expect(AffiliateCommissionPromotion::query()->count())->toBe($usesBefore + 1);
         expect(AffiliateCommissionPromotion::query()->sum('current_uses'))->toBe(0);
     });

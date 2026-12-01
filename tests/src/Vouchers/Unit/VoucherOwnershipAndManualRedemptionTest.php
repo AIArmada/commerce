@@ -136,8 +136,6 @@ it('scopes vouchers to the resolved owner', function (): void {
         'status' => 'active',
     ]);
 
-    // Temporarily bind otherOwner as the resolved owner to create their voucher;
-    // the HasOwner saving guard checks against the resolved context owner.
     $this->app->singleton(OwnerResolverInterface::class, function () use ($otherOwner): OwnerResolverInterface {
         return new class($otherOwner) implements OwnerResolverInterface
         {
@@ -160,7 +158,6 @@ it('scopes vouchers to the resolved owner', function (): void {
         'owner_id' => $otherOwner->getKey(),
     ]);
 
-    // Restore original owner resolver
     $this->app->singleton(OwnerResolverInterface::class, function () use ($owner): OwnerResolverInterface {
         return new class($owner) implements OwnerResolverInterface
         {

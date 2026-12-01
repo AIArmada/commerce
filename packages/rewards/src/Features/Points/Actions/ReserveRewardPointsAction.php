@@ -115,10 +115,6 @@ final readonly class ReserveRewardPointsAction
                     continue;
                 }
 
-                // A concurrent same-key reservation won the operation claim;
-                // collapse onto it only when its bound ownership and terms
-                // match. Mismatched contenders — including disjoint-lot
-                // racers — fail here with no partial effect.
                 if (! RewardUniqueViolation::matches($exception)) {
                     throw $exception;
                 }
@@ -184,10 +180,6 @@ final readonly class ReserveRewardPointsAction
     ): array {
         RewardPointBucketLock::lock($recipientType, $recipientId, $familyKey, $unit);
 
-        // Operation identity first, locks second: the unique claim binds the
-        // logical reservation before any lot is touched, so contenders with
-        // disjoint lots still serialize on the same row. A committed claim
-        // means its movements committed in the same transaction.
         $operation = RewardPointOperationAuthority::claim(
             RewardPointOperationAuthority::KIND_RESERVE,
             $reservationKey,

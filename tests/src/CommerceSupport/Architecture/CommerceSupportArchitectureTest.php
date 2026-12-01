@@ -96,8 +96,6 @@ it('keeps commerce-support Composer requirements free of sibling packages', func
 });
 
 it('keeps addressing composer requirements free of consumer packages', function (): void {
-    // Canonical-addressing doctrine: consumers hard-require addressing;
-    // addressing itself must require nothing beyond the foundation.
     $repositoryPath = dirname(__DIR__, 4);
     $manifest = readCommerceSupportComposerManifest(
         "{$repositoryPath}/packages/addressing/composer.json"
@@ -113,7 +111,6 @@ it('keeps addressing composer requirements free of consumer packages', function 
 });
 
 it('keeps addressing source independent of consumer namespaces', function (): void {
-    // Identity/addressing consumers that must never be imported back.
     $consumerNamespaces = [
         'AIArmada\\Customers',
         'AIArmada\\Persons',

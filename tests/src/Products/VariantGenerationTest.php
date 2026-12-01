@@ -77,8 +77,6 @@ it('never attaches a sibling product variant during regeneration', function (): 
 
         app(GenerateVariants::class)->execute($productA);
 
-        // Both matrices yield the same sku; the second generation must fail
-        // loudly instead of silently returning product A's variant.
         try {
             app(GenerateVariants::class)->execute($productB->fresh());
             $thrown = null;
@@ -121,7 +119,6 @@ it('ignores a job whose product belongs to a different owner', function (): void
     ]));
     OwnerContext::withOwner($ownerB, fn (): Product => tap($productB, fn () => seedMatrix($productB)));
 
-    // Tampered payload: owner A's context with owner B's product id.
     $job = new GenerateVariantsJob(
         productId: (string) $productB->getKey(),
         ownerType: $ownerA->getMorphClass(),

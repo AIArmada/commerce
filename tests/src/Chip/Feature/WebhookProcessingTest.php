@@ -647,7 +647,6 @@ describe('WebhookMonitor', function (): void {
 
     describe('getHealth', function (): void {
         it('filters by since date', function (): void {
-            // Old webhook
             Webhook::forceCreate([
                 'title' => 'Test Webhook',
                 'event_type' => 'purchase.paid',
@@ -660,7 +659,6 @@ describe('WebhookMonitor', function (): void {
                 'callback' => 'http://example.com/webhook',
             ]);
 
-            // Recent webhook
             Webhook::forceCreate([
                 'title' => 'Test Webhook',
                 'event_type' => 'purchase.paid',

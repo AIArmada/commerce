@@ -44,8 +44,6 @@ final readonly class WriteOffRewardRecoveryAction
             ? CarbonImmutable::now('UTC')
             : CarbonImmutable::parse($decidedAt)->setTimezone('UTC');
 
-        // The program is the tenant boundary: prove the recovery's award's
-        // program is in the current owner scope before any lock.
         RewardRecoveryGuard::findOrFail($recoveryId);
 
         return DB::transaction(function () use ($recoveryId, $reason, $actorType, $actorId, $actorRole, $decided): RewardRecovery {

@@ -34,16 +34,11 @@ final class FilamentVouchersServiceProvider extends PackageServiceProvider
 
     public function packageBooted(): void
     {
-        // Register Livewire components manually for class-based widgets
         $this->registerLivewireComponents();
 
-        Filament::registerRenderHook('panels::body.start', static function (): void {
-            // Registering the plugin implicitly ensures it is discoverable via Filament's panel registry.
-        });
+        Filament::registerRenderHook('panels::body.start', static function (): void {});
 
         Filament::serving(static function (): void {
-            // The bridge lazily inspects whether Filament Cart is present. Resolving the singleton ensures
-            // any integration hooks are prepared before Filament renders resources.
             app(FilamentCartBridge::class)->warm();
         });
     }

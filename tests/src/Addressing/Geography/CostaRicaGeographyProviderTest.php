@@ -27,7 +27,6 @@ it('pins the verified CR tree of 20/16/8/10/11/13/6 cantons', function (): void 
         ->and($areas->where('parentSourceId', 'cr:province:puntarenas'))->toHaveCount(13)
         ->and($areas->where('parentSourceId', 'cr:province:limon'))->toHaveCount(6);
 
-    // Post-2017 cantons with their parents.
     expect($byId->get('cr:canton:rio-cuarto')->parentSourceId)->toBe('cr:province:alajuela')
         ->and($byId->get('cr:canton:sarchi')->parentSourceId)->toBe('cr:province:alajuela')
         ->and($byId->get('cr:canton:monteverde')->parentSourceId)->toBe('cr:province:puntarenas')
@@ -48,23 +47,19 @@ it('bundles the B11-verified 492-code DIVTER overlay with zero duals', function 
     $byCode = $postcodes->groupBy->code;
     $primary = static fn (string $code): string => (string) $byCode->get($code)->firstWhere('isPrimary', true)->areaSourceId;
 
-    // New-canton codes + Lagunillas (Garabito 3rd district, law Nov 2020).
     expect($primary('21601'))->toBe('cr:canton:rio-cuarto')
         ->and($primary('21603'))->toBe('cr:canton:rio-cuarto')
         ->and($primary('61201'))->toBe('cr:canton:monteverde')
         ->and($primary('61301'))->toBe('cr:canton:puerto-jimenez')
         ->and($primary('61103'))->toBe('cr:canton:garabito');
 
-    // Superseded pre-split codes correctly absent.
     expect($byCode->has('20306'))->toBeFalse()
         ->and($byCode->has('60109'))->toBeFalse()
         ->and($byCode->has('60702'))->toBeFalse();
 
-    // Zero duals: every code links exactly once, all primary.
     $multi = $byCode->filter(static fn ($rows): bool => $rows->count() > 1)->keys()->all();
     expect($multi)->toBe([]);
 
-    // Per-canton primary counts pin the district table.
     $counts = $postcodes->where('isPrimary', true)->countBy('areaSourceId');
     expect($counts->get('cr:canton:san-jose'))->toBe(11)
         ->and($counts->get('cr:canton:desamparados'))->toBe(13)

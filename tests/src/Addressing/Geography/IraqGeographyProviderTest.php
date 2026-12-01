@@ -36,10 +36,8 @@ it('pins the verified Iraq tree of 19 governorates and 119 districts', function 
         ->and($byId->get('iq:governorate:wasit')->code)->toBe('WA')
         ->and($byId->get('iq:governorate:halabja')->code)->toBe('HL');
 
-    // Makhmur sits under Nineveh only (contested Erbil claim rejected).
     expect($byId->get('iq:district:makhmur')->parentSourceId)->toBe('iq:governorate:nineveh');
 
-    // Per-governorate district counts.
     $counts = $areas->where('level', 2)->countBy('parentSourceId');
 
     expect($counts->get('iq:governorate:sulaymaniyah'))->toBe(13)
@@ -76,10 +74,8 @@ it('bundles the 348 town postcodes as single primary governorate links', functio
 
     $byCode = $postcodes->keyBy->code;
 
-    // UPU irqEn anchor: 61002 Basra office delivery.
     expect((string) $byCode->get('61002')->areaSourceId)->toBe('iq:governorate:basra');
 
-    // M5 in-block corrections.
     expect((string) $byCode->get('10080')->areaSourceId)->toBe('iq:governorate:baghdad')
         ->and((string) $byCode->get('46016')->areaSourceId)->toBe('iq:governorate:sulaymaniyah')
         ->and((string) $byCode->get('46005')->areaSourceId)->toBe('iq:governorate:sulaymaniyah')
@@ -88,7 +84,6 @@ it('bundles the 348 town postcodes as single primary governorate links', functio
         ->and((string) $byCode->get('46006')->areaSourceId)->toBe('iq:governorate:halabja')
         ->and((string) $byCode->get('58014')->areaSourceId)->toBe('iq:governorate:al-qadisiyyah');
 
-    // Cross-block keeps: Baghdad-district towns, Makhmur towns, Koya towns.
     expect((string) $byCode->get('31020')->areaSourceId)->toBe('iq:governorate:baghdad')
         ->and((string) $byCode->get('34004')->areaSourceId)->toBe('iq:governorate:baghdad')
         ->and((string) $byCode->get('44015')->areaSourceId)->toBe('iq:governorate:nineveh')
@@ -100,13 +95,11 @@ it('bundles the 348 town postcodes as single primary governorate links', functio
         ->and((string) $byCode->get('46022')->areaSourceId)->toBe('iq:governorate:diyala')
         ->and((string) $byCode->get('58012')->areaSourceId)->toBe('iq:governorate:wasit');
 
-    // Disputed-territory ties held at Nineveh.
     expect((string) $byCode->get('42004')->areaSourceId)->toBe('iq:governorate:nineveh')
         ->and((string) $byCode->get('42012')->areaSourceId)->toBe('iq:governorate:nineveh')
         ->and((string) $byCode->get('44018')->areaSourceId)->toBe('iq:governorate:nineveh')
         ->and((string) $byCode->get('44016')->areaSourceId)->toBe('iq:governorate:nineveh');
 
-    // Per-governorate block counts.
     $counts = $postcodes->countBy(static fn ($row): string => (string) $row->areaSourceId);
 
     expect($counts->get('iq:governorate:baghdad'))->toBe(73)

@@ -18,9 +18,6 @@ it('pins the verified Benin tree of 12 departments and 77 communes', function ()
         ->and($areas->where('parentSourceId', 'bj:department:alibori'))->toHaveCount(6)
         ->and($areas->where('parentSourceId', 'bj:department:littoral'))->toHaveCount(1);
 
-    // ISO 3166-2:BJ codes (Atakora/Kouffo kept over ISO
-    // Atacora/Couffo); official-truth renames: Péhunco, Covè,
-    // Zagnanado, Ségbana, Porto-Novo.
     expect($byId->get('bj:department:atakora')->code)->toBe('AK')
         ->and($byId->get('bj:department:kouffo')->code)->toBe('KO')
         ->and($byId->get('bj:department:littoral')->code)->toBe('LI')

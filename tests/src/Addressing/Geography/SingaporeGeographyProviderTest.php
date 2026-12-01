@@ -35,7 +35,6 @@ it('pins the verified postal tree of 28 districts and 81 sectors', function (): 
 
     $byId = $areas->keyBy->sourceId;
 
-    // Non-obvious links: sector numbers do not match district numbers.
     expect($byId->get('sg:postal-sector:14')->parentSourceId)->toBe('sg:postal-district:03')
         ->and($byId->get('sg:postal-sector:09')->parentSourceId)->toBe('sg:postal-district:04')
         ->and($byId->get('sg:postal-sector:23')->parentSourceId)->toBe('sg:postal-district:09')
@@ -46,7 +45,6 @@ it('pins the verified postal tree of 28 districts and 81 sectors', function (): 
 });
 
 it('matches the full URA-sourced district to sector table', function (): void {
-    // Sectors 74 and 83 are unallocated; every other 01-83 sector appears once.
     $table = [
         '01' => ['01', '02', '03', '04', '05', '06'],
         '02' => ['07', '08'],

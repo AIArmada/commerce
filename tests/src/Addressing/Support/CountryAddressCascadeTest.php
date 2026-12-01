@@ -41,7 +41,6 @@ beforeEach(function (): void {
         ]);
     };
 
-    // Johor: districts own mukim rows.
     $this->johor = $makeState('Johor');
     $this->johorArea = $makeArea('state', 1, 'Johor');
     AddressAreaStateLink::query()->create(['address_area_id' => $this->johorArea->id, 'state_id' => $this->johor->id]);
@@ -53,7 +52,6 @@ beforeEach(function (): void {
     $link($this->batuPahat, $semerah, 'postal');
     $link($this->johorArea, $semerah, 'postal');
 
-    // Kuala Lumpur: mukim rows hang off the state, no districts exist.
     $this->kualaLumpur = $makeState('WP Kuala Lumpur');
     $this->kualaLumpurArea = $makeArea('wilayah_persekutuan', 1, 'WP Kuala Lumpur');
     AddressAreaStateLink::query()->create(['address_area_id' => $this->kualaLumpurArea->id, 'state_id' => $this->kualaLumpur->id]);

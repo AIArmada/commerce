@@ -30,7 +30,6 @@ final readonly class ExpireReferralInvites
         $offset = 0;
         $expiredCount = 0;
 
-        // Global visibility is read-only outside an explicit global pass.
         do {
             $ownerTuples = ReferralProgram::query()
                 ->withoutOwnerScope()
@@ -95,7 +94,6 @@ final readonly class ExpireReferralInvites
 
     private function expireCurrentOwner(CarbonImmutable $now): int
     {
-        // Programs define the tenant boundary for invites.
         $dueInvites = ReferralInvite::query()
             ->whereIn('program_id', ReferralProgram::query()->select('id'))
             ->whereIn('status', [ReferralInviteStatus::Pending->value, ReferralInviteStatus::Accepted->value])

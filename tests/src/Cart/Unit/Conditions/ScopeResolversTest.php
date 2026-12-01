@@ -77,7 +77,7 @@ describe('DefaultScopeResolver', function (): void {
 
         $result = $resolver->resolve($phaseContext, ConditionScope::CART, $conditions, 1000);
 
-        expect($result)->toBe(900); // 1000 - 10% = 900
+        expect($result)->toBe(900);
     });
 
     it('resolves with fixed discount condition', function (): void {
@@ -103,7 +103,7 @@ describe('DefaultScopeResolver', function (): void {
 
         $result = $resolver->resolve($phaseContext, ConditionScope::CART, $conditions, 1000);
 
-        expect($result)->toBe(800); // 1000 - 200 = 800
+        expect($result)->toBe(800);
     });
 
     it('resolves with fee condition adds amount', function (): void {
@@ -129,7 +129,7 @@ describe('DefaultScopeResolver', function (): void {
 
         $result = $resolver->resolve($phaseContext, ConditionScope::CART, $conditions, 1000);
 
-        expect($result)->toBe(1500); // 1000 + 500 = 1500
+        expect($result)->toBe(1500);
     });
 
     it('resolves multiple conditions in order', function (): void {
@@ -152,7 +152,7 @@ describe('DefaultScopeResolver', function (): void {
             value: '+100',
             order: 2
         );
-        $conditions = new CartConditionCollection([$fee, $discount]); // Out of order
+        $conditions = new CartConditionCollection([$fee, $discount]);
 
         $phaseContext = new ConditionPipelinePhaseContext(
             ConditionPhase::CART_SUBTOTAL,
@@ -163,7 +163,6 @@ describe('DefaultScopeResolver', function (): void {
 
         $result = $resolver->resolve($phaseContext, ConditionScope::CART, $conditions, 1000);
 
-        // Sorted by order: discount first (1000 - 10% = 900), then fee (900 + 100 = 1000)
         expect($result)->toBe(1000);
     });
 });

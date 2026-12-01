@@ -432,7 +432,6 @@ final class CartCondition implements Arrayable, Jsonable, JsonSerializable
         }
 
         if (is_float($value)) {
-            // Float fixed values: convert to int cents
             return CartMoney::minorFromDecimal((string) $value);
         }
 
@@ -492,7 +491,6 @@ final class CartCondition implements Arrayable, Jsonable, JsonSerializable
     {
         $value = (string) $this->value;
 
-        // Check for percentage at end (e.g., "10%", "+10%") or start (e.g., "%10")
         if (str_ends_with($value, '%') || str_starts_with($value, '%')) {
             return '%';
         }
@@ -527,18 +525,15 @@ final class CartCondition implements Arrayable, Jsonable, JsonSerializable
             throw new InvalidCartConditionException("Invalid condition value: {$this->value}");
         }
 
-        // Check for invalid special values (string forms)
         if (in_array(mb_strtoupper(mb_trim($value)), ['INF', '-INF', 'INFINITY', '-INFINITY', 'NAN'], true)) {
             throw new InvalidCartConditionException("Invalid condition value: {$this->value}");
         }
 
-        // Check that the numeric value is finite (catches 1e309 etc.)
         $floatValue = (float) $numericPart;
         if (! is_finite($floatValue)) {
             throw new InvalidCartConditionException("Invalid condition value: {$this->value}");
         }
 
-        // If the value contains a decimal point, treat it as dollars and convert to cents
         if (str_contains($numericPart, '.')) {
             return CartMoney::minorFromDecimal($numericPart);
         }
@@ -598,7 +593,7 @@ final class CartCondition implements Arrayable, Jsonable, JsonSerializable
             'floor' => (int) floor($result),
             'ceil' => (int) ceil($result),
             'half_even' => (int) round($result, 0, PHP_ROUND_HALF_EVEN),
-            default => (int) round($result),  // half_up
+            default => (int) round($result),
         };
     }
 

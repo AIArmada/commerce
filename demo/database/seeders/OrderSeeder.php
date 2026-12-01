@@ -28,7 +28,6 @@ final class OrderSeeder extends Seeder
 
         $orderStatuses = [PendingPayment::class, Processing::class, Shipped::class, Delivered::class, Canceled::class];
 
-        // Create 20 sample orders
         for ($i = 0; $i < 20; $i++) {
             $user = $users->random();
             /** @var class-string<\AIArmada\Orders\States\OrderStatus> $status */
@@ -58,7 +57,7 @@ final class OrderSeeder extends Seeder
             }
 
             $discountTotal = rand(0, 1) ? min($subtotal, rand(500, 5000)) : 0;
-            $taxTotal = (int) round($subtotal * 0.06); // 6% SST
+            $taxTotal = (int) round($subtotal * 0.06);
             $shippingTotal = rand(0, 1) ? rand(500, 2000) : 0;
             $grandTotal = $subtotal - $discountTotal + $taxTotal + $shippingTotal;
 
@@ -97,8 +96,6 @@ final class OrderSeeder extends Seeder
                 $admin->addItem((string) $order->getKey(), $itemData);
             }
 
-            // Historical demo fixtures are deliberately seeded without firing
-            // live payment and fulfillment integrations.
             $order->forceFill([
                 'status' => $status,
                 'paid_at' => in_array($status, [Processing::class, Shipped::class, Delivered::class], true) ? fake()->dateTimeBetween('-29 days', 'now') : null,

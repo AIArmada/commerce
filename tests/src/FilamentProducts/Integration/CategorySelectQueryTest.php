@@ -50,5 +50,3 @@ it('limits the product categories select query to the required columns', functio
         ->and($queries)->toContain('"product_categories"."name"')
         ->and($queries)->not->toContain('"product_categories".*');
 });
-
-// scopeCategoriesQuery was removed along with BulkEditProducts page

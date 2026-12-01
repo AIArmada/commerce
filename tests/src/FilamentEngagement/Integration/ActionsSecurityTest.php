@@ -91,8 +91,6 @@ it('keeps the overview widget cache isolated per owner', function (): void {
     });
 
     OwnerContext::withOwner($ownerB, function () use ($ownerA, $ownerB): void {
-        // Follows are unique per (actor, subject, owner): use two distinct
-        // followables so owner B legitimately has two rows.
         foreach ([$ownerA, $ownerB] as $followable) {
             Follow::query()->create([
                 'follower_type' => $ownerB->getMorphClass(),

@@ -210,7 +210,6 @@ final class InventoryLocation extends Model implements Auditable
     {
         $current = $this->getTemperatureZoneEnum();
 
-        // If no zone specified, assume ambient-compatible
         if ($current === null) {
             return $required === TemperatureZone::Ambient;
         }
@@ -269,7 +268,7 @@ final class InventoryLocation extends Model implements Auditable
     public function hasAvailableCapacity(int $required = 1): bool
     {
         if ($this->capacity === null) {
-            return true; // No capacity limit
+            return true;
         }
 
         return ($this->capacity - $this->current_utilization) >= $required;
@@ -321,8 +320,6 @@ final class InventoryLocation extends Model implements Auditable
         });
 
         static::created(function (InventoryLocation $location): void {
-            // Safety net for keys assigned after the creating hook: a root
-            // path is never left null or placeholder-valued.
             if ($location->parent_id === null && $location->path === null) {
                 app(LocationTreeService::class)->initializeRootPath($location);
             }
@@ -437,10 +434,6 @@ final class InventoryLocation extends Model implements Auditable
     protected function updatePathAndDepth(): void
     {
         if ($this->parent_id === null) {
-            // HasUuids assigns the key in its own creating listener, which
-            // runs before this one. If the key is somehow still missing,
-            // the created hook backfills the root path instead of writing
-            // a placeholder that would leak into descendant paths.
             $this->path = $this->getKey();
             $this->depth = 0;
 

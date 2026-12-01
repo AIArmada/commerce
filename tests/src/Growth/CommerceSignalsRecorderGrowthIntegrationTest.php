@@ -87,9 +87,6 @@ it('records checkout and order signals with projected experiment context', funct
     $trackedProperty = growthRecorderTrackedProperty($owner);
     [$experiment, $variant] = growthRecorderExperimentContext($owner, $trackedProperty, 'customer-recorder-1', 'cart-recorder-1');
 
-    // owner_type/owner_id are not mass-assignable on CheckoutSession and checkout
-    // owner auto-assignment is disabled, so the owner link the recorder resolves
-    // the tracked property through must be attached explicitly.
     $checkoutSession = OwnerContext::withOwner($owner, function () use ($owner): CheckoutSession {
         $session = CheckoutSession::query()->create([
             'cart_id' => 'cart-recorder-1',

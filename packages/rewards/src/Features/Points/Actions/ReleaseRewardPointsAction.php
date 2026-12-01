@@ -60,8 +60,6 @@ final readonly class ReleaseRewardPointsAction
                 $actorId,
             ));
         } catch (QueryException $exception) {
-            // A concurrent same-reservation release won; collapse onto its
-            // movements (read outside the rolled-back transaction).
             if (! RewardUniqueViolation::matches($exception)) {
                 throw $exception;
             }
@@ -97,10 +95,6 @@ final readonly class ReleaseRewardPointsAction
         string $actorType,
         ?string $actorId,
     ): array {
-        // Preview the reservation without locks to find its lots; reserves
-        // are append-only, so the preview set is stable and the lots below
-        // are locked BEFORE any movement — lots-then-movements, matching
-        // reserve/debit/expire/clawback/refund with no inversion.
         $preview = RewardPointMovement::query()
             ->where('kind', RewardPointMovementKind::Reserve)
             ->where('reservation_key', $reservationKey)

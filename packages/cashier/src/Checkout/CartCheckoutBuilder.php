@@ -167,12 +167,10 @@ final class CartCheckoutBuilder
         $this->assertPersistedCartForInventoryAllocation();
 
         DB::transaction(function (): void {
-            // Validate stock if configured
             if ($this->validateStock) {
                 $this->performStockValidation();
             }
 
-            // Allocate inventory if configured
             if ($this->allocateInventory) {
                 $this->performInventoryAllocation();
             }
@@ -252,15 +250,12 @@ final class CartCheckoutBuilder
             throw new InvalidArgumentException('Customer is required for checkout. Call customer() first.');
         }
 
-        // Build checkout with gateway
         $checkoutBuilder = $this->gateway->checkout($this->customer);
 
-        // Add cart items as line items
         foreach ($this->cart->getItems() as $item) {
             $this->addItemToCheckout($checkoutBuilder, $item);
         }
 
-        // Set URLs
         if ($this->successUrl) {
             $checkoutBuilder->successUrl($this->successUrl);
         }
@@ -269,10 +264,8 @@ final class CartCheckoutBuilder
             $checkoutBuilder->cancelUrl($this->cancelUrl);
         }
 
-        // Set mode
         $checkoutBuilder->mode($this->mode);
 
-        // Build metadata including cart reference
         $metadata = array_merge($this->metadata, [
             CartPaymentMetadata::cartIdKey() => $this->cart->getId(),
             'cart_total' => $this->cart->total(),

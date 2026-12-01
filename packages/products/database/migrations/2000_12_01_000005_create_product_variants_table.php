@@ -28,7 +28,6 @@ return new class extends Migration
             $table->string('combination_key')->nullable();
             $table->string('barcode')->nullable();
 
-            // Price overrides (null = use parent product price)
             $table->unsignedBigInteger('price')->nullable();
             $table->string('price_mode')->nullable();
             $table->unsignedInteger('discount_basis_points')->nullable();

@@ -175,10 +175,6 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
         return $scoped;
     }
 
-    // =========================================================================
-    // RELATIONSHIPS
-    // =========================================================================
-
     /**
      * Get the parent product.
      *
@@ -204,10 +200,6 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
         );
     }
 
-    // =========================================================================
-    // SPATIE MEDIALIBRARY
-    // =========================================================================
-
     public function registerMediaCollections(): void
     {
         /** @var array{limit?:int, mimes?:array<int,string>} $variantImages */
@@ -220,10 +212,6 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
             $variantImagesCollection->onlyKeepLatest((int) $variantImages['limit']);
         }
     }
-
-    // =========================================================================
-    // IMAGE HELPERS
-    // =========================================================================
 
     /**
      * Get display images - variant specific or fall back to product.
@@ -244,10 +232,6 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
         return ProductMedia::firstAvailableUrl($this, ['variant_images'], $conversion)
             ?? $this->product->getFeaturedImageUrl($conversion);
     }
-
-    // =========================================================================
-    // PRICE HELPERS
-    // =========================================================================
 
     /**
      * Get the effective price (variant price or parent product price).
@@ -440,10 +424,6 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
         return ProductPricing::formatMinorAmount($comparePrice, $currency);
     }
 
-    // =========================================================================
-    // OPTION HELPERS
-    // =========================================================================
-
     /**
      * Get the option values as a readable string.
      * e.g., "Red / Large"
@@ -467,10 +447,6 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
 
         return "{$this->product->name} - {$summary}";
     }
-
-    // =========================================================================
-    // STATUS HELPERS
-    // =========================================================================
 
     public function isEnabled(): bool
     {
@@ -497,9 +473,6 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
             try {
                 return app(InventoryService::class)->getTotalAvailable($this);
             } catch (Throwable $exception) {
-                // Inventory outage: log loudly and fall back to local stock
-                // like Product::getStockQuantity instead of reporting a
-                // possibly-wrong zero as out-of-stock.
                 Log::warning('Inventory lookup failed for variant; falling back to local stock.', [
                     'variant_id' => $this->getKey(),
                     'exception' => $exception->getMessage(),
@@ -533,10 +506,6 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
         return ! $this->product->isCompositeProduct() && $this->product->tracksInventory();
     }
 
-    // =========================================================================
-    // COMBINATION IDENTITY
-    // =========================================================================
-
     /**
      * Canonical identity for an option combination: the parent product plus
      * the sorted option-value IDs. Derived from membership only, so it is
@@ -555,10 +524,6 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
 
         return $productId . ':' . hash('sha256', implode(',', $ids));
     }
-
-    // =========================================================================
-    // SKU GENERATION
-    // =========================================================================
 
     /**
      * Option values ordered by their option position. The result populates
@@ -591,10 +556,8 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
             ->map(fn ($opt) => mb_strtoupper(mb_substr($opt->name, 0, 2)))
             ->implode('-');
 
-        // Use product SKU or fallback to 'PROD' with unique suffix from product ID
         $parentSku = $this->product->sku;
         if ($parentSku === null || $parentSku === '') {
-            // Use last 8 chars of UUID (more unique for sequentially generated UUIDs)
             $parentSku = 'PROD-' . mb_strtoupper(mb_substr((string) $this->product->id, -8));
         }
 
@@ -605,10 +568,6 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
         );
     }
 
-    // =========================================================================
-    // SCOPES
-    // =========================================================================
-
     public function scopeEnabled(Builder $query): Builder
     {
         return $query->where('is_enabled', true);
@@ -618,10 +577,6 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
     {
         return $query->where('is_default', true);
     }
-
-    // =========================================================================
-    // BOOT
-    // =========================================================================
 
     protected static function booted(): void
     {
@@ -657,7 +612,6 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
         });
 
         static::updating(function (Variant $variant): void {
-            // Parent and tenancy are immutable after creation.
             if ($variant->isDirty('product_id') || $variant->isDirty('owner_type') || $variant->isDirty('owner_id')) {
                 throw new InvalidArgumentException('Cross-tenant write blocked: variant product and owner are immutable after creation.');
             }
@@ -668,27 +622,22 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
 
             $currentOwner = OwnerContext::resolve();
 
-            // No owner context = system/admin operation, allow it
             if ($currentOwner === null) {
                 return;
             }
 
             $variantIsGlobal = $variant->owner_type === null && $variant->owner_id === null;
 
-            // Block tenant from updating global variants
             if ($variantIsGlobal) {
                 throw new InvalidArgumentException('Cross-tenant write blocked: cannot update global variant from an owner context.');
             }
 
-            // Block cross-tenant updates
             if (! $variant->belongsToOwner($currentOwner)) {
                 throw new InvalidArgumentException('Cross-tenant write blocked: variant does not belong to the current owner context.');
             }
         });
 
         static::saving(function (Variant $variant): void {
-            // Always read the authoritative parent state. A cached relation
-            // from a Draft parent must not bypass Active graph invariants.
             $product = $variant->product()->first();
             if (! $product instanceof Product || ! $product->isCompositeProduct()) {
                 return;

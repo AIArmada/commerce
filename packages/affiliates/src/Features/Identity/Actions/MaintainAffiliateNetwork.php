@@ -52,8 +52,6 @@ final readonly class MaintainAffiliateNetwork implements AffiliateNetworkMainten
             throw new InvalidArgumentException('Affiliate and sponsor must belong to the same owner.');
         }
 
-        // Independently reject cycles in the canonical parent chain even
-        // when closure rows are missing or stale.
         $visited = [$affiliateId => true];
         $current = $sponsor;
 

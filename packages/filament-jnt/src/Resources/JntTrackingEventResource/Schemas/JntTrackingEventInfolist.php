@@ -193,10 +193,10 @@ final class JntTrackingEventInfolist
     private static function getStatusColor(?string $statusCode): string
     {
         return match ($statusCode) {
-            '100' => 'success',      // Delivered
-            '10', '20', '30', '94' => 'info',  // In transit
-            '110', '172', '173' => 'warning', // Problem/Return
-            '200', '201', '300', '301', '302', '303', '304', '305', '306' => 'danger', // Terminal
+            '100' => 'success',
+            '10', '20', '30', '94' => 'info',
+            '110', '172', '173' => 'warning',
+            '200', '201', '300', '301', '302', '303', '304', '305', '306' => 'danger',
             default => 'secondary',
         };
     }

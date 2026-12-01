@@ -74,7 +74,6 @@ final class PaymentGatewayResolver implements PaymentGatewayResolverInterface
             }
         }
 
-        // Fall back to first available
         $available = array_keys($this->processors);
         if (empty($available)) {
             throw MissingPaymentGatewayException::noGatewayInstalled();

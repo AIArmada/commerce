@@ -84,7 +84,6 @@ it('uses dedicated per-resource ability namespaces (C1/H1)', function (): void {
 
     $doc = Doc::factory()->make();
 
-    // Template / sequence / email-template resources must not honor document.*.
     expect(DocTemplateResource::canViewAny())->toBeFalse();
     expect(DocTemplateResource::canCreate())->toBeFalse();
     expect(DocTemplateResource::canEdit($doc))->toBeFalse();
@@ -94,7 +93,6 @@ it('uses dedicated per-resource ability namespaces (C1/H1)', function (): void {
     expect(DocEmailTemplateResource::canViewAny())->toBeFalse();
     expect(DocEmailTemplateResource::canCreate())->toBeFalse();
 
-    // Each resource honors its own namespace.
     $templateUser = filamentDocs_userWithAbilities(['document_template.viewAny', 'document_template.create']);
     $this->actingAs($templateUser);
     expect(DocTemplateResource::canViewAny())->toBeTrue();
@@ -160,7 +158,6 @@ it('requires an explicit approval ability for unassigned approvals (M5)', functi
     $this->actingAs($approver);
     expect($method->invoke(null, $unassigned))->toBeTrue();
 
-    // Guests can never act.
     auth()->logout();
     expect($method->invoke(null, $unassigned))->toBeFalse();
 });

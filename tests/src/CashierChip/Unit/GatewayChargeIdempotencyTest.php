@@ -13,19 +13,6 @@ use AIArmada\Commerce\Tests\CashierChip\Fixtures\User as CashierChipUser;
 
 uses(CashierChipTestCase::class);
 
-/*
-|--------------------------------------------------------------------------
-| CHK-06: the generic cashier-to-CHIP path applies provider idempotency
-|--------------------------------------------------------------------------
-|
-| The unified `ChipGateway` delegates to the real cashier-chip billable
-| charge, which reads the top-level `idempotency_key` option and stages it
-| on the CHIP purchase builder. These regressions drive that exact
-| delegation (not the direct cashier-chip adapter) against the keyed fake
-| client and assert one provider purchase per attempt key.
-|
-*/
-
 class Chk06ChipGatewayBillable extends CashierChipUser implements UnifiedBillableContract
 {
     use UnifiedCashierBillable;

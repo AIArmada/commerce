@@ -16,13 +16,11 @@ use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Event;
 
 uses(RefreshDatabase::class);
 
 describe('CartMerged Event Updates', function (): void {
     it('updates guest cart snapshot identifier when user has no existing cart', function (): void {
-        // Create guest cart snapshot
         $guestSnapshot = CartSnapshot::create([
             'identifier' => 'guest_session_123',
             'instance' => 'default',
@@ -34,34 +32,27 @@ describe('CartMerged Event Updates', function (): void {
             'currency' => 'MYR',
         ]);
 
-        // Verify guest snapshot exists
         expect(CartSnapshot::where('identifier', 'guest_session_123')->exists())->toBeTrue();
         expect(CartSnapshot::where('identifier', '42')->exists())->toBeFalse();
 
-        // Create cart instances for the event
-        // After a real swap, both carts would have the user identifier ('42')
-        // but we pass the original source identifier in the event
-        $guestCart = Cart::getCartInstance('default', '42'); // After swap, uses user ID
+        $guestCart = Cart::getCartInstance('default', '42');
         $userCart = Cart::getCartInstance('default', '42');
 
-        // Dispatch CartMerged event with original source identifier
         $event = new CartMerged(
             targetCart: $userCart,
             sourceCart: $guestCart,
             totalItemsMerged: 2,
             mergeStrategy: 'add_quantities',
             hadConflicts: false,
-            originalSourceIdentifier: 'guest_session_123', // The guest session before swap
+            originalSourceIdentifier: 'guest_session_123',
             originalTargetIdentifier: '42'
         );
         $listener = new CleanupSnapshotOnCartMerged;
         $listener->handle($event);
 
-        // Guest snapshot should be updated to user identifier
         expect(CartSnapshot::where('identifier', 'guest_session_123')->exists())->toBeFalse();
         expect(CartSnapshot::where('identifier', '42')->exists())->toBeTrue();
 
-        // Verify the data was preserved
         $updatedSnapshot = CartSnapshot::where('identifier', '42')->first();
         expect($updatedSnapshot->id)->toBe($guestSnapshot->id);
         expect($updatedSnapshot->items_count)->toBe(1);
@@ -69,7 +60,6 @@ describe('CartMerged Event Updates', function (): void {
     });
 
     it('transfers items and conditions when user has existing cart snapshot', function (): void {
-        // Create guest cart snapshot with items and conditions
         $guestSnapshot = CartSnapshot::create([
             'identifier' => 'guest_session_456',
             'instance' => 'default',
@@ -95,7 +85,6 @@ describe('CartMerged Event Updates', function (): void {
             'order' => 1,
         ]);
 
-        // Create user cart snapshot with items and conditions
         $userSnapshot = CartSnapshot::create([
             'identifier' => '42',
             'instance' => 'default',
@@ -121,7 +110,6 @@ describe('CartMerged Event Updates', function (): void {
             'order' => 1,
         ]);
 
-        // Verify both snapshots exist
         expect(CartSnapshot::where('identifier', 'guest_session_456')->count())->toBe(1);
         expect(CartSnapshot::where('identifier', '42')->count())->toBe(1);
         expect(CartItem::where('cart_id', $guestSnapshot->id)->count())->toBe(1);
@@ -129,7 +117,6 @@ describe('CartMerged Event Updates', function (): void {
         expect(CartCondition::where('cart_id', $guestSnapshot->id)->count())->toBe(1);
         expect(CartCondition::where('cart_id', $userSnapshot->id)->count())->toBe(1);
 
-        // Dispatch CartMerged event
         $guestCart = Cart::getCartInstance('default', '42');
         $userCart = Cart::getCartInstance('default', '42');
 
@@ -145,18 +132,14 @@ describe('CartMerged Event Updates', function (): void {
         $listener = new CleanupSnapshotOnCartMerged;
         $listener->handle($event);
 
-        // Guest snapshot should be deleted
         expect(CartSnapshot::where('identifier', 'guest_session_456')->exists())->toBeFalse();
 
-        // User snapshot should still exist
         expect(CartSnapshot::where('identifier', '42')->exists())->toBeTrue();
 
-        // All items should now be under user snapshot
         expect(CartItem::where('cart_id', $userSnapshot->id)->count())->toBe(2);
         expect(CartItem::where('item_id', 'product-1')->first()->cart_id)->toBe($userSnapshot->id);
         expect(CartItem::where('item_id', 'product-2')->first()->cart_id)->toBe($userSnapshot->id);
 
-        // All conditions should now be under user snapshot
         expect(CartCondition::where('cart_id', $userSnapshot->id)->count())->toBe(2);
         expect(CartCondition::where('name', 'guest-discount')->first()->cart_id)->toBe($userSnapshot->id);
         expect(CartCondition::where('name', 'user-tax')->first()->cart_id)->toBe($userSnapshot->id);
@@ -212,7 +195,6 @@ describe('CartMerged Event Updates', function (): void {
     });
 
     it('handles updates for multiple instances separately', function (): void {
-        // Create guest snapshots for different instances
         $defaultSnapshot = CartSnapshot::create([
             'identifier' => 'guest_session_789',
             'instance' => 'default',
@@ -231,10 +213,8 @@ describe('CartMerged Event Updates', function (): void {
             'currency' => 'MYR',
         ]);
 
-        // Verify both exist
         expect(CartSnapshot::where('identifier', 'guest_session_789')->count())->toBe(2);
 
-        // Merge only the default cart (user has no existing default cart)
         $guestCart = Cart::getCartInstance('default', '99');
         $userCart = Cart::getCartInstance('default', '99');
 
@@ -250,7 +230,6 @@ describe('CartMerged Event Updates', function (): void {
         $listener = new CleanupSnapshotOnCartMerged;
         $listener->handle($event);
 
-        // Default instance should be updated to user identifier
         expect(CartSnapshot::where('identifier', 'guest_session_789')
             ->where('instance', 'default')
             ->exists())->toBeFalse();
@@ -258,21 +237,17 @@ describe('CartMerged Event Updates', function (): void {
             ->where('instance', 'default')
             ->exists())->toBeTrue();
 
-        // Wishlist should remain unchanged
         expect(CartSnapshot::where('identifier', 'guest_session_789')
             ->where('instance', 'wishlist')
             ->exists())->toBeTrue();
     });
 
     it('does not fail if snapshot does not exist', function (): void {
-        // No snapshot exists for this identifier
         expect(CartSnapshot::where('identifier', 'non_existent_session')->exists())->toBeFalse();
 
-        // Create cart instances
         $guestCart = Cart::getCartInstance('default', 'non_existent_session');
         $userCart = Cart::getCartInstance('default', '100');
 
-        // Dispatch event should not throw exception
         $event = new CartMerged(
             targetCart: $userCart,
             sourceCart: $guestCart,
@@ -285,7 +260,6 @@ describe('CartMerged Event Updates', function (): void {
         $listener = new CleanupSnapshotOnCartMerged;
         $listener->handle($event);
 
-        // Should complete without error
         expect(true)->toBeTrue();
     });
 
@@ -356,7 +330,6 @@ describe('CartMerged Event Updates', function (): void {
 
 describe('Integration with Cart Migration', function (): void {
     it('updates guest snapshot during actual cart migration when user has no cart', function (): void {
-        // Create guest cart by directly using storage
         $storage = Cart::storage();
         $guestIdentifier = 'guest_789';
 
@@ -371,7 +344,6 @@ describe('Integration with Cart Migration', function (): void {
             ],
         ], CartRevision::none());
 
-        // Create guest snapshot
         $guestSnapshot = CartSnapshot::create([
             'identifier' => $guestIdentifier,
             'instance' => 'default',
@@ -381,16 +353,13 @@ describe('Integration with Cart Migration', function (): void {
             'currency' => 'MYR',
         ]);
 
-        // Verify guest snapshot exists
         expect(CartSnapshot::where('identifier', $guestIdentifier)->exists())->toBeTrue();
 
-        // Perform cart migration (swap)
         $migrationService = app(CartMigrationService::class);
 
         $result = $migrationService->swap($guestIdentifier, '50', 'default');
         expect($result)->toBeTrue();
 
-        // Manually trigger the listener to simulate real behavior
         $listener = new CleanupSnapshotOnCartMerged;
         $guestCart = Cart::getCartInstance('default', $guestIdentifier);
         $userCart = Cart::getCartInstance('default', '50');
@@ -405,17 +374,14 @@ describe('Integration with Cart Migration', function (): void {
         );
         $listener->handle($event);
 
-        // Guest snapshot should be updated to user identifier
         expect(CartSnapshot::where('identifier', $guestIdentifier)->exists())->toBeFalse();
         expect(CartSnapshot::where('identifier', '50')->exists())->toBeTrue();
 
-        // Verify data was preserved
         $updatedSnapshot = CartSnapshot::where('identifier', '50')->first();
         expect($updatedSnapshot->quantity)->toBe(2);
     });
 
     it('transfers items when user already has a cart snapshot on login', function (): void {
-        // Create guest cart via storage
         $storage = Cart::storage();
         $guestIdentifier = 'session_abc';
 
@@ -438,7 +404,6 @@ describe('Integration with Cart Migration', function (): void {
             ],
         ], CartRevision::none());
 
-        // Create guest snapshot
         $guestSnapshot = CartSnapshot::create([
             'identifier' => $guestIdentifier,
             'instance' => 'default',
@@ -451,7 +416,6 @@ describe('Integration with Cart Migration', function (): void {
             'currency' => 'MYR',
         ]);
 
-        // Add cart items to guest snapshot
         $guestSnapshot->cartItems()->create([
             'item_id' => 'product-1',
             'name' => 'Product 1',
@@ -466,7 +430,6 @@ describe('Integration with Cart Migration', function (): void {
             'quantity' => 2,
         ]);
 
-        // Create existing user snapshot
         $userSnapshot = CartSnapshot::create([
             'identifier' => '75',
             'instance' => 'default',
@@ -490,14 +453,11 @@ describe('Integration with Cart Migration', function (): void {
         expect(CartItem::where('cart_id', $guestSnapshot->id)->count())->toBe(2);
         expect(CartItem::where('cart_id', $userSnapshot->id)->count())->toBe(1);
 
-        // User logs in and cart is migrated
         $migrationService = app(CartMigrationService::class);
 
-        // Do the swap
         $result = $migrationService->swap($guestIdentifier, '75', 'default');
         expect($result)->toBeTrue();
 
-        // Manually trigger cleanup
         $listener = new CleanupSnapshotOnCartMerged;
         $guestCart = Cart::getCartInstance('default', $guestIdentifier);
         $userCart = Cart::getCartInstance('default', '75');
@@ -512,10 +472,8 @@ describe('Integration with Cart Migration', function (): void {
         );
         $listener->handle($event);
 
-        // Guest snapshot should be deleted
         expect(CartSnapshot::where('identifier', $guestIdentifier)->exists())->toBeFalse();
 
-        // User snapshot should exist and now mirror the swapped live cart state
         expect(CartSnapshot::where('identifier', '75')->exists())->toBeTrue();
 
         $userSnapshot->refresh();
@@ -530,7 +488,6 @@ describe('Normalized Data Transfer', function (): void {
     it('transfers cart items and conditions to existing user snapshot', function (): void {
         $guestIdentifier = 'guest_with_normalized_data';
 
-        // Create guest snapshot with items and conditions
         $guestSnapshot = CartSnapshot::create([
             'identifier' => $guestIdentifier,
             'instance' => 'default',
@@ -540,11 +497,10 @@ describe('Normalized Data Transfer', function (): void {
             'currency' => 'MYR',
         ]);
 
-        // Create normalized item records for guest
         $item1 = $guestSnapshot->cartItems()->create([
             'item_id' => 'product-1',
             'name' => 'Test Product',
-            'price' => 9999, // 99.99 in cents
+            'price' => 9999,
             'quantity' => 2,
             'attributes' => ['color' => 'red'],
         ]);
@@ -552,11 +508,10 @@ describe('Normalized Data Transfer', function (): void {
         $item2 = $guestSnapshot->cartItems()->create([
             'item_id' => 'product-2',
             'name' => 'Another Product',
-            'price' => 4999, // 49.99 in cents
+            'price' => 4999,
             'quantity' => 1,
         ]);
 
-        // Create cart-level condition for guest
         $guestSnapshot->cartConditions()->create([
             'name' => 'tax',
             'type' => 'tax',
@@ -567,7 +522,6 @@ describe('Normalized Data Transfer', function (): void {
             'order' => 1,
         ]);
 
-        // Create item-level condition for guest
         $guestSnapshot->cartConditions()->create([
             'cart_item_id' => $item1->id,
             'item_id' => 'product-1',
@@ -581,7 +535,6 @@ describe('Normalized Data Transfer', function (): void {
             'order' => 1,
         ]);
 
-        // Create existing user snapshot
         $userSnapshot = CartSnapshot::create([
             'identifier' => '500',
             'instance' => 'default',
@@ -598,7 +551,6 @@ describe('Normalized Data Transfer', function (): void {
             'quantity' => 1,
         ]);
 
-        // Verify initial state
         expect(CartSnapshot::where('identifier', $guestIdentifier)->count())->toBe(1);
         expect(CartSnapshot::where('identifier', '500')->count())->toBe(1);
         expect(CartItem::where('cart_id', $guestSnapshot->id)->count())->toBe(2);
@@ -606,7 +558,6 @@ describe('Normalized Data Transfer', function (): void {
         expect(CartCondition::where('cart_id', $guestSnapshot->id)->count())->toBe(2);
         expect(CartCondition::where('cart_id', $userSnapshot->id)->count())->toBe(0);
 
-        // Trigger transfer
         $guestCart = Cart::getCartInstance('default', $guestIdentifier);
         $userCart = Cart::getCartInstance('default', '500');
 
@@ -622,13 +573,11 @@ describe('Normalized Data Transfer', function (): void {
         $listener = new CleanupSnapshotOnCartMerged;
         $listener->handle($event);
 
-        // Verify all data was transferred to user snapshot
         expect(CartSnapshot::where('identifier', $guestIdentifier)->exists())->toBeFalse();
         expect(CartSnapshot::where('identifier', '500')->exists())->toBeTrue();
         expect(CartItem::where('cart_id', $userSnapshot->id)->count())->toBe(3);
         expect(CartCondition::where('cart_id', $userSnapshot->id)->count())->toBe(2);
 
-        // Verify guest snapshot was deleted
         expect(CartItem::where('cart_id', $guestSnapshot->id)->count())->toBe(0);
         expect(CartCondition::where('cart_id', $guestSnapshot->id)->count())->toBe(0);
     });
@@ -636,7 +585,6 @@ describe('Normalized Data Transfer', function (): void {
 
 describe('Edge Cases', function (): void {
     it('updates empty guest cart snapshot identifier', function (): void {
-        // Create an empty guest snapshot
         $guestSnapshot = CartSnapshot::create([
             'identifier' => 'empty_session',
             'instance' => 'default',
@@ -663,7 +611,6 @@ describe('Edge Cases', function (): void {
         $listener = new CleanupSnapshotOnCartMerged;
         $listener->handle($event);
 
-        // Empty snapshot should be updated to user identifier
         expect(CartSnapshot::where('identifier', 'empty_session')->exists())->toBeFalse();
         expect(CartSnapshot::where('identifier', '200')->exists())->toBeTrue();
 
@@ -672,14 +619,12 @@ describe('Edge Cases', function (): void {
     });
 
     it('preserves other user snapshots during updates', function (): void {
-        // Create multiple user snapshots
         CartSnapshot::create(['identifier' => '100', 'instance' => 'default', 'currency' => 'MYR']);
         CartSnapshot::create(['identifier' => '101', 'instance' => 'default', 'currency' => 'MYR']);
         $guestSnapshot = CartSnapshot::create(['identifier' => 'guest_xyz', 'instance' => 'default', 'currency' => 'MYR']);
 
         expect(CartSnapshot::count())->toBe(3);
 
-        // Update only the guest snapshot (user 100 has no existing cart)
         $guestCart = Cart::getCartInstance('default', 'guest_xyz');
         $userCart = Cart::getCartInstance('default', '100');
 
@@ -695,8 +640,6 @@ describe('Edge Cases', function (): void {
         $listener = new CleanupSnapshotOnCartMerged;
         $listener->handle($event);
 
-        // Should still have 3 snapshots (guest updated to 100, 100 original still there, 101 untouched)
-        // Wait, there's already a snapshot for '100', so it should transfer and delete
         expect(CartSnapshot::count())->toBe(2);
         expect(CartSnapshot::where('identifier', '101')->exists())->toBeTrue();
         expect(CartSnapshot::where('identifier', 'guest_xyz')->exists())->toBeFalse();

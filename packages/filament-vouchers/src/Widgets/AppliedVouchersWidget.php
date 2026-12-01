@@ -89,7 +89,6 @@ final class AppliedVouchersWidget extends BaseWidget
             ->emptyStateDescription('This cart does not have any vouchers applied yet.')
             ->emptyStateIcon(Heroicon::OutlinedTicket)
             ->actions([
-                // Future: Add remove action
             ]);
     }
 
@@ -121,7 +120,6 @@ final class AppliedVouchersWidget extends BaseWidget
 
             $appliedVouchers = array_map(static fn (VoucherCondition $condition) => $condition->getVoucher(), (new CartWithVouchers($cartInstance))->getAppliedVouchers());
 
-            // Transform vouchers into a collection for the table
             /** @var Collection<int|string, mixed> $voucherCollection */
             $voucherCollection = collect($appliedVouchers);
 
@@ -138,7 +136,6 @@ final class AppliedVouchersWidget extends BaseWidget
                 ];
             });
         } catch (Throwable $exception) {
-            // If voucher package is not properly integrated, return empty collection
             return collect([]);
         }
     }

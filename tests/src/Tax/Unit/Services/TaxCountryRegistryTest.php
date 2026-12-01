@@ -278,7 +278,6 @@ it('keeps every bundled preset structurally consistent with its source catalog a
                 ->and($classes)->toContain($rate['tax_class'])
                 ->and($rate['rate'])->toBeGreaterThanOrEqual(0)->toBeLessThanOrEqual(10000);
 
-            // Canadian and Indian component taxes intentionally run in parallel.
             $key = $rate['zone_code'] . '|' . $rate['tax_class'] . (in_array($code, ['CA', 'IN'], true) ? '|' . $rate['name'] : '');
             $from = isset($rate['effective_from']) ? (new DateTimeImmutable($rate['effective_from']))->getTimestamp() : PHP_INT_MIN;
             $until = isset($rate['effective_until']) ? (new DateTimeImmutable($rate['effective_until']))->getTimestamp() : PHP_INT_MAX;

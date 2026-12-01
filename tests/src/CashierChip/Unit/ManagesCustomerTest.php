@@ -31,14 +31,12 @@ describe('ManagesCustomer', function (): void {
     it('chip country', function (): void {
         $user = $this->createUser(['chip_id' => 'cli_123']);
 
-        // Default is 'MY'
         $this->assertEquals('MY', $user->chipCountry());
     });
 
     it('chip address', function (): void {
         $user = $this->createUser(['chip_id' => 'cli_123']);
 
-        // Default is empty array
         $this->assertEquals([], $user->chipAddress());
     });
 
@@ -65,7 +63,6 @@ describe('ManagesCustomer', function (): void {
     it('has balance', function (): void {
         $user = $this->createUser(['chip_id' => 'cli_123']);
 
-        // rawBalance returns 0, so hasBalance is false
         $this->assertFalse($user->hasBalance());
     });
 

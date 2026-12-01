@@ -20,7 +20,6 @@ it('rounds percentage discounts with integer half-up math', function (): void {
         'discount_value' => 10,
     ]);
 
-    // 10% of 5 minor units is exactly half a unit: rounds up to 1.
     expect($promotion->calculateDiscount(5))->toBe(1)
         ->and($promotion->calculateDiscount(999))->toBe(100);
 });

@@ -15,7 +15,6 @@ it('pins the verified Turkiye tree of 81 provinces and 973 districts', function 
         ->and($areas->where('level', 2))->toHaveCount(973)
         ->and($areas->where('name', 'Merkez'))->toHaveCount(51);
 
-    // ISO 3166-2:TR plate-code spot pins.
     expect($byId->get('tr:province:adana')->code)->toBe('01')
         ->and($byId->get('tr:province:ankara')->code)->toBe('06')
         ->and($byId->get('tr:province:hakkari')->code)->toBe('30')
@@ -24,7 +23,6 @@ it('pins the verified Turkiye tree of 81 provinces and 973 districts', function 
         ->and($byId->get('tr:province:duzce')->code)->toBe('81')
         ->and($byId->get('tr:district:adana:ceyhan')->parentSourceId)->toBe('tr:province:adana');
 
-    // Post-2012 split districts and stale-spelling districts.
     expect($byId->get('tr:district:hakkari:derecik')->parentSourceId)->toBe('tr:province:hakkari')
         ->and($byId->get('tr:district:aksaray:sultanhan')->parentSourceId)->toBe('tr:province:aksaray')
         ->and($byId->get('tr:district:artvin:kemalpasa')->parentSourceId)->toBe('tr:province:artvin')
@@ -33,7 +31,6 @@ it('pins the verified Turkiye tree of 81 provinces and 973 districts', function 
         ->and($byId->get('tr:district:agr:dogubayazt')->name)->toBe('Doğubayazıt')
         ->and($byId->get('tr:district:kahramanmaras:caglayancerit')->name)->toBe('Çağlayancerit');
 
-    // Per-province district counts (Districts-of-Turkey tables + Merkez).
     $expected = [
         'tr:province:adana' => 15, 'tr:province:adyaman' => 9, 'tr:province:afyonkarahisar' => 18,
         'tr:province:agr' => 8, 'tr:province:amasya' => 7, 'tr:province:ankara' => 25,
@@ -85,7 +82,6 @@ it('bundles the verified 2896-code overlay with 7 adjudicated duals', function (
     $byCode = $postcodes->groupBy->code;
     $primary = static fn (string $code): string => (string) $byCode->get($code)->firstWhere('isPrimary', true)->areaSourceId;
 
-    // Triple-corroborated anchors (GeoNames + town page + OSM where covered).
     expect($primary('01010'))->toBe('tr:district:adana:seyhan')
         ->and($primary('06050'))->toBe('tr:district:ankara:altndag')
         ->and($primary('34010'))->toBe('tr:district:istanbul:zeytinburnu')
@@ -96,12 +92,10 @@ it('bundles the verified 2896-code overlay with 7 adjudicated duals', function (
         ->and($primary('59520'))->toBe('tr:district:tekirdag:kapakl')
         ->and($primary('38310'))->toBe('tr:district:kayseri:talas');
 
-    // Parent-district codes that serve the three codeless split-off districts.
     expect($primary('30800'))->toBe('tr:district:hakkari:semdinli')
         ->and($primary('68190'))->toBe('tr:district:aksaray:merkez')
         ->and($primary('08610'))->toBe('tr:district:artvin:hopa');
 
-    // All 7 shared codes: genuinely dual-district, primaries kept.
     $secondary = static fn (string $code): string => (string) $byCode->get($code)->firstWhere('isPrimary', false)->areaSourceId;
 
     expect($primary('09670'))->toBe('tr:district:aydn:buharkent')

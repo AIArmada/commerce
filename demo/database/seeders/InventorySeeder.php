@@ -42,9 +42,6 @@ final class InventorySeeder extends Seeder
         $this->command->info('   → Creating warehouse locations...');
 
         $warehouses = [
-            // ============================================
-            // PRIMARY DISTRIBUTION CENTERS (High Priority)
-            // ============================================
             [
                 'name' => 'Klang Valley Distribution Hub',
                 'code' => 'KV-HUB',
@@ -80,9 +77,6 @@ final class InventorySeeder extends Seeder
                 ],
             ],
 
-            // ============================================
-            // REGIONAL WAREHOUSES (Medium Priority)
-            // ============================================
             [
                 'name' => 'Penang Regional Warehouse',
                 'code' => 'PNG-WH',
@@ -116,9 +110,6 @@ final class InventorySeeder extends Seeder
                 ],
             ],
 
-            // ============================================
-            // SPECIALTY STORAGE (Special Conditions)
-            // ============================================
             [
                 'name' => 'Cold Chain Facility KL',
                 'code' => 'KV-COLD',
@@ -136,9 +127,6 @@ final class InventorySeeder extends Seeder
                 ],
             ],
 
-            // ============================================
-            // RETAIL STORES (Lower Priority)
-            // ============================================
             [
                 'name' => 'KLCC Flagship Store',
                 'code' => 'KLCC-STORE',
@@ -169,9 +157,6 @@ final class InventorySeeder extends Seeder
                 ],
             ],
 
-            // ============================================
-            // INACTIVE/MAINTENANCE
-            // ============================================
             [
                 'name' => 'Ipoh Distribution Center (Renovating)',
                 'code' => 'IPH-DC',
@@ -223,15 +208,12 @@ final class InventorySeeder extends Seeder
 
         $levelCount = 0;
 
-        // Get active warehouses only
         $activeLocations = collect($locations)->filter(fn ($loc) => $loc->is_active);
 
         foreach ($products as $product) {
-            // Distribute stock to random subset of locations
             $locationsForProduct = $activeLocations->random(min(4, $activeLocations->count()));
 
             foreach ($locationsForProduct as $location) {
-                // Variable stock levels based on location priority
                 $baseStock = match (true) {
                     $location->priority >= 90 => rand(100, 500),
                     $location->priority >= 60 => rand(50, 200),
@@ -239,12 +221,10 @@ final class InventorySeeder extends Seeder
                     default => rand(5, 50),
                 };
 
-                // Some products intentionally low stock for demo
                 if (rand(1, 10) <= 2) {
                     $baseStock = rand(2, 10);
                 }
 
-                // Some products out of stock in some locations
                 if (rand(1, 10) <= 1) {
                     $baseStock = 0;
                 }
@@ -266,7 +246,7 @@ final class InventorySeeder extends Seeder
                         'unit_of_measure' => 'EA',
                         'unit_conversion_factor' => 1.0,
                         'lead_time_days' => rand(3, 14),
-                        'allocation_strategy' => rand(1, 5) === 1 ? 'fifo' : null, // Some use FIFO
+                        'allocation_strategy' => rand(1, 5) === 1 ? 'fifo' : null,
                         'metadata' => [
                             'last_count_by' => fake()->name(),
                             'bin_location' => mb_strtoupper(Str::random(1)).'-'.rand(1, 50).'-'.rand(1, 10),
@@ -295,7 +275,6 @@ final class InventorySeeder extends Seeder
         $movementCount = 0;
         $activeLocations = collect($locations)->filter(fn ($loc) => $loc->is_active)->values();
 
-        // Receive shipments (supplier -> warehouse)
         foreach ($products->take(20) as $product) {
             $targetLocation = $activeLocations->random();
 
@@ -303,7 +282,7 @@ final class InventorySeeder extends Seeder
                 InventoryMovement::create([
                     'inventoryable_type' => $product->getMorphClass(),
                     'inventoryable_id' => $product->id,
-                    'from_location_id' => null, // External supplier
+                    'from_location_id' => null,
                     'to_location_id' => $targetLocation->id,
                     'quantity' => rand(50, 200),
                     'type' => 'receipt',
@@ -316,7 +295,6 @@ final class InventorySeeder extends Seeder
             }
         }
 
-        // Inter-warehouse transfers
         foreach ($products->take(15) as $product) {
             $fromLocation = $activeLocations->random();
             $toLocation = $activeLocations->filter(fn ($l) => $l->id !== $fromLocation->id)->random();
@@ -336,7 +314,6 @@ final class InventorySeeder extends Seeder
             $movementCount++;
         }
 
-        // Shipments to customers (sales)
         foreach ($products->take(25) as $product) {
             $sourceLocation = $activeLocations->random();
 
@@ -345,7 +322,7 @@ final class InventorySeeder extends Seeder
                     'inventoryable_type' => $product->getMorphClass(),
                     'inventoryable_id' => $product->id,
                     'from_location_id' => $sourceLocation->id,
-                    'to_location_id' => null, // Customer
+                    'to_location_id' => null,
                     'quantity' => rand(1, 5),
                     'type' => 'shipment',
                     'reason' => 'sale',
@@ -357,7 +334,6 @@ final class InventorySeeder extends Seeder
             }
         }
 
-        // Adjustments (inventory counts, damages)
         foreach ($products->take(10) as $product) {
             $location = $activeLocations->random();
 

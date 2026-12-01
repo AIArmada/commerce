@@ -343,7 +343,6 @@ describe('Segment Model', function (): void {
             $segmentId = $segment->id;
             $segment->delete();
 
-            // Customer should still exist
             expect(Customer::find($customer->id))->not->toBeNull();
         });
     });
@@ -372,8 +371,6 @@ describe('Segment Model', function (): void {
     });
 
     describe('applyConditions Edge Cases', function (): void {
-        /* Type-only skip-condition tests removed; behavior covered by RegressionTest unknown-field test. */
-
         it('handles default field with custom operator', function (): void {
             $segment = Segment::create([
                 'name' => 'Custom Field ' . uniqid(),

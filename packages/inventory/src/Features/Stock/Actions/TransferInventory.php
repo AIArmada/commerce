@@ -54,8 +54,6 @@ final class TransferInventory
                 throw new AuthorizationException('Cross-owner inventory movements are not allowed.');
             }
 
-            // Create the destination before taking both stock locks, then
-            // acquire the rows in the same order for either transfer direction.
             $this->levels->getOrCreate($model, $toLocationId);
 
             $levels = InventoryOwnerScope::forMutation(InventoryLevel::query())

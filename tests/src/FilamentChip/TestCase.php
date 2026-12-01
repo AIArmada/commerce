@@ -23,23 +23,19 @@ class TestCase extends Orchestra
 {
     protected function defineEnvironment($app): void
     {
-        // Setup the test environment
         $app['config']->set('app.key', 'base64:' . base64_encode(random_bytes(32)));
         $app['config']->set('app.env', 'testing');
         $app['config']->set('database.default', 'testing');
 
-        // Required CHIP config (validated at boot)
         $app['config']->set('chip.collect.api_key', 'test-api-key');
         $app['config']->set('chip.collect.brand_id', 'test-brand-id');
 
-        // Use in-memory SQLite for testing
         $app['config']->set('database.connections.testing', [
             'driver' => 'sqlite',
             'database' => ':memory:',
             'prefix' => '',
         ]);
 
-        // Configure session
         $app['config']->set('session.driver', 'array');
     }
 

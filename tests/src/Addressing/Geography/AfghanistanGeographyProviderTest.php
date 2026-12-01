@@ -95,13 +95,11 @@ it('bundles the 1408 six-digit postcodes as singleton district primaries', funct
 
     $byCode = $postcodes->keyBy->code;
 
-    // UPU afgEn 07/2025 example anchors.
     expect((string) $byCode->get('100208')->areaSourceId)->toBe('af:district:kabul')
         ->and((string) $byCode->get('106401')->areaSourceId)->toBe('af:district:paghman')
         ->and((string) $byCode->get('265101')->areaSourceId)->toBe('af:district:hesarak')
         ->and((string) $byCode->get('385301')->areaSourceId)->toBe('af:district:spin-boldak');
 
-    // M7 moves: Nominatim/OSM-boundary errors corrected to COD-AB geometry.
     expect((string) $byCode->get('295801')->areaSourceId)->toBe('af:district:waygal')
         ->and((string) $byCode->get('306701')->areaSourceId)->toBe('af:district:shindand')
         ->and((string) $byCode->get('326101')->areaSourceId)->toBe('af:district:feroz-koh')
@@ -115,11 +113,9 @@ it('bundles the 1408 six-digit postcodes as singleton district primaries', funct
         ->and((string) $byCode->get('335801')->areaSourceId)->toBe('af:district:ab-kamari')
         ->and((string) $byCode->get('265702')->areaSourceId)->toBe('af:district:behsud');
 
-    // M7 fills: both "drops" were COD-AB districts (AF3013, AF2507).
     expect((string) $byCode->get('396701')->areaSourceId)->toBe('af:district:deh-e-shu')
         ->and((string) $byCode->get('425201')->areaSourceId)->toBe('af:district:gizab');
 
-    // Verified adjudications (geometry + tag + second signal agree).
     expect((string) $byCode->get('396801')->areaSourceId)->toBe('af:district:nahr-e-saraj')
         ->and((string) $byCode->get('396301')->areaSourceId)->toBe('af:district:nad-e-ali')
         ->and((string) $byCode->get('396601')->areaSourceId)->toBe('af:district:nahr-e-saraj')

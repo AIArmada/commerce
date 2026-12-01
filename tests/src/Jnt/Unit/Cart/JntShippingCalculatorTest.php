@@ -50,7 +50,6 @@ describe('JntShippingCalculator', function (): void {
     it('calculates cart weight from items correctly', function (): void {
         $cart = createJntTestCart('weight-test-1');
 
-        // Add items with weight attribute
         $cart->add([
             'id' => 'item-1',
             'name' => 'Item 1',
@@ -70,7 +69,7 @@ describe('JntShippingCalculator', function (): void {
         $calculator = new JntShippingCalculator;
         $weight = $calculator->getCartWeight($cart);
 
-        expect($weight)->toBe(2000); // (2 * 500) + (1 * 1000)
+        expect($weight)->toBe(2000);
     });
 
     it('returns zero weight for empty cart', function (): void {
@@ -158,7 +157,7 @@ describe('JntShippingCalculator', function (): void {
         $sabahQuote = $calculator->calculateShipping($cart, $sabahDest);
 
         expect($sabahQuote['amount'])->toBeGreaterThan($peninsularQuote['amount']);
-        expect($sabahQuote['estimated_days'])->toBe(5); // 3 + 2 for East Malaysia
+        expect($sabahQuote['estimated_days'])->toBe(5);
     });
 
     it('returns null when cart has zero weight', function (): void {
@@ -287,7 +286,6 @@ describe('JntShippingCalculator Weight-Based Pricing', function (): void {
         $calculator = new JntShippingCalculator;
         $quote = $calculator->calculateShipping($cart, $destination);
 
-        // 2.5kg rounds up to 3kg: base(800) + 2*perKg(200) = 1200
         expect($quote['amount'])->toBe(1200);
     });
 

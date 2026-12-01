@@ -156,10 +156,6 @@ class Collection extends Model implements Auditable, HasMedia
         return $scoped;
     }
 
-    // =========================================================================
-    // RELATIONSHIPS
-    // =========================================================================
-
     /**
      * Get the products in this collection (for manual collections).
      *
@@ -179,10 +175,6 @@ class Collection extends Model implements Auditable, HasMedia
         return $relation;
     }
 
-    // =========================================================================
-    // SPATIE MEDIALIBRARY
-    // =========================================================================
-
     public function registerMediaCollections(): void
     {
         /** @var array{mimes?:array<int,string>} $hero */
@@ -199,10 +191,6 @@ class Collection extends Model implements Auditable, HasMedia
             ->acceptsMimeTypes($banner['mimes'] ?? ['image/jpeg', 'image/png', 'image/webp']);
     }
 
-    // =========================================================================
-    // SPATIE SLUGGABLE
-    // =========================================================================
-
     public function getSlugOptions(): SlugOptions
     {
         return SlugOptions::create()
@@ -215,10 +203,6 @@ class Collection extends Model implements Auditable, HasMedia
     {
         return 'slug';
     }
-
-    // =========================================================================
-    // TYPE HELPERS
-    // =========================================================================
 
     /**
      * Check if this is a manual collection.
@@ -235,10 +219,6 @@ class Collection extends Model implements Auditable, HasMedia
     {
         return $this->type === 'automatic';
     }
-
-    // =========================================================================
-    // AUTOMATIC COLLECTION LOGIC
-    // =========================================================================
 
     /**
      * @return LazyCollection<int, Product>
@@ -267,7 +247,6 @@ class Collection extends Model implements Auditable, HasMedia
             return $relation->getQuery();
         }
 
-        // Build query from conditions
         $query = Product::query()->active();
         $this->applyOwnerScopeToProductsQuery($query);
 
@@ -277,10 +256,6 @@ class Collection extends Model implements Auditable, HasMedia
 
         return $query;
     }
-
-    // =========================================================================
-    // SCHEDULING HELPERS
-    // =========================================================================
 
     /**
      * Check if the collection is currently published.
@@ -311,10 +286,6 @@ class Collection extends Model implements Auditable, HasMedia
     {
         return $this->published_at && CarbonImmutable::now()->lt($this->published_at);
     }
-
-    // =========================================================================
-    // SCOPES
-    // =========================================================================
 
     public function scopeVisible(Builder $query): Builder
     {
@@ -366,10 +337,6 @@ class Collection extends Model implements Auditable, HasMedia
     {
         return $query->orderBy('position');
     }
-
-    // =========================================================================
-    // BOOT
-    // =========================================================================
 
     protected static function booted(): void
     {

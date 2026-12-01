@@ -29,7 +29,6 @@ beforeEach(function (): void {
     config()->set('orders.owner.include_global', true);
     config()->set('orders.owner.auto_assign_on_create', false);
 
-    // Default to no ambient owner context so seeding explicit-owner rows is deterministic.
     app()->instance(OwnerResolverInterface::class, new class implements OwnerResolverInterface
     {
         public function resolve(): ?RecordReference

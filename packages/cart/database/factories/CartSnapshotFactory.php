@@ -104,8 +104,8 @@ final class CartSnapshotFactory extends Factory
         for ($i = 0; $i < $count; $i++) {
             $lineQuantity = $this->faker->numberBetween(1, 5);
             $price = $expensive
-                ? $this->faker->numberBetween(5000, 50000) // cents, expensive items
-                : $this->faker->numberBetween(500, 5000); // cents
+                ? $this->faker->numberBetween(5000, 50000)
+                : $this->faker->numberBetween(500, 5000);
 
             $items[] = [
                 'id' => 'product_' . $this->faker->unique()->numberBetween(1, 99999),

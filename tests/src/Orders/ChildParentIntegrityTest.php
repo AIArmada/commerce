@@ -16,12 +16,6 @@ use AIArmada\Orders\States\Created;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Str;
 
-/*
- * ORD-01 regression: persisted order-child parent references are immutable
- * and validated. This file runs under the suite default owner-enabled
- * environment with the ambient "Default Owner" (see tests/src/TestCase.php).
- */
-
 function cpiOrder(): Order
 {
     return Order::query()->create([

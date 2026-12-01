@@ -42,8 +42,6 @@ final readonly class SynchronizePrimarySocialProfileAction
 
         $record->socialable()->lockForUpdate()->firstOrFail();
 
-        // The surrounding save transaction rolls this demotion back if a
-        // later model guard or the database constraint rejects the write.
         SocialProfile::query()
             ->where('socialable_type', $record->socialable_type)
             ->where('socialable_id', $record->socialable_id)

@@ -16,7 +16,6 @@ it('pins the verified Jordan tree of 12 governorates and 51 liwa', function (): 
         ->and($areas->where('parentSourceId', 'jo:governorate:karak'))->toHaveCount(7)
         ->and($areas->where('parentSourceId', 'jo:governorate:jerash'))->toHaveCount(1);
 
-    // ISO 3166-2:JO codes; liwa mapping per the DoS-census adjudication.
     expect($byId->get('jo:governorate:amman')->code)->toBe('AM')
         ->and($byId->get('jo:governorate:ma-an')->code)->toBe('MN')
         ->and($byId->get('jo:governorate:ma-an')->name)->toBe("Ma'an")
@@ -39,7 +38,6 @@ it('bundles the verified 351-code overlay with exact primaries and one dual', fu
     $byCode = $postcodes->groupBy->code;
     $primary = static fn (string $code): string => (string) $byCode->get($code)->firstWhere('isPrimary', true)->areaSourceId;
 
-    // Border adjudication anchors from the DoS-census / ar.wiki pass.
     expect($primary('71910'))->toBe('jo:liwa:ma-an:shobak')
         ->and($primary('61258'))->toBe('jo:liwa:amman:sahab')
         ->and($primary('64710'))->toBe('jo:liwa:tafilah:hasa')
@@ -51,13 +49,11 @@ it('bundles the verified 351-code overlay with exact primaries and one dual', fu
         ->and($primary('71228'))->toBe('jo:liwa:jerash:jerash-qasabah')
         ->and($primary('61256'))->toBe('jo:liwa:amman:quaismeh');
 
-    // The single dual link: 11121 Wadi Essier primary + Jami'ah secondary.
     $legs = $byCode->get('11121')
         ->mapWithKeys(static fn ($row): array => [(string) $row->areaSourceId => $row->isPrimary])
         ->all();
     expect($legs)->toBe(['jo:liwa:amman:wadi-essier' => true, 'jo:liwa:amman:al-jami-ah' => false]);
 
-    // Three liwa stay codeless in every source.
     expect($postcodes->where('areaSourceId', 'jo:liwa:ajloun:kufranjah'))->toHaveCount(0)
         ->and($postcodes->where('areaSourceId', 'jo:liwa:tafilah:bsaira'))->toHaveCount(0)
         ->and($postcodes->where('areaSourceId', 'jo:liwa:balqa:shoonah-janoobiyah'))->toHaveCount(0);

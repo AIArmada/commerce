@@ -32,8 +32,6 @@ it('bundles the 47 Saint Lucian delivery codes with the Marisule dual', function
 
     $postcodes = $source->postalCodes()->collect();
 
-    // Government postcode table: 47 delivery codes + the Marisule
-    // secondary = 48 link rows; 7 private letter-box codes excluded.
     expect($postcodes)->toHaveCount(48);
 
     $primaries = $postcodes->where('isPrimary', true);
@@ -42,23 +40,18 @@ it('bundles the 47 Saint Lucian delivery codes with the Marisule dual', function
 
     $byCode = $primaries->keyBy->code;
 
-    // Marisule LC01 501: Castries primary per the government
-    // table, Gros Islet secondary (border area).
     expect((string) $byCode->get('LC01 501')->areaSourceId)->toBe('lc:district:castries')
         ->and($byCode->get('LC01 501')->isPrimary)->toBeTrue();
 
-    // Babonneau town codes sit in Castries Quarter.
     expect((string) $byCode->get('LC02 101')->areaSourceId)->toBe('lc:district:castries')
         ->and((string) $byCode->get('LC02 301')->areaSourceId)->toBe('lc:district:castries')
         ->and((string) $byCode->get('LC02 401')->areaSourceId)->toBe('lc:district:castries');
 
-    // UPU lcaEn anchors.
     expect((string) $byCode->get('LC05 201')->areaSourceId)->toBe('lc:district:castries')
         ->and((string) $byCode->get('LC04 101')->areaSourceId)->toBe('lc:district:castries')
         ->and((string) $byCode->get('LC10 101')->areaSourceId)->toBe('lc:district:choiseul')
         ->and((string) $byCode->get('LC03 201')->areaSourceId)->toBe('lc:district:castries');
 
-    // Private letter-box codes stay out.
     expect($byCode->has('LC01 601'))->toBeFalse()
         ->and($byCode->has('LC02 601'))->toBeFalse()
         ->and($byCode->has('LC02 701'))->toBeFalse()

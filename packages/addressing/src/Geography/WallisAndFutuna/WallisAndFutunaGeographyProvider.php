@@ -69,7 +69,6 @@ class WallisAndFutunaGeographyProvider implements CountryAddressAreaMetadataProv
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // French administrative terms.
         return [
             'administrative_precinct' => 'Circonscription',
             'district' => 'District',

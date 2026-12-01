@@ -69,7 +69,6 @@ class GuineaGeographyProvider implements CountryAddressAreaMetadataProvider, Cou
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // French administrative terms.
         return [
             'administrative_region' => 'Région',
             'governorate' => 'Gouvernorat',

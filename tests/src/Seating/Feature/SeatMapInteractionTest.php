@@ -149,8 +149,6 @@ it('stops toggling once the per-minute budget is spent', function (): void {
         $component->toggleSeat((string) $this->seatA->id);
     }
 
-    // 60 effective toggles is even, so the seat ends deselected; without a
-    // limit the 65 attempts would end with the seat selected.
     expect($component->picked)->toBe([]);
 });
 

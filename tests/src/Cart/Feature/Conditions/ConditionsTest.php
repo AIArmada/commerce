@@ -44,7 +44,6 @@ describe('Cart-Level Conditions', function (): void {
             order: 2
         ));
 
-        // 100 - 10% = 90, then 90 + 10% = 99
         expect(Cart::total()->getAmount())->toBe(9900);
     });
 
@@ -65,7 +64,6 @@ describe('Cart-Level Conditions', function (): void {
             value: '10.00'
         ));
 
-        // 100 + 5% = 105, then 105 + 10 = 115
         expect(Cart::total()->getAmount())->toBe(11500);
     });
 
@@ -119,7 +117,6 @@ describe('Item-Level Conditions', function (): void {
             value: '-20%'
         ));
 
-        // Item 1: 100 - 20% = 80, Item 2: 50
         expect(Cart::total()->getAmount())->toBe(13000);
     });
 
@@ -266,22 +263,21 @@ describe('Condition totals', function (): void {
     it('calculates the base subtotal independently from conditions', function (): void {
         Cart::add('item', 'Item', 100.00, 1);
 
-        // Capture the base subtotal before adding a tax condition.
         $subtotalWithoutConditions = Cart::subtotalWithoutConditions();
 
         Cart::addTax('VAT', '10%');
 
         expect($subtotalWithoutConditions->getAmount())->toBe(10000);
-        expect(Cart::subtotalWithoutConditions()->getAmount())->toBe(10000); // Always 100 (base items)
-        expect(Cart::subtotal()->getAmount())->toBe(11000); // 100 + 10% tax
-        expect(Cart::total()->getAmount())->toBe(11000); // Same as subtotal since no total-level conditions
+        expect(Cart::subtotalWithoutConditions()->getAmount())->toBe(10000);
+        expect(Cart::subtotal()->getAmount())->toBe(11000);
+        expect(Cart::total()->getAmount())->toBe(11000);
     });
 
     it('counts items using count() method', function (): void {
         Cart::add('item-1', 'Item 1', 10.00, 1);
         Cart::add('item-2', 'Item 2', 20.00, 2);
 
-        expect(Cart::count())->toBe(3); // count() returns total quantity: 1 + 2 = 3
-        expect(Cart::getTotalQuantity())->toBe(3); // Total quantity
+        expect(Cart::count())->toBe(3);
+        expect(Cart::getTotalQuantity())->toBe(3);
     });
 });

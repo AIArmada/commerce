@@ -66,7 +66,7 @@ trait HasLocationHierarchy
         }
 
         $ancestorIds = explode('/', $this->path);
-        array_pop($ancestorIds); // Remove self
+        array_pop($ancestorIds);
 
         if (empty($ancestorIds)) {
             return new Collection;

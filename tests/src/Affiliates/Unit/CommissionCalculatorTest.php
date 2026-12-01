@@ -28,7 +28,7 @@ function createAffiliateForCommission(array $overrides = []): Affiliate
 test('percentage commissions respect basis points precision', function (): void {
     $affiliate = createAffiliateForCommission([
         'commission_type' => CommissionType::Percentage,
-        'commission_rate' => 1250, // 12.50%
+        'commission_rate' => 1250,
     ]);
 
     $commission = app(CommissionPricing::class)->calculateBase($affiliate->commission_type->value, $affiliate->commission_rate, 20_00);

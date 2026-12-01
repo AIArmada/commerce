@@ -359,9 +359,6 @@ it('retries snapshot-upgrade refusals until a stalled writer releases the lock',
                 usleep(1000);
             }
 
-            // The holder keeps the write lock for 600ms: longer than the old
-            // 200ms retry budget (which must surface a QueryException) but
-            // well within the ~4s budget, so only the fixed service succeeds.
             $outcome = app(CheckoutReservationServiceInterface::class)->reserve(
                 reference: 'retry-budget-ref',
                 lines: [new ReservationLine(productId: (string) $item->getKey(), quantity: 6)],

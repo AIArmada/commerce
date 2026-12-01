@@ -48,7 +48,6 @@ class HandlePurchasePreauthorized
             return;
         }
 
-        // Save the recurring token for future use
         $this->handleRecurringToken($billable, $recurringToken, $purchase->toArray());
     }
 

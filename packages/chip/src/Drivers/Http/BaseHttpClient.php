@@ -306,8 +306,6 @@ abstract class BaseHttpClient
 
     protected function handleException(Exception $exception): never
     {
-        // Rate limiting is already logged at the response site; a second
-        // error-level line here would misreport a warning as a failure.
         if ($exception instanceof ChipRateLimitException) {
             throw $exception;
         }
@@ -437,7 +435,6 @@ abstract class BaseHttpClient
             return null;
         }
 
-        // Tokenless: a mismatched token must not shift the boundary decision.
         $candidate = DateTimeImmutable::createFromFormat('d-M-Y H:i:s \G\M\T', $tentativeParts[2], new DateTimeZone('GMT'));
 
         if ($candidate === false) {

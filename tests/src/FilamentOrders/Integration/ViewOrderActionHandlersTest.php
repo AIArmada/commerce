@@ -121,10 +121,7 @@ it('executes ViewOrder action handlers (error paths) without crashing', function
             return $this->getHeaderActions();
         }
 
-        public function refreshFormData(array $attributes): void
-        {
-            // No Livewire context in these tests.
-        }
+        public function refreshFormData(array $attributes): void {}
     };
 
     $actions = collect($page->headerActions());

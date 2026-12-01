@@ -26,7 +26,6 @@ it('hydrates data from PricingSettings on mount and fills the form', function ()
     $settings->tieredPricingEnabled = true;
     $settings->customerGroupPricingEnabled = true;
 
-    // Mount should not persist.
     $settings->shouldNotReceive('save');
 
     app()->instance(PricingSettings::class, $settings);

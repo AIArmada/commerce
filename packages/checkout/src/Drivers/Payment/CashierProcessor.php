@@ -243,9 +243,6 @@ final class CashierProcessor implements ProviderAwarePaymentProcessorInterface, 
                 'partially_refunded' => PaymentStatus::PartiallyRefunded,
                 'pending_refund', 'attempted_refund' => PaymentStatus::Processing,
                 'failed', 'error', 'blocked' => PaymentStatus::Failed,
-                // A response that cannot be classified is not proof that the
-                // provider completed the refund. PaymentContract implementations
-                // may expose the provider's definitive refund state separately.
                 default => $refund instanceof PaymentContract && $refund->isRefunded()
                     ? PaymentStatus::Refunded
                     : PaymentStatus::Processing,

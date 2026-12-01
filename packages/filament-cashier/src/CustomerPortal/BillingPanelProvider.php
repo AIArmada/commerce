@@ -68,7 +68,6 @@ final class BillingPanelProvider extends PanelProvider
      */
     protected function parsePrimaryColor(string $color): array
     {
-        // If it's a hex color, try to match to a preset
         if (str_starts_with($color, '#')) {
             return match (mb_strtolower($color)) {
                 '#6366f1' => Color::Indigo,

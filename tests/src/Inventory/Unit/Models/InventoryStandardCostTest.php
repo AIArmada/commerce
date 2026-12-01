@@ -39,7 +39,7 @@ describe('InventoryStandardCost', function (): void {
             'inventoryable_type' => $this->item->getMorphClass(),
             'inventoryable_id' => $this->item->getKey(),
         ]);
-        InventoryStandardCost::factory()->create(); // Other item
+        InventoryStandardCost::factory()->create();
 
         $costs = InventoryStandardCost::forModel($this->item)->get();
 

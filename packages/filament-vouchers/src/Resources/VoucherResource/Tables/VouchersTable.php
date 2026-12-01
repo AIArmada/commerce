@@ -44,7 +44,6 @@ final class VouchersTable
             ->modifyQueryUsing(static function (Builder $query): Builder {
                 $query->withCount('usages');
 
-                // The owner column reads the morphTo relation per row.
                 $query->with('owner');
 
                 if (class_exists('AIArmada\\Promotions\\Models\\Promotion')) {
@@ -230,9 +229,6 @@ final class VouchersTable
                             return $query->where('status', $status);
                         }
 
-                        // A past-due voucher reads as Expired even when the stored
-                        // status is still active or paused, so match the same set
-                        // `getEffectiveStatusAttribute()` reports.
                         return $query->where(function ($builder): void {
                             $builder
                                 ->where('status', VoucherStatus::normalize(Expired::class))

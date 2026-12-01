@@ -80,8 +80,6 @@ it('fails closed when an order carries a malformed owner tuple', function (): vo
         ],
     ]);
 
-    // Inject a malformed owner tuple directly into the DB, bypassing the Order model guard.
-    // This simulates data corruption or a future migration that invalidates stored owner tuples.
     $bogusType = 'Nonexistent\\OwnerModel\\ThatDoesNotExist';
     $bogusId = Str::uuid()->toString();
     DB::table($order->getTable())->where('id', $order->id)->update([

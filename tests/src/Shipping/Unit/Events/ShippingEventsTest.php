@@ -13,10 +13,6 @@ use AIArmada\Shipping\Features\Shipments\Models\ShipmentEvent;
 use AIArmada\Shipping\Features\Shipments\States\Pending;
 use AIArmada\Shipping\Features\Shipments\States\Shipped;
 
-// ============================================
-// ShipmentCreated Event Tests
-// ============================================
-
 describe('ShipmentCreated', function (): void {
     it('stores shipment reference', function (): void {
         $shipment = Mockery::mock(Shipment::class);
@@ -26,10 +22,6 @@ describe('ShipmentCreated', function (): void {
         expect($event->shipment)->toBe($shipment);
     });
 });
-
-// ============================================
-// ShipmentShipped Event Tests
-// ============================================
 
 describe('ShipmentShipped', function (): void {
     it('stores shipment reference', function (): void {
@@ -41,10 +33,6 @@ describe('ShipmentShipped', function (): void {
     });
 });
 
-// ============================================
-// ShipmentDelivered Event Tests
-// ============================================
-
 describe('ShipmentDelivered', function (): void {
     it('stores shipment reference', function (): void {
         $shipment = Mockery::mock(Shipment::class);
@@ -54,10 +42,6 @@ describe('ShipmentDelivered', function (): void {
         expect($event->shipment)->toBe($shipment);
     });
 });
-
-// ============================================
-// ShipmentCancelled Event Tests
-// ============================================
 
 describe('ShipmentCancelled', function (): void {
     it('stores shipment and reason', function (): void {
@@ -70,10 +54,6 @@ describe('ShipmentCancelled', function (): void {
     });
 
 });
-
-// ============================================
-// ShipmentStatusChanged Event Tests
-// ============================================
 
 describe('ShipmentStatusChanged', function (): void {
     it('stores shipment and status transition', function (): void {
@@ -90,10 +70,6 @@ describe('ShipmentStatusChanged', function (): void {
         expect($event->newStatus)->toBeInstanceOf(Shipped::class);
     });
 });
-
-// ============================================
-// TrackingUpdated Event Tests
-// ============================================
 
 describe('TrackingUpdated', function (): void {
     it('stores shipment and new events', function (): void {

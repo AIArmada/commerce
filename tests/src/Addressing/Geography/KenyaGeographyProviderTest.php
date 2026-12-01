@@ -16,7 +16,6 @@ it('ships 47 ISO counties with 290 constituencies under county parents', functio
         ->and($l2)->toHaveCount(290)
         ->and($l2->pluck('parentSourceId')->every(fn ($p) => $byId->has($p)))->toBeTrue();
 
-    // ISO 3166-2:KE spot checks (B18: 47/47 codes+names exact).
     expect($byId->get('ke:county:nairobi-city')->code)->toBe('30')
         ->and($byId->get('ke:county:nairobi-city')->name)->toBe('Nairobi City')
         ->and($byId->get('ke:county:mombasa')->code)->toBe('28')
@@ -25,7 +24,6 @@ it('ships 47 ISO counties with 290 constituencies under county parents', functio
         ->and($byId->get('ke:county:elgeyo-marakwet')->code)->toBe('05')
         ->and($byId->get('ke:county:west-pokot')->code)->toBe('47');
 
-    // Constituency parents (B18: 290/290 vs the numbered 1-290 roster).
     expect($byId->get('ke:constituency:changamwe')->parentSourceId)->toBe('ke:county:mombasa')
         ->and($byId->get('ke:constituency:kiambaa')->parentSourceId)->toBe('ke:county:kiambu')
         ->and($byId->get('ke:constituency:gatundu-south')->parentSourceId)->toBe('ke:county:kiambu');
@@ -41,12 +39,10 @@ it('pins the B18-verified 28 fills, 26 moves, holds, and anchors', function (): 
 
     $byCode = $postcodes->groupBy->code;
 
-    // Nairobi office fills.
     foreach (['00514', '00617', '00624'] as $code) {
         expect($byCode->get($code)->first()->areaSourceId)->toBe('ke:county:nairobi-city');
     }
 
-    // Up-country fills (Murang'a, Nyeri run, Siaya run, Kakamega run, Kitui).
     expect($byCode->get('01026')->first()->areaSourceId)->toBe('ke:county:murang-a')
         ->and($byCode->get('10110')->first()->areaSourceId)->toBe('ke:county:murang-a')
         ->and($byCode->get('10225')->first()->areaSourceId)->toBe('ke:county:murang-a')
@@ -70,14 +66,12 @@ it('pins the B18-verified 28 fills, 26 moves, holds, and anchors', function (): 
         expect($byCode->get($code)->first()->areaSourceId)->toBe('ke:county:kakamega');
     }
 
-    // Odd-leg moves off wrong counties.
     expect($byCode->get('01102')->first()->areaSourceId)->toBe('ke:county:kajiado')
         ->and($byCode->get('10311')->first()->areaSourceId)->toBe('ke:county:kirinyaga')
         ->and($byCode->get('20420')->first()->areaSourceId)->toBe('ke:county:bomet')
         ->and($byCode->get('30711')->first()->areaSourceId)->toBe('ke:county:elgeyo-marakwet')
         ->and($byCode->get('90148')->first()->areaSourceId)->toBe('ke:county:machakos');
 
-    // Nairobi-fallback moves (town sits up-country).
     expect($byCode->get('10224')->first()->areaSourceId)->toBe('ke:county:murang-a')
         ->and($byCode->get('30703')->first()->areaSourceId)->toBe('ke:county:elgeyo-marakwet')
         ->and($byCode->get('40312')->first()->areaSourceId)->toBe('ke:county:homa-bay')
@@ -86,7 +80,6 @@ it('pins the B18-verified 28 fills, 26 moves, holds, and anchors', function (): 
         ->and($byCode->get('80312')->first()->areaSourceId)->toBe('ke:county:taita-taveta')
         ->and($byCode->get('90216')->first()->areaSourceId)->toBe('ke:county:kitui');
 
-    // Holds: ghost/unattributable codes stay out; unattributable Nairobi keeps stay.
     expect($byCode->has('60210'))->toBeFalse()
         ->and($byCode->has('80204'))->toBeFalse()
         ->and($byCode->has('00127'))->toBeFalse()
@@ -94,7 +87,6 @@ it('pins the B18-verified 28 fills, 26 moves, holds, and anchors', function (): 
         ->and($byCode->get('30216')->first()->areaSourceId)->toBe('ke:county:nairobi-city')
         ->and($byCode->get('90149')->first()->areaSourceId)->toBe('ke:county:nairobi-city');
 
-    // Anchors.
     expect($byCode->get('00100')->first()->areaSourceId)->toBe('ke:county:nairobi-city')
         ->and($byCode->get('80100')->first()->areaSourceId)->toBe('ke:county:mombasa')
         ->and($byCode->get('20100')->first()->areaSourceId)->toBe('ke:county:nakuru');

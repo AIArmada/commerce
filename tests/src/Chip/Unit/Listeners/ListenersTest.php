@@ -15,7 +15,6 @@ describe('StoreWebhookData listener', function (): void {
             payload: ['type' => 'purchase', 'id' => 'purch_123'],
         );
 
-        // Should not throw, just return early
         $listener->handle($event);
         expect(true)->toBeTrue();
     });
@@ -29,7 +28,6 @@ describe('StoreWebhookData listener', function (): void {
             payload: ['type' => 'payout', 'id' => 'payout_123'],
         );
 
-        // Should not throw, just return early
         $listener->handle($event);
         expect(true)->toBeTrue();
     });
@@ -43,7 +41,6 @@ describe('StoreWebhookData listener', function (): void {
             payload: ['type' => 'purchase'],
         );
 
-        // Should not throw, just return early (will log warning)
         $listener->handle($event);
         expect(true)->toBeTrue();
     });

@@ -187,7 +187,6 @@ class ViewOrder extends ViewRecord
                                 throw new RuntimeException($result['error'] ?? 'Failed to create shipment via carrier API');
                             }
 
-                            // Update order with tracking info from API
                             $carrierName = $this->getCarrierName($data['carrier']);
 
                             $service->ship((string) $record->getKey(), $carrierName, $result['tracking_number'] ?? 'PENDING', $result['shipment_id']);
@@ -198,7 +197,6 @@ class ViewOrder extends ViewRecord
                                 ->success()
                                 ->send();
                         } else {
-                            // Manual tracking input
                             $service->ship(
                                 (string) $record->getKey(),
                                 $data['carrier'],

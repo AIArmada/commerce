@@ -57,11 +57,8 @@ class StripeSubscriptionBuilder implements SubscriptionBuilderContract
         protected string $type,
         string | array $prices = []
     ) {
-        // Directly instantiate the native SubscriptionBuilder to avoid
-        // conflicts with the unified cashier package's method overrides
         $this->builder = new SubscriptionBuilder($billable, $type, $prices);
 
-        // Track initial prices
         foreach ((array) $prices as $price) {
             $this->items[$price] = ['price' => $price, 'quantity' => 1];
         }

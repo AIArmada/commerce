@@ -59,7 +59,6 @@ class LiechtensteinGeographyProvider implements CountryAddressAreaMetadataProvid
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Municipalities are Gemeinden.
         return [
             'commune' => 'Gemeinde',
         ];

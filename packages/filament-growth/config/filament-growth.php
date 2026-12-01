@@ -3,18 +3,15 @@
 declare(strict_types=1);
 
 return [
-    /* Navigation */
     'navigation' => [
         'group' => 'Growth',
         'settings_group' => 'Growth',
     ],
 
-    /* Tables */
     'tables' => [
         'stats_experiment_limit' => 10,
     ],
 
-    /* Features */
     'features' => [
         'dashboard' => true,
         'results' => true,
@@ -24,7 +21,6 @@ return [
         'settings_page' => true,
     ],
 
-    /* Resources */
     'resources' => [
         'navigation_sort' => [
             'dashboard' => 10,

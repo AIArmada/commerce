@@ -47,10 +47,8 @@ it('memoizes subtotal results', function (): void {
     $context = ConditionPipelineContext::fromCart($cart);
     $pipeline = new LazyConditionPipeline($context);
 
-    // First call computes
     $subtotal1 = $pipeline->getSubtotal();
 
-    // Second call should use cache
     $subtotal2 = $pipeline->getSubtotal();
 
     expect($subtotal1)->toBe(2000);
@@ -66,11 +64,9 @@ it('invalidates cache when called', function (): void {
     $context = ConditionPipelineContext::fromCart($cart);
     $pipeline = new LazyConditionPipeline($context);
 
-    // Compute and cache
     $pipeline->getSubtotal();
     expect($pipeline->isCached())->toBeTrue();
 
-    // Invalidate
     $pipeline->invalidate();
     expect($pipeline->isCached())->toBeFalse();
 });
@@ -83,13 +79,11 @@ it('provides cache statistics', function (): void {
     $context = ConditionPipelineContext::fromCart($cart);
     $pipeline = new LazyConditionPipeline($context);
 
-    // Initial state
     $stats = $pipeline->getCacheStats();
     expect($stats['cached_phases'])->toBe(0);
     expect($stats['is_stale'])->toBeTrue();
     expect($stats['has_full_result'])->toBeFalse();
 
-    // After subtotal computation
     $pipeline->getSubtotal();
     $stats = $pipeline->getCacheStats();
     expect($stats['cached_phases'])->toBeGreaterThan(0);
@@ -132,11 +126,9 @@ it('reuses memoized phases when getting total after subtotal', function (): void
     $context = ConditionPipelineContext::fromCart($cart);
     $pipeline = new LazyConditionPipeline($context);
 
-    // Get subtotal first
     $pipeline->getSubtotal();
     $statsAfterSubtotal = $pipeline->getCacheStats();
 
-    // Get total - should reuse subtotal phases
     $pipeline->getTotal();
     $statsAfterTotal = $pipeline->getCacheStats();
 
@@ -149,9 +141,7 @@ it('can be created from context with configuration', function (): void {
     $cart->add('item1', 'Product 1', 1000, 2);
 
     $context = ConditionPipelineContext::fromCart($cart);
-    $pipeline = LazyConditionPipeline::fromContext($context, function ($p): void {
-        // Custom configuration if needed
-    });
+    $pipeline = LazyConditionPipeline::fromContext($context, function ($p): void {});
 
     expect($pipeline->getTotal())->toBe(2000);
 });

@@ -3,40 +3,19 @@
 declare(strict_types=1);
 
 return [
-    /*
-    |--------------------------------------------------------------------------
-    | Navigation
-    |--------------------------------------------------------------------------
-    */
     'navigation' => [
         'group' => 'Inventory',
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Tables
-    |--------------------------------------------------------------------------
-    */
     'tables' => [
         'expiry_warning_days' => 30,
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Defaults
-    |--------------------------------------------------------------------------
-    */
     'defaults' => [
         'costing_method' => env('FILAMENT_INVENTORY_COSTING_METHOD', 'fifo'),
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Features
-    |--------------------------------------------------------------------------
-    */
     'features' => [
-        // Widgets
         'stats_widget' => env('FILAMENT_INVENTORY_STATS_WIDGET', true),
         'low_stock_widget' => env('FILAMENT_INVENTORY_LOW_STOCK_WIDGET', true),
         'expiring_batches_widget' => env('FILAMENT_INVENTORY_EXPIRING_BATCHES_WIDGET', true),
@@ -47,16 +26,10 @@ return [
         'movement_trends_chart' => env('FILAMENT_INVENTORY_MOVEMENT_TRENDS_CHART', true),
         'abc_analysis_chart' => env('FILAMENT_INVENTORY_ABC_ANALYSIS_CHART', true),
 
-        // Resources
         'batch_resource' => env('FILAMENT_INVENTORY_BATCH_RESOURCE', true),
         'serial_resource' => env('FILAMENT_INVENTORY_SERIAL_RESOURCE', true),
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Resources
-    |--------------------------------------------------------------------------
-    */
     'resources' => [
         'navigation_sort' => [
             'locations' => 10,
@@ -68,11 +41,6 @@ return [
         ],
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Cache
-    |--------------------------------------------------------------------------
-    */
     'cache' => [
         'stats_ttl' => env('FILAMENT_INVENTORY_STATS_CACHE_TTL', 60),
     ],

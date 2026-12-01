@@ -281,7 +281,6 @@ final class RewardAdminLookupCache
                     $this->recipients[$this->recipientKey($type, $id)] = $this->modelLabel($model, $id);
                 }
             } catch (QueryException) {
-                // Keep the fail-closed ID fallback for unsupported rows.
             }
         }
     }

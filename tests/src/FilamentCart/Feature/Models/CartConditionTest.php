@@ -83,8 +83,8 @@ describe('CartCondition Model', function (): void {
 
     it('formats values', function (): void {
         $pct = CartCondition::create(['cart_id' => $this->cart->id, 'name' => 'A', 'type' => 'discount', 'target' => 'cart.subtotal', 'target_definition' => [], 'value' => '-10%']);
-        $fixedPos = CartCondition::create(['cart_id' => $this->cart->id, 'name' => 'B', 'type' => 'discount', 'target' => 'cart.subtotal', 'target_definition' => [], 'value' => '+1000']); // +$10.00
-        $fixedNeg = CartCondition::create(['cart_id' => $this->cart->id, 'name' => 'C', 'type' => 'discount', 'target' => 'cart.subtotal', 'target_definition' => [], 'value' => '-500']);  // -$5.00
+        $fixedPos = CartCondition::create(['cart_id' => $this->cart->id, 'name' => 'B', 'type' => 'discount', 'target' => 'cart.subtotal', 'target_definition' => [], 'value' => '+1000']);
+        $fixedNeg = CartCondition::create(['cart_id' => $this->cart->id, 'name' => 'C', 'type' => 'discount', 'target' => 'cart.subtotal', 'target_definition' => [], 'value' => '-500']);
 
         expect($pct->formattedValue)->toBe('-10%');
         expect($fixedPos->formattedValue)->toBe('+$10.00');

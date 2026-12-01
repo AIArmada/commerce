@@ -15,7 +15,6 @@ it('pins the verified French Polynesia tree of 5 divisions and 48 communes', fun
 
     $byId = $areas->keyBy->sourceId;
 
-    // INSEE commune codes 98711-98758 (ISPF RP2022 roster + WP admin-divisions table).
     expect($byId->get('pf:commune:anaa')->code)->toBe('98711')
         ->and($byId->get('pf:commune:papeete')->code)->toBe('98735')
         ->and($byId->get('pf:commune:puka-puka')->code)->toBe('98737')
@@ -23,13 +22,10 @@ it('pins the verified French Polynesia tree of 5 divisions and 48 communes', fun
         ->and($byId->get('pf:commune:tahuata')->code)->toBe('98746')
         ->and($byId->get('pf:commune:gambier')->code)->toBe('98719');
 
-    // Tahitian-diacritic display names follow WP; INSEE COG/ISPF print ASCII
-    // (Faaa, Pirae, Pukapuka, Punaauia). Kept on tie, pinned here.
     expect($byId->get('pf:commune:faaa')->name)->toBe('Faʻaʻā')
         ->and($byId->get('pf:commune:pirae')->name)->toBe('Pīraʻe')
         ->and($byId->get('pf:commune:punaauia')->name)->toBe('Punaʻauia');
 
-    // Parent map: Marquesas 6, Tuamotu-Gambier 17, Austral 5, Leeward 7, Windward 13.
     $kids = static fn (string $parent): array => $areas->where('parentSourceId', $parent)
         ->map(static fn ($a): string => $a->sourceId)->sort()->values()->all();
 
@@ -48,7 +44,6 @@ it('pins the verified French Polynesia tree of 5 divisions and 48 communes', fun
     expect($areas->where('parentSourceId', 'pf:division:tuamotu-gambier'))->toHaveCount(17)
         ->and($areas->where('parentSourceId', 'pf:division:windward-islands'))->toHaveCount(13);
 
-    // No orphans: every parent resolves.
     $ids = $areas->map(static fn ($a): string => $a->sourceId)->all();
 
     expect($areas->pluck('parentSourceId')->filter()->diff($ids)->all())->toBe([]);
@@ -63,27 +58,23 @@ it('bundles the 83-code 93-leg PF overlay with all 10 shared-code legs', functio
     expect($postcodes)->toHaveCount(93)
         ->and($postcodes->every(static fn ($row): bool => (bool) preg_match('/^987\d\d$/', (string) $row->code)))->toBeTrue();
 
-    // Exactly one primary per code over 83 distinct codes.
     expect($postcodes->where('isPrimary', true))->toHaveCount(83)
         ->and($postcodes->map(static fn ($row): string => (string) $row->code)->unique()->count())->toBe(83)
         ->and($postcodes->where('isPrimary', false))->toHaveCount(10);
 
     $primaries = $postcodes->where('isPrimary', true)->keyBy->code;
 
-    // Papeete/Faaa/Punaauia cluster + UPU PYF anchor 98709 Mahina.
     expect((string) $primaries->get('98714')->areaSourceId)->toBe('pf:commune:papeete')
         ->and((string) $primaries->get('98704')->areaSourceId)->toBe('pf:commune:faaa')
         ->and((string) $primaries->get('98703')->areaSourceId)->toBe('pf:commune:punaauia')
         ->and((string) $primaries->get('98718')->areaSourceId)->toBe('pf:commune:punaauia')
         ->and((string) $primaries->get('98709')->areaSourceId)->toBe('pf:commune:mahina');
 
-    // Shared-code primaries (oracles list associations, not primaries; ties keep).
     expect((string) $primaries->get('98732')->areaSourceId)->toBe('pf:commune:huahine')
         ->and((string) $primaries->get('98735')->areaSourceId)->toBe('pf:commune:uturoa')
         ->and((string) $primaries->get('98790')->areaSourceId)->toBe('pf:commune:rangiroa')
         ->and((string) $primaries->get('98796')->areaSourceId)->toBe('pf:commune:nuku-hiva');
 
-    // All 10 secondary legs (GeoNames + MFG + Etalab, 3 signals each).
     $legs = $postcodes->map(static fn ($row): string => (string) $row->code . ':' . (string) $row->areaSourceId)->all();
 
     foreach (['98732:pf:commune:maupiti', '98735:pf:commune:taputapuatea', '98735:pf:commune:tumaraa',
@@ -93,7 +84,6 @@ it('bundles the 83-code 93-leg PF overlay with all 10 shared-code legs', functio
         expect($legs)->toContain($leg);
     }
 
-    // Per-commune link counts for the multi-code communes.
     $counts = $postcodes->countBy(static fn ($row): string => (string) $row->areaSourceId);
 
     expect($counts->get('pf:commune:rangiroa'))->toBe(5)

@@ -40,8 +40,6 @@ test('slugs are unique per owner rather than globally', function (): void {
         'type' => ReferenceType::Book, 'status' => ReferenceStatus::Draft, 'title' => 'Shared Slug', 'slug' => 'shared-slug',
     ]));
 
-    // Same slug under a different owner stores fine (events bypassed so the
-    // global slug suffixer does not rewrite the probe).
     $referenceB = Reference::withoutEvents(fn (): Reference => Reference::query()->create([
         'type' => ReferenceType::Book->value,
         'status' => ReferenceStatus::Draft->value,
@@ -53,7 +51,6 @@ test('slugs are unique per owner rather than globally', function (): void {
 
     expect($referenceB->slug)->toBe('shared-slug');
 
-    // Same slug under the same owner violates the partial unique index.
     expect(fn () => Reference::withoutEvents(fn (): Reference => Reference::query()->create([
         'type' => ReferenceType::Book->value,
         'status' => ReferenceStatus::Draft->value,

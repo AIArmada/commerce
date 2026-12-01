@@ -67,8 +67,6 @@ final class CompositePackageService
         foreach ($leaves as $leaf) {
             $entry = $this->entryFor($leaf['product'], $leaf['component'], $leaf['quantity']);
 
-            // The original hierarchy is immutable order provenance; operational
-            // integrations consume only these flattened, exact leaf identities.
             if (count($leaf['path']) > 1) {
                 $entry['composition_path'] = $leaf['path'];
             }
@@ -110,9 +108,6 @@ final class CompositePackageService
             return new CompositeAvailability(0, null, null, []);
         }
 
-        // Aggregate by the actual capacity resource and scope, not only the
-        // Product identity. Different products may draw from one shared pool;
-        // one product may draw from distinct windows or other independent scopes.
         $grouped = [];
         $stockByIdentity = [];
 
@@ -185,9 +180,6 @@ final class CompositePackageService
 
             $grouped[$key]['quantity'] = $this->safeAdd($grouped[$key]['quantity'], $required);
 
-            // Capacity observations for the same pool must be consistent.
-            // If different edges report different values, use the conservative
-            // lower bound rather than allowing an oversell.
             if ($available !== null) {
                 $current = $grouped[$key]['available'];
                 $grouped[$key]['available'] = $current === null ? $available : min($current, $available);

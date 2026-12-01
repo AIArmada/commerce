@@ -13,7 +13,6 @@ use AIArmada\Jnt\Services\JntExpressService;
 use Illuminate\Support\Facades\Http;
 
 beforeEach(function (): void {
-    // Reset HTTP facade state between tests
     Http::preventStrayRequests(false);
 
     $this->config = [
@@ -31,7 +30,7 @@ beforeEach(function (): void {
             'connect_timeout' => 10,
         ],
         'logging' => [
-            'enabled' => false, // Disable for tests
+            'enabled' => false,
         ],
     ];
 
@@ -66,12 +65,6 @@ test('creates order successfully with Http facade', function (): void {
 
     expect($result->trackingNumber)->toBe('JT123456789')
         ->and($result->orderId)->toBe('TXN-001');
-
-    // Verify request was sent with correct headers
-    // Http::assertSent(fn ($request): bool => $request->hasHeader('apiAccount')
-    //     && $request->hasHeader('digest')
-    //     && $request->hasHeader('timestamp')
-    //     && $request->url() === 'https://jtjms-api.jtexpress.my/api/order/addOrder');
 });
 
 test('handles API errors correctly', function (): void {
@@ -93,10 +86,6 @@ test('handles API errors correctly', function (): void {
 })->throws(JntException::class, 'Invalid customer code');
 
 test('handles connection errors', function (): void {
-    // Instead of throwing from inside Http::fake (which can cause low-level
-    // engine issues in some environments), simulate a network problem using
-    // an HTTP 503 response and assert that it is converted to a
-    // JntNetworkException.
     Http::fake([
         '*/api/order/addOrder' => Http::response('Service Unavailable', 503),
     ]);
@@ -163,8 +152,6 @@ test('verifies request payload structure', function (): void {
     Http::assertSent(function ($request): bool {
         $body = $request->data();
 
-        // Minimal, safe assertion to ensure payload shape without
-        // triggering the segfault-inducing patterns we saw earlier.
         return isset($body['bizContent']) && is_string($body['bizContent']);
     });
 });
@@ -371,13 +358,6 @@ test('uses builder pattern', function (): void {
     $result = $this->service->createOrderFromArray($order);
 
     expect($result->trackingNumber)->toBe('JT555');
-
-    // Http::assertSent(function ($request): bool {
-    //     $body = json_decode((string) $request->data()['bizContent'], true);
-    //
-    //     return $body['txlogisticId'] === 'TXN-BUILDER'
-    //         && $body['sender']['name'] === 'Builder Sender';
-    // });
 });
 
 test('rejects scalar JSON responses from the carrier', function (): void {

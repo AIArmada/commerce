@@ -19,7 +19,6 @@ describe('PerformsCharges', function (): void {
 
         $this->assertInstanceOf(Payment::class, $payment);
         $this->assertTrue($payment->rawAmount() >= 0);
-        // In fake, it starts as 'created' unless charged immediately
         $this->assertContains($payment->status(), ['created', 'paid']);
     });
 

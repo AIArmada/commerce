@@ -206,7 +206,6 @@ describe('in-memory merge consumption contract', function (): void {
 
             $this->fail('A consumed source must not be consumed twice.');
         } catch (CartConflictException) {
-            // Expected: the row is already tombstoned.
         }
 
         expect($store->getItems('mem-consume-twice', 'default'))->toBeEmpty();

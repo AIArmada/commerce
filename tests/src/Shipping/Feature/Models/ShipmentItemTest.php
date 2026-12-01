@@ -133,11 +133,11 @@ describe('ShipmentItem Model', function (): void {
             'shipment_id' => $shipment->id,
             'name' => 'Test Item',
             'quantity' => 3,
-            'weight' => 500, // 500g each
+            'weight' => 500,
             'declared_value' => 1000,
         ]);
 
-        expect($item->getTotalWeight())->toBe(1500); // 3 * 500
+        expect($item->getTotalWeight())->toBe(1500);
     });
 
     it('can calculate total value', function (): void {
@@ -155,10 +155,10 @@ describe('ShipmentItem Model', function (): void {
             'name' => 'Test Item',
             'quantity' => 2,
             'weight' => 500,
-            'declared_value' => 750, // $7.50 each
+            'declared_value' => 750,
         ]);
 
-        expect($item->getTotalValue())->toBe(1500); // 2 * 750
+        expect($item->getTotalValue())->toBe(1500);
     });
 
     it('can relate to shippable item polymorphically', function (): void {
@@ -183,7 +183,6 @@ describe('ShipmentItem Model', function (): void {
 
         expect($item->shippable_item_id)->toBe('product-123');
         expect($item->shippable_item_type)->toBe('App\\Models\\Product');
-        // Note: We can't test the actual relationship resolution without a real model
     });
 
 });

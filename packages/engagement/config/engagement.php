@@ -7,7 +7,6 @@ $tablePrefix = env('ENGAGEMENT_TABLE_PREFIX', 'engagement_');
 
 return [
 
-    /* Database */
     'database' => [
         'table_prefix' => $tablePrefix,
         'json_column_type' => env('ENGAGEMENT_JSON_COLUMN_TYPE', 'jsonb'),
@@ -25,20 +24,17 @@ return [
         ],
     ],
 
-    /* Defaults */
     'defaults' => [
         'follow_notification_level' => env('ENGAGEMENT_DEFAULT_FOLLOW_NOTIFICATION_LEVEL', 'all'),
         'response_visibility' => env('ENGAGEMENT_DEFAULT_RESPONSE_VISIBILITY', 'public'),
     ],
 
-    /* Owner */
     'owner' => [
         'enabled' => env('ENGAGEMENT_OWNER_ENABLED'),
         'include_global' => env('ENGAGEMENT_OWNER_INCLUDE_GLOBAL'),
         'auto_assign_on_create' => env('ENGAGEMENT_OWNER_AUTO_ASSIGN'),
     ],
 
-    /* Reminder */
     'reminder' => [
         'batch_size' => (int) env('ENGAGEMENT_REMINDER_BATCH_SIZE', 100),
         'claim_ttl' => (int) env('ENGAGEMENT_REMINDER_CLAIM_TTL', 300),
@@ -46,7 +42,6 @@ return [
         'default_channels' => ['mail', 'database'],
     ],
 
-    /* Notifications */
     'notifications' => [
         'reminder' => env('ENGAGEMENT_NOTIFICATION_REMINDER_CLASS', EngagementReminderNotification::class),
         'allowed' => [
@@ -54,7 +49,6 @@ return [
         ],
     ],
 
-    /* State */
     'state' => [
         'result_limit' => (int) env('ENGAGEMENT_STATE_RESULT_LIMIT', 100),
     ],

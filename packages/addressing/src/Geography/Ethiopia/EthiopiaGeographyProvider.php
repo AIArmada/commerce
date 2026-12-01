@@ -69,7 +69,6 @@ class EthiopiaGeographyProvider implements CountryAddressAreaMetadataProvider, C
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Regions are kilils; zones, woredas and cities use English headline terms.
         return [
             'region' => 'Kilil',
             'city' => 'City',

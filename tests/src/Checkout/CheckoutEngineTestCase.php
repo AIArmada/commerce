@@ -137,8 +137,6 @@ abstract class CheckoutEngineTestCase extends Orchestra
             );
             $pdo->exec('DROP SCHEMA IF EXISTS "' . str_replace('"', '""', $schema) . '" CASCADE');
         } catch (Throwable) {
-            // Best-effort cleanup: the disposable engine database can be
-            // recreated, but a leaked schema must never fail the test.
         }
     }
 
@@ -289,9 +287,6 @@ abstract class CheckoutEngineTestCase extends Orchestra
         try {
             flock($lock, LOCK_EX);
             if (! Schema::connection($this->engineConnection)->hasTable('checkout_sessions')) {
-                // The checkout provider is not registered in this slim engine
-                // case, so point the migrator at the package migrations
-                // explicitly instead of relying on package discovery.
                 $this->artisan('migrate', [
                     '--database' => $this->engineConnection,
                     '--path' => __DIR__ . '/../../../packages/checkout/database/migrations',

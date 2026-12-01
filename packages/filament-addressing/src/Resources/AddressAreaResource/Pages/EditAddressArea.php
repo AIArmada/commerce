@@ -50,9 +50,6 @@ final class EditAddressArea extends EditRecord
 
     protected function mutateFormDataBeforeFill(array $data): array
     {
-        // Edit fills skip field defaults, so pre-select the hierarchy here
-        // when there is only one sensible value. Ambiguous cases stay
-        // empty for an explicit pick.
         if (($data['hierarchy_type'] ?? null) === null && $this->record instanceof AddressArea) {
             $resolved = AddressAreaFormSchema::defaultHierarchyType(
                 $this->record,

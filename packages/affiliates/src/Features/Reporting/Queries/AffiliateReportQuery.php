@@ -53,8 +53,6 @@ final readonly class AffiliateReportQuery implements ReportingApi
 
         $default = $this->defaultCurrency();
 
-        // Rank on converted commission so legs in different currencies
-        // compare fairly; legs without a rate sink below converted ones.
         return $rows
             ->map(fn (ConversionReportRow $row): array => [
                 'affiliate_id' => (string) $row->affiliateId,

@@ -24,7 +24,6 @@ function createStackingTestCart(int $subtotalCents = 10000): Cart
     $storage = new InMemoryStorage;
     $cart = new Cart($storage, 'test-stacking-rules', events: null);
 
-    // Add an item to give the cart a subtotal
     $cart->add([
         'id' => 'test-item',
         'name' => 'Test Product',
@@ -207,7 +206,6 @@ describe('TypeRestrictionRule', function (): void {
 describe('MaxDiscountRule', function (): void {
     it('allows discount under maximum', function (): void {
         $rule = new MaxDiscountRule;
-        // 10% of 10000 cents = 1000 cents discount
         $newVoucher = createVoucherCondition('NEW', VoucherType::Percentage, 1000);
         $existing = collect();
         $cart = createStackingTestCart(10000);
@@ -219,7 +217,6 @@ describe('MaxDiscountRule', function (): void {
 
     it('denies discount exceeding maximum', function (): void {
         $rule = new MaxDiscountRule;
-        // 50% of 10000 cents = 5000 cents discount
         $newVoucher = createVoucherCondition('NEW', VoucherType::Percentage, 5000);
         $existing = collect();
         $cart = createStackingTestCart(10000);
@@ -243,12 +240,10 @@ describe('MaxDiscountRule', function (): void {
 
     it('considers existing vouchers discount', function (): void {
         $rule = new MaxDiscountRule;
-        // Each is 10% = 1000 cents
         $newVoucher = createVoucherCondition('NEW', VoucherType::Percentage, 1000);
         $existing = collect([createVoucherCondition('EXISTING', VoucherType::Percentage, 1000)]);
         $cart = createStackingTestCart(10000);
 
-        // Total would be 2000 cents, max is 1500
         $decision = $rule->evaluate($newVoucher, $existing, StackingContext::fromCart($cart), ['value' => 1500]);
 
         expect($decision->isDenied())->toBeTrue();
@@ -265,7 +260,6 @@ describe('MaxDiscountRule', function (): void {
 describe('MaxDiscountPercentageRule', function (): void {
     it('allows discount under percentage limit', function (): void {
         $rule = new MaxDiscountPercentageRule;
-        // 10% discount
         $newVoucher = createVoucherCondition('NEW', VoucherType::Percentage, 1000);
         $existing = collect();
         $cart = createStackingTestCart(10000);
@@ -277,7 +271,6 @@ describe('MaxDiscountPercentageRule', function (): void {
 
     it('denies discount exceeding percentage limit', function (): void {
         $rule = new MaxDiscountPercentageRule;
-        // 60% discount
         $newVoucher = createVoucherCondition('NEW', VoucherType::Percentage, 6000);
         $existing = collect();
         $cart = createStackingTestCart(10000);
@@ -294,7 +287,6 @@ describe('MaxDiscountPercentageRule', function (): void {
         $existing = collect();
         $cart = createStackingTestCart(10000);
 
-        // Invalid percentage (>100)
         $decision = $rule->evaluate($newVoucher, $existing, StackingContext::fromCart($cart), ['value' => 150]);
 
         expect($decision->isAllowed())->toBeTrue();
@@ -346,7 +338,7 @@ describe('ValueThresholdRule', function (): void {
     it('allows first voucher without minimum check', function (): void {
         $rule = new ValueThresholdRule;
         $newVoucher = createVoucherCondition('NEW');
-        $existing = collect(); // No existing vouchers
+        $existing = collect();
         $cart = createStackingTestCart(1000);
 
         $decision = $rule->evaluate($newVoucher, $existing, StackingContext::fromCart($cart), ['minimum' => 5000]);

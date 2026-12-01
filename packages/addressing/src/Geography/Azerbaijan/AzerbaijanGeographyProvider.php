@@ -85,7 +85,6 @@ class AzerbaijanGeographyProvider implements CountryAddressAreaMetadataProvider,
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Azerbaijani administrative terms (the 11 L1 cities are şəhər, district-level).
         return [
             'district' => 'Rayon',
             'municipality' => 'Şəhər',
@@ -106,7 +105,6 @@ class AzerbaijanGeographyProvider implements CountryAddressAreaMetadataProvider,
         $roles = [];
 
         foreach ($this->addressAreaSource()->areas() as $area) {
-            // First-level cities share the district selector; Nakhchivan stays distinct.
             $areaRoles = match ($area->type) {
                 'district' => ['district'],
                 'municipality' => ['district'],

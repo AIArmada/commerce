@@ -51,10 +51,6 @@ if (! function_exists('filamentShipping_makeSchemaLivewire')) {
 
 uses(TestCase::class);
 
-// ============================================
-// ShippingZoneResource Tests
-// ============================================
-
 it('has standard CRUD pages', function (): void {
     $pages = ShippingZoneResource::getPages();
 

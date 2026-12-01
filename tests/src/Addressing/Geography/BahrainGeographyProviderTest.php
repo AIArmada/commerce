@@ -34,22 +34,18 @@ it('bundles the 479 block postcodes as single primary governorate links', functi
 
     $byCode = $postcodes->keyBy->code;
 
-    // UPU BHR profile anchors: AL-MANAMAH 317, RIFFA 926.
     expect((string) $byCode->get('317')->areaSourceId)->toBe('bh:governorate:capital')
         ->and((string) $byCode->get('926')->areaSourceId)->toBe('bh:governorate:southern');
 
-    // Addressed-sighting anchors: Sanabis 408, Riffa 915, Nasfa 733, Sanad 743.
     expect((string) $byCode->get('408')->areaSourceId)->toBe('bh:governorate:capital')
         ->and((string) $byCode->get('915')->areaSourceId)->toBe('bh:governorate:southern')
         ->and((string) $byCode->get('733')->areaSourceId)->toBe('bh:governorate:capital')
         ->and((string) $byCode->get('743')->areaSourceId)->toBe('bh:governorate:capital');
 
-    // A'ali-area three-way split (straddles governorate boundaries).
     expect((string) $byCode->get('732')->areaSourceId)->toBe('bh:governorate:northern')
         ->and((string) $byCode->get('746')->areaSourceId)->toBe('bh:governorate:southern')
         ->and((string) $byCode->get('748')->areaSourceId)->toBe('bh:governorate:southern');
 
-    // Per-governorate block counts.
     $counts = $postcodes->countBy(static fn ($row): string => (string) $row->areaSourceId);
 
     expect($counts->get('bh:governorate:capital'))->toBe(121)

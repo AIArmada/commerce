@@ -7,10 +7,6 @@ use AIArmada\Shipping\Data\ShipmentData;
 use AIArmada\Shipping\Data\ShipmentItemData;
 use AIArmada\Shipping\Features\Shipments\Api\BuildShipmentFromOrder;
 
-// ============================================
-// Order shipment data tests
-// ============================================
-
 beforeEach(function (): void {
     $this->builder = app(BuildShipmentFromOrder::class);
 });
@@ -169,7 +165,6 @@ describe('BuildShipmentFromOrder', function (): void {
 
         $shipmentData = $this->builder->build($orderData);
 
-        // 2 * 5000 + 1 * 3000 = 13000
         expect($shipmentData->declaredValue)->toBe(13000);
     });
 

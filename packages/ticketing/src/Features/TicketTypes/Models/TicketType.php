@@ -307,7 +307,6 @@ class TicketType extends Model
             return 0;
         }
 
-        // Mirrors InventoryLevel::getAvailableAttribute() (max(0, on_hand - reserved)).
         return (int) $this->inventoryLevels()->sum(DB::raw(
             'CASE WHEN quantity_on_hand > quantity_reserved THEN quantity_on_hand - quantity_reserved ELSE 0 END'
         ));

@@ -69,7 +69,6 @@ class IranGeographyProvider implements CountryAddressAreaMetadataProvider, Count
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Persian administrative terms.
         return [
             'province' => 'Ostan',
             'county' => 'Shahrestan',

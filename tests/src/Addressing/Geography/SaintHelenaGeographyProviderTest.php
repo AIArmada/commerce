@@ -20,8 +20,6 @@ it('bundles the 3 Saint Helena territory postcodes with Jamestown primary', func
 
     $postcodes = $source->postalCodes()->collect();
 
-    // UK postcode areas list: STHL 1ZZ + ASCN 1ZZ + TDCU 1ZZ.
-    // STHL shared by all 8 districts, Jamestown (GPO) primary.
     expect($postcodes)->toHaveCount(10);
 
     $primaries = $postcodes->where('isPrimary', true)->keyBy->code;

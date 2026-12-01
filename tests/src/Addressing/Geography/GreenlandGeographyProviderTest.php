@@ -33,7 +33,6 @@ it('bundles the 28 municipal Greenland postcodes as single primaries', function 
 
     $byCode = $postcodes->keyBy->code;
 
-    // GeoNames code->town x wiki town->municipality anchors.
     expect((string) $byCode->get('3900')->areaSourceId)->toBe('gl:municipality:sermersooq')
         ->and((string) $byCode->get('3905')->areaSourceId)->toBe('gl:municipality:avannaata')
         ->and((string) $byCode->get('3910')->areaSourceId)->toBe('gl:municipality:qeqqata')
@@ -46,16 +45,10 @@ it('bundles the 28 municipal Greenland postcodes as single primaries', function 
         ->and((string) $byCode->get('3971')->areaSourceId)->toBe('gl:municipality:avannaata')
         ->and((string) $byCode->get('3980')->areaSourceId)->toBe('gl:municipality:sermersooq');
 
-    // 3970 Pituffik is an unincorporated enclave surrounded by
-    // Avannaata, kept on the enclosing municipality as served_by.
     expect((string) $byCode->get('3970')->areaSourceId)->toBe('gl:municipality:avannaata');
 
-    // B1 fill: 3985 Nerlerit Inaat / Constable Pynt (Mittarfeqarfiit
-    // official addressed usage; airport in Sermersooq).
     expect((string) $byCode->get('3985')->areaSourceId)->toBe('gl:municipality:sermersooq');
 
-    // Out of the municipal system: 3972 Station Nord + 3982
-    // Mestersvig + 3984 Danmarkshavn (National Park) + 2412 Santa.
     expect($byCode->has('3972'))->toBeFalse()
         ->and($byCode->has('3982'))->toBeFalse()
         ->and($byCode->has('3984'))->toBeFalse()

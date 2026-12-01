@@ -224,7 +224,7 @@ describe('InventorySupplierLeadtime', function (): void {
             ]);
 
             expect($leadtime->roundToOrderMultiple(7))->toBe(7);
-            expect($leadtime->roundToOrderMultiple(3))->toBe(5); // Minimum applies
+            expect($leadtime->roundToOrderMultiple(3))->toBe(5);
         });
     });
 
@@ -237,14 +237,14 @@ describe('InventorySupplierLeadtime', function (): void {
                 'lead_time_variance_days' => 0,
                 'minimum_order_quantity' => 10,
                 'order_multiple' => 1,
-                'unit_cost_minor' => 500, // $5.00
+                'unit_cost_minor' => 500,
                 'currency' => 'USD',
                 'is_primary' => false,
                 'is_active' => true,
             ]);
 
-            expect($leadtime->calculateOrderCost(10))->toBe(5000); // 10 * 500
-            expect($leadtime->calculateOrderCost(25))->toBe(12500); // 25 * 500
+            expect($leadtime->calculateOrderCost(10))->toBe(5000);
+            expect($leadtime->calculateOrderCost(25))->toBe(12500);
         });
 
         it('returns null when no unit cost', function (): void {
@@ -278,7 +278,6 @@ describe('InventorySupplierLeadtime', function (): void {
                 'is_active' => true,
             ]);
 
-            // Ordering 12 rounds up to 20, cost = 20 * 100 = 2000
             expect($leadtime->calculateOrderCost(12))->toBe(2000);
         });
     });

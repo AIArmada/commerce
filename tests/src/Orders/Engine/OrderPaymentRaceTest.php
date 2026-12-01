@@ -226,7 +226,6 @@ it('settles once when two concurrent payments complete the order balance', funct
             ->and($order->paid_at)->not->toBeNull()
             ->and($order->payments()->count())->toBe(2);
 
-        // Only the settling payment stages fulfillment, exactly once.
         $rows = ordersEngineOutboxRows($orderId);
 
         expect($rows)->toHaveCount(2)
@@ -319,8 +318,6 @@ it('records a single cancellation reservation when two cancels race', function (
 
         expect($order->status)->toBeInstanceOf(Processing::class);
 
-        // Both workers hold the same pre-race instance, mirroring two admin
-        // requests that loaded the order while it was still cancellable.
         $results = EngineRace::run([
             'cancel_a' => static function (string $workdir) use ($order): array {
                 return ordersEngineCancelOutcome($order, 'Engine race duplicate cancel');

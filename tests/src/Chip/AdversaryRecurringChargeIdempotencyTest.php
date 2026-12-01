@@ -66,8 +66,6 @@ it('does not re-charge a purchase when a recurring-token charge is retried', fun
 
     $api = new PurchasesApi(Cache::store('array'), $client);
 
-    // First attempt charges at the gateway; the response is then lost
-    // (timeout / crash / worker retry) so the caller retries identically.
     $api->charge('purchase_charge_1', 'recurring_token_abc');
     $api->charge('purchase_charge_1', 'recurring_token_abc');
 

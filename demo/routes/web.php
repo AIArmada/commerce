@@ -12,43 +12,31 @@ use App\Http\Controllers\ShopController;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
 
-// ==========================================
-// CUSTOMER STOREFRONT ROUTES
-// ==========================================
-
 Route::get('/favicon.ico', fn () => response()->noContent());
 
-// Login redirect (uses Filament admin login)
 Route::get('/login', fn () => redirect('/admin/login'))->name('login');
 
-// Demo: switch active owner context (used by commerce-support OwnerResolverInterface)
 Route::get('/demo/owner/{user}', function (User $user) {
     session(['demo_owner_id' => $user->id]);
 
     return redirect()->back();
 })->name('demo.owner');
 
-// Homepage
 Route::get('/', [ShopController::class, 'home'])->name('shop.home');
 
-// Products
 Route::get('/products', [ShopController::class, 'products'])->name('shop.products');
 Route::get('/products/{product:slug}', [ShopController::class, 'product'])->name('shop.product');
 
-// Categories
 Route::get('/categories', [ShopController::class, 'categories'])->name('shop.categories');
 
-// Cart
 Route::get('/cart', [ShopController::class, 'cart'])->name('shop.cart');
 Route::post('/cart/add', [ShopController::class, 'addToCart'])->name('shop.cart.add');
 Route::patch('/cart/{item}', [ShopController::class, 'updateCart'])->name('shop.cart.update');
 Route::delete('/cart/{item}', [ShopController::class, 'removeFromCart'])->name('shop.cart.remove');
 
-// Vouchers
 Route::post('/cart/voucher', [ShopController::class, 'applyVoucher'])->name('shop.cart.voucher');
 Route::post('/cart/voucher/remove', [ShopController::class, 'removeVoucher'])->name('shop.cart.voucher.remove');
 
-// Checkout
 Route::get('/checkout', [ShopController::class, 'checkout'])
     ->middleware('growth.experiment:storefront-checkout-layout-test')
     ->name('shop.checkout');
@@ -57,31 +45,24 @@ Route::post('/checkout', [ShopController::class, 'processCheckout'])
     ->name('shop.checkout.process');
 Route::post('/checkout/buy-now', [ShopController::class, 'buyNow'])->name('shop.checkout.buy-now');
 
-// Local demo gateway fallback (only used when live CHIP is unavailable)
 Route::get('/demo/pay/{checkoutSession}', [DemoPaymentController::class, 'show'])->name('demo.payment.show');
 Route::post('/demo/pay/{checkoutSession}/{decision}', [DemoPaymentController::class, 'process'])
     ->whereIn('decision', ['success', 'failure', 'cancel'])
     ->name('demo.payment.process');
 
-// Payment callbacks (from CHIP gateway)
 Route::get('/payment/{order}/success', [ShopController::class, 'paymentSuccess'])->name('shop.payment.success');
 Route::get('/payment/{order}/failed', [ShopController::class, 'paymentFailed'])->name('shop.payment.failed');
 Route::get('/payment/{order}/cancelled', [ShopController::class, 'paymentCancelled'])->name('shop.payment.cancelled');
 
-// Order success (for viewing existing completed orders)
 Route::get('/order/{order}/success', [ShopController::class, 'orderSuccess'])->name('shop.order.success');
 
-// Affiliate tracking
 Route::get('/ref/{code}', [ShopController::class, 'trackAffiliate'])->name('shop.affiliate');
 
-// Order Tracking
 Route::get('/tracking', [ShopController::class, 'tracking'])->name('shop.tracking');
 Route::get('/tracking/search', [ShopController::class, 'trackingSearch'])->name('shop.tracking.search');
 
-// Orders (accessible for demo)
 Route::get('/my-orders', [ShopController::class, 'orders'])->name('shop.orders');
 
-// Authenticated routes
 Route::middleware('auth')->group(function (): void {
     Route::get('/account', [ShopController::class, 'account'])->name('shop.account');
 
@@ -89,10 +70,6 @@ Route::middleware('auth')->group(function (): void {
         return view('dashboard');
     })->name('dashboard');
 });
-
-// ==========================================
-// LEGACY/BILLING ROUTES
-// ==========================================
 
 Route::get('/checkout/single/{slug}', [BillingController::class, 'singleChipCheckout'])->name('checkout.single');
 Route::post('/checkout/single', [BillingController::class, 'processSingleChip'])->name('checkout.single.process');
@@ -108,11 +85,6 @@ Route::get('/checkout/success/{id}', function (string $id) {
     return view('billing.success', ['purchaseId' => $id]);
 })->name('checkout.success');
 
-// ==========================================
-// DEMO ONLY: CHIP WEBHOOK SIMULATOR
-// ==========================================
-// This route simulates receiving a webhook from CHIP for demo purposes.
-// In production, CHIP sends webhooks to a public URL with signature verification.
 Route::post('/demo/simulate-payment/{order}', function (Order $order) {
     $owner = OwnerContext::resolve();
 
@@ -138,7 +110,6 @@ Route::post('/demo/simulate-payment/{order}', function (Order $order) {
         $shippingAddress?->last_name ?? 'Customer',
     ));
 
-    // Dispatch the PurchasePaid event directly for demo
     $purchaseData = [
         'id' => $order->metadata['chip_purchase_id'] ?? 'demo-purchase-id',
         'type' => 'purchase',
@@ -178,7 +149,6 @@ Route::post('/demo/simulate-payment/{order}', function (Order $order) {
 
     $purchase = PurchaseData::from($purchaseData);
 
-    // Dispatch the event
     PurchasePaid::dispatch($purchase, $purchaseData);
 
     return response()->json([

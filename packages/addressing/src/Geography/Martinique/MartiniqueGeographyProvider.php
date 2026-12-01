@@ -69,7 +69,6 @@ class MartiniqueGeographyProvider implements CountryAddressAreaMetadataProvider,
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // French administrative terms.
         return [
             'district' => 'Arrondissement',
             'commune' => 'Commune',

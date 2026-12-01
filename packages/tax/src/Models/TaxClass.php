@@ -168,10 +168,6 @@ class TaxClass extends Model implements Auditable
         }
     }
 
-    // =========================================================================
-    // STATIC HELPERS
-    // =========================================================================
-
     /**
      * Create a new factory instance for the model.
      */
@@ -211,10 +207,6 @@ class TaxClass extends Model implements Auditable
         return (string) config('tax.database.tables.tax_classes', 'tax_classes');
     }
 
-    // =========================================================================
-    // SCOPES
-    // =========================================================================
-
     /**
      * @param  Builder<static>  $query
      * @return Builder<static>
@@ -241,10 +233,6 @@ class TaxClass extends Model implements Auditable
     {
         return $query->orderBy('position', 'asc');
     }
-
-    // =========================================================================
-    // ACTIVITY LOG
-    // =========================================================================
 
     public function getActivitylogOptions(): LogOptions
     {

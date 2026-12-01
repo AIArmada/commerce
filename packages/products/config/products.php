@@ -6,7 +6,6 @@ return [
     // Explicit allow-list of polymorphic Eloquent Buyable component classes.
     // Example: ['booking_type' => App\\Models\\BookingType::class].
     'composite_buyable_types' => [],
-    /* Database */
     'database' => [
         'table_prefix' => 'product_',
         'json_column_type' => env('PRODUCTS_JSON_COLUMN_TYPE', 'jsonb'),
@@ -31,12 +30,10 @@ return [
         ],
     ],
 
-    /* Defaults */
     'defaults' => [
         'currency' => 'MYR',
     ],
 
-    /* Features / Behavior */
     'owner' => [
         'enabled' => env('PRODUCTS_OWNER_ENABLED'),
         'include_global' => env('PRODUCTS_OWNER_INCLUDE_GLOBAL'),

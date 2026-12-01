@@ -21,8 +21,6 @@ it('pins the verified Egypt tree of 27 governorates and 365 COD-AB districts', f
         ->and($areas->where('parentSourceId', 'eg:governorate:luxor'))->toHaveCount(4)
         ->and($areas->where('parentSourceId', 'eg:governorate:new-valley'))->toHaveCount(4);
 
-    // ISO 3166-2:EG codes (common-English display names, COD spellings
-    // kept verbatim at district level: Suhag, Qina, Zaqaziq).
     expect($byId->get('eg:governorate:cairo')->code)->toBe('C')
         ->and($byId->get('eg:governorate:giza')->code)->toBe('GZ')
         ->and($byId->get('eg:governorate:sharqia')->code)->toBe('SHR')
@@ -31,8 +29,6 @@ it('pins the verified Egypt tree of 27 governorates and 365 COD-AB districts', f
         ->and($byId->get('eg:governorate:luxor')->code)->toBe('LX')
         ->and($byId->get('eg:governorate:suez')->code)->toBe('SUZ');
 
-    // COD-AB p-code anchors: Luxor qism/markaz twins, police units,
-    // Zemam residuals, COD transliteration rows.
     expect($byId->get('eg:district:suez')->code)->toBe('EG0401')
         ->and($byId->get('eg:district:luxor')->code)->toBe('EG2901')
         ->and($byId->get('eg:district:luxor:luxor')->code)->toBe('EG2902')

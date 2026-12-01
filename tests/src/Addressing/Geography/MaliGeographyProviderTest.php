@@ -41,8 +41,6 @@ it('pins the verified Mali tree of 159 cercles under regions with parent links',
         ->and($byId->get('ml:cercle:sadiola')->code)->toBe('0110')
         ->and($byId->get('ml:cercle:ansongo')->code)->toBe('0703');
 
-    // Cercles-of-Mali oracle: Niéna fix (was Niéma), Anéfif /
-    // Dialassagou / Taoudenni / Tombouctou / Kadiana keeps.
     expect($byId->get('ml:cercle:niema')->name)->toBe('Niéna')
         ->and($byId->get('ml:cercle:anefif')->name)->toBe('Anéfif')
         ->and($byId->get('ml:cercle:dialassagou')->name)->toBe('Dialassagou')

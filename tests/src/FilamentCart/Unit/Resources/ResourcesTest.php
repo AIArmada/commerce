@@ -18,8 +18,6 @@ describe('Resources', function (): void {
         it("has valid configuration for {$resource}", function () use ($resource): void {
             expect(is_subclass_of($resource, Resource::class))->toBeTrue();
             expect($resource::getModel())->not->toBeNull();
-            // We can't easily test form() and table() without full Filament context mock
-            // but we can test pages and relations if they return arrays
             expect($resource::getPages())->toBeArray();
             expect($resource::getRelations())->toBeArray();
         });

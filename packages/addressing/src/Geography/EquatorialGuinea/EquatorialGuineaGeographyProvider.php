@@ -69,7 +69,6 @@ class EquatorialGuineaGeographyProvider implements CountryAddressAreaMetadataPro
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Spanish administrative terms.
         return [
             'region' => 'Región',
             'province' => 'Provincia',

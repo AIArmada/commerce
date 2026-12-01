@@ -39,13 +39,10 @@ final class GatewayComparisonWidget extends ChartWidget
 
     protected function getData(): array
     {
-        // Memoized on the widget instance (request-bound) instead of once()
-        // so owner switches within a long-lived process never leak data.
         if ($this->chartData === null) {
             $detector = app(GatewayDetector::class);
             $gateways = $detector->availableGateways();
 
-            // Generate last 6 months labels
             $labels = collect(range(5, 0))->map(function ($monthsAgo) {
                 return CarbonImmutable::now()->startOfMonth()->subMonthsNoOverflow($monthsAgo)->format('M Y');
             })->toArray();

@@ -10,7 +10,5 @@ final class CartSeeder extends Seeder
 {
     public function run(): void
     {
-        // Skip cart seeding for now due to API changes
-
     }
 }

@@ -9,7 +9,6 @@ it('ships 16 prefectures under islands with parent links', function (): void {
     $byId = $areas->keyBy->sourceId;
     $l2 = $areas->where('level', 2);
 
-    // Loi N°11-006/AU Art. 7: Mwali 3, Ngazidja 8, Ndzuwani 5.
     expect($l2)->toHaveCount(16)
         ->and($l2->pluck('parentSourceId')->every(fn ($p) => $byId->has($p)))->toBeTrue()
         ->and($l2->where('parentSourceId', 'km:island:moheli'))->toHaveCount(3)
@@ -23,7 +22,6 @@ it('ships 16 prefectures under islands with parent links', function (): void {
 it('pins the verified island names and prefecture spellings', function (): void {
     $byId = app(ComorosGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
 
-    // ISO 3166-2:KM island codes; prefecture names per Loi 11-006 Art. 7.
     expect($byId->get('km:island:anjouan')->code)->toBe('A')
         ->and($byId->get('km:island:grande-comore')->code)->toBe('G')
         ->and($byId->get('km:island:moheli')->name)->toBe('Mohéli')

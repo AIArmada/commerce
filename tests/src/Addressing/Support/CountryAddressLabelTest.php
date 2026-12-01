@@ -301,8 +301,6 @@ it('labels Indonesian types with national and special-autonomy terms', function 
         ]);
     };
 
-    // Builds province → regency → district → village (+urban) and returns
-    // [stateId, regencyId, districtId].
     $chain = static function (string $stateName, string $stateCode, bool $withUrban = true) use ($makeState, $makeArea, $link): array {
         $state = $makeState($stateName, $stateCode);
         $province = $makeArea('province', 1, $stateName);

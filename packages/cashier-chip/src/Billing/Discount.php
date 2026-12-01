@@ -43,7 +43,6 @@ class Discount implements Arrayable, Jsonable, JsonSerializable
             return $this->discount['coupon'];
         }
 
-        // If we have a coupon code, try to retrieve it
         if (is_string($this->discount['coupon'])) {
             return $this->retrieveCoupon($this->discount['coupon']);
         }
@@ -61,7 +60,6 @@ class Discount implements Arrayable, Jsonable, JsonSerializable
             return $this->discount['promotion_code'];
         }
 
-        // If we have a promotion code string, wrap it
         if (is_string($this->discount['promotion_code'])) {
             $coupon = $this->retrieveCoupon($this->discount['promotion_code']);
 

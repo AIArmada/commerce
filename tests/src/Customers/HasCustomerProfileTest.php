@@ -48,7 +48,6 @@ beforeEach(function (): void {
     });
 });
 
-// Create a test model that uses the trait (users table uses UUID primary key in the test schema)
 class TestUserWithProfile extends Model
 {
     use HasCustomerProfile;
@@ -71,7 +70,6 @@ describe('HasCustomerProfile Trait', function (): void {
 
     describe('hasCustomerProfile Method', function (): void {
         it('returns false when no profile exists', function (): void {
-            // Create a user in the database
             $user = TestUserWithProfile::create([
                 'name' => 'Test User',
                 'email' => 'test-' . uniqid() . '@example.com',
@@ -88,7 +86,6 @@ describe('HasCustomerProfile Trait', function (): void {
                 'password' => 'password',
             ]);
 
-            // Create customer profile for this user
             createHasProfileTestCustomer([
                 'user_id' => $user->id,
                 'first_name' => 'Has',

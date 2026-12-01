@@ -44,8 +44,6 @@ trait ManagesStorage
      */
     public function getItems(): CartCollection
     {
-        // Ensure dynamic conditions are evaluated before returning items
-        // This is necessary for item-level dynamic conditions to be applied
         $this->evaluateDynamicConditionsIfDirty();
 
         return $this->getItemsFromStorage();
@@ -93,15 +91,11 @@ trait ManagesStorage
      */
     private function hydrateItems(array $items): CartCollection
     {
-        // Batch-resolve associated models: one query per model class instead of
-        // one unscoped query per item.
         $this->warmAssociatedModelCache($items);
 
-        // Convert array back to CartCollection
         $collection = new CartCollection;
         foreach ($items as $itemData) {
             if (is_array($itemData) && isset($itemData['id'])) {
-                // Handle associated model restoration
                 $associatedModel = null;
                 if (isset($itemData['associated_model'])) {
                     $associatedModel = $this->restoreAssociatedModel($itemData['associated_model']);
@@ -110,7 +104,7 @@ trait ManagesStorage
                 $item = new CartItem(
                     $itemData['id'],
                     $itemData['name'],
-                    (int) $itemData['price'], // Ensure price is int (cents)
+                    (int) $itemData['price'],
                     $itemData['quantity'],
                     $itemData['attributes'] ?? [],
                     $itemData['conditions'] ?? [],
@@ -130,7 +124,6 @@ trait ManagesStorage
      */
     private function hydrateConditions(array $conditions): CartConditionCollection
     {
-        // Convert array back to CartConditionCollection
         $collection = new CartConditionCollection;
         foreach ($conditions as $conditionData) {
             if (isset($conditionData['name'])) {
@@ -267,7 +260,7 @@ trait ManagesStorage
             'subtotal' => $this->getRawSubtotal(),
             'total' => $this->getRawTotal(),
             'quantity' => $this->getTotalQuantity(),
-            'count' => $this->countItems(), // Number of unique items, not total quantity
+            'count' => $this->countItems(),
             'is_empty' => $this->isEmpty(),
             'created_at' => $this->storage->getCreatedAt($this->getIdentifier(), $this->instance()),
             'updated_at' => $this->storage->getUpdatedAt($this->getIdentifier(), $this->instance()),
@@ -310,7 +303,6 @@ trait ManagesStorage
                 return null;
             }
 
-            // If we have an ID and the class is an Eloquent model, fetch it
             if (isset($associatedData['id']) && (is_int($associatedData['id']) || is_string($associatedData['id'])) && is_subclass_of($className, Model::class)) {
                 $cacheKey = $className . ':' . $associatedData['id'];
 
@@ -324,12 +316,10 @@ trait ManagesStorage
 
                     return $model;
                 } catch (Exception) {
-                    // If fetch fails, return just the class name
                     return $className;
                 }
             }
 
-            // Fallback to just returning the class name
             return $className;
         }
 

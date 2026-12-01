@@ -153,10 +153,6 @@ abstract class CashPostingTestCase extends Orchestra
 
         $app['config']->set('data.date_format', DATE_ATOM);
 
-        // Auxiliary business-event logging only (same as the monorepo base
-        // case): money tables stay fully real; activity/audit writes are
-        // out of scope for cash-posting proof. Auditing is already inert
-        // in console via the vendor default.
         $app['config']->set('activitylog.enabled', false);
 
         $app['config']->set('affiliates.owner.enabled', false);

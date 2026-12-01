@@ -34,19 +34,6 @@ use Illuminate\Support\Facades\Event;
 
 use function Pest\Laravel\mock;
 
-/*
-|--------------------------------------------------------------------------
-| CHK-04: fence thrown errors and step writes, not only returned results
-|--------------------------------------------------------------------------
-|
-| A callback that completes the session while a step is being prepared or is
-| in flight must own the outcome. The observing run must not rewrite the
-| winner's step map/current-step pointer, must not mark the step failed or
-| emit failure events when the gateway then throws, and the service must not
-| reopen the completed lifecycle, persist an error, or notify a failure.
-|
-*/
-
 beforeEach(function (): void {
     Model::clearBootedModels();
 });
@@ -260,16 +247,11 @@ describe('thrown-error observation fencing', function (): void {
             ),
         );
 
-        // The callback wins while the payment step is being prepared, before
-        // its handle() runs. The guard must observe without a beginStep()
-        // write, handle() execution, or a failure event.
         $paymentStep = chk04Step(
             'process_payment',
             ['calculate_shipping'],
             $tracker,
             onValidate: function (CheckoutSession $session) use ($holder): array {
-                // A success callback can only arrive for an attempt already in
-                // flight; mirror the claim's payment state before delivering it.
                 CheckoutSessionStore::transitionStatus($session, PaymentProcessing::class);
 
                 (new HandleCheckoutPaymentCallback($holder->service, new CheckoutCallbackStatePolicy))
@@ -414,17 +396,11 @@ describe('thrown-error observation fencing', function (): void {
             ),
         );
 
-        // The first phase step validates by winning the callback. Its
-        // observed result is not a pipeline failure: the service must return
-        // the authoritative success instead of marking PaymentFailed and
-        // emitting CheckoutFailed over the completed session.
         $firstStep = chk04Step(
             'calculate_shipping',
             [],
             $tracker,
             onValidate: function (CheckoutSession $session) use ($holder): array {
-                // A success callback can only arrive for an attempt already in
-                // flight; mirror the claim's payment state before delivering it.
                 CheckoutSessionStore::transitionStatus($session, PaymentProcessing::class);
 
                 (new HandleCheckoutPaymentCallback($holder->service, new CheckoutCallbackStatePolicy))

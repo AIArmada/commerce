@@ -9,14 +9,11 @@ it('pins the verified North Macedonia tree of 80 municipalities', function (): v
     $areas = app(NorthMacedoniaGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
 
-    // Single level: all 80 are municipalities (opstini), no parents.
-    // 10 of them constitute the City of Skopje (Greater Skopje).
     expect($areas)->toHaveCount(80)
         ->and($areas->where('type', 'municipality'))->toHaveCount(80)
         ->and($areas->where('level', 1))->toHaveCount(80)
         ->and($areas->whereNotNull('parentSourceId'))->toHaveCount(0);
 
-    // ISO 3166-2:MK oracle: codes are the current MK-101..MK-817 series.
     expect($byId->get('mk:municipality:veles')->code)->toBe('101')
         ->and($byId->get('mk:municipality:skopje'))->toBeNull()
         ->and($byId->get('mk:municipality:cucer-sandevo')->code)->toBe('816')
@@ -26,9 +23,6 @@ it('pins the verified North Macedonia tree of 80 municipalities', function (): v
         ->and($byId->get('mk:municipality:suto-orizari')->code)->toBe('817')
         ->and($byId->get('mk:municipality:stip')->code)->toBe('211');
 
-    // 2013-merge oracle (WP Municipalities of North Macedonia): Kicevo
-    // absorbed Drugovo, Zajas, Oslomej and Vranestica; the four former
-    // municipalities are absent from the post-2013 roster of 80.
     $slugs = $areas->map(static fn ($a): string => (string) $a->sourceId)->all();
     expect($slugs)->not->toContain(
         'mk:municipality:drugovo',
@@ -37,8 +31,6 @@ it('pins the verified North Macedonia tree of 80 municipalities', function (): v
         'mk:municipality:vranestica',
     );
 
-    // WP-spelling keeps where ISO romanizes differently: Debarca (ISO
-    // Debrca) and Mavrovo and Rostusa (ISO Mavrovo i Rostuse).
     expect($byId->get('mk:municipality:debarca')->code)->toBe('304')
         ->and($byId->get('mk:municipality:mavrovo-and-rostusa')->code)->toBe('607');
 });
@@ -57,18 +49,12 @@ it('bundles the verified 326-code overlay with the 1128 Ilinden fix', function (
     $byCode = $postcodes->groupBy->code;
     $primary = static fn (string $code): string => (string) $byCode->get($code)->firstWhere('isPrimary', true)->areaSourceId;
 
-    // The fix: 1128 is the airport post office; the terminal sits in
-    // Mralino/Ilinden (OSM boundaries + history.mk 1996-reddefinition
-    // note + terminal Mralino/Ilinden address). "Petrovec" is the
-    // airport's conventional name (nearest village), not its commune.
     expect($primary('1128'))->toBe('mk:municipality:ilinden');
 
-    // UPU MKD profile (07/2019) example anchors.
     expect($primary('1020'))->toBe('mk:municipality:karpos')
         ->and($primary('1310'))->toBe('mk:municipality:kumanovo')
         ->and($primary('2314'))->toBe('mk:municipality:vinica');
 
-    // Cross-block keeps: the office village, not the block capital.
     expect($primary('2333'))->toBe('mk:municipality:cesinovo-oblesevo')
         ->and($primary('2315'))->toBe('mk:municipality:berovo')
         ->and($primary('2301'))->toBe('mk:municipality:cesinovo-oblesevo')
@@ -78,8 +64,6 @@ it('bundles the verified 326-code overlay with the 1128 Ilinden fix', function (
         ->and($primary('1316'))->toBe('mk:municipality:rankovce')
         ->and($primary('1332'))->toBe('mk:municipality:rankovce');
 
-    // GeoNames-homonym keeps: the official unit name + village
-    // municipality win over stale/wrong-twin GN coords.
     expect($primary('1054'))->toBe('mk:municipality:sopiste')
         ->and($primary('1235'))->toBe('mk:municipality:vrapciste')
         ->and($primary('2434'))->toBe('mk:municipality:novo-selo')
@@ -87,7 +71,6 @@ it('bundles the verified 326-code overlay with the 1128 Ilinden fix', function (
         ->and($primary('6260'))->toBe('mk:municipality:kicevo')
         ->and($primary('6306'))->toBe('mk:municipality:ohrid');
 
-    // Border-crossing offices pin to the crossing site municipality.
     expect($primary('1061'))->toBe('mk:municipality:cucer-sandevo')
         ->and($primary('1259'))->toBe('mk:municipality:debar')
         ->and($primary('1318'))->toBe('mk:municipality:staro-nagoricane')
@@ -102,7 +85,6 @@ it('bundles the verified 326-code overlay with the 1128 Ilinden fix', function (
         ->and($primary('7226'))->toBe('mk:municipality:bitola')
         ->and($primary('7321'))->toBe('mk:municipality:resen');
 
-    // Skopje branch keeps: naselba/street -> city municipality.
     expect($primary('1103'))->toBe('mk:municipality:centar')
         ->and($primary('1113'))->toBe('mk:municipality:gazi-baba')
         ->and($primary('1117'))->toBe('mk:municipality:cair')
@@ -113,10 +95,6 @@ it('bundles the verified 326-code overlay with the 1128 Ilinden fix', function (
         ->and($primary('1133'))->toBe('mk:municipality:gjorce-petrov')
         ->and($primary('1126'))->toBe('mk:municipality:aerodrom');
 
-    // Drops stay dropped: 1137 (2016-listed, commune uncertain -
-    // Krste Misirkov bb straddles Cair/Centar), 7515 Novo Lagovo
-    // (mk-wiki only, no official listing), the 11 GeoNames-stale
-    // pre-2016 retirements, and the post-2016 (2018-list) openings.
     expect($byCode->has('1137'))->toBeFalse()
         ->and($byCode->has('7515'))->toBeFalse()
         ->and($byCode->has('1434'))->toBeFalse()

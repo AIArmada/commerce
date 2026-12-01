@@ -39,10 +39,6 @@ final class FilamentRewardsPlugin implements Plugin
 
     public function register(Panel $panel): void
     {
-        // The fraud queue reads awards through the fact-reader boundary;
-        // all resources register unconditionally. Coupon fulfillment and
-        // automated payout rails stay host-bound contracts, not package
-        // dependencies.
         $panel->resources([
             RewardProgramResource::class,
             RewardAwardResource::class,

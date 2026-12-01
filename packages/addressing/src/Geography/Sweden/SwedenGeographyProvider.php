@@ -83,7 +83,6 @@ class SwedenGeographyProvider implements CountryAddressAreaMetadataProvider, Cou
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Swedish administrative terms.
         return [
             'county' => 'Län',
             'municipality' => 'Kommun',

@@ -128,9 +128,6 @@ final readonly class GenerateVariantMatrix implements VariantGeneratorInterface
 
         $variants = collect();
 
-        // One transaction for the whole matrix: a collision in any
-        // combination (including batches above 50 combinations) rolls back
-        // every insert instead of committing earlier combinations.
         DB::transaction(function () use ($product, $prepared, $variants): void {
             $owner = $product->owner;
 
@@ -271,9 +268,6 @@ final readonly class GenerateVariantMatrix implements VariantGeneratorInterface
                 return $existing;
             }
 
-            // Membership changed outside the generator (direct pivot edits):
-            // repair the stale key, then give the freed combination its own
-            // variant again instead of collapsing the two together.
             $keyed->forget($combination['key']);
             $this->repairCombinationKey($existing, $owner);
 

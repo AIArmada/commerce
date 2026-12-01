@@ -46,9 +46,6 @@ final class InventoryOperation extends Model
 
     protected static string $ownerScopeConfigKey = 'inventory.owner';
 
-    // NOTE: owner_type/owner_id are deliberately not fillable. The owning
-    // tuple is assigned by services via forceFill and verified by the
-    // saving guard below, so caller input can never spoof ownership.
     protected $fillable = [
         'order_id',
         'kind',

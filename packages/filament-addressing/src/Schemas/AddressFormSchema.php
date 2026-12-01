@@ -83,9 +83,6 @@ class AddressFormSchema
                     return [];
                 }
 
-                // Core owns hierarchy truth: list only provider state-kind
-                // roots so every option resolves to an area parent.
-                // Provider-less countries fall back to all states.
                 $query = app(CountryAddressProfileResolver::class)->stateOptionsQuery($countryCode);
 
                 if ($query === null) {

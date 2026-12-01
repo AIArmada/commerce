@@ -129,7 +129,6 @@ describe('MoreListeners', function (): void {
         $listener = new HandlePurchasePreauthorized;
         $listener->handle($event);
 
-        // No exception means it returned early successfully
         $this->assertTrue(true);
     });
 

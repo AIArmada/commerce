@@ -140,8 +140,6 @@ it('D1 leaves no dispute when a full refund precedes reversal', function (): voi
         ->and(RewardPointLot::query()->where('award_id', $award->getKey())->where('status', RewardPointLotStatus::Depleted)->count())->toBe(2)
         ->and((int) RewardPointMovement::query()->where('kind', 'adjust')->sum('delta'))->toBe(-100);
 
-    // Replays collapse without another liability: the transition replays onto
-    // the reversed award and a direct settlement rerun is a stable no-op.
     $entriesBefore = $reversed->entries()->count();
     $movementsBefore = RewardPointMovement::query()->count();
 
@@ -254,7 +252,6 @@ it('D1 nets repeat spend and refund cycles', function (): void {
     expect($buckets->available)->toBe(0)
         ->and($buckets->spent)->toBe(70);
 
-    // A consumed reversal replays onto its single dispute without new rows.
     $movementsBefore = RewardPointMovement::query()->count();
 
     $rerun = ClawBackAwardPointsAction::run((string) $award->getKey(), 'user', $staff, 'staff', 'source-error', CarbonImmutable::parse('2026-06-20T00:00:00Z'));
@@ -293,8 +290,6 @@ it('D2 voids attested reservations atomically and never resurrects', function ()
         ->and($buckets->reserved)->toBe(0)
         ->and($buckets->spent)->toBe(0);
 
-    // A later ordinary release replays onto the void rows instead of freeing
-    // value, and a later capture finds its reservation resolved.
     $movementsBefore = RewardPointMovement::query()->count();
 
     $replayed = ReleaseRewardPointsAction::run('rsv:d2v-1', 'late-cancel', CarbonImmutable::parse('2026-06-22T00:00:00Z'));
@@ -322,9 +317,6 @@ it('D2 blocks reversal on unknown reservations without partial effects', functio
 
     ReserveRewardPointsAction::run('user', $memberId, $award->family_key, 'pts', 100, 'rsv:d2u-1', 'hold', CarbonImmutable::parse('2026-06-19T00:00:00Z'));
 
-    // Genuinely unknown external status: the hold was handed to external
-    // fulfillment. (An unmarked hold is known-unsubmitted under the real
-    // resolver and voids cleanly; see the attested cases above.)
     MarkRewardReservationSubmittedAction::run('rsv:d2u-1', RewardReservationSubmissionStatus::Sending->value, 'ext-d2u-1');
 
     $entriesBefore = $award->entries()->count();
@@ -345,8 +337,6 @@ it('D2 blocks reversal on unknown reservations without partial effects', functio
     expect($blocked->reserved)->toBe(100)
         ->and($blocked->available)->toBe(0);
 
-    // The blocked correction converges through the ordinary path: release the
-    // hold, then reverse with no attestation and no dispute.
     ReleaseRewardPointsAction::run('rsv:d2u-1', 'order-cancelled', CarbonImmutable::parse('2026-06-21T00:00:00Z'));
 
     $reversed = TransitionRewardAwardAction::run($award->refresh(), RewardAwardStatus::Reversed, 'user', $staff, 'staff', 'source-error', null, null, CarbonImmutable::parse('2026-06-22T00:00:00Z'));
@@ -409,8 +399,6 @@ it('D2 voids only the reversed award pieces of a cross-award reservation', funct
     expect($mid->available)->toBe(50)
         ->and($mid->reserved)->toBe(50);
 
-    // The live piece still resolves ordinarily; the voided piece never comes
-    // back and the full-amount capture is truthfully refused.
     ReleaseRewardPointsAction::run('rsv:d2x-1', 'order-cancelled', CarbonImmutable::parse('2026-06-21T00:00:00Z'));
 
     $released = RewardPointLedger::balancesFor('user', $memberId, $awardA->family_key, 'pts', CarbonImmutable::parse('2026-06-21T12:00:00Z'));
@@ -442,7 +430,6 @@ it('D2 refuses spendable refunds from reversed lots but keeps live portions', fu
     expect($disputeA->amount_snapshot['consumed_points'])->toBe(100)
         ->and($disputeA->amount_snapshot['clawed_points'])->toBe(0);
 
-    // The live award's debited portion still refunds in full.
     $refunds = RefundRewardPointsAction::run('refund:d2r-1', 'spend:d2r-1', 20, 'live-portion', CarbonImmutable::parse('2026-06-21T00:00:00Z'));
 
     expect($refunds)->toHaveCount(1)
@@ -453,7 +440,6 @@ it('D2 refuses spendable refunds from reversed lots but keeps live portions', fu
 
     expect($mid->available)->toBe(100);
 
-    // The corrected-credit remainder refuses instead of resurrecting.
     $lotsBefore = RewardPointLot::query()->count();
 
     expect(fn () => RefundRewardPointsAction::run('refund:d2r-2', 'spend:d2r-1', 10, 'corrected-remainder', CarbonImmutable::parse('2026-06-22T00:00:00Z')))
@@ -461,7 +447,6 @@ it('D2 refuses spendable refunds from reversed lots but keeps live portions', fu
 
     expect(RewardPointLot::query()->count())->toBe($lotsBefore);
 
-    // Reversing the live award nets its refunded consumption to zero.
     $reversedB = correctionReverse($awardB->refresh(), $staff);
 
     expect($reversedB->status)->toBe(RewardAwardStatus::Reversed)
@@ -502,8 +487,6 @@ it('D2 voids expired reservations into expiry without resurrection', function ()
         ->and($buckets->available)->toBe(0)
         ->and($buckets->reserved)->toBe(0);
 
-    // The later expiry job stamps the lot without double-expiring the void,
-    // and a later release replays onto the void rows.
     $expired = ExpireRewardPointsAction::run('user', $memberId, $award->family_key, 'pts', CarbonImmutable::parse('2026-07-04T00:00:00Z'));
 
     expect($expired)->toBe([])
@@ -592,14 +575,10 @@ it('D2 keeps milestone invalidation atomic with attested reservations', function
 
     ReserveRewardPointsAction::run('user', $memberId, $program->family_key, 'pts', 25, 'rsv:d2mi-1', 'hold', CarbonImmutable::parse('2026-06-19T00:00:00Z'));
 
-    // Genuinely unknown external status: the hold was handed to external
-    // fulfillment, so no attestation can void it.
     MarkRewardReservationSubmittedAction::run('rsv:d2mi-1', RewardReservationSubmissionStatus::Sending->value, 'ext-d2mi-1');
 
     $contribution = RewardMilestoneContribution::query()->where('source_business_key', 'src-d2mi-1')->firstOrFail();
 
-    // Without attestation the whole correction refuses: the revoke, the
-    // recount, and the reversal all roll back together.
     expect(fn () => InvalidateRewardMilestoneContributionAction::run($contribution, 'user', $staff, 'staff', 'source-cancelled', CarbonImmutable::parse('2026-06-20T00:00:00Z')))
         ->toThrow(InvalidArgumentException::class, 'unknown external status');
 

@@ -84,7 +84,7 @@ test('WaybillPrintedEvent → it provides file size', function (): void {
     $event = new WaybillPrintedEvent($waybillData);
 
     expect($event->getFileSize())->not->toBeNull()
-        ->and($event->getFileSize())->toContain('B'); // Contains byte unit
+        ->and($event->getFileSize())->toContain('B');
 });
 
 test('WaybillPrintedEvent → it can be dispatched', function (): void {

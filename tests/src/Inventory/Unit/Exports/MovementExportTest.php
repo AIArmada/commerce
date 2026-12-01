@@ -41,7 +41,6 @@ describe('MovementExport', function (): void {
     it('exports movements within date range', function (): void {
         $now = CarbonImmutable::now();
 
-        // Movement within range
         InventoryMovement::factory()->create([
             'inventoryable_type' => $this->item->getMorphClass(),
             'inventoryable_id' => $this->item->getKey(),
@@ -52,7 +51,6 @@ describe('MovementExport', function (): void {
             'occurred_at' => $now->subDays(5),
         ]);
 
-        // Movement outside range
         InventoryMovement::factory()->create([
             'inventoryable_type' => $this->item->getMorphClass(),
             'inventoryable_id' => $this->item->getKey(),
@@ -71,7 +69,7 @@ describe('MovementExport', function (): void {
         $rows = iterator_to_array($export->getRows());
 
         expect($rows)->toHaveCount(1);
-        expect($rows[0][6])->toBe(100); // Quantity column
+        expect($rows[0][6])->toBe(100);
     });
 
     it('filters by movement type', function (): void {
@@ -136,7 +134,7 @@ describe('MovementExport', function (): void {
         $rows = iterator_to_array($export->getRows());
 
         expect($rows)->toHaveCount(1);
-        expect($rows[0][5])->toBe($this->location->name); // To Location column
+        expect($rows[0][5])->toBe($this->location->name);
     });
 
     it('handles null locations gracefully', function (): void {
@@ -154,14 +152,13 @@ describe('MovementExport', function (): void {
         $rows = iterator_to_array($export->getRows());
 
         expect($rows)->toHaveCount(1);
-        expect($rows[0][4])->toBe('-'); // From Location
-        expect($rows[0][5])->toBe('-'); // To Location
+        expect($rows[0][4])->toBe('-');
+        expect($rows[0][5])->toBe('-');
     });
 
     it('uses default date range when not specified', function (): void {
         $export = new MovementExport;
 
-        // Create a movement now - should be included
         InventoryMovement::factory()->create([
             'inventoryable_type' => $this->item->getMorphClass(),
             'inventoryable_id' => $this->item->getKey(),

@@ -69,7 +69,6 @@ class BruneiGeographyProvider implements CountryAddressAreaMetadataProvider, Cou
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Malay administrative terms (daerah for districts).
         return [
             'district' => 'Daerah',
             'mukim' => 'Mukim',

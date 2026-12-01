@@ -56,8 +56,6 @@ final readonly class SaveTaxRateAction
      */
     private function lockSubmittedReferences(array $attributes, ?string $connection): void
     {
-        // Parent references must be locked before the rate row, even when the
-        // submitted value might equal the value on the current record.
         if (array_key_exists('zone_id', $attributes)) {
             $zoneId = $attributes['zone_id'];
 

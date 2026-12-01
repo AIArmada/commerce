@@ -86,7 +86,7 @@ describe('ValidateVoucherOnCheckout Handle', function (): void {
 
         app(ValidateVoucherOnCheckout::class)->handle($event);
 
-        expect(true)->toBeTrue(); // Listener completes without error
+        expect(true)->toBeTrue();
     });
 
     it('does nothing when cart property is not Cart instance', function (): void {
@@ -188,7 +188,6 @@ describe('ValidateVoucherOnCheckout Handle', function (): void {
             ->once()
             ->andReturn($result);
 
-        // Should not throw by default
         app(ValidateVoucherOnCheckout::class)->handle($event);
 
         expect($cart->getMetadata('voucher_codes'))->toBe([]);
@@ -250,7 +249,6 @@ describe('ValidateVoucherOnCheckout Block Mode', function (): void {
             ->once()
             ->andReturn(VoucherValidationResult::valid());
 
-        // Should not throw
         app(ValidateVoucherOnCheckout::class)->handle($event);
 
         expect($cart->getMetadata('voucher_codes'))->toBe(['VALID']);
@@ -302,7 +300,6 @@ describe('ValidateVoucherOnCheckout Non-Block Mode', function (): void {
             ->once()
             ->andReturn(VoucherValidationResult::invalid('Expired'));
 
-        // Should not throw
         app(ValidateVoucherOnCheckout::class)->handle($event);
 
         expect($cart->getMetadata('voucher_codes'))->toBe(['VALID']);

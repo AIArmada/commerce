@@ -7,7 +7,6 @@ use AIArmada\Jnt\Services\JntExpressService;
 
 describe('JntExpress facade', function (): void {
     it('returns correct facade accessor', function (): void {
-        // Use reflection to test the protected method
         $reflection = new ReflectionClass(JntExpress::class);
         $method = $reflection->getMethod('getFacadeAccessor');
 
@@ -17,7 +16,6 @@ describe('JntExpress facade', function (): void {
     });
 
     it('has facade root bound in container', function (): void {
-        // Verify that the service is bound in the container
         expect(app()->bound('jnt-express'))->toBeTrue();
     });
 

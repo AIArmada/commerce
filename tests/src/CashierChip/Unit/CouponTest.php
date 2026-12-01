@@ -67,7 +67,7 @@ describe('Coupon', function () use ($createVoucherData): void {
     it('percentage coupon', function () use ($createVoucherData): void {
         $voucher = $createVoucherData([
             'type' => VoucherType::Percentage,
-            'value' => 2000, // 20%
+            'value' => 2000,
         ]);
         $coupon = new Coupon($voucher);
 
@@ -80,7 +80,7 @@ describe('Coupon', function () use ($createVoucherData): void {
     it('fixed amount coupon', function () use ($createVoucherData): void {
         $voucher = $createVoucherData([
             'type' => VoucherType::Fixed,
-            'value' => 500, // 5.00
+            'value' => 500,
             'metadata' => ['duration' => 'forever'],
         ]);
         $coupon = new Coupon($voucher);
@@ -126,11 +126,10 @@ describe('Coupon', function () use ($createVoucherData): void {
     it('calculate discount percentage', function () use ($createVoucherData): void {
         $voucher = $createVoucherData([
             'type' => VoucherType::Percentage,
-            'value' => 1000, // 10%
+            'value' => 1000,
         ]);
         $coupon = new Coupon($voucher);
 
-        // 10% of 10000 = 1000
         $this->assertEquals(1000, $coupon->calculateDiscount(10000));
     });
 
@@ -138,12 +137,11 @@ describe('Coupon', function () use ($createVoucherData): void {
         $voucher = $createVoucherData([
             'status' => VoucherStatus::Active,
             'type' => VoucherType::Fixed,
-            'value' => 500, // 5.00
+            'value' => 500,
         ]);
         $coupon = new Coupon($voucher);
 
         $this->assertEquals(500, $coupon->calculateDiscount(10000));
-        // Capped at amount
         $this->assertEquals(400, $coupon->calculateDiscount(400));
         $inactiveVoucher = $createVoucherData(['status' => VoucherStatus::Paused]);
 

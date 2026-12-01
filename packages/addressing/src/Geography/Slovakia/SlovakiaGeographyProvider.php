@@ -83,7 +83,6 @@ class SlovakiaGeographyProvider implements CountryAddressAreaMetadataProvider, C
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Slovak administrative terms.
         return [
             'region' => 'Kraj',
             'district' => 'Okres',

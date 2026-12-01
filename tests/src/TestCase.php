@@ -118,19 +118,14 @@ abstract class TestCase extends Orchestra
     {
         parent::setUp();
 
-        // Reset any leaked static unguarded state from a previous test so every
-        // test starts at the framework default (guarded). Individual tests that
-        // need unguarded mass assignment must opt in via Model::unguard().
         Model::reguard();
 
         Factory::guessFactoryNamesUsing(function (string $modelName) {
             return Str::replace('Models', 'Database\\Factories', $modelName) . 'Factory';
         });
 
-        // Start session for Livewire/Filament tests
         $this->app['session']->start();
 
-        // Share an empty error bag so Blade always receives the expected variable
         $this->app['view']->share('errors', tap(new ViewErrorBag, static function (ViewErrorBag $bag): void {
             $bag->put('default', new MessageBag);
         }));
@@ -139,9 +134,6 @@ abstract class TestCase extends Orchestra
 
         $this->bindDefaultOwnerResolver();
 
-        // Most unit tests intentionally do not boot Orders event integrations.
-        // Register the same feature modules as the production provider so
-        // domain contracts are available without enabling those listeners.
         $catalog = OrdersFeatureCatalog::load(__DIR__ . '/../../packages/orders', 'AIArmada\\Orders');
         foreach (array_keys($catalog['features']) as $feature) {
             $module = $this->app->make('AIArmada\\Orders\\Features\\' . $feature . '\\FeatureModule');
@@ -154,8 +146,6 @@ abstract class TestCase extends Orchestra
         $this->app['view']->addNamespace('orders', __DIR__ . '/../../packages/orders/resources/views');
         $this->app->bind(OrderDocumentRenderer::class, SpatieOrderDocumentRenderer::class);
 
-        // Enforce deterministic CHIP owner-scoping defaults for tests.
-        // Some environments may have CHIP_OWNER_* env vars set, which would otherwise change behavior.
         config()->set('chip.owner.enabled', false);
         config()->set('chip.owner.include_global', false);
         config()->set('chip.owner.auto_assign_on_create', true);
@@ -260,26 +250,20 @@ abstract class TestCase extends Orchestra
 
     protected function defineEnvironment($app): void
     {
-        // Setup the test environment
         $app['config']->set('app.key', 'base64:' . base64_encode(random_bytes(32)));
         $app['config']->set('app.env', 'testing');
         $app['config']->set('app.url', 'http://localhost');
         $app['config']->set('database.default', 'testing');
 
-        // Remove empty schema dump that would trigger loadSchemaState() to drop the
-        // migrations table before running migrations, causing "no such table" errors.
         $schemaFile = $app->databasePath('schema/testing-schema.sql');
         if (file_exists($schemaFile) && filesize($schemaFile) <= 5) {
             @unlink($schemaFile);
         }
 
-        // Set USD currency for consistent test formatting
         $app['config']->set('cart.money.default_currency', 'USD');
 
-        // Pin registration mode so suites never inherit ambient env values
         $app['config']->set('affiliates.registration.approval_mode', 'admin');
 
-        // Use in-memory SQLite for testing
         $app['config']->set('database.connections.testing', [
             'driver' => 'sqlite',
             'database' => ':memory:',
@@ -287,11 +271,9 @@ abstract class TestCase extends Orchestra
             'foreign_key_constraints' => true,
         ]);
 
-        // Configure Spatie Activitylog
         $app['config']->set('activitylog.default_auth_driver', null);
         $app['config']->set('activitylog.enabled', false);
 
-        // Configure session
         $app['config']->set('session.driver', 'array');
         $app['config']->set('session.lifetime', 120);
         $app['config']->set('session.expire_on_close', false);
@@ -308,17 +290,14 @@ abstract class TestCase extends Orchestra
         $app['config']->set('session.http_only', true);
         $app['config']->set('session.same_site', 'lax');
 
-        // Configure cache
         $app['config']->set('cache.default', 'array');
         $app['config']->set('cache.stores.array', [
             'driver' => 'array',
             'serialize' => false,
         ]);
 
-        // Configure cart cache to use array driver in tests (avoid Redis connection issues in CI)
         $app['config']->set('cart.cache.store', 'array');
 
-        // Configure Spatie Laravel Data settings for testing
         $app['config']->set('data.date_format', DATE_ATOM);
         $app['config']->set('data.date_timezone', null);
         $app['config']->set('data.max_transformation_depth', 512);
@@ -334,13 +313,11 @@ abstract class TestCase extends Orchestra
             BackedEnum::class => EnumCast::class,
         ]);
 
-        // Configure cart settings for testing
         $app['config']->set('cart.storage', 'database');
         $app['config']->set('cart.database.connection', 'testing');
         $app['config']->set('cart.database.table', 'carts');
         $app['config']->set('cart.events', true);
 
-        // Configure docs settings for testing
         $app['config']->set('docs.types', [
             'invoice' => [
                 'default_template' => 'doc-default',
@@ -370,7 +347,6 @@ abstract class TestCase extends Orchestra
             'use_sequence' => true,
             'sequence_padding' => 5,
         ]);
-        // Configure CHIP settings for testing
         $app['config']->set('chip.collect.api_key', 'test_secret_key');
         $app['config']->set('chip.collect.brand_id', 'test_brand_id');
         $app['config']->set('chip.environment', 'sandbox');
@@ -378,9 +354,6 @@ abstract class TestCase extends Orchestra
         $app['config']->set('chip.send.api_secret', 'test_send_secret');
         $app['config']->set('chip.collect.public_key', 'test_public_key');
 
-        // Ownership defaults — enable owner mode in tests for packages
-        // that had their config default changed to false.
-        // Individual test files can override as needed.
         $app['config']->set('addressing.owner.enabled', true);
         $app['config']->set('contacting.owner.enabled', true);
         $app['config']->set('feedback.owner.enabled', true);
@@ -419,81 +392,62 @@ abstract class TestCase extends Orchestra
         $app['config']->set('chip.owner.include_global', false);
         $app['config']->set('chip.owner.auto_assign_on_create', true);
 
-        // Configure communications settings for testing
         $app['config']->set('communications.owner.enabled', true);
         $app['config']->set('communications.owner.include_global', false);
         $app['config']->set('communications.owner.auto_assign_on_create', true);
         $app['config']->set('communications.features.native_capture', true);
         $app['config']->set('communications.cache.idempotency_store', 'array');
 
-        // Configure filament-communications for testing
         $app['config']->set('filament-communications.navigation.group', 'Communications');
 
-        // Configure JNT settings for testing
         $app['config']->set('jnt.environment', 'testing');
-        $app['config']->set('jnt.api_account', '640826271705595946'); // J&T official testing account
-        $app['config']->set('jnt.private_key', '8e88c8477d4e4939859c560192fcafbc'); // J&T official testing key
+        $app['config']->set('jnt.api_account', '640826271705595946');
+        $app['config']->set('jnt.private_key', '8e88c8477d4e4939859c560192fcafbc');
         $app['config']->set('jnt.customer_code', 'test_customer_code');
         $app['config']->set('jnt.password', 'test_password');
 
-        // Configure filament-chip settings for testing
         $app['config']->set('filament-chip.navigation.group', 'CHIP Operations');
         $app['config']->set('filament-chip.navigation.badge_color', 'primary');
         $app['config']->set('filament-chip.polling_interval', '45s');
 
-        // Configure vouchers settings for testing
         $app['config']->set('vouchers.redemption', [
             'manual_requires_flag' => true,
             'manual_channel' => 'manual',
         ]);
 
-        // Pin stacking mode so suites never inherit ambient env values
-        // (VOUCHERS_STACKING_MODE from a local .env would otherwise change behavior).
         $app['config']->set('vouchers.stacking.mode', 'sequential');
 
-        // Configure affiliate-network settings for testing
         $app['config']->set('affiliate-network.owner.enabled', false);
         $app['config']->set('affiliate-network.owner.include_global', false);
         $app['config']->set('affiliate-network.owner.auto_assign_on_create', true);
         $app['config']->set('affiliate-network.database.table_prefix', 'affiliate_network_');
 
-        // Pin the default take-rate so suites never inherit ambient env values
-        // (AFFILIATE_NETWORK_FEE_BP from a local .env would otherwise change behavior).
         $app['config']->set('affiliate-network.fees.default_bp', 0);
-        // Configure moderation settings for testing
         $app['config']->set('moderation.owner.enabled', true);
 
-        // Configure links settings for testing
         $app['config']->set('links.owner.enabled', true);
         $app['config']->set('links.owner.include_global', false);
         $app['config']->set('links.owner.auto_assign_on_create', true);
 
-        // Configure references settings for testing
-        // Configure seating owner scoping for testing
         $app['config']->set('seating.owner.enabled', true);
         $app['config']->set('seating.owner.include_global', false);
         $app['config']->set('seating.owner.auto_assign_on_create', true);
 
-        // Events integrations — these fail when class_exists() evaluates before the service provider loads
         $app['config']->set('events.integrations.order_model', Order::class);
         $app['config']->set('events.integrations.order_item_model', OrderItem::class);
         $app['config']->set('events.sync.classifications_to_facets', true);
         $app['config']->set('events.sync.audiences_to_facets', true);
-        // Docs config — not merged by provider when config is cached
         $app['config']->set('docs.database.table_prefix', '');
         $app['config']->set('docs.database.tables.doc_templates', 'doc_templates');
         $app['config']->set('docs.database.tables.docs', 'docs');
         // Spatie data config — not merged by provider when config is cached
         $app['config']->set('data.validation_strategy', ValidationStrategy::OnlyRequests->value);
-        // Customers config — not merged by provider when config is cached
         $app['config']->set('customers.database.tables.customers', 'customers');
-        // Ticketing config — not merged by provider when config is cached
         $app['config']->set('ticketing.defaults.pass_no_prefix', 'PASS-');
         $app['config']->set('ticketing.database.tables.passes', 'ticket_passes');
         $app['config']->set('ticketing.database.tables.pass_holders', 'ticket_pass_holders');
         $app['config']->set('ticketing.database.tables.pass_transfers', 'ticket_pass_transfers');
 
-        // Configure Spatie Permission settings for testing
         $app['config']->set('permission.models.permission', Permission::class);
         $app['config']->set('permission.models.role', Role::class);
         $app['config']->set('permission.teams', true);
@@ -519,18 +473,14 @@ abstract class TestCase extends Orchestra
 
         $app['config']->set('commerce-support.owner.team_type', User::class);
 
-        // Configure authz settings for testing
         $app['config']->set('authz.guards', ['web', 'admin']);
         $app['config']->set('authz.super_admin_role', 'Super Admin');
 
-        // Configure Spatie Media Library for testing
         $app['config']->set('media-library.media_model', Media::class);
         $app['config']->set('media-library.disk_name', 'public');
 
-        // Configure engagement settings for testing
         $app['config']->set('engagement.database.table_prefix', 'engagement_');
 
-        // Configure auth to use our test User model
         $app['config']->set('auth.providers.users.model', User::class);
         $app['config']->set('auth.guards.web.driver', 'authz-session');
     }
@@ -571,7 +521,6 @@ abstract class TestCase extends Orchestra
 
     protected function setUpDatabase(): void
     {
-        // Media table for Spatie Media Library
         Schema::dropIfExists('media');
         Schema::create('media', function (Blueprint $table): void {
             $table->id();
@@ -592,7 +541,6 @@ abstract class TestCase extends Orchestra
             $table->nullableTimestamps();
         });
 
-        // Users table for permission tests
         Schema::dropIfExists('users');
         Schema::create('users', function (Blueprint $table): void {
             $table->uuid('id')->primary();
@@ -602,7 +550,6 @@ abstract class TestCase extends Orchestra
             $table->timestamps();
         });
 
-        // Laravel database notifications (notification-channel writes in tests)
         Schema::create('notifications', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('type');
@@ -612,7 +559,6 @@ abstract class TestCase extends Orchestra
             $table->timestamps();
         });
 
-        // Spatie Permission tables
         Schema::dropIfExists('role_has_permissions');
         Schema::dropIfExists('model_has_roles');
         Schema::dropIfExists('model_has_permissions');
@@ -682,7 +628,6 @@ abstract class TestCase extends Orchestra
             $table->primary(['permission_id', 'role_id'], 'role_has_permissions_permission_id_role_id_primary');
         });
 
-        // Cart tables
         Schema::dropIfExists('carts');
         Schema::create('carts', function (Blueprint $table): void {
             $table->uuid('id')->primary();
@@ -710,7 +655,6 @@ abstract class TestCase extends Orchestra
             $table->unique(['owner_scope', 'identifier', 'instance']);
         });
 
-        // Cart conditions table (used by global-condition listeners and cart rules)
         Schema::dropIfExists('conditions');
         Schema::create('conditions', function (Blueprint $table): void {
             $table->uuid('id')->primary();
@@ -740,7 +684,6 @@ abstract class TestCase extends Orchestra
             $table->boolean('is_active')->default(false);
             $table->timestampTz('deactivated_at')->nullable();
 
-            // Owner scoping columns (nullable = global-only)
             $table->nullableUuidMorphs('owner');
 
             $table->timestamps();
@@ -757,7 +700,6 @@ abstract class TestCase extends Orchestra
             $table->index('deactivated_at');
         });
 
-        // Filament cart snapshots table (read models + synchronizers)
         Schema::dropIfExists('cart_snapshots');
         Schema::create('cart_snapshots', function (Blueprint $table): void {
             $table->uuid('id')->primary();
@@ -778,16 +720,13 @@ abstract class TestCase extends Orchestra
             $table->json('conditions')->nullable();
             $table->json('metadata')->nullable();
 
-            // AI/Analytics - Abandonment Tracking
             $table->timestamp('last_activity_at')->nullable();
             $table->timestamp('checkout_started_at')->nullable();
             $table->timestamp('checkout_abandoned_at')->nullable();
 
-            // Collaborative Cart Support
             $table->boolean('is_collaborative')->default(false);
             $table->unsignedSmallInteger('collaborator_count')->default(0);
 
-            // Fraud Detection
             $table->string('fraud_risk_level', 10)->nullable();
             $table->decimal('fraud_score', 5, 2)->nullable();
 
@@ -860,7 +799,6 @@ abstract class TestCase extends Orchestra
             $table->index('is_global');
         });
 
-        // Cart event sourcing table
         Schema::dropIfExists('cart_events');
         Schema::create('cart_events', function (Blueprint $table): void {
             $table->uuid('id')->primary();
@@ -880,7 +818,6 @@ abstract class TestCase extends Orchestra
             $table->index(['event_type', 'occurred_at'], 'idx_cart_events_type_time');
         });
 
-        // Cart fraud signals table
         Schema::dropIfExists('cart_fraud_signals');
         Schema::create('cart_fraud_signals', function (Blueprint $table): void {
             $table->uuid('id')->primary();
@@ -897,7 +834,6 @@ abstract class TestCase extends Orchestra
             $table->timestamp('created_at')->nullable()->index();
         });
 
-        // Stock tables
         Schema::dropIfExists('stock_transactions');
         Schema::create('stock_transactions', function (Blueprint $table): void {
             $table->uuid('id')->primary();
@@ -911,7 +847,6 @@ abstract class TestCase extends Orchestra
             $table->timestamps();
         });
 
-        // Stock reservations table
         Schema::dropIfExists('stock_reservations');
         Schema::create('stock_reservations', function (Blueprint $table): void {
             $table->uuid('id')->primary();
@@ -927,7 +862,6 @@ abstract class TestCase extends Orchestra
             $table->index(['stockable_type', 'stockable_id', 'cart_id']);
         });
 
-        // Test support table for stock testing
         Schema::dropIfExists('test_products');
         Schema::create('test_products', function (Blueprint $table): void {
             $table->uuid('id')->primary();
@@ -935,9 +869,6 @@ abstract class TestCase extends Orchestra
             $table->timestamps();
         });
 
-        // =========================================================================
-        // CUSTOMERS PACKAGE TABLES
-        // =========================================================================
         $customersTable = config('customers.database.tables.customers', 'customers');
         if (! Schema::hasTable($customersTable)) {
             Schema::create($customersTable, function (Blueprint $table): void {
@@ -1053,9 +984,6 @@ abstract class TestCase extends Orchestra
             });
         }
 
-        // =========================================================================
-        // ORDERS PACKAGE TABLES
-        // =========================================================================
         Schema::dropIfExists('order_notes');
         Schema::dropIfExists('order_refunds');
         Schema::dropIfExists('order_payments');
@@ -1173,52 +1101,40 @@ abstract class TestCase extends Orchestra
             $table->index(['order_id', 'visibility']);
         });
 
-        // =========================================================================
-        // CHECKOUT PACKAGE TABLES
-        // =========================================================================
         Schema::dropIfExists('checkout_sessions');
 
         Schema::create('checkout_sessions', function (Blueprint $table): void {
             $table->uuid('id')->primary();
 
-            // References
             $table->string('cart_id')->index();
             $table->foreignUuid('customer_id')->nullable()->index();
             $table->nullableUuidMorphs('billable');
             $table->foreignUuid('order_id')->nullable()->index();
             $table->string('payment_id')->nullable()->index();
 
-            // Multi-tenancy
             $table->nullableUuidMorphs('owner');
 
-            // Status tracking
             $table->string('status')->default('pending')->index();
             $table->string('current_step')->nullable();
             $table->string('error_message')->nullable();
 
-            // Cart snapshot
             $table->json('cart_snapshot')->nullable();
             $table->json('step_states')->nullable();
 
-            // Address data
             $table->json('shipping_data')->nullable();
             $table->json('billing_data')->nullable();
 
-            // Calculation data
             $table->json('pricing_data')->nullable();
             $table->json('discount_data')->nullable();
             $table->json('tax_data')->nullable();
             $table->json('payment_data')->nullable();
 
-            // Payment handling
             $table->string('payment_redirect_url', 2048)->nullable();
             $table->unsignedSmallInteger('payment_attempts')->default(0);
 
-            // Selected options
             $table->string('selected_shipping_method')->nullable();
             $table->string('selected_payment_gateway')->nullable();
 
-            // Totals (stored in smallest currency unit, e.g., cents)
             $table->unsignedBigInteger('subtotal')->default(0);
             $table->unsignedBigInteger('discount_total')->default(0);
             $table->unsignedBigInteger('shipping_total')->default(0);
@@ -1226,23 +1142,16 @@ abstract class TestCase extends Orchestra
             $table->unsignedBigInteger('grand_total')->default(0);
             $table->string('currency', 3)->default('MYR');
 
-            // Timestamps
             $table->timestamp('expires_at')->nullable()->index();
             $table->timestamp('completed_at')->nullable();
             $table->timestamp('cancelled_at')->nullable()->index();
             $table->timestamp('payment_failed_at')->nullable();
             $table->timestamps();
 
-            // Indexes for common queries
             $table->index(['status', 'created_at']);
             $table->index(['customer_id', 'status']);
         });
 
-        // Note: promotions and promotionables tables are now loaded via migration
-
-        // =========================================================================
-        // TAX PACKAGE TABLES
-        // =========================================================================
         Schema::dropIfExists('tax_exemptions');
         Schema::dropIfExists('tax_rates');
         Schema::dropIfExists('tax_classes');
@@ -1254,7 +1163,6 @@ abstract class TestCase extends Orchestra
         (require __DIR__ . '/../../packages/tax/database/migrations/2001_05_01_000003_create_tax_rates_table.php')->up();
         (require __DIR__ . '/../../packages/tax/database/migrations/2001_05_01_000004_create_tax_exemptions_table.php')->up();
 
-        // Test tables for addressing package tests
         Schema::create('test_models', function (Blueprint $table): void {
             $table->id();
             $table->timestamps();

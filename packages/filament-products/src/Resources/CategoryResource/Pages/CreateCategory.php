@@ -22,7 +22,6 @@ final class CreateCategory extends CreateRecord
 
     protected function mutateFormDataBeforeCreate(array $data): array
     {
-        // Handle parent from URL query parameter (validated + owner-scoped)
         $parentId = request()->query('parent');
         if (is_string($parentId) && Str::isUuid($parentId)) {
             $allowed = OwnerScopedIds::allowedIds(Category::class, [$parentId]);

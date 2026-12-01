@@ -21,8 +21,6 @@ describe('Cashier Static Methods Full Coverage', function (): void {
 
             expect(Cashier::$deactivatePastDue)->toBeTrue();
         });
-
-        /* Explicit false + unverified syncs removed; covered by CashierTest. */
     });
 
     describe('deactivateIncomplete', function (): void {
@@ -33,8 +31,6 @@ describe('Cashier Static Methods Full Coverage', function (): void {
 
             expect(Cashier::$deactivateIncomplete)->toBeTrue();
         });
-
-        /* Explicit false + unverified syncs removed; covered by CashierTest. */
     });
 
     describe('defaultCurrency', function (): void {
@@ -97,8 +93,6 @@ describe('Cashier Static Methods Full Coverage', function (): void {
             expect(Cashier::supportedGateways())->toBe(Cashier::availableGateways());
         });
     });
-
-    /* useCustomerModel removed; covered by CashierTest. */
 
     describe('formatCurrencyUsing', function (): void {
         afterEach(function (): void {
@@ -180,10 +174,8 @@ describe('Cashier Static Methods Full Coverage', function (): void {
         });
 
         it('uppercases currency code with custom formatter', function (): void {
-            // Note: When custom formatter is set, it receives the currency BEFORE uppercasing
-            // This is intentional - the formatter can handle casing itself
             Cashier::formatCurrencyUsing(function ($amount, $currency, $locale) {
-                return mb_strtoupper($currency); // Uppercase in formatter
+                return mb_strtoupper($currency);
             });
 
             $result = Cashier::formatAmount(1000, 'eur');

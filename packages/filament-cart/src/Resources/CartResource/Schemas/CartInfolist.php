@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\FilamentCart\Resources\CartResource\Schemas;
 
 use Filament\Infolists\Components\KeyValueEntry;
-use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
@@ -20,9 +19,6 @@ final class CartInfolist
             ->components([
                 Section::make('Cart Overview')
                     ->schema([
-                        //                        Split::make([
-                        //                            Grid::make(2)
-                        //                                ->schema([
                         TextEntry::make('identifier')
                             ->label('Cart ID')
                             ->copyable()
@@ -74,58 +70,7 @@ final class CartInfolist
                             ->label('Created')
                             ->dateTime()
                             ->icon(Heroicon::OutlinedCalendar),
-                        //                                ]),
-                        //                        ]),
                     ]),
-                //
-                //                Section::make('Cart Items')
-                //                    ->schema([
-                //                        RepeatableEntry::make('items')
-                //                            ->label('')
-                //                            ->schema([
-                // //                                Split::make([
-                // //                                    Grid::make(2)
-                // //                                        ->schema([
-                //                                            TextEntry::make('id')
-                //                                                ->label('Product ID')
-                //                                                ->copyable(),
-                //
-                //                                            TextEntry::make('name')
-                //                                                ->label('Product Name')
-                //                                                ->weight('semibold'),
-                //
-                //                                            TextEntry::make('quantity')
-                //                                                ->label('Quantity')
-                //                                                ->icon(Heroicon::OutlinedHashtag),
-                //
-                //                                            TextEntry::make('price')
-                //                                                ->label('Unit Price')
-                //                                                ->icon(Heroicon::OutlinedCurrencyDollar),
-                // //                                        ]),
-                //
-                // //                                    Grid::make(1)
-                // //                                        ->schema([
-                //                                            TextEntry::make('subtotal')
-                //                                                ->label('Subtotal')
-                //                                                ->getStateUsing(fn (array $state): string =>
-                //                                                    '$' . number_format(($state['price'] ?? 0) * ($state['quantity'] ?? 0), 2)
-                //                                                )
-                //                                                ->color('success')
-                //                                                ->weight('semibold'),
-                //
-                //                                            KeyValueEntry::make('attributes')
-                //                                                ->label('Attributes')
-                //                                                ->visible(fn (array $state): bool =>
-                //                                                    !empty($state['attributes'])
-                //                                                ),
-                // //                                        ]),
-                // //                                ]),
-                //                            ])
-                //                            ->contained(false)
-                //                            ->visible(fn ($record): bool => !$record->isEmpty()),
-                //                    ])
-                //                    ->collapsible()
-                //                    ->visible(fn ($record): bool => !$record->isEmpty()),
 
                 Section::make('Metadata')
                     ->schema([

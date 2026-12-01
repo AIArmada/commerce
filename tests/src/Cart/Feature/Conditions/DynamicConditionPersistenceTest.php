@@ -38,7 +38,6 @@ it('can register dynamic condition with persistence', function (): void {
     expect($this->cart->getDynamicConditions())->toHaveCount(1);
     expect($this->cart->getDynamicConditions()->has('test_discount'))->toBeTrue();
 
-    // Check metadata was persisted
     $metadata = $this->cart->getDynamicConditionMetadata();
     expect($metadata)->toHaveKey('test_discount');
     expect($metadata['test_discount']['rule_factory_key'])->toBe('min_order_discount');
@@ -60,7 +59,6 @@ it('can register dynamic condition without persistence', function (): void {
 
     expect($this->cart->getDynamicConditions())->toHaveCount(1);
 
-    // No metadata should be persisted
     $metadata = $this->cart->getDynamicConditionMetadata();
     expect($metadata)->toBeEmpty();
 });
@@ -68,7 +66,6 @@ it('can register dynamic condition without persistence', function (): void {
 it('can restore dynamic conditions from metadata', function (): void {
     $this->cart->setRulesFactory($this->rulesFactory);
 
-    // First register and persist a condition
     $condition = new CartCondition(
         name: 'persistent_discount',
         type: 'discount',
@@ -79,13 +76,11 @@ it('can restore dynamic conditions from metadata', function (): void {
 
     $this->cart->registerDynamicCondition($condition, null, 'min_order_discount');
 
-    // Create a new cart instance (simulating new request)
     $newCart = new Cart($this->storage, 'test-identifier');
     $newCart->setRulesFactory($this->rulesFactory);
 
     expect($newCart->getDynamicConditions())->toHaveCount(0);
 
-    // Restore conditions
     $newCart->restoreDynamicConditions();
 
     expect($newCart->getDynamicConditions())->toHaveCount(1);
@@ -99,7 +94,6 @@ it('can restore dynamic conditions from metadata', function (): void {
 });
 
 it('withRulesFactory automatically restores conditions', function (): void {
-    // First cart: register persistent condition
     $cart1 = new Cart($this->storage, 'test-identifier');
     $cart1->setRulesFactory($this->rulesFactory);
 
@@ -113,7 +107,6 @@ it('withRulesFactory automatically restores conditions', function (): void {
 
     $cart1->registerDynamicCondition($condition, null, 'min_order_discount');
 
-    // Second cart: should automatically restore
     $cart2 = new Cart($this->storage, 'test-identifier');
     $cart2->withRulesFactory($this->rulesFactory);
 
@@ -146,7 +139,6 @@ it('can remove dynamic condition and its metadata', function (): void {
 it('can clear all dynamic conditions and metadata', function (): void {
     $this->cart->setRulesFactory($this->rulesFactory);
 
-    // Register multiple conditions
     for ($i = 1; $i <= 3; $i++) {
         $condition = new CartCondition(
             name: "discount_{$i}",
@@ -171,7 +163,6 @@ it('can clear all dynamic conditions and metadata', function (): void {
 it('skips conditions without rule factory during restoration', function (): void {
     $this->cart->setRulesFactory($this->rulesFactory);
 
-    // Manually insert metadata with invalid rule factory key
     $this->storage->putMetadata(
         'test-identifier',
         'default',
@@ -192,12 +183,10 @@ it('skips conditions without rule factory during restoration', function (): void
     $newCart = new Cart($this->storage, 'test-identifier');
     $newCart->withRulesFactory($this->rulesFactory);
 
-    // Should not restore invalid condition
     expect($newCart->getDynamicConditions())->toHaveCount(0);
 });
 
 it('skips restoration when no rules factory is set', function (): void {
-    // Manually insert metadata
     $this->storage->putMetadata(
         'test-identifier',
         'default',
@@ -218,14 +207,12 @@ it('skips restoration when no rules factory is set', function (): void {
     $cart = new Cart($this->storage, 'test-identifier');
     $cart->restoreDynamicConditions();
 
-    // Should not restore without rules factory
     expect($cart->getDynamicConditions())->toHaveCount(0);
 });
 
 it('handles metadata with missing rule factory key gracefully', function (): void {
     $this->cart->setRulesFactory($this->rulesFactory);
 
-    // Manually insert metadata without rule factory key
     $this->storage->putMetadata(
         'test-identifier',
         'default',
@@ -238,7 +225,6 @@ it('handles metadata with missing rule factory key gracefully', function (): voi
                 'target_definition' => ConditionTarget::from('cart@cart_subtotal/aggregate')->toArray(),
                 'value' => '-10%',
                 'created_at' => time(),
-                // Missing 'rule_factory_key'
             ],
         ]
     );
@@ -246,14 +232,12 @@ it('handles metadata with missing rule factory key gracefully', function (): voi
     $newCart = new Cart($this->storage, 'test-identifier');
     $newCart->withRulesFactory($this->rulesFactory);
 
-    // Should not restore condition without factory key
     expect($newCart->getDynamicConditions())->toHaveCount(0);
 });
 
 it('restores conditions with custom metadata values', function (): void {
     $this->cart->setRulesFactory($this->rulesFactory);
 
-    // Register condition with custom attributes and order
     $condition = new CartCondition(
         name: 'custom_discount',
         type: 'discount',
@@ -266,7 +250,6 @@ it('restores conditions with custom metadata values', function (): void {
 
     $this->cart->registerDynamicCondition($condition, null, 'min_order_discount');
 
-    // Restore in new cart
     $newCart = new Cart($this->storage, 'test-identifier');
     $newCart->withRulesFactory($this->rulesFactory);
 
@@ -315,7 +298,6 @@ it('throws exception when registering non-dynamic condition with factory key', f
         type: 'discount',
         target: 'cart@cart_subtotal/aggregate',
         value: '-10%'
-        // No rules = not dynamic
     );
 
     expect(fn () => $this->cart->registerDynamicCondition($staticCondition, null, 'min_order_discount'))

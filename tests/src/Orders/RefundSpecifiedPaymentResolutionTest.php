@@ -63,8 +63,6 @@ it('reserves a specified refund against the persisted payment amount, not a stal
 
     $stale = $first->fresh();
 
-    // Persist a smaller amount through another instance: the order paid
-    // total must drop and the first receipt's remaining capacity is 2,000.
     $first->fresh()->update(['amount' => 2000]);
     $order->refresh();
 
@@ -83,7 +81,6 @@ it('reserves a specified refund against the persisted payment amount, not a stal
         ->and($order->getTotalPendingRefunded())->toBe(0)
         ->and($order->getRemainingRefundable())->toBe(7000);
 
-    // The persisted capacity still funds a refund up to 2,000.
     $allocated = app(RegisterOrderRefund::class)->createPending(
         $order->refresh(),
         2000,
@@ -336,7 +333,6 @@ it('rejects a forged parentage pointing at a payment owned by another owner', fu
         'paid_at' => now(),
     ]));
 
-    // Forge the parentage so only owner-safe identity resolution can reject it.
     $forged = $paymentB->fresh();
     $forged->forceFill(['order_id' => $orderA->getKey()]);
 
@@ -371,8 +367,6 @@ it('never lets pending plus completed refunds exceed the persisted receipt capac
     $first->fresh()->update(['amount' => 2000]);
     $order->refresh();
 
-    // FIFO across the persisted rows: 2,000 on the first receipt, 4,000
-    // on the second.
     $pending = app(RegisterOrderRefund::class)->createPending(
         $order,
         6000,
@@ -391,8 +385,6 @@ it('never lets pending plus completed refunds exceed the persisted receipt capac
         ->and((int) $byPayment[$second->getKey()]->amount)->toBe(4000)
         ->and($order->refresh()->getTotalPendingRefunded())->toBe(6000);
 
-    // A late retry that still carries the stale 5,000 snapshot must not
-    // over-reserve the first receipt beyond its persisted 2,000.
     expect(fn (): array => app(RegisterOrderRefund::class)->createPending(
         $order,
         1000,

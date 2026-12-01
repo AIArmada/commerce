@@ -166,9 +166,6 @@ final readonly class ExternalConversionLedger implements MerchantLedger
             return null;
         }
 
-        // The lookup above is deliberately cross-tenant, but the void
-        // action re-reads owner-scoped: restore the row's own owner so
-        // the void resolves on ownerless (network) call paths too.
         $owner = $conversion->owner;
         if ($conversion->owner_id !== null && $owner === null) {
             throw new RuntimeException('External conversion owner no longer exists.');

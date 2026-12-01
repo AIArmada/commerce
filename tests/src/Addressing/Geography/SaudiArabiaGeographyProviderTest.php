@@ -30,7 +30,6 @@ it('pins the verified Saudi tree of 13 regions and 139 governorates', function (
         ->and($byId->get('sa:region:al-jawf')->code)->toBe('12')
         ->and($byId->get('sa:region:asir')->code)->toBe('14');
 
-    // Per-region governorate counts (Wikipedia Governorates list).
     $govCounts = $areas->where('level', 2)->countBy(static fn ($row): string => (string) $row->parentSourceId);
 
     expect($govCounts->get('sa:region:riyadh'))->toBe(22)
@@ -47,7 +46,6 @@ it('pins the verified Saudi tree of 13 regions and 139 governorates', function (
         ->and($govCounts->get('sa:region:al-jawf'))->toBe(3)
         ->and($govCounts->get('sa:region:asir'))->toBe(17);
 
-    // Zero orphans: every governorate parent is a shipped region.
     $regionIds = $areas->where('level', 1)->pluck('sourceId')->all();
 
     expect($areas->where('level', 2)->every(
@@ -72,7 +70,6 @@ it('bundles the 9256 Wasel bases as single primary region links', function (): v
 
     $byCode = $postcodes->keyBy->code;
 
-    // Adjudication anchors (OSM-reverse verdicts, see gate_sa.py).
     expect((string) $byCode->get('28769')->areaSourceId)->toBe('sa:region:al-bahah')
         ->and((string) $byCode->get('58459')->areaSourceId)->toBe('sa:region:riyadh')
         ->and((string) $byCode->get('58276')->areaSourceId)->toBe('sa:region:al-qassim')
@@ -82,12 +79,10 @@ it('bundles the 9256 Wasel bases as single primary region links', function (): v
         ->and((string) $byCode->get('89799')->areaSourceId)->toBe('sa:region:jizan')
         ->and((string) $byCode->get('89934')->areaSourceId)->toBe('sa:region:jizan');
 
-    // M5 flips: 8636x Samtah block Madinah->Jizan.
     expect((string) $byCode->get('86365')->areaSourceId)->toBe('sa:region:jizan')
         ->and((string) $byCode->get('86366')->areaSourceId)->toBe('sa:region:jizan')
         ->and((string) $byCode->get('86369')->areaSourceId)->toBe('sa:region:jizan');
 
-    // Per-region primary counts (post-flip).
     $counts = $postcodes->countBy(static fn ($row): string => (string) $row->areaSourceId);
 
     expect($counts->get('sa:region:riyadh'))->toBe(943)

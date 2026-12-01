@@ -57,14 +57,11 @@ it('pins the B20 verify-only postal pass: 177 ZIPs with GN-matching legs, 00938 
 
     $primary = fn (string $code) => $byCode->get($code)->where('isPrimary', true)->first()->areaSourceId;
 
-    // Notable assignments consistent with GN municipio.
     expect($primary('00968'))->toBe('pr:municipality:san-juan')
         ->and($primary('00934'))->toBe('pr:municipality:bayamon')
         ->and($primary('00785'))->toBe('pr:municipality:guayanilla')
         ->and($primary('00742'))->toBe('pr:municipality:ceiba')
-        // Deep-dived keeps: dir-A index omissions proven stale artifacts.
         ->and($primary('00636'))->toBe('pr:municipality:san-german')
         ->and($primary('00930'))->toBe('pr:municipality:san-juan')
-        // H1: split evidence, kept pending a human USPS-finder lookup.
         ->and($primary('00938'))->toBe('pr:municipality:san-juan');
 });

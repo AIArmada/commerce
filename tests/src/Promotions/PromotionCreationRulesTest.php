@@ -80,7 +80,6 @@ it('reuses codes across owners but rejects duplicates within one owner', functio
 it('requires an owner context or explicit global context when owner mode is on', function (): void {
     config()->set('promotions.owner.enabled', true);
 
-    // The base test case binds a default owner; drop it to prove the guard.
     app()->instance(OwnerResolverInterface::class, new NullOwnerResolver);
 
     expect(fn () => app(CreatePromotion::class)->handle(validPromotionPayload()))

@@ -5,12 +5,7 @@ declare(strict_types=1);
 use AIArmada\Shipping\Features\Shipments\Persistence\BatchRateLimiter;
 use Illuminate\Support\Facades\RateLimiter;
 
-// ============================================
-// BatchRateLimiter Tests
-// ============================================
-
 beforeEach(function (): void {
-    // Clear rate limiters before each test
     RateLimiter::clear('shipping:test:bulk:process');
 });
 

@@ -89,8 +89,6 @@ function outboxRelayRows(): array
 it('stages pending rows for the replayable events when payment confirms', function (): void {
     $order = makeOutboxRelayOrder('ORD-RELAY-STAGE-1');
 
-    // Capture the commit hooks so the live dispatch does not mark the
-    // staged rows before we assert them.
     captureAfterCommitHooks();
 
     (new PaymentConfirmed($order, 'txn-relay-stage-1', 'stripe', 10000))->handle();
@@ -106,7 +104,6 @@ it('stages pending rows for the replayable events when payment confirms', functi
         ->and(array_column($rows, 'transaction_id'))->toBe(['txn-relay-stage-1', 'txn-relay-stage-1'])
         ->and(array_column($rows, 'gateway'))->toBe(['stripe', 'stripe']);
 
-    // OrderPaid stays direct: invoice creation and payment emails are not replayable.
     expect(collect($rows)->pluck('event_class'))->not->toContain(OrderPaid::class);
 });
 
@@ -259,7 +256,6 @@ it('fails with backoff when dispatch throws, then deads after max attempts', fun
         ->and($row->next_retry_at)->not->toBeNull()
         ->and($row->last_error)->toContain('boom');
 
-    // Not due yet: relay leaves it alone.
     expect(app(RelayOrderOutbox::class)->execute()['failed'])->toBe(0);
 
     DB::table($table)->where('id', $id)->update([
@@ -318,8 +314,6 @@ it('runs as an artisan command', function (): void {
         'created_at' => CarbonImmutable::now()->subMinutes(10),
     ]);
 
-    // ActionServiceProvider is discovery-registered in host apps; the
-    // suite TestCase only loads explicit providers.
     app()->register(ActionServiceProvider::class);
     app()->register(OrdersServiceProvider::class);
 
@@ -333,8 +327,6 @@ it('runs as an artisan command', function (): void {
 it('suppresses staged rows when the order is cancelled', function (): void {
     $order = makeOutboxRelayOrder('ORD-RELAY-CANCEL');
 
-    // Capture the live commit hooks so the staged rows stay pending,
-    // simulating a crash between commit and dispatch.
     captureAfterCommitHooks();
     (new PaymentConfirmed($order, 'txn-relay-cancel', 'stripe', 10000))->handle();
 
@@ -421,7 +413,6 @@ it('live dispatch skips replayable events when cancel commits before the commit 
 
     Event::assertNotDispatched(OrderFulfillmentRequired::class);
     Event::assertNotDispatched(OrderProcessingStarted::class);
-    // The payment really happened: its non-replayable event still fires.
     Event::assertDispatched(OrderPaid::class);
 
     foreach (outboxRelayRows() as $row) {
@@ -501,8 +492,6 @@ it('relay suppresses aged rows for fraud orders instead of dispatching', functio
 
     Event::fake([OrderFulfillmentRequired::class]);
 
-    // Escaped row (staged outside the suppressed set): the relay must
-    // still refuse to dispatch for a fraud order.
     $id = insertOutboxRelayRow($order->fresh(), [
         'event_class' => OrderFulfillmentRequired::class,
         'created_at' => CarbonImmutable::now()->subMinutes(10),

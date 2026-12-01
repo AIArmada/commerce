@@ -24,7 +24,6 @@ describe('AdjustInventory', function (): void {
     it('adjusts inventory and creates movement', function (): void {
         Event::fake();
 
-        // Create initial level
         InventoryLevel::factory()->create([
             'inventoryable_type' => $this->item->getMorphClass(),
             'inventoryable_id' => $this->item->getKey(),
@@ -36,7 +35,7 @@ describe('AdjustInventory', function (): void {
         $movement = $this->action->handle($this->item, $this->location->id, 15, 'correction', 'Test note', 'user-1');
 
         expect($movement->getMovementType())->toBe(MovementType::Adjustment);
-        expect($movement->quantity)->toBe(5); // 15 - 10 = 5
+        expect($movement->quantity)->toBe(5);
         expect($movement->reason)->toBe('correction');
         expect($movement->note)->toBe('Test note');
         expect($movement->user_id)->toBe('user-1');
@@ -63,7 +62,7 @@ describe('AdjustInventory', function (): void {
 
         $movement = $this->action->handle($this->item, $this->location->id, 5);
 
-        expect($movement->quantity)->toBe(15); // abs(5 - 20) = 15
+        expect($movement->quantity)->toBe(15);
         expect($movement->from_location_id)->toBe($this->location->id);
         expect($movement->to_location_id)->toBeNull();
 

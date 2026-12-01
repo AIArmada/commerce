@@ -14,7 +14,6 @@ describe('Webhook Endpoint', function (): void {
         $this->privateKey = 'test-private-key-12345';
         config(['jnt.private_key' => $this->privateKey]);
 
-        // Bind WebhookService with test private key
         $this->app->singleton(WebhookService::class, fn (): WebhookService => new WebhookService($this->privateKey));
     });
 
@@ -111,8 +110,6 @@ describe('Webhook Endpoint', function (): void {
     it('rejects webhook with missing bizContent', function (): void {
         Queue::fake();
 
-        // Even with a valid signature, missing bizContent fails signature verification
-        // because signature verification happens in middleware before controller
         $bizContent = '';
         $signature = base64_encode(md5($bizContent . $this->privateKey, true));
 
@@ -120,7 +117,6 @@ describe('Webhook Endpoint', function (): void {
             'digest' => $signature,
         ]);
 
-        // Signature verification fails because bizContent is empty
         $response->assertUnauthorized()
             ->assertJson([
                 'code' => '0',

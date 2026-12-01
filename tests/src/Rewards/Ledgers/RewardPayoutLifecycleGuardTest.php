@@ -322,7 +322,6 @@ it('keeps one operation identity through ambiguity and creates a fresh attempt a
     expect($retry->submitted[0]->operationKey)->toBe($first->submitted[0]->operationKey)
         ->and($retry->submitted[0]->firstReference)->toBe($firstReference);
 
-    // Force a confirmed failure from the submitted state through reconcile.
     $failedExecutor = new InspectingPayoutExecutor(providerStatus: 'failed');
     app()->instance(RewardPayoutExecutor::class, $failedExecutor);
 

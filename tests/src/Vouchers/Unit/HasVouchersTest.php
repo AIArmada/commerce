@@ -59,7 +59,6 @@ it('retrieves applied vouchers from cart conditions', function (): void {
     expect($appliedVoucher->getVoucherCode())->toBe('STACK10')
         ->and($wrapper->getAppliedVoucherCodes())->toBe(['STACK10']);
 
-    // Test delegation to underlying cart
     expect($wrapper->getIdentifier())->toBe('vouchers-test-user');
 });
 
@@ -85,7 +84,6 @@ it('collects voucher conditions from cart conditions', function (): void {
         'status' => 'active',
     ]);
 
-    // Add a CartCondition with type 'voucher'
     $cartCondition = new CartCondition(
         name: 'voucher_cartcond',
         type: 'voucher',
@@ -127,7 +125,6 @@ it('applies voucher successfully', function (): void {
 
     $wrapper = new CartWithVouchers($cart);
 
-    // Create a voucher
     $voucher = Voucher::create([
         'code' => 'APPLYTEST',
         'name' => 'Apply Test',
@@ -174,7 +171,6 @@ it('removes voucher successfully', function (): void {
 
     $wrapper = new CartWithVouchers($cart);
 
-    // Add a voucher first
     $voucher = Voucher::create([
         'code' => 'REMOVETEST',
         'name' => 'Remove Test',
@@ -227,7 +223,6 @@ it('calculates voucher discount', function (): void {
 
     $wrapper = new CartWithVouchers($cart);
 
-    // Add a voucher
     $voucher = Voucher::create([
         'code' => 'DISCOUNTTEST',
         'name' => 'Discount Test',
@@ -237,7 +232,6 @@ it('calculates voucher discount', function (): void {
         'status' => 'active',
     ]);
 
-    // Add an item to the cart
     $cart->add([
         'id' => 'item1',
         'name' => 'Test Item',
@@ -324,7 +318,6 @@ it('validates applied vouchers', function (): void {
 
     $wrapper = new CartWithVouchers($cart);
 
-    // Add a voucher
     $voucher = Voucher::create([
         'code' => 'INVALIDATE',
         'name' => 'Invalidate Test',
@@ -338,10 +331,8 @@ it('validates applied vouchers', function (): void {
 
     expect($wrapper->hasVoucher('INVALIDATE'))->toBeTrue();
 
-    // Make voucher invalid by changing status
     $voucher->update(['status' => 'expired']);
 
-    // Validate - should remove because voucher is expired
     $removed = $wrapper->validateAppliedVouchers();
 
     expect($removed)->toBe(['INVALIDATE'])
@@ -365,7 +356,6 @@ it('calculates voucher discount with stacking', function (): void {
 
     $wrapper = new CartWithVouchers($cart);
 
-    // Add an item
     $cart->add([
         'id' => 'item1',
         'name' => 'Test Item',
@@ -374,7 +364,6 @@ it('calculates voucher discount with stacking', function (): void {
         'attributes' => [],
     ]);
 
-    // Add two vouchers
     $voucher1 = Voucher::create([
         'code' => 'STACK1',
         'name' => 'Stack 1',
@@ -398,7 +387,7 @@ it('calculates voucher discount with stacking', function (): void {
 
     $discount = $wrapper->getVoucherDiscount();
 
-    expect($discount)->toBe(50.0); // 20 + 30
+    expect($discount)->toBe(50.0);
 });
 
 it('tests cart with vouchers get underlying cart', function (): void {

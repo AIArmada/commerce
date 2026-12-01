@@ -76,8 +76,6 @@ it('refuses to create a keyless checkout purchase instead of posting it unprotec
     $products = [ProductData::from(['name' => 'Item', 'price' => 1000, 'currency' => 'MYR'])];
     $customer = ClientDetailsData::from(['email' => 'buyer@example.com']);
 
-    // No `reference` option: there is no stable key, so the second call is a
-    // retry of the first. A fail-closed entrypoint rejects this; here it posts.
     $api->createCheckoutPurchase($products, $customer);
     $api->createCheckoutPurchase($products, $customer);
 

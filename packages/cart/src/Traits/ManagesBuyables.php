@@ -518,9 +518,6 @@ trait ManagesBuyables
                 continue;
             }
 
-            // Context integrity is checked for every persisted selection, even
-            // without a bound policy. Unbound policies must not prevent plain
-            // (potentially non-Eloquent) Buyable records from being quoted.
             if ($context === null || ! $validatorBound) {
                 continue;
             }

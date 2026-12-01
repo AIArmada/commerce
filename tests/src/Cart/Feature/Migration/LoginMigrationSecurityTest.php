@@ -33,7 +33,6 @@ it('migrates the guest cart through the session stash on login', function (): vo
         ],
     ], CartRevision::none());
 
-    // Login attempt stashes the guest session id in the guest's OWN session.
     (new HandleUserLoginAttempt)->handle(
         new Attempting('web', ['email' => 'victim@example.com', 'password' => 'secret'], false)
     );
@@ -57,7 +56,6 @@ it('migrates the guest cart through the session stash on login', function (): vo
 it('ignores identifier-keyed cache entries planted by another session', function (): void {
     $storage = new DatabaseStorage(app('db')->connection(), 'carts');
 
-    // Attacker cart plus a planted entry under the legacy identifier-keyed format.
     $storage->putItems('attacker-session', 'default', [
         'evil' => [
             'id' => 'evil',
@@ -80,7 +78,6 @@ it('ignores identifier-keyed cache entries planted by another session', function
 
     app(HandleUserLogin::class)->handle(new Login('web', $user, false));
 
-    // Nothing merges: the victim cart stays empty and the attacker cart is untouched.
     expect($storage->getItems('9', 'default'))->toBeEmpty()
         ->and($storage->getItems('attacker-session', 'default'))->toHaveCount(1);
 });

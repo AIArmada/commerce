@@ -15,7 +15,6 @@ use AIArmada\CommerceSupport\Settings\ExchangeRateSettings;
 use Illuminate\Support\Facades\Artisan;
 
 beforeEach(function (): void {
-    // Settings cache outlives RefreshDatabase rollbacks within a process.
     Artisan::call('settings:clear-cache');
 
     $this->affiliate = Affiliate::create([
@@ -305,7 +304,6 @@ test('affiliate report service converts mixed-currency totals when rates exist',
     expect($byCurrency->keys()->sort()->values()->all())->toBe(['MYR', 'USD'])
         ->and($byCurrency['USD']['commission_minor'])->toBe(1000)
         ->and($byCurrency['MYR']['commission_minor'])->toBe(9400)
-        // MYR 9400 converts to USD 2000, outranking the raw USD 1000 leg.
         ->and($topAffiliates[0]['currency'])->toBe('MYR');
 
     $trend = $service->getConversionTrend($startDate, $endDate);

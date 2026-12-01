@@ -9,9 +9,7 @@ use AIArmada\Commerce\Tests\Cashier\CashierTestCase;
 uses(CashierTestCase::class);
 
 describe('Cashier Class - Additional Coverage', function (): void {
-    beforeEach(function (): void {
-        // Reset static properties
-    });
+    beforeEach(function (): void {});
 
     describe('gateway', function (): void {
         it('returns gateway via static method', function (): void {
@@ -27,8 +25,6 @@ describe('Cashier Class - Additional Coverage', function (): void {
         });
     });
 
-    /* manager/supportedGateways/formatCurrencyUsing removed; covered by CashierTest + CashierStaticMethodsTest. */
-
     describe('formatAmount', function (): void {
         it('formats native minor units without multiplying them again', function (): void {
             Cashier::formatCurrencyUsing(null);
@@ -37,7 +33,6 @@ describe('Cashier Class - Additional Coverage', function (): void {
         });
 
         it('formats amount with default currency', function (): void {
-            // Use a fresh formatter
             Cashier::formatCurrencyUsing(fn ($a, $c, $l) => '$' . number_format($a / 100, 2));
 
             $formatted = Cashier::formatAmount(1000);
@@ -61,6 +56,4 @@ describe('Cashier Class - Additional Coverage', function (): void {
             expect($formatted)->toBe('[en_US] USD 10000');
         });
     });
-
-    /* deactivate + useCustomerModel setters removed; covered by CashierTest true+false matrix. */
 });

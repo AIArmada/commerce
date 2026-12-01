@@ -13,21 +13,18 @@ beforeEach(function (): void {
     Permission::query()->delete();
 });
 
-// FraudReviewPage Tests
 it('FraudReviewPage has correct navigation group', function (): void {
     config(['filament-affiliates.navigation.group' => 'Partners']);
 
     expect(FraudReviewPage::getNavigationGroup())->toBe('Partners');
 });
 
-// PayoutBatchPage Tests
 it('PayoutBatchPage has correct navigation group', function (): void {
     config(['filament-affiliates.navigation.group' => 'Partners']);
 
     expect(PayoutBatchPage::getNavigationGroup())->toBe('Partners');
 });
 
-// ReportsPage Tests
 it('ReportsPage has correct navigation group', function (): void {
     config(['filament-affiliates.navigation.group' => 'Partners']);
 

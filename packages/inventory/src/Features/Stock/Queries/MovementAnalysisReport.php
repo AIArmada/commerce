@@ -98,7 +98,7 @@ final readonly class MovementAnalysisReport
                 'movement_type' => (string) $row->type,
                 'count' => (int) $row->count,
                 'total_quantity' => (int) $row->total_quantity,
-                'total_value' => (int) 0, // Value requires cost layer integration
+                'total_value' => (int) 0,
             ]);
 
         return $summary;
@@ -236,8 +236,6 @@ final readonly class MovementAnalysisReport
             InventoryOwnerScope::applyToMovementQuery($lastMovements);
         }
 
-        // One bounded query: stocked SKUs joined to their last movement,
-        // keeping SKUs with stale or no movements, stalest first.
         $query = InventoryLevel::query()
             ->select([
                 "{$levelsTable}.inventoryable_type",

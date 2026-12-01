@@ -127,7 +127,6 @@ final class AppServiceProvider extends ServiceProvider
         config()->set('affiliates.owner.enabled', true);
         config()->set('docs.owner.enabled', true);
 
-        // Demo-only: avoid requiring puppeteer (Browsershot) during simulated webhooks.
         config()->set('chip.integrations.docs.paid_doc_type', null);
 
         Cashier::useCustomerModel(User::class);
@@ -253,7 +252,6 @@ final class AppServiceProvider extends ServiceProvider
             'voucher_usage' => VoucherUsage::class,
         ]);
 
-        // Register CHIP webhook listeners for order processing
         Event::listen(PurchasePaid::class, HandleChipPaymentSuccess::class);
 
         FilamentTimezone::set('Asia/Kuala_Lumpur');

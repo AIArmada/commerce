@@ -105,10 +105,6 @@ final class MigrateGuestCartToUserAction
         $guestStorage = $this->resolveGlobalStorage();
         $targetStorage = $this->resolveStorage();
 
-        // All writes run in one transaction and the whole cycle re-reads both
-        // carts against fresh snapshots when a concurrent mutation wins the
-        // revision race, so a stale merge payload is never committed. A retry
-        // after success is a no-op (the guest cart is already consumed).
         $merged = $this->applyMerge(
             $guestStorage,
             $targetStorage,
@@ -236,9 +232,6 @@ final class MigrateGuestCartToUserAction
                 $mergedConditions = $this->mergeConditions($guestSnapshot->conditions, $userSnapshot->conditions ?? []);
                 $mergedMetadata = array_merge($guestSnapshot->metadata, $userSnapshot->metadata ?? []);
 
-                // The two-cart atomic boundary lives in the storage backend:
-                // target data and source consumption commit as one unit, using
-                // the connection/backing store that owns the writes.
                 $targetStorage->commitMergeTransfer(
                     $guestStorage,
                     $guestIdentifier,
@@ -324,7 +317,6 @@ final class MigrateGuestCartToUserAction
             if (! isset($mergedConditions[$conditionName])) {
                 $mergedConditions[$conditionName] = $conditionData;
             }
-            // If condition exists in both, keep the user's version
         }
 
         return $mergedConditions;

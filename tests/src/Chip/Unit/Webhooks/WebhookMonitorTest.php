@@ -69,7 +69,6 @@ describe('WebhookHealth DTO', function (): void {
             avgProcessingTimeMs: 100.0,
         );
 
-        // Success rate should be 90%
         expect($health->successRate)->toBe(90.0);
     });
 
@@ -83,12 +82,10 @@ describe('WebhookHealth DTO', function (): void {
         );
 
         expect($health->total)->toBe(0);
-        // When there are no webhooks, success rate is 100% (no failures)
         expect($health->successRate)->toBe(100.0);
     });
 
     it('determines healthy status correctly', function (): void {
-        // Healthy: >95% success rate
         $healthyStats = WebhookHealth::fromStats(
             total: 100,
             processed: 98,
@@ -99,7 +96,6 @@ describe('WebhookHealth DTO', function (): void {
 
         expect($healthyStats->isHealthy)->toBeTrue();
 
-        // Unhealthy: <95% success rate
         $unhealthyStats = WebhookHealth::fromStats(
             total: 100,
             processed: 80,

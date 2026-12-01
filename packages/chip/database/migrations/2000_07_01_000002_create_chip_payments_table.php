@@ -13,7 +13,6 @@ return new class extends Migration
         $tablePrefix = config('chip.database.table_prefix', 'chip_');
 
         Schema::create($tablePrefix . 'payments', function (Blueprint $table): void {
-            // Core API fields - Payment object structure from CHIP API
             $table->uuid('id')->primary();
             $table->uuid('purchase_id');
 
@@ -22,19 +21,17 @@ return new class extends Migration
                 ->comment('Backed by CHIP payment type values: purchase, refund, payout.');
             $table->boolean('is_outgoing')->default(false);
 
-            // Amount fields - exactly as per API (integers for cents)
-            $table->unsignedBigInteger('amount'); // Amount in smallest currency unit
+            $table->unsignedBigInteger('amount');
             $table->string('currency', 3)->default('MYR');
             $table->unsignedBigInteger('net_amount');
             $table->unsignedBigInteger('fee_amount');
             $table->unsignedBigInteger('pending_amount')->default(0);
-            $table->bigInteger('pending_unfreeze_on')->nullable(); // Unix timestamp
+            $table->bigInteger('pending_unfreeze_on')->nullable();
 
             $table->text('description')->nullable();
-            $table->bigInteger('paid_on')->nullable(); // Unix timestamp
-            $table->bigInteger('remote_paid_on')->nullable(); // Unix timestamp
+            $table->bigInteger('paid_on')->nullable();
+            $table->bigInteger('remote_paid_on')->nullable();
 
-            // API timestamps (Unix timestamps as integers)
             $table->bigInteger('created_on');
             $table->bigInteger('updated_on');
 

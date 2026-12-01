@@ -18,7 +18,6 @@ function seedExchangeRateSettings(string $base, array $rates, array $history = [
 
 describe('SettingsExchangeRateProvider', function (): void {
     beforeEach(function (): void {
-        // Settings cache outlives RefreshDatabase rollbacks within a process.
         Artisan::call('settings:clear-cache');
     });
 
@@ -37,8 +36,6 @@ describe('SettingsExchangeRateProvider', function (): void {
             'history' => [],
         ]]);
 
-        // An unloadable settings object: property access throws before any
-        // value is read, exercising the config fallback branch.
         $unloadable = (new ReflectionClass(ExchangeRateSettings::class))->newInstanceWithoutConstructor();
         app()->instance(ExchangeRateSettings::class, $unloadable);
 

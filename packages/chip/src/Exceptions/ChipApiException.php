@@ -33,7 +33,6 @@ class ChipApiException extends Exception
         $allError = self::extractAllError($responseData);
         $message = $responseData['error'] ?? $responseData['message'] ?? $allError['message'] ?? 'Unknown API error';
 
-        // Extract the error details, excluding the message
         $errorDetails = $responseData;
         unset($errorDetails['error'], $errorDetails['message']);
 

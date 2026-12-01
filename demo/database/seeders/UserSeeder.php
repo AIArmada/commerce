@@ -31,16 +31,12 @@ final class UserSeeder extends Seeder
     {
         $this->command->info('👥 Creating Demo Users (Single Tenancy)...');
 
-        // Single tenant owner for role assignments
         $singleTenantOwner = $this->resolveTenantOwner();
         $previousTeamId = getPermissionsTeamId();
         setPermissionsTeamId($singleTenantOwner);
 
         try {
             $demoUsers = [
-                // ============================================
-                // 👑 SUPER ADMIN - Full system access
-                // ============================================
                 [
                     'name' => 'Sarah Chen',
                     'email' => 'admin@commerce.demo',
@@ -49,9 +45,6 @@ final class UserSeeder extends Seeder
                     'description' => 'CEO & System Administrator',
                 ],
 
-                // ============================================
-                // 🛠️ ADMIN - Most permissions
-                // ============================================
                 [
                     'name' => 'Ahmad Ibrahim',
                     'email' => 'manager@commerce.demo',
@@ -60,9 +53,6 @@ final class UserSeeder extends Seeder
                     'description' => 'Operations Manager',
                 ],
 
-                // ============================================
-                // 📦 INVENTORY MANAGER - Warehouse operations
-                // ============================================
                 [
                     'name' => 'Raj Kumar',
                     'email' => 'warehouse@commerce.demo',
@@ -71,9 +61,6 @@ final class UserSeeder extends Seeder
                     'description' => 'Warehouse Manager - Klang Valley Hub',
                 ],
 
-                // ============================================
-                // 📣 MARKETING MANAGER - Vouchers & Affiliates
-                // ============================================
                 [
                     'name' => 'Maya Wong',
                     'email' => 'marketing@commerce.demo',
@@ -82,9 +69,6 @@ final class UserSeeder extends Seeder
                     'description' => 'Head of Marketing & Partnerships',
                 ],
 
-                // ============================================
-                // 💰 FINANCE MANAGER - Payments & Payouts
-                // ============================================
                 [
                     'name' => 'Lim Wei Ling',
                     'email' => 'finance@commerce.demo',
@@ -93,9 +77,6 @@ final class UserSeeder extends Seeder
                     'description' => 'Finance Director',
                 ],
 
-                // ============================================
-                // 🎧 CUSTOMER SUPPORT - Limited access
-                // ============================================
                 [
                     'name' => 'Nurul Aisyah',
                     'email' => 'support@commerce.demo',
@@ -104,9 +85,6 @@ final class UserSeeder extends Seeder
                     'description' => 'Senior Support Agent',
                 ],
 
-                // ============================================
-                // 👁️ VIEWER - Read-only access
-                // ============================================
                 [
                     'name' => 'David Tan',
                     'email' => 'viewer@commerce.demo',
@@ -127,7 +105,6 @@ final class UserSeeder extends Seeder
                     ]
                 );
 
-                // Assign role if it exists (within single tenant context)
                 if (isset($userData['role'])) {
                     OwnerContext::withOwner($singleTenantOwner, function () use ($user, $userData): void {
                         $user->assignRole($userData['role']);
@@ -135,7 +112,6 @@ final class UserSeeder extends Seeder
                 }
             }
 
-            // Create additional demo customers (no admin roles)
             $customers = [
                 ['name' => 'John Smith', 'email' => 'john@example.com'],
                 ['name' => 'Emily Davis', 'email' => 'emily@example.com'],

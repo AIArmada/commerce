@@ -323,7 +323,6 @@ final class PriceSimulator extends Page
             return;
         }
 
-        // Get the priceable
         $priceable = null;
         if ($input['product_type'] === 'product') {
             $query = CatalogReference::applyOwnerScope(Product::query(), 'products');
@@ -343,7 +342,6 @@ final class PriceSimulator extends Page
             return;
         }
 
-        // Get customer if provided
         $customer = null;
 
         $customerId = Arr::get($data, 'customer_id');
@@ -352,7 +350,6 @@ final class PriceSimulator extends Page
             $customer = $query->find($customerId);
         }
 
-        // Calculate price using PriceCalculator
         $pricingService = app(PriceCalculatorInterface::class);
         $context = $customer ? ['customer_id' => (string) $customer->getKey()] : [];
 

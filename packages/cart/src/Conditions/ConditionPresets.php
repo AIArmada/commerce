@@ -38,10 +38,6 @@ final class ConditionPresets
     /** @var RulesFactoryInterface<Cart, CartItem>|null */
     private static ?RulesFactoryInterface $octaneRulesFactory = null;
 
-    // =========================================================================
-    // CART-LEVEL DISCOUNTS
-    // =========================================================================
-
     /**
      * Percentage discount on cart subtotal.
      *
@@ -134,10 +130,6 @@ final class ConditionPresets
         );
     }
 
-    // =========================================================================
-    // SHIPPING CONDITIONS
-    // =========================================================================
-
     /**
      * Free shipping: waives the shipping charge for the current calculation.
      *
@@ -219,10 +211,6 @@ final class ConditionPresets
         );
     }
 
-    // =========================================================================
-    // TAX CONDITIONS
-    // =========================================================================
-
     /**
      * Standard tax rate on taxable amount.
      *
@@ -259,10 +247,6 @@ final class ConditionPresets
             order: 250
         );
     }
-
-    // =========================================================================
-    // FEES & SURCHARGES
-    // =========================================================================
 
     /**
      * Fixed service fee.
@@ -329,10 +313,6 @@ final class ConditionPresets
             rules: self::getRulesFactory()->createRules('subtotal-below', ['amount' => $minimumCents])
         );
     }
-
-    // =========================================================================
-    // TIME-BASED CONDITIONS
-    // =========================================================================
 
     /**
      * Flash sale discount for a specific date range.
@@ -419,10 +399,6 @@ final class ConditionPresets
         );
     }
 
-    // =========================================================================
-    // CUSTOMER-BASED CONDITIONS
-    // =========================================================================
-
     /**
      * Discount for customers with a specific tag.
      *
@@ -467,10 +443,6 @@ final class ConditionPresets
         return self::customerTagDiscount('vip', $percentage, $name);
     }
 
-    // =========================================================================
-    // ITEM-LEVEL CONDITIONS
-    // =========================================================================
-
     /**
      * Per-item percentage discount.
      *
@@ -510,10 +482,6 @@ final class ConditionPresets
             order: 10
         );
     }
-
-    // =========================================================================
-    // BULK / QUANTITY CONDITIONS
-    // =========================================================================
 
     /**
      * Bulk discount when minimum quantity is reached.
@@ -589,10 +557,6 @@ final class ConditionPresets
         return $conditions;
     }
 
-    // =========================================================================
-    // CONDITIONAL / PRODUCT-BASED
-    // =========================================================================
-
     /**
      * Discount when specific product is in cart.
      *
@@ -644,10 +608,6 @@ final class ConditionPresets
             rules: self::getRulesFactory()->createRules('item-list-includes-any', ['ids' => $productIds])
         );
     }
-
-    // =========================================================================
-    // INTERNAL HELPERS
-    // =========================================================================
 
     /**
      * Get or create the rules factory instance.

@@ -17,8 +17,6 @@ it('pins the verified Qatar tree of 8 municipalities and 90 zones', function ():
         ->and($areas->where('parentSourceId', 'qa:municipality:al-khor'))->toHaveCount(3)
         ->and($areas->where('parentSourceId', 'qa:municipality:al-shamal'))->toHaveCount(3);
 
-    // ISO 3166-2:QA codes; 2015-census reservation anchors:
-    // 69/70 Al Daayen, 71 Umm Salal, 96/97 Al Rayyan.
     expect($byId->get('qa:municipality:doha')->code)->toBe('DA')
         ->and($byId->get('qa:municipality:al-sheehaniya')->code)->toBe('SH')
         ->and($byId->get('qa:municipality:al-daayen')->code)->toBe('ZA')

@@ -985,7 +985,6 @@ return [
     ],
 
     'area_sources' => [
-        // App\Addressing\MalaysiaAddressAreaSource::class,
     ],
 
     'onemap' => [

@@ -62,7 +62,6 @@ describe('Cashier', function (): void {
 
         $this->assertEquals(User::class, Cashier::$customerModel);
 
-        // Reset
         Cashier::useCustomerModel($original);
     });
 
@@ -73,7 +72,6 @@ describe('Cashier', function (): void {
 
         $this->assertEquals(Subscription::class, Cashier::$subscriptionModel);
 
-        // Reset
         Cashier::useSubscriptionModel($original);
     });
 
@@ -84,12 +82,10 @@ describe('Cashier', function (): void {
 
         $this->assertEquals(SubscriptionItem::class, Cashier::$subscriptionItemModel);
 
-        // Reset
         Cashier::useSubscriptionItemModel($original);
     });
 
     it('reset fake', function (): void {
-        // Should not throw
         Cashier::resetFake();
 
         $this->assertTrue(true);

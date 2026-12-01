@@ -12,7 +12,6 @@ it('pins the verified Saint Vincent tree of 6 parishes', function (): void {
     expect($areas->where('type', 'parish'))->toHaveCount(6)
         ->and($areas->where('level', 1))->toHaveCount(6);
 
-    // ISO 3166-2:VC codes, exact set.
     expect($byId->get('vc:parish:charlotte')->code)->toBe('01')
         ->and($byId->get('vc:parish:saint-andrew')->code)->toBe('02')
         ->and($byId->get('vc:parish:saint-david')->code)->toBe('03')
@@ -32,17 +31,11 @@ it('bundles the 56 Vincentian postcodes as single parish primaries', function ()
 
     $byCode = $postcodes->keyBy->code;
 
-    // B2 adjudications: Layou VC0360 moved to Saint Andrew (parish
-    // seat evidence); Ottley Hall VC0170 kept in Saint Andrew (the
-    // delivery point is the leeward Edinboro/Ottley Hall area).
     expect((string) $byCode->get('VC0360')->areaSourceId)->toBe('vc:parish:saint-andrew')
         ->and((string) $byCode->get('VC0170')->areaSourceId)->toBe('vc:parish:saint-andrew')
         ->and((string) $byCode->get('VC0350')->areaSourceId)->toBe('vc:parish:saint-patrick')
         ->and((string) $byCode->get('VC0318')->areaSourceId)->toBe('vc:parish:saint-patrick');
 
-    // Boundary-zone keeps: Calder/Stubbs/Enhams/Calliaqua/Evesham
-    // Saint George, Richland Park Charlotte, Spring Village Saint
-    // Patrick, Buccament/Vermont/Questelles/Campden Park Saint Andrew.
     expect((string) $byCode->get('VC0264')->areaSourceId)->toBe('vc:parish:saint-george')
         ->and((string) $byCode->get('VC0274')->areaSourceId)->toBe('vc:parish:saint-george')
         ->and((string) $byCode->get('VC0290')->areaSourceId)->toBe('vc:parish:saint-george')
@@ -52,8 +45,6 @@ it('bundles the 56 Vincentian postcodes as single parish primaries', function ()
         ->and((string) $byCode->get('VC0400')->areaSourceId)->toBe('vc:parish:grenadines')
         ->and((string) $byCode->get('VC0120')->areaSourceId)->toBe('vc:parish:saint-george');
 
-    // Held out: VC0100 Kingstown boxes (box-only exclusion) and
-    // VC0292 Mesopotamia (Photon Saint George vs GeoNames Charlotte).
     expect($byCode->has('VC0100'))->toBeFalse()
         ->and($byCode->has('VC0292'))->toBeFalse();
 

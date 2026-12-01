@@ -90,7 +90,6 @@ trait AttributeTrait
      */
     public function setPrice(float | int | string $price): static
     {
-        // Use the normalizeToInt method from CartItem
         $normalizedPrice = $this->normalizeToInt($price);
 
         if ($normalizedPrice < 0) {

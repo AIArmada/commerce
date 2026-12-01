@@ -68,11 +68,6 @@ final readonly class RenewSubscriptions
                     if ($reconciled !== null) {
                         $summary[$reconciled]++;
 
-                        // Failed and skipped reconciliations terminally resolve
-                        // the current period (a failed row occupies the period
-                        // unique, or the subject is invalid / held elsewhere),
-                        // so no fresh claim can succeed. Renewed falls through
-                        // so a still-overdue subscription can catch up.
                         if ($reconciled !== 'renewed') {
                             continue;
                         }
@@ -123,10 +118,6 @@ final readonly class RenewSubscriptions
             return 'unknown';
         }
 
-        // Unknown item prices count as zero in renewalAmount(). A zero (or
-        // reduced) frozen amount is only billable when every price is known;
-        // otherwise the subscription cannot be priced and must go past due
-        // instead of renewing for free or undercharging.
         if ($subscription->hasUnknownPrices()) {
             $this->recordFailure($attempt, $subscription, 'INVALID_RENEWAL_AMOUNT');
 

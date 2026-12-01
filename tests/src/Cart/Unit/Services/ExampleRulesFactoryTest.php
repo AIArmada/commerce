@@ -87,25 +87,20 @@ it('available keys match can create rules check', function (): void {
 });
 
 it('uses default metadata values when not provided', function (): void {
-    // Test min_order_discount with default min_amount of 100
     $rules = $this->factory->createRules('min_order_discount');
     expect($rules)->toHaveCount(1);
     expect($rules[0])->toBeCallable();
 
-    // Test bulk_quantity_discount with default min_quantity of 10
     $rules = $this->factory->createRules('bulk_quantity_discount');
     expect($rules)->toHaveCount(1);
     expect($rules[0])->toBeCallable();
 
-    // Test voucher_min_order with default min_amount of 50
     $rules = $this->factory->createRules('voucher_min_order');
     expect($rules)->toHaveCount(1);
     expect($rules[0])->toBeCallable();
 });
 
 it('respects custom metadata values', function (): void {
-    // The actual rule logic testing would require a full cart setup,
-    // but we can at least verify the rules are created with custom metadata
     $rules = $this->factory->createRules('min_order_discount', ['min_amount' => 200]);
     expect($rules)->toHaveCount(1);
     expect($rules[0])->toBeCallable();

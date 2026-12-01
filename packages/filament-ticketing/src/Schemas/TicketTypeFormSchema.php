@@ -49,8 +49,6 @@ final class TicketTypeFormSchema
                     TextInput::make('code')
                         ->required()
                         ->maxLength(50)
-                        // Mirrors the database unique on
-                        // (ticketable_type, ticketable_id, code).
                         ->unique(ignoreRecord: true, modifyRuleUsing: static function (Unique $rule, Get $get) use ($fixedTicketable): Unique {
                             return $rule
                                 ->where('ticketable_type', (string) ($get('ticketable_type') ?: $fixedTicketable?->getMorphClass()))

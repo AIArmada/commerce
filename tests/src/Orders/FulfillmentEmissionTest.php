@@ -113,7 +113,6 @@ it('skips attribution on fulfillment when the integration is disabled', function
 });
 
 it('registers commission attribution on the fulfillment event', function (): void {
-    // OrdersServiceProvider is not auto-loaded by the suite TestCase.
     app()->register(OrdersServiceProvider::class);
 
     expect(Event::getRawListeners()[OrderFulfillmentRequired::class] ?? [])

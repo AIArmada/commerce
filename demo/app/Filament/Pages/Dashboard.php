@@ -71,53 +71,29 @@ final class Dashboard extends BaseDashboard
     public function getWidgets(): array
     {
         return [
-            // ============================================
-            // ROW 1: REVENUE & ORDERS
-            // ============================================
             RevenueChart::class,
             LatestOrders::class,
 
-            // ============================================
-            // ROW 3: INVENTORY & STOCK ALERTS
-            // ============================================
             InventoryStatsWidget::class,
             LowInventoryAlertsWidget::class,
 
-            // ============================================
-            // ROW 4: VOUCHERS, PROMOTIONS & DOCS
-            // ============================================
             VoucherStatsWidget::class,
             PromotionStatsWidget::class,
             DocStatsWidget::class,
             SignalsStatsWidget::class,
             EventTrendWidget::class,
 
-            // ============================================
-            // ROW 5: AFFILIATES & PARTNERS
-            // ============================================
             AffiliateStatsWidget::class,
             TopAffiliates::class,
 
-            // ============================================
-            // ROW 5B: GROWTH & EXPERIMENTATION
-            // ============================================
             GrowthStatsWidget::class,
             ExperimentWinnersWidget::class,
 
-            // ============================================
-            // ROW 6: PAYMENTS (CHIP)
-            // ============================================
             ChipStatsWidget::class,
             RecentTransactionsWidget::class,
 
-            // ============================================
-            // ROW 7: SHIPPING (J&T EXPRESS)
-            // ============================================
             JntStatsWidget::class,
 
-            // ============================================
-            // ROW 8: CART RECOVERY
-            // ============================================
             CartStatsWidget::class,
             AbandonedCartsWidget::class,
         ];

@@ -107,7 +107,6 @@ test('TaxDocumentApi generate1099ForAffiliate returns null for below threshold',
         'currency' => 'USD',
     ]);
 
-    // No payouts, so below threshold
     $document = $service->generateForAffiliate((string) $affiliate->getKey(), 2024);
 
     expect($document)->toBeNull();

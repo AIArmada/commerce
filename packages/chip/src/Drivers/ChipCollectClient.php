@@ -152,10 +152,6 @@ class ChipCollectClient extends BaseHttpClient implements ChipCollectTransport
             $responseData['code'] = $allError['code'];
         }
 
-        // Demoted duplicate: handleException logs the authoritative error
-        // line (Send relies on it); this keeps the Collect response context
-        // at warning so a failure still emits exactly one error line at
-        // this layer (service-level attempt() logging is separate).
         if ($this->loggingEnabled()) {
             Log::channel($this->logChannel())->warning('CHIP API Error Response', [
                 'status' => $statusCode,

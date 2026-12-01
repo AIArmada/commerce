@@ -340,8 +340,6 @@ final readonly class CalculatePerformanceBonuses implements PerformanceBonusCalc
             }
         }
 
-        // Homogeneous networks rank raw sums untouched; mixed networks convert
-        // to the default, and entries without a rate sink below ranked ones.
         $homogeneous = count($networkCurrencies) === 1;
 
         foreach ($entries as $id => $entry) {

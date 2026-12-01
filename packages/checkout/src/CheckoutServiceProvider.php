@@ -130,10 +130,6 @@ final class CheckoutServiceProvider extends PackageServiceProvider
         $this->registerDefaultSteps();
         $this->registerOptionalIntegrations();
 
-        // Defer optional payment discovery, webhook wiring, gateway validation,
-        // and the step freeze until after all providers have booted. This lets
-        // third-party packages register tagged processors/gateways regardless of
-        // service-provider load order and without requiring first-party gateways.
         $this->app->booted(function (): void {
             $resolver = $this->app->make(PaymentGatewayResolver::class);
             app(RegisterTaggedPaymentProcessors::class)->register($resolver);

@@ -69,8 +69,6 @@ class ItalyGeographyProvider implements CountryAddressAreaMetadataProvider, Coun
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // The English-generic region type uses its proper term;
-        // the second-level types match their English headlines.
         return [
             'region' => 'Regione',
             'province' => 'Province',

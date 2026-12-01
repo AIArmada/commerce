@@ -110,7 +110,6 @@ it('builds FilamentDocs resources, schemas, tables, relation managers, pages, an
         expect($resource::getPages())->toBeArray();
     }
 
-    // Schema/table builders
     expect(DocForm::configure(Schema::make($schemaLivewire)))->toBeInstanceOf(Schema::class);
     expect(DocInfolist::configure(Schema::make($schemaLivewire)))->toBeInstanceOf(Schema::class);
     expect(DocsTable::configure(makeFilamentDocsTable()))->toBeInstanceOf(Table::class);
@@ -119,7 +118,6 @@ it('builds FilamentDocs resources, schemas, tables, relation managers, pages, an
     expect(DocTemplateInfolist::configure(Schema::make($schemaLivewire)))->toBeInstanceOf(Schema::class);
     expect(DocTemplatesTable::configure(makeFilamentDocsTable()))->toBeInstanceOf(Table::class);
 
-    // Relation managers
     foreach ([
         ApprovalsRelationManager::class,
         EmailsRelationManager::class,
@@ -136,7 +134,6 @@ it('builds FilamentDocs resources, schemas, tables, relation managers, pages, an
         expect($instance->table(makeFilamentDocsTable()))->toBeInstanceOf(Table::class);
     }
 
-    // Resource pages: invoke protected header action builders via reflection.
     foreach ([
         ListDocs::class,
         EditDoc::class,
@@ -152,7 +149,6 @@ it('builds FilamentDocs resources, schemas, tables, relation managers, pages, an
         expect($method->invoke($page))->toBeArray();
     }
 
-    // Standalone pages
     foreach ([AgingReportPage::class, PendingApprovalsPage::class] as $pageClass) {
         $page = app($pageClass);
 
@@ -163,7 +159,6 @@ it('builds FilamentDocs resources, schemas, tables, relation managers, pages, an
         $page->table(Table::make($page));
     }
 
-    // Actions
     expect(RecordPaymentAction::make())->toBeInstanceOf(Action::class);
     expect(SendEmailAction::make())->toBeInstanceOf(Action::class);
     expect(DocExporter::getColumns())->toBeArray();

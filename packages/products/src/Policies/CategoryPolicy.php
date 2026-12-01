@@ -40,7 +40,6 @@ final class CategoryPolicy
 
     public function delete(mixed $user, Category $category): bool
     {
-        // Prevent deletion if category has products
         if ($category->products()->exists()) {
             return false;
         }

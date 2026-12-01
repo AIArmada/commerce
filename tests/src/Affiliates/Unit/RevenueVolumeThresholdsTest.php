@@ -24,7 +24,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Artisan;
 
 beforeEach(function (): void {
-    // Settings cache outlives RefreshDatabase rollbacks within a process.
     Artisan::call('settings:clear-cache');
 });
 
@@ -110,7 +109,6 @@ describe('multicurrency threshold comparisons', function (): void {
 
         $result = app(CommissionRuleCalculation::class)->calculate((string) $affiliate->getKey(), 10000, []);
 
-        // Converted volume is 160000, clearing the 150000 tier: 20% - 10% default of 10000.
         expect($result->volumeBonusMinor)->toBe(1000);
     });
 
@@ -134,7 +132,6 @@ describe('multicurrency threshold comparisons', function (): void {
 
         $result = app(CommissionRuleCalculation::class)->calculate((string) $affiliate->getKey(), 10000, []);
 
-        // Only the USD 60000 leg is measurable: tier not reached.
         expect($result->volumeBonusMinor)->toBe(0);
     });
 
@@ -160,7 +157,6 @@ describe('multicurrency threshold comparisons', function (): void {
             $to
         );
 
-        // Current revenue converts to 110000 vs previous 50000: +120%.
         expect($bonuses)->toHaveCount(1)
             ->and($bonuses[0]['affiliate_id'])->toBe($affiliate->id)
             ->and($bonuses[0]['metrics']['growth_percentage'])->toEqual(120.0);
@@ -189,7 +185,6 @@ describe('multicurrency threshold comparisons', function (): void {
         );
         $byAffiliate = collect($bonuses)->keyBy('affiliate_id');
 
-        // MYR 470000 converts to USD 100000, outranking the USD 50000 affiliate.
         expect($byAffiliate[$myrAffiliate->id]['metrics']['position'])->toBe(1)
             ->and($byAffiliate[$usdAffiliate->id]['metrics']['position'])->toBe(2);
     });
@@ -243,7 +238,6 @@ describe('multicurrency threshold comparisons', function (): void {
         recordThresholdConversion($affiliate, 60000, 'USD', 'TUP-USD', $now, $link->id);
         recordThresholdConversion($affiliate, 470000, 'MYR', 'TUP-MYR', $now, $link->id);
 
-        // Converted revenue is 160000 across 2 conversions: qualifies.
         expect(app(TierQualificationReader::class)->qualifies($affiliate->id, $program->id, $tier->id))->toBeTrue();
     });
 });

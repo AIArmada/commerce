@@ -14,7 +14,6 @@ $appName = env('APP_NAME', 'Laravel');
 
 return [
 
-    /* Model bindings (defaults are registered by each FeatureModule). Occurrence and session bindings must extend the Catalog models. */
     'models' => [
         'event' => null,
         'occurrence' => null,
@@ -41,7 +40,6 @@ return [
         'audience' => null,
     ],
 
-    /* Database */
     'database' => [
         'json_column_type' => env('EVENTS_JSON_COLUMN_TYPE', 'jsonb'),
         'tables' => [
@@ -114,7 +112,6 @@ return [
         ],
     ],
 
-    /* Features / Behavior */
     'owner' => [
         'enabled' => env('EVENTS_OWNER_ENABLED'),
         'include_global' => env('EVENTS_OWNER_INCLUDE_GLOBAL'),
@@ -138,13 +135,11 @@ return [
         ],
     ],
 
-    /* Defaults */
     'defaults' => [
         'currency' => env('EVENTS_DEFAULT_CURRENCY', env('TICKETING_CURRENCY', env('COMMERCE_CURRENCY', 'MYR'))),
         'timezone' => env('EVENTS_TIMEZONE', env('APP_TIMEZONE', 'UTC')),
     ],
 
-    /* Media Library profiles */
     'media' => [
         'profiles' => [
             'event' => [
@@ -231,17 +226,14 @@ return [
         ],
     ],
 
-    /* Shares */
     'shares' => [
         'route_name' => env('EVENTS_SHARE_ROUTE', 'events.show'),
     ],
 
-    /* Codes */
     'codes' => [
         'registration_prefix' => env('EVENTS_REGISTRATION_PREFIX', 'REG'),
     ],
 
-    /* Lifecycle configuration */
     'lifecycle' => [
         'event' => [
             'registration_blocked_statuses' => ['cancelled', 'completed', 'archived', 'expired', 'voided'],
@@ -263,7 +255,6 @@ return [
         ],
     ],
 
-    /* Resolvers (extensibility seams) */
     'classifications' => ['resolver' => null],
     'references' => ['resolver' => null],
     'timezone' => ['display_timezone_resolver' => null],
@@ -297,7 +288,6 @@ return [
         'audience_resolver' => null,
     ],
 
-    /* Integrations */
     'integrations' => [
         'product_model' => class_exists(Product::class) ? Product::class : null,
         'variant_model' => class_exists(Variant::class) ? Variant::class : null,
@@ -309,7 +299,6 @@ return [
         'order_item_fulfillment_resolver' => null,
     ],
 
-    /* Notifications */
     'notifications' => [
         'welcome' => [
             'enabled' => (bool) env('EVENTS_WELCOME_NOTIFICATION_ENABLED', true),

@@ -17,9 +17,6 @@ describe('ProductCollection', function (): void {
 
         $collection = new ProductCollection($products);
 
-        // Product A: 1000 * 2 = 2000 cents
-        // Product B: 500 * 3 = 1500 cents
-        // Total: 3500 cents
         expect($collection->getTotalPriceInCents())->toBe(3500);
     });
 
@@ -30,7 +27,6 @@ describe('ProductCollection', function (): void {
 
         $collection = new ProductCollection($products);
 
-        // Subtotal: price × quantity = 1000 * 2 = 2000 cents
         expect($collection->getSubtotalInCents())->toBe(2000);
     });
 
@@ -42,10 +38,6 @@ describe('ProductCollection', function (): void {
 
         $collection = new ProductCollection($products);
 
-        // Discount is per-line: passed through unmultiplied.
-        // Product A: 100 cents discount
-        // Product B: 50 cents discount
-        // Total: 150 cents
         expect($collection->getTotalDiscountInCents())->toBe(150);
     });
 

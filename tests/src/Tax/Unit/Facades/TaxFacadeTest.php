@@ -20,7 +20,7 @@ describe('TaxFacade', function (): void {
         TaxRate::create([
             'zone_id' => $zone->id,
             'name' => 'SST',
-            'rate' => 600, // 6%
+            'rate' => 600,
             'tax_class' => 'standard',
             'is_active' => true,
         ]);
@@ -57,7 +57,7 @@ describe('TaxFacade', function (): void {
         $result = Tax::calculateShippingTax(5000, $zone->id);
 
         $this->assertInstanceOf(TaxResultData::class, $result);
-        $this->assertEquals(300, $result->taxAmount); // 6% of 5000
+        $this->assertEquals(300, $result->taxAmount);
     });
 
     it('facade returns zero when tax disabled', function (): void {

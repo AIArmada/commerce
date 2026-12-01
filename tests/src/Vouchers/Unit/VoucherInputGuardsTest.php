@@ -244,7 +244,6 @@ describe('wallet claim hardening', function (): void {
         $entry->markAsRedeemed();
         $winnerAt = (string) $entry->fresh()->redeemed_at;
 
-        // A stale copy racing the winner syncs to the winner timestamp.
         $stale->markAsRedeemed();
 
         expect((string) $entry->fresh()->redeemed_at)->toBe($winnerAt)

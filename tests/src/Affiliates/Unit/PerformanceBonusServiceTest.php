@@ -19,7 +19,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Artisan;
 
 beforeEach(function (): void {
-    // Settings cache outlives RefreshDatabase rollbacks within a process.
     Artisan::call('settings:clear-cache');
 
     $this->service = app(PerformanceBonusQueries::class);
@@ -119,7 +118,7 @@ describe('PerformanceBonusQueries', function (): void {
             app(PerformanceBonusPosting::class)->award($bonuses);
 
             $balance = AffiliateBalance::where('affiliate_id', $this->affiliate->id)->first();
-            expect($balance->available_minor)->toBe(3500); // 1000 + 2500
+            expect($balance->available_minor)->toBe(3500);
         });
 
         test('increments lifetime_earnings_minor', function (): void {
@@ -305,7 +304,6 @@ describe('PerformanceBonusQueries', function (): void {
                 'currency' => 'USD',
             ]);
 
-            // First affiliate - lower revenue
             AffiliateConversion::create([
                 'commission_currency' => 'USD',
                 'affiliate_id' => $this->affiliate->id,
@@ -319,7 +317,6 @@ describe('PerformanceBonusQueries', function (): void {
                 'occurred_at' => CarbonImmutable::now(),
             ]);
 
-            // Second affiliate - higher revenue
             AffiliateConversion::create([
                 'commission_currency' => 'USD',
                 'affiliate_id' => $affiliate2->id,
@@ -432,7 +429,6 @@ describe('PerformanceBonusQueries', function (): void {
         });
 
         test('filters by date range', function (): void {
-            // Conversion in range
             AffiliateConversion::create([
                 'commission_currency' => 'USD',
                 'affiliate_id' => $this->affiliate->id,
@@ -446,7 +442,6 @@ describe('PerformanceBonusQueries', function (): void {
                 'occurred_at' => CarbonImmutable::now(),
             ]);
 
-            // Conversion out of range
             AffiliateConversion::create([
                 'commission_currency' => 'USD',
                 'affiliate_id' => $this->affiliate->id,
@@ -466,7 +461,7 @@ describe('PerformanceBonusQueries', function (): void {
             $result = $this->service->getLeaderboard($from, $to);
 
             expect($result)->toHaveCount(1);
-            expect($result[0]['total_revenue'])->toBe(8000); // Only in-range conversion
+            expect($result[0]['total_revenue'])->toBe(8000);
         });
 
         test('calculates revenue from value_minor', function (): void {

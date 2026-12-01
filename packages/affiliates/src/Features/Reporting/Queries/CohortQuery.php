@@ -250,7 +250,6 @@ final class CohortQuery implements CohortApi
         $bestCohort = array_search(max($ltvValues), $ltvValues);
         $worstCohort = array_search(min($ltvValues), $ltvValues);
 
-        // Calculate trend (improving/declining/stable)
         $cohortMonths = array_keys($cohortData);
         $recentCohorts = array_slice($cohortMonths, -3, 3);
         $olderCohorts = array_slice($cohortMonths, 0, 3);

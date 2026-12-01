@@ -11,7 +11,6 @@ use AIArmada\Affiliates\States\Active;
 use Illuminate\Support\Facades\Artisan;
 
 beforeEach(function (): void {
-    // Settings cache outlives RefreshDatabase rollbacks within a process.
     Artisan::call('settings:clear-cache');
 
     $this->affiliate = Affiliate::create([

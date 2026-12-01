@@ -36,7 +36,6 @@ it('pins the B19 Chiayi/Hsinchu county reparenting', function (): void {
     expect($byId->get('tw:county_administered_city:zhubei-city')->parentSourceId)->toBe('tw:county:hsinchu-county')
         ->and($byId->get('tw:county_administered_city:taibao-city')->parentSourceId)->toBe('tw:county:chiayi-county');
 
-    // MOI 5-digit prefix invariant per parent (cross-scheme ISO-prefix check is void for TW).
     $prefixes = fn (string $parent) => $l2->where('parentSourceId', $parent)->map(fn ($a) => mb_substr($a->code, 0, 5))->unique()->values()->all();
 
     expect($prefixes('tw:county:chiayi-county'))->toBe(['10010'])

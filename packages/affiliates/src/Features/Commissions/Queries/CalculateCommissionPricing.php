@@ -22,9 +22,6 @@ final class CalculateCommissionPricing implements CommissionPricing
 
     public function clamp(int $amountMinor): int
     {
-        // Zero means no commission was earned (unmatched rule, zero rate,
-        // zero portion). The minimum floors earned commissions; it must not
-        // conjure one from nothing.
         if ($amountMinor === 0) {
             return 0;
         }

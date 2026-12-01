@@ -378,8 +378,6 @@ describe('merchant seam', function (): void {
 
         expect($posted)->not->toBeNull();
 
-        // The network reversal path is deliberately cross-tenant: no
-        // ambient owner is resolved when voidPosted runs.
         $voided = OwnerContext::withOwner(null, fn (): ?PostedConversion => $ledger->voidPosted(
             'marketplace',
             $draft->sourceRef,

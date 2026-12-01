@@ -63,8 +63,6 @@ it('pins the B21 verify-only pass: MOST-exact set, H1/H2/H3 holds', function ():
     $areas = app(VietnamGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
 
-    // H1 2026 conversions stay wards; H2 Nghi Duong present but unlegged;
-    // H3 keeps bundle oà; K8 lam-ong slug kept as internal key.
     expect($byId->get('vn:ward:bo-ha')->type)->toBe('ward')
         ->and($byId->get('vn:ward:kep')->type)->toBe('ward')
         ->and($byId->get('vn:ward:bac-ninh:hiep-hoa')->name)->toBe('Hiệp Hoà')

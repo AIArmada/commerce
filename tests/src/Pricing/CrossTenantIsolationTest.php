@@ -102,7 +102,6 @@ it('blocks writing and deleting owned rows when owner is unresolved', function (
         'password' => 'secret',
     ]);
 
-    // No owner context
     bindPricingOwner(null);
 
     $ownedList = new PriceList([
@@ -117,7 +116,6 @@ it('blocks writing and deleting owned rows when owner is unresolved', function (
     expect(fn () => $ownedList->save())
         ->toThrow(AuthorizationException::class);
 
-    // Create an owned row under a real owner context...
     bindPricingOwner($owner);
     $list = PriceList::query()->create([
         'name' => 'List',
@@ -126,7 +124,6 @@ it('blocks writing and deleting owned rows when owner is unresolved', function (
         'is_active' => true,
     ]);
 
-    // ...then ensure it cannot be deleted without owner context.
     bindPricingOwner(null);
 
     expect(fn () => $list->delete())

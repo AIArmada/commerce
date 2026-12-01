@@ -69,7 +69,6 @@ class VenezuelaGeographyProvider implements CountryAddressAreaMetadataProvider, 
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Spanish administrative terms.
         return [
             'state' => 'Estado',
             'capital_district' => 'Distrito Capital',
@@ -90,7 +89,6 @@ class VenezuelaGeographyProvider implements CountryAddressAreaMetadataProvider, 
         $roles = [];
 
         foreach ($this->addressAreaSource()->areas() as $area) {
-            // The capital district sits in the state tier; the childless federal dependency stays distinct.
             $areaRoles = match ($area->type) {
                 'state' => ['state'],
                 'capital_district' => ['state'],

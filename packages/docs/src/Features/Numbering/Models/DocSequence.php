@@ -92,7 +92,6 @@ final class DocSequence extends Model implements Auditable
         $format = $this->format;
         $paddedNumber = mb_str_pad((string) $number, $this->padding, '0', STR_PAD_LEFT);
 
-        // Replace tokens
         $replacements = [
             '{PREFIX}' => $this->prefix,
             '{NUMBER}' => $paddedNumber,

@@ -14,7 +14,6 @@ use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
 use AIArmada\Affiliates\Features\Payouts\Queries\PayoutRequestQuery;
 use AIArmada\Affiliates\States\Active;
 
-// PayoutProcessorFactory Tests
 test('PayoutProcessorFactory make returns ManualPayoutProcessor for manual type', function (): void {
     $factory = new PayoutProcessorFactory;
 
@@ -86,8 +85,6 @@ test('PayoutProcessorFactory hasProcessor returns true for existing', function (
     expect($factory->hasProcessor('nonexistent'))->toBeFalse();
 });
 
-// ManualPayoutProcessor Tests
-
 test('ManualPayoutProcessor process returns pending result', function (): void {
     $processor = new ManualPayoutProcessor;
 
@@ -111,7 +108,6 @@ test('ManualPayoutProcessor process returns pending result', function (): void {
     $result = $processor->process(PayoutRequestQuery::fromPayout($payout));
 
     expect($result)->toBeInstanceOf(PayoutResult::class);
-    // PayoutResult::pending returns success=true (pending is a valid state)
     expect($result->externalReference)->toStartWith('MANUAL-');
 });
 
@@ -216,7 +212,6 @@ test('ManualPayoutProcessor getIdentifier returns manual', function (): void {
     expect($identifier)->toBe('manual');
 });
 
-// PayPalProcessor Tests
 test('PayPalProcessor getIdentifier returns paypal', function (): void {
     $processor = new PayPalProcessor;
 
@@ -230,7 +225,7 @@ test('PayPalProcessor getFees calculates correctly', function (): void {
 
     expect($fees)->toBeInt();
     expect($fees)->toBeGreaterThanOrEqual(0);
-    expect($fees)->toBeLessThanOrEqual(100); // Max $1 per their fee structure
+    expect($fees)->toBeLessThanOrEqual(100);
 });
 
 test('PayPalProcessor validateDetails requires email', function (): void {
@@ -257,7 +252,6 @@ test('PayPalProcessor validateDetails passes for valid email', function (): void
     expect($errors)->toBeEmpty();
 });
 
-// StripeConnectProcessor Tests
 test('StripeConnectProcessor getIdentifier returns stripe_connect', function (): void {
     $processor = new StripeConnectProcessor;
 
@@ -270,7 +264,7 @@ test('StripeConnectProcessor getFees calculates correctly', function (): void {
     $fees = $processor->getFees(10000, 'USD');
 
     expect($fees)->toBeInt();
-    expect($fees)->toBeGreaterThan(0); // 0.25% + $0.25 flat
+    expect($fees)->toBeGreaterThan(0);
 });
 
 test('StripeConnectProcessor validateDetails requires stripe_account_id', function (): void {

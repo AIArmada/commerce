@@ -32,19 +32,14 @@ it('pins the B14 renames and drops against WP zone list plus region articles', f
     $areas = app(EthiopiaGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
 
-    // Renames: WP zone list + Oromia article (+ GeoNames for Hararghe/Welega).
     expect($byId->get('et:zone:borana')->name)->toBe('Borena')
         ->and($byId->get('et:zone:west-haraghe')->name)->toBe('West Hararghe')
         ->and($byId->get('et:zone:east-welega-gimbie')->name)->toBe('East Welega')
-        // GeoNames ADM2 zone-form + official standard (cp town-form is Mekele).
         ->and($byId->get('et:zone:mekele')->name)->toBe('Mekelle')
-        // Drops: unlinked dup + lowercase WP-list vandal rows, absent everywhere.
         ->and($byId->has('et:zone:amhara:west-gojjam'))->toBeFalse()
         ->and($byId->has('et:zone:wolkait-tegede-stit-humera-zone'))->toBeFalse()
         ->and($byId->has('et:zone:north-gojjam-zone'))->toBeFalse()
-        // Survivor keeps the West Gojjam postal legs.
         ->and($byId->get('et:zone:west-gojjam')->name)->toBe('West Gojjam')
-        // Contested keeps: new-zone renames and specials.
         ->and($byId->get('et:zone:gardula')->name)->toBe('Gardula')
         ->and($byId->get('et:zone:koore')->name)->toBe('Koore')
         ->and($byId->get('et:zone:mahi-rasu')->name)->toBe('Mahi Rasu')
@@ -66,20 +61,14 @@ it('links 51 postcodes with Addis Ababa primary on 1000', function (): void {
 
     $byCode = $postcodes->groupBy->code;
 
-    // UPU ethEn + cheat-sheet: 1000 is Addis Ababa, North Shewa secondary.
     $legs1000 = $byCode->get('1000')->keyBy->areaSourceId;
     expect($legs1000->get('et:city:addis-ababa')->isPrimary)->toBeTrue()
         ->and($legs1000->get('et:zone:oromia:north-shewa')->isPrimary)->toBeFalse()
-        // Sealed single-leg anchors.
         ->and($byCode->get('3000')->sole()->areaSourceId)->toBe('et:city:dire-dawa')
         ->and($byCode->get('3020')->sole()->areaSourceId)->toBe('et:city:dire-dawa')
         ->and($byCode->get('3040')->sole()->areaSourceId)->toBe('et:zone:shabelle')
         ->and($byCode->get('3200')->sole()->areaSourceId)->toBe('et:region:harari');
 
-    // 2026-10-06 retry: 1230 Akaki Beseka (cheat + vendor pool + addressed
-    // Beseka School PO BOX 28/1230) single to Addis; 1150 gains a Sheger
-    // City secondary (EHRCO press + Anbessa bank agent data place Alem Gena
-    // in Sheger/Gelan Guda), Addis primary kept.
     $legs1150 = $byCode->get('1150')->keyBy->areaSourceId;
     expect($byCode->get('1230')->sole()->areaSourceId)->toBe('et:city:addis-ababa')
         ->and($legs1150->get('et:city:addis-ababa')->isPrimary)->toBeTrue()

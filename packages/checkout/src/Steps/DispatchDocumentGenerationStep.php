@@ -34,12 +34,10 @@ final class DispatchDocumentGenerationStep extends AbstractCheckoutStep
 
     public function canSkip(CheckoutSession $session): bool
     {
-        // Skip if docs package is not available
         if (! app()->bound(DocServiceInterface::class) || ! app()->bound(OrderDocuments::class)) {
             return true;
         }
 
-        // Skip if no documents are configured to generate
         $generateInvoice = config('checkout.documents.generate_invoice', false);
         $generateReceipt = config('checkout.documents.generate_receipt', false);
 

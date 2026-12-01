@@ -77,9 +77,6 @@ it('retains the latest session end under genuine concurrent creation and update'
             ],
         ];
 
-        // True simultaneous race on separate connections: both workers reach
-        // creating after both absent-row probes before either INSERTs; the
-        // loser recovers onto the current winner session.
         $results = EngineRace::run([
             'earlier' => static function (string $workdir) use ($propertyId, $payloads, $sessionIdentifier): array {
                 engineSessionRendezvous($workdir, 'earlier', 'later', $sessionIdentifier);
@@ -242,14 +239,6 @@ it('serializes overlapping session transactions in deterministic lock order', fu
             'idempotency_key' => 'eng-overlap-b-' . Str::lower(Str::random(10)),
         ];
 
-        // Deterministic overlapping-update scenario on separate connections:
-        // the session is precreated committed and empty, the holder ingests
-        // its first event inside an open outer transaction and retains the
-        // session row lock, and the updater marks its attempt from inside its
-        // own transaction at the session locking SELECT via beforeExecuting.
-        // The holder commits only after that marker, so the updater snapshot
-        // is established before the holder commit and its bounce check must
-        // use a current (locking) read to clear bounced_at.
         $results = EngineRace::run([
             'holder' => static function (string $workdir) use ($propertyId, $earlierPayload): array {
                 DB::beginTransaction();
@@ -350,9 +339,6 @@ it('keeps monotonic session ends for sequential out-of-order events across two c
     $property = $this->engineProperty('Engine Session Order');
     $propertyId = (string) $property->id;
 
-    // Sequential two-connection scenario (not a race): alternate the
-    // default connection per ingest so no shared-transaction artifact can
-    // leak between the ordered writes.
     $sessionIdentifier = 'eng-session-order-' . Str::lower(Str::random(6));
 
     $ingestOn = function (string $occurredAt, string $path, string $connection) use ($propertyId, $sessionIdentifier): SignalEvent {

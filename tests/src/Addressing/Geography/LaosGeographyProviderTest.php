@@ -33,27 +33,22 @@ it('ships 148 districts with the B15 identity and code fixes', function (): void
         ->and($l2->where('parentSourceId', 'la:province:xaisomboun'))->toHaveCount(5)
         ->and($l2->where('parentSourceId', 'la:province:champasak'))->toHaveCount(10)
         ->and($l2->where('parentSourceId', 'la:province:luang-prabang'))->toHaveCount(12)
-        // Meun keeps the retired-code gap (COD-AB LA1013 + 2015 census).
         ->and($byId->get('la:district:meun')->code)->toBe('10-13')
         ->and($l2->where('code', '10-11'))->toBeEmpty()
         ->and($l2->where('code', '10-12'))->toBeEmpty()
-        // Savannakhet identity fixes (LSB + citypopulation + EPL Lao names).
         ->and($byId->get('la:district:xonbuly')->name)->toBe('Xonbuly')
         ->and($byId->get('la:district:xayphoothong')->name)->toBe('Xayphoothong')
         ->and($byId->get('la:district:phalanxay')->name)->toBe('Phalanxay')
         ->and($byId->has('la:district:xonaboury'))->toBeFalse()
         ->and($byId->has('la:district:xonboury'))->toBeFalse()
         ->and($byId->has('la:district:thaphalanxay'))->toBeFalse()
-        // Xaisomboun rotation (census usid + uuid geocodes + village names).
         ->and($byId->get('la:district:thathom')->code)->toBe('18-02')
         ->and($byId->get('la:district:longchaeng')->code)->toBe('18-03')
         ->and($byId->get('la:district:longxan')->code)->toBe('18-05')
-        // Qualifier strips (bundle convention is bare names).
         ->and($byId->get('la:district:sangthong')->name)->toBe('Sangthong')
         ->and($byId->get('la:district:mayparkngum')->name)->toBe('Mayparkngum')
         ->and($byId->has('la:district:sangthong-district'))->toBeFalse()
         ->and($byId->has('la:district:mayparkngum-district'))->toBeFalse()
-        // Transliteration holds: common-English spellings kept.
         ->and($byId->get('la:district:et')->name)->toBe('Et')
         ->and($byId->get('la:district:mok-may')->name)->toBe('Mok May')
         ->and($byId->get('la:district:hinhurp')->name)->toBe('Hinhurp');
@@ -69,16 +64,12 @@ it('links 26 zone codes with the EPL-anchored Champasak and Xaisomboun zones', f
 
     $byCode = $postcodes->groupBy->code;
 
-    // Champasak zone moved 16010 -> 16000 (EPL: Pakse 16000, 16010 is the
-    // Champasack-district office); Xaisomboun leaves 10000 for its own
-    // EPL 18000 block with Anouvong primary.
     expect($byCode->has('16010'))->toBeFalse()
         ->and($byCode->get('16000'))->toHaveCount(10)
         ->and($byCode->get('16000')->where('isPrimary', true)->first()->areaSourceId)->toBe('la:district:pakse')
         ->and($byCode->get('18000'))->toHaveCount(5)
         ->and($byCode->get('18000')->where('isPrimary', true)->first()->areaSourceId)->toBe('la:district:anouvong')
         ->and($byCode->get('10000'))->toHaveCount(11)
-        // Vientiane-prefecture sub-zones verified against Mapanet 9/9.
         ->and($byCode->get('01160')->first()->areaSourceId)->toBe('la:district:xaysetha')
         ->and($byCode->get('01120')->first()->areaSourceId)->toBe('la:district:hadxayfong')
         ->and($byCode->get('01080')->first()->areaSourceId)->toBe('la:district:sangthong');

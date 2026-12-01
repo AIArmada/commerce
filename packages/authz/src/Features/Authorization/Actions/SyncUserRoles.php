@@ -128,8 +128,6 @@ final readonly class SyncUserRoles
                 $id = (string) $assignment->{$pivotKey};
                 $scope = $teams ? $assignment->{$teamsKey} : null;
 
-                // A global role may be assigned in a tenant. This form edits
-                // canonical role-scope assignments, not those separate grants.
                 if ($teams) {
                     $role = $existingRoles->get($id);
 

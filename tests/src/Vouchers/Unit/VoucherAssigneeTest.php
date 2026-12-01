@@ -2,12 +2,6 @@
 
 declare(strict_types=1);
 
-// Generic recipient-assignee seam: a voucher carrying
-// metadata['assignee'] = ['type', 'id'] refuses every other account at
-// validation and usage recording. Unmarked vouchers behave exactly as
-// before. Usage recording also refuses expired/revoked vouchers, so an
-// unused revocation cannot be followed by a late use.
-
 use AIArmada\Commerce\Tests\Fixtures\Models\User as FixtureUser;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\Vouchers\Data\VoucherData;
@@ -111,7 +105,6 @@ it('leaves unmarked commercial vouchers untouched by the assignee check', functi
     Auth::logout();
     expect(ValidateVoucherCode::run($voucher->code, null)->isValid)->toBeTrue();
 
-    // Unattributed usage on an unmarked voucher still records.
     $usage = RecordVoucherUsage::run($voucher->code, Money::MYR(100), metadata: ['idempotency_key' => 'open-1']);
 
     expect($usage->redeemedById)->toBeNull();

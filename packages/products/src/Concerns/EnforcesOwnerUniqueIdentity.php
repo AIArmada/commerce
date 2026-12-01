@@ -76,8 +76,6 @@ trait EnforcesOwnerUniqueIdentity
                     }
 
                     if ($query->exists()) {
-                        // Friendly pre-check only; the partial unique indexes
-                        // are the real enforcers under concurrency.
                         throw new InvalidArgumentException(sprintf(
                             'The %s "%s" is already used by another record for this owner.',
                             $column,

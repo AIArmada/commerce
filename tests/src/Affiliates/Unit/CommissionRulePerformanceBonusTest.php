@@ -14,7 +14,6 @@ use Illuminate\Support\Facades\Artisan;
 
 beforeEach(function (): void {
     config()->set('affiliates.owner.enabled', false);
-    // Settings cache outlives RefreshDatabase rollbacks within a process.
     Artisan::call('settings:clear-cache');
     $this->engine = app(PerformanceBonusCalculation::class);
     $this->from = CarbonImmutable::now()->startOfMonth();

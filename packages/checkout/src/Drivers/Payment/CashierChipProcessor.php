@@ -96,8 +96,6 @@ final class CashierChipProcessor implements PaymentCompensationInterface, Resolv
                 $frozenIdentity = $request->billableType !== null || $request->billableId !== null;
 
                 if (! $frozenIdentity) {
-                    // Explicit frozen guest: the session's current customer
-                    // must not turn this replay into a billable charge.
                     return $this->createGuestPayment($session, $request);
                 }
 

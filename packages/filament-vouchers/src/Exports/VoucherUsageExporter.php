@@ -50,8 +50,6 @@ final class VoucherUsageExporter extends Exporter
     {
         $affiliateReporting = app(AffiliateReportingContextResolver::class);
 
-        // Resolve each record once: the affiliate/order columns below would
-        // otherwise repeat the same lookups several times per exported row.
         $contexts = [];
         $orderIds = [];
         $orderNumbers = [];

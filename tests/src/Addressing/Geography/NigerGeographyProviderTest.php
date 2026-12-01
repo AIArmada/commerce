@@ -21,9 +21,6 @@ it('pins the verified Niger tree of 7 regions, Niamey, 66 departments, and 5 com
         ->and($areas->where('parentSourceId', 'ne:region:diffa'))->toHaveCount(6)
         ->and($areas->where('parentSourceId', 'ne:urban_community:niamey'))->toHaveCount(5);
 
-    // ISO 3166-2:NE codes; Departments-of-Niger oracle: the three
-    // city departments parent to their regions, Niamey V commune
-    // under the Niamey urban community.
     expect($byId->get('ne:region:tillaberi')->code)->toBe('6')
         ->and($byId->get('ne:region:zinder')->code)->toBe('7')
         ->and($byId->get('ne:urban_community:niamey')->code)->toBe('8')

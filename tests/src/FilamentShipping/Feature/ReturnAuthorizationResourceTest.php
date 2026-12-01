@@ -10,10 +10,6 @@ use Filament\Tables\Table;
 
 uses(TestCase::class);
 
-// ============================================
-// ReturnAuthorizationResource Tests
-// ============================================
-
 it('has standard CRUD pages', function (): void {
     $pages = ReturnAuthorizationResource::getPages();
 

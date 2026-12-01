@@ -31,6 +31,5 @@ return [
         AdminPanelProvider::class,
     ])->toArray(),
     'aliases' => Facade::defaultAliases()->merge([
-        // Custom aliases...
     ])->toArray(),
 ];

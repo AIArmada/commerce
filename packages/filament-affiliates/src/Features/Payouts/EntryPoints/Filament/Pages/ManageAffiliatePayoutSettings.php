@@ -136,9 +136,6 @@ class ManageAffiliatePayoutSettings extends Page
         try {
             return app(AffiliatePayoutSettings::class);
         } catch (Throwable) {
-            // Settings storage is unavailable (missing table or rows): degrade to
-            // config-backed in-memory values instead of 500ing, and never write
-            // during reads. A later save() upserts the rows when the table exists.
             if (! $this->settingsFallbackWarned) {
                 $this->settingsFallbackWarned = true;
 

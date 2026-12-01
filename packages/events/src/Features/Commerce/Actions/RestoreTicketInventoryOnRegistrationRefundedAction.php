@@ -38,11 +38,6 @@ final class RestoreTicketInventoryOnRegistrationRefundedAction
         }
 
         DB::transaction(function () use ($registrationId, $orderId): void {
-            // Mutex, not authorization: the refund decision already happened
-            // upstream. Locking the registration row serializes concurrent
-            // deliveries so the already-restored guard inside the ticketing
-            // driver computes against settled receipts, and keeps multi-item
-            // restores atomic.
             $this->registrations->lock($registrationId);
 
             $orderNumber = $this->orders->orderNumber($orderId);

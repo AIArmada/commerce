@@ -28,9 +28,6 @@ it('bundles the 21 Guam ZIPs as single village primaries', function (): void {
 
     $byCode = $postcodes->keyBy->code;
 
-    // GeoNames GU dump, exact (USPS city mapping). Multi-code
-    // villages: Hagåtña 96910+96932, Tamuning 96911+96931,
-    // Barrigada 96913+96921.
     expect((string) $byCode->get('96910')->areaSourceId)->toBe('gu:village:hagatna')
         ->and((string) $byCode->get('96932')->areaSourceId)->toBe('gu:village:hagatna')
         ->and((string) $byCode->get('96912')->areaSourceId)->toBe('gu:village:dededo')

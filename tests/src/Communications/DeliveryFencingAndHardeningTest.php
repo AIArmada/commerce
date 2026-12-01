@@ -151,11 +151,9 @@ test('delivery fencing claims, freezes attempt snapshot, records sent/ambiguity,
 
     expect($fencing->isAmbiguousExternal($delivery->id))->toBeTrue();
 
-    // Second claim must see existing attempt and refuse.
     $secondClaim = DB::transaction(fn () => GuardedDeliverySend::claimExternal($delivery->id, $communication->id));
     expect($secondClaim)->toBeNull();
 
-    // Record failure preserves ambiguous delivery when called via recordNotificationFailure.
     $fencing->recordNotificationFailure($communication->id, ['mail' => $delivery->id], 'timeout');
     expect($delivery->fresh()->status)->toBe(DeliveryStatus::Sending);
 

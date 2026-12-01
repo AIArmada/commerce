@@ -26,8 +26,6 @@ describe('CartInstanceManager', function (): void {
 
         $cart = new Cart($storage, 'session-123');
 
-        // Mock the facade root manually to avoid Final class issues
-        // We create a mock that behaves like the underlying service but is not final
         $facadeMock = Mockery::mock();
         $facadeMock->shouldReceive('getCartInstance')
             ->with('default', 'session-123')
@@ -39,9 +37,6 @@ describe('CartInstanceManager', function (): void {
         $result = $manager->resolve('default', 'session-123');
 
         expect($result)->toBe($cart);
-        // We can check if rules factory was set by calling getRulesFactory if available or check behavior
-        // Cart class doesn't seem to expose getRulesFactory publicly in interface?
-        // But withRulesFactory returns the cart instance.
     });
 
     it('prepares cart with rules factory', function (): void {

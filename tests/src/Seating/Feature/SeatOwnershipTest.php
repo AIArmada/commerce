@@ -26,9 +26,6 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Str;
 
 beforeEach(function (): void {
-    // Owner-scope config snapshots at model boot and the boot registry is
-    // static per worker process, so clear it for deterministic per-test
-    // scoping regardless of which tests ran earlier in this process.
     Model::clearBootedModels();
 
     $map = SeatMap::factory()->create();

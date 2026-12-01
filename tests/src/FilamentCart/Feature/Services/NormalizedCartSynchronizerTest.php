@@ -39,7 +39,6 @@ beforeEach(function (): void {
     Carbon::setTestNow(Carbon::create(2025, 1, 15, 12, 0, 0));
     $this->synchronizer = new NormalizedCartSynchronizer;
     $this->storage = Mockery::mock(StorageInterface::class);
-    // Common stubs
     $this->storage->shouldReceive('getVersion')->andReturn(1);
     $this->storage->shouldReceive('getId')->andReturn(null);
     $this->storage->shouldReceive('getCreatedAt')->andReturn(null);
@@ -75,8 +74,8 @@ describe('NormalizedCartSynchronizer', function (): void {
                 'name' => 'Product A',
                 'quantity' => 2,
                 'price' => 1000,
-                'associated_class' => 'App\\Models\\Product', // CartItem might use associated_class or model
-                'associatedModel' => 'App\\Models\\Product', // Adjusted for CartItem hydration
+                'associated_class' => 'App\\Models\\Product',
+                'associatedModel' => 'App\\Models\\Product',
                 'attributes' => ['color' => 'red'],
                 'conditions' => [],
             ],
@@ -132,16 +131,10 @@ describe('NormalizedCartSynchronizer', function (): void {
         $cartModel = Cart::instance('default')->byIdentifier('user-123')->first();
         expect($cartModel->items_count)->toBe(1);
         expect($cartModel->quantity)->toBe(2);
-        // Recalculating totals relies on Cart logic.
-        // 2 * 1000 = 2000 subtotal.
-        // 10% discount -> 200 discount.
-        // Total 1800.
-        // Savings 200.
         expect($cartModel->subtotal)->toBe(2000);
         expect($cartModel->total)->toBe(1800);
         expect($cartModel->savings)->toBe(200);
 
-        // Check relations
         $cartItem = CartItem::where('cart_id', $cartModel->id)->first();
         expect($cartItem->name)->toBe('Product A');
         expect($cartItem->item_id)->toBe('item-1');
@@ -152,7 +145,6 @@ describe('NormalizedCartSynchronizer', function (): void {
     });
 
     it('removes deleted items and conditions', function (): void {
-        // Prepare initial state in DB
         $cart = Cart::create(['instance' => 'default', 'identifier' => 'user-123']);
         CartItem::create([
             'cart_id' => $cart->id,
@@ -171,7 +163,6 @@ describe('NormalizedCartSynchronizer', function (): void {
             'order' => 1,
         ]);
 
-        // Sync empty cart
         $this->storage->shouldReceive('getItems')->andReturn([]);
         $this->storage->shouldReceive('getConditions')->andReturn([]);
         $this->storage->shouldReceive('getMetadata')->andReturnUsing(fn () => []);
@@ -379,8 +370,6 @@ describe('NormalizedCartSynchronizer', function (): void {
         $this->storage->shouldReceive('getAllMetadata')->andReturn([]);
         $this->storage->shouldReceive('getSnapshot')->andReturn(normalizedSynchronizerSnapshot());
 
-        // The synchronizer derives the snapshot owner from the source cart
-        // storage and validates it against the ambient owner context.
         $this->storage->shouldReceive('getOwnerType')->andReturn($ownerA->getMorphClass());
         $this->storage->shouldReceive('getOwnerId')->andReturn($ownerA->getKey());
 

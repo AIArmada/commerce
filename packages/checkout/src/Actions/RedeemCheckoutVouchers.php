@@ -53,8 +53,6 @@ final readonly class RedeemCheckoutVouchers
                 ? $session->currency
                 : null;
 
-            // Redemption is idempotent for the voucher and order. Keep the
-            // reservation until redemption succeeds so a retry cannot lose it.
             $voucherService->redeem(
                 code: $commitment->reservationToken,
                 orderId: $orderId,

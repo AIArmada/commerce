@@ -100,7 +100,6 @@ describe('HasVoucherEventData', function (): void {
 
             $eventId = $event->getEventId();
 
-            // UUID pattern
             expect($eventId)->toMatch('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/');
         });
     });

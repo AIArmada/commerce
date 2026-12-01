@@ -44,7 +44,6 @@ function createPayoutWithConversions(): AffiliatePayout
         'payee_id' => $affiliate->getKey(),
     ]);
 
-    // Create conversions linked to this payout
     AffiliateConversion::create([
         'affiliate_id' => $affiliate->getKey(),
         'affiliate_code' => $affiliate->code,

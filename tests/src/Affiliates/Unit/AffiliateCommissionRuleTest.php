@@ -8,7 +8,6 @@ use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionRule;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 
-// AffiliateCommissionRule Tests
 test('AffiliateCommissionRule can be created with required fields', function (): void {
     $program = AffiliateProgram::create([
         'name' => 'Commission Rule Program',
@@ -148,17 +147,16 @@ test('AffiliateCommissionRule matches handles equals condition', function (): vo
 test('AffiliateCommissionRule calculateCommission for percentage type', function (): void {
     $rule = new AffiliateCommissionRule([
         'commission_type' => CommissionType::Percentage,
-        'commission_value' => 1000, // 10% in basis points
+        'commission_value' => 1000,
     ]);
 
-    // 10000 cents * 10% = 1000 cents
     expect($rule->calculateCommission(10000))->toBe(1000);
 });
 
 test('AffiliateCommissionRule calculateCommission for fixed type', function (): void {
     $rule = new AffiliateCommissionRule([
         'commission_type' => CommissionType::Fixed,
-        'commission_value' => 500, // 500 cents fixed
+        'commission_value' => 500,
     ]);
 
     expect($rule->calculateCommission(10000))->toBe(500);

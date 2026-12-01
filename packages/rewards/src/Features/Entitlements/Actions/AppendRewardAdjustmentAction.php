@@ -74,9 +74,6 @@ final readonly class AppendRewardAdjustmentAction
             throw new InvalidArgumentException('Adjustments must attach to an award, an appeal, or a prior adjustment.');
         }
 
-        // Attach references are scope-checked when the row exists; dangling
-        // references stay allowed because adjustments are append-only
-        // annotations that may precede (or outlive) the referenced row.
         if ($awardId !== null) {
             RewardAwardGuard::assertAwardInScopeWhenExists($awardId);
         }

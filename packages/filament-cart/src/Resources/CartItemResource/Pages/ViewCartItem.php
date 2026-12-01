@@ -14,7 +14,6 @@ final class ViewCartItem extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
-            // No edit/delete actions - read-only resource
         ];
     }
 }

@@ -112,18 +112,18 @@ describe('Promotion Model - Extended Tests', function (): void {
         it('calculates percentage discount correctly', function (): void {
             $promotion = new Promotion([
                 'type' => PromotionType::Percentage,
-                'discount_value' => 20, // 20%
+                'discount_value' => 20,
             ]);
 
             expect($promotion->calculateDiscount(10000))->toBe(2000);
             expect($promotion->calculateDiscount(5000))->toBe(1000);
-            expect($promotion->calculateDiscount(1))->toBe(0); // rounds to 0
+            expect($promotion->calculateDiscount(1))->toBe(0);
         });
 
         it('calculates fixed discount correctly', function (): void {
             $promotion = new Promotion([
                 'type' => PromotionType::Fixed,
-                'discount_value' => 1500, // RM15
+                'discount_value' => 1500,
             ]);
 
             expect($promotion->calculateDiscount(10000))->toBe(1500);
@@ -133,10 +133,10 @@ describe('Promotion Model - Extended Tests', function (): void {
         it('caps fixed discount at item price', function (): void {
             $promotion = new Promotion([
                 'type' => PromotionType::Fixed,
-                'discount_value' => 5000, // RM50
+                'discount_value' => 5000,
             ]);
 
-            expect($promotion->calculateDiscount(3000))->toBe(3000); // Only RM30 available
+            expect($promotion->calculateDiscount(3000))->toBe(3000);
         });
 
     });
@@ -269,16 +269,12 @@ describe('Promotion Model - Extended Tests', function (): void {
             expect($active)->toHaveCount(1)
                 ->and($active->first()->name)->toBe("Active-{$prefix}");
         });
-
-        // Note: forOwner tests require owner_type/owner_id columns in test schema
-        // which aren't present. Full owner testing done in integration tests.
     });
 
     describe('default attributes', function (): void {
         it('has default type of percentage', function (): void {
             $promotion = new Promotion;
 
-            // Type is cast to enum, so check against enum
             expect($promotion->type)->toBe(PromotionType::Percentage);
         });
 
@@ -400,7 +396,6 @@ describe('Promotion Model - Extended Tests', function (): void {
 
             $prefix = uniqid();
 
-            // Global record (no owner)
             OwnerContext::withOwner(null, static fn () => Promotion::query()->create([
                 'name' => "Global-{$prefix}",
                 'type' => PromotionType::Percentage,
@@ -408,7 +403,6 @@ describe('Promotion Model - Extended Tests', function (): void {
                 'is_active' => true,
             ]));
 
-            // Owned record
             $otherOwner = new class extends Model
             {
                 public $incrementing = false;
@@ -438,7 +432,6 @@ describe('Promotion Model - Extended Tests', function (): void {
             $prefix = uniqid();
             $ownerId = 'owner-' . uniqid();
 
-            // Create a mock owner model
             $owner = new class extends Model
             {
                 public $incrementing = false;
@@ -448,7 +441,6 @@ describe('Promotion Model - Extended Tests', function (): void {
             $owner->id = $ownerId;
             $owner->setTable('stores');
 
-            // Global record
             OwnerContext::withOwner(null, static fn () => Promotion::query()->create([
                 'name' => "Global-{$prefix}",
                 'type' => PromotionType::Percentage,
@@ -456,7 +448,6 @@ describe('Promotion Model - Extended Tests', function (): void {
                 'is_active' => true,
             ]));
 
-            // Owned record matching owner
             OwnerContext::withOwner($owner, static fn () => Promotion::query()->create([
                 'name' => "Owned-{$prefix}",
                 'type' => PromotionType::Percentage,
@@ -464,7 +455,6 @@ describe('Promotion Model - Extended Tests', function (): void {
                 'is_active' => true,
             ]));
 
-            // Different owner
             $otherOwner = new class extends Model
             {
                 public $incrementing = false;
@@ -492,7 +482,6 @@ describe('Promotion Model - Extended Tests', function (): void {
             $prefix = uniqid();
             $ownerId = 'owner-' . uniqid();
 
-            // Create a mock owner model
             $owner = new class extends Model
             {
                 public $incrementing = false;
@@ -502,7 +491,6 @@ describe('Promotion Model - Extended Tests', function (): void {
             $owner->id = $ownerId;
             $owner->setTable('stores');
 
-            // Global record
             OwnerContext::withOwner(null, static fn () => Promotion::query()->create([
                 'name' => "Global-{$prefix}",
                 'type' => PromotionType::Percentage,
@@ -510,7 +498,6 @@ describe('Promotion Model - Extended Tests', function (): void {
                 'is_active' => true,
             ]));
 
-            // Owned record matching owner
             OwnerContext::withOwner($owner, static fn () => Promotion::query()->create([
                 'name' => "Owned-{$prefix}",
                 'type' => PromotionType::Percentage,
@@ -529,7 +516,6 @@ describe('Promotion Model - Extended Tests', function (): void {
 
             $prefix = uniqid();
 
-            // Global record
             OwnerContext::withOwner(null, static fn () => Promotion::query()->create([
                 'name' => "Global-{$prefix}",
                 'type' => PromotionType::Percentage,
@@ -537,7 +523,6 @@ describe('Promotion Model - Extended Tests', function (): void {
                 'is_active' => true,
             ]));
 
-            // Owned record
             $otherOwner = new class extends Model
             {
                 public $incrementing = false;

@@ -136,8 +136,8 @@ describe('ShipmentData', function (): void {
         );
 
         $packages = [
-            new PackageData(1000, 10, 5, 5, 500, 'box', 2), // 2 packages * 1000g = 2000g
-            new PackageData(1500, 15, 7, 7, 750, 'envelope', 1), // 1 package * 1500g = 1500g
+            new PackageData(1000, 10, 5, 5, 500, 'box', 2),
+            new PackageData(1500, 15, 7, 7, 750, 'envelope', 1),
         ];
 
         $shipment = new ShipmentData(
@@ -149,7 +149,7 @@ describe('ShipmentData', function (): void {
             packages: $packages
         );
 
-        expect($shipment->getTotalWeight())->toBe(3500); // 2000 + 1500
+        expect($shipment->getTotalWeight())->toBe(3500);
     });
 
     it('calculates total weight from items when no packages', function (): void {
@@ -177,13 +177,13 @@ describe('ShipmentData', function (): void {
             new ShipmentItemData(
                 name: 'Item 1',
                 quantity: 2,
-                weight: 500, // 2 * 500 = 1000g
+                weight: 500,
                 declaredValue: 1000
             ),
             new ShipmentItemData(
                 name: 'Item 2',
                 quantity: 1,
-                weight: 750, // 1 * 750 = 750g
+                weight: 750,
                 declaredValue: 500
             ),
         ];
@@ -197,7 +197,7 @@ describe('ShipmentData', function (): void {
             items: $items
         );
 
-        expect($shipment->getTotalWeight())->toBe(1750); // 1000 + 750
+        expect($shipment->getTotalWeight())->toBe(1750);
     });
 
     it('checks if shipment is cash on delivery', function (): void {

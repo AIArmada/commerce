@@ -62,7 +62,6 @@ it('rebuild action honors Gate interceptors', function (): void {
     $rebuildAction->livewire($livewire);
     $rebuildAction->record($segment);
 
-    // Explicit try/catch: not->toThrow(Throwable::class) is vacuous on interfaces.
     $thrown = null;
 
     try {

@@ -115,10 +115,6 @@ class Option extends Model implements Auditable
         return $scoped;
     }
 
-    // =========================================================================
-    // RELATIONSHIPS
-    // =========================================================================
-
     /**
      * Get the parent product.
      *
@@ -139,10 +135,6 @@ class Option extends Model implements Auditable
         return $this->hasMany(OptionValue::class, 'option_id')->orderBy('position');
     }
 
-    // =========================================================================
-    // SCOPES
-    // =========================================================================
-
     public function scopeVisible(Builder $query): Builder
     {
         return $query->where('visibility', 'visible');
@@ -152,10 +144,6 @@ class Option extends Model implements Auditable
     {
         return $query->orderBy('position');
     }
-
-    // =========================================================================
-    // BOOT
-    // =========================================================================
 
     protected static function booted(): void
     {
@@ -181,7 +169,6 @@ class Option extends Model implements Auditable
         });
 
         static::updating(function (Option $option): void {
-            // Parent and tenancy are immutable after creation.
             if ($option->isDirty('product_id') || $option->isDirty('owner_type') || $option->isDirty('owner_id')) {
                 throw new InvalidArgumentException('Cross-tenant write blocked: option product and owner are immutable after creation.');
             }
@@ -192,19 +179,16 @@ class Option extends Model implements Auditable
 
             $currentOwner = OwnerContext::resolve();
 
-            // No owner context = system/admin operation, allow it
             if ($currentOwner === null) {
                 return;
             }
 
             $optionIsGlobal = $option->owner_type === null && $option->owner_id === null;
 
-            // Block tenant from updating global options
             if ($optionIsGlobal) {
                 throw new InvalidArgumentException('Cross-tenant write blocked: cannot update global option from an owner context.');
             }
 
-            // Block cross-tenant updates
             if (! $option->belongsToOwner($currentOwner)) {
                 throw new InvalidArgumentException('Cross-tenant write blocked: option does not belong to the current owner context.');
             }

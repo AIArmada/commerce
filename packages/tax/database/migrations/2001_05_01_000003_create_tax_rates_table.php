@@ -18,15 +18,12 @@ return new class extends Migration
             $table->string('name');
             $table->text('description')->nullable();
 
-            // Rate as basis points (600 = 6.00%)
             $table->decimal('rate', 6, 1);
 
-            // Compound tax (applied after other taxes)
             $table->boolean('is_compound')->default(false);
 
             $table->boolean('is_shipping')->default(true);
 
-            // Priority for compound tax ordering
             $table->integer('priority')->default(0);
 
             $table->boolean('is_active')->default(true);

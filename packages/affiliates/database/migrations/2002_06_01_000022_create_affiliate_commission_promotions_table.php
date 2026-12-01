@@ -17,7 +17,7 @@ return new class extends Migration
             $table->foreignUuid('program_id')->nullable();
             $table->string('name');
             $table->text('description')->nullable();
-            $table->string('bonus_type'); // percentage, flat, multiplier
+            $table->string('bonus_type');
             $table->integer('bonus_value');
 
             $jsonType = commerce_json_column_type('affiliates', 'jsonb');

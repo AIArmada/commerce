@@ -160,7 +160,6 @@ class Payment implements Arrayable, Jsonable, JsonSerializable
             return $this;
         }
 
-        // CHIP may not support direct cancellation, but we can release held funds.
         if ($this->requiresCapture()) {
             $releasedPurchase = Cashier::chip()->releasePurchase($this->purchase->id);
             $this->purchase = $releasedPurchase;

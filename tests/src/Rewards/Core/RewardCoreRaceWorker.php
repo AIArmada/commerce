@@ -2,10 +2,6 @@
 
 declare(strict_types=1);
 
-// Permanent race worker for RewardCoreRaceTest. Executed only as a standalone
-// OS process (`php RewardCoreRaceWorker.php --database=... ...`); returns
-// immediately when merely included, so test runners never execute it.
-
 use AIArmada\Rewards\Features\Enrollment\Actions\EnrollRewardMemberAction;
 use AIArmada\Rewards\Features\Enrollment\Actions\ReacceptRewardTermsAction;
 use AIArmada\Rewards\Features\Programs\Actions\PublishRewardProgramVersionAction;
@@ -72,7 +68,6 @@ config(['database.connections.rewards_core_race' => $workerConfig]);
 DB::purge('rewards_core_race');
 DB::setDefaultConnection('rewards_core_race');
 
-// File barrier: both slots start the critical section together.
 file_put_contents($readyDir . '/ready-' . $slot, (string) $slot);
 
 $deadline = microtime(true) + 25.0;

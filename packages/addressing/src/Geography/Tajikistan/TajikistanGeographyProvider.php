@@ -69,7 +69,6 @@ class TajikistanGeographyProvider implements CountryAddressAreaMetadataProvider,
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Tajik administrative terms.
         return [
             'region' => 'Viloyat',
             'district' => 'Nohiya',

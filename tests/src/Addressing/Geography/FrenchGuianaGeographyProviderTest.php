@@ -11,9 +11,6 @@ it('pins the verified French Guiana tree and the accented commune names', functi
 
     expect($areas->where('type', 'commune'))->toHaveCount(22);
 
-    // B6 accent fixes (GeoNames + WP titles; ST Lemba precedent):
-    // Papaïchton + Rémire-Montjoly. Papaichton's area code is its
-    // own postcode 97316 (97340 belongs to Grand-Santi).
     expect($byId->get('gf:commune:papaichton')->name)->toBe('Papaïchton')
         ->and($byId->get('gf:commune:papaichton')->code)->toBe('97316')
         ->and($byId->get('gf:commune:remire-montjoly')->name)->toBe('Rémire-Montjoly')
@@ -31,8 +28,6 @@ it('bundles the 25 French Guiana postcodes as single commune primaries', functio
 
     $byCode = $postcodes->keyBy->code;
 
-    // Hexasmal + GeoNames GF, exact. Dual-coded communes: Mana
-    // 97318+97360, Roura 97311+97352, Régina 97353+97390.
     expect((string) $byCode->get('97300')->areaSourceId)->toBe('gf:commune:cayenne')
         ->and((string) $byCode->get('97316')->areaSourceId)->toBe('gf:commune:papaichton')
         ->and((string) $byCode->get('97340')->areaSourceId)->toBe('gf:commune:grand-santi')

@@ -257,7 +257,6 @@ it('restores the enclosing team when a nested rejected scope fails setup', funct
         try {
             $authz->withScope(Az06MutatingRejectingTeamResolver::REJECTED_TEAM, fn (): string => 'never');
         } catch (ScopeResolutionException) {
-            // The rejected inner scope is expected to surface to the caller.
         }
 
         $observedInside = getPermissionsTeamId();
@@ -334,7 +333,6 @@ it('fails loud when a rejected setup cannot be rolled back', function (): void {
             $calls++;
         });
     } catch (ScopeRestorationException $restorationException) {
-        // Expected: the rollback cannot be honored.
     }
 
     expect($restorationException)->toBeInstanceOf(ScopeRestorationException::class)
@@ -400,7 +398,6 @@ it('preserves a callback failure when the entry team cannot be restored', functi
             throw new RuntimeException('az06-callback-boom');
         });
     } catch (ScopeRestorationException $restorationException) {
-        // Expected: the rollback cannot be honored.
     }
 
     expect($restorationException)->toBeInstanceOf(ScopeRestorationException::class)

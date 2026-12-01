@@ -67,10 +67,6 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
                     return $this->outcome($reference, $existing);
                 }
 
-                // Resolve pool identities first, then lock all pool rows in
-                // UUID order. Commit/release/expiry use that same lock order;
-                // sorting the caller's resource keys would allow deadlocks
-                // when two workflows use different multi-pool combinations.
                 $poolIds = [];
 
                 foreach ($requirements as $line) {

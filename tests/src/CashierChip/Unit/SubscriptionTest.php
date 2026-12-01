@@ -22,7 +22,7 @@ describe('Subscription', function (): void {
         $subscription->chip_status = SubscriptionStatus::Trialing;
         $subscription->trial_ends_at = Carbon::now()->addDay();
         $this->assertTrue($subscription->onTrial());
-        $this->assertTrue($subscription->active()); // trialing is active
+        $this->assertTrue($subscription->active());
 
         $subscription->chip_status = SubscriptionStatus::PastDue;
         $this->assertFalse($subscription->active());
@@ -55,7 +55,7 @@ describe('Subscription', function (): void {
         $this->assertTrue($subscription->incomplete());
 
         $subscription->chip_status = SubscriptionStatus::IncompleteExpired;
-        $this->assertFalse($subscription->incomplete()); // wait, check logic
+        $this->assertFalse($subscription->incomplete());
 
         $subscription->chip_status = SubscriptionStatus::Active;
         $this->assertFalse($subscription->incomplete());
@@ -69,13 +69,12 @@ describe('Subscription', function (): void {
         $subscription->ends_at = null;
         $this->assertFalse($subscription->canceled());
 
-        // Grace period cancellation
         $subscription->chip_status = SubscriptionStatus::Active;
         $subscription->ends_at = Carbon::now()->addDay();
         $this->assertTrue($subscription->onGracePeriod());
         $this->assertTrue($subscription->canceled());
 
-        $subscription->ends_at = null; // Uncancel
+        $subscription->ends_at = null;
         $this->assertFalse($subscription->canceled());
     });
 
@@ -90,7 +89,6 @@ describe('Subscription', function (): void {
         $subscription->ends_at = null;
         $this->assertFalse($subscription->ended());
 
-        // Grace period is NOT ended
         $subscription->ends_at = Carbon::now()->addDay();
         $this->assertFalse($subscription->ended());
     });
@@ -99,8 +97,6 @@ describe('Subscription', function (): void {
         $subscription = $this->makeTrustedSubscription([
             'chip_status' => SubscriptionStatus::PastDue,
         ]);
-        // Mock latestPayment?
-        // Method uses $this->pastDue() || $this->isIncomplete().
 
         $this->assertTrue($subscription->hasIncompletePayment());
 
@@ -112,7 +108,6 @@ describe('Subscription', function (): void {
     });
 
     it('items relationship', function (): void {
-        // hasMany relation
         $subscription = new Subscription;
         $this->assertInstanceOf(HasMany::class, $subscription->items());
     });
@@ -214,7 +209,6 @@ describe('Subscription', function (): void {
         Subscription::factory()->for($user, 'billable')->create(['chip_status' => SubscriptionStatus::Active]);
         Subscription::factory()->for($user, 'billable')->create(['chip_status' => SubscriptionStatus::Canceled, 'ends_at' => Carbon::now()->subDay()]);
 
-        // Use query()->active()
         $this->assertEquals(1, Subscription::query()->active()->count());
     });
 

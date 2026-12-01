@@ -93,7 +93,7 @@ describe('OrderBuilder - Field Format Validation', function (): void {
             ->orderId('ORDER123')
             ->sender(new AddressData(
                 name: 'Sender',
-                phone: '012345678', // Only 9 digits
+                phone: '012345678',
                 address: 'Address',
                 postCode: '12345'
             ))
@@ -127,7 +127,7 @@ describe('OrderBuilder - Field Format Validation', function (): void {
                 name: 'Sender',
                 phone: '0123456789',
                 address: 'Address',
-                postCode: '1234' // Only 4 digits
+                postCode: '1234'
             ))
             ->receiver(new AddressData(
                 name: 'Receiver',
@@ -177,7 +177,7 @@ describe('OrderBuilder - Field Range Validation', function (): void {
             ))
             ->packageInfo(new PackageInfoData(
                 quantity: 1,
-                weight: 0.001, // Too low
+                weight: 0.001,
                 valueMinor: 1000,
                 goodsType: GoodsType::PACKAGE
             ));
@@ -209,7 +209,7 @@ describe('OrderBuilder - Field Range Validation', function (): void {
             ))
             ->packageInfo(new PackageInfoData(
                 quantity: 1,
-                weight: 1000.00, // Too high
+                weight: 1000.00,
                 valueMinor: 1000,
                 goodsType: GoodsType::PACKAGE
             ));
@@ -235,7 +235,7 @@ describe('OrderBuilder - Field Range Validation', function (): void {
             ))
             ->addItem(new ItemData(
                 name: 'Test Item',
-                quantity: 0, // Too low
+                quantity: 0,
                 weight: 500,
                 priceMinor: 1000
             ))
@@ -268,7 +268,7 @@ describe('OrderBuilder - Field Range Validation', function (): void {
             ->addItem(new ItemData(
                 name: 'Test Item',
                 quantity: 1,
-                weight: 0, // Too low
+                weight: 0,
                 priceMinor: 1000
             ))
             ->packageInfo(new PackageInfoData(
@@ -301,7 +301,7 @@ describe('OrderBuilder - Field Range Validation', function (): void {
                 name: 'Test Item',
                 quantity: 1,
                 weight: 500,
-                priceMinor: 0 // Too low
+                priceMinor: 0
             ))
             ->packageInfo(new PackageInfoData(
                 quantity: 1,
@@ -318,7 +318,7 @@ describe('OrderBuilder - Field Range Validation', function (): void {
 describe('OrderBuilder - Field Length Validation', function (): void {
     it('throws exception for orderId too long', function (): void {
         $builder = new OrderBuilder('TEST123', 'password')
-            ->orderId(str_repeat('A', 51)) // 51 characters (max is 50)
+            ->orderId(str_repeat('A', 51))
             ->sender(new AddressData(
                 name: 'Sender',
                 phone: '0123456789',
@@ -352,7 +352,7 @@ describe('OrderBuilder - Field Length Validation', function (): void {
         $builder = new OrderBuilder('TEST123', 'password')
             ->orderId('ORDER123')
             ->sender(new AddressData(
-                name: str_repeat('A', 201), // 201 characters
+                name: str_repeat('A', 201),
                 phone: '0123456789',
                 address: 'Address',
                 postCode: '12345'
@@ -400,7 +400,7 @@ describe('OrderBuilder - Field Length Validation', function (): void {
                 quantity: 1,
                 weight: 500,
                 priceMinor: 1000,
-                description: str_repeat('A', 501) // 501 characters
+                description: str_repeat('A', 501)
             ))
             ->packageInfo(new PackageInfoData(
                 quantity: 1,
@@ -440,7 +440,7 @@ describe('OrderBuilder - Field Length Validation', function (): void {
                 valueMinor: 1000,
                 goodsType: GoodsType::PACKAGE
             ))
-            ->remark(str_repeat('A', 301)); // 301 characters (max is 300)
+            ->remark(str_repeat('A', 301));
 
         expect(fn (): array => $builder->build())
             ->toThrow(JntException::class, 'Remark must not exceed 300 characters');
@@ -498,9 +498,9 @@ describe('OrderBuilder - Valid Order', function (): void {
         $builder = new OrderBuilder('TEST123', 'password')
             ->orderId('ORDER123')
             ->sender(new AddressData(
-                name: str_repeat('A', 200), // Max length
-                phone: '0123456789012', // 13 digits (valid)
-                address: str_repeat('B', 200), // Max length
+                name: str_repeat('A', 200),
+                phone: '0123456789012',
+                address: str_repeat('B', 200),
                 postCode: '12345'
             ))
             ->receiver(new AddressData(
@@ -511,19 +511,19 @@ describe('OrderBuilder - Valid Order', function (): void {
             ))
             ->addItem(new ItemData(
                 name: 'Test',
-                quantity: 999, // Max quantity
-                weight: 999999, // Max weight in grams
-                priceMinor: 999999999, // Max J&T item value
-                description: str_repeat('C', 500) // Max description length
+                quantity: 999,
+                weight: 999999,
+                priceMinor: 999999999,
+                description: str_repeat('C', 500)
             ))
             ->packageInfo(new PackageInfoData(
-                quantity: 999, // Max quantity
-                weight: 999.99, // Max weight in kg
-                valueMinor: 99999999, // Max value
+                quantity: 999,
+                weight: 999.99,
+                valueMinor: 99999999,
                 goodsType: GoodsType::PACKAGE,
-                length: 999.99, // Max length
-                width: 999.99, // Max width
-                height: 999.99 // Max height
+                length: 999.99,
+                width: 999.99,
+                height: 999.99
             ));
 
         $result = $builder->build();

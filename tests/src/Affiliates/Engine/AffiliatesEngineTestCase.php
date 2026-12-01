@@ -140,8 +140,6 @@ abstract class AffiliatesEngineTestCase extends Orchestra
             );
             $pdo->exec('DROP SCHEMA IF EXISTS "' . str_replace('"', '""', $schema) . '" CASCADE');
         } catch (Throwable) {
-            // Best-effort cleanup: the disposable engine database can be
-            // recreated, but a leaked schema must never fail the test.
         }
     }
 

@@ -10,7 +10,6 @@ use AIArmada\Cart\Models\CartItem;
 use Tests\Support\Cart\InMemoryStorage;
 
 it('parses valid and invalid percent values', function (): void {
-    // Valid percent (charge/fee)
     $condition = new CartCondition(
         name: 'Percent',
         type: 'fee',
@@ -18,9 +17,8 @@ it('parses valid and invalid percent values', function (): void {
         value: '25%'
     );
     expect($condition->getValue())->toBe('25%');
-    expect($condition->apply(20000))->toBe(25000); // 200 + 25% = 250 (in cents)
+    expect($condition->apply(20000))->toBe(25000);
 
-    // Valid percent (discount)
     $discountCondition = new CartCondition(
         name: 'Discount',
         type: 'discount',
@@ -28,9 +26,8 @@ it('parses valid and invalid percent values', function (): void {
         value: '-25%'
     );
     expect($discountCondition->getValue())->toBe('-25%');
-    expect($discountCondition->apply(20000))->toBe(15000); // 200 - 25% = 150 (in cents)
+    expect($discountCondition->apply(20000))->toBe(15000);
 
-    // Invalid percent (non-finite)
     expect(fn () => new CartCondition(
         name: 'BadPercent',
         type: 'discount',
@@ -40,12 +37,11 @@ it('parses valid and invalid percent values', function (): void {
 });
 
 it('throws for non-finite numericValue in parseValue', function (): void {
-    // This will trigger the is_finite check and throw at the selected line
     expect(fn () => new CartCondition(
         name: 'TestNonFinite',
         type: 'fee',
         target: 'cart@grand_total/aggregate',
-        value: '1e309' // Produces INF
+        value: '1e309'
     ))->toThrow(InvalidCartConditionException::class, 'Invalid condition value: 1e309');
 });
 
@@ -98,7 +94,7 @@ it('can apply fixed amount discount', function (): void {
         name: '$5 Discount',
         type: 'discount',
         target: 'cart@cart_subtotal/aggregate',
-        value: '-5.00'  // $5.00 discount
+        value: '-5.00'
     );
 
     $result = $condition->apply(10000);
@@ -192,7 +188,7 @@ it('can apply fixed amount charge', function (): void {
         name: 'Shipping Fee',
         type: 'shipping',
         target: 'cart@cart_subtotal/aggregate',
-        value: '+15.00'  // $15.00 fee
+        value: '+15.00'
     );
 
     $result = $condition->apply(10000);
@@ -304,8 +300,8 @@ it('can create modified copy with with method', function (): void {
 
     expect($modified->getName())->toBe('Modified')
         ->and($modified->getValue())->toBe('-20%')
-        ->and($modified->getType())->toBe('discount') // unchanged
-        ->and($original->getName())->toBe('Original'); // original unchanged
+        ->and($modified->getType())->toBe('discount')
+        ->and($original->getName())->toBe('Original');
 });
 
 it('can convert to JSON', function (): void {
@@ -381,20 +377,15 @@ it('validates condition value is not empty', function (): void {
         value: ''
     ))->toThrow(InvalidCartConditionException::class, 'Condition value cannot be empty');
 
-    // '0' string should be valid because of the specific check in validation
     expect(new CartCondition(
         name: 'Zero String',
         type: 'discount',
         target: 'cart@cart_subtotal/aggregate',
         value: '0'
     ))->toBeInstanceOf(CartCondition::class);
-
-    // Note: Integer 0 has validation issues due to strict type checking
-    // This is a known limitation in the validation logic
 });
 
 it('validates condition values and handles edge cases', function (): void {
-    // Non-numeric strings should throw an exception
     expect(fn () => new CartCondition(
         name: 'Alpha String',
         type: 'fee',
@@ -402,7 +393,6 @@ it('validates condition values and handles edge cases', function (): void {
         value: 'abc'
     ))->toThrow(InvalidCartConditionException::class, 'Invalid condition value: abc');
 
-    // Test that normal numeric strings work fine
     expect(new CartCondition(
         name: 'Numeric String',
         type: 'fee',
@@ -451,7 +441,7 @@ it('handles different operators correctly', function (): void {
         ->and($subtraction->apply(10000))->toBe(9000)
         ->and($multiplication->apply(10000))->toBe(15000)
         ->and($division->apply(10000))->toBe(5000)
-        ->and($noOperator->apply(10000))->toBe(12500); // defaults to addition
+        ->and($noOperator->apply(10000))->toBe(12500);
 });
 
 it('handles division by zero safely', function (): void {
@@ -462,7 +452,6 @@ it('handles division by zero safely', function (): void {
         value: '/0'
     );
 
-    // Should return original value when dividing by zero
     expect($divisionByZero->apply(10000))->toBe(10000);
 });
 
@@ -510,7 +499,6 @@ it('handles positive and negative percentage charges correctly', function (): vo
 });
 
 it('throws exception for non-finite condition values', function (): void {
-    // String 'INF'
     expect(fn () => new CartCondition(
         name: 'InfiniteStr',
         type: 'fee',
@@ -518,7 +506,6 @@ it('throws exception for non-finite condition values', function (): void {
         value: 'INF'
     ))->toThrow(InvalidCartConditionException::class);
 
-    // String '-INF'
     expect(fn () => new CartCondition(
         name: 'NegativeInfiniteStr',
         type: 'fee',
@@ -526,7 +513,6 @@ it('throws exception for non-finite condition values', function (): void {
         value: '-INF'
     ))->toThrow(InvalidCartConditionException::class);
 
-    // String 'NAN'
     expect(fn () => new CartCondition(
         name: 'NaNStr',
         type: 'fee',
@@ -534,7 +520,6 @@ it('throws exception for non-finite condition values', function (): void {
         value: 'NAN'
     ))->toThrow(InvalidCartConditionException::class);
 
-    // Large exponent string (produces INF)
     expect(fn () => new CartCondition(
         name: 'ExponentInf',
         type: 'fee',

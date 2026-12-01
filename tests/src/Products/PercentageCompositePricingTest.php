@@ -40,7 +40,6 @@ it('calculates percentage discounts in integer minor units, including per-edge p
         ['component_product_id' => $service->id, 'quantity' => 3, 'unit_price' => 999],
     ], 2000);
 
-    // Gross = 2997; 20% = 599.4, rounded half up to 599.
     expect($package->compositePrice())->toBe(2398)
         ->and($package->getBuyablePrice())->toBe(2398)
         ->and($package->compositeSnapshot()->discountBasisPoints)->toBe(2000);
@@ -50,11 +49,11 @@ it('applies nested percentage discounts at each composite boundary', function ()
     $leaf = percentageFixtureProduct('Percentage Nested Leaf', 1001);
     $inner = percentageFixturePackage('Nested Discount 50%', [
         ['component_product_id' => $leaf->id, 'quantity' => 1],
-    ], 5000); // 1001 - round(500.5) = 500
+    ], 5000);
 
     $outer = percentageFixturePackage('Nested Discount 10%', [
         ['component_product_id' => $inner->id, 'quantity' => 3],
-    ], 1000); // 1500 - 150 = 1350
+    ], 1000);
 
     expect($inner->compositePrice())->toBe(500)
         ->and($outer->compositePrice())->toBe(1350)

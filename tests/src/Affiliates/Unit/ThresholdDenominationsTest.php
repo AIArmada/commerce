@@ -29,7 +29,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Artisan;
 
 beforeEach(function (): void {
-    // Settings cache outlives RefreshDatabase rollbacks within a process.
     Artisan::call('settings:clear-cache');
 });
 
@@ -104,7 +103,6 @@ test('volume tiers measure the boundary in the tier currency', function (): void
         'currency' => 'MYR',
     ]);
 
-    // 40,000 MYR clears a 40,000 MYR floor but converts to ~8,511 USD.
     denominationsConversion($affiliate, 40000, 'ORD-DENOM-002');
 
     $result = app(CommissionRuleCalculation::class)->calculate((string) $affiliate->getKey(), 10000);
@@ -186,7 +184,6 @@ test('top performer threshold compares in its declared currency', function (): v
         CarbonImmutable::now()->endOfMonth(),
     );
 
-    // 40,000 MYR converts to ~8,511 USD, below the 9,000 USD floor.
     expect($bonuses)->toBe([]);
 });
 
@@ -213,7 +210,6 @@ test('growth previous-revenue floor compares in its declared currency', function
         CarbonImmutable::now()->endOfMonth(),
     );
 
-    // 40,000 MYR clears the 37,000 MYR floor; in USD (~8,511) it would not.
     expect($bonuses)->toHaveCount(1)
         ->and($bonuses[0]['affiliate_id'])->toBe($affiliate->id);
 });

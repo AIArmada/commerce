@@ -19,11 +19,6 @@ it('pins the verified Somalia tree of 18 regions and 89 districts', function ():
         ->and($areas->where('parentSourceId', 'so:region:mudug'))->toHaveCount(5)
         ->and($areas->where('parentSourceId', 'so:region:sool'))->toHaveCount(4);
 
-    // ISO 3166-2:SO codes; Regions-and-districts oracle: Kismayo
-    // under Lower Juba, Hargeisa/Berbera/Gabiley under Woqooyi
-    // Galbeed (oracle table prints the Somaliland rename Maroodi
-    // Jeex; CSV follows ISO). CORRECTED names (fail pre-fix by
-    // design): Lower/Middle Shabelle.
     expect($byId->get('so:region:woqooyi-galbeed')->code)->toBe('WO')
         ->and($byId->get('so:region:banaadir')->code)->toBe('BN')
         ->and($byId->get('so:region:lower-juba')->code)->toBe('JH')

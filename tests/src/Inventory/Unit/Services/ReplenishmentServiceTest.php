@@ -323,7 +323,6 @@ describe('expireOld', function (): void {
 
 describe('getStatistics', function (): void {
     it('returns replenishment statistics', function (): void {
-        // Get initial counts
         $initialStats = $this->service->getStatistics();
 
         InventoryReorderSuggestion::factory()->create([

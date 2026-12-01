@@ -83,7 +83,6 @@ class NetherlandsGeographyProvider implements CountryAddressAreaMetadataProvider
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Dutch administrative terms.
         return [
             'province' => 'Provincie',
             'municipality' => 'Gemeente',

@@ -18,7 +18,7 @@ describe('Shipping Conditions', function (): void {
         Cart::addShipping('Standard Shipping', 10.00);
 
         expect(Cart::getConditions())->toHaveCount(1);
-        expect(Cart::total()->getAmount())->toBe(6000);  // 50 + 10 = 60.00 in cents
+        expect(Cart::total()->getAmount())->toBe(6000);
 
         $shipping = Cart::getConditions()->first();
         expect($shipping->getName())->toBe('Standard Shipping');
@@ -44,7 +44,7 @@ describe('Shipping Conditions', function (): void {
 
         expect($shippingConditions)->toHaveCount(1);
         expect($shippingConditions->first()->getName())->toBe('Express');
-        expect(Cart::total()->getAmount())->toBe(7500);  // 50 + 25 = 75.00 in cents
+        expect(Cart::total()->getAmount())->toBe(7500);
     });
 
     it('handles string shipping values', function (): void {
@@ -82,7 +82,6 @@ describe('Multiple Shipping Scenarios', function (): void {
         Cart::addDiscount('SAVE10', '-10%');
         Cart::addShipping('Shipping', 15.00);
 
-        // 100 - 10% = 90, then 90 + 15 = 105
         expect(Cart::total()->getAmount())->toBe(10500);
     });
 
@@ -91,8 +90,6 @@ describe('Multiple Shipping Scenarios', function (): void {
         Cart::addShipping('Shipping', 10.00);
         Cart::addTax('VAT', '10%');
 
-        // Tax applies to subtotal: 100 + 10% = 110
-        // Shipping applies to total: 110 + 10 = 120
         expect(Cart::total()->getAmount())->toBe(12000);
     });
 

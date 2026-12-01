@@ -22,84 +22,68 @@ describe('CancellationReason Enum', function (): void {
     });
 
     it('correctly identifies reasons requiring customer contact', function (): void {
-        // Should contact customer
         expect(CancellationReason::OUT_OF_STOCK->requiresCustomerContact())->toBeTrue();
         expect(CancellationReason::INCORRECT_PRICING->requiresCustomerContact())->toBeTrue();
         expect(CancellationReason::UNABLE_TO_FULFILL->requiresCustomerContact())->toBeTrue();
         expect(CancellationReason::PAYMENT_FAILED->requiresCustomerContact())->toBeTrue();
         expect(CancellationReason::ADDRESS_NOT_SERVICEABLE->requiresCustomerContact())->toBeTrue();
 
-        // Should not contact customer
         expect(CancellationReason::CUSTOMER_REQUEST->requiresCustomerContact())->toBeFalse();
         expect(CancellationReason::CUSTOMER_CHANGED_MIND->requiresCustomerContact())->toBeFalse();
     });
 
     it('correctly identifies merchant responsibility', function (): void {
-        // Merchant responsibility
         expect(CancellationReason::OUT_OF_STOCK->isMerchantResponsibility())->toBeTrue();
         expect(CancellationReason::INCORRECT_PRICING->isMerchantResponsibility())->toBeTrue();
         expect(CancellationReason::UNABLE_TO_FULFILL->isMerchantResponsibility())->toBeTrue();
         expect(CancellationReason::DUPLICATE_ORDER->isMerchantResponsibility())->toBeTrue();
         expect(CancellationReason::SYSTEM_ERROR->isMerchantResponsibility())->toBeTrue();
 
-        // Not merchant responsibility
         expect(CancellationReason::CUSTOMER_REQUEST->isMerchantResponsibility())->toBeFalse();
         expect(CancellationReason::INCORRECT_ADDRESS->isMerchantResponsibility())->toBeFalse();
     });
 
     it('correctly identifies customer responsibility', function (): void {
-        // Customer responsibility
         expect(CancellationReason::CUSTOMER_REQUEST->isCustomerResponsibility())->toBeTrue();
         expect(CancellationReason::CUSTOMER_CHANGED_MIND->isCustomerResponsibility())->toBeTrue();
         expect(CancellationReason::CUSTOMER_ORDERED_BY_MISTAKE->isCustomerResponsibility())->toBeTrue();
         expect(CancellationReason::INCORRECT_ADDRESS->isCustomerResponsibility())->toBeTrue();
 
-        // Not customer responsibility
         expect(CancellationReason::OUT_OF_STOCK->isCustomerResponsibility())->toBeFalse();
         expect(CancellationReason::PAYMENT_FAILED->isCustomerResponsibility())->toBeFalse();
     });
 
     it('correctly identifies delivery issues', function (): void {
-        // Delivery issues
         expect(CancellationReason::INCORRECT_ADDRESS->isDeliveryIssue())->toBeTrue();
         expect(CancellationReason::ADDRESS_NOT_SERVICEABLE->isDeliveryIssue())->toBeTrue();
         expect(CancellationReason::DELIVERY_NOT_AVAILABLE->isDeliveryIssue())->toBeTrue();
 
-        // Not delivery issues
         expect(CancellationReason::CUSTOMER_REQUEST->isDeliveryIssue())->toBeFalse();
         expect(CancellationReason::OUT_OF_STOCK->isDeliveryIssue())->toBeFalse();
     });
 
     it('correctly identifies payment issues', function (): void {
-        // Payment issues
         expect(CancellationReason::PAYMENT_FAILED->isPaymentIssue())->toBeTrue();
         expect(CancellationReason::PAYMENT_PENDING_TOO_LONG->isPaymentIssue())->toBeTrue();
 
-        // Not payment issues
         expect(CancellationReason::CUSTOMER_REQUEST->isPaymentIssue())->toBeFalse();
         expect(CancellationReason::OUT_OF_STOCK->isPaymentIssue())->toBeFalse();
     });
 
     it('returns correct categories', function (): void {
-        // Customer-Initiated
         expect(CancellationReason::CUSTOMER_REQUEST->getCategory())->toBe('Customer-Initiated');
         expect(CancellationReason::CUSTOMER_CHANGED_MIND->getCategory())->toBe('Customer-Initiated');
 
-        // Merchant-Initiated
         expect(CancellationReason::OUT_OF_STOCK->getCategory())->toBe('Merchant-Initiated');
         expect(CancellationReason::DUPLICATE_ORDER->getCategory())->toBe('Merchant-Initiated');
 
-        // Delivery Issue
         expect(CancellationReason::INCORRECT_ADDRESS->getCategory())->toBe('Delivery Issue');
         expect(CancellationReason::ADDRESS_NOT_SERVICEABLE->getCategory())->toBe('Delivery Issue');
 
-        // Payment Issue
         expect(CancellationReason::PAYMENT_FAILED->getCategory())->toBe('Payment Issue');
 
-        // System Error
         expect(CancellationReason::SYSTEM_ERROR->getCategory())->toBe('System Error');
 
-        // Other
         expect(CancellationReason::OTHER->getCategory())->toBe('Other');
     });
 
@@ -145,7 +129,6 @@ describe('CancellationReason Enum', function (): void {
         expect(CancellationReason::fromString('CUSTOMER_REQUEST'))->toBe(CancellationReason::CUSTOMER_REQUEST);
         expect(CancellationReason::fromString('out_of_stock'))->toBe(CancellationReason::OUT_OF_STOCK);
 
-        // Unknown reason returns null
         expect(CancellationReason::fromString('unknown_reason'))->toBeNull();
     });
 });

@@ -66,7 +66,6 @@ describe('InventoryOwnerScope retention', function (): void {
             }
         });
 
-        // Resolve the trusted tenant before measuring business queries.
         OwnerContext::resolve();
 
         DB::enableQueryLog();

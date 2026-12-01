@@ -98,7 +98,6 @@ it('retries the host transaction when recording hits a serialization failure', f
     DB::transaction(function () use ($order, $propertyId, $propertyTable, $secondConnection, &$attempts): void {
         $attempts++;
 
-        // Establish this attempt snapshot before the concurrent commit.
         TrackedProperty::query()->withoutOwnerScope()->findOrFail($propertyId);
 
         if ($attempts === 1) {

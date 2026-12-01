@@ -70,7 +70,6 @@ final class MerchantStatementResource extends Resource
      */
     public static function getEloquentQuery(): Builder
     {
-        // Admin resource: bypass owner scope to show all statements network-wide.
         /** @var Builder<MerchantStatement> $query */
         $query = parent::getEloquentQuery();
 

@@ -150,7 +150,6 @@ final class CheckoutReservationService implements CheckoutReservationServiceInte
             return $this->outcome($group);
         }
 
-        // Return the conflict so the transaction commits any expiration cleanup first.
         return new ReservationReferenceConflict(
             $reference,
             'A reservation for this reference already exists in state: ' . $group->status,

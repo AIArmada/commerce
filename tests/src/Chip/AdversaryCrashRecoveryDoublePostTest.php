@@ -78,11 +78,8 @@ it('does not re-post a purchase when the idempotency cache is lost after a succe
 
     $api->create($requestData);
 
-    // Simulate process death / cache eviction between the remote POST and
-    // the idempotency-cache write: the lock is gone and nothing was stored.
     $cache->flush();
 
-    // Retry with the identical stable key must replay, not re-post.
     $api->create($requestData);
 
     expect($posts)->toBe(1, 'Crash-after-post caused a second remote purchase: the customer is charged twice.');

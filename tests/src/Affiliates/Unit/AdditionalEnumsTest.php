@@ -13,7 +13,6 @@ use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalStatus;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\Affiliates\States\Pending;
 
-// CommissionRuleType Tests
 test('CommissionRuleType enum has all expected cases', function (): void {
     expect(CommissionRuleType::cases())->toHaveCount(12);
 
@@ -68,7 +67,6 @@ test('CommissionRuleType identifies the four performance bonus types', function 
         ->and(CommissionRuleType::Product->isPerformanceBonus())->toBeFalse();
 });
 
-// FraudSignalStatus Tests
 test('FraudSignalStatus enum has all expected cases', function (): void {
     expect(FraudSignalStatus::cases())->toHaveCount(4);
 
@@ -92,7 +90,6 @@ test('FraudSignalStatus color returns correct colors', function (): void {
     expect(FraudSignalStatus::Confirmed->color())->toBe('danger');
 });
 
-// MembershipStatus Tests
 test('MembershipStatus enum has all expected cases', function (): void {
     expect(MembershipStatus::cases())->toHaveCount(4);
 
@@ -116,7 +113,6 @@ test('MembershipStatus color returns correct colors', function (): void {
     expect(MembershipStatus::Suspended->color())->toBe('gray');
 });
 
-// PayoutMethodType Tests
 test('PayoutMethodType enum has all expected cases', function (): void {
     expect(PayoutMethodType::cases())->toHaveCount(9);
 
@@ -155,7 +151,6 @@ test('PayoutMethodType icon returns correct icons', function (): void {
     expect(PayoutMethodType::Crypto->icon())->toBe('heroicon-o-currency-dollar');
 });
 
-// ProgramStatus Tests
 test('ProgramStatus enum has all expected cases', function (): void {
     expect(ProgramStatus::cases())->toHaveCount(4);
 
@@ -179,7 +174,6 @@ test('ProgramStatus color returns correct colors', function (): void {
     expect(ProgramStatus::Archived->color())->toBe('danger');
 });
 
-// RankQualificationReason Tests
 test('RankQualificationReason enum has all expected cases', function (): void {
     expect(RankQualificationReason::cases())->toHaveCount(4);
 
@@ -196,7 +190,6 @@ test('RankQualificationReason label returns correct labels', function (): void {
     expect(RankQualificationReason::Initial->label())->toBe('Initial Rank');
 });
 
-// RegistrationApprovalMode Tests
 test('RegistrationApprovalMode enum has all expected cases', function (): void {
     expect(RegistrationApprovalMode::cases())->toHaveCount(3);
 
@@ -223,7 +216,6 @@ test('RegistrationApprovalMode defaultStatus returns correct statuses', function
     expect(RegistrationApprovalMode::Admin->defaultStatus())->toBe(Pending::class);
 });
 
-// FraudSeverity Tests (already partially covered, adding full coverage)
 test('FraudSeverity enum has all expected cases', function (): void {
     expect(FraudSeverity::cases())->toHaveCount(4);
 

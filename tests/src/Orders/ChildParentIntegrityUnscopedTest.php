@@ -12,11 +12,6 @@ use AIArmada\Orders\States\Created;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Str;
 
-/*
- * ORD-01 regression: parent reference integrity still holds when owner
- * scoping is disabled. Existence validation must fail loud in that mode.
- */
-
 beforeEach(function (): void {
     config()->set('orders.owner.enabled', false);
 });

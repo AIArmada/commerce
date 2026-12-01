@@ -17,7 +17,6 @@ function seedAffiliatePayoutSettings(int $minimumAmount, array $map): void
 
 describe('PayoutMinimums settings', function (): void {
     beforeEach(function (): void {
-        // Settings cache outlives RefreshDatabase rollbacks within a process.
         Artisan::call('settings:clear-cache');
     });
 
@@ -34,8 +33,6 @@ describe('PayoutMinimums settings', function (): void {
             'affiliates.payouts.minimum_amounts_by_currency' => ['USD' => 10000],
         ]);
 
-        // An unloadable settings object: property access throws before any
-        // value is read, exercising the config fallback branch.
         $unloadable = (new ReflectionClass(AffiliatePayoutSettings::class))->newInstanceWithoutConstructor();
         app()->instance(AffiliatePayoutSettings::class, $unloadable);
 

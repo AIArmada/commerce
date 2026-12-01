@@ -133,21 +133,17 @@ describe('FieldNameConverter', function (): void {
 
         $converted = FieldNameConverter::convert($input);
 
-        // Order level
         expect($converted)->toHaveKey('txlogisticId', 'ORDER123');
         expect($converted)->toHaveKey('billCode', 'TN123');
         expect($converted)->not->toHaveKey('orderId');
         expect($converted)->not->toHaveKey('trackingNumber');
 
-        // Sender
         expect($converted['sender'])->toHaveKey('prov', 'Selangor');
         expect($converted['sender'])->not->toHaveKey('state');
 
-        // Receiver
         expect($converted['receiver'])->toHaveKey('prov', 'Kuala Lumpur');
         expect($converted['receiver'])->not->toHaveKey('state');
 
-        // Items
         expect($converted['items'][0])->toHaveKey('itemName', 'Product 1');
         expect($converted['items'][0])->toHaveKey('number', 2);
         expect($converted['items'][0])->toHaveKey('itemValue', '50.00');
@@ -157,7 +153,6 @@ describe('FieldNameConverter', function (): void {
         expect($converted['items'][0])->not->toHaveKey('priceMinor');
         expect($converted['items'][0])->not->toHaveKey('description');
 
-        // PackageInfo
         expect($converted['packageInfo'])->toHaveKey('packageQuantity', 1);
         expect($converted['packageInfo'])->toHaveKey('packageValue', '100.00');
         expect($converted['packageInfo'])->not->toHaveKey('quantity');
@@ -190,7 +185,6 @@ describe('FieldNameConverter', function (): void {
 
         $converted = FieldNameConverter::convert($input);
 
-        // Should preserve API field names
         expect($converted)->toHaveKey('txlogisticId', 'ORDER123');
         expect($converted)->toHaveKey('billCode', 'TN123');
         expect($converted['sender'])->toHaveKey('prov', 'Selangor');

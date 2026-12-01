@@ -14,16 +14,11 @@ use AIArmada\Shipping\Data\TrackingData;
 use AIArmada\Shipping\Data\TrackingStatus;
 use AIArmada\Shipping\Drivers\NullShippingDriver;
 
-// ============================================
-// NullShippingDriver Tests
-// ============================================
-
 beforeEach(function (): void {
     $this->driver = new NullShippingDriver;
 });
 
 it('reports all capabilities as supported', function (): void {
-    // Null driver supports everything for testing purposes
     expect($this->driver->supports(DriverCapability::RateQuotes))->toBeTrue();
     expect($this->driver->supports(DriverCapability::Tracking))->toBeTrue();
     expect($this->driver->supports(DriverCapability::LabelGeneration))->toBeTrue();

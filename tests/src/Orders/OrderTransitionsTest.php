@@ -124,7 +124,6 @@ describe('Order Transitions', function (): void {
                 'paid_at' => now(),
             ]);
 
-            // Create a payment
             $payment = OrderPayment::create([
                 'order_id' => $order->id,
                 'gateway' => 'stripe',
@@ -134,7 +133,7 @@ describe('Order Transitions', function (): void {
                 'paid_at' => now(),
             ]);
 
-            $transition = new OrderCanceled($order, 'Customer request', null, true); // issueRefund = true
+            $transition = new OrderCanceled($order, 'Customer request', null, true);
             $result = $transition->handle();
 
             expect($result)->toBe($order);

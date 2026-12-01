@@ -62,7 +62,6 @@ final class CalculatePricingStep extends AbstractCheckoutStep
             $subtotal += $lineTotal;
         }
 
-        // Apply any pricing rules if pricing package is available
         if (app()->bound(PriceCalculatorInterface::class)) {
             $pricingData = $this->applyPricingRules($session, $pricingData, $subtotal);
             $subtotal = $pricingData['subtotal'] ?? $subtotal;
@@ -272,9 +271,6 @@ final class CalculatePricingStep extends AbstractCheckoutStep
         $modelIsGlobal = $modelOwnerType === null && $modelOwnerId === null;
 
         if (! OwnerScopeConfigFactory::fromConfig('checkout.owner')->enabled) {
-            // No tenant boundary is configured, so only a definite
-            // cross-tenant pair (both sides owned, and different) is
-            // rejected. Global catalog models stay usable either way.
             return $modelIsGlobal || ($sessionOwnerType === null && $sessionOwnerId === null);
         }
 

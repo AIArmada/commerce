@@ -69,7 +69,6 @@ class HungaryGeographyProvider implements CountryAddressAreaMetadataProvider, Co
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Hungarian administrative terms.
         return [
             'county' => 'Vármegye',
             'city_with_county_rights' => 'Megyei Jogú Város',

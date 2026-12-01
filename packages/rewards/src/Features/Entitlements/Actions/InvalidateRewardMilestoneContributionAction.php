@@ -56,8 +56,6 @@ final readonly class InvalidateRewardMilestoneContributionAction
             ? CarbonImmutable::now('UTC')
             : CarbonImmutable::parse($revokedAt)->setTimezone('UTC');
 
-        // The program is the tenant boundary: prove the contribution's
-        // cycle's program is in the current owner scope before any lock.
         RewardMilestoneGuard::findOrFail($contribution);
 
         $contributionId = $contribution instanceof RewardMilestoneContribution

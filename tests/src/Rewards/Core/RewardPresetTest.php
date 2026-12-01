@@ -73,8 +73,6 @@ it('blocks unfunded cash programs from reaching active through transitions', fun
 
     TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Ready);
 
-    // Finance scope: adapters exist, so the honest blocker is confirmed
-    // funding — activation still refuses, with a provable reason.
     expect(fn () => TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active))
         ->toThrow(InvalidArgumentException::class, 'no-confirmed-funding');
 });

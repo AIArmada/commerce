@@ -59,8 +59,6 @@ final readonly class SettleRewardRecoveryAction
             ? CarbonImmutable::now('UTC')
             : CarbonImmutable::parse($decidedAt)->setTimezone('UTC');
 
-        // The program is the tenant boundary: prove the recovery's award's
-        // program is in the current owner scope before any lock.
         $resolved = RewardRecoveryGuard::findOrFail($recoveryId);
         $awardId = (string) $resolved->award_id;
 

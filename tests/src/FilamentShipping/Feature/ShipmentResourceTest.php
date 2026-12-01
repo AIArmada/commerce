@@ -10,10 +10,6 @@ use Filament\Tables\Table;
 
 uses(TestCase::class);
 
-// ============================================
-// ShipmentResource Tests
-// ============================================
-
 it('has standard CRUD pages', function (): void {
     $pages = ShipmentResource::getPages();
 

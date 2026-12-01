@@ -9,7 +9,6 @@ use Illuminate\Support\Facades\Schema;
 use Spatie\Activitylog\Support\LogOptions;
 
 beforeEach(function (): void {
-    // Create test table for the model
     Schema::dropIfExists('test_loggable_models');
     Schema::create('test_loggable_models', function (Blueprint $table): void {
         $table->id();
@@ -70,7 +69,6 @@ it('returns LogOptions with correct configuration', function (): void {
 it('generates correct event descriptions', function (): void {
     $model = createLoggableModel(['name', 'status'], 'test-log');
 
-    // Anonymous class gives a complex name, so we test the pattern
     $description = $model->getDescriptionForEvent('created');
     expect($description)->toEndWith('was created');
 

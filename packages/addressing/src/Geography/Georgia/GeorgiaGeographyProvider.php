@@ -69,7 +69,6 @@ class GeorgiaGeographyProvider implements CountryAddressAreaMetadataProvider, Co
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Regions are mkhare; other tiers use English headline terms.
         return [
             'region' => 'Mkhare',
             'autonomous_republic' => 'Autonomous Republic',
@@ -91,9 +90,6 @@ class GeorgiaGeographyProvider implements CountryAddressAreaMetadataProvider, Co
         $roles = [];
 
         foreach ($this->addressAreaSource()->areas() as $area) {
-            // Tbilisi is a level-1 root city (state kind); the four
-            // self-governing cities are level-2 and share the municipality
-            // assignment role with municipalities and districts.
             $areaRoles = match ($area->type) {
                 'region' => ['region'],
                 'autonomous_republic' => ['autonomous_republic'],

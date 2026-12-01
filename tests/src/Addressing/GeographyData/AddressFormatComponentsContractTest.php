@@ -38,17 +38,8 @@ function formatComponentKeys(mixed $node): array
 }
 
 it('references only provider-known component keys in every format definition', function (): void {
-    // Writer-computed keys that no provider defines. Writers live in consumer
-    // repos (bulk loader, Eloquent import); each entry here must name its
-    // writer or it does not belong.
     $syntheticKeys = [
-        // MY ruled 2026-10-08: town area name when the subdivision is
-        // town-like, else the daerah. Written by address writers (masjid
-        // bulk loader addr_components; Eloquent import paths).
         'postcode_partner',
-        // IT: 2-letter province code ("20121 Milano MI"), deterministically
-        // suppliable from any writer's province data. No provider level
-        // carries codes (levels carry names), so this key is writer-owned.
         'province_code',
     ];
 

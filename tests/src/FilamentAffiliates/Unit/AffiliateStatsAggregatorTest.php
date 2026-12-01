@@ -19,7 +19,6 @@ use Illuminate\Support\Str;
 beforeEach(function (): void {
     Affiliate::query()->delete();
     AffiliateConversion::query()->delete();
-    // Settings cache outlives RefreshDatabase rollbacks within a process.
     Artisan::call('settings:clear-cache');
 });
 

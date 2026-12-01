@@ -34,7 +34,6 @@ final readonly class PercentageRate
     {
         $value = mb_trim($value);
 
-        // Handle %10 format (prefix)
         if (str_starts_with($value, '%')) {
             $numericPart = mb_substr($value, 1);
 
@@ -48,18 +47,15 @@ final readonly class PercentageRate
                 throw new InvalidCartConditionException("Invalid percentage value: {$value}");
             }
 
-            // Positive percentage
             return new self((int) round($floatValue * 100));
         }
 
-        // Handle 10% format (suffix)
         if (! str_ends_with($value, '%')) {
             throw new InvalidCartConditionException("Percentage value must contain '%': {$value}");
         }
 
         $numericPart = mb_substr($value, 0, -1);
 
-        // Handle operators
         $sign = 1;
         if (str_starts_with($numericPart, '-')) {
             $sign = -1;
@@ -78,8 +74,6 @@ final readonly class PercentageRate
             throw new InvalidCartConditionException("Invalid percentage value: {$value}");
         }
 
-        // Convert to basis points: 10.50% → 1050
-        // Multiply by 100 to get basis points (since 1% = 100bp)
         $basisPoints = (int) round($floatValue * 100) * $sign;
 
         return new self($basisPoints);
@@ -228,13 +222,10 @@ final readonly class PercentageRate
         $remainder = $numerator % $denominator;
         $halfDenom = intdiv($denominator, 2);
 
-        // Exactly half?
         if (abs($remainder) === $halfDenom) {
-            // Round to even
             return ($quotient % 2 === 0) ? $quotient : $quotient + ($numerator >= 0 ? 1 : -1);
         }
 
-        // Not exactly half, use standard rounding
         if (abs($remainder) > $halfDenom) {
             return $quotient + ($numerator >= 0 ? 1 : -1);
         }

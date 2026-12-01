@@ -65,8 +65,6 @@ final readonly class SubmitRewardPayoutAction
             ? CarbonImmutable::now('UTC')
             : CarbonImmutable::parse($decidedAt)->setTimezone('UTC');
 
-        // Unlocked pre-read for the award id; every lock below is
-        // re-verified after acquisition in award -> request order.
         $pre = RewardPayoutRequest::query()->whereKey($requestId)->first();
 
         if (! $pre instanceof RewardPayoutRequest) {
@@ -81,10 +79,6 @@ final readonly class SubmitRewardPayoutAction
             throw new InvalidArgumentException('Recipient-owned payout submission is prohibited.');
         }
 
-        // The provider call, and the result recording, are mutually
-        // exclusive across concurrent submits for this request. The cache
-        // lock is only a contention guard: the durable Submitting transition
-        // below is the real fence, so an expired lock can never double-send.
         try {
             return Cache::lock('rewards:payout:' . $requestId, 30)->block(10, function () use (
                 $requestId,
@@ -130,9 +124,6 @@ final readonly class SubmitRewardPayoutAction
                     return $row->refresh();
                 });
 
-                // Provider call outside every transaction. The durable
-                // Submitting row blocks reversal/cancel/competing submits and
-                // preserves the replay-safe operation reference.
                 $outcome = app(RewardPayoutExecutor::class)->submit(RewardPayoutInstructionMapper::fromRequest($submission));
 
                 return $this->recordOutcome(
@@ -162,8 +153,6 @@ final readonly class SubmitRewardPayoutAction
         return DB::transaction(function () use ($requestId, $submissionToken, $outcome, $actorType, $actorId, $actorRole, $decided): RewardPayoutRequest {
             $pre = RewardPayoutRequest::query()->whereKey($requestId)->firstOrFail();
 
-            // Award -> request -> funding: the shared cross-domain order,
-            // so spend/release appends serialize with every other funder.
             app(RewardAwardLockApi::class)->lockScopedAward((string) $pre->award_id);
 
             $row = RewardPayoutRequest::query()->whereKey($requestId)->lockForUpdate()->firstOrFail();
@@ -199,9 +188,6 @@ final readonly class SubmitRewardPayoutAction
                 $this->appendSpend($row, $actorType, $actorId, $actorRole, $decided);
 
                 if (in_array($row->status, [RewardPayoutRequestStatus::Approved, RewardPayoutRequestStatus::Submitting], true)) {
-                    // An immediately-completed send still passes through
-                    // submitted: the machine forbids skipping it, and the
-                    // submitted instant is real provider evidence.
                     $row->forceFill([
                         'status' => RewardPayoutRequestStatus::Submitted,
                         'provider_reference' => $reference ?? $row->provider_reference,
@@ -231,8 +217,6 @@ final readonly class SubmitRewardPayoutAction
                 ];
 
                 if ($row->submitted_at !== null) {
-                    // A later attempt re-submitting: the first stamp
-                    // stands; the retry chains into evidence.
                     $evidence = $row->evidence ?? [];
                     $resubmits = $evidence['resubmits'] ?? [];
                     $resubmits[] = [
@@ -250,8 +234,6 @@ final readonly class SubmitRewardPayoutAction
             }
 
             if ($outcome->isUnknown()) {
-                // Uncertain stays uncertain: keep the reservation and the
-                // original operation; reconcile and accept late completion.
                 $row->forceFill([
                     'status' => RewardPayoutRequestStatus::Unknown,
                     'provider_reference' => $reference ?? $row->provider_reference,
@@ -272,7 +254,6 @@ final readonly class SubmitRewardPayoutAction
             if ($attempt <= 1) {
                 $fill['failed_at'] = $decided;
             } else {
-                // The first failure stamp stands; later attempts chain.
                 $evidence = $row->evidence ?? [];
                 $refailures = $evidence['refailures'] ?? [];
                 $refailures[] = [
@@ -379,8 +360,6 @@ final readonly class SubmitRewardPayoutAction
             $decided,
         );
 
-        // Spending consumes the reservation; the funded invariant counts
-        // reserved and net-spent separately, so both movements append.
         RewardBudgetLedger::append(
             RewardBudgetMovementKind::Release,
             "release:{$row->award_id}:spent",

@@ -426,9 +426,6 @@ final class CreateRegistrationsFromOrderAction
             return $total;
         }
 
-        // Some order writers leave total at its model default of zero. Keep a
-        // real zero for fully discounted lines, otherwise derive the line
-        // amount from the immutable order-item pricing snapshot.
         if ($orderItem->discountAmount > 0) {
             return 0;
         }

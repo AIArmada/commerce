@@ -182,9 +182,6 @@ final readonly class FulfillRewardBenefitAction
                 throw new InvalidArgumentException('Coupon fulfillment is no longer in flight.');
             }
 
-            // The coupon was already issued against frozen terms. Expiry or
-            // edits on the mutable catalog item must not strand that
-            // successful issue; the item row is locked only for the stock leg.
             $lockedItem = $this->lockItem($locked);
 
             $this->consumeAndIssue($locked, $lockedItem, $externalRef, $handoffEvidence, $actorType, $actorId, $actorRole, $decided);
@@ -299,8 +296,6 @@ final readonly class FulfillRewardBenefitAction
             throw new InvalidArgumentException('Coupon recipient is missing.');
         }
 
-        // Recipient-bound issuance through the bound coupon contract.
-        // Validation and usage recording refuse any other account.
         return app(RewardBenefitCouponFulfillment::class)->issue(RewardCouponMapper::grant($grant), $terms, $decided);
     }
 }

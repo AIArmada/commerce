@@ -21,8 +21,6 @@ final readonly class ResolveFeedbackInvitationTokenAction
         $maxAttempts = (int) config('feedback.security.invitation_rate_limit.max_attempts', 60);
         $decaySeconds = (int) config('feedback.security.invitation_rate_limit.decay_seconds', 60);
 
-        // The IP bucket throttles token enumeration; the token bucket throttles
-        // repeated re-resolution of one invitation.
         $ipKey = 'feedback-invitation-token-ip:' . (request()->ip() ?? 'console');
 
         if (! RateLimiter::attempt($ipKey, $maxAttempts, static fn (): bool => true, $decaySeconds)) {

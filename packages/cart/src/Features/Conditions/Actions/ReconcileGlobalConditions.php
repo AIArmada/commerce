@@ -48,8 +48,6 @@ final readonly class ReconcileGlobalConditions
         $stored = $cart->getStoredConditions()->getCondition($name);
         $dynamic = $cart->getDynamicConditions()->getCondition($name);
 
-        // A shared condition must never overwrite an unrelated user/provider
-        // condition simply because their display identifiers collide.
         foreach ([$stored, $dynamic] as $existing) {
             if ($existing !== null && $existing->getAttribute('is_global') !== true) {
                 return;

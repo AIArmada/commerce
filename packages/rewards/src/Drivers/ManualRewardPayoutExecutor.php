@@ -33,8 +33,6 @@ final class ManualRewardPayoutExecutor implements RewardPayoutExecutor
 
     public function cancel(RewardPayoutInstruction $request): bool
     {
-        // Manual operations never reach a provider: nothing holds them, so
-        // operator cancellation always confirms.
         return true;
     }
 
@@ -43,10 +41,5 @@ final class ManualRewardPayoutExecutor implements RewardPayoutExecutor
         return 'submitted';
     }
 
-    public function settle(RewardPayoutInstruction $request, string $externalStatus, array $context = []): void
-    {
-        // No provider-side ledger exists for manual operations; core owns
-        // the full settlement. The frozen snapshot on the request stays
-        // the operator's reconciliation authority.
-    }
+    public function settle(RewardPayoutInstruction $request, string $externalStatus, array $context = []): void {}
 }

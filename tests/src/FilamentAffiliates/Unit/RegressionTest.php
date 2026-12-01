@@ -93,7 +93,6 @@ function createRepairPayout(Affiliate $affiliate, array $overrides = []): Affili
     return $payout;
 }
 
-// Owner tuple is derived server-side from linked_user; tampered values stripped.
 it('resolves affiliate owner from linked user and strips tampered owner input', function (): void {
     $user = User::create(['name' => 'Linked', 'email' => 'linked@example.com', 'password' => 'secret']);
 
@@ -119,7 +118,6 @@ it('rejects unknown linked users and empty selections leave ownership untouched'
         ->and($resolved)->not->toHaveKey('owner_id');
 });
 
-// Payout rejection routes through the domain action (funds/conversions synced).
 it('rejects payouts through the domain action and returns conversions to approved', function (): void {
     $user = User::create(['name' => 'Rejector', 'email' => 'repair-rejector@example.com', 'password' => 'secret']);
     Permission::create(['name' => 'affiliates.payout.update', 'guard_name' => 'web']);
@@ -167,7 +165,6 @@ it('rejects payouts through the domain action and returns conversions to approve
         ->and($conversion->affiliate_payout_id)->toBeNull();
 });
 
-// Commission settings page is authorized and validated.
 it('gates commission settings behind affiliate management abilities', function (): void {
     $user = User::create(['name' => 'Guest', 'email' => 'repair-guest@example.com', 'password' => 'secret']);
     $this->actingAs($user);
@@ -200,7 +197,6 @@ it('validates commission rates and caps level rows', function (): void {
     expect($page->multi_level_rates)->toHaveCount(2);
 });
 
-// Registration creates users from explicit fields only.
 it('registers users from explicit fields and ignores stray input', function (): void {
     config(['affiliates.registration.enabled' => true]);
 
@@ -224,7 +220,6 @@ it('registers users from explicit fields and ignores stray input', function (): 
         ->and(Affiliate::query()->where('name', 'Stray Affiliate')->exists())->toBeTrue();
 });
 
-// Portal conversions use a single grouped whereIn.
 it('lists own and descendant conversions without leaking other affiliates', function (): void {
     config(['affiliates.upline.enabled' => true]);
 
@@ -265,7 +260,6 @@ it('lists own and descendant conversions without leaking other affiliates', func
         ->and($ids)->not->toContain($stranger->getKey());
 });
 
-// Export sanitizes formula cells, escapes PDF meta, and sanitizes filenames.
 it('sanitizes export cells and filenames against injection', function (): void {
     $affiliate = createRepairAffiliate(['code' => '=HYPERLINK("https://evil.example")']);
     $payout = createRepairPayout($affiliate, ['reference' => 'PAY/../../evil']);
@@ -308,7 +302,6 @@ it('escapes payout references in exported HTML', function (): void {
         ->and($html)->toContain('PAY-&lt;script&gt;');
 });
 
-// Bulk payout reports failure when every payout fails.
 it('marks bulk payout runs as failed when every payout fails', function (): void {
     $user = User::create(['name' => 'Bulk', 'email' => 'repair-bulk@example.com', 'password' => 'secret']);
     Permission::create(['name' => 'affiliates.payout.update', 'guard_name' => 'web']);
@@ -328,7 +321,6 @@ it('marks bulk payout runs as failed when every payout fails', function (): void
     expect($action->getStatus())->toBe(ActionStatus::Failure);
 });
 
-// Link generation validates scheme and host server-side.
 it('rejects off-host and non-http link targets', function (): void {
     $user = User::create(['name' => 'Links', 'email' => 'repair-links@example.com', 'password' => 'secret']);
     $this->actingAs($user);
@@ -357,7 +349,6 @@ it('rejects off-host and non-http link targets', function (): void {
         ->and(AffiliateLink::query()->where('affiliate_id', $affiliate->id)->exists())->toBeTrue();
 });
 
-// Upline widget clamps user-controlled depth.
 it('clamps upline visualization depth to a safe bound', function (): void {
     $widget = new UplineVisualizationWidget;
     $widget->updatedDepth(99);
@@ -369,7 +360,6 @@ it('clamps upline visualization depth to a safe bound', function (): void {
     expect($widget->depth)->toBe(1);
 });
 
-// Clipboard handlers use @js and admin codes are alpha-dash.
 it('uses js-safe clipboard handlers in portal blades', function (): void {
     $root = dirname(__DIR__, 4);
 
@@ -385,7 +375,6 @@ it('uses js-safe clipboard handlers in portal blades', function (): void {
     expect($form)->toContain('->alphaDash()');
 });
 
-// Payout affiliate picker is lazy and owner-aware.
 it('searches payout affiliates lazily instead of preloading every row', function (): void {
     $source = (string) file_get_contents(
         dirname(__DIR__, 4) . '/packages/filament-affiliates/src/Features/Payouts/EntryPoints/Filament/Resources/AffiliatePayoutResource.php'
@@ -396,7 +385,6 @@ it('searches payout affiliates lazily instead of preloading every row', function
         ->and($source)->not->toContain('->options(fn (): array => Affiliate::query()');
 });
 
-// Malformed custom report dates fall back instead of throwing.
 it('falls back to sane defaults for malformed custom report dates', function (): void {
     app()->instance(ReportingApi::class, new class
     {
@@ -478,7 +466,6 @@ it('orders swapped custom report dates instead of querying an empty range', func
         ->and($captured['end']->toDateString())->toBe('2025-02-10');
 });
 
-// Fraud navigation badge is cached per owner.
 it('caches the fraud signal navigation badge', function (): void {
     $affiliate = createRepairAffiliate();
 
@@ -496,6 +483,5 @@ it('caches the fraud signal navigation badge', function (): void {
 
     AffiliateFraudSignal::query()->delete();
 
-    // Cached value survives the underlying delete within the TTL window.
     expect(AffiliateFraudSignalResource::getNavigationBadge())->toBe('1');
 });

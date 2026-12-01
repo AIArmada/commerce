@@ -59,7 +59,6 @@ class MontenegroGeographyProvider implements CountryAddressAreaMetadataProvider,
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Municipalities are opštine.
         return [
             'municipality' => 'Opština',
         ];

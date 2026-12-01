@@ -182,7 +182,6 @@ test('prune removes archived entries older than the threshold', function (): voi
         title: 'New Archived',
     );
 
-    // Manually set archived_at timestamps
     NotificationInbox::where('id', $oldInbox->id)->update([
         'archived_at' => CarbonImmutable::now()->subDays(100),
     ]);

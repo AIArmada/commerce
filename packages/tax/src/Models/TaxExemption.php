@@ -222,10 +222,6 @@ class TaxExemption extends TaxModel implements Auditable
         return (string) config('tax.database.tables.tax_exemptions', 'tax_exemptions');
     }
 
-    // =========================================================================
-    // RELATIONSHIPS
-    // =========================================================================
-
     /**
      * The exemptable entity (Customer, User, etc.).
      *
@@ -245,10 +241,6 @@ class TaxExemption extends TaxModel implements Auditable
     {
         return $this->belongsTo(TaxZone::class, 'tax_zone_id');
     }
-
-    // =========================================================================
-    // SCOPES
-    // =========================================================================
 
     /**
      * @param  Builder<static>  $query
@@ -327,10 +319,6 @@ class TaxExemption extends TaxModel implements Auditable
         });
     }
 
-    // =========================================================================
-    // HELPERS
-    // =========================================================================
-
     public function isActive(): bool
     {
         if (! $this->status instanceof ApprovedState) {
@@ -375,7 +363,6 @@ class TaxExemption extends TaxModel implements Auditable
      */
     public function appliesToZone(?string $zoneId): bool
     {
-        // If no zone specified on exemption, it applies to all
         if ($this->tax_zone_id === null) {
             return true;
         }
@@ -407,10 +394,6 @@ class TaxExemption extends TaxModel implements Auditable
     {
         return app(ExpireExemptionAction::class)->execute($this);
     }
-
-    // =========================================================================
-    // ACTIVITY LOG
-    // =========================================================================
 
     public function getActivitylogOptions(): LogOptions
     {

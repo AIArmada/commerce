@@ -69,7 +69,6 @@ class MozambiqueGeographyProvider implements CountryAddressAreaMetadataProvider,
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Portuguese administrative terms.
         return [
             'province' => 'Província',
             'city' => 'Cidade',

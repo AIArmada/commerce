@@ -69,7 +69,6 @@ class BeninGeographyProvider implements CountryAddressAreaMetadataProvider, Coun
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Area names use French official forms.
         return [
             'department' => 'Département',
             'commune' => 'Commune',

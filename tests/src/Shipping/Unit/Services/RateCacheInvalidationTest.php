@@ -22,8 +22,6 @@ use ReflectionMethod;
 
 function rateCacheAddresses(): array
 {
-    // Unique per run: the file store persists across suite runs, so a fixed
-    // payload would hit leftovers cached by previous runs.
     $suffix = Str::lower(Str::random(12));
 
     $origin = new AddressData(

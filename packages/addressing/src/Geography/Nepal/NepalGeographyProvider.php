@@ -69,7 +69,6 @@ class NepalGeographyProvider implements CountryAddressAreaMetadataProvider, Coun
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Nepali administrative terms.
         return [
             'province' => 'Pradesh',
             'district' => 'Jilla',

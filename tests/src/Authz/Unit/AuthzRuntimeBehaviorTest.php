@@ -51,8 +51,6 @@ it('treats team-scoped assignments as global for the super-admin check', functio
     $owner = OwnerContext::resolve();
     expect($owner)->not->toBeNull();
 
-    // Single-tenant seeders scope every assignment to the owner; the
-    // global check must still see the role from a null-team context.
     setPermissionsTeamId($owner->getKey());
 
     $user = User::query()->create([

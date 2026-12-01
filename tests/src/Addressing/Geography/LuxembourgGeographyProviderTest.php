@@ -23,7 +23,6 @@ it('drops the 15 phantom and retired codes', function (): void {
 
     $codes = $source->postalCodes()->collect()->pluck('code')->all();
 
-    // 10 GeoNames-only phantoms + 4 retired street codes + L-4008.
     foreach (['L-3208', 'L-3556', 'L-4006', 'L-4007', 'L-4009', 'L-4100', 'L-7202', 'L-8007', 'L-8302', 'L-9203', 'L-3613', 'L-3923', 'L-4008', 'L-4262', 'L-6721'] as $dropped) {
         expect($codes)->not->toContain($dropped);
     }
@@ -35,8 +34,6 @@ it('files the airport code L-1110 dual with a Sandweiler primary', function (): 
 
     $legs = $source->postalCodes()->collect()->where('code', 'L-1110');
 
-    // CACLR TR: Sandweiler/Findel airport rows + Niederanven/Senningerberg
-    // Avenue de l'Aéroport; 2018 file: FINDEL/AEROPORT.
     expect($legs)->toHaveCount(2)
         ->and($legs->firstWhere('isPrimary', true)->areaSourceId)->toBe('lu:commune:sandweiler')
         ->and($legs->firstWhere('isPrimary', false)->areaSourceId)->toBe('lu:commune:niederanven');
@@ -49,13 +46,10 @@ it('pins the new-quarter fills and secondaries', function (): void {
     $postcodes = $source->postalCodes()->collect();
     $byCode = $postcodes->groupBy->code;
 
-    // New Esch-Grenz quarter singles + new Mondercange quarter + Boxhorn survivor.
     expect($byCode->get('L-4090')->sole()->areaSourceId)->toBe('lu:commune:esch-sur-alzette')
         ->and($byCode->get('L-3942')->sole()->areaSourceId)->toBe('lu:commune:mondercange')
         ->and($byCode->get('L-9741')->sole()->areaSourceId)->toBe('lu:commune:wincrange');
 
-    // Cross-commune secondaries: Belvaux streets span Esch+Sanem, Rue des
-    // Thermes spans Strassen+Bertrange, L-9378 grows to four legs.
     $secondary = static fn (string $code): array => $byCode->get($code)->where('isPrimary', false)->pluck('areaSourceId')->sort()->values()->all();
 
     expect($secondary('L-4374'))->toBe(['lu:commune:sanem'])
@@ -63,10 +57,6 @@ it('pins the new-quarter fills and secondaries', function (): void {
         ->and($byCode->get('L-9378'))->toHaveCount(4)
         ->and($byCode->get('L-9378')->firstWhere('isPrimary', true)->areaSourceId)->toBe('lu:commune:bourscheid');
 
-    // 2026-10-06 open-case retry: L-7533 Fischbach secondary dropped
-    // (BD-Adresses 18/18 Mersch + Nominatim Mersch-only); L-1634 keeps
-    // its Hesperange secondary (Turbelfiels/Itzig) and L-2632 its
-    // Luxembourg-city secondary, both confirmed against the same extract.
     expect($byCode->get('L-7533')->sole()->areaSourceId)->toBe('lu:commune:mersch')
         ->and($secondary('L-1634'))->toBe(['lu:commune:hesperange'])
         ->and($secondary('L-2632'))->toBe(['lu:commune:luxembourg-city']);

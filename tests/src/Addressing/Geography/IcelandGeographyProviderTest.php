@@ -37,7 +37,6 @@ it('pins the 174-code overlay with 4 neighbour-served duals', function (): void 
     $primary = static fn (string $code): string => (string) $byCode->get($code)->firstWhere('isPrimary', true)->areaSourceId;
     $secondary = static fn (string $code): ?string => ($row = $byCode->get($code)->firstWhere('isPrimary', false)) ? (string) $row->areaSourceId : null;
 
-    // Spot primaries across regions.
     expect($primary('101'))->toBe('is:municipality:reykjavik')
         ->and($primary('200'))->toBe('is:municipality:kopavogur')
         ->and($primary('300'))->toBe('is:municipality:akranes')
@@ -47,15 +46,12 @@ it('pins the 174-code overlay with 4 neighbour-served duals', function (): void 
         ->and($primary('800'))->toBe('is:municipality:arborg')
         ->and($primary('900'))->toBe('is:municipality:vestmannaeyjar');
 
-    // The 4 duals: 276 explicit + 3 neighbour-served (no register code
-    // names Tjörnes, Fljótsdalshreppur, or Ásahreppur).
     expect($secondary('276'))->toBe('is:municipality:hvalfjararsveit')
         ->and($primary('276'))->toBe('is:municipality:kjosarhreppur')
         ->and($secondary('641'))->toBe('is:municipality:tjorneshreppur')
         ->and($secondary('701'))->toBe('is:municipality:fljotsdalshreppur')
         ->and($secondary('851'))->toBe('is:municipality:asahreppur');
 
-    // Documented exclusions stay out (18 box + 150/155 + 512).
     expect($byCode->has('512'))->toBeFalse()
         ->and($byCode->has('150'))->toBeFalse()
         ->and($byCode->has('202'))->toBeFalse();

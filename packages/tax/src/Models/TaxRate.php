@@ -175,10 +175,6 @@ class TaxRate extends TaxModel implements Auditable
         }
     }
 
-    // =========================================================================
-    // STATIC HELPERS
-    // =========================================================================
-
     /**
      * Create a new factory instance for the model.
      */
@@ -192,10 +188,6 @@ class TaxRate extends TaxModel implements Auditable
         return (string) config('tax.database.tables.tax_rates', 'tax_rates');
     }
 
-    // =========================================================================
-    // RELATIONSHIPS
-    // =========================================================================
-
     /**
      * @return BelongsTo<TaxZone, $this>
      */
@@ -203,10 +195,6 @@ class TaxRate extends TaxModel implements Auditable
     {
         return $this->belongsTo(TaxZone::class, 'zone_id');
     }
-
-    // =========================================================================
-    // SCOPES
-    // =========================================================================
 
     /**
      * @param  Builder<static>  $query
@@ -251,10 +239,6 @@ class TaxRate extends TaxModel implements Auditable
     {
         return $query->where('zone_id', $zoneId);
     }
-
-    // =========================================================================
-    // HELPERS
-    // =========================================================================
 
     public function getEffectiveFromAttribute(?string $value): ?CarbonImmutable
     {
@@ -357,10 +341,6 @@ class TaxRate extends TaxModel implements Auditable
     {
         return number_format($this->getRatePercentage(), is_int($this->requiredRate()) ? 2 : 3) . '%';
     }
-
-    // =========================================================================
-    // ACTIVITY LOG
-    // =========================================================================
 
     public function getActivitylogOptions(): LogOptions
     {

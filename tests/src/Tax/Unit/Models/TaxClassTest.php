@@ -206,7 +206,6 @@ describe('TaxClass', function () use ($bindTaxOwnerForScoping): void {
 
         $taxClass->update(['name' => 'Updated Name']);
 
-        // No audits table in the test DB, so assert the audit contract holds and updates persist.
         $this->assertInstanceOf(Auditable::class, $taxClass);
         $this->assertEquals('Updated Name', $taxClass->refresh()->name);
     });
@@ -248,7 +247,6 @@ describe('TaxClass', function () use ($bindTaxOwnerForScoping): void {
             'is_active' => true,
         ]);
 
-        // When owner is null and includeGlobal=true (default), returns records where owner_id is null
         $classes = TaxClass::forOwner(null)->get();
 
         $this->assertCount(1, $classes);
@@ -268,7 +266,6 @@ describe('TaxClass', function () use ($bindTaxOwnerForScoping): void {
             'is_active' => true,
         ]));
 
-        // When owner is null and includeGlobal=false, returns records where both owner_type and owner_id are null
         $classes = TaxClass::forOwner(null, includeGlobal: false)->get();
 
         $this->assertCount(1, $classes);

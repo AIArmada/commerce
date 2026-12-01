@@ -161,10 +161,6 @@ class Category extends Model implements Auditable, HasMedia
         return $scoped;
     }
 
-    // =========================================================================
-    // RELATIONSHIPS
-    // =========================================================================
-
     /**
      * Get the parent category.
      *
@@ -237,10 +233,6 @@ class Category extends Model implements Auditable, HasMedia
         OwnerQuery::applyToEloquentBuilder($query, $owner, $includeGlobal);
     }
 
-    // =========================================================================
-    // SPATIE MEDIALIBRARY
-    // =========================================================================
-
     public function registerMediaCollections(): void
     {
         /** @var array{mimes?:array<int,string>} $hero */
@@ -263,10 +255,6 @@ class Category extends Model implements Auditable, HasMedia
             ->acceptsMimeTypes($banner['mimes'] ?? ['image/jpeg', 'image/png', 'image/webp']);
     }
 
-    // =========================================================================
-    // SPATIE SLUGGABLE
-    // =========================================================================
-
     public function getSlugOptions(): SlugOptions
     {
         return SlugOptions::create()
@@ -280,10 +268,6 @@ class Category extends Model implements Auditable, HasMedia
     {
         return 'slug';
     }
-
-    // =========================================================================
-    // HIERARCHY HELPERS
-    // =========================================================================
 
     /**
      * Check if this is a root category.
@@ -314,7 +298,6 @@ class Category extends Model implements Auditable, HasMedia
             $parent = $category->parent;
             $parentKey = (string) $parent->getKey();
 
-            // Stop on revisit so legacy hierarchy cycles terminate.
             if (in_array($parentKey, $visited, true)) {
                 break;
             }
@@ -379,10 +362,6 @@ class Category extends Model implements Auditable, HasMedia
                 ->toArray(),
         ];
     }
-
-    // =========================================================================
-    // PRODUCT HELPERS
-    // =========================================================================
 
     /**
      * Get the distinct product count including descendants.
@@ -455,10 +434,6 @@ class Category extends Model implements Auditable, HasMedia
         return $query;
     }
 
-    // =========================================================================
-    // SCOPES
-    // =========================================================================
-
     public function scopeRoots(Builder $query): Builder
     {
         return $query->whereNull('parent_id');
@@ -488,10 +463,6 @@ class Category extends Model implements Auditable, HasMedia
     {
         return $query->orderBy('position');
     }
-
-    // =========================================================================
-    // BOOT
-    // =========================================================================
 
     protected static function booted(): void
     {

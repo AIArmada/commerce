@@ -69,7 +69,6 @@ class PanamaGeographyProvider implements CountryAddressAreaMetadataProvider, Cou
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Spanish administrative terms.
         return [
             'province' => 'Provincia',
             'indigenous_region' => 'Comarca Indígena',

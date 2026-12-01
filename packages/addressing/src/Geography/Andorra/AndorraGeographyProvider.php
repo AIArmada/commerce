@@ -75,7 +75,6 @@ class AndorraGeographyProvider implements CountryAddressAreaMetadataProvider, Co
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Andorra is Catalan-speaking; parishes are parròquies.
         return [
             'parish' => 'Parròquia',
         ];

@@ -259,8 +259,6 @@ beforeEach(function (): void {
     config()->set('communications.owner.include_global', false);
     config()->set('communications.owner.auto_assign_on_create', true);
 
-    // The owner scope snapshots its config at model boot; force a re-boot so
-    // each test queries with its own config instead of a stale snapshot.
     Model::clearBootedModels();
 });
 
@@ -293,8 +291,6 @@ test('actions reject out-of-scope records when the guard applies', function (str
         fn (): array => actionGuardFixtures(),
     );
 
-    // The guard message pins the action-layer lookup guard, not the model-layer
-    // saving hook, which rejects the same records with a different message.
     expect(fn () => actionGuardRun($case, $communication, $delivery, $attempt, $content, $event))
         ->toThrow(AuthorizationException::class, 'not accessible in the current owner scope');
 })->with(actionGuardCases());

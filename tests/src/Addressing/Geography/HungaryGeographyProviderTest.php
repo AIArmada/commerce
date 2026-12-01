@@ -39,21 +39,17 @@ it('links 3066 postcodes with the B16 single-leg fixes and fills', function (): 
 
     $byCode = $postcodes->groupBy->code;
 
-    // FIX-1: Tárkány is 2945/Kisbéri (hu.wiki + OSM); 2943 is Bábolna-only.
     expect($byCode->get('2943')->map->areaSourceId->values()->all())->toBe(['hu:district:komarom']);
 
-    // FIX-2: Meggyeskovácsi is 9757/Sárvári; 9764 is Csempeszkopács-only.
     expect($byCode->get('9764')->map->areaSourceId->values()->all())->toBe(['hu:district:szombathely'])
         ->and($byCode->get('9764')->where('isPrimary', true)->first()->areaSourceId)->toBe('hu:district:szombathely');
 
-    // GN-only codes held out (hu.wiki contradicts both).
     foreach (['2242', '3071'] as $bad) {
         expect($byCode->has($bad))->toBeFalse();
     }
 
     $primary = fn (string $code): string => $byCode->get($code)->where('isPrimary', true)->first()->areaSourceId;
 
-    // Fills: 3244 Parádfürdő, 3603 Sajóvárkony, 9719 Szentkirály.
     expect($primary('3244'))->toBe('hu:district:petervasara')
         ->and($primary('3603'))->toBe('hu:district:ozd')
         ->and($primary('9719'))->toBe('hu:district:szombathely')

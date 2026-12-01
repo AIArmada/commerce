@@ -166,8 +166,6 @@ it('repairs stale combination identity after a membership change instead of coll
 
     expect($blueVariant)->not->toBeNull();
 
-    // Unsupported direct pivot edit: the Blue variant now represents a new
-    // two-value combination, so its stored identity is stale.
     $blueVariant->optionValues()->sync([$blue->id, $red->id]);
 
     $second = app(GenerateVariants::class)->execute($product->fresh());
@@ -244,8 +242,6 @@ it('enforces the combination identity boundary and recovers a concurrent insert'
     ]);
     $winner->optionValues()->sync([$black->id]);
 
-    // The unique combination key is the application identity boundary that
-    // serializes concurrent generators.
     expect(fn () => Variant::create([
         'product_id' => $product->id,
         'name' => 'Concurrent Loser',

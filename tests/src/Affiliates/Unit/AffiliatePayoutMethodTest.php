@@ -11,7 +11,6 @@ use AIArmada\Affiliates\States\Active;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Validation\ValidationException;
 
-// AffiliatePayoutMethod Tests
 test('AffiliatePayoutMethod can be created with required fields', function (): void {
     $affiliate = Affiliate::create([
         'code' => 'PAY001',

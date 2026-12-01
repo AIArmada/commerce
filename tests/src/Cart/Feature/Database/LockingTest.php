@@ -14,7 +14,6 @@ describe('Database Locking with lockForUpdate', function (): void {
     it('prevents race conditions with lockForUpdate enabled', function (): void {
         Cart::add('concurrent-item', 'Concurrent Item', 50.00, 1);
 
-        // Simulate concurrent access
         $firstTotal = Cart::total()->getAmount();
         Cart::add('concurrent-item', 'Concurrent Item', 50.00, 1);
         $secondTotal = Cart::total()->getAmount();
@@ -52,7 +51,7 @@ describe('Database Locking with lockForUpdate', function (): void {
         Cart::add('fast-item', 'Fast Item', 25.00, 1);
 
         expect(Cart::get('fast-item'))->not->toBeNull();
-        expect(Cart::total()->getAmount())->toBe(2500);  // 25.00 as cents
+        expect(Cart::total()->getAmount())->toBe(2500);
     });
 });
 
@@ -62,15 +61,12 @@ describe('Optimistic Locking', function (): void {
         Cart::clear();
     });
 
-    /* Version tracking covered with real assertions by StorageVersionAndIdTest. */
-
     it('handles optimistic lock conflicts gracefully', function (): void {
         Cart::add('conflict-item', 'Conflict Item', 50.00, 1);
 
-        // Try to simulate a conflict scenario
         Cart::update('conflict-item', ['quantity' => 2]);
 
-        expect(Cart::get('conflict-item')->quantity)->toBe(3); // 1 + 2
+        expect(Cart::get('conflict-item')->quantity)->toBe(3);
     });
 });
 
@@ -92,7 +88,7 @@ describe('Locking Performance', function (): void {
         $endTime = microtime(true);
         $duration = $endTime - $startTime;
 
-        expect($duration)->toBeLessThan(5.0); // Increased for parallel test runs
+        expect($duration)->toBeLessThan(5.0);
         expect(Cart::count())->toBe(10);
     });
 
@@ -108,7 +104,7 @@ describe('Locking Performance', function (): void {
         $endTime = microtime(true);
         $duration = $endTime - $startTime;
 
-        expect($duration)->toBeLessThan(5.0); // Increased for parallel test runs
+        expect($duration)->toBeLessThan(5.0);
         expect(Cart::count())->toBe(10);
     });
 });
@@ -125,7 +121,7 @@ describe('Database Storage Operations', function (): void {
         $item = Cart::get('db-item');
         expect($item->id)->toBe('db-item');
         expect($item->name)->toBe('Database Item');
-        expect($item->price)->toBe(7500);  // 75.00 as cents
+        expect($item->price)->toBe(7500);
         expect($item->quantity)->toBe(2);
     });
 

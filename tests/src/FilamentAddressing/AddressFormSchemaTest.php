@@ -250,10 +250,8 @@ it('lists only provider state-kind roots in the state selector', function (): vo
     expect($options)->toHaveCount(4)
         ->and(array_values($options))->toEqualCanonicalizing(['England', 'Northern Ireland', 'Scotland', 'Wales']);
 
-    // Lower-tier rows stay in the database for City references.
     expect(State::query()->where('country_id', $country->getKey())->count())->toBe(221);
 
-    // Provider-less countries fall back to all states.
     $mo = AddressCountry::query()->where('iso2', 'MO')->firstOrFail();
 
     State::query()->create(['country_id' => $mo->getKey(), 'country_code' => 'MO', 'code' => 'MO-A', 'name' => 'Macao A']);

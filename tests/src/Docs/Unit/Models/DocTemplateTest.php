@@ -20,19 +20,16 @@ test('doc template relationships', function (): void {
 });
 
 test('doc template set as default logic', function (): void {
-    // Create existing default
     $default = DocTemplate::factory()->create([
         'doc_type' => 'invoice',
         'is_default' => true,
     ]);
 
-    // Create new template
     $new = DocTemplate::factory()->create([
         'doc_type' => 'invoice',
         'is_default' => false,
     ]);
 
-    // Set new as default
     app(DocumentTemplates::class)->setDefault((string) $new->getKey());
 
     expect($new->fresh()->is_default)->toBeTrue();
@@ -42,7 +39,6 @@ test('doc template set as default logic', function (): void {
 test('doc template set as default respects owner', function (): void {
     config(['docs.owner.enabled' => true]);
 
-    // Global default
     $global = DocTemplate::factory()->create([
         'doc_type' => 'invoice',
         'is_default' => true,
@@ -77,7 +73,6 @@ test('doc template set as default respects owner', function (): void {
 
     expect($ownedNew->fresh()->is_default)->toBeTrue();
     expect($ownedDefault->fresh()->is_default)->toBeFalse();
-    // Global should stay default for global context
     expect($global->fresh()->is_default)->toBeTrue();
 });
 

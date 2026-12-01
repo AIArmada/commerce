@@ -122,7 +122,6 @@ final class ImpersonateManager implements ImpersonationApi
             return false;
         }
 
-        // Resolve the configured guard and its provider before modifying either session.
         try {
             $this->getSessionGuard($sourceGuardName);
             $this->getSessionGuard($targetGuardName);

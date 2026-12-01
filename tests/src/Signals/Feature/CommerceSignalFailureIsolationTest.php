@@ -496,8 +496,6 @@ it('rolls recording writes back with an outer transaction rollback', function ()
         DB::transaction(function () use ($conversion): void {
             Event::dispatch(new AffiliateConversionRecorded($conversion->toData()));
 
-            // The recording must exist before the rollback; otherwise this
-            // test would also pass if recording silently became a no-op.
             expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(1);
 
             throw new RuntimeException('host rollback probe');
@@ -714,14 +712,6 @@ function isolationConcurrencyFailure(): QueryException
 
 function rollbackTestingTransactionToZero(): User
 {
-    // Reach a real transaction level zero: RefreshDatabase wraps every
-    // test in a transaction, so the listener's no-outer branch and a
-    // retryable host transaction are only reachable after rolling it
-    // back. Package-migration schema was committed before the testing
-    // transaction and survives; rows and tables created inside it do
-    // not, so the users fixture is rebuilt. Only use this in tests with
-    // no afterCommit dependencies: the testing manager still counts the
-    // rolled-back wrapping transaction as applicable.
     while (DB::transactionLevel() > 0) {
         DB::rollBack();
     }
@@ -964,8 +954,6 @@ it('marks deeper savepoint creation failures and propagates them unreported', fu
     $hookFailure = new RuntimeException('savepoint boom');
     $hookFired = false;
 
-    // Target the recording-owned transaction begin: the test and
-    // listener savepoints begin at or below the entry level plus one.
     DB::beforeStartingTransaction(function () use ($entryLevel, $hookFailure, &$hookFired): void {
         if (DB::transactionLevel() <= $entryLevel + 1) {
             return;
@@ -1136,10 +1124,6 @@ it('propagates control-originated lost connections unreported without an outer t
         'is_active' => true,
     ]);
 
-    // Control provenance beats recognition: a lost connection that
-    // escapes recording-owned machinery differing from the callback
-    // failure arrives marked, so the no-outer branch propagates it
-    // unreported instead of swallowing it as an exhausted retry.
     $lost = new QueryException('pgsql', 'ROLLBACK', [], new RuntimeException('SQLSTATE[08006]: Connection failure: server closed the connection unexpectedly'));
     $marker = CommerceSignalTransactionControlFailed::fromControlFailure($lost, new RuntimeException('callback boom'));
 
@@ -1327,9 +1311,6 @@ it('detects a released connection replaced with matching nesting and presence', 
     expect(RefreshDatabaseState::$inMemoryConnections)->not->toHaveKey('testing_weak');
 
     try {
-        // Direct insert: model events (activity log, auditing) are
-        // incidental here and their tables exist only on the testing
-        // connection.
         DB::table(config('signals.database.tables.tracked_properties', 'signal_tracked_properties'))->insert([
             'id' => (string) str()->uuid(),
             'owner_type' => $owner->getMorphClass(),
@@ -1358,12 +1339,6 @@ it('detects a released connection replaced with matching nesting and presence', 
             public function handle(object $source, TrackedProperty $property, array $properties): array
             {
                 if (! $this->swapped) {
-                    // No fixture-owned strong reference: the weak
-                    // reference observes whether the listener's retained
-                    // PDO keeps the entry connection alive across the
-                    // disconnect. A garbage collection pass makes the
-                    // observation deterministic even if the PDO
-                    // participates in reference cycles.
                     $entry = WeakReference::create(DB::getPdo());
                     $this->entryConnectionId = spl_object_id(DB::getPdo());
 
@@ -1385,8 +1360,6 @@ it('detects a released connection replaced with matching nesting and presence', 
         app()->instance('growth.signal_event_property_enricher', $probe);
 
         try {
-            // Explicit owner context: enrichment must not query the
-            // users table, which exists only on the testing connection.
             $order = isolationOrder($owner);
             $order->setRelation('owner', $owner);
 
@@ -1398,9 +1371,6 @@ it('detects a released connection replaced with matching nesting and presence', 
                 'source_event_class' => OrderPaid::class,
                 'recorder_method' => 'recordOrderPaid',
                 'phase' => 'recording',
-                // Only the connection leg fires: nesting and presence
-                // match exactly, so an integer-ID guard would swallow
-                // this once the replacement reuses the entry ID.
                 'entry_transaction_level' => 0,
                 'exit_transaction_level' => 0,
                 'entry_server_transaction' => false,
@@ -1411,10 +1381,6 @@ it('detects a released connection replaced with matching nesting and presence', 
             ])->and($e->getPrevious())->toBeInstanceOf(CommerceSignalRecordingFailed::class);
         }
 
-        // The entry PDO survived the disconnect because the listener
-        // retained it, so the replacement could not reuse its object
-        // ID. (No database assertions: the connection now points at a
-        // fresh empty database and the entry connection is gone.)
         expect($probe->swapped)->toBeTrue()
             ->and($probe->entrySurvivedDisconnect)->toBeTrue()
             ->and($probe->entryConnectionId)->not->toBeNull()
@@ -1461,17 +1427,9 @@ it('detects a replaced connection inside an outer transaction by instance', func
             public function handle(object $source, TrackedProperty $property, array $properties): array
             {
                 if (! $this->swapped) {
-                    // No fixture-owned strong reference: the weak
-                    // reference observes whether the listener's retained
-                    // PDO keeps the entry connection alive across the
-                    // disconnect.
                     $entry = WeakReference::create(DB::getPdo());
                     $depth = DB::transactionLevel();
 
-                    // Disconnecting resets the level counter to zero, so
-                    // rebuild matching nesting and presence on the
-                    // replacement with public API: only the connection
-                    // leg fires at the guard.
                     $connection = DB::connection();
                     $connection->disconnect();
                     gc_collect_cycles();
@@ -1492,10 +1450,6 @@ it('detects a replaced connection inside an outer transaction by instance', func
         app()->instance('growth.signal_event_property_enricher', $probe);
 
         try {
-            // Explicit owner context: enrichment must not query the
-            // users table, which exists only on the testing connection.
-            // No host-transaction wrapper either, so no rollback
-            // cascade can mask the guard failure.
             $order = isolationOrder($owner);
             $order->setRelation('owner', $owner);
 

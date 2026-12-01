@@ -16,7 +16,6 @@ it('pins the verified Mozambique tree of 10 provinces, Maputo City and 136 distr
 
     $byId = $areas->keyBy->sourceId;
 
-    // ISO 3166-2:MZ codes (Zambezia ships ASCII).
     expect($byId->get('mz:province:niassa')->code)->toBe('A')
         ->and($byId->get('mz:province:manica')->code)->toBe('B')
         ->and($byId->get('mz:province:gaza')->code)->toBe('G')
@@ -29,12 +28,10 @@ it('pins the verified Mozambique tree of 10 provinces, Maputo City and 136 distr
         ->and($byId->get('mz:province:sofala')->code)->toBe('S')
         ->and($byId->get('mz:province:tete')->code)->toBe('T');
 
-    // Maputo City's seven municipal districts (Maxixe stays city-only).
     expect($byId->get('mz:district:kampfumo')->parentSourceId)->toBe('mz:city:maputo-city')
         ->and($areas->where('parentSourceId', 'mz:city:maputo-city'))->toHaveCount(7)
         ->and($areas->where('sourceId', 'mz:district:maxixe'))->toHaveCount(0);
 
-    // Per-province district counts.
     $counts = $areas->where('level', 2)->countBy('parentSourceId');
 
     expect($counts->get('mz:province:nampula'))->toBe(18)
@@ -63,11 +60,9 @@ it('bundles the 145 district postcodes with 4 shared-code multis', function (): 
     $byCode = $postcodes->groupBy(static fn ($row): string => (string) $row->code);
     $primary = static fn (string $code): string => (string) $byCode->get($code)->firstWhere('isPrimary', true)->areaSourceId;
 
-    // UPU mozEn anchors: 1100 Maputo, 3314 Mecula.
     expect($primary('1100'))->toBe('mz:district:kampfumo')
         ->and($primary('3314'))->toBe('mz:district:mecula');
 
-    // M5 fill anchors (Mapanet cell + OSM containment).
     expect($primary('1304'))->toBe('mz:district:vilanculos')
         ->and($primary('1310'))->toBe('mz:district:panda')
         ->and($primary('1312'))->toBe('mz:district:zavala')
@@ -101,7 +96,6 @@ it('bundles the 145 district postcodes with 4 shared-code multis', function (): 
         ->and($primary('3310'))->toBe('mz:district:nipepe')
         ->and($primary('3311'))->toBe('mz:district:muembe');
 
-    // The four multis: 3206 + 3211 triples, 3301 + 2307 duals.
     $legs = static fn (string $code): array => $byCode->get($code)
         ->mapWithKeys(static fn ($row): array => [(string) $row->areaSourceId => $row->isPrimary])
         ->all();
@@ -111,7 +105,6 @@ it('bundles the 145 district postcodes with 4 shared-code multis', function (): 
         ->and($legs('3301'))->toBe(['mz:district:mecanhelas' => true, 'mz:district:mandimba' => false])
         ->and($legs('2307'))->toBe(['mz:district:mutarara' => true, 'mz:district:doa' => false]);
 
-    // Four districts stay codeless in every source.
     expect($postcodes->where('areaSourceId', 'mz:district:xai-xai'))->toHaveCount(0)
         ->and($postcodes->where('areaSourceId', 'mz:district:mogincual'))->toHaveCount(0)
         ->and($postcodes->where('areaSourceId', 'mz:district:nampula'))->toHaveCount(0)

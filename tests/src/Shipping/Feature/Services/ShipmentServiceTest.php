@@ -80,7 +80,7 @@ describe('ShipmentService', function (): void {
         expect($shipment->owner_type)->toBe('TestOwner');
         expect($shipment->items)->toHaveCount(1);
         expect($shipment->items->first()->name)->toBe('Test Item');
-        expect($shipment->total_weight)->toBe(1000); // 2 * 500
+        expect($shipment->total_weight)->toBe(1000);
     });
 
     it('enforces owner context when owner scoping is enabled', function (): void {
@@ -253,7 +253,7 @@ describe('ShipmentService', function (): void {
 
         $updated = $this->service->recalculateWeight($shipment);
 
-        expect($updated->total_weight)->toBe(700); // (3 * 200) + (1 * 100)
+        expect($updated->total_weight)->toBe(700);
     });
 
     it('sets delivered_at when status changes to delivered', function (): void {
@@ -300,7 +300,6 @@ describe('ShipmentService', function (): void {
             ],
         ]);
 
-        // Mock the shipping manager and driver
         $mockResult = CarrierOperationResult::succeeded(
             trackingNumber: 'TRACK123',
             carrierReference: 'CARRIER123',
@@ -313,10 +312,8 @@ describe('ShipmentService', function (): void {
         $this->manager = Mockery::mock(ShippingManager::class);
         $this->manager->shouldReceive('driver')->with('null')->andReturn($mockDriver);
 
-        // Bind the mock so the delegated Actions resolve it from the container
         app()->instance(ShippingManager::class, $this->manager);
 
-        // Create service with mocked manager
         $service = new ShipmentService($this->manager);
 
         $shipped = $service->ship($shipment);
@@ -335,7 +332,7 @@ describe('ShipmentService', function (): void {
             'owner_id' => 'test-owner-123',
             'reference' => 'TEST-SHIP',
             'carrier_code' => 'null',
-            'status' => Shipped::class, // Already shipped
+            'status' => Shipped::class,
             'origin_address' => [
                 'name' => 'Test Origin',
                 'phone' => '123-456-7890',

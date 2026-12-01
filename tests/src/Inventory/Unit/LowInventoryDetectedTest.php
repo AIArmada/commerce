@@ -34,7 +34,7 @@ describe('LowInventoryDetected', function (): void {
     it('get available returns correct quantity', function (): void {
         $event = new LowInventoryDetected($this->item, $this->level);
 
-        expect($event->getAvailable())->toBe(3); // 5 - 2 = 3
+        expect($event->getAvailable())->toBe(3);
     });
 
     it('get reorder point returns correct value', function (): void {
@@ -59,6 +59,6 @@ describe('LowInventoryDetected', function (): void {
 
         $event = new LowInventoryDetected($this->item, $levelWithoutReorderPoint);
 
-        expect($event->getReorderPoint())->toBe(10); // default value
+        expect($event->getReorderPoint())->toBe(10);
     });
 });

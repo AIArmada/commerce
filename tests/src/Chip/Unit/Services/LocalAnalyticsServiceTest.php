@@ -40,18 +40,16 @@ function createPurchase(array $attributes): Purchase
 it('calculates revenue metrics', function (): void {
     $now = CarbonImmutable::now();
 
-    // Current period purchase (Paid)
     createPurchase([
         'status' => 'paid',
-        'total_minor' => 10000, // 100.00
+        'total_minor' => 10000,
         'created_at' => $now,
     ]);
 
-    // Current period refunded
     createPurchase([
         'status' => 'refunded',
         'total_minor' => 5000,
-        'refund_amount_minor' => 5000, // 50.00
+        'refund_amount_minor' => 5000,
         'created_at' => $now,
     ]);
 
@@ -60,12 +58,11 @@ it('calculates revenue metrics', function (): void {
     createPurchase([
         'status' => 'refunded',
         'total_minor' => 7000,
-        'refund_amount_minor' => 2000, // 20.00
+        'refund_amount_minor' => 2000,
         'refundable_amount' => 5000,
         'created_at' => $now,
     ]);
 
-    // Previous period purchase (to test growth rate)
     createPurchase([
         'status' => 'paid',
         'total_minor' => 8000,
@@ -118,14 +115,12 @@ it('calculates payment method breakdown', function (): void {
 
     expect($breakdown)->toHaveCount(2);
 
-    // Card (3 attempts, 2 success)
     $card = collect($breakdown)->firstWhere('method', 'card');
     expect($card['attempts'])->toBe(3);
     expect($card['successful'])->toBe(2);
     expect($card['revenue'])->toBe(3000);
     expect($card['success_rate'])->toBe(66.67);
 
-    // FPX (1 attempt, 1 success)
     $fpx = collect($breakdown)->firstWhere('method', 'fpx');
     expect($fpx['attempts'])->toBe(2);
     expect($fpx['successful'])->toBe(2);

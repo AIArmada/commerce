@@ -231,8 +231,6 @@ final class Cart implements CheckoutableInterface
 
     private function checkoutTotalMinor(): int
     {
-        // Custom pipeline processors may return negative amounts; gateways
-        // only ever receive a non-negative total.
         return max(0, (int) $this->total()->getAmount());
     }
 

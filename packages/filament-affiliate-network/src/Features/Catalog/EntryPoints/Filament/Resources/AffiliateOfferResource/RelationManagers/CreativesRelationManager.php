@@ -62,8 +62,6 @@ final class CreativesRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
-            // Authorized network administration intentionally spans owners;
-            // the relationship still pins every row to this offer.
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->withoutGlobalScope(ScopesByBelongsToOwner::class)->with('media'))
             ->defaultSort('sort_order')->recordTitleAttribute('name')
             ->columns([

@@ -505,7 +505,7 @@ describe('AttributeValue Model', function (): void {
 
             $attributeValue = app(CustomAttributeValues::class)->set($product, 'typed_number', 42);
 
-            expect($attributeValue->typed_value)->toBe(42.0); // Numbers are cast to float
+            expect($attributeValue->typed_value)->toBe(42.0);
         });
 
         it('can get typed value for boolean', function (): void {

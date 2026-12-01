@@ -93,10 +93,6 @@ final class CheckoutService implements CheckoutServiceInterface
 
     public function resumeCheckout(string $sessionId): CheckoutSession
     {
-        // Session ids are UUID primary keys. Reject malformed ids before
-        // querying so garbage input never reaches the database. Owner
-        // isolation is enforced by the OwnerScope global scope, which fails
-        // closed without a resolved or explicit-global owner context.
         if (! Str::isUuid($sessionId)) {
             throw InvalidCheckoutStateException::sessionNotFound($sessionId);
         }
@@ -131,10 +127,6 @@ final class CheckoutService implements CheckoutServiceInterface
 
         try {
             return $this->withSessionOwnerContext($session, function () use ($session): CheckoutResult {
-                // Decide from the authoritative locked row before any transformer
-                // run or state mutation: a stale instance must never reopen a
-                // committed terminal session or complete an order for a redirect
-                // that is already awaiting its callback.
                 $verdict = DB::transaction(function () use ($session): string {
                     $this->lockAndRefreshSession($session);
 
@@ -232,10 +224,6 @@ final class CheckoutService implements CheckoutServiceInterface
         }
 
         return $this->withSessionOwnerContext($session, function () use ($session): CheckoutResult {
-            // Decide from the locked authoritative attempt classification so
-            // recovery eligibility and the claim agree on which generation
-            // owns the outcome. The payment step itself runs outside the
-            // transaction because it performs gateway I/O.
             $executionOrigin = DB::transaction(function () use ($session): ?PaymentFailureOrigin {
                 $this->lockAndRefreshSession($session);
 
@@ -261,15 +249,9 @@ final class CheckoutService implements CheckoutServiceInterface
                 }
 
                 if ($classification === PaymentAttemptOutcome::Recorded) {
-                    // The recorded outcome is authoritative and still in
-                    // flight: recovery may observe it but must not re-drive
-                    // the gateway or release a new generation.
                     return null;
                 }
 
-                // Mark exactly which attempt generation this explicit retry is
-                // allowed to reconcile, so the claim can adopt a crashed or
-                // uncertain attempt's frozen identity instead of abandoning it.
                 $paymentData = $session->payment_data ?? [];
                 $paymentData['retry_requested_for_attempt'] = $attempts;
 
@@ -369,10 +351,6 @@ final class CheckoutService implements CheckoutServiceInterface
         }
 
         return $this->withSessionOwnerContext($session, function () use ($session): CheckoutSession {
-            // Record the cancellation under a row lock first so concurrent
-            // cancels serialize: the loser sees Cancelled and throws instead
-            // of double-compensating. Compensation itself runs outside the
-            // transaction because it performs gateway I/O.
             DB::transaction(function () use ($session): void {
                 $this->lockAndRefreshSession($session);
 
@@ -425,8 +403,6 @@ final class CheckoutService implements CheckoutServiceInterface
                         return CheckoutResultFactory::success($session);
                     }
 
-                    // Fence: the callback must belong to the current attempt
-                    // generation, not merely to this checkout session.
                     $ownership = $this->attemptManager()->classifyCallbackOwnership(
                         $session,
                         $this->callbackAttemptEvidence($payload),
@@ -460,10 +436,6 @@ final class CheckoutService implements CheckoutServiceInterface
                         return CheckoutResultFactory::success($session);
                     }
 
-                    // Gateway retries re-deliver failure callbacks. A repeat for an
-                    // already-failed session must not rewrite error state or
-                    // re-dispatch failure notifications. (The cancel branch below
-                    // is already idempotent via canCancel().)
                     if ($session->status->is(PaymentFailed::class)) {
                         return CheckoutResultFactory::failed(
                             $session,
@@ -471,9 +443,6 @@ final class CheckoutService implements CheckoutServiceInterface
                         );
                     }
 
-                    // Fence: bind the failure to the attempt that owns it. A
-                    // failure is authoritative only for its own generation; an
-                    // obsolete receipt must not fail the active attempt.
                     $payloadPaymentId = $this->extractPaymentIdFromCallbackPayload($payload);
 
                     $ownership = $this->attemptManager()->classifyCallbackOwnership(
@@ -489,10 +458,6 @@ final class CheckoutService implements CheckoutServiceInterface
                         return CheckoutResultFactory::failed($session, $ownership->reason);
                     }
 
-                    // A verified failure is the attempt's durable outcome: record
-                    // it against the owning generation so an explicit retry can
-                    // release a replacement attempt instead of observing the
-                    // stale pending outcome forever.
                     $origin = $this->attemptManager()->recordDefinitiveFailure($session, $payloadPaymentId);
 
                     return $this->handleCheckoutFailureResult(
@@ -516,8 +481,6 @@ final class CheckoutService implements CheckoutServiceInterface
                 return CheckoutResultFactory::failed($session, 'Unknown callback type');
             };
 
-            // Join the action's transaction/lock when present. Direct callers
-            // still get an atomic ownership decision and guarded writes.
             return DB::transactionLevel() > 0
                 ? $handle()
                 : DB::transaction($handle);
@@ -640,9 +603,6 @@ final class CheckoutService implements CheckoutServiceInterface
 
     private function ensureProcessingStatus(CheckoutSession $session): void
     {
-        // PaymentProcessing already means the pipeline is mid-payment; never
-        // downgrade it to Processing, which would lose the in-flight attempt
-        // and make an explicit recovery look like a fresh checkout.
         if ($session->status->is(Processing::class) || $session->status->is(PaymentProcessing::class)) {
             return;
         }
@@ -906,9 +866,6 @@ final class CheckoutService implements CheckoutServiceInterface
             ? $e->origin
             : $this->attemptManager()->captureFailureOrigin($session);
 
-        // Claim a durable operation under the row lock. It captures the exact
-        // generation and resources this execution may compensate; a stale
-        // execution gets no token and observes the current owner instead.
         $operation = $this->attemptManager()->beginFailureOperation($session, $origin);
 
         if ($operation === null) {
@@ -954,12 +911,6 @@ final class CheckoutService implements CheckoutServiceInterface
             return $this->resolveObservedPaymentOutcome($session);
         }
 
-        // Returned step failures, validation failures, and callback-driven
-        // failures all claim the same operation token. The origin is the
-        // exact state the failing execution observed, never a fresh read of
-        // whichever generation happens to be current now. A newer generation
-        // or an outcome another flow owns means this result is stale: observe
-        // without compensating, failing, writing an error, or notifying.
         $operation = $this->attemptManager()->beginFailureOperation(
             $session,
             $origin ?? $result->failureOrigin ?? $this->attemptManager()->captureFailureOrigin($session),
@@ -1014,10 +965,6 @@ final class CheckoutService implements CheckoutServiceInterface
         }
 
         if ($paymentResult !== null) {
-            // Fence: the provider result must belong to the current attempt
-            // generation. A receipt for an older generation (or one whose
-            // generation cannot be proven before the create response) must
-            // never complete or mutate the active attempt.
             $ownership = $this->attemptManager()->classifyCallbackOwnership(
                 $session,
                 $this->callbackAttemptEvidence($payload),
@@ -1031,9 +978,6 @@ final class CheckoutService implements CheckoutServiceInterface
                     && $paymentResult->status === PaymentStatus::Completed
                     && is_string($paymentResult->paymentId)
                     && $paymentResult->paymentId !== '') {
-                    // A genuinely paid obsolete receipt is retained as
-                    // attempt-specific reconciliation evidence. It must not
-                    // replace the current payment or refund the winner.
                     $this->attemptManager()->recordObsoleteReceipt($session, [
                         'attempt' => $ownership->attempt,
                         'payment_id' => $paymentResult->paymentId,
@@ -1056,9 +1000,6 @@ final class CheckoutService implements CheckoutServiceInterface
                 return CheckoutResultFactory::failed($session, $ownership->reason);
             }
 
-            // Fence: a different payment id must not silently replace a known
-            // current payment id. Support callback-before-create-response when
-            // no payment id is known yet.
             $currentPaymentId = $session->payment_id;
             $resultPaymentId = $paymentResult->paymentId;
             if (is_string($currentPaymentId) && $currentPaymentId !== ''
@@ -1152,9 +1093,6 @@ final class CheckoutService implements CheckoutServiceInterface
             return CheckoutResultFactory::failed($session, 'Payment could not be verified');
         }
 
-        // Atomicity comes from HandleCheckoutPaymentCallback's transaction,
-        // which already holds the session row lock; a nested transaction here
-        // would only add a savepoint without changing rollback semantics.
         $this->dispatchPaymentCompleted($session);
 
         $states = $session->step_states ?? [];

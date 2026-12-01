@@ -66,9 +66,6 @@ use Illuminate\Support\Str;
 use function Pest\Laravel\mock;
 
 beforeEach(function (): void {
-    // Owner-scope config snapshots at model boot and the boot registry is
-    // static per worker process, so clear it for deterministic per-test
-    // scoping regardless of which tests ran earlier in this process.
     Model::clearBootedModels();
 });
 
@@ -742,9 +739,6 @@ describe('pricing priceable resolution', function (): void {
     });
 
     it('rejects a definite cross-tenant priceable even with owner mode off', function (): void {
-        // Product scoping stays off (set before first Product use, since
-        // scope config snapshots at model boot) so the batch load finds the
-        // row and the owner-consistency check itself must reject it.
         config()->set('checkout.owner.enabled', false);
         config()->set('products.owner.enabled', false);
 
@@ -1276,10 +1270,6 @@ describe('incomplete payment reference', function (): void {
 
 describe('callback transaction nesting', function (): void {
     it('completes a success callback without nested savepoints', function (): void {
-        // Cross-package CheckoutCompleted listeners (e.g. signals recording)
-        // legitimately open their own savepoints. Fake before the service
-        // resolves its dispatcher so this count measures checkout's own
-        // nesting only.
         Event::fake([CheckoutCompleted::class]);
 
         $registry = new CheckoutStepRegistry;
@@ -1357,8 +1347,6 @@ describe('gateway I/O outside transactions', function (): void {
             'currency' => 'MYR',
         ]);
 
-        // The test itself runs inside a transaction; the gateway call must
-        // observe that same baseline level, not a deeper pipeline level.
         $baselineLevel = DB::transactionLevel();
         $result = regressionCheckoutService($registry)->processCheckout($session);
 
@@ -1383,8 +1371,6 @@ describe('gateway I/O outside transactions', function (): void {
             ['validate_cart'],
             $tracker,
             static function (CheckoutSession $session, string $identifier): StepResult {
-                // Simulate a cancel callback winning the race while the
-                // gateway call was in flight.
                 CheckoutSessionStore::transitionStatus($session, Cancelled::class);
 
                 return StepResult::success($identifier);
@@ -1431,9 +1417,6 @@ describe('gateway I/O outside transactions', function (): void {
             PaymentResult::failed('unused'),
             $voidTracker,
             static function (CheckoutSession $session, PaymentRequest $request) use ($paymentManager): PaymentResult {
-                // A verified callback settles a different payment while this
-                // create call is still in flight. Its late response then
-                // identifies this run's now-orphaned provider payment.
                 $paymentManager->recordVerifiedOutcome($session, PaymentResult::success(
                     'pay_other_1',
                     amount: 1000,

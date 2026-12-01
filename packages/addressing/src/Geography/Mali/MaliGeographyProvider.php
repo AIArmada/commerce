@@ -69,7 +69,6 @@ class MaliGeographyProvider implements CountryAddressAreaMetadataProvider, Count
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // French administrative terms.
         return [
             'district' => 'District',
             'region' => 'Région',

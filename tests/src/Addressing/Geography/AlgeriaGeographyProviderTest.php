@@ -53,19 +53,16 @@ it('bundles the 3908 daira postcodes as single primary links', function (): void
 
     expect($primaries)->toHaveCount(3908);
 
-    // UPU dzaEn anchor: 16027 ALGIERS (Baraki office).
     expect((string) $primaries->get('16027')->areaSourceId)->toBe('dz:daira:alger:baraki')
         ->and((string) $primaries->get('01000')->areaSourceId)->toBe('dz:daira:adrar:adrar')
         ->and((string) $primaries->get('31000')->areaSourceId)->toBe('dz:daira:oran:oran')
         ->and((string) $primaries->get('30025')->areaSourceId)->toBe('dz:daira:ouargla:el-borma');
 
-    // M7 retargets: Aflou-wilaya offices to their JO dairas.
     expect((string) $primaries->get('03027')->areaSourceId)->toBe('dz:daira:aflou:oued-morra')
         ->and((string) $primaries->get('03041')->areaSourceId)->toBe('dz:daira:aflou:oued-morra')
         ->and((string) $primaries->get('03034')->areaSourceId)->toBe('dz:daira:aflou:aflou')
         ->and((string) $primaries->get('03013')->areaSourceId)->toBe('dz:daira:aflou:gueltat-sidi-saad');
 
-    // M7 retargets: Djelfa/Tiaret/Batna/Tebessa/Medea offices.
     expect((string) $primaries->get('17043')->areaSourceId)->toBe('dz:daira:ain-ouessara:birine')
         ->and((string) $primaries->get('17051')->areaSourceId)->toBe('dz:daira:ain-ouessara:sidi-ladjel')
         ->and((string) $primaries->get('17021')->areaSourceId)->toBe('dz:daira:messaad:faidh-el-botma')
@@ -75,12 +72,10 @@ it('bundles the 3908 daira postcodes as single primary links', function (): void
         ->and((string) $primaries->get('12043')->areaSourceId)->toBe('dz:daira:bir-el-ater:bir-el-ater')
         ->and((string) $primaries->get('26058')->areaSourceId)->toBe('dz:daira:medea:tablat');
 
-    // Deliberate keeps: BOD/Debdeb/Ain Smara are communes, not dairas.
     expect((string) $primaries->get('33003')->areaSourceId)->toBe('dz:daira:illizi:in-amenas')
         ->and((string) $primaries->get('33004')->areaSourceId)->toBe('dz:daira:illizi:in-amenas')
         ->and((string) $primaries->get('25006')->areaSourceId)->toBe('dz:daira:constantine:el-khroub');
 
-    // Per-wilaya primary counts (new wilayas carry mother-prefix codes).
     $areas = app(AlgeriaGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
     $counts = $primaries->countBy(static fn ($row) => (string) $areas->get((string) $row->areaSourceId)->parentSourceId);
 

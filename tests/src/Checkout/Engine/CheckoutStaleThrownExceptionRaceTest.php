@@ -728,9 +728,6 @@ function chk04EngineActiveRetryOutcome(string $sessionId, string $workdir): arra
 {
     $service = chk04EngineService(new Chk04EngineActiveClaimProcessor($workdir));
 
-    // The failure callback is only trustworthy once attempt 1 owns the
-    // session. Wait for the stale execution's gateway entry (which happens
-    // after its claim committed) before ending that generation.
     $deadline = microtime(true) + 60;
 
     while (DB::table('checkout_engine_creates')->where('session_id', $sessionId)->count() === 0) {
@@ -751,8 +748,6 @@ function chk04EngineActiveRetryOutcome(string $sessionId, string $workdir): arra
     $statusAfterCallback = $session->status->name();
     $rawStatusAfterCallback = (string) CheckoutSession::withoutOwnerScope()->whereKey($sessionId)->toBase()->value('status');
 
-    // The failed callback compensates the pre-payment steps; restore the prep
-    // state so this explicit retry can release the replacement generation.
     CheckoutSessionStore::setStepState($session, 'calculate_shipping', StepStatus::Completed);
     $rawStatusBeforeRetry = (string) CheckoutSession::withoutOwnerScope()->whereKey($sessionId)->toBase()->value('status');
 

@@ -69,7 +69,6 @@ class CentralAfricanRepublicGeographyProvider implements CountryAddressAreaMetad
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // French administrative terms.
         return [
             'prefecture' => 'Préfecture',
             'economic_prefecture' => 'Préfecture Économique',

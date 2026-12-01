@@ -18,16 +18,12 @@ final class NullRewardGratitudePlanner implements RewardGratitudePlanner
         string $recipientId,
         array $channels,
         CarbonImmutable $at,
-    ): void {
-        //
-    }
+    ): void {}
 
     public function cancelPendingFor(
         string $recipientType,
         string $recipientId,
         string $reason,
         CarbonImmutable $at,
-    ): void {
-        //
-    }
+    ): void {}
 }

@@ -54,17 +54,14 @@ test('einvoice submission validation helpers', function (): void {
 });
 
 test('einvoice portal url generation', function (): void {
-    // Sandbox default
     config(['docs.einvoice.sandbox' => true]);
 
     $sub = DocEInvoiceSubmission::factory()->create(['long_id' => '123456']);
     expect($sub->getPortalUrl())->toBe('https://preprod.myinvois.hasil.gov.my/document/123456');
 
-    // Production
     config(['docs.einvoice.sandbox' => false]);
     expect($sub->getPortalUrl())->toBe('https://myinvois.hasil.gov.my/document/123456');
 
-    // No long id
     app(DocumentEInvoiceSubmissions::class)->update((string) $sub->doc_id, (string) $sub->getKey(), ['long_id' => null]);
     expect($sub->refresh()->getPortalUrl())->toBeNull();
 });

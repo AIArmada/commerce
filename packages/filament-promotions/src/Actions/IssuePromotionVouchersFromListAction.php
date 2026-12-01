@@ -96,8 +96,6 @@ final class IssuePromotionVouchersFromListAction extends Action
      */
     private static function promotionOptions(): array
     {
-        // Owner scoping comes from the Promotion OwnerScope global; the
-        // limit keeps the select from hydrating the whole table.
         return Promotion::query()
             ->orderBy('name')
             ->limit(200)

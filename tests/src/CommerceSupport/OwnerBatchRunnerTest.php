@@ -42,10 +42,6 @@ function batchRunnerWithoutOwner(): void
     app()->instance(OwnerResolverInterface::class, new NullOwnerResolver);
 }
 
-// ---------------------------------------------------------------------------
-// Fixture model
-// ---------------------------------------------------------------------------
-
 final class BatchRunnerFixture extends Model implements OwnerScopeConfigurable
 {
     use HasOwner;
@@ -62,10 +58,6 @@ final class BatchRunnerFixture extends Model implements OwnerScopeConfigurable
         return OwnerScopeConfigFactory::fromConfig('batch_runner_test.owner');
     }
 }
-
-// ---------------------------------------------------------------------------
-// Owner discovery
-// ---------------------------------------------------------------------------
 
 it('discovers owners and runs callback per owner', function (): void {
     $ownerA = User::query()->create([
@@ -175,10 +167,6 @@ it('skips owner iteration when owner is disabled', function (): void {
     expect($callCount)->toBe(1);
 });
 
-// ---------------------------------------------------------------------------
-// forEach() collection
-// ---------------------------------------------------------------------------
-
 it('forEach collects per-owner results into a collection', function (): void {
     $ownerA = User::query()->create([
         'name' => 'ForEach A',
@@ -207,10 +195,6 @@ it('forEach collects per-owner results into a collection', function (): void {
 
     expect($results)->toHaveCount(2);
 });
-
-// ---------------------------------------------------------------------------
-// Reduction
-// ---------------------------------------------------------------------------
 
 it('reduces integer results into a sum via run()', function (): void {
     $ownerA = User::query()->create([
@@ -277,10 +261,6 @@ it('reduces array results into a merged sum via run()', function (): void {
         'errors' => 0,
     ]);
 });
-
-// ---------------------------------------------------------------------------
-// Explicit global handling
-// ---------------------------------------------------------------------------
 
 it('runs in explicit global when callback is invoked with null owner', function (): void {
     batchRunnerWithoutOwner();
@@ -396,10 +376,6 @@ it('deduplicates explicit global tuples when multiple global rows exist', functi
     expect($callCount)->toBe(2);
 });
 
-// ---------------------------------------------------------------------------
-// include_global suppression (scoped, without mutating config)
-// ---------------------------------------------------------------------------
-
 final class BatchRunnerIncludeFixture extends Model implements OwnerScopeConfigurable
 {
     use HasOwner;
@@ -446,12 +422,10 @@ it('suppresses include_global during iteration without touching config', functio
         return 0;
     });
 
-    // Each iteration sees only its own scope (1 row), never owner+global (2).
     expect($seenCounts->every(fn ($v): bool => $v === 1))->toBeTrue()
         ->and($seenConfig->every(fn ($v): bool => $v === true))->toBeTrue()
         ->and(config('batch_runner_include_test.owner.include_global'))->toBe(true);
 
-    // Outside the runner, include-global matching still applies.
     OwnerContext::withOwner($owner, function (): void {
         expect(BatchRunnerIncludeFixture::query()->count())->toBe(2);
     });
@@ -540,10 +514,6 @@ it('fails fast on malformed owner tuples before running callbacks', function ():
 
     expect($callCount)->toBe(0);
 });
-
-// ---------------------------------------------------------------------------
-// Model scope config fallback (no explicit ownerConfig keys)
-// ---------------------------------------------------------------------------
 
 it('falls back to the model scope config for include-global suppression', function (): void {
     $owner = User::query()->create([

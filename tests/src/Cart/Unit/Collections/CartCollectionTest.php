@@ -81,7 +81,7 @@ describe('CartCollection Totals and Subtotals', function (): void {
 
         $subtotal = $collection->subtotal();
 
-        expect($subtotal)->toBe(8000); // (10*2) + (20*3)
+        expect($subtotal)->toBe(8000);
     });
 
     it('calculates total', function (): void {
@@ -94,7 +94,7 @@ describe('CartCollection Totals and Subtotals', function (): void {
 
         $total = $collection->total();
 
-        expect($total)->toBe(6500); // 15 + (25*2)
+        expect($total)->toBe(6500);
     });
 
     it('calculates subtotal without conditions', function (): void {
@@ -120,7 +120,7 @@ describe('CartCollection Totals and Subtotals', function (): void {
 
         $total = $collection->totalWithoutConditions();
 
-        expect($total)->toBe(3500); // (10*2) + 15
+        expect($total)->toBe(3500);
     });
 
     it('converts to formatted array', function (): void {
@@ -220,16 +220,16 @@ describe('CartCollection Advanced Filtering', function (): void {
     });
 
     it('filters items by price range', function (): void {
-        $item1 = new CartItem('item-1', 'Item 1', 1000, 1);   // $10 in cents
-        $item2 = new CartItem('item-2', 'Item 2', 5000, 1);   // $50 in cents
-        $item3 = new CartItem('item-3', 'Item 3', 10000, 1);  // $100 in cents
+        $item1 = new CartItem('item-1', 'Item 1', 1000, 1);
+        $item2 = new CartItem('item-2', 'Item 2', 5000, 1);
+        $item3 = new CartItem('item-3', 'Item 3', 10000, 1);
 
         $collection = new CartCollection;
         $collection->addItem($item1);
         $collection->addItem($item2);
         $collection->addItem($item3);
 
-        $results = $collection->wherePriceBetween(2000, 8000);  // $20-$80 in cents
+        $results = $collection->wherePriceBetween(2000, 8000);
 
         expect($results->count())->toBe(1);
         expect($results->first()->id)->toBe('item-2');
@@ -265,8 +265,8 @@ describe('CartCollection Sorting', function (): void {
         $sorted = $collection->sortByPrice('asc');
         $values = $sorted->values();
 
-        expect($values->first()->price)->toBe(1000);  // 10.00 as cents
-        expect($values->last()->price)->toBe(5000);   // 50.00 as cents
+        expect($values->first()->price)->toBe(1000);
+        expect($values->last()->price)->toBe(5000);
     });
 
     it('sorts items by price descending', function (): void {
@@ -282,8 +282,8 @@ describe('CartCollection Sorting', function (): void {
         $sorted = $collection->sortByPrice('desc');
         $values = $sorted->values();
 
-        expect($values->first()->price)->toBe(5000);  // 50.00 as cents
-        expect($values->last()->price)->toBe(1000);   // 10.00 as cents
+        expect($values->first()->price)->toBe(5000);
+        expect($values->last()->price)->toBe(1000);
     });
 
     it('sorts items by quantity ascending', function (): void {

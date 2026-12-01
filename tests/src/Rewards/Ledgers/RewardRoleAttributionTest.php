@@ -106,13 +106,11 @@ it('emits actor-side candidates for unattributed facts and drops the sharer side
             ->and($candidate['recipient_id'])->toBe($actorId);
     }
 
-    // A Staff actor role must not collapse to Participant.
     expect(array_unique(array_map(
         static fn (array $candidate): string => $candidate['role']->value,
         $staffCandidates,
     )))->toBe([RewardBeneficiaryRole::Staff->value]);
 
-    // Attributed facts still fan out to both sides.
     $attributed = RewardLedgerFixtures::fact('src-cand-3', $sharerId, '2026-06-12T00:00:00Z', 'attendance', [
         'actorId' => $actorId,
     ]);
@@ -125,7 +123,6 @@ it('emits actor-side candidates for unattributed facts and drops the sharer side
 
     expect($roles)->toBe([RewardBeneficiaryRole::Participant->value, RewardBeneficiaryRole::Sharer->value]);
 
-    // Invalid and cancelled facts stay silent even when actor-bound.
     foreach ([['isValid' => false], ['isCancelled' => true]] as $index => $override) {
         $silent = RewardLedgerFixtures::fact('src-cand-silent-' . $index, $sharerId, '2026-06-12T00:00:00Z', 'attendance', [
             'actorId' => $actorId,
@@ -358,7 +355,6 @@ it('refuses milestone contributions that do not bind the contributor role to the
     $family = $program->family_key;
     $programId = (string) $program->getKey();
 
-    // Sharer-bound role on an unattributed fact: attribution stays mandatory.
     $unattributedReader = new FakeRewardSourceFactReader;
 
     expect(fn () => roleMilestoneRecord(
@@ -373,7 +369,6 @@ it('refuses milestone contributions that do not bind the contributor role to the
         ['isAttributed' => false],
     ))->toThrow(InvalidArgumentException::class, 'unattributed');
 
-    // Participant role where the recipient is only the sharer: wrong-side involvement.
     $wrongSideReader = new FakeRewardSourceFactReader;
 
     expect(fn () => roleMilestoneRecord(
@@ -388,7 +383,6 @@ it('refuses milestone contributions that do not bind the contributor role to the
         ['actorId' => (string) Str::uuid()],
     ))->toThrow(InvalidArgumentException::class, 'does not bind');
 
-    // Staff role on a non-staff actor: the actor role must match.
     $staffReader = new FakeRewardSourceFactReader;
 
     expect(fn () => roleMilestoneRecord(

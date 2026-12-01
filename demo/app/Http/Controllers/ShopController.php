@@ -116,7 +116,6 @@ final class ShopController extends Controller
             ->with('categories')
             ->where('status', ProductStatus::Active);
 
-        // Category filter
         if ($request->filled('category')) {
             $currentCategory = Category::query()
                 ->when(
@@ -131,7 +130,6 @@ final class ShopController extends Controller
             }
         }
 
-        // Search filter
         if ($request->filled('search')) {
             $query->where(function ($q) use ($request) {
                 $q->where('name', 'like', '%' . $request->search . '%')
@@ -140,7 +138,6 @@ final class ShopController extends Controller
             });
         }
 
-        // Price filter
         if ($request->filled('min_price')) {
             $query->where('price', '>=', (int) $request->min_price * 100);
         }
@@ -148,9 +145,6 @@ final class ShopController extends Controller
             $query->where('price', '<=', (int) $request->max_price * 100);
         }
 
-        // In-stock filtering is handled by the Inventory package in admin.
-
-        // Sorting
         $sort = $request->get('sort', 'newest');
         $query = match ($sort) {
             'price_asc' => $query->orderBy('price', 'asc'),
@@ -366,7 +360,6 @@ final class ShopController extends Controller
         if ($voucherCode) {
             Cart::removeVoucher($voucherCode);
 
-            // Also clean up session if it matches (for backwards compatibility/simplicity)
             $appliedInSession = session('applied_voucher');
             if ($appliedInSession === mb_strtoupper((string) $voucherCode)) {
                 session()->forget('applied_voucher');
@@ -375,7 +368,6 @@ final class ShopController extends Controller
             return back()->with('success', 'Voucher ' . mb_strtoupper((string) $voucherCode) . ' removed.');
         }
 
-        // Fallback for when no code provided (shouldn't happen with new UI)
         $appliedVoucher = session('applied_voucher');
 
         if ($appliedVoucher) {
@@ -398,7 +390,6 @@ final class ShopController extends Controller
 
         $this->removeDemoShippingCondition();
 
-        // Mark cart as checkout started for recovery tracking
         $identifier = Cart::getIdentifier();
         $snapshot = CartSnapshot::query()->forOwner()->where('identifier', $identifier)->first();
 
@@ -564,16 +555,13 @@ final class ShopController extends Controller
     {
         $this->ensureOrderAccessible($order);
 
-        // Clear cart and session
         Cart::clear();
         Cart::clearConditions();
         session()->forget(['cart_count', 'applied_voucher', 'pending_order_id', 'pending_affiliate_code', 'pending_voucher_code']);
 
-        // For demo: Simulate webhook if payment is still pending
-        // In production, CHIP sends the webhook to a public URL automatically
         if ((string) $order->status === 'pending_payment' && ($order->metadata['chip_purchase_id'] ?? null)) {
             $this->simulatePaymentWebhook($order);
-            $order->refresh(); // Reload to get updated status
+            $order->refresh();
         }
 
         $order->load('items', 'shippingAddress', 'billingAddress');
@@ -636,7 +624,6 @@ final class ShopController extends Controller
         if ($affiliate) {
             session(['affiliate_code' => $affiliate->code]);
 
-            // Track click
             $affiliate->increment('total_clicks');
         }
 
@@ -670,7 +657,6 @@ final class ShopController extends Controller
 
         $quantity = max(1, (int) $request->quantity);
 
-        // Clear cart and add single item
         Cart::clear();
         Cart::clearConditions();
 
@@ -905,7 +891,6 @@ final class ShopController extends Controller
 
         $owner = OwnerContext::resolve();
 
-        // Search for shipment if query provided
         $search = $request->get('tracking_number', $request->get('q', ''));
 
         if (is_string($search) && $search !== '') {
@@ -924,7 +909,6 @@ final class ShopController extends Controller
                 ->first();
         }
 
-        // Get recent shipments for display
         $recentShipments = JntOrder::query()
             ->when(
                 $owner,

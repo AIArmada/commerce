@@ -34,7 +34,6 @@ beforeEach(function (): void {
     Storage::fake('public');
 });
 
-// AffiliateProgramCreative Tests
 test('AffiliateProgramCreative can be created with required fields', function (): void {
     $program = AffiliateProgram::create([
         'name' => 'Creative Test Program',

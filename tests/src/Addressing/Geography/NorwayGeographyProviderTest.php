@@ -16,7 +16,6 @@ it('ships 17 L1 areas with 357 municipalities under L1 parents', function (): vo
         ->and($l2)->toHaveCount(357)
         ->and($l2->pluck('parentSourceId')->every(fn ($p) => $byId->has($p)))->toBeTrue();
 
-    // Post-2024 county scheme (Viken 30 split).
     expect($byId->get('no:county:oslo')->code)->toBe('03')
         ->and($byId->get('no:county:stfold')->code)->toBe('31')
         ->and($byId->get('no:county:akershus')->code)->toBe('32')
@@ -39,23 +38,19 @@ it('pins the B19 Bring pass: 5110 codes with 14 fills and 40 drops', function ()
     expect($byCode)->toHaveCount(5110)
         ->and($postcodes)->toHaveCount(5110);
 
-    // logg-nye fills.
     expect($byCode->get('1426')->first()->areaSourceId)->toBe('no:municipality:as')
         ->and($byCode->get('4075')->first()->areaSourceId)->toBe('no:municipality:stavanger')
         ->and($byCode->get('8866')->first()->areaSourceId)->toBe('no:municipality:alstahaug')
         ->and($byCode->get('9653')->first()->areaSourceId)->toBe('no:municipality:hammerfest');
 
-    // Svalbard gap fills.
     foreach (['9173', '9174', '9175', '9176'] as $code) {
         expect($byCode->get($code)->first()->areaSourceId)->toBe('no:arctic_region:svalbard');
     }
 
-    // Retired codes dropped.
     foreach (['0031', '2809', '4672', '6506', '8128', '9290'] as $code) {
         expect($byCode->has($code))->toBeFalse();
     }
 
-    // S-code holds: 0046/0047 out, 0018/0045 kept.
     expect($byCode->has('0046'))->toBeFalse()
         ->and($byCode->has('0047'))->toBeFalse()
         ->and($byCode->get('0018')->first()->areaSourceId)->toBe('no:municipality:oslo');

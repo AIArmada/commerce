@@ -96,7 +96,6 @@ describe('JntOrder model', function (): void {
 
         $scopedQuery = $order->scopeForOwner($query);
 
-        // Should return unchanged query
         expect($scopedQuery)->toBe($query);
     });
 });
@@ -263,21 +262,21 @@ describe('JntTrackingEvent model', function (): void {
 
     it('checks if event is delivered', function (): void {
         $event = new JntTrackingEvent;
-        $event->scan_type_code = '100'; // PARCEL_SIGNED
+        $event->scan_type_code = '100';
 
         expect($event->isDelivered())->toBeTrue();
 
-        $event->scan_type_code = '10'; // PARCEL_PICKUP
+        $event->scan_type_code = '10';
         expect($event->isDelivered())->toBeFalse();
     });
 
     it('checks if event is collected', function (): void {
         $event = new JntTrackingEvent;
-        $event->scan_type_code = '10'; // PARCEL_PICKUP
+        $event->scan_type_code = '10';
 
         expect($event->isCollected())->toBeTrue();
 
-        $event->scan_type_code = '100'; // PARCEL_SIGNED
+        $event->scan_type_code = '100';
         expect($event->isCollected())->toBeFalse();
     });
 

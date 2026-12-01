@@ -65,9 +65,6 @@ describe('CART-05 attempt-local mutation results', function (): void {
 
         $cart = new Cart($interleaved, 'retry-remove-to-update', $events);
 
-        // The competing writer raises the quantity from 1 to 6 between the
-        // snapshot read and the write, so the first (removal) attempt loses
-        // and the recomputed attempt is a quantity update to 5.
         $interleaved->interleaveAfter('getSnapshot', fn () => $other->add('a', 'Item a', 100, 5));
 
         $returned = $cart->update('a', ['quantity' => -1]);
@@ -101,9 +98,6 @@ describe('CART-05 attempt-local mutation results', function (): void {
 
         $cart = new Cart($interleaved, 'retry-update-to-remove', $events);
 
-        // An absolute quantity write lowers 2 -> 1 between the read and the
-        // write, so the first (update) attempt loses and the recomputed
-        // attempt removes the item.
         $interleaved->interleaveAfter('getSnapshot', fn () => $other->update('a', ['quantity' => ['value' => 1]]));
 
         $returned = $cart->update('a', ['quantity' => -1]);
@@ -188,9 +182,6 @@ describe('CART-05 attempt-local mutation results', function (): void {
 
         $cart = new Cart($interleaved, 'retry-no-cleanup', $events);
 
-        // The competing writer removes the last item first, so the retry finds
-        // nothing to mutate and must return null without dispatching the
-        // losing attempt's removal or running empty-cart cleanup.
         $interleaved->interleaveAfter('getSnapshot', fn () => $other->remove('a'));
 
         expect($cart->remove('a'))->toBeNull()
@@ -214,8 +205,6 @@ describe('CART-05 attempt-local mutation results', function (): void {
 
         $cart = new Cart($interleaved, 'retry-exhausted', $events);
 
-        // Re-arm before each competing write so every bounded retry loses the
-        // race and the conflict is surfaced to the caller.
         $arm = null;
         $arm = function () use (&$arm, $interleaved, $other): void {
             $interleaved->interleaveAfter('getSnapshot', $arm);

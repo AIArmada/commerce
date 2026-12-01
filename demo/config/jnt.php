@@ -13,21 +13,11 @@ $tables = [
 ];
 
 return [
-    /*
-    |--------------------------------------------------------------------------
-    | Database
-    |--------------------------------------------------------------------------
-    */
     'database' => [
         'table_prefix' => $tablePrefix,
         'tables' => $tables,
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Credentials & API
-    |--------------------------------------------------------------------------
-    */
     'environment' => env('JNT_ENVIRONMENT', 'testing'),
     'api_account' => env('JNT_API_ACCOUNT'),
     'private_key' => env('JNT_PRIVATE_KEY'),
@@ -38,13 +28,6 @@ return [
         'production' => env('JNT_BASE_URL_PRODUCTION', 'https://ylopenapi.jtexpress.my/webopenplatformapi'),
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Features
-    |--------------------------------------------------------------------------
-    |
-    | When enabled, orders are automatically scoped to the current owner.
-    */
     'owner' => [
         'enabled' => env('JNT_OWNER_ENABLED', false),
         'include_global' => env('JNT_OWNER_INCLUDE_GLOBAL', false),
@@ -85,20 +68,10 @@ return [
         ],
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Integrations
-    |--------------------------------------------------------------------------
-    */
     'cart' => [
         'register_manager_proxy' => env('JNT_CART_REGISTER_PROXY', true),
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | HTTP
-    |--------------------------------------------------------------------------
-    */
     'http' => [
         'timeout' => env('JNT_HTTP_TIMEOUT', 30),
         'connect_timeout' => env('JNT_HTTP_CONNECT_TIMEOUT', 10),
@@ -106,11 +79,6 @@ return [
         'retry_sleep' => env('JNT_HTTP_RETRY_SLEEP', 1000),
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Webhooks
-    |--------------------------------------------------------------------------
-    */
     'webhook' => [
         'url' => env('JNT_WEBHOOK_URL'),
     ],
@@ -123,11 +91,6 @@ return [
         'verify_signature' => env('JNT_WEBHOOKS_VERIFY_SIGNATURE', true),
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Logging
-    |--------------------------------------------------------------------------
-    */
     'logging' => [
         'enabled' => env('JNT_LOGGING_ENABLED', true),
         'channel' => env('JNT_LOGGING_CHANNEL', 'stack'),

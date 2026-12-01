@@ -69,7 +69,6 @@ class MauritaniaGeographyProvider implements CountryAddressAreaMetadataProvider,
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Arabic administrative terms (wilayas and moughataas).
         return [
             'region' => 'Wilaya',
             'department' => 'Moughataa',

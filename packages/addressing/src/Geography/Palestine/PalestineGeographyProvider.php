@@ -59,7 +59,6 @@ class PalestineGeographyProvider implements CountryAddressAreaMetadataProvider, 
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Governorates are muhafazas.
         return [
             'governorate' => 'Muhafaza',
         ];

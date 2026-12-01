@@ -69,7 +69,6 @@ class CameroonGeographyProvider implements CountryAddressAreaMetadataProvider, C
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // French administrative terms.
         return [
             'region' => 'Région',
             'department' => 'Département',

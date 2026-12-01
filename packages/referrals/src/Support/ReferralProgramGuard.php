@@ -20,11 +20,6 @@ final class ReferralProgramGuard
         $id = $program instanceof ReferralProgram ? (string) $program->getKey() : $program;
 
         if (OwnerScopeConfigFactory::fromConfig('referrals.owner')->enabled) {
-            // Writes never widen to global rows: `include_global` is read
-            // visibility only (referrals/docs/03-configuration.md), so the
-            // guard resolves with includeGlobal=false unconditionally.
-            // Explicit-global contexts keep working because OwnerQuery
-            // returns global-only rows when the resolved owner is null.
             $resolved = OwnerWriteGuard::findOrFailForOwner(
                 modelClass: ReferralProgram::class,
                 id: $id,

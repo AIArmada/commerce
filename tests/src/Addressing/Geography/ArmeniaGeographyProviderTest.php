@@ -33,7 +33,6 @@ it('pins the verified AM tree of 8/5/8/5/11/11/6/7/4/5/12', function (): void {
         ->and($areas->where('parentSourceId', 'am:region:vayots-dzor'))->toHaveCount(5)
         ->and($areas->where('parentSourceId', 'am:city:yerevan'))->toHaveCount(12);
 
-    // Khoy is the 8th Armavir community (mtad.am settlement list).
     expect($byId->get('am:municipality:khoy')->parentSourceId)->toBe('am:region:armavir');
 });
 
@@ -51,13 +50,11 @@ it('bundles the B11-verified 781-code Haypost overlay with zero duals', function
     $byCode = $postcodes->groupBy->code;
     $primary = static fn (string $code): string => (string) $byCode->get($code)->firstWhere('isPrimary', true)->areaSourceId;
 
-    // B11 fills + retarget + keep.
     expect($primary('0109'))->toBe('am:district:kentron')
         ->and($primary('0236'))->toBe('am:municipality:ashtarak')
         ->and($primary('3518'))->toBe('am:municipality:sisian')
         ->and($primary('2102'))->toBe('am:municipality:tashir');
 
-    // Manual-fix anchors (Haypost typos resolved via address village).
     expect($primary('0725'))->toBe('am:municipality:artashat')
         ->and($primary('0614'))->toBe('am:municipality:vedi')
         ->and($primary('3019'))->toBe('am:municipality:artik')
@@ -72,12 +69,10 @@ it('bundles the B11-verified 781-code Haypost overlay with zero duals', function
         ->and($primary('2410'))->toBe('am:municipality:nor-hachn')
         ->and($primary('4215'))->toBe('am:municipality:berd');
 
-    // Yerevan district anchors.
     expect($primary('0010'))->toBe('am:district:kentron')
         ->and($primary('0022'))->toBe('am:district:avan')
         ->and($primary('0074'))->toBe('am:district:shengavit');
 
-    // Zero duals: every code links exactly once, all primary.
     $multi = $byCode->filter(static fn ($rows): bool => $rows->count() > 1)->keys()->all();
     expect($multi)->toBe([]);
 });

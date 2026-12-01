@@ -65,8 +65,6 @@ it('unwraps recognized contention from a control marker for host retry', functio
     $control = new QueryException('pgsql', 'update "probe" set "name" = ?', ['probe'], $pdo);
     $marker = CommerceSignalTransactionControlFailed::fromControlFailure($control, new RuntimeException('callback boom'));
 
-    // The marker itself stays detector-neutral, so the host would never
-    // retry it; the unwrap restores the retry classification explicitly.
     expect(TransactionFailureClassifier::causedByConcurrencyError($marker))->toBeFalse()
         ->and(TransactionFailureClassifier::unwrapMarkerForHostRetry($marker))->toBe($control);
 });

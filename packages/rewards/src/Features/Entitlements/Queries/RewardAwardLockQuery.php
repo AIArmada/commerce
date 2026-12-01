@@ -137,7 +137,6 @@ final readonly class RewardAwardLockQuery implements RewardAwardLockApi
             $programs->assertProgramInScope((string) $programId);
         }
 
-        // Program provenance is immutable; validate it before taking any award lock.
         $awards = RewardAward::query()
             ->whereIn('id', $awardIds)
             ->orderBy('id')

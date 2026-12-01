@@ -94,7 +94,6 @@ class StripeCheckout implements CheckoutContract
 
     public function customer(): ?CustomerContract
     {
-        // Would need to resolve from Stripe
         return null;
     }
 

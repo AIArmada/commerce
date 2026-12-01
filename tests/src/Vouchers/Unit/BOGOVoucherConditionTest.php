@@ -215,7 +215,6 @@ describe('BOGOVoucherCondition', function (): void {
                 ['sku' => 'SHIRT-001', 'price' => 2000, 'quantity' => 3],
             ]);
 
-            // Buy 2 at $20 each, get 1 free
             $discount = $condition->calculateDiscount($cart);
             expect($discount)->toBe(2000);
         });
@@ -228,8 +227,6 @@ describe('BOGOVoucherCondition', function (): void {
                 ['sku' => 'SHIRT-001', 'price' => 2000, 'quantity' => 6],
             ]);
 
-            // 6 items = 2 complete BOGO cycles (buy 2 get 1 x 2)
-            // Discount should be $40 (2 x $20)
             $discount = $condition->calculateDiscount($cart);
             expect($discount)->toBe(4000);
         });
@@ -242,7 +239,6 @@ describe('BOGOVoucherCondition', function (): void {
                 ['sku' => 'SHIRT-001', 'price' => 2000, 'quantity' => 9],
             ]);
 
-            // Should only apply once even though 3 cycles are possible
             $discount = $condition->calculateDiscount($cart);
             expect($discount)->toBe(2000);
         });
@@ -255,7 +251,6 @@ describe('BOGOVoucherCondition', function (): void {
                 ['sku' => 'SHIRT-001', 'price' => 2000, 'quantity' => 3],
             ]);
 
-            // Buy 2, get 1 at 50% off ($10)
             $discount = $condition->calculateDiscount($cart);
             expect($discount)->toBe(1000);
         });

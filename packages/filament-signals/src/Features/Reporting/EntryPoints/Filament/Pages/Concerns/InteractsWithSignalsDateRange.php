@@ -63,8 +63,6 @@ trait InteractsWithSignalsDateRange
                         $from = CarbonImmutable::parse((string) $data['from'])->toDateString();
                         $to = CarbonImmutable::parse((string) $data['to'])->toDateString();
                     } catch (Throwable) {
-                        // Forged filter payloads fall back to the current
-                        // (already sanitized) range instead of 500ing.
                         $this->sanitizeSignalsFilterState();
 
                         return;

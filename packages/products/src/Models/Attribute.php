@@ -250,12 +250,10 @@ class Attribute extends Model implements Auditable
 
         $options = $this->options ?? [];
 
-        // If options are simple array, use value as both key and label
         if (isset($options[0]) && ! is_array($options[0])) {
             return array_combine($options, $options);
         }
 
-        // If options are associative with value/label keys
         $result = [];
         foreach ($options as $option) {
             if (is_array($option) && isset($option['value'])) {

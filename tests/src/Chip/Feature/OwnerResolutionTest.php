@@ -66,8 +66,6 @@ describe('ChipWebhookOwnerResolver', function (): void {
                 'purchase' => ['brand_id' => 'nested-brand'],
             ]);
         } catch (InvalidArgumentException) {
-            // Expected: 'user' is not a registered morph alias.
-            // Test passes because extraction and lookup succeeded.
         }
 
         expect(true)->toBeTrue();

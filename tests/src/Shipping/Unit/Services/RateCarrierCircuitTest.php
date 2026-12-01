@@ -52,7 +52,6 @@ describe('Rate carrier circuit breaker and fan-out timeout', function (): void {
         expect($engine->getRatesFromCarriers(['flaky'], $origin, $destination, $packages))->toBeEmpty();
         expect($engine->getRatesFromCarriers(['flaky'], $origin, $destination, $packages))->toBeEmpty();
 
-        // Third call skips the tripped carrier without invoking the driver again.
         expect($engine->getRatesFromCarriers(['flaky'], $origin, $destination, $packages))->toBeEmpty();
     });
 

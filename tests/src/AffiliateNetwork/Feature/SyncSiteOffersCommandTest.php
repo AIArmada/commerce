@@ -70,8 +70,6 @@ it('syncs inside the site owner context when owner scoping is enabled', function
         'affiliates.owner.include_global' => false,
     ]);
 
-    // Production console has no ambient owner; drop the testbench default
-    // resolver so the command must enter the site owner context itself.
     app()->instance(OwnerResolverInterface::class, new NullOwnerResolver);
 
     $owner = User::factory()->create();
@@ -87,7 +85,6 @@ it('syncs inside the site owner context when owner scoping is enabled', function
     $this->artisan("affiliate-network:sync-offers {$site->getKey()} --program={$program->getKey()}")
         ->assertExitCode(Command::SUCCESS);
 
-    // No ambient owner remains, so assert through the unscoped model.
     $offer = AffiliateOffer::withoutOwnerScope()->where('site_id', $site->getKey())->first();
     $siteRow = AffiliateSite::withoutOwnerScope()->whereKey($site->getKey())->first();
 

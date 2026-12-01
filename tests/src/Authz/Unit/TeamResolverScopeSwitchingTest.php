@@ -142,7 +142,6 @@ it('fails explicitly before the callback when the resolver cannot honor the scop
     expect($executed)->toBeFalse()
         ->and(getPermissionsTeamId())->toBeNull();
 
-    // userCanInScope fails closed instead of executing under the previous team.
     $user = az04User('az04-immovable@example.com');
 
     expect($authz->userCanInScope($user, 'audit.write', 'team-b'))->toBeFalse()
@@ -230,8 +229,5 @@ final class Az04ImmovableTeamResolver implements PermissionsTeamResolver
         return null;
     }
 
-    public function setPermissionsTeamId(int | string | Model | null $id): void
-    {
-        // Intentionally ignores the requested team: this resolver cannot honor a scope.
-    }
+    public function setPermissionsTeamId(int | string | Model | null $id): void {}
 }

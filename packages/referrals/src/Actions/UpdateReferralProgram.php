@@ -40,10 +40,6 @@ final class UpdateReferralProgram
 
             $effective = array_replace($this->currentAttributes($resolved), $attributes);
 
-            // A name-only edit re-derives the slug exactly as creation would
-            // (so a name that slugifies to nothing is refused). Any other
-            // partial edit keeps the stored slug, so an unrelated change never
-            // rewrites the program's public identifier.
             if (array_key_exists('name', $attributes) && ! array_key_exists('slug', $attributes)) {
                 unset($effective['slug']);
             }

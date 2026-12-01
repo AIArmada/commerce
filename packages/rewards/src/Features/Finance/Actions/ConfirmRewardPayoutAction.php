@@ -115,9 +115,6 @@ final readonly class ConfirmRewardPayoutAction
 
                 $confirmation = $this->confirmationOf($row);
 
-                // Provider completion outside every transaction; the durable
-                // Confirming state keeps settlement retry-safe. Recovery
-                // settles the instruction frozen with the confirmation token.
                 app(RewardPayoutExecutor::class)->settle(
                     RewardPayoutInstruction::fromSnapshot($confirmation['terms']),
                     'completed',

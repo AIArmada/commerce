@@ -42,7 +42,6 @@ final class ShowcaseSeeder extends Seeder
         $this->command->info('═══════════════════════════════════════════════════════════════ 🎭');
         $this->command->info('');
 
-        // Core showcase seeders (Tax & Products)
         $this->call(TaxShowcaseSeeder::class);
         $this->call(ProductShowcaseSeeder::class);
         $this->call(EcommerceFlowSeeder::class);
@@ -50,7 +49,6 @@ final class ShowcaseSeeder extends Seeder
         $this->call(PromotionsShowcaseSeeder::class);
         $this->call(DocsShowcaseSeeder::class);
 
-        // Existing showcase components
         $this->seedVouchers();
         $this->seedAffiliates();
         $this->seedStockTransactions();
@@ -67,14 +65,13 @@ final class ShowcaseSeeder extends Seeder
     {
         $this->command->info('💳 Creating Voucher Campaigns...');
 
-        // Flash Sales - High Impact
         $flashSaleVouchers = [
             [
                 'code' => 'FLASH50',
                 'name' => '🔥 Flash Sale - 50% OFF!',
                 'description' => 'Massive 50% discount - Limited time only! Use before midnight to save big.',
                 'type' => VoucherType::Percentage,
-                'value' => 5000, // 50%
+                'value' => 5000,
                 'min_cart_value' => 10000,
                 'max_discount' => 50000,
                 'usage_limit' => 100,
@@ -87,7 +84,7 @@ final class ShowcaseSeeder extends Seeder
                 'name' => '🎉 Weekend Special - 30% OFF',
                 'description' => 'Celebrate the weekend with 30% off everything!',
                 'type' => VoucherType::Percentage,
-                'value' => 3000, // 30%
+                'value' => 3000,
                 'min_cart_value' => 15000,
                 'max_discount' => 30000,
                 'usage_limit' => 200,
@@ -97,7 +94,6 @@ final class ShowcaseSeeder extends Seeder
             ],
         ];
 
-        // Loyalty & Retention
         $loyaltyVouchers = [
             [
                 'code' => 'LOYAL100',
@@ -126,7 +122,6 @@ final class ShowcaseSeeder extends Seeder
             ],
         ];
 
-        // New Customer Acquisition
         $acquisitionVouchers = [
             [
                 'code' => 'WELCOME2024',
@@ -155,7 +150,6 @@ final class ShowcaseSeeder extends Seeder
             ],
         ];
 
-        // Seasonal Campaigns
         $seasonalVouchers = [
             [
                 'code' => 'HOLIDAY2024',
@@ -166,7 +160,7 @@ final class ShowcaseSeeder extends Seeder
                 'min_cart_value' => 10000,
                 'max_discount' => 100000,
                 'usage_limit' => 5000,
-                'status' => Paused::class, // Not started yet - paused until holiday
+                'status' => Paused::class,
                 'starts_at' => now()->addDays(7),
                 'expires_at' => now()->addMonth(),
             ],
@@ -186,7 +180,6 @@ final class ShowcaseSeeder extends Seeder
             ],
         ];
 
-        // Free Shipping
         $shippingVouchers = [
             [
                 'code' => 'FREESHIP',
@@ -216,7 +209,6 @@ final class ShowcaseSeeder extends Seeder
             ],
         ];
 
-        // Influencer/Affiliate Codes
         $influencerVouchers = [
             [
                 'code' => 'MAYA15',
@@ -250,7 +242,6 @@ final class ShowcaseSeeder extends Seeder
             ],
         ];
 
-        // Create all vouchers
         $allVouchers = array_merge(
             $flashSaleVouchers,
             $loyaltyVouchers,
@@ -260,12 +251,9 @@ final class ShowcaseSeeder extends Seeder
             $influencerVouchers
         );
 
-        // Get the single tenant owner for owner-scoped vouchers
         $owner = User::where('email', 'admin@commerce.demo')->first();
 
         foreach ($allVouchers as $voucherData) {
-            // Single tenancy: use clean codes without tenant suffixes
-            // Assign owner for owner-scoped mode
             $voucher = Voucher::create(array_merge([
                 'currency' => 'MYR',
                 'allows_manual_redemption' => true,
@@ -273,7 +261,6 @@ final class ShowcaseSeeder extends Seeder
                 'owner_id' => $owner?->getKey(),
             ], $voucherData));
 
-            // Create some usage history for active vouchers with applied_count
             if (isset($voucherData['applied_count']) && $voucherData['applied_count'] > 0) {
                 $this->createVoucherUsageHistory($voucher, (int) ($voucherData['applied_count'] * 0.7));
             }
@@ -307,14 +294,13 @@ final class ShowcaseSeeder extends Seeder
     {
         $this->command->info('🤝 Building Affiliate Network...');
 
-        // Top-Tier Influencers
         $topInfluencers = [
             [
                 'code' => 'INFLUENCER-MAYA',
                 'name' => 'Maya Tech Reviews',
                 'description' => 'Top tech influencer with 500K YouTube subscribers. Known for detailed product reviews and unboxing videos.',
                 'commission_type' => CommissionType::Percentage,
-                'commission_rate' => 1000, // 10%
+                'commission_rate' => 1000,
                 'contact_email' => 'maya@techreviews.my',
                 'website_url' => 'https://mayatechreviews.com',
                 'payout_terms' => 'monthly',
@@ -333,7 +319,7 @@ final class ShowcaseSeeder extends Seeder
                 'name' => 'Amir Lifestyle Blog',
                 'description' => 'Popular lifestyle blogger covering fashion, gadgets, and home living. 200K monthly blog visitors.',
                 'commission_type' => CommissionType::Percentage,
-                'commission_rate' => 800, // 8%
+                'commission_rate' => 800,
                 'contact_email' => 'amir@lifestyleblog.my',
                 'website_url' => 'https://amirlifestyle.com',
                 'payout_terms' => 'monthly',
@@ -350,7 +336,7 @@ final class ShowcaseSeeder extends Seeder
                 'name' => 'Zara Shops',
                 'description' => 'Viral TikTok creator with 1M followers. Specializes in shopping hauls and deal hunting.',
                 'commission_type' => CommissionType::Percentage,
-                'commission_rate' => 1200, // 12%
+                'commission_rate' => 1200,
                 'contact_email' => 'zara@tiktokshops.com',
                 'website_url' => 'https://tiktok.com/@zarashops',
                 'payout_terms' => 'weekly',
@@ -364,14 +350,13 @@ final class ShowcaseSeeder extends Seeder
             ],
         ];
 
-        // Strategic Business Partners
         $businessPartners = [
             [
                 'code' => 'PARTNER-TECHMART',
                 'name' => 'TechMart Malaysia',
                 'description' => 'Strategic retail partner with 50+ physical stores nationwide.',
                 'commission_type' => CommissionType::Fixed,
-                'commission_rate' => 5000, // RM50 per sale
+                'commission_rate' => 5000,
                 'contact_email' => 'partnerships@techmart.com.my',
                 'website_url' => 'https://techmart.com.my',
                 'payout_terms' => 'weekly',
@@ -387,7 +372,7 @@ final class ShowcaseSeeder extends Seeder
                 'name' => 'Gadget World Online',
                 'description' => 'Major online electronics retailer with cross-promotion agreement.',
                 'commission_type' => CommissionType::Percentage,
-                'commission_rate' => 500, // 5%
+                'commission_rate' => 500,
                 'contact_email' => 'bizdev@gadgetworld.my',
                 'website_url' => 'https://gadgetworld.my',
                 'payout_terms' => 'monthly',
@@ -398,7 +383,6 @@ final class ShowcaseSeeder extends Seeder
             ],
         ];
 
-        // Regular Affiliates
         $regularAffiliates = [
             [
                 'code' => 'AFF-SARAH',
@@ -447,7 +431,6 @@ final class ShowcaseSeeder extends Seeder
             ],
         ];
 
-        // Pending Affiliates
         $pendingAffiliates = [
             [
                 'code' => 'PENDING-ALEX',
@@ -471,11 +454,9 @@ final class ShowcaseSeeder extends Seeder
             ],
         ];
 
-        // Create all affiliates
         $allAffiliates = [];
 
         foreach ($topInfluencers as $data) {
-            // Single tenancy: use clean codes without tenant suffixes
             $affiliate = Affiliate::create(array_merge([
                 'status' => ActiveAffiliate::class,
                 'currency' => 'MYR',
@@ -485,7 +466,6 @@ final class ShowcaseSeeder extends Seeder
         }
 
         foreach ($businessPartners as $data) {
-            // Single tenancy: use clean codes without tenant suffixes
             $affiliate = Affiliate::create(array_merge([
                 'status' => ActiveAffiliate::class,
                 'currency' => 'MYR',
@@ -495,7 +475,6 @@ final class ShowcaseSeeder extends Seeder
         }
 
         foreach ($regularAffiliates as $data) {
-            // Single tenancy: use clean codes without tenant suffixes
             $affiliate = Affiliate::create(array_merge([
                 'status' => ActiveAffiliate::class,
                 'currency' => 'MYR',
@@ -506,14 +485,12 @@ final class ShowcaseSeeder extends Seeder
         }
 
         foreach ($pendingAffiliates as $data) {
-            // Single tenancy: use clean codes without tenant suffixes
             Affiliate::create(array_merge([
                 'currency' => 'MYR',
                 'payout_terms' => 'monthly',
             ], $data));
         }
 
-        // Create attributions and conversions for active affiliates
         $this->createAffiliateActivity($allAffiliates);
 
         $this->command->info('   ✓ Created '.(count($topInfluencers) + count($businessPartners) + count($regularAffiliates) + count($pendingAffiliates)).' affiliates');
@@ -527,7 +504,6 @@ final class ShowcaseSeeder extends Seeder
         $orders = Order::all();
 
         foreach ($affiliates as $affiliate) {
-            // Create attributions (visits/clicks)
             $attributionCount = match (true) {
                 str_contains((string) $affiliate->code, 'INFLUENCER') => rand(100, 300),
                 str_contains((string) $affiliate->code, 'TIKTOK') => rand(200, 500),
@@ -565,7 +541,6 @@ final class ShowcaseSeeder extends Seeder
                 ]);
             }
 
-            // Create conversions (successful sales)
             $conversionRate = match (true) {
                 str_contains((string) $affiliate->code, 'PARTNER') => 0.15,
                 str_contains((string) $affiliate->code, 'INFLUENCER') => 0.08,
@@ -615,18 +590,12 @@ final class ShowcaseSeeder extends Seeder
 
     private function seedStockTransactions(): void
     {
-        // NOTE: Inventory is now handled by InventorySeeder with multi-location support
-        // This method is kept for backwards compatibility but delegates to the new system
         $this->command->info('📦 Inventory handled by InventorySeeder (multi-location)');
     }
 
     private function seedCarts(): void
     {
         $this->command->info('🛒 Building Shopping Carts...');
-
-        // Note: Cart seeding requires the cart session to be properly initialized
-        // For demo purposes, carts are typically created through user interactions
-        // This seeder focuses on backend data that persists in the database
 
         $this->command->info('   ✓ Cart infrastructure ready for user interactions');
     }

@@ -34,7 +34,6 @@ describe('PaymentMethod', function (): void {
         $this->assertSame('visa', $paymentMethod->toArray()['type']);
         $this->assertEquals(json_encode($paymentMethod->toArray()), $paymentMethod->toJson());
 
-        // Blade aliases
         $this->assertNull($paymentMethod->cardBrand());
         $this->assertNull($paymentMethod->cardLastFour());
         $this->assertNull($paymentMethod->cardExpMonth());

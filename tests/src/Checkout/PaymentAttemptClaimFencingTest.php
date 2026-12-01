@@ -46,18 +46,6 @@ use Illuminate\Support\Facades\Event;
 
 use function Pest\Laravel\mock;
 
-/*
-|--------------------------------------------------------------------------
-| CHK-01: claim and fence gateway attempts
-|--------------------------------------------------------------------------
-|
-| One logical checkout must never create a second active charge, reopen a
-| terminal session from a stale instance, or let a late gateway result
-| overwrite a winning payment. These regressions count gateway calls and
-| assert exactly one order/fulfillment outcome.
-|
-*/
-
 beforeEach(function (): void {
     Model::clearBootedModels();
 });
@@ -619,7 +607,6 @@ describe('claim and fence gateway attempts', function (): void {
         expect($failed->status)->toBeInstanceOf(PaymentFailedState::class)
             ->and($failed->payment_attempts)->toBe(1);
 
-        // An explicit retry scenario keeps the pre-payment steps valid.
         CheckoutSessionStore::setStepState($failed, 'calculate_shipping', StepStatus::Completed);
 
         $result = $service->retryPayment($failed);
@@ -737,19 +724,6 @@ describe('claim and fence gateway attempts', function (): void {
             ->and(data_get($stale->fresh()->billing_data, 'transformed_runs'))->toBe(1);
     });
 });
-
-/*
-|--------------------------------------------------------------------------
-| CHK-10: the complete provider request is frozen into the claim
-|--------------------------------------------------------------------------
-|
-| Customer, billing, callback, metadata, and billable inputs must be
-| captured exactly once when an attempt is claimed. Adoption replays that
-| snapshot, including frozen nulls, and refuses an incomplete identity rather
-| than rebuilding it from mutable session state under the same idempotency
-| key.
-|
-*/
 
 describe('frozen payment request snapshot', function (): void {
     it('freezes the complete provider request at claim time and replays it unchanged after adoption', function (): void {

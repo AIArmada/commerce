@@ -511,7 +511,6 @@ describe('Collection Model', function (): void {
 
             $collection->delete();
 
-            // The pivot record should be removed
             expect(DB::table('collection_product')->where('collection_id', $collectionId)->count())->toBe(0);
         });
     });

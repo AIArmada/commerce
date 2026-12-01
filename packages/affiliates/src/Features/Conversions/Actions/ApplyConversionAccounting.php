@@ -113,8 +113,6 @@ final readonly class ApplyConversionAccounting
                 throw new LogicException('Adjustment would overdraw the holding balance.');
             }
 
-            // Signed holds belong to the original and its companion rows as
-            // one group. Maturity releases their net, not the gross root.
             $balance->increment('holding_minor', $delta);
             $adjustment->forceFill(['held_minor' => $delta])->save();
         } elseif ($status->equals(ApprovedConversion::class)) {
@@ -182,8 +180,6 @@ final readonly class ApplyConversionAccounting
                 $child->forceFill(['status' => $target::class, 'held_minor' => 0])->save();
             }
 
-            // Exact debit even if other payouts already consumed the
-            // available balance. Negative adjustment rows offset the debit.
             $balance->decrement('available_minor', $net);
             $balance->forceFill(['lifetime_earnings_minor' => max(0, (int) $balance->lifetime_earnings_minor - $net)])->save();
 
@@ -248,11 +244,6 @@ final readonly class ApplyConversionAccounting
     {
         $amountMinor = max(0, $amountMinor);
 
-        // Unlike deductFromAvailable, a clawback is an exact debit: the
-        // money already left via payout, so recovery drives available
-        // negative against future earnings instead of flooring at zero.
-        // Lifetime floors at zero — recognition cannot un-count more
-        // than was counted; the floor signals pre-existing inconsistency.
         $balance->decrement('available_minor', $amountMinor);
         $balance->decrement('lifetime_earnings_minor', min($amountMinor, max(0, $balance->lifetime_earnings_minor)));
     }
@@ -310,14 +301,6 @@ final readonly class ApplyConversionAccounting
 
         if ($previousStatus->equals(QualifiedConversion::class) || $previousStatus->equals(PendingConversion::class)) {
             if ($newStatus->equals(ApprovedConversion::class)) {
-                // Per-conversion hold: the balance total may hold other
-                // conversions' money. Release only what this conversion
-                // recorded; void stale hold left by a downward
-                // adjustment. The holding mutators clamp to the actual
-                // pool, so every residual below is derived from the
-                // APPLIED amount, never the requested one — the
-                // affiliate always receives exactly commission_minor in
-                // available, even against a divergent legacy pool.
                 $heldMinor = (int) $conversion->held_minor;
                 $commissionMinor = (int) $conversion->commission_minor;
                 $releaseMinor = min($heldMinor, $commissionMinor);
@@ -348,9 +331,6 @@ final readonly class ApplyConversionAccounting
                     $balance->increment('available_minor', $remainingMinor);
                 }
 
-                // Lifetime already counted the recorded hold at creation
-                // (addToHolding), so only the never-recorded portion —
-                // off-record remainder or upward adjustment — accrues.
                 $lifetimeCatchUp = $commissionMinor - $heldMinor;
 
                 if ($lifetimeCatchUp > 0) {
@@ -388,8 +368,6 @@ final readonly class ApplyConversionAccounting
 
     private function voidRecordedHold(AffiliateConversion $conversion, AffiliateBalance $balance): void
     {
-        // Lifetime un-counting rides inside voidFromHolding and does not
-        // depend on the pool state; only the holding move can clamp.
         $heldMinor = (int) $conversion->held_minor;
         $holdingBefore = (int) $balance->holding_minor;
         $this->voidFromHolding($balance, $heldMinor);
@@ -404,9 +382,6 @@ final readonly class ApplyConversionAccounting
 
     private function reportHoldingShortfall(AffiliateConversion $conversion, string $operation, int $requestedMinor, int $appliedMinor): void
     {
-        // The caller already made the affiliate whole from the applied
-        // amount, so a shortfall is a ledger-hygiene signal — loud, but
-        // never a reason to block the transition.
         Log::warning('affiliate.holding_shortfall', [
             'conversion_id' => $conversion->getKey(),
             'affiliate_id' => $conversion->affiliate_id,

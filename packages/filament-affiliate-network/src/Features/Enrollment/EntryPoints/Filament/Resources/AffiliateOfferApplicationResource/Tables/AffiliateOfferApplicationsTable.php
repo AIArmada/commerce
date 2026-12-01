@@ -62,7 +62,6 @@ final class AffiliateOfferApplicationsTable
                 SelectFilter::make('status')
                     ->options(self::statusOptions()),
 
-                // Admin filter: cross-tenant — show all offers regardless of owner scope.
                 SelectFilter::make('offer_id')
                     ->label('Offer')
                     ->relationship('offer', 'name', modifyQueryUsing: fn (Builder $query): Builder => $query->withoutGlobalScope(ScopesByBelongsToOwner::class)),
@@ -207,8 +206,6 @@ final class AffiliateOfferApplicationsTable
 
     private static function isOfferSiteVerified(AffiliateOfferApplication $record): bool
     {
-        // Verification is a network fact: resolve keys unscoped so ambient
-        // admin scope can never disable approval on a verified site.
         $siteId = AffiliateOffer::query()
             ->withoutGlobalScopes()
             ->whereKey($record->offer_id)

@@ -80,8 +80,6 @@ final readonly class SaveAddressAreaAction implements AddressAreaWriter
                 'parent_source_id' => $this->resolveParentSourceId($attributes, $record, $parent),
             ]);
 
-            // Omitted on create, the column default (active) applies; omitted on
-            // update, the stored value stands. An explicit boolean always wins.
             if (array_key_exists('is_active', $attributes)) {
                 if (! is_bool($attributes['is_active'])) {
                     throw ValidationException::withMessages(['is_active' => 'The active status must be a boolean.']);
@@ -128,8 +126,6 @@ final readonly class SaveAddressAreaAction implements AddressAreaWriter
                     static fn (?string $source): bool => $source !== null && $source !== '',
                 ));
 
-                // Only source-owned containment edges move with the save; other
-                // sources and relationship types are left untouched.
                 $ownedLinks = static fn () => ModelResolver::areaRelationshipClass()::query()
                     ->where('child_address_area_id', $record->getKey())
                     ->where('relationship_type', 'contains')
@@ -154,9 +150,6 @@ final readonly class SaveAddressAreaAction implements AddressAreaWriter
                     return;
                 }
 
-                // The parent moved without a new hierarchy type: carry the
-                // existing containment edges to the new parent (keeping their
-                // hierarchy types) or drop them on detach.
                 if (! $parent instanceof AddressArea) {
                     $ownedLinks()->delete();
                     AddressAreaStateBridge::forgetAll();
@@ -339,8 +332,6 @@ final readonly class SaveAddressAreaAction implements AddressAreaWriter
             return $parent->source_id;
         }
 
-        // An explicit detach clears the stale pointer; an untouched parent
-        // keeps the stored value.
         if (array_key_exists('parent_id', $attributes)) {
             return null;
         }

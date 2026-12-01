@@ -5,7 +5,6 @@ $app = require_once __DIR__.'/bootstrap/app.php';
 $kernel = $app->make(Illuminate\Contracts\Console\Kernel::class);
 $kernel->bootstrap();
 
-// Check CHIP: Is the payment real from server?
 $order = \AIArmada\Orders\Models\Order::where('order_number', 'ORD-20260119-CWTCTISV')->first();
 
 if (! $order) {
@@ -20,7 +19,6 @@ echo 'Transaction ID: '.$payment->transaction_id."\n";
 echo 'Gateway: '.$payment->gateway."\n";
 echo 'Status: '.$payment->status->value."\n";
 
-// Verify with CHIP API
 try {
     $chip = app(\AIArmada\Chip\Services\ChipCollectService::class);
     $purchase = $chip->getPurchase($payment->transaction_id);

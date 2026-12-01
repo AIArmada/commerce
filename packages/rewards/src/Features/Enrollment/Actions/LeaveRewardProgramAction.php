@@ -42,8 +42,6 @@ final readonly class LeaveRewardProgramAction
 
         $enrollmentId = $enrollment instanceof RewardEnrollment ? (string) $enrollment->getKey() : $enrollment;
 
-        // The program is the tenant boundary: prove the enrollment's program
-        // is in the current owner scope before any lock.
         RewardEnrollmentGuard::findOrFail($enrollmentId);
 
         return DB::transaction(function () use ($enrollmentId, $reason, $decision): RewardEnrollment {

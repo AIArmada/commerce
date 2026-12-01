@@ -54,10 +54,6 @@ final class RewardPayoutTerms
                 return ['gross_minor' => $gross, 'fee_minor' => $fee];
             }
 
-            // Installed schedules are non-decreasing with slope below 1,
-            // so net + fee(gross) walks monotonically onto the least
-            // exact gross. Anything else throws below instead of
-            // promising a net the provider will not deliver.
             $gross = $netMinor + $fee;
         }
 

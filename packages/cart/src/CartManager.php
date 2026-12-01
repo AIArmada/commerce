@@ -67,8 +67,6 @@ final class CartManager implements CartManagerInterface
             eventsEnabled: $this->eventsEnabled,
         );
 
-        // Eagerly initialize the active partition so identifier resolution
-        // failures surface at resolution time, as they historically did.
         $this->getCurrentCart();
     }
 

@@ -33,11 +33,9 @@ it('pins the B18 BAG pass: 4071 PC4 codes with the DEL + 2 ADDs', function (): v
     expect($byCode)->toHaveCount(4071)
         ->and($postcodes)->toHaveCount(4092);
 
-    // 1216 keeps its Hilversum primary; the Wijdemeren secondary is gone.
     expect($byCode->get('1216')->where('isPrimary', true)->first()->areaSourceId)->toBe('nl:municipality:hilversum')
         ->and($byCode->get('1216')->pluck('areaSourceId')->contains('nl:municipality:wijdemeren'))->toBeFalse();
 
-    // Added BAG-attested secondaries.
     expect($byCode->get('6153')->pluck('areaSourceId')->contains('nl:municipality:beekdaelen'))->toBeTrue()
         ->and($byCode->get('6881')->pluck('areaSourceId')->contains('nl:municipality:rozendaal'))->toBeTrue();
 });

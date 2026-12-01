@@ -59,7 +59,6 @@ class NorthMacedoniaGeographyProvider implements CountryAddressAreaMetadataProvi
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Municipalities are opštini.
         return [
             'municipality' => 'Opština',
         ];

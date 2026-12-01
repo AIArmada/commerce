@@ -174,8 +174,6 @@ class CitySeedRowReader
         $ended = false;
 
         foreach (self::readBatches($handle, $gzip) as $batch) {
-            // Equal-length blanking: offsets in $blanked must stay aligned
-            // with $batch for the raw slices below.
             $blanked = preg_replace_callback(
                 '/"(?:[^"\\\\]|\\\\.)*"/s',
                 static fn (array $match): string => str_repeat(' ', mb_strlen($match[0], '8bit')),

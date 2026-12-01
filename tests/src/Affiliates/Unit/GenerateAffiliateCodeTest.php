@@ -13,9 +13,8 @@ describe('GenerateAffiliateCode', function (): void {
 
             $code = $action->handle('John Smith');
 
-            // Code should be alphanumeric from the slugged name plus random suffix
             expect($code)->toBeString();
-            expect(mb_strlen($code))->toBeGreaterThanOrEqual(7); // at least base + 4 random
+            expect(mb_strlen($code))->toBeGreaterThanOrEqual(7);
             expect($code)->toMatch('/^[A-Za-z0-9]+$/');
         });
 
@@ -25,7 +24,7 @@ describe('GenerateAffiliateCode', function (): void {
             $code = $action->handle('');
 
             expect($code)->toStartWith('AFF');
-            expect(mb_strlen($code))->toBe(7); // AFF + 4 random
+            expect(mb_strlen($code))->toBe(7);
         });
 
         test('generates code with no argument uses AFF prefix', function (): void {
@@ -39,10 +38,8 @@ describe('GenerateAffiliateCode', function (): void {
         test('generates code with only dashes uses AFF prefix', function (): void {
             $action = new GenerateAffiliateCode;
 
-            // Dashes that slug() removes entirely
             $code = $action->handle('---');
 
-            // Should fall back to AFF when slug produces empty string
             expect($code)->toStartWith('AFF');
         });
 
@@ -59,12 +56,10 @@ describe('GenerateAffiliateCode', function (): void {
 
             $code = $action->handle('Alexander The Great');
 
-            // Should use first 6 chars: ALEXAN
-            expect(mb_strlen($code))->toBe(10); // 6 + 4 random
+            expect(mb_strlen($code))->toBe(10);
         });
 
         test('generates unique code when collision occurs', function (): void {
-            // First, create an affiliate with a known code pattern
             $existingAffiliate = Affiliate::create([
                 'code' => 'TESTAB1234',
                 'name' => 'Existing Test',
@@ -77,17 +72,14 @@ describe('GenerateAffiliateCode', function (): void {
 
             $action = new GenerateAffiliateCode;
 
-            // Generate multiple codes - they should all be unique
             $codes = [];
             for ($i = 0; $i < 10; $i++) {
                 $code = $action->handle('Test AB');
                 $codes[] = $code;
             }
 
-            // All codes should be unique
             expect(count($codes))->toBe(count(array_unique($codes)));
 
-            // None should match the existing affiliate's code
             expect(in_array($existingAffiliate->code, $codes, true))->toBeFalse();
         });
 
@@ -115,7 +107,6 @@ describe('GenerateAffiliateCode', function (): void {
 
             $code = $action->handle('JoHn DoE');
 
-            // Sluggified name + random alphanumeric suffix
             expect($code)->toMatch('/^[A-Za-z0-9]+$/');
         });
     });

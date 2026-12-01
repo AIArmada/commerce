@@ -90,7 +90,6 @@ class CambodiaGeographyProvider implements CountryAddressAreaMetadataProvider, C
         $roles = [];
 
         foreach ($this->addressAreaSource()->areas() as $area) {
-            // Municipalities span both tiers: Phnom Penh is level 1, krong cities are level 2.
             $areaRoles = match (true) {
                 $area->type === 'province' => ['province'],
                 $area->type === 'municipality' && $area->level === 1 => ['province'],

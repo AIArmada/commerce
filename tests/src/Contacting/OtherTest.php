@@ -16,7 +16,6 @@ test('BuildContactLinksAction builds mailto link', function (): void {
     $cm->value = 'admin@example.com';
     $cm->normalized_value = 'admin@example.com';
 
-    // Skip if Laravel app not available (config, DB not set up)
     if (! function_exists('config') || ! app()->bound('config')) {
         $this->markTestSkipped('Requires Laravel app');
     }

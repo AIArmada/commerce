@@ -9,7 +9,6 @@ use AIArmada\Tax\States\TaxExemptionState\ApprovedState;
 use AIArmada\Tax\States\TaxExemptionState\PendingState;
 use AIArmada\Tax\States\TaxExemptionState\RejectedState;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use OwenIt\Auditing\Contracts\Auditable;
 
@@ -48,7 +47,6 @@ describe('TaxExemption', function (): void {
 
         $now = CarbonImmutable::now();
 
-        // Approved exemption within date range
         TaxExemption::create([
             'exemptable_id' => $uuid1,
             'exemptable_type' => 'App\\Models\\Customer',
@@ -58,7 +56,6 @@ describe('TaxExemption', function (): void {
             'expires_at' => $now->copy()->addDays(5),
         ]);
 
-        // Pending exemption
         TaxExemption::create([
             'exemptable_id' => $uuid2,
             'exemptable_type' => 'App\\Models\\Customer',
@@ -66,7 +63,6 @@ describe('TaxExemption', function (): void {
             'status' => PendingState::class,
         ]);
 
-        // Expired exemption
         TaxExemption::create([
             'exemptable_id' => $uuid3,
             'exemptable_type' => 'App\\Models\\Customer',
@@ -76,7 +72,6 @@ describe('TaxExemption', function (): void {
             'expires_at' => $now->copy()->subDays(10),
         ]);
 
-        // Future exemption
         TaxExemption::create([
             'exemptable_id' => $uuid4,
             'exemptable_type' => 'App\\Models\\Customer',
@@ -138,7 +133,6 @@ describe('TaxExemption', function (): void {
         $zone1 = TaxZone::create(['name' => 'Zone 1', 'code' => 'Z1', 'is_active' => true]);
         $zone2 = TaxZone::create(['name' => 'Zone 2', 'code' => 'Z2', 'is_active' => true]);
 
-        // Exemption for specific zone
         TaxExemption::create([
             'exemptable_id' => 'customer-1',
             'exemptable_type' => 'App\\Models\\Customer',
@@ -147,7 +141,6 @@ describe('TaxExemption', function (): void {
             'status' => ApprovedState::class,
         ]);
 
-        // Exemption for all zones (null zone_id)
         TaxExemption::create([
             'exemptable_id' => 'customer-2',
             'exemptable_type' => 'App\\Models\\Customer',
@@ -159,8 +152,8 @@ describe('TaxExemption', function (): void {
         $zone1Exemptions = TaxExemption::forZone($zone1->id)->get();
         $zone2Exemptions = TaxExemption::forZone($zone2->id)->get();
 
-        $this->assertCount(2, $zone1Exemptions); // Both exemptions apply to zone 1
-        $this->assertCount(1, $zone2Exemptions); // Only the global exemption applies to zone 2
+        $this->assertCount(2, $zone1Exemptions);
+        $this->assertCount(1, $zone2Exemptions);
         $this->assertEquals('All zones', $zone2Exemptions->first()->reason);
     });
 
@@ -182,7 +175,6 @@ describe('TaxExemption', function (): void {
         $this->assertInstanceOf(TaxZone::class, $exemption->taxZone);
         $this->assertEquals($zone->id, $exemption->taxZone->id);
 
-        // Test morphTo relationship (would need actual Customer model for full test)
         $this->assertEquals('customer-123', $exemption->exemptable_id);
         $this->assertEquals('App\\Models\\Customer', $exemption->exemptable_type);
     });
@@ -190,7 +182,6 @@ describe('TaxExemption', function (): void {
     it('is active method', function (): void {
         $now = CarbonImmutable::now();
 
-        // Active exemption
         $active = TaxExemption::create([
             'exemptable_id' => 'customer-active',
             'exemptable_type' => 'App\\Models\\Customer',
@@ -200,7 +191,6 @@ describe('TaxExemption', function (): void {
             'expires_at' => $now->copy()->addDay(),
         ]);
 
-        // Pending exemption
         $pending = TaxExemption::create([
             'exemptable_id' => 'customer-pending',
             'exemptable_type' => 'App\\Models\\Customer',
@@ -208,7 +198,6 @@ describe('TaxExemption', function (): void {
             'status' => PendingState::class,
         ]);
 
-        // Expired exemption
         $expired = TaxExemption::create([
             'exemptable_id' => 'customer-expired',
             'exemptable_type' => 'App\\Models\\Customer',
@@ -217,7 +206,6 @@ describe('TaxExemption', function (): void {
             'expires_at' => $now->copy()->subDay(),
         ]);
 
-        // Future exemption (starts in the future)
         $future = TaxExemption::create([
             'exemptable_id' => 'customer-future',
             'exemptable_type' => 'App\\Models\\Customer',
@@ -289,10 +277,8 @@ describe('TaxExemption', function (): void {
     it('applies to zone method', function (): void {
         $zone = TaxZone::create(['name' => 'Zone', 'code' => 'Z', 'is_active' => true]);
 
-        // Exemption for specific zone
         $specific = new TaxExemption(['tax_zone_id' => $zone->id]);
 
-        // Exemption for all zones
         $global = new TaxExemption(['tax_zone_id' => null]);
 
         $this->assertTrue($specific->appliesToZone($zone->id));
@@ -339,7 +325,6 @@ describe('TaxExemption', function (): void {
 
         $exemption->update(['status' => ApprovedState::class]);
 
-        // No audits table in the test DB, so assert the audit contract holds and updates persist.
         $this->assertInstanceOf(Auditable::class, $exemption);
         $this->assertInstanceOf(ApprovedState::class, $exemption->refresh()->status);
     });
@@ -351,7 +336,6 @@ describe('TaxExemption', function (): void {
 
         $this->assertEquals('custom_tax_exemptions', $exemption->getTable());
 
-        // Reset to default
         config(['tax.database.tables.tax_exemptions' => 'tax_exemptions']);
     });
 

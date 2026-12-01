@@ -216,10 +216,8 @@ describe('WebhookEventDispatcher::dispatch', function (): void {
         $dispatcher = new WebhookEventDispatcher;
         $payload = ['event_type' => 'unknown.event'];
 
-        // Should not throw, just log warning
         $dispatcher->dispatch('unknown.event', $payload);
 
-        // Event should not be dispatched
         Event::assertNotDispatched(PurchaseCreated::class);
         Event::assertNotDispatched(PurchasePaid::class);
     });

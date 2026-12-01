@@ -31,7 +31,6 @@ it('pins the verified Sudan tree of 18 states and 188 districts', function (): v
         ->and($areas->where('parentSourceId', 'sd:state:west-kordofan'))->toHaveCount(14)
         ->and($areas->where('parentSourceId', 'sd:state:white-nile'))->toHaveCount(9);
 
-    // ISO 3166-2:SD codes.
     expect($byId->get('sd:state:red-sea')->code)->toBe('RS')
         ->and($byId->get('sd:state:al-jazirah')->code)->toBe('GZ')
         ->and($byId->get('sd:state:khartoum')->code)->toBe('KH')
@@ -51,7 +50,6 @@ it('pins the verified Sudan tree of 18 states and 188 districts', function (): v
         ->and($byId->get('sd:state:central-darfur')->code)->toBe('DC')
         ->and($byId->get('sd:state:kassala')->code)->toBe('KA');
 
-    // Abyei PCA row excluded as disputed; the Abyei district ships under West Kordofan.
     expect($areas->first(static fn ($a): bool => $a->name === 'Abyei')->parentSourceId)
         ->toBe('sd:state:west-kordofan')
         ->and($areas->first(static fn ($a): bool => str_contains($a->name, 'PCA')))->toBeNull();
@@ -70,15 +68,12 @@ it('pins the verified Sudan dual-code map: 90 codes over 97 links', function ():
 
     $byCode = $links->groupBy->code;
 
-    // M6 fix: 13315 is Khartoum-single (SCC directory + OSM border evidence).
     expect($byCode->get('13315'))->toHaveCount(1)
         ->and($byCode->get('13315')->first()->areaSourceId)->toBe('sd:state:khartoum')
         ->and($byCode->get('13315')->first()->isPrimary)->toBeTrue();
 
-    // UPU SDN anchor: 11111 Khartoum.
     expect((string) $byCode->get('11111')->first()->areaSourceId)->toBe('sd:state:khartoum');
 
-    // The 7 remaining duals with SCC-corroborated primaries.
     $dual21115 = $byCode->get('21115');
     expect($dual21115->pluck('areaSourceId')->sort()->values()->all())
         ->toBe(['sd:state:al-jazirah', 'sd:state:sennar'])
@@ -92,11 +87,9 @@ it('pins the verified Sudan dual-code map: 90 codes over 97 links', function ():
         ->and($byCode->get('63314')->where('isPrimary', true)->pluck('areaSourceId')->all())->toBe(['sd:state:west-darfur'])
         ->and($byCode->get('63314')->where('isPrimary', false)->pluck('areaSourceId')->all())->toBe(['sd:state:central-darfur']);
 
-    // East Darfur codeless; the other 17 states covered.
     expect($links->pluck('areaSourceId')->unique()->sort()->values()->all())->toHaveCount(17)
         ->and($links->pluck('areaSourceId')->contains('sd:state:east-darfur'))->toBeFalse();
 
-    // Per-state primary counts.
     $primaries = $links->where('isPrimary', true)->countBy(static fn ($row): string => (string) $row->areaSourceId);
 
     expect($primaries->get('sd:state:al-jazirah'))->toBe(11)

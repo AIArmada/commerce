@@ -188,10 +188,6 @@ class NavigationConfigurator
         try {
             $settings = app(CommerceNavigationSettings::class);
 
-            // Settings load lazily on first property access: reading the
-            // properties forces the load here so a missing table or missing
-            // rows surfaces inside the catch instead of at some later,
-            // unguarded read.
             $loaded = [$settings->groups, $settings->overrides];
             unset($loaded);
 

@@ -17,8 +17,6 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 
 describe('OrdersServiceProvider', function (): void {
-    /* Instantiation/method-existence smoke tests removed; covered by invoking siblings below. */
-
     it('can call register method without errors', function (): void {
         $provider = new OrdersServiceProvider(app());
         expect(fn () => $provider->register())->not->toThrow(Exception::class);

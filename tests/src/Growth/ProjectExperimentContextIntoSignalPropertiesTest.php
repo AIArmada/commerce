@@ -515,8 +515,6 @@ it('merges explicit experiment contexts from payment and billing payloads withou
     $owner = growthProjectionOwner();
     $trackedProperty = growthProjectionTrackedProperty($owner);
 
-    // payment_data is deliberately not mass-assignable on CheckoutSession, so it
-    // must be attached explicitly; create() would silently discard it.
     $checkoutSession = OwnerContext::withOwner($owner, function (): CheckoutSession {
         $session = CheckoutSession::query()->create([
             'cart_id' => 'cart-replay-nested',

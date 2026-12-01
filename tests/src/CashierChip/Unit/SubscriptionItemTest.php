@@ -131,7 +131,6 @@ it('can check if on trial', function (): void {
         'trial_ends_at' => now()->addDays(14),
     ])->save();
 
-    // Refresh the item's subscription relationship
     $this->item->refresh();
 
     expect($this->item->onTrial())->toBeTrue();
@@ -144,7 +143,6 @@ it('can check if on grace period', function (): void {
         'ends_at' => now()->addDays(7),
     ]);
 
-    // Refresh the item's subscription relationship
     $this->item->refresh();
 
     expect($this->item->onGracePeriod())->toBeTrue();

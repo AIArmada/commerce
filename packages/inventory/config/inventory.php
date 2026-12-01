@@ -24,27 +24,16 @@ $tables = [
 ];
 
 return [
-    /*
-    |--------------------------------------------------------------------------
-    | Database
-    |--------------------------------------------------------------------------
-    */
     'database' => [
         'table_prefix' => $tablePrefix,
         'tables' => $tables,
         'json_column_type' => 'jsonb',
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Defaults
-    |--------------------------------------------------------------------------
-    */
     'defaults' => [
         'currency' => 'MYR',
     ],
 
-    /* Optional integration model overrides */
     'models' => [
         'product' => null,
         'variant' => null,
@@ -55,30 +44,12 @@ return [
     'allocation_ttl_minutes' => 30,
     'allow_split_allocation' => true,
 
-    /*
-    |--------------------------------------------------------------------------
-    | Ownership (Multi-Tenancy)
-    |--------------------------------------------------------------------------
-    |
-    | Register a resolver that returns the current owner (merchant, tenant, etc).
-        | When enabled, inventory is automatically scoped to the current owner.
-        | The OwnerResolverInterface binding is provided by commerce-support.
-    |
-    */
     'owner' => [
         'enabled' => env('INVENTORY_OWNER_ENABLED'),
         'include_global' => env('INVENTORY_OWNER_INCLUDE_GLOBAL'),
         'auto_assign_on_create' => env('INVENTORY_OWNER_AUTO_ASSIGN_ON_CREATE'),
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Cart Integration
-    |--------------------------------------------------------------------------
-    |
-    | Configure tight integration with the Cart package when installed.
-    |
-    */
     'cart' => [
         // Enable cart integration
         'enabled' => true,
@@ -108,44 +79,20 @@ return [
         'backorder_metadata_key' => 'is_backorder',
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Payment Integration
-    |--------------------------------------------------------------------------
-    */
     'payment' => [
         'auto_commit' => true,
         'events' => [],
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Orders Integration
-    |--------------------------------------------------------------------------
-    |
-    | Configure integration with the Orders package when installed.
-    | Listens for InventoryDeductionRequired and InventoryReleaseRequired events.
-    |
-    */
     'orders' => [
         'enabled' => true,
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Events
-    |--------------------------------------------------------------------------
-    */
     'events' => [
         'low_inventory' => true,
         'out_of_inventory' => true,
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Cleanup
-    |--------------------------------------------------------------------------
-    */
     'cleanup' => [
         'keep_expired_for_minutes' => 0,
     ],

@@ -124,7 +124,6 @@ describe('AffiliatePayoutEvent Model', function (): void {
             'currency' => 'USD',
         ]);
 
-        // Create multiple events representing state transitions
         AffiliatePayoutEvent::create([
             'affiliate_payout_id' => $payout->id,
             'from_status' => null,

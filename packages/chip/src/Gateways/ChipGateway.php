@@ -72,7 +72,6 @@ final class ChipGateway implements PaymentGatewayInterface
                 $builder->fromCustomer($customer);
             }
 
-            // Apply redirect URLs
             if (isset($options['success_url'])) {
                 $builder->successUrl($options['success_url']);
             }
@@ -93,12 +92,10 @@ final class ChipGateway implements PaymentGatewayInterface
                 $builder->sendReceipt((bool) $options['send_receipt']);
             }
 
-            // Handle pre-authorization mode
             if (isset($options['pre_authorize']) && $options['pre_authorize']) {
                 $builder->preAuthorize(true);
             }
 
-            // Add any additional metadata
             if (isset($options['metadata']) && is_array($options['metadata'])) {
                 $metadata = array_merge(
                     $checkoutable->getCheckoutMetadata(),

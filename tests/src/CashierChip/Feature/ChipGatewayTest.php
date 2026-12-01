@@ -5,14 +5,12 @@ declare(strict_types=1);
 use AIArmada\Cashier\Contracts\BillableContract;
 use AIArmada\Cashier\Drivers\ChipGateway;
 use AIArmada\Commerce\Tests\CashierChip\CashierChipTestCase;
-use Illuminate\Support\Facades\Route;
 
 uses(CashierChipTestCase::class);
 
 beforeEach(function (): void {
     $this->gateway = new ChipGateway;
 
-    // Create a mock billable for testing
     $this->billable = Mockery::mock(BillableContract::class);
 });
 
@@ -33,12 +31,10 @@ describe('customerPortalUrl', function (): void {
     });
 
     it('returns billing panel route when it exists', function (): void {
-        // Register a fake route for testing - need to use getRoutes to check
         $router = app('router');
         $router->get('/billing', fn () => 'billing')
             ->name('filament.billing.pages.dashboard');
 
-        // Refresh the route collection
         $router->getRoutes()->refreshNameLookups();
 
         $returnUrl = 'https://example.com/dashboard';
@@ -49,12 +45,10 @@ describe('customerPortalUrl', function (): void {
     });
 
     it('rejects panels outside the allow-list', function (): void {
-        // Register a custom panel route
         $router = app('router');
         $router->get('/customer-portal', fn () => 'portal')
             ->name('filament.customer.pages.dashboard');
 
-        // Refresh the route collection
         $router->getRoutes()->refreshNameLookups();
 
         $url = $this->gateway->customerPortalUrl($this->billable, '/dashboard', [
@@ -67,12 +61,10 @@ describe('customerPortalUrl', function (): void {
     it('uses an allow-listed custom panel id from options', function (): void {
         config()->set('cashier.portal.allowed_panels', ['billing', 'customer']);
 
-        // Register a custom panel route
         $router = app('router');
         $router->get('/customer-portal', fn () => 'portal')
             ->name('filament.customer.pages.dashboard');
 
-        // Refresh the route collection
         $router->getRoutes()->refreshNameLookups();
 
         $url = $this->gateway->customerPortalUrl($this->billable, '/dashboard', [

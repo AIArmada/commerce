@@ -104,7 +104,6 @@ final class CollectionResource extends BaseCatalogResource
     public static function getRelations(): array
     {
         return [
-            //
         ];
     }
 

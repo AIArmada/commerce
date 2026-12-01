@@ -26,7 +26,6 @@ function chipCollectWebhookRequest(array $payload): Request
 
 describe('WebhookController', function (): void {
     beforeEach(function (): void {
-        // Disable listeners that require database
         Event::fake();
         config([
             'chip.webhooks.store_webhooks' => false,

@@ -69,7 +69,6 @@ class JordanGeographyProvider implements CountryAddressAreaMetadataProvider, Cou
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Arabic administrative terms.
         return [
             'governorate' => 'Muhafaza',
             'liwa' => 'Liwa',

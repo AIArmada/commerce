@@ -198,9 +198,6 @@ it('merges a concurrent commit into a caller transaction through the identity ro
     DB::beginTransaction();
 
     try {
-        // The caller transaction reads the identity before the concurrent
-        // commit below, so a merge that does not re-read under the row lock
-        // observes stale bounds.
         SignalIdentity::query()->withoutOwnerScope()
             ->where('tracked_property_id', $property->id)
             ->where('external_id', $externalId)
@@ -332,7 +329,6 @@ it('reaches chronological identity bounds after a caller retry under REPEATABLE 
     DB::transaction(function () use ($property, $externalId, $secondConnection, &$attempts): void {
         $attempts++;
 
-        // Establish this attempt's snapshot before the concurrent commit.
         SignalIdentity::query()->withoutOwnerScope()
             ->where('tracked_property_id', $property->id)
             ->where('external_id', $externalId)

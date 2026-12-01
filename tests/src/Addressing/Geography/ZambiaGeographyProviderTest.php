@@ -28,12 +28,10 @@ it('names Mansa bare and pins per-province district counts', function (): void {
     $areas = app(ZambiaGeographyProvider::class)->addressAreaSource()->areas();
     $byId = $areas->keyBy('sourceId');
 
-    // B13: 'Mansa District, Zambia' page-title scrape fixed (WP + Statoids).
     expect($byId->has('zm:district:mansa-district-zambia'))->toBeFalse()
         ->and($byId->get('zm:district:mansa')->name)->toBe('Mansa')
         ->and($byId->get('zm:district:mansa')->parentSourceId)->toBe('zm:province:luapula');
 
-    // April-2018 116-district set.
     expect($areas->where('parentSourceId', 'zm:province:western'))->toHaveCount(16)
         ->and($areas->where('parentSourceId', 'zm:province:eastern'))->toHaveCount(15)
         ->and($areas->where('parentSourceId', 'zm:province:southern'))->toHaveCount(15)
