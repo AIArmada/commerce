@@ -17,7 +17,7 @@ final readonly class AffiliateProfileGuard
     public function assertCanWriteFor(string $affiliateId): void
     {
         if (
-            (! OwnerScopeConfigFactory::fromConfig('affiliate-network.owner')->enabled
+            (! OwnerScopeConfigFactory::forModelClass(RelatedModelResolver::resolve('offer'))->enabled
                 && ! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled)
             || ! $this->identities->requiresMerchantProfile()
             || $this->identities->hasMerchantProfile($affiliateId)
