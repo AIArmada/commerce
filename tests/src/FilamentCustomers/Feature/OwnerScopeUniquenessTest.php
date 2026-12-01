@@ -85,7 +85,7 @@ it('uses configured owner columns for form uniqueness', function (string $form, 
         $rule = collect($input->getValidationRules())->first(fn (mixed $rule): bool => $rule instanceof Unique);
 
         expect($rule)->toBeInstanceOf(Unique::class)
-            ->and((string) $rule)->toContain(',host_owner_type,', ',host_owner_id,');
+            ->and((string) $rule)->toContain(',host_owner_type,', ',host_owner_id,', $owner->getMorphClass(), (string) $owner->getKey());
     });
 })->with([
     'customer segment' => [SegmentForm::class, Segment::class, 'customers', 'slug'],
