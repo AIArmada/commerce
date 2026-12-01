@@ -46,7 +46,7 @@ use Spatie\Sluggable\SlugOptions;
  * @property string|null $url
  * @property string|null $language
  * @property string|null $parent_id
- * @property array<array{type?: string, value?: string}>|null $reference_parts
+ * @property array<array{type?: string, value?: string|null, label?: string|null}>|null $reference_parts
  * @property array<string, mixed>|null $metadata
  * @property ReferenceRecordKind $record_kind
  * @property int|null $edition_number
