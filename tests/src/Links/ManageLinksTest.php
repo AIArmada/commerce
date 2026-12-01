@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Links\Actions\CreateLink;
 use AIArmada\Links\Actions\DeactivateLink;
 use AIArmada\Links\Actions\DeleteLink;
+use AIArmada\Links\Actions\DetachLinkSubject;
 use AIArmada\Links\Actions\ReactivateLink;
 use AIArmada\Links\Actions\RecordLinkClick;
 use AIArmada\Links\Actions\UpdateLink;
@@ -203,4 +204,33 @@ test('updating a tracked link cannot rewrite its subject identity', function ():
         ->toThrow(ValidationException::class);
 
     expect($link->fresh()->subject_id)->toBe($subjectId);
+});
+
+test('detaches only the expected subject without changing a published redirect', function (): void {
+    $subjectId = (string) Str::uuid();
+    $link = CreateLink::run([
+        'name' => 'Personal share',
+        'destination_url' => 'https://merchant.example/public',
+        'subject_type' => 'share-link',
+        'subject_id' => $subjectId,
+        'parameters' => ['share' => 'private-token'],
+        'utm_defaults' => ['utm_source' => 'personal'],
+    ]);
+
+    expect(fn () => DetachLinkSubject::run($link, 'share-link', (string) Str::uuid()))
+        ->toThrow(ValidationException::class);
+    expect($link->fresh()->subject_id)->toBe($subjectId);
+
+    $detached = DetachLinkSubject::run($link, 'share-link', $subjectId);
+
+    expect($detached->subject_type)->toBe('share-link')
+        ->and($detached->subject_id)->toBeNull()
+        ->and($detached->name)->toBe('Detached link redirect')
+        ->and($detached->slug)->toBe($link->slug)
+        ->and($detached->destination_url)->toBe('https://merchant.example/public')
+        ->and($detached->parameters)->toBe([])
+        ->and($detached->utm_defaults)->toBe([]);
+
+    expect(fn () => UpdateLink::run($detached, ['subject_id' => $subjectId]))
+        ->toThrow(ValidationException::class);
 });

@@ -90,12 +90,6 @@ class RewardAppealsTable
 
     private static function recipientLabel(RewardAppeal $record): string
     {
-        $projected = $record->getAttribute('recipient_label');
-
-        if (is_string($projected) && $projected !== '') {
-            return $projected;
-        }
-
         $award = $record->relationLoaded('award') ? $record->getRelation('award') : null;
 
         if (! $award instanceof RewardAward) {

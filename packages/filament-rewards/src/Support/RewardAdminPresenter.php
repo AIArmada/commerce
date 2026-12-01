@@ -288,17 +288,4 @@ final class RewardAdminPresenter
     {
         return app(RewardAdminLookupCache::class)->awardRecipientLabel($awardId, $fallback);
     }
-
-    public static function projectedRecipientLabel(Model $record, string $fallback = ''): string
-    {
-        $projected = $record->getAttribute('recipient_label');
-
-        if (is_string($projected) && $projected !== '') {
-            return $projected;
-        }
-
-        $label = self::recipientLabelFor($record);
-
-        return $label !== '' ? $label : $fallback;
-    }
 }

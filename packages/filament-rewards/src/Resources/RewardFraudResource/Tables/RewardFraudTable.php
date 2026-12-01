@@ -30,7 +30,7 @@ class RewardFraudTable
                 TextColumn::make('component')->badge(),
                 TextColumn::make('recipient_label')
                     ->label('Recipient')
-                    ->state(fn (RewardAward $record): string => RewardAdminPresenter::projectedRecipientLabel($record, $record->getKey())),
+                    ->state(fn (RewardAward $record): string => RewardAdminPresenter::recipientLabelFor($record)),
                 TextColumn::make('status')->badge(),
                 TextColumn::make('fraud_status')
                     ->label('Fraud')

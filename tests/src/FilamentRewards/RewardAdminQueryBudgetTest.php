@@ -11,12 +11,14 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentRewards\Queries\RewardProgramScopeQuery;
 use AIArmada\FilamentRewards\Resources\RewardAwardResource\RewardAwardResource;
 use AIArmada\FilamentRewards\Support\RewardAdminLookupCache;
+use AIArmada\FilamentRewards\Support\RewardAdminPresenter;
 use AIArmada\Rewards\Contracts\RewardSourceFactReader;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use AIArmada\Rewards\Features\Finance\Models\RewardPayoutRequest;
 use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
 use AIArmada\Rewards\Tests\Ledgers\Support\FakeRewardSourceFactReader;
 use AIArmada\Rewards\Tests\Ledgers\Support\RewardLedgerFixtures;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -185,4 +187,26 @@ it('batch-loads fraud statuses for a bounded page instead of reading each key', 
         ->and($cache->fraudStatus('fraud-batch-1', static fn (): ?string => 'fallback'))->toBe('clear')
         ->and($cache->fraudStatus('fraud-batch-205', static fn (): ?string => 'fallback'))->toBe('clear')
         ->and($cache->fraudStatus('fraud-batch-missing', static fn (): ?string => null))->toBeNull();
+});
+
+it('renders cached recipient labels without a synthetic model attribute in strict mode', function (): void {
+    $program = RewardProgram::factory()->create();
+    $user = User::factory()->create();
+    $award = RewardAward::factory()->create([
+        'program_id' => $program->getKey(),
+        'recipient_type' => 'user',
+        'recipient_id' => (string) $user->getKey(),
+    ])->fresh();
+
+    $previous = Model::preventsAccessingMissingAttributes();
+    Model::preventAccessingMissingAttributes();
+
+    try {
+        app(RewardAdminLookupCache::class)->preloadRecipients([$award]);
+
+        expect($award->getAttributes())->not->toHaveKey('recipient_label')
+            ->and(RewardAdminPresenter::recipientLabelFor($award))->toBe((string) $user->email);
+    } finally {
+        Model::preventAccessingMissingAttributes($previous);
+    }
 });
