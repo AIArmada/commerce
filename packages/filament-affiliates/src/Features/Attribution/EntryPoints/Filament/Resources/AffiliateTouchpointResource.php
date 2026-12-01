@@ -6,6 +6,7 @@ namespace AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\
 
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Resources\AffiliateTouchpointResource\Pages\ListAffiliateTouchpoints;
 use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Resources\AffiliateTouchpointResource\Pages\ViewAffiliateTouchpoint;
 use BackedEnum;
@@ -65,7 +66,7 @@ final class AffiliateTouchpointResource extends Resource
         /** @var Builder<AffiliateTouchpoint> $query */
         $query = parent::getEloquentQuery()->with(['affiliate', 'attribution']);
 
-        if (! (bool) config('affiliates.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             /** @var Builder<Model> $unscopedQuery */
             $unscopedQuery = $query;
 

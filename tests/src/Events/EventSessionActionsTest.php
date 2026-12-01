@@ -574,13 +574,13 @@ it('normalizes cloned session content', function (): void {
 });
 
 it('rejects cross-tenant session writes', function (): void {
-    $originalOwnerEnabled = config('events.features.owner.enabled');
-    $originalOwnerIncludeGlobal = config('events.features.owner.include_global');
-    $originalOwnerAutoAssign = config('events.features.owner.auto_assign_on_create');
+    $originalOwnerEnabled = config('events.owner.enabled');
+    $originalOwnerIncludeGlobal = config('events.owner.include_global');
+    $originalOwnerAutoAssign = config('events.owner.auto_assign_on_create');
 
-    config()->set('events.features.owner.enabled', true);
-    config()->set('events.features.owner.include_global', false);
-    config()->set('events.features.owner.auto_assign_on_create', true);
+    config()->set('events.owner.enabled', true);
+    config()->set('events.owner.include_global', false);
+    config()->set('events.owner.auto_assign_on_create', true);
 
     try {
         $ownerA = User::factory()->create();
@@ -632,9 +632,9 @@ it('rejects cross-tenant session writes', function (): void {
             });
         })->toThrow(AuthorizationException::class);
     } finally {
-        config()->set('events.features.owner.enabled', $originalOwnerEnabled);
-        config()->set('events.features.owner.include_global', $originalOwnerIncludeGlobal);
-        config()->set('events.features.owner.auto_assign_on_create', $originalOwnerAutoAssign);
+        config()->set('events.owner.enabled', $originalOwnerEnabled);
+        config()->set('events.owner.include_global', $originalOwnerIncludeGlobal);
+        config()->set('events.owner.auto_assign_on_create', $originalOwnerAutoAssign);
     }
 });
 

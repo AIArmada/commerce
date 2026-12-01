@@ -6,6 +6,7 @@ namespace AIArmada\FilamentAffiliates\Features\Attribution\Support;
 
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateReferenceReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -52,7 +53,7 @@ final readonly class TrackingLinkFormReferences
 
     private function reject(string $subject): never
     {
-        $message = config('affiliates.owner.enabled', false)
+        $message = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
             ? 'The selected ' . $subject . ' is not accessible in the current owner scope.'
             : 'The selected ' . $subject . ' is invalid.';
 

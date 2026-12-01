@@ -15,9 +15,9 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 
 beforeEach(function (): void {
-    config()->set('promotions.features.owner.enabled', true);
-    config()->set('promotions.features.owner.include_global', false);
-    config()->set('promotions.features.owner.auto_assign_on_create', true);
+    config()->set('promotions.owner.enabled', true);
+    config()->set('promotions.owner.include_global', false);
+    config()->set('promotions.owner.auto_assign_on_create', true);
 });
 
 it('increments usage count for the paid order promotion in the order owner scope', function (): void {

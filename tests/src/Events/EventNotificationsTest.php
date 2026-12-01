@@ -19,8 +19,8 @@ use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\Notification as NotificationFacade;
 
 beforeEach(function (): void {
-    config()->set('events.features.owner.enabled', false);
-    config()->set('contacting.features.owner.enabled', false);
+    config()->set('events.owner.enabled', false);
+    config()->set('contacting.owner.enabled', false);
 });
 
 it('routes event registration mail notifications to the primary participant', function (): void {
@@ -134,7 +134,7 @@ it('delivers ticket notifications through the default delivery service', functio
 });
 
 it('restores owner context while rendering serialized queued notifications', function (): void {
-    config()->set('events.features.owner.enabled', true);
+    config()->set('events.owner.enabled', true);
     $owner = User::factory()->create();
 
     [$welcome, $ticket] = OwnerContext::withOwner($owner, function () use ($owner): array {

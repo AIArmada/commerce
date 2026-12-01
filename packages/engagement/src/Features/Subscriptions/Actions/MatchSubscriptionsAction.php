@@ -27,10 +27,7 @@ final readonly class MatchSubscriptionsAction
         $found = false;
         $runner = new OwnerBatchRunner(
             Subscription::class,
-            [
-                'enabled' => 'engagement.owner.enabled',
-                'include_global' => 'engagement.owner.include_global',
-            ],
+            'engagement.owner',
         );
 
         $processed = (int) $runner->forEachAcrossOwners(function () use ($modelClass, $subjectId, $trigger, &$found): int {

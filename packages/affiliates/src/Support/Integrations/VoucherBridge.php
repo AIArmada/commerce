@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Support\Integrations;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 
 final class VoucherBridge
 {
@@ -32,7 +33,7 @@ final class VoucherBridge
 
         $voucherQuery = $voucherResourceClass::getEloquentQuery()->where('code', $code);
 
-        if ((bool) config('vouchers.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('vouchers.owner')->enabled) {
             $owner = OwnerContext::resolve();
             $voucherQuery->forOwner($owner, false);
         }

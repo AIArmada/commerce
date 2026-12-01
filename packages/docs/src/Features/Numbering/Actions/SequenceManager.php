@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Docs\Features\Numbering\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Docs\Contracts\DocumentSequence;
 use AIArmada\Docs\Data\DocType;
 use AIArmada\Docs\Enums\ResetFrequency;
@@ -26,7 +27,7 @@ final readonly class SequenceManager implements DocumentSequence
 {
     public function nextNumber(string $docType): string
     {
-        return $this->generate($docType, config('docs.owner.enabled', false) ? OwnerContext::resolve() : null);
+        return $this->generate($docType, OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled ? OwnerContext::resolve() : null);
     }
 
     /**

@@ -60,12 +60,13 @@ return [
     ],
 
     /* Features / Behavior */
+    'owner' => [
+        'enabled' => env('COMMUNICATIONS_OWNER_ENABLED'),
+        'include_global' => env('COMMUNICATIONS_OWNER_INCLUDE_GLOBAL'),
+        'auto_assign_on_create' => env('COMMUNICATIONS_OWNER_AUTO_ASSIGN'),
+    ],
+
     'features' => [
-        'owner' => [
-            'enabled' => env('COMMUNICATIONS_OWNER_ENABLED', true),
-            'include_global' => env('COMMUNICATIONS_OWNER_INCLUDE_GLOBAL', false),
-            'auto_assign_on_create' => env('COMMUNICATIONS_OWNER_AUTO_ASSIGN', true),
-        ],
         'native_capture' => (bool) env('COMMUNICATIONS_NATIVE_CAPTURE', true),
         'auto_capture' => (bool) env('COMMUNICATIONS_AUTO_CAPTURE', false),
         'auto_capture_allowlist' => [],

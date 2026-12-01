@@ -9,6 +9,7 @@ use AIArmada\Chip\Exceptions\WebhookVerificationException;
 use AIArmada\Chip\Services\WebhookService;
 use AIArmada\Chip\Support\ChipWebhookOwnerResolver;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -41,7 +42,7 @@ final class SendWebhookController extends Controller
         /** @var array<string, mixed> $payload */
         $payload = $decodedPayload;
 
-        if ((bool) config('chip.owner.enabled', false) && OwnerContext::resolve() === null) {
+        if (OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled && OwnerContext::resolve() === null) {
             $owner = ChipWebhookOwnerResolver::resolveSendOwner();
 
             if ($owner === null) {

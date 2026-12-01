@@ -505,8 +505,8 @@ describe('RenewalAmountMismatch', function (): void {
     });
 
     it('scopes mismatch records to the owning tenant', function (): void {
-        config()->set('cashier-chip.features.owner.enabled', true);
-        config()->set('cashier-chip.features.owner.include_global', false);
+        config()->set('cashier-chip.owner.enabled', true);
+        config()->set('cashier-chip.owner.include_global', false);
 
         $ownerA = $this->createUser(['chip_id' => 'cli_f04_a']);
         $ownerB = $this->createUser(['chip_id' => 'cli_f04_b']);

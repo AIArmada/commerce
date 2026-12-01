@@ -8,6 +8,7 @@ use AIArmada\Affiliates\Features\Programs\Api\ProgramTierAdministration;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramTier;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Illuminate\Support\Arr;
 use RuntimeException;
@@ -65,7 +66,7 @@ final readonly class AdministerProgramTier implements ProgramTierAdministration
 
     private function lockProgram(string $programId): void
     {
-        if ((bool) config('affiliates.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             OwnerWriteGuard::findOrFailForOwner(AffiliateProgram::class, $programId);
         }
 

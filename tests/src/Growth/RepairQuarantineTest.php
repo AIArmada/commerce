@@ -89,7 +89,7 @@ function quarantineInsertOrphanAssignment(User $owner, string $label): Assignmen
 
 describe('Assignment repair quarantine', function (): void {
     beforeEach(function (): void {
-        config()->set('growth.features.owner.enabled', true);
+        config()->set('growth.owner.enabled', true);
         config()->set('signals.owner.enabled', true);
     });
 
@@ -144,7 +144,7 @@ describe('Assignment repair quarantine', function (): void {
     });
 
     it('recomputes visible assignments when only Signals ownership is enabled', function (): void {
-        config()->set('growth.features.owner.enabled', false);
+        config()->set('growth.owner.enabled', false);
 
         app()->instance(OwnerResolverInterface::class, new NullOwnerResolver);
 

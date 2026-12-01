@@ -9,7 +9,7 @@ use AIArmada\Events\Features\Registrations\Actions\RegisterForFreeAction;
 use Illuminate\Support\Facades\Event as EventFacade;
 
 beforeEach(function (): void {
-    config()->set('events.features.owner.enabled', false);
+    config()->set('events.owner.enabled', false);
     config()->set('events.features.free_only.auto_derive_pricing_from_ticket_types', true);
 });
 

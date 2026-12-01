@@ -21,9 +21,9 @@ return [
     ],
 
     'owner' => [
-        'enabled' => true,
-        'auto_assign_on_create' => true,
-        'include_global' => false,
+        'enabled' => env('FEEDBACK_OWNER_ENABLED'),
+        'auto_assign_on_create' => env('FEEDBACK_OWNER_AUTO_ASSIGN_ON_CREATE'),
+        'include_global' => env('FEEDBACK_OWNER_INCLUDE_GLOBAL'),
         'include_global_templates' => false,
     ],
 

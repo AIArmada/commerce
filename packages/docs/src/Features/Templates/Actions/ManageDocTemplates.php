@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Docs\Features\Templates\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Docs\Contracts\DocumentTemplateReferences;
@@ -75,7 +76,7 @@ final readonly class ManageDocTemplates implements DocumentTemplates
      */
     private function serialize(Closure $callback): mixed
     {
-        $ownerKey = config('docs.owner.enabled', false)
+        $ownerKey = OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled
             ? OwnerScopeKey::forOwner(OwnerContext::resolve())
             : OwnerScopeKey::GLOBAL;
 
@@ -84,7 +85,7 @@ final readonly class ManageDocTemplates implements DocumentTemplates
 
     private function lockTemplate(string $templateId): DocTemplate
     {
-        if (config('docs.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {
             OwnerWriteGuard::findOrFailForOwner(DocTemplate::class, $templateId);
         }
 
@@ -98,7 +99,7 @@ final readonly class ManageDocTemplates implements DocumentTemplates
             ->whereKeyNot($template->getKey())
             ->where('is_default', true);
 
-        if (config('docs.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {
             $query->withoutOwnerScope()
                 ->where('owner_scope', $template->owner_scope);
         }

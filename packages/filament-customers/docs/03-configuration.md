@@ -61,7 +61,7 @@ Owner-scoping and customer-domain settings live in `config/customers.php`, not i
 Important keys to understand before using the Filament plugin:
 
 - `customers.database.*`
-- `customers.features.owner.*`
+- `customers.owner.*`
 - `customers.features.segments.auto_assign`
 - `customers.integrations.user_model`
 

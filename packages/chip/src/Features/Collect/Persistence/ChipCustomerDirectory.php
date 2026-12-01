@@ -12,6 +12,7 @@ use AIArmada\CommerceSupport\Contracts\Payment\CustomerInterface;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 
@@ -50,7 +51,7 @@ final class ChipCustomerDirectory implements ChipCustomerDirectoryInterface
                 ->withoutOwnerScope()
                 ->where('owner_type', $owner->type)
                 ->where('owner_id', $owner->id);
-        } elseif ((bool) config('chip.owner.enabled', false)) {
+        } elseif (OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled) {
             $resolved = OwnerContext::resolve();
 
             OwnerContext::assertResolvedOrExplicitGlobal(
@@ -193,7 +194,7 @@ final class ChipCustomerDirectory implements ChipCustomerDirectoryInterface
 
     private function assertSubjectOwner(Model $subject): void
     {
-        if (! (bool) config('chip.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled) {
             return;
         }
 

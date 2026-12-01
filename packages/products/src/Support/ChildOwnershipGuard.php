@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Products\Support;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
@@ -77,6 +78,6 @@ final class ChildOwnershipGuard
 
     private static function autoAssignOnCreate(): bool
     {
-        return (bool) config('products.features.owner.auto_assign_on_create', true);
+        return OwnerScopeConfigFactory::fromConfig('products.owner')->autoAssignOnCreate;
     }
 }

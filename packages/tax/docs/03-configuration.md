@@ -58,16 +58,15 @@ return [
     | Features
     |--------------------------------------------------------------------------
     */
+    'owner' => [
+        'enabled' => env('TAX_OWNER_ENABLED'),
+        'include_global' => env('TAX_OWNER_INCLUDE_GLOBAL'),
+        'auto_assign_on_create' => env('TAX_OWNER_AUTO_ASSIGN'),
+    ],
+
     'features' => [
         // Master on/off switch for tax calculation
         'enabled' => env('TAX_ENABLED', true),
-
-        // Multi-tenancy settings
-        'owner' => [
-            'enabled' => env('TAX_OWNER_ENABLED', false),
-            'include_global' => false,
-            'auto_assign_on_create' => env('TAX_OWNER_AUTO_ASSIGN', true),
-        ],
 
         // Zone resolution settings
         'zone_resolution' => [
@@ -123,9 +122,9 @@ $result = $applier->apply($amountInCents, $rates, $pricesIncludeTax);
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `features.enabled` | bool | `true` | Master switch for tax calculation |
-| `features.owner.enabled` | bool | `false` | Enable multi-tenancy scoping |
-| `features.owner.include_global` | bool | `false` | Include global (ownerless) records |
-| `features.owner.auto_assign_on_create` | bool | `true` | Automatically stamp new records with the current owner when owner mode is enabled |
+| `owner.enabled` | bool | `null` (inherits) | Enable multi-tenancy scoping |
+| `owner.include_global` | bool | `null` (inherits) | Include global (ownerless) records |
+| `owner.auto_assign_on_create` | bool | `null` (inherits) | Automatically stamp new records with the current owner when owner mode is enabled |
 | `features.exemptions.enabled` | bool | `true` | Enable tax exemption checking |
 
 ### Zone Resolution Options
@@ -342,12 +341,10 @@ When running a multi-tenant application:
 
 ```php
 // config/tax.php
-'features' => [
-    'owner' => [
-        'enabled' => true,
-        'include_global' => false, // Set to true to include shared records
-        'auto_assign_on_create' => true,
-    ],
+'owner' => [
+    'enabled' => true,
+    'include_global' => false, // Set to true to include shared records
+    'auto_assign_on_create' => true,
 ],
 ```
 

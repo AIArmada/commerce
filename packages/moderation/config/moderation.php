@@ -19,9 +19,9 @@ return [
 
     /* Ownership */
     'owner' => [
-        'enabled' => (bool) env('MODERATION_OWNER_ENABLED', true),
-        'include_global' => (bool) env('MODERATION_OWNER_INCLUDE_GLOBAL', false),
-        'auto_assign_on_create' => (bool) env('MODERATION_OWNER_AUTO_ASSIGN_ON_CREATE', true),
+        'enabled' => env('MODERATION_OWNER_ENABLED'),
+        'include_global' => env('MODERATION_OWNER_INCLUDE_GLOBAL'),
+        'auto_assign_on_create' => env('MODERATION_OWNER_AUTO_ASSIGN_ON_CREATE'),
     ],
 
     /* Defaults */

@@ -9,7 +9,7 @@ title: Contacting Troubleshooting
 If a contact method or social profile is not showing up in queries, check if owner scoping is enabled:
 
 ```php
-config('contacting.features.owner.enabled') // true or false
+\AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory::fromConfig('contacting.owner')->enabled // true or false
 ```
 
 When enabled, only records belonging to the current owner context are returned. Use explicit context:

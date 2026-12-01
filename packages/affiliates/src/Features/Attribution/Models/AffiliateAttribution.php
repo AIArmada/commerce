@@ -6,6 +6,7 @@ namespace AIArmada\Affiliates\Features\Attribution\Models;
 
 use AIArmada\Affiliates\Data\AffiliateAttributionData;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use Carbon\CarbonImmutable;
@@ -164,11 +165,11 @@ class AffiliateAttribution extends Model
 
     public function scopeForOwner(Builder $query, Model | string | null $owner = OwnerContext::CURRENT, bool $includeGlobal = false): Builder
     {
-        if (! config('affiliates.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             return $query;
         }
 
-        $includeGlobal = $includeGlobal && (bool) config('affiliates.owner.include_global', false);
+        $includeGlobal = $includeGlobal && OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal;
 
         /** @var Builder<static> $scoped */
         $scoped = $this->baseScopeForOwner($query, $owner, $includeGlobal);
@@ -179,7 +180,7 @@ class AffiliateAttribution extends Model
     protected static function booted(): void
     {
         static::creating(function (self $attribution): void {
-            if (! config('affiliates.owner.enabled', false)) {
+            if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
                 return;
             }
 
@@ -187,7 +188,7 @@ class AffiliateAttribution extends Model
                 return;
             }
 
-            if (! config('affiliates.owner.auto_assign_on_create', true)) {
+            if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->autoAssignOnCreate) {
                 return;
             }
 

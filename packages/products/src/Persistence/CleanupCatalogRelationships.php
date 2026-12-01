@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Products\Persistence;
 
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Products\Enums\ProductStatus;
 use AIArmada\Products\Exceptions\InvalidCompositePackageException;
 use AIArmada\Products\Models\Attribute;
@@ -77,7 +78,7 @@ final readonly class CleanupCatalogRelationships
 
     public function beforeProductDeletion(Product $product): void
     {
-        if ((bool) config('products.features.owner.enabled', false)
+        if (OwnerScopeConfigFactory::fromConfig('products.owner')->enabled
             && ! Product::query()->whereKey($product->getKey())->exists()) {
             throw new InvalidCompositePackageException('Cross-tenant write blocked: product is not accessible in the current owner context.');
         }

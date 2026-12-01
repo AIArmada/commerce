@@ -14,6 +14,7 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use AIArmada\Affiliates\Features\Webhooks\Api\WebhookApi;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Events\Dispatcher;
 
@@ -83,7 +84,7 @@ final readonly class AllocateUplineCommissions
                             break;
                         }
 
-                        if (config('affiliates.owner.enabled', false)
+                        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
                             && ($current->reference->ownerType !== $ownerType
                                 || ($current->reference->ownerId === null ? null : (string) $current->reference->ownerId) !== $ownerId)) {
                             break;

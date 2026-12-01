@@ -10,6 +10,7 @@ use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentAffiliates\Features\Fraud\EntryPoints\Filament\Actions\UpdateAffiliateFraudSignalStatus;
 use AIArmada\FilamentAffiliates\Features\Fraud\EntryPoints\Filament\Resources\AffiliateFraudSignalResource\Schemas\AffiliateFraudSignalInfolist;
 use AIArmada\FilamentAffiliates\Support\AffiliateReferenceProjection;
@@ -186,7 +187,7 @@ final class AffiliateFraudSignalResource extends Resource
     public static function getNavigationBadge(): ?string
     {
         /** @var Model|null $owner */
-        $owner = (bool) config('affiliates.owner.enabled', false)
+        $owner = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
             ? OwnerContext::resolve()
             : null;
 

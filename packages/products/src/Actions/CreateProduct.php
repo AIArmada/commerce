@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Products\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Products\Models\Product;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +23,7 @@ final readonly class CreateProduct
         return DB::transaction(function () use ($attributes): Product {
             $data = Arr::except($attributes, ['id', 'owner_type', 'owner_id']);
 
-            if (config('products.features.owner.enabled', false)) {
+            if (OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
                 $owner = OwnerContext::resolve();
                 OwnerContext::assertResolvedOrExplicitGlobal($owner);
                 $data['owner_type'] = $owner?->getMorphClass();

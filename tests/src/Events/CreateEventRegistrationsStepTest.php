@@ -30,10 +30,10 @@ if (! function_exists('createEventsCheckoutSession')) {
 }
 
 beforeEach(function (): void {
-    config()->set('events.features.owner.enabled', true);
+    config()->set('events.owner.enabled', true);
     config()->set('checkout.owner.enabled', false);
     config()->set('orders.owner.enabled', true);
-    config()->set('customers.features.owner.enabled', false);
+    config()->set('customers.owner.enabled', false);
 });
 
 it('reuses snapshot participants and uses the purchaser when none were assigned', function (): void {

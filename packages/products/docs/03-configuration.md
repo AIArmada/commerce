@@ -36,12 +36,13 @@ return [
         'currency' => 'MYR',
     ],
 
+    'owner' => [
+        'enabled' => env('PRODUCTS_OWNER_ENABLED'),
+        'include_global' => env('PRODUCTS_OWNER_INCLUDE_GLOBAL'),
+        'auto_assign_on_create' => env('PRODUCTS_OWNER_AUTO_ASSIGN_ON_CREATE'),
+    ],
+
     'features' => [
-        'owner' => [
-            'enabled' => env('PRODUCTS_OWNER_ENABLED', false),
-            'include_global' => false,
-            'auto_assign_on_create' => true,
-        ],
         'variants' => [
             'sku_pattern' => '{parent_sku}-{option_codes}',
             'max_generated' => 200,
@@ -90,9 +91,9 @@ return [
 
 ### Owner behavior
 
-- `features.owner.enabled` toggles owner enforcement for package models and defaults to `false`. Set `PRODUCTS_OWNER_ENABLED=true` only for multi-tenant installations, where you must also bind an `OwnerResolverInterface` or enter explicit global context.
-- `features.owner.include_global` controls whether owner-scoped reads and writes may include global rows.
-- `features.owner.auto_assign_on_create` controls whether owned rows inherit the current owner automatically.
+- `owner.enabled` toggles owner enforcement for package models and defaults to `false`. Set `PRODUCTS_OWNER_ENABLED=true` only for multi-tenant installations, where you must also bind an `OwnerResolverInterface` or enter explicit global context.
+- `owner.include_global` controls whether owner-scoped reads and writes may include global rows.
+- `owner.auto_assign_on_create` controls whether owned rows inherit the current owner automatically.
 - Catalog parent references (`Option.product_id`, `OptionValue.option_id`, `Variant.product_id`, `AttributeValue.attribute_id`, and the `AttributeValue` attributable tuple) are validated against the current owner context on create. With `include_global` off, tenant contexts cannot attach children to global parents or reference global attribute definitions; with it on, global parents and definitions are accepted. Parent and definition identity is immutable afterwards regardless of this flag.
 
 ### Composite package behavior

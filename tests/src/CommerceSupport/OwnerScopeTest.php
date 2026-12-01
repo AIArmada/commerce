@@ -126,6 +126,8 @@ it('scopes query builder owner columns with optional include-global', function (
 });
 
 it('defaults to excluding global rows for models without explicit config', function (): void {
+    config()->set('commerce-support.owner.enabled', true);
+
     $ownerA = User::query()->create([
         'name' => 'Owner A',
         'email' => 'owner-a-default-include-global@example.com',
@@ -165,7 +167,7 @@ it('resolves default, custom-column and live model owner scope configurations', 
     $default = OwnerScopeConfigFactory::forModelClass(OwnerScopedNoConfigFixture::class);
     $custom = OwnerScopeConfigFactory::forModelClass(CustomColFixture::class);
 
-    expect($default)->toEqual(new OwnerScopeConfig(enabled: true))
+    expect($default)->toEqual(OwnerScopeConfigFactory::fromGlobal())
         ->and($custom->ownerTypeColumn)->toBe('tenant_type')
         ->and($custom->ownerIdColumn)->toBe('tenant_id');
 

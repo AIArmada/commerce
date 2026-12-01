@@ -72,7 +72,7 @@ trait ResolvesEventManager
 
     private function eventOwnerScopeEnabled(): bool
     {
-        return OwnerScopeConfigFactory::fromConfig('events.features.owner', true)->enabled;
+        return OwnerScopeConfigFactory::fromConfig('events.owner')->enabled;
     }
 
     private function sameModel(Model $left, Model $right): bool

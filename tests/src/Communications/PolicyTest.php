@@ -54,7 +54,7 @@ test('policy denies view for different owner', function (): void {
 });
 
 test('global communications are read only in tenant context', function (): void {
-    config()->set('communications.features.owner.include_global', true);
+    config()->set('communications.owner.include_global', true);
 
     $owner = OwnerContext::resolve();
     $policy = app(CommunicationPolicy::class);

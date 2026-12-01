@@ -6,6 +6,7 @@ namespace AIArmada\Chip\Features\Collect\EntryPoints\Commands;
 
 use AIArmada\Chip\Features\Collect\Actions\SyncChipRecordsFromApiAction;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Model;
 
@@ -55,7 +56,7 @@ final class SyncChipRecordsFromApiCommand extends Command
             return self::FAILURE;
         }
 
-        if ((bool) config('chip.owner.enabled', false) && $owner === null && OwnerContext::resolve() === null && ! OwnerContext::isExplicitGlobal()) {
+        if (OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled && $owner === null && OwnerContext::resolve() === null && ! OwnerContext::isExplicitGlobal()) {
             $this->error('An explicit owner context is required when owner scoping is enabled.');
 
             return self::FAILURE;

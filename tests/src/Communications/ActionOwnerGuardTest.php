@@ -255,9 +255,9 @@ function actionGuardCases(): array
 }
 
 beforeEach(function (): void {
-    config()->set('communications.features.owner.enabled', true);
-    config()->set('communications.features.owner.include_global', false);
-    config()->set('communications.features.owner.auto_assign_on_create', true);
+    config()->set('communications.owner.enabled', true);
+    config()->set('communications.owner.include_global', false);
+    config()->set('communications.owner.auto_assign_on_create', true);
 
     // The owner scope snapshots its config at model boot; force a re-boot so
     // each test queries with its own config instead of a stale snapshot.
@@ -285,7 +285,7 @@ test('actions hide foreign owner records without revealing existence', function 
 })->with(actionGuardCases());
 
 test('actions reject out-of-scope records when the guard applies', function (string $case): void {
-    config()->set('communications.features.owner.include_global', true);
+    config()->set('communications.owner.include_global', true);
     Model::clearBootedModels();
 
     [$communication, $delivery, $attempt, $content, $event] = OwnerContext::withOwner(
@@ -318,7 +318,7 @@ test('actions keep working when owner scoping is disabled', function (string $ca
             : [],
     );
 
-    config()->set('communications.features.owner.enabled', false);
+    config()->set('communications.owner.enabled', false);
 
     $result = actionGuardRun($case, $communication, $delivery, $attempt, $content, $event);
 

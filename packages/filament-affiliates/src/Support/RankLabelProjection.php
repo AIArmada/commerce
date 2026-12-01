@@ -6,6 +6,7 @@ namespace AIArmada\FilamentAffiliates\Support;
 
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Upline\Models\AffiliateRank;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Database\Eloquent\Builder;
 use LogicException;
 
@@ -24,7 +25,7 @@ final class RankLabelProjection
         $query = AffiliateRank::query()->select($rank->qualifyColumn('name'))
             ->whereColumn($rank->qualifyColumn('id'), $affiliate->qualifyColumn('rank_id'));
 
-        if (config('affiliates.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             foreach (['owner_type', 'owner_id'] as $column) {
                 $rankColumn = $rank->qualifyColumn($column);
                 $affiliateColumn = $affiliate->qualifyColumn($column);

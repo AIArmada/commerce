@@ -14,7 +14,7 @@ use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use AIArmada\Ticketing\Features\Passes\Models\Pass;
 
 beforeEach(function (): void {
-    config()->set('events.features.owner.enabled', true);
+    config()->set('events.owner.enabled', true);
 });
 
 it('promotes interested registration to confirmed', function (): void {

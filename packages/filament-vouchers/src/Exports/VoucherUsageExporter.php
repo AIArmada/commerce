@@ -6,6 +6,7 @@ namespace AIArmada\FilamentVouchers\Exports;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentVouchers\Support\AffiliateReportingContextResolver;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
@@ -29,14 +30,14 @@ final class VoucherUsageExporter extends Exporter
     {
         $query->with(['voucher', 'redeemedBy']);
 
-        if (! config('vouchers.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('vouchers.owner')->enabled) {
             return $query;
         }
 
         $voucherQuery = OwnerQuery::applyToEloquentBuilder(
             Voucher::query()->select('id'),
             OwnerContext::resolve(),
-            (bool) config('vouchers.owner.include_global', false),
+            OwnerScopeConfigFactory::fromConfig('vouchers.owner')->includeGlobal,
         );
 
         return $query->whereIn('voucher_id', $voucherQuery);

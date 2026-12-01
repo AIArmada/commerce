@@ -81,7 +81,7 @@ it('rejects a competing canonical email within one owner', function (): void {
 });
 
 it('keeps global email uniqueness separate from owned email uniqueness', function (): void {
-    config()->set('customers.features.owner.include_global', true);
+    config()->set('customers.owner.include_global', true);
 
     $owner = CustomersTestOwner::query()->create(['name' => 'Owner']);
     $email = 'global@example.com';

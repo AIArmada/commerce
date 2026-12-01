@@ -7,6 +7,7 @@ namespace AIArmada\FilamentAffiliateNetwork\Features\Ledger\EntryPoints\Filament
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\GenerateMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\FilamentAffiliateNetwork\Features\Ledger\EntryPoints\Filament\Resources\MerchantStatementResource;
 use Carbon\CarbonImmutable;
@@ -57,7 +58,7 @@ final class ListMerchantStatements extends ListRecords
 
                     $owner = OwnerContext::resolve();
 
-                    if (config('affiliate-network.owner.enabled', false)) {
+                    if (OwnerScopeConfigFactory::fromConfig('affiliate-network.owner')->enabled) {
                         OwnerContext::assertResolvedOrExplicitGlobal($owner);
                     }
 

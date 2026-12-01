@@ -18,6 +18,7 @@ use AIArmada\Chip\Data\PurchaseData;
 use AIArmada\Chip\Exceptions\ChipValidationException;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\OwnerBatchRunner;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -40,10 +41,7 @@ final readonly class RenewSubscriptions
 
     private function batchRunner(): OwnerBatchRunner
     {
-        return new OwnerBatchRunner(Subscription::class, [
-            'enabled' => 'cashier-chip.features.owner.enabled',
-            'include_global' => 'cashier-chip.features.owner.include_global',
-        ]);
+        return new OwnerBatchRunner(Subscription::class, 'cashier-chip.owner');
     }
 
     /** @return array{renewed:int,failed:int,unknown:int,skipped:int} */
@@ -99,12 +97,12 @@ final readonly class RenewSubscriptions
     /** @return 'renewed'|'failed'|'unknown'|'skipped' */
     public function executeAttempt(RenewalAttempt $attempt): string
     {
-        if ((bool) config('cashier-chip.features.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->enabled) {
             /** @var RenewalAttempt $guardedAttempt */
             $guardedAttempt = OwnerWriteGuard::findOrFailForOwner(
                 RenewalAttempt::class,
                 (string) $attempt->getKey(),
-                includeGlobal: (bool) config('cashier-chip.features.owner.include_global', false),
+                includeGlobal: OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->includeGlobal,
                 message: 'Renewal attempt is not accessible in the current owner scope.',
             );
             $attempt = $guardedAttempt;

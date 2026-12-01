@@ -12,6 +12,7 @@ use AIArmada\Affiliates\Features\Conversions\States\PaidConversion;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateReferenceReader;
 use AIArmada\Affiliates\Support\RevenueVolume;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use DateTimeImmutable;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -55,7 +56,7 @@ final readonly class ReadLinkConversions implements LinkConversionReader
 
         $query = AffiliateConversion::query()->where('affiliate_id', $affiliateId);
 
-        if ((bool) config('affiliates.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             $attributions->where('owner_type', $affiliate->ownerType)->where('owner_id', $affiliate->ownerId);
             $query->where('owner_type', $affiliate->ownerType)->where('owner_id', $affiliate->ownerId);
         }

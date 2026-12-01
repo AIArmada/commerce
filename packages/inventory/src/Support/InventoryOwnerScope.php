@@ -6,6 +6,7 @@ namespace AIArmada\Inventory\Support;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -14,12 +15,12 @@ final class InventoryOwnerScope
 {
     public static function isEnabled(): bool
     {
-        return (bool) config('inventory.owner.enabled', false);
+        return OwnerScopeConfigFactory::fromConfig('inventory.owner')->enabled;
     }
 
     public static function includeGlobal(): bool
     {
-        return (bool) config('inventory.owner.include_global', false) && ! OwnerScopeOverride::suppressIncludeGlobal();
+        return OwnerScopeConfigFactory::fromConfig('inventory.owner')->includeGlobal && ! OwnerScopeOverride::suppressIncludeGlobal();
     }
 
     public static function resolveOwner(): ?Model

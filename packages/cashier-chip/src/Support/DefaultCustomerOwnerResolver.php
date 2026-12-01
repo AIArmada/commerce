@@ -7,6 +7,7 @@ namespace AIArmada\CashierChip\Support;
 use AIArmada\CashierChip\Billing\CustomerOwnerResolver;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScope;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -65,7 +66,7 @@ final class DefaultCustomerOwnerResolver implements CustomerOwnerResolver
             return $query->whereRaw('1 = 0');
         }
 
-        $includeGlobal = (bool) config('cashier-chip.features.owner.include_global', false);
+        $includeGlobal = OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->includeGlobal;
 
         return $query->where(function (Builder $constrained) use ($owner, $includeGlobal, $hasLink, $hasSubscriptions, $model): void {
             if ($hasLink) {

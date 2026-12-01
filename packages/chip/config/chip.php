@@ -78,9 +78,9 @@ return [
     |
     */
     'owner' => [
-        'enabled' => env('CHIP_OWNER_ENABLED', false),
-        'include_global' => env('CHIP_OWNER_INCLUDE_GLOBAL', false),
-        'auto_assign_on_create' => env('CHIP_OWNER_AUTO_ASSIGN', true),
+        'enabled' => env('CHIP_OWNER_ENABLED'),
+        'include_global' => env('CHIP_OWNER_INCLUDE_GLOBAL'),
+        'auto_assign_on_create' => env('CHIP_OWNER_AUTO_ASSIGN'),
         'webhook_brand_id_map' => [],
         'send_webhook_owner' => [],
     ],

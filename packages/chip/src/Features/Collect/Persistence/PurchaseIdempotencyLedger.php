@@ -8,6 +8,7 @@ use AIArmada\Chip\Data\PurchaseData;
 use AIArmada\Chip\Exceptions\ChipValidationException;
 use AIArmada\Chip\Features\Collect\Models\Purchase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
@@ -93,7 +94,7 @@ final class PurchaseIdempotencyLedger
         ]);
 
         $owner = OwnerContext::resolve();
-        if ((bool) config('chip.owner.enabled', false) && $owner !== null) {
+        if (OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled && $owner !== null) {
             $ledger->assignOwner($owner);
         }
 
@@ -326,7 +327,7 @@ final class PurchaseIdempotencyLedger
 
     private function scopeHash(string $brandId, string $idempotencyKey): string
     {
-        $scope = (bool) config('chip.owner.enabled', false)
+        $scope = OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled
             ? OwnerScopeKey::forOwner(OwnerContext::resolve())
             : OwnerScopeKey::GLOBAL;
 
@@ -335,7 +336,7 @@ final class PurchaseIdempotencyLedger
 
     private function assertOwnerContext(): void
     {
-        if (! (bool) config('chip.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled) {
             return;
         }
 

@@ -64,12 +64,12 @@ function lifecycleVariant(User $owner, Experiment $experiment): Variant
 
 describe('Growth lifecycle rules', function (): void {
     beforeEach(function (): void {
-        config()->set('growth.features.owner.enabled', true);
+        config()->set('growth.owner.enabled', true);
         config()->set('signals.owner.enabled', true);
     });
 
     it('derives experiment ownership from the writable tracked property when auto assignment is disabled', function (): void {
-        config()->set('growth.features.owner.auto_assign_on_create', false);
+        config()->set('growth.owner.auto_assign_on_create', false);
 
         $owner = lifecycleOwner();
         $property = lifecycleProperty($owner);

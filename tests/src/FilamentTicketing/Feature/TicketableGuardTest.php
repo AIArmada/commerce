@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 beforeEach(function (): void {
+    config()->set('commerce-support.owner.enabled', true);
     config()->set('ticketing.ticketable_types', [OwnedTicketable::class]);
 
     app(TicketableTypeRegistry::class)->register(OwnedTicketable::class);

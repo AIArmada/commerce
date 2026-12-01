@@ -12,6 +12,8 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 beforeEach(function (): void {
+    config()->set('commerce-support.owner.enabled', true);
+
     Schema::dropIfExists('resolve_owned_model_action_fixtures');
     Schema::create('resolve_owned_model_action_fixtures', function (Blueprint $table): void {
         $table->id();

@@ -9,7 +9,7 @@ beforeEach(function (): void {
     // Owner-disabled on purpose: matchingCustomersQuery() resolves the
     // segment owner through the morph map, which the fake test owner cannot
     // pass. Global rows exercise the same condition-normalization contract.
-    config()->set('customers.features.owner.enabled', false);
+    config()->set('customers.owner.enabled', false);
 });
 
 it('honors the adapter-stored value_status condition shape when matching customers', function (): void {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Inventory\Features\Replenishment\Models;
 
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Inventory\Database\Factories\InventoryDemandHistoryFactory;
@@ -104,7 +105,7 @@ final class InventoryDemandHistory extends Model
                 return;
             }
 
-            if (! (bool) config('inventory.owner.auto_assign_on_create', true)) {
+            if (! OwnerScopeConfigFactory::fromConfig('inventory.owner')->autoAssignOnCreate) {
                 InventoryOwnerWriteGuard::assertOwnerResolved($demandHistory, 'Inventory demand history');
 
                 return;

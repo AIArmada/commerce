@@ -308,7 +308,7 @@ When enabled:
   on tuple models and all rows on billables without an owner tuple
 
 Billable customer models usually carry no owner tuple. Point
-`cashier-chip.features.owner.customer_resolver` at a custom
+`cashier-chip.owner.customer_resolver` at a custom
 `AIArmada\CashierChip\Billing\CustomerOwnerResolver` implementation
 when the default link/subscription mapping does not fit your tenancy model.
 

@@ -37,7 +37,7 @@ it('installs starter presets without replacing merchant edits', function (): voi
 });
 
 it('isolates preset installation to the active owner even with global reads enabled', function (): void {
-    config(['tax.features.owner.enabled' => true, 'tax.features.owner.include_global' => true]);
+    config(['tax.owner.enabled' => true, 'tax.owner.include_global' => true]);
 
     $owner = User::query()->create([
         'name' => 'Tax owner',
@@ -71,7 +71,7 @@ it('lists and installs countries using Artisan', function (): void {
 });
 
 it('replaces only the active owner default when installing a new primary zone', function (): void {
-    config(['tax.features.owner.enabled' => true, 'tax.features.owner.include_global' => true]);
+    config(['tax.owner.enabled' => true, 'tax.owner.include_global' => true]);
     $owner = User::factory()->create();
     $installer = app(InstallCountryTaxAction::class);
     OwnerContext::withOwner(null, fn () => $installer->execute('MY', setAsDefault: true));
@@ -88,7 +88,7 @@ it('replaces only the active owner default when installing a new primary zone', 
 });
 
 it('requires explicit scope for CLI installation with owner scoping enabled', function (): void {
-    config(['tax.features.owner.enabled' => true]);
+    config(['tax.owner.enabled' => true]);
     $owner = User::factory()->create();
     OwnerContext::flushState();
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver(null));

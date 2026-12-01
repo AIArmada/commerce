@@ -11,6 +11,7 @@ use AIArmada\CashierChip\Features\PaymentMethods\Models\StoredPaymentMethod;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -249,7 +250,7 @@ final class PaymentMethodStore implements PaymentMethodStoreInterface
 
     private function assertBillableWriteAllowed(Model $billable): void
     {
-        if (! (bool) config('cashier-chip.features.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->enabled) {
             return;
         }
 
@@ -263,7 +264,7 @@ final class PaymentMethodStore implements PaymentMethodStoreInterface
             throw new AuthorizationException('Owner context is required to mutate payment methods.');
         }
 
-        if (! (bool) config('cashier-chip.features.owner.validate_billable_owner', true)) {
+        if (! (bool) config('cashier-chip.owner.validate_billable_owner', true)) {
             return;
         }
 

@@ -7,6 +7,7 @@ namespace AIArmada\FilamentChip\Widgets;
 use AIArmada\Chip\Services\ChipCollectService;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
 use Filament\Widgets\ChartWidget;
 use Override;
@@ -25,7 +26,7 @@ final class AccountTurnoverWidget extends ChartWidget
     #[Override]
     public static function canView(): bool
     {
-        if (! (bool) config('chip.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled) {
             return true;
         }
 
@@ -77,7 +78,7 @@ final class AccountTurnoverWidget extends ChartWidget
         $labels = [];
         $revenue = [];
         $fees = [];
-        $authorized = ! (bool) config('chip.owner.enabled', false)
+        $authorized = ! OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled
             || (OwnerContext::resolve() === null && OwnerContext::isExplicitGlobal());
 
         for ($i = 29; $i >= 0; $i--) {

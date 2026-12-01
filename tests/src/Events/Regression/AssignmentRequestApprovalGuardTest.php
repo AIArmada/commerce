@@ -8,7 +8,7 @@ use AIArmada\Events\Features\Governance\Actions\ApproveAssignmentRequestAction;
 use AIArmada\Events\Features\Governance\Actions\SubmitAssignmentRequestAction;
 
 beforeEach(function (): void {
-    config()->set('events.features.owner.enabled', false);
+    config()->set('events.owner.enabled', false);
 });
 
 it('approves a pending request exactly once', function (): void {

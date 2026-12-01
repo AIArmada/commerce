@@ -36,7 +36,7 @@ beforeEach(function (): void {
     config([
         'orders.owner.enabled' => false,
         'orders.owner.auto_assign_on_create' => false,
-        'shipping.features.owner.enabled' => false,
+        'shipping.owner.enabled' => false,
         'products.owner.enabled' => false,
         'inventory.owner.enabled' => false,
     ]);
@@ -265,7 +265,7 @@ it('reuses the same shipment after a definite carrier failure and blocks an ambi
 it('rejects a package return or refund when the current owner owns a different order', function (): void {
     $owner = User::factory()->create();
     $other = User::factory()->create();
-    config(['orders.owner.enabled' => true, 'orders.owner.auto_assign_on_create' => true, 'shipping.features.owner.enabled' => true]);
+    config(['orders.owner.enabled' => true, 'orders.owner.auto_assign_on_create' => true, 'shipping.owner.enabled' => true]);
 
     [$shipment, $order, $item, $rma] = OwnerContext::withOwner($owner, function (): array {
         [$order, $item] = orderWithPackageUnits();

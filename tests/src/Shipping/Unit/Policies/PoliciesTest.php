@@ -189,7 +189,7 @@ describe('ShipmentPolicy', function (): void {
     });
 
     it('allows view when record belongs to the resolved owner even without permission', function (): void {
-        config(['shipping.features.owner.enabled' => true]);
+        config(['shipping.owner.enabled' => true]);
 
         $user = createUserWithPermissions([]);
 
@@ -212,7 +212,7 @@ describe('ShipmentPolicy', function (): void {
             expect($this->policy->view($user, $shipment))->toBeTrue();
         } finally {
             app()->forgetInstance(OwnerResolverInterface::class);
-            config(['shipping.features.owner.enabled' => false]);
+            config(['shipping.owner.enabled' => false]);
         }
     });
 
@@ -477,7 +477,7 @@ describe('ReturnAuthorizationPolicy', function (): void {
     });
 
     it('allows view when record belongs to the resolved owner even without permission', function (): void {
-        config(['shipping.features.owner.enabled' => true]);
+        config(['shipping.owner.enabled' => true]);
 
         $user = createUserWithPermissions([]);
 
@@ -500,7 +500,7 @@ describe('ReturnAuthorizationPolicy', function (): void {
             expect($this->policy->view($user, $rma))->toBeTrue();
         } finally {
             app()->forgetInstance(OwnerResolverInterface::class);
-            config(['shipping.features.owner.enabled' => false]);
+            config(['shipping.owner.enabled' => false]);
         }
     });
 
@@ -639,7 +639,7 @@ describe('ReturnAuthorizationPolicy', function (): void {
 
 describe('Owner-aware mutation boundaries', function (): void {
     it('denies tenant mutation of included global shipments but allows explicit global mutation', function (): void {
-        config(['shipping.features.owner.enabled' => true, 'shipping.features.owner.include_global' => true]);
+        config(['shipping.owner.enabled' => true, 'shipping.owner.include_global' => true]);
 
         $owner = User::factory()->create();
         $user = createUserWithPermissions(['shipping.shipments.update']);
@@ -656,12 +656,12 @@ describe('Owner-aware mutation boundaries', function (): void {
                 expect(app(ShipmentPolicy::class)->update($user, $shipment))->toBeTrue();
             });
         } finally {
-            config(['shipping.features.owner.enabled' => false]);
+            config(['shipping.owner.enabled' => false]);
         }
     });
 
     it('denies tenant management of included global zones but allows explicit global management', function (): void {
-        config(['shipping.features.owner.enabled' => true, 'shipping.features.owner.include_global' => true]);
+        config(['shipping.owner.enabled' => true, 'shipping.owner.include_global' => true]);
 
         $owner = User::factory()->create();
         $user = createUserWithPermissions(['shipping.zones.manage-rates']);
@@ -677,12 +677,12 @@ describe('Owner-aware mutation boundaries', function (): void {
                 expect(app(ShippingZonePolicy::class)->manageRates($user, $zone))->toBeTrue();
             });
         } finally {
-            config(['shipping.features.owner.enabled' => false]);
+            config(['shipping.owner.enabled' => false]);
         }
     });
 
     it('denies tenant mutation of included global returns but allows explicit global mutation', function (): void {
-        config(['shipping.features.owner.enabled' => true, 'shipping.features.owner.include_global' => true]);
+        config(['shipping.owner.enabled' => true, 'shipping.owner.include_global' => true]);
 
         $owner = User::factory()->create();
         $user = createUserWithPermissions(['shipping.returns.update']);
@@ -700,7 +700,7 @@ describe('Owner-aware mutation boundaries', function (): void {
                 expect(app(ReturnAuthorizationPolicy::class)->update($user, $rma))->toBeTrue();
             });
         } finally {
-            config(['shipping.features.owner.enabled' => false]);
+            config(['shipping.owner.enabled' => false]);
         }
     });
 });

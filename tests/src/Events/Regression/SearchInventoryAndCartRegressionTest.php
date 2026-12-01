@@ -24,7 +24,7 @@ use Illuminate\Support\Str;
 use Tests\Support\Cart\InMemoryStorage;
 
 beforeEach(function (): void {
-    config()->set('events.features.owner.enabled', false);
+    config()->set('events.owner.enabled', false);
     config()->set('events.sync.build_search_documents', true);
     config()->set('events.search.queue_indexing', false);
     config()->set('inventory.owner.enabled', false);

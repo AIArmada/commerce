@@ -12,6 +12,7 @@ use AIArmada\Affiliates\Features\Payouts\States\FailedPayout;
 use AIArmada\Affiliates\Features\Payouts\States\PendingPayout;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\FilamentAffiliates\Features\Payouts\Queries\AuthorizedPayoutSelection;
 use AIArmada\FilamentAffiliates\Features\Payouts\Queries\PayoutExportService;
@@ -195,7 +196,7 @@ final class PayoutBatchPage extends Page implements HasForms, HasTable
                     ->action(function (AffiliatePayout $record): void {
                         Gate::authorize('update', $record);
 
-                        $payout = (bool) config('affiliates.owner.enabled', false)
+                        $payout = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
                             ? OwnerWriteGuard::findOrFailForOwner(AffiliatePayout::class, $record->getKey())
                             : AffiliatePayout::query()->whereKey($record->getKey())->firstOrFail();
 
@@ -230,7 +231,7 @@ final class PayoutBatchPage extends Page implements HasForms, HasTable
                     ->action(function (AffiliatePayout $record, array $data): void {
                         Gate::authorize('update', $record);
 
-                        $payout = (bool) config('affiliates.owner.enabled', false)
+                        $payout = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
                             ? OwnerWriteGuard::findOrFailForOwner(AffiliatePayout::class, $record->getKey())
                             : AffiliatePayout::query()->whereKey($record->getKey())->firstOrFail();
 

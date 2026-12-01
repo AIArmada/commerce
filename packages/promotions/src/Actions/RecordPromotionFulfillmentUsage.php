@@ -8,6 +8,7 @@ use AIArmada\Checkout\Contracts\CheckoutSessionLookup;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScope;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleParser;
 use AIArmada\Orders\Contracts\OrderMetadataWriter;
 use AIArmada\Orders\Models\Order;
@@ -144,8 +145,8 @@ final readonly class RecordPromotionFulfillmentUsage
                     continue;
                 }
 
-                $includeGlobal = ! config('promotions.features.owner.enabled', false)
-                    || (bool) config('promotions.features.owner.include_global', false);
+                $includeGlobal = ! OwnerScopeConfigFactory::fromConfig('promotions.owner')->enabled
+                    || OwnerScopeConfigFactory::fromConfig('promotions.owner')->includeGlobal;
 
                 $promotion = OwnerQuery::applyToEloquentBuilder(
                     Promotion::query()->withoutGlobalScope(OwnerScope::class),

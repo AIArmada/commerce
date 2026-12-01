@@ -12,8 +12,8 @@ use Illuminate\Database\Eloquent\Collection;
 
 describe('Promotions owner scope consolidation', function (): void {
     beforeEach(function (): void {
-        config()->set('promotions.features.owner.enabled', true);
-        config()->set('promotions.features.owner.include_global', false);
+        config()->set('promotions.owner.enabled', true);
+        config()->set('promotions.owner.include_global', false);
     });
 
     it('Promotion is owner-scoped via HasOwner global scope', function (): void {
@@ -39,7 +39,7 @@ describe('Promotions owner scope consolidation', function (): void {
     });
 
     it('locks only the exact writable owner when global promotions are readable', function (): void {
-        config()->set('promotions.features.owner.include_global', true);
+        config()->set('promotions.owner.include_global', true);
 
         $owner = User::query()->create([
             'name' => 'Promotion Lock Owner',
@@ -61,8 +61,8 @@ describe('Promotions owner scope consolidation', function (): void {
 });
 
 it('rolls back an entire promotion deletion batch when one record is outside the owner scope', function (): void {
-    config()->set('promotions.features.owner.enabled', true);
-    config()->set('promotions.features.owner.include_global', true);
+    config()->set('promotions.owner.enabled', true);
+    config()->set('promotions.owner.include_global', true);
 
     $owner = User::factory()->create();
     $owned = OwnerContext::withOwner($owner, fn (): Promotion => Promotion::factory()->create([

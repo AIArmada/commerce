@@ -39,7 +39,7 @@ class EventSeries extends Model
     use HasOwnerScopeConfig;
     use HasUuids;
 
-    protected static string $ownerScopeConfigKey = 'events.features.owner';
+    protected static string $ownerScopeConfigKey = 'events.owner';
 
     protected $fillable = [
         'title', 'slug', 'description',

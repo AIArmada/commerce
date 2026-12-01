@@ -7,6 +7,7 @@ namespace AIArmada\Products\Models;
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Products\Concerns\EnforcesOwnerUniqueIdentity;
@@ -51,7 +52,7 @@ class AttributeGroup extends Model implements Auditable
     use IsCatalogEntity;
     use LogsCommerceActivity;
 
-    protected static string $ownerScopeConfigKey = 'products.features.owner';
+    protected static string $ownerScopeConfigKey = 'products.owner';
 
     /**
      * @return list<string>
@@ -112,7 +113,7 @@ class AttributeGroup extends Model implements Auditable
         $includeGlobalToScope = $includeGlobal;
 
         if (func_num_args() < 3) {
-            $includeGlobalToScope = (bool) config('products.features.owner.include_global', false);
+            $includeGlobalToScope = OwnerScopeConfigFactory::fromConfig('products.owner')->includeGlobal;
         }
 
         /** @var Builder<static> $scoped */
@@ -165,7 +166,7 @@ class AttributeGroup extends Model implements Auditable
     protected static function booted(): void
     {
         static::creating(function (AttributeGroup $group): void {
-            if (! (bool) config('products.features.owner.enabled', false)) {
+            if (! OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
                 return;
             }
 
@@ -182,7 +183,7 @@ class AttributeGroup extends Model implements Auditable
                 throw new InvalidArgumentException('Cross-tenant write blocked: attribute group owner does not match the current owner context.');
             }
 
-            if (! (bool) config('products.features.owner.auto_assign_on_create', true)) {
+            if (! OwnerScopeConfigFactory::fromConfig('products.owner')->autoAssignOnCreate) {
                 return;
             }
 

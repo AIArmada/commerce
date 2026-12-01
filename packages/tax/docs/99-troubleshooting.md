@@ -132,7 +132,7 @@ This guide covers common issues and debugging techniques for the Tax package.
 
 1. **Owner mode enabled**
    ```php
-   config('tax.features.owner.enabled'); // Should be true
+   \AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory::fromConfig('tax.owner')->enabled; // Should be true
    ```
 
 2. **Owner context set**
@@ -153,7 +153,7 @@ This guide covers common issues and debugging techniques for the Tax package.
 
 4. **Include global setting**
    ```php
-   config('tax.features.owner.include_global');
+   \AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory::fromConfig('tax.owner')->includeGlobal;
    // false = tenant-only
    // true = tenant + global
    ```

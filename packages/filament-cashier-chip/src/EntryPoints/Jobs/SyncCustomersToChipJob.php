@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Data\OwnerJobContext;
 use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerJobContextMapper;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -29,7 +30,7 @@ final class SyncCustomersToChipJob implements ShouldQueue
     {
         $owner = OwnerJobContextMapper::resolve($this->ownerContext);
 
-        if ((bool) config('cashier-chip.features.owner.enabled', false) && $owner === null && ! $this->ownerContext?->isExplicitGlobal()) {
+        if (OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->enabled && $owner === null && ! $this->ownerContext?->isExplicitGlobal()) {
             throw new NoCurrentOwnerException('An explicit owner context is required for queued CHIP customer sync.');
         }
 

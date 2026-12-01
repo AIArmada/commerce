@@ -10,6 +10,7 @@ use AIArmada\Affiliates\Features\Conversions\Api\PayoutExportRow;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 use LogicException;
@@ -20,7 +21,7 @@ final readonly class ReadPayoutConversionIntegrity implements PayoutConversionIn
     {
         $this->assertConnection($connectionIdentity);
         $result = [];
-        $ownerEnabled = (bool) config('affiliates.owner.enabled', false);
+        $ownerEnabled = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled;
 
         foreach (array_chunk(array_keys($payoutOwners), 500) as $ids) {
             $rows = AffiliateConversion::query()->forOwner(OwnerContext::CURRENT, true)
@@ -67,7 +68,7 @@ final readonly class ReadPayoutConversionIntegrity implements PayoutConversionIn
         $query = AffiliateConversion::query()->forOwner(OwnerContext::CURRENT, true)
             ->where('affiliate_payout_id', $payoutId);
 
-        if ((bool) config('affiliates.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             $query->where('owner_type', $ownerType)->where('owner_id', $ownerId);
         }
 
@@ -124,7 +125,7 @@ final readonly class ReadPayoutConversionIntegrity implements PayoutConversionIn
 
         $affiliateIds = [];
         $count = $totalMinor = $approvedCount = $rewardAwardCount = $foreignOwnerCount = 0;
-        $ownerEnabled = (bool) config('affiliates.owner.enabled', false);
+        $ownerEnabled = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled;
 
         foreach ($groups as $group) {
             $affiliateIds[] = (string) $group->affiliate_id;

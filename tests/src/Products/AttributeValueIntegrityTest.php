@@ -143,7 +143,7 @@ it('keeps persisted definition and target identity immutable', function (): void
 });
 
 it('keeps definition and target existence validation when owner enforcement is disabled', function (): void {
-    config()->set('products.features.owner.enabled', false);
+    config()->set('products.owner.enabled', false);
 
     $attribute = Attribute::create(['code' => 'unscoped_definition', 'name' => 'Unscoped', 'type' => AttributeType::Text]);
     $product = Product::create(['name' => 'Unscoped Product', 'price' => 1000]);
@@ -189,7 +189,7 @@ it('allows global definitions only under the include-global policy', function ()
 
     $product = OwnerContext::withOwner($owner, fn (): Product => Product::create(['name' => 'Global Rule Product', 'price' => 1000]));
 
-    config()->set('products.features.owner.include_global', false);
+    config()->set('products.owner.include_global', false);
 
     OwnerContext::withOwner($owner, function () use ($product, $globalAttribute): void {
         expect(fn () => AttributeValue::create([
@@ -200,7 +200,7 @@ it('allows global definitions only under the include-global policy', function ()
         ]))->toThrow(AuthorizationException::class);
     });
 
-    config()->set('products.features.owner.include_global', true);
+    config()->set('products.owner.include_global', true);
 
     $value = OwnerContext::withOwner($owner, fn (): AttributeValue => AttributeValue::create([
         'attribute_id' => $globalAttribute->id,
@@ -307,7 +307,7 @@ it('blocks cross-owner, global, and missing-context writes', function (): void {
 });
 
 it('rejects tenant attribute values on a global target', function (): void {
-    config()->set('products.features.owner.include_global', true);
+    config()->set('products.owner.include_global', true);
 
     $owner = User::query()->create(['name' => 'Global Target Owner', 'email' => 'global-target-owner@example.com', 'password' => 'secret']);
 
@@ -354,7 +354,7 @@ it('rejects tenant attribute values on a global target', function (): void {
 });
 
 it('requires target-matching attribute value ownership when auto assignment is disabled', function (): void {
-    config()->set('products.features.owner.auto_assign_on_create', false);
+    config()->set('products.owner.auto_assign_on_create', false);
 
     $owner = User::query()->create(['name' => 'No Assign Value Owner', 'email' => 'no-assign-value-owner@example.com', 'password' => 'secret']);
 

@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\CommerceSupport\Support\MoneyNormalizer;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
 use AIArmada\Customers\Models\Customer;
 use AIArmada\FilamentProducts\Resources\ProductResource;
@@ -325,7 +326,7 @@ class ProductForm
                                         $owner = OwnerContext::resolve();
                                         $query = Customer::query();
 
-                                        $query = OwnerQuery::applyToEloquentBuilder($query, $owner, (bool) config('customers.features.owner.include_global', false));
+                                        $query = OwnerQuery::applyToEloquentBuilder($query, $owner, OwnerScopeConfigFactory::fromConfig('customers.owner')->includeGlobal);
 
                                         $pattern = LikeSearch::contains($search);
 
@@ -355,7 +356,7 @@ class ProductForm
                                         $owner = OwnerContext::resolve();
                                         $query = Customer::query();
 
-                                        $query = OwnerQuery::applyToEloquentBuilder($query, $owner, (bool) config('customers.features.owner.include_global', false));
+                                        $query = OwnerQuery::applyToEloquentBuilder($query, $owner, OwnerScopeConfigFactory::fromConfig('customers.owner')->includeGlobal);
 
                                         $customer = $query
                                             ->whereKey($value)
@@ -448,7 +449,7 @@ class ProductForm
                                         modifyQueryUsing: function (Builder $query): Builder {
                                             $owner = OwnerContext::resolve();
 
-                                            return OwnerQuery::applyToEloquentBuilder($query->select(['id', 'name']), $owner, (bool) config('products.features.owner.include_global', false));
+                                            return OwnerQuery::applyToEloquentBuilder($query->select(['id', 'name']), $owner, OwnerScopeConfigFactory::fromConfig('products.owner')->includeGlobal);
                                         }
                                     )
                                     ->multiple()

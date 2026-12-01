@@ -18,10 +18,7 @@ final readonly class ReleaseExpiredHoldsAction
 
         return (int) (new OwnerBatchRunner(
             SeatHold::class,
-            [
-                'enabled' => 'seating.owner.enabled',
-                'include_global' => 'seating.owner.include_global',
-            ],
+            'seating.owner',
         ))->forEachAcrossOwners(fn (): int => $this->releaseForCurrentOwner($chunk, $cutoff))->sum();
     }
 

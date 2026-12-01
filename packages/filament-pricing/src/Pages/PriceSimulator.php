@@ -7,6 +7,7 @@ namespace AIArmada\FilamentPricing\Pages;
 use AIArmada\CommerceSupport\Contracts\Priceable;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Customers\Models\Customer;
 use AIArmada\FilamentPricing\Resources\PriceListResource;
 use AIArmada\FilamentPricing\Support\CatalogReference;
@@ -63,7 +64,7 @@ final class PriceSimulator extends Page
 
     private function customerIncludesGlobal(): bool
     {
-        return (bool) config('customers.features.owner.include_global', false);
+        return OwnerScopeConfigFactory::fromConfig('customers.owner')->includeGlobal;
     }
 
     protected static ?string $title = 'Price Simulator';

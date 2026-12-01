@@ -192,7 +192,7 @@ Defaults applied by the action:
 - active status
 - generated voucher codes using the promotion code/name or a custom prefix
 
-In single-tenant installations where `promotions.features.owner.enabled` is `false`, a global promotion issues vouchers without requiring `OwnerContext::withOwner(null, ...)`. When owner scoping is enabled, global promotions still require explicit global context. Generated codes retry up to five times on a unique collision; a code supplied explicitly through `$overrides['code']` is never retried.
+In single-tenant installations where `promotions.owner.enabled` is `false`, a global promotion issues vouchers without requiring `OwnerContext::withOwner(null, ...)`. When owner scoping is enabled, global promotions still require explicit global context. Generated codes retry up to five times on a unique collision; a code supplied explicitly through `$overrides['code']` is never retried.
 
 ## Conditions payload shape
 

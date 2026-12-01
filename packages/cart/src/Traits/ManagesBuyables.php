@@ -18,6 +18,7 @@ use AIArmada\Cart\Support\CartMoney;
 use AIArmada\CommerceSupport\Contracts\Buyable;
 use AIArmada\CommerceSupport\Support\BuyableLineData;
 use AIArmada\CommerceSupport\Support\CompositeComponents;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\PurchaseContext;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
@@ -735,7 +736,7 @@ trait ManagesBuyables
 
     private function assertBuyableOwner(Buyable $buyable): void
     {
-        if (! (bool) config('cart.owner.enabled', false) || ! $buyable instanceof Model) {
+        if (! OwnerScopeConfigFactory::fromConfig('cart.owner')->enabled || ! $buyable instanceof Model) {
             return;
         }
 
@@ -755,7 +756,7 @@ trait ManagesBuyables
                 return;
             }
 
-            if ((bool) config('cart.owner.include_global', false)) {
+            if (OwnerScopeConfigFactory::fromConfig('cart.owner')->includeGlobal) {
                 return;
             }
 

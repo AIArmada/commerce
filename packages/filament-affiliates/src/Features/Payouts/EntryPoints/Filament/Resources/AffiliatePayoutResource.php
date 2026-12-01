@@ -7,6 +7,7 @@ namespace AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Reso
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Resources\AffiliatePayoutResource\Pages\CreateAffiliatePayout;
 use AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Resources\AffiliatePayoutResource\Pages\ListAffiliatePayouts;
 use AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Resources\AffiliatePayoutResource\Pages\ViewAffiliatePayout;
@@ -34,7 +35,7 @@ final class AffiliatePayoutResource extends Resource
         /** @var Builder<AffiliatePayout> $query */
         $query = parent::getEloquentQuery();
 
-        if (! (bool) config('affiliates.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             /** @var Builder<Model> $unscopedQuery */
             $unscopedQuery = $query;
 
@@ -84,7 +85,7 @@ final class AffiliatePayoutResource extends Resource
                         ->getOptionLabelUsing(function ($value): ?string {
                             $query = Affiliate::query()->whereCommercialPurpose();
 
-                            if ((bool) config('affiliates.owner.enabled', false)) {
+                            if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
                                 $query->forOwner();
                             }
 

@@ -16,6 +16,7 @@ use AIArmada\AffiliateNetwork\Platform\ScopesByBelongsToOwner;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScope;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\KeyValue;
 use Filament\Forms\Components\Repeater;
@@ -427,7 +428,7 @@ final class AffiliateOfferForm
                 }
             });
 
-        if ($record === null || ! config('affiliate-network.owner.enabled', false)) {
+        if ($record === null || ! OwnerScopeConfigFactory::fromConfig('affiliate-network.owner')->enabled) {
             return $query;
         }
 
@@ -447,7 +448,7 @@ final class AffiliateOfferForm
     {
         $query->withoutGlobalScope(OwnerScope::class)->where('is_active', true);
 
-        if (! config('affiliate-network.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('affiliate-network.owner')->enabled) {
             return $query;
         }
 
@@ -462,7 +463,7 @@ final class AffiliateOfferForm
 
         $owner = OwnerContext::fromTypeAndId($site->ownerType, $site->ownerId);
 
-        return OwnerQuery::applyToEloquentBuilder($query, $owner, (bool) config('affiliate-network.owner.include_global', false));
+        return OwnerQuery::applyToEloquentBuilder($query, $owner, OwnerScopeConfigFactory::fromConfig('affiliate-network.owner')->includeGlobal);
     }
 
     /**

@@ -113,7 +113,7 @@ it('rejects assignment context resolution when the assignment itself is outside 
 });
 
 it('rejects assignment context resolution when growth owner scoping is disabled and the experiment is outside the current tracked property owner scope', function (): void {
-    config()->set('growth.features.owner.enabled', false);
+    config()->set('growth.owner.enabled', false);
 
     $ownerA = growthSignalPropertiesOwner();
     $ownerB = growthSignalPropertiesOwner();

@@ -16,8 +16,8 @@ use Illuminate\Database\Eloquent\Model;
 uses(TestCase::class);
 
 it('scopes filament pricing resources to the resolved owner (including global)', function (): void {
-    config()->set('pricing.features.owner.enabled', true);
-    config()->set('pricing.features.owner.include_global', true);
+    config()->set('pricing.owner.enabled', true);
+    config()->set('pricing.owner.include_global', true);
 
     $ownerA = User::query()->create([
         'name' => 'Owner A',
@@ -78,7 +78,7 @@ it('scopes filament pricing resources to the resolved owner (including global)',
 });
 
 it('requires explicit global context when owner resolver returns null', function (): void {
-    config()->set('pricing.features.owner.enabled', true);
+    config()->set('pricing.owner.enabled', true);
 
     app()->bind(OwnerResolverInterface::class, fn (): OwnerResolverInterface => new class implements OwnerResolverInterface
     {

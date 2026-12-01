@@ -15,7 +15,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 
 beforeEach(function (): void {
-    config(['tax.features.owner.enabled' => false]);
+    config(['tax.owner.enabled' => false]);
 });
 
 it('rolls back a bulk rate deletion when a model event cancels a later deletion', function (): void {

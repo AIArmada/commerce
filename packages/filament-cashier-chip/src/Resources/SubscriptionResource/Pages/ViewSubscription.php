@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentCashierChip\Resources\SubscriptionResource\Pages;
 
 use AIArmada\CashierChip\Features\Subscriptions\Models\Subscription;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\FilamentCashierChip\Resources\SubscriptionResource;
 use Carbon\CarbonImmutable;
@@ -41,14 +42,14 @@ final class ViewSubscription extends ViewRecord
         /** @var Subscription $record */
         $record = $this->getRecord();
 
-        if (! (bool) config('cashier-chip.features.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->enabled) {
             return $record;
         }
 
         $guarded = OwnerWriteGuard::findOrFailForOwner(
             Subscription::class,
             (string) $record->getKey(),
-            includeGlobal: (bool) config('cashier-chip.features.owner.include_global', false),
+            includeGlobal: OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->includeGlobal,
             message: 'Subscription is not accessible in the current owner scope.',
         );
 

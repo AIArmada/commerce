@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Referrals\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Referrals\Models\ReferralProgram;
 use AIArmada\Referrals\Support\ReferralProgramAttributeNormalizer;
 use Lorisleiva\Actions\Concerns\AsAction;
@@ -22,7 +23,7 @@ final class CreateReferralProgram
         // never store a value creation would have refused.
         $normalized = app(ReferralProgramAttributeNormalizer::class)->normalize($attributes);
 
-        if ((bool) config('referrals.owner.enabled', true)) {
+        if (OwnerScopeConfigFactory::fromConfig('referrals.owner')->enabled) {
             $owner = OwnerContext::resolve();
             OwnerContext::assertResolvedOrExplicitGlobal($owner);
         } else {
@@ -33,8 +34,8 @@ final class CreateReferralProgram
         $program->forceFill($normalized);
 
         if ($owner !== null) {
-            $typeColumn = (string) config('referrals.owner.owner_type_column', 'owner_type');
-            $idColumn = (string) config('referrals.owner.owner_id_column', 'owner_id');
+            $typeColumn = OwnerScopeConfigFactory::fromConfig('referrals.owner')->ownerTypeColumn;
+            $idColumn = OwnerScopeConfigFactory::fromConfig('referrals.owner')->ownerIdColumn;
             $program->setAttribute($typeColumn, $owner->getMorphClass());
             $program->setAttribute($idColumn, $owner->getKey());
         }

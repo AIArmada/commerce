@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Rewards\Features\Points\Persistence;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use AIArmada\Rewards\Features\Entitlements\Api\RewardAwardLockApi;
 use AIArmada\Rewards\Features\Points\Models\RewardPointLot;
@@ -18,7 +19,7 @@ final class RewardPointLotScope
 {
     public static function currentOwnerScope(): string
     {
-        if (! config('rewards.owner.enabled', true)) {
+        if (! OwnerScopeConfigFactory::fromConfig('rewards.owner')->enabled) {
             return OwnerScopeKey::GLOBAL;
         }
 
@@ -30,7 +31,7 @@ final class RewardPointLotScope
 
     public static function constrainLedgerQuery(Builder $query, string $prefix = ''): void
     {
-        if (! config('rewards.owner.enabled', true)) {
+        if (! OwnerScopeConfigFactory::fromConfig('rewards.owner')->enabled) {
             return;
         }
 
@@ -67,7 +68,7 @@ final class RewardPointLotScope
         $awardIds = [];
         $programIds = [];
         $ownerScope = null;
-        $ownerEnabled = config('rewards.owner.enabled', true);
+        $ownerEnabled = OwnerScopeConfigFactory::fromConfig('rewards.owner')->enabled;
 
         foreach ($lots as $lot) {
             if ($ownerEnabled && $lot->owner_scope !== ($ownerScope ??= self::currentOwnerScope())) {
@@ -104,7 +105,7 @@ final class RewardPointLotScope
             return;
         }
 
-        if (config('rewards.owner.enabled', true)
+        if (OwnerScopeConfigFactory::fromConfig('rewards.owner')->enabled
             && $programs->allProgramIds()->whereIn('id', $pending)->whereNotIn('id', $programs->accessibleProgramIds())->exists()) {
             throw new AuthorizationException('Point lot program belongs to a different owner scope.');
         }

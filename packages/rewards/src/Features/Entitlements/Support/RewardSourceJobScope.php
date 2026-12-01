@@ -7,6 +7,7 @@ namespace AIArmada\Rewards\Features\Entitlements\Support;
 use AIArmada\CommerceSupport\Data\OwnerJobContext;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerJobContextMapper;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use InvalidArgumentException;
 
 final class RewardSourceJobScope
@@ -27,7 +28,7 @@ final class RewardSourceJobScope
             return OwnerJobContextMapper::fromModel($owner);
         }
 
-        if (config('rewards.owner.enabled', true)) {
+        if (OwnerScopeConfigFactory::fromConfig('rewards.owner')->enabled) {
             OwnerContext::assertResolvedOrExplicitGlobal($owner);
         }
 
@@ -47,7 +48,7 @@ final class RewardSourceJobScope
 
     public static function assertScope(bool $systemEnumeration): void
     {
-        if (! config('rewards.owner.enabled', true)) {
+        if (! OwnerScopeConfigFactory::fromConfig('rewards.owner')->enabled) {
             return;
         }
 

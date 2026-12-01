@@ -443,7 +443,7 @@ it('rejects unsafe website links and credential-bearing URLs', function (): void
 });
 
 it('preserves global contact methods during an owner-specific replacement', function (): void {
-    config(['contacting.features.owner.include_global' => true]);
+    config(['contacting.owner.include_global' => true]);
 
     $parent = RepairCascadeParent::query()->create([]);
     $owner = User::factory()->create();
@@ -461,7 +461,7 @@ it('preserves global contact methods during an owner-specific replacement', func
 });
 
 it('keeps owner-specific primaries when moving contacts to a parent with global primaries', function (): void {
-    config(['contacting.features.owner.include_global' => true]);
+    config(['contacting.owner.include_global' => true]);
 
     $source = RepairCascadeParent::query()->create([]);
     $target = RepairCascadeParent::query()->create([]);

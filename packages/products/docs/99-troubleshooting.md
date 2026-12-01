@@ -6,7 +6,7 @@ title: Troubleshooting
 
 ## Owner-scoped queries fail with missing owner context
 
-If `products.features.owner.enabled` is `true`, owner-aware reads require either:
+If `products.owner.enabled` is `true`, owner-aware reads require either:
 
 - a resolved current owner, or
 - explicit global context via `OwnerContext::withOwner(null, ...)`
@@ -72,7 +72,7 @@ Save the owning model first, then call `CustomAttributeValues::set()` or `Custom
 
 `AttributeValue` writes validate the definition and target before saving:
 
-- `AuthorizationException` — the referenced definition or attributable product/variant is missing or outside the current owner scope. Create the definition for the same owner, or enable `products.features.owner.include_global` to permit global definitions and targets.
+- `AuthorizationException` — the referenced definition or attributable product/variant is missing or outside the current owner scope. Create the definition for the same owner, or enable `products.owner.include_global` to permit global definitions and targets.
 - `InvalidArgumentException` — the morph type is not `Product`/`Variant`, or the write tries to change `attribute_id`, the attributable tuple, or owner columns after creation. Reparenting is not supported; create a new value.
 
 When owner enforcement is disabled, missing definitions and targets still fail with `InvalidArgumentException`. Reads of a global definition from a tenant context require `include_global` to be enabled when the model scope boots; the scope snapshots the policy at boot, so do not flip it at runtime.

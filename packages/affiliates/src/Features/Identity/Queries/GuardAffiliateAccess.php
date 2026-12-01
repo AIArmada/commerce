@@ -6,6 +6,7 @@ namespace AIArmada\Affiliates\Features\Identity\Queries;
 
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Str;
@@ -66,7 +67,7 @@ final readonly class GuardAffiliateAccess implements AffiliateAccessGuard
             return $affiliate;
         }
 
-        if ((bool) config('affiliates.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             throw new AuthorizationException('Referenced record is not accessible in the current owner scope.');
         }
 

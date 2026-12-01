@@ -9,7 +9,7 @@ use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use Illuminate\Support\Facades\Gate;
 
 beforeEach(function (): void {
-    config()->set('events.features.owner.enabled', false);
+    config()->set('events.owner.enabled', false);
 });
 
 it('rejects a registration from another event before any authorization runs', function (): void {

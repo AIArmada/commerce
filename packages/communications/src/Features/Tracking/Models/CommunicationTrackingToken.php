@@ -58,7 +58,7 @@ final class CommunicationTrackingToken extends Model
 
     protected $hidden = ['token_hash', 'target_url_ciphertext', 'metadata'];
 
-    protected static string $ownerScopeConfigKey = 'communications.features.owner';
+    protected static string $ownerScopeConfigKey = 'communications.owner';
 
     public function getTable(): string
     {

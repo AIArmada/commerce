@@ -6,6 +6,7 @@ namespace AIArmada\FilamentVouchers\Resources\VoucherResource\Pages;
 
 use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentVouchers\Resources\VoucherResource;
 use AIArmada\FilamentVouchers\Support\ConditionTargetFormData;
 use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherCreator;
@@ -44,7 +45,7 @@ final class CreateVoucher extends CreateRecord
      */
     private function enforceOwnerOnCreate(array $data): array
     {
-        if (! config('vouchers.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('vouchers.owner')->enabled) {
             return $data;
         }
 

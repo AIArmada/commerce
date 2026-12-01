@@ -340,7 +340,7 @@ it('updates the current locked product rather than relying on stale dirty tracki
 });
 
 it('does not update tenant-visible global products through the generic action', function (): void {
-    config()->set('products.features.owner.include_global', true);
+    config()->set('products.owner.include_global', true);
     $global = OwnerContext::withOwner(null, fn (): Product => Product::create(['name' => 'Global Product']));
     $owner = User::query()->create(['name' => 'Product Tenant', 'email' => 'product-tenant@example.com', 'password' => 'secret']);
 
@@ -354,7 +354,7 @@ it('does not update tenant-visible global products through the generic action', 
 });
 
 it('provisions a tenant product without updating a visible global product of the same slug', function (): void {
-    config()->set('products.features.owner.include_global', true);
+    config()->set('products.owner.include_global', true);
     $owner = User::query()->create(['name' => 'Offer Tenant', 'email' => 'offer-tenant@example.com', 'password' => 'secret']);
     $ensure = app(EnsureProductBySlug::class);
     $global = OwnerContext::withOwner(null, fn (): Product => $ensure->execute('shared-offer', ['name' => 'Global Offer', 'price' => 1000]));
@@ -374,8 +374,8 @@ it('provisions a tenant product without updating a visible global product of the
 });
 
 it('derives product and composite ownership from the active context', function (): void {
-    config()->set('products.features.owner.enabled', true);
-    config()->set('products.features.owner.auto_assign_on_create', false);
+    config()->set('products.owner.enabled', true);
+    config()->set('products.owner.auto_assign_on_create', false);
 
     $owner = User::query()->create(['name' => 'Actual Owner', 'email' => 'actual-owner@example.com', 'password' => 'secret']);
     $foreign = User::query()->create(['name' => 'Foreign Owner', 'email' => 'foreign-owner@example.com', 'password' => 'secret']);

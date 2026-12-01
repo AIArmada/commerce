@@ -17,8 +17,8 @@ use AIArmada\Ticketing\Features\Passes\Models\Pass;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketTypeComponent;
 
 beforeEach(function (): void {
-    config()->set('events.features.owner.enabled', false);
-    config()->set('contacting.features.owner.enabled', false);
+    config()->set('events.owner.enabled', false);
+    config()->set('contacting.owner.enabled', false);
     config()->set('inventory.owner.enabled', false);
     config()->set('ticketing.owner.enabled', false);
 });

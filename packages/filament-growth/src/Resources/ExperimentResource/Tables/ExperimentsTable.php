@@ -159,7 +159,7 @@ class ExperimentsTable
             ? OwnerUiScope::applyForRecordOwner(
                 TrackedProperty::query(),
                 $record,
-                recordConfigKey: 'growth.features.owner',
+                recordConfigKey: 'growth.owner',
                 queryConfigKey: 'signals.owner',
             )
             : OwnerUiScope::apply(TrackedProperty::query());

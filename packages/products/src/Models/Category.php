@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Products\Concerns\EnforcesOwnerUniqueIdentity;
@@ -66,7 +67,7 @@ class Category extends Model implements Auditable, HasMedia
     use InteractsWithMedia;
     use LogsCommerceActivity;
 
-    protected static string $ownerScopeConfigKey = 'products.features.owner';
+    protected static string $ownerScopeConfigKey = 'products.owner';
 
     /**
      * @return list<string>
@@ -151,7 +152,7 @@ class Category extends Model implements Auditable, HasMedia
         $includeGlobalToScope = $includeGlobal;
 
         if (func_num_args() < 3) {
-            $includeGlobalToScope = (bool) config('products.features.owner.include_global', false);
+            $includeGlobalToScope = OwnerScopeConfigFactory::fromConfig('products.owner')->includeGlobal;
         }
 
         /** @var Builder<static> $scoped */
@@ -223,11 +224,11 @@ class Category extends Model implements Auditable, HasMedia
      */
     protected function applyOwnerScopeToProductsQuery(Builder $query): void
     {
-        if (! (bool) config('products.features.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
             return;
         }
 
-        $includeGlobal = (bool) config('products.features.owner.include_global', false);
+        $includeGlobal = OwnerScopeConfigFactory::fromConfig('products.owner')->includeGlobal;
 
         $query->withoutOwnerScope();
 
@@ -495,7 +496,7 @@ class Category extends Model implements Auditable, HasMedia
     protected static function booted(): void
     {
         static::creating(function (Category $category): void {
-            if (! (bool) config('products.features.owner.enabled', false)) {
+            if (! OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
                 return;
             }
 
@@ -512,7 +513,7 @@ class Category extends Model implements Auditable, HasMedia
                 throw new InvalidArgumentException('Cross-tenant write blocked: category owner does not match the current owner context.');
             }
 
-            if (! (bool) config('products.features.owner.auto_assign_on_create', true)) {
+            if (! OwnerScopeConfigFactory::fromConfig('products.owner')->autoAssignOnCreate) {
                 return;
             }
 
@@ -559,12 +560,12 @@ class Category extends Model implements Auditable, HasMedia
 
         $this->rejectHierarchyCycle($parent);
 
-        if (! (bool) config('products.features.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
             return;
         }
 
         $parentGlobal = $parent->owner_type === null && $parent->owner_id === null;
-        $includeGlobal = (bool) config('products.features.owner.include_global', false);
+        $includeGlobal = OwnerScopeConfigFactory::fromConfig('products.owner')->includeGlobal;
 
         [$selfType, $selfId] = $this->effectiveOwnerTuple();
 

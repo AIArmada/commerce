@@ -44,7 +44,7 @@ final class EventHeadcountLog extends Model
     use HasOwnerScopeConfig;
     use HasUuids;
 
-    protected static string $ownerScopeConfigKey = 'events.features.owner';
+    protected static string $ownerScopeConfigKey = 'events.owner';
 
     protected $fillable = [
         'event_id', 'event_occurrence_id', 'event_session_id',

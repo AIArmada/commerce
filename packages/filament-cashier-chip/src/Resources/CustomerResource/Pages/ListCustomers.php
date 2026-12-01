@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Data\OwnerJobContext;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerJobContextMapper;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentCashierChip\EntryPoints\Jobs\SyncCustomersToChipJob;
 use AIArmada\FilamentCashierChip\Resources\CustomerResource;
 use Filament\Actions\Action;
@@ -59,7 +60,7 @@ final class ListCustomers extends ListRecords
 
                     $context = self::ownerJobContext();
 
-                    if ((bool) config('cashier-chip.features.owner.enabled', false) && $context === null) {
+                    if (OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->enabled && $context === null) {
                         Notification::make()
                             ->title('Sync Unavailable')
                             ->body('Select an owner before syncing customers.')

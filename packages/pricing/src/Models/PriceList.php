@@ -7,6 +7,7 @@ namespace AIArmada\Pricing\Models;
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\FormatsMoney;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
@@ -54,7 +55,7 @@ class PriceList extends AtomicPriceListPersistence implements Auditable
     use HasUuids;
     use LogsCommerceActivity;
 
-    protected static string $ownerScopeConfigKey = 'pricing.features.owner';
+    protected static string $ownerScopeConfigKey = 'pricing.owner';
 
     protected $fillable = [
         'name',
@@ -232,7 +233,7 @@ class PriceList extends AtomicPriceListPersistence implements Auditable
     protected static function booted(): void
     {
         static::updating(function (PriceList $priceList): void {
-            if (! config('pricing.features.owner.enabled', false)) {
+            if (! OwnerScopeConfigFactory::fromConfig('pricing.owner')->enabled) {
                 return;
             }
 
@@ -250,7 +251,7 @@ class PriceList extends AtomicPriceListPersistence implements Auditable
 
             $owner = null;
 
-            if (config('pricing.features.owner.enabled', false)) {
+            if (OwnerScopeConfigFactory::fromConfig('pricing.owner')->enabled) {
                 $hasOwnerType = $priceList->owner_type !== null;
                 $hasOwnerId = $priceList->owner_id !== null;
 
@@ -269,7 +270,7 @@ class PriceList extends AtomicPriceListPersistence implements Auditable
                         ! $priceList->exists
                         && $priceList->owner_type === null
                         && $priceList->owner_id === null
-                        && (bool) config('pricing.features.owner.auto_assign_on_create', true)
+                        && OwnerScopeConfigFactory::fromConfig('pricing.owner')->autoAssignOnCreate
                     ) {
                         $priceList->assignOwner($owner);
                     }
@@ -291,7 +292,7 @@ class PriceList extends AtomicPriceListPersistence implements Auditable
         });
 
         static::deleting(function (PriceList $priceList): void {
-            if (config('pricing.features.owner.enabled', false)) {
+            if (OwnerScopeConfigFactory::fromConfig('pricing.owner')->enabled) {
                 $owner = OwnerContext::resolve();
 
                 if ($owner === null) {

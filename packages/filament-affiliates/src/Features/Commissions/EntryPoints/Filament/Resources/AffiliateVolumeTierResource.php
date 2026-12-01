@@ -11,6 +11,7 @@ use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentAffiliates\Features\Commissions\EntryPoints\Filament\Resources\AffiliateVolumeTierResource\Pages\CreateAffiliateVolumeTier;
 use AIArmada\FilamentAffiliates\Features\Commissions\EntryPoints\Filament\Resources\AffiliateVolumeTierResource\Pages\EditAffiliateVolumeTier;
 use AIArmada\FilamentAffiliates\Features\Commissions\EntryPoints\Filament\Resources\AffiliateVolumeTierResource\Pages\ListAffiliateVolumeTiers;
@@ -82,7 +83,7 @@ final class AffiliateVolumeTierResource extends Resource
         /** @var Builder<AffiliateVolumeTier> $query */
         $query = parent::getEloquentQuery();
 
-        if ((bool) config('affiliates.owner.enabled', false) && OwnerContext::isExplicitGlobal()) {
+        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled && OwnerContext::isExplicitGlobal()) {
             $query->forGlobalProgramConfiguration();
         }
 

@@ -92,7 +92,7 @@ it('rejects cross-owner reparenting attempts from the owning context', function 
 });
 
 it('keeps parent identity immutable when owner enforcement is disabled', function (): void {
-    config()->set('products.features.owner.enabled', false);
+    config()->set('products.owner.enabled', false);
 
     $product = Product::create(['name' => 'Unscoped Origin', 'price' => 1000]);
     $otherProduct = Product::create(['name' => 'Unscoped Target', 'price' => 1000]);
@@ -122,7 +122,7 @@ it('rejects options and values with missing parents or broken lineage', function
         ->and(OptionValue::query()->count())->toBe(0);
 
     // Lineage: a value cannot attach to an option whose product is gone.
-    config()->set('products.features.owner.include_global', true);
+    config()->set('products.owner.include_global', true);
 
     $legacyOption = OwnerContext::withOwner(null, fn (): Option => Option::withoutEvents(
         fn (): Option => Option::query()->create([
@@ -138,7 +138,7 @@ it('rejects options and values with missing parents or broken lineage', function
 });
 
 it('keeps parent existence validation when owner enforcement is disabled', function (): void {
-    config()->set('products.features.owner.enabled', false);
+    config()->set('products.owner.enabled', false);
 
     expect(fn () => Option::create(['product_id' => (string) Str::uuid(), 'name' => 'Orphan Option']))
         ->toThrow(InvalidArgumentException::class, 'product not found');
@@ -193,7 +193,7 @@ it('requires explicit global context for children of a global aggregate', functi
     $owner = User::query()->create(['name' => 'Context Owner', 'email' => 'option-context@example.com', 'password' => 'secret']);
 
     // include_global off: the global product is not reachable at all.
-    config()->set('products.features.owner.include_global', false);
+    config()->set('products.owner.include_global', false);
 
     OwnerContext::withOwner($owner, function () use ($globalProduct): void {
         expect(fn () => Option::create(['product_id' => $globalProduct->id, 'name' => 'Scoped Option']))
@@ -202,7 +202,7 @@ it('requires explicit global context for children of a global aggregate', functi
 
     // include_global on: global records are readable, but the tenant cannot
     // attach its own option/value lineage to the global aggregate.
-    config()->set('products.features.owner.include_global', true);
+    config()->set('products.owner.include_global', true);
 
     OwnerContext::withOwner($owner, function () use ($globalProduct, $owner): void {
         expect(fn () => Option::create(['product_id' => $globalProduct->id, 'name' => 'Scoped Option']))
@@ -260,8 +260,8 @@ it('requires explicit global context for children of a global aggregate', functi
 });
 
 it('requires explicit-global context for global children even when auto assignment is disabled', function (): void {
-    config()->set('products.features.owner.include_global', true);
-    config()->set('products.features.owner.auto_assign_on_create', false);
+    config()->set('products.owner.include_global', true);
+    config()->set('products.owner.auto_assign_on_create', false);
 
     $owner = User::query()->create(['name' => 'No Assign Owner', 'email' => 'option-no-assign@example.com', 'password' => 'secret']);
 
@@ -276,7 +276,7 @@ it('requires explicit-global context for global children even when auto assignme
 });
 
 it('requires explicit child ownership when auto assignment is disabled', function (): void {
-    config()->set('products.features.owner.auto_assign_on_create', false);
+    config()->set('products.owner.auto_assign_on_create', false);
 
     $owner = User::query()->create(['name' => 'Explicit Child Owner', 'email' => 'option-explicit-child@example.com', 'password' => 'secret']);
 
@@ -351,7 +351,7 @@ it('rejects owner-protected creates without a resolvable owner context', functio
 });
 
 it('rolls back option deletion when a later listener cancels the parent deletion', function (): void {
-    config(['products.features.owner.enabled' => false]);
+    config(['products.owner.enabled' => false]);
 
     $product = Product::query()->create(['name' => 'Protected Option Product', 'price' => 1000]);
     $option = $product->options()->create(['name' => 'Color']);
@@ -367,7 +367,7 @@ it('rolls back option deletion when a later listener cancels the parent deletion
 });
 
 it('rolls back option deletion when a child deletion is cancelled', function (): void {
-    config(['products.features.owner.enabled' => false]);
+    config(['products.owner.enabled' => false]);
 
     $product = Product::query()->create(['name' => 'Protected Value Product', 'price' => 1000]);
     $option = $product->options()->create(['name' => 'Color']);

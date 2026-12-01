@@ -16,7 +16,7 @@ use AIArmada\Orders\Models\OrderRefund;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 beforeEach(function (): void {
-    config()->set('events.features.owner.enabled', false);
+    config()->set('events.owner.enabled', false);
     config()->set('orders.owner.enabled', false);
 });
 
@@ -161,7 +161,7 @@ it('does not complete an ambiguous provider refund match', function (): void {
 });
 
 it('completes the refund and syncs the registration through the asynchronous payment refund listener', function (): void {
-    config()->set('events.features.owner.enabled', true);
+    config()->set('events.owner.enabled', true);
     config()->set('orders.owner.enabled', true);
     config()->set('orders.owner.auto_assign_on_create', true);
 

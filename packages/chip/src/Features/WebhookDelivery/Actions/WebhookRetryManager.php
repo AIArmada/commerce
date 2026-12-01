@@ -9,6 +9,7 @@ use AIArmada\Chip\Data\WebhookResult;
 use AIArmada\Chip\Features\WebhookDelivery\Models\Webhook;
 use AIArmada\CommerceSupport\Features\Webhooks\Actions\ProcessWebhookCallAction;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -63,7 +64,7 @@ class WebhookRetryManager
     {
         $retryOwner = OwnerContext::resolve();
 
-        if ((bool) config('chip.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled) {
             OwnerContext::assertResolvedOrExplicitGlobal($retryOwner);
         }
 

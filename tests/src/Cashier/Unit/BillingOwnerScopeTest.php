@@ -18,11 +18,26 @@ use Illuminate\Support\Facades\Schema;
 
 uses(CashierTestCase::class);
 
-it('treats a plain HasOwner model as owner-scoped by default', function (): void {
+it('inherits the global setting for a plain HasOwner model', function (): void {
     config()->set('commerce-support.owner.enabled', false);
+
+    expect(BillingOwnerScope::modelOwnerConfig(PlainOwnerScopedRecord::class)?->enabled)->toBeFalse()
+        ->and(BillingOwnerScope::effectiveOwnerConfig(PlainOwnerScopedRecord::class))->toBeNull();
+
+    config()->set('commerce-support.owner.enabled', true);
 
     expect(BillingOwnerScope::modelOwnerConfig(PlainOwnerScopedRecord::class)?->enabled)->toBeTrue()
         ->and(BillingOwnerScope::effectiveOwnerConfig(PlainOwnerScopedRecord::class)?->enabled)->toBeTrue();
+});
+
+it('preserves a disabled package override against global billing mode', function (): void {
+    config()->set('cashier.models.billable', OwnerScopedBillableUser::class);
+    config()->set('cashier.tests.owner.enabled', false);
+    config()->set('commerce-support.owner.enabled', true);
+
+    expect(BillingOwnerScope::ownerModeEnabled())->toBeFalse()
+        ->and(BillingOwnerScope::billableOwnerConfig())->toBeNull()
+        ->and(BillingOwnerScope::effectiveOwnerConfig(OwnerScopedBillableUser::class))->toBeNull();
 });
 
 it('allows single-tenant billing when every owner mode is disabled', function (): void {
@@ -220,6 +235,18 @@ it('allows a persisted owner-as-subject identity only for models without an owne
     expect(BillingOwnerScope::billableMatchesOwner($subject, $subject))->toBeTrue()
         ->and(BillingOwnerScope::billableMatchesOwner($subject, $other))->toBeFalse()
         ->and(BillingOwnerScope::billableMatchesOwner($subject, null))->toBeFalse();
+});
+
+it('prefers the native scope of an explicitly overridden billable model', function (): void {
+    config()->set('cashier.models.billable', OwnerScopedBillableUser::class);
+    config()->set('cashier.tests.owner.enabled', true);
+    config()->set('commerce-support.owner.enabled', false);
+
+    expect(BillingOwnerScope::billableOwnerConfig()?->ownerTypeColumn)->toBe('owner_type')
+        ->and(BillingOwnerScope::billableOwnerConfig(CustomTupleRecord::class)?->ownerTypeColumn)->toBe('tenant_type')
+        ->and(BillingOwnerScope::billableOwnerConfig(CustomTupleRecord::class)?->ownerIdColumn)->toBe('tenant_id')
+        ->and(BillingOwnerScope::billableOwnerConfig(User::class)?->ownerTypeColumn)->toBe('owner_type')
+        ->and(BillingOwnerScope::ownerModeEnabled(CustomTupleRecord::class))->toBeTrue();
 });
 
 it('does not let an unsaved gateway model override disable an enforced billable boundary', function (): void {

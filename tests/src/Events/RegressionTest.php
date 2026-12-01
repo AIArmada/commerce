@@ -46,7 +46,7 @@ use Illuminate\Support\Str;
 use Spatie\ModelStates\Exceptions\TransitionNotFound;
 
 beforeEach(function (): void {
-    config()->set('events.features.owner.enabled', true);
+    config()->set('events.owner.enabled', true);
 });
 
 // Classification sync is owner-guarded.

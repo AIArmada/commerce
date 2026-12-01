@@ -131,8 +131,8 @@ describe('AddressZoneResolver', function (): void {
     });
 
     it('keeps cached resolutions isolated by owner', function (): void {
-        config()->set('tax.features.owner.enabled', true);
-        config()->set('tax.features.owner.include_global', false);
+        config()->set('tax.owner.enabled', true);
+        config()->set('tax.owner.include_global', false);
 
         $ownerA = User::query()->create([
             'name' => 'Tax Cache Owner A',

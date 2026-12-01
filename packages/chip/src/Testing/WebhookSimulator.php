@@ -37,6 +37,7 @@ use AIArmada\Chip\Events\PurchaseSettled;
 use AIArmada\Chip\Events\PurchaseViewed;
 use AIArmada\Chip\Events\WebhookReceived;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Http\Client\Response;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
@@ -427,7 +428,7 @@ final class WebhookSimulator
      */
     private function enrichPayloadForRuntime(array $payload): array
     {
-        if (! (bool) config('chip.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled) {
             return $payload;
         }
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Events\Platform;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -130,7 +131,7 @@ trait ScopesByEventOwner
 
     private static function eventOwnerScopeEnabled(): bool
     {
-        return (bool) config('events.features.owner.enabled', true);
+        return OwnerScopeConfigFactory::fromConfig('events.owner')->enabled;
     }
 
     /**

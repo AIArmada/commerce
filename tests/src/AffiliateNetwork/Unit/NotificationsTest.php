@@ -42,7 +42,7 @@ describe('network notifications', function (): void {
         $this->loadMigrationsFrom(__DIR__ . '/../../../../packages/communications/database/migrations');
         $this->artisan('migrate', ['--database' => 'testing']);
 
-        config(['communications.features.owner.enabled' => false]);
+        config(['communications.owner.enabled' => false]);
     });
 
     test('applying notifies the site owner', function (): void {

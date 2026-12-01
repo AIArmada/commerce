@@ -231,7 +231,7 @@ public static function getEloquentQuery(): Builder
 {
     logger('Owner Context', [
         'owner' => OwnerContext::resolve(),
-        'enabled' => config('pricing.features.owner.enabled'),
+        'enabled' => \AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory::fromConfig('pricing.owner')->enabled,
     ]);
     
     // ... rest of method

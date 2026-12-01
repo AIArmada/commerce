@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Referrals\Support;
 
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Referrals\Enums\ReferralProgramStatus;
 use AIArmada\Referrals\Exceptions\ReferralProgramAttributeException;
 use Carbon\CarbonImmutable;
@@ -119,8 +120,8 @@ final class ReferralProgramAttributeNormalizer
             'status',
             'owner_type',
             'owner_id',
-            (string) config('referrals.owner.owner_type_column', 'owner_type'),
-            (string) config('referrals.owner.owner_id_column', 'owner_id'),
+            OwnerScopeConfigFactory::fromConfig('referrals.owner')->ownerTypeColumn,
+            OwnerScopeConfigFactory::fromConfig('referrals.owner')->ownerIdColumn,
         ];
 
         foreach (array_unique($immutable) as $key) {

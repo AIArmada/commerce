@@ -10,7 +10,7 @@ use AIArmada\Events\Features\Registrations\Actions\PromoteWaitlistedRegistration
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 
 beforeEach(function (): void {
-    config()->set('events.features.owner.enabled', false);
+    config()->set('events.owner.enabled', false);
 });
 
 it('promotes a waitlisted registration only when capacity remains', function (): void {

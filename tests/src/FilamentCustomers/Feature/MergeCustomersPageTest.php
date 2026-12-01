@@ -67,8 +67,8 @@ if (! function_exists('filamentCustomers_searchCustomers')) {
 }
 
 beforeEach(function (): void {
-    config()->set('customers.features.owner.enabled', true);
-    config()->set('customers.features.owner.include_global', false);
+    config()->set('customers.owner.enabled', true);
+    config()->set('customers.owner.include_global', false);
 });
 
 it('merges two in-scope customers for an authorized user', function (): void {

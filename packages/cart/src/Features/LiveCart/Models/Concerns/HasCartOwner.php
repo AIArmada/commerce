@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Cart\Features\LiveCart\Models\Concerns;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use Illuminate\Database\Eloquent\Builder;
@@ -29,7 +30,7 @@ trait HasCartOwner
 
     public static function ownerScopingEnabled(): bool
     {
-        return (bool) config('cart.owner.enabled', false);
+        return OwnerScopeConfigFactory::fromConfig('cart.owner')->enabled;
     }
 
     public static function resolveCurrentOwner(): ?EloquentModel

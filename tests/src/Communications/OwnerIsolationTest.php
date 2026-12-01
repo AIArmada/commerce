@@ -40,9 +40,9 @@ beforeEach(function (): void {
         $table->timestamps();
     });
 
-    config()->set('communications.features.owner.enabled', true);
-    config()->set('communications.features.owner.include_global', false);
-    config()->set('communications.features.owner.auto_assign_on_create', true);
+    config()->set('communications.owner.enabled', true);
+    config()->set('communications.owner.include_global', false);
+    config()->set('communications.owner.auto_assign_on_create', true);
 });
 
 it('isolates communications across owners', function (): void {

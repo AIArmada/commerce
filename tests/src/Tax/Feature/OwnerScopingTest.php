@@ -30,7 +30,7 @@ function bindTaxOwnerForScoping(?Model $owner): void
 
 describe('Tax owner scoping', function (): void {
     beforeEach(function (): void {
-        config()->set('tax.features.owner.enabled', true);
+        config()->set('tax.owner.enabled', true);
     });
 
     it('scopes TaxZone owner=null to global-only records', function (): void {
@@ -121,7 +121,7 @@ describe('Tax owner scoping', function (): void {
 });
 
 it('deletes tax classes when owner scoping is disabled', function (): void {
-    config()->set('tax.features.owner.enabled', false);
+    config()->set('tax.owner.enabled', false);
     $class = TaxClass::query()->create(['name' => 'Unused Class', 'slug' => 'unused-class']);
 
     app(DeleteTaxClassesAction::class)->execute([$class->id]);
@@ -130,8 +130,8 @@ it('deletes tax classes when owner scoping is disabled', function (): void {
 });
 
 it('rejects an entire bulk delete when one tax class belongs to another owner', function (): void {
-    config()->set('tax.features.owner.enabled', true);
-    config()->set('tax.features.owner.include_global', true);
+    config()->set('tax.owner.enabled', true);
+    config()->set('tax.owner.include_global', true);
     $ownerA = User::factory()->create();
     $ownerB = User::factory()->create();
 

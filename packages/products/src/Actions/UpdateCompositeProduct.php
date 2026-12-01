@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Products\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Products\Enums\ProductStatus;
 use AIArmada\Products\Enums\ProductType;
 use AIArmada\Products\Models\Product;
@@ -27,7 +28,7 @@ final readonly class UpdateCompositeProduct
         return DB::transaction(function () use ($record, $data, $components): Product {
             $query = Product::query();
 
-            if (config('products.features.owner.enabled', false)) {
+            if (OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
                 $owner = OwnerContext::resolve();
                 OwnerContext::assertResolvedOrExplicitGlobal($owner);
                 $query->forOwner($owner, false);

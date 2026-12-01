@@ -6,6 +6,7 @@ namespace AIArmada\Products\Actions;
 
 use AIArmada\CommerceSupport\Support\MoneyNormalizer;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Products\Enums\ProductVisibility;
 use AIArmada\Products\Models\Product;
 use Brick\Math\Exception\MathException;
@@ -91,7 +92,7 @@ final readonly class UpdateCatalogProducts
         DB::transaction(function () use ($ids, $mutation): void {
             $query = Product::query();
 
-            if (config('products.features.owner.enabled', false)) {
+            if (OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
                 $owner = OwnerContext::resolve();
                 OwnerContext::assertResolvedOrExplicitGlobal($owner);
                 $query->forOwner($owner, false);

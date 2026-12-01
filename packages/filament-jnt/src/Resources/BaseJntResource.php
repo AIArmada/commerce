@@ -6,6 +6,7 @@ namespace AIArmada\FilamentJnt\Resources;
 
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Filament\Facades\Filament;
 use Filament\Resources\Resource;
 use Illuminate\Database\Eloquent\Builder;
@@ -65,7 +66,7 @@ abstract class BaseJntResource extends Resource
      */
     public static function getEloquentQuery(): Builder
     {
-        $includeGlobal = (bool) config('jnt.owner.include_global', false);
+        $includeGlobal = OwnerScopeConfigFactory::fromConfig('jnt.owner')->includeGlobal;
 
         return OwnerUiScope::apply(
             parent::getEloquentQuery(),

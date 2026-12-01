@@ -47,7 +47,7 @@ function rateCacheAddresses(): array
 
 describe('Rate cache invalidation on non-taggable stores', function (): void {
     it('invalidates cached rates across instances when tags are unavailable', function (): void {
-        config(['cache.default' => 'file', 'shipping.features.owner.enabled' => false]);
+        config(['cache.default' => 'file', 'shipping.owner.enabled' => false]);
 
         $repository = Cache::store();
 
@@ -89,7 +89,7 @@ describe('Rate cache invalidation on non-taggable stores', function (): void {
 });
 
 it('separates rate cache keys by effective global visibility', function (): void {
-    config(['shipping.features.owner.enabled' => true, 'shipping.features.owner.include_global' => true]);
+    config(['shipping.owner.enabled' => true, 'shipping.owner.include_global' => true]);
 
     [$origin, $destination, $packages] = rateCacheAddresses();
     $engine = new RateShoppingEngine(Mockery::mock(ShippingManager::class));

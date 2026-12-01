@@ -33,7 +33,7 @@ class TestHasTableComponent extends Component implements HasTable
 }
 
 it('rebuild action honors Gate interceptors', function (): void {
-    config()->set('customers.features.owner.enabled', false);
+    config()->set('customers.owner.enabled', false);
 
     $user = User::query()->create([
         'name' => 'Segment Rebuilder',

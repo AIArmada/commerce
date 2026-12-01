@@ -55,7 +55,7 @@ final class EventOrganizer extends Model implements CanBeInvolvedInEvents, HasMe
     use InteractsWithMedia;
     use OwnsEventsTrait;
 
-    protected static string $ownerScopeConfigKey = 'events.features.owner';
+    protected static string $ownerScopeConfigKey = 'events.owner';
 
     protected $fillable = [
         'name', 'slug', 'bio',

@@ -10,6 +10,7 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use AIArmada\Affiliates\Features\Programs\Api\MembershipReviewApi;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Events\Dispatcher;
@@ -37,7 +38,7 @@ final readonly class ReviewProgramMembership implements MembershipReviewApi
             $preview = AffiliateProgramMembership::query()->findOrFail($membershipId);
             $affiliate = app(AffiliateProfileReader::class)->lock($preview->affiliate_id, spl_object_id($connection))
                 ?? throw new ModelNotFoundException('Affiliate not found.');
-            $program = (bool) config('affiliates.owner.enabled', false)
+            $program = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
                 ? OwnerWriteGuard::findOrFailForOwner(AffiliateProgram::class, $preview->program_id, includeGlobal: true)
                 : AffiliateProgram::query()->findOrFail($preview->program_id);
             $membership = AffiliateProgramMembership::query()->lockForUpdate()->findOrFail($membershipId);

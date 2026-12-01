@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Products\Persistence;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Products\Models\Attribute;
 use AIArmada\Products\Models\AttributeValue;
 use AIArmada\Products\Models\Product;
@@ -87,7 +88,7 @@ final readonly class CustomAttributeValues
     {
         $query = $record->newQuery();
 
-        if (config('products.features.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
             $owner = OwnerContext::resolve();
             OwnerContext::assertResolvedOrExplicitGlobal($owner);
             $record->scopeForOwner($query, $owner, false);

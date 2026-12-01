@@ -28,10 +28,10 @@ if (! function_exists('createEventsCheckoutSession')) {
 }
 
 beforeEach(function (): void {
-    config()->set('events.features.owner.enabled', false);
+    config()->set('events.owner.enabled', false);
     config()->set('checkout.owner.enabled', false);
     config()->set('orders.owner.enabled', false);
-    config()->set('customers.features.owner.enabled', false);
+    config()->set('customers.owner.enabled', false);
 });
 
 it('issues and delivers all passes created for matching registrations', function (): void {

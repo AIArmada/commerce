@@ -17,8 +17,8 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 describe('Pricing owner scope consolidation', function (): void {
     beforeEach(function (): void {
-        config()->set('pricing.features.owner.enabled', true);
-        config()->set('pricing.features.owner.include_global', false);
+        config()->set('pricing.owner.enabled', true);
+        config()->set('pricing.owner.include_global', false);
     });
 
     it('PriceList is owner-scoped via HasOwner global scope', function (): void {
@@ -49,8 +49,8 @@ describe('Pricing owner scope consolidation', function (): void {
 });
 
 it('keeps tenant-visible global pricing records outside the mutation scope', function (): void {
-    config()->set('pricing.features.owner.enabled', true);
-    config()->set('pricing.features.owner.include_global', true);
+    config()->set('pricing.owner.enabled', true);
+    config()->set('pricing.owner.include_global', true);
 
     $owner = User::query()->create([
         'name' => 'Pricing Write Owner',
@@ -97,8 +97,8 @@ it('keeps tenant-visible global pricing records outside the mutation scope', fun
 });
 
 it('assigns the active pricing owner when automatic assignment is disabled', function (): void {
-    config()->set('pricing.features.owner.enabled', true);
-    config()->set('pricing.features.owner.auto_assign_on_create', false);
+    config()->set('pricing.owner.enabled', true);
+    config()->set('pricing.owner.auto_assign_on_create', false);
 
     $owner = User::query()->create([
         'name' => 'Explicit Pricing Owner',
@@ -124,7 +124,7 @@ it('assigns the active pricing owner when automatic assignment is disabled', fun
 });
 
 it('rolls back cancelled pricing writes including default list demotion', function (): void {
-    config()->set('pricing.features.owner.enabled', false);
+    config()->set('pricing.owner.enabled', false);
 
     $list = app(CreatePriceList::class)->execute([
         'name' => 'Original default',

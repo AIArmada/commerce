@@ -24,7 +24,7 @@ final class DenyParticipantBadgePolicy
 }
 
 beforeEach(function (): void {
-    config()->set('events.features.owner.enabled', false);
+    config()->set('events.owner.enabled', false);
     $this->actingAs(User::factory()->create());
 });
 
@@ -48,9 +48,9 @@ it('hides the participant navigation badge when viewAny is denied', function ():
 });
 
 it('scopes participant queries through configured registration and event models', function (): void {
-    config()->set('events.features.owner.enabled', true);
-    config()->set('events.features.owner.include_global', false);
-    config()->set('events.features.owner.auto_assign_on_create', true);
+    config()->set('events.owner.enabled', true);
+    config()->set('events.owner.include_global', false);
+    config()->set('events.owner.auto_assign_on_create', true);
     config()->set('events.models.event', ParticipantScopedEvent::class);
     config()->set('events.models.registration', ParticipantScopedRegistration::class);
 

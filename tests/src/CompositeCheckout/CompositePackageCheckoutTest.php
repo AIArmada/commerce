@@ -137,11 +137,11 @@ beforeEach(function (): void {
     config()->set('checkout.defaults.currency', 'USD');
     config()->set('checkout.integrations.shipping.require_selection', false);
     config()->set('checkout.steps.enabled.dispatch_documents', false);
-    config()->set('products.features.owner.auto_assign_on_create', false);
-    config()->set('products.features.owner.include_global', true);
+    config()->set('products.owner.auto_assign_on_create', false);
+    config()->set('products.owner.include_global', true);
     config()->set('orders.owner.enabled', false);
     config()->set('inventory.owner.enabled', false);
-    config()->set('pricing.features.owner.enabled', false);
+    config()->set('pricing.owner.enabled', false);
 });
 
 it('reserves and commits five component units once for a paid composite checkout', function (): void {

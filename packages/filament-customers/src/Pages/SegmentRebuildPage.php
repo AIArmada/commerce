@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentCustomers\Pages;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Customers\Features\Segmentation\Models\Segment;
 use BackedEnum;
@@ -61,7 +62,7 @@ class SegmentRebuildPage extends Page
     {
         $query = Segment::query();
 
-        if ((bool) config('customers.features.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('customers.owner')->enabled) {
             $query = OwnerUiScope::apply($query, includeGlobal: false);
         }
 
@@ -86,7 +87,7 @@ class SegmentRebuildPage extends Page
         Gate::forUser($user)->authorize('viewAny', Segment::class);
 
         /** @var Segment|null $segment */
-        $segment = (bool) config('customers.features.owner.enabled', false)
+        $segment = OwnerScopeConfigFactory::fromConfig('customers.owner')->enabled
             ? OwnerWriteGuard::findOrFailForOwner(Segment::class, $segmentId, includeGlobal: false)
             : Segment::find($segmentId);
 
@@ -129,7 +130,7 @@ class SegmentRebuildPage extends Page
 
         $query = Segment::query()->where('is_automatic', true)->whereNull('deactivated_at');
 
-        if ((bool) config('customers.features.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('customers.owner')->enabled) {
             $query = OwnerUiScope::apply($query, includeGlobal: false);
         }
 
@@ -160,7 +161,7 @@ class SegmentRebuildPage extends Page
      */
     private function ownerCommandOptions(): array
     {
-        if (! (bool) config('customers.features.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('customers.owner')->enabled) {
             return [];
         }
 

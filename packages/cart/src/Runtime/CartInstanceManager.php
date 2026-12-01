@@ -10,6 +10,7 @@ use AIArmada\Cart\Data\CartSnapshotData;
 use AIArmada\Cart\Facades\Cart as CartFacade;
 use AIArmada\Cart\Models\CartItem;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 
@@ -39,7 +40,7 @@ class CartInstanceManager
 
     private function assertSnapshotOwner(CartSnapshotData $snapshot): void
     {
-        if (! (bool) config('cart.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('cart.owner')->enabled) {
             return;
         }
 

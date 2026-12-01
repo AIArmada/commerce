@@ -25,7 +25,7 @@ function identityFallbackOwner(): User
 
 describe('Authenticated identity matching', function (): void {
     beforeEach(function (): void {
-        config()->set('growth.features.owner.enabled', true);
+        config()->set('growth.owner.enabled', true);
         config()->set('signals.owner.enabled', true);
     });
 

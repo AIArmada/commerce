@@ -196,10 +196,10 @@ it('handles non-existent billable gracefully', function (): void {
 });
 
 it('resolves billable by owner context when chip_id is duplicated across tenants', function (): void {
-    config()->set('cashier-chip.features.owner.enabled', true);
-    config()->set('cashier-chip.features.owner.include_global', false);
-    config()->set('cashier-chip.features.owner.auto_assign_on_create', true);
-    config()->set('cashier-chip.features.owner.validate_billable_owner', true);
+    config()->set('cashier-chip.owner.enabled', true);
+    config()->set('cashier-chip.owner.include_global', false);
+    config()->set('cashier-chip.owner.auto_assign_on_create', true);
+    config()->set('cashier-chip.owner.validate_billable_owner', true);
 
     $ownerB = User::query()->create([
         'name' => 'Owner B Duplicate',

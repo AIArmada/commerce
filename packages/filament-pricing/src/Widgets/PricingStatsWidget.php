@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentPricing\Widgets;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentPricing\Resources\PriceListResource;
 use AIArmada\Promotions\Models\Promotion;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
@@ -35,12 +36,12 @@ final class PricingStatsWidget extends BaseWidget
         if (class_exists(Promotion::class)) {
             $promotionQuery = Promotion::query();
 
-            if ((bool) config('promotions.features.owner.enabled', false)) {
+            if (OwnerScopeConfigFactory::fromConfig('promotions.owner')->enabled) {
                 $owner = OwnerContext::resolve();
                 OwnerContext::assertResolvedOrExplicitGlobal($owner);
                 $promotionQuery = $promotionQuery->forOwner(
                     $owner,
-                    (bool) config('promotions.features.owner.include_global', false),
+                    OwnerScopeConfigFactory::fromConfig('promotions.owner')->includeGlobal,
                 );
             }
 

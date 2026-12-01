@@ -12,14 +12,14 @@ beforeEach(function (): void {
 });
 
 it('allows access when owner mode is disabled', function (): void {
-    config()->set('products.features.owner.enabled', false);
+    config()->set('products.owner.enabled', false);
 
     expect($this->policy->view(null, new Product))->toBeTrue();
 });
 
 it('denies access when owner is set but product belongs to different owner', function (): void {
-    config()->set('products.features.owner.enabled', true);
-    config()->set('products.features.owner.include_global', false);
+    config()->set('products.owner.enabled', true);
+    config()->set('products.owner.include_global', false);
 
     $owner = new class extends Model
     {
@@ -44,7 +44,7 @@ it('denies access when owner is set but product belongs to different owner', fun
 });
 
 it('allows access when product belongs to current owner', function (): void {
-    config()->set('products.features.owner.enabled', true);
+    config()->set('products.owner.enabled', true);
 
     $owner = new class extends Model
     {

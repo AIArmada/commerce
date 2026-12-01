@@ -41,7 +41,7 @@ The `aiarmada/pricing` package owns reusable pricing rules, price lists, tiered 
 
 ## Owner scoping and security notes
 
-- Owner enforcement is configured through `pricing.features.owner.enabled`, `pricing.features.owner.include_global`, and `pricing.features.owner.auto_assign_on_create`
+- Owner enforcement is configured through `pricing.owner.enabled`, `pricing.owner.include_global`, and `pricing.owner.auto_assign_on_create`
 - Global pricing rows are explicit shared records, not a fallback for missing owner context
 - Call sites that submit customer, segment, or priceable identifiers should resolve them inside the current owner scope before reading or writing pricing records
 

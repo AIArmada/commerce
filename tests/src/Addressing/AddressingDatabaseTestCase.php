@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\Schema;
  * and support tests only touch addressing and commerce-support tables,
  * so this case boots those two packages on in-memory SQLite. Owner
  * resolution mirrors the monorepo case (fixed fixture owner) because
- * address owner mode is enabled by default.
+ * address owner mode is explicitly enabled for these tests.
  */
 abstract class AddressingDatabaseTestCase extends AddressingGeographyTestCase
 {
@@ -46,6 +46,9 @@ abstract class AddressingDatabaseTestCase extends AddressingGeographyTestCase
 
         $app['config']->set('app.key', 'base64:' . base64_encode(random_bytes(32)));
         $app['config']->set('cache.default', 'array');
+        $app['config']->set('addressing.owner.enabled', true);
+        $app['config']->set('addressing.owner.include_global', false);
+        $app['config']->set('addressing.owner.auto_assign_on_create', true);
     }
 
     protected function defineDatabaseMigrations(): void

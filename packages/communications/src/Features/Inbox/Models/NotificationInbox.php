@@ -63,7 +63,7 @@ final class NotificationInbox extends Model
         'scheduled_at',
     ];
 
-    protected static string $ownerScopeConfigKey = 'communications.features.owner';
+    protected static string $ownerScopeConfigKey = 'communications.owner';
 
     public function getTable(): string
     {

@@ -10,6 +10,7 @@ use AIArmada\Affiliates\Features\Identity\Queries\ReadAffiliateCreatives;
 use AIArmada\Affiliates\Features\Reporting\Api\ReportingApi;
 use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -130,7 +131,7 @@ final class AffiliateApiController extends Controller
 
     private function requireOwnerContext(): ?JsonResponse
     {
-        if (! (bool) config('affiliates.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             return null;
         }
 

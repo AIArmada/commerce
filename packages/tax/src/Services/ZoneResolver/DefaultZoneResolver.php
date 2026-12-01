@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Tax\Services\ZoneResolver;
 
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Tax\Contracts\TaxZoneResolverCacheInterface;
 use AIArmada\Tax\Exceptions\TaxZoneNotFoundException;
 use AIArmada\Tax\Models\TaxZone;
@@ -114,7 +115,7 @@ final class DefaultZoneResolver implements TaxZoneResolverCacheInterface, TaxZon
 
         return md5(serialize([
             'fallback_zone_id' => $this->getFallbackZoneId(),
-            'owner_enabled' => (bool) config('tax.features.owner.enabled', false),
+            'owner_enabled' => OwnerScopeConfigFactory::fromConfig('tax.owner')->enabled,
             'owner_type' => $owner?->getMorphClass(),
             'owner_id' => $owner?->getKey(),
             'include_global' => TaxOwnerScope::includesGlobal(),

@@ -7,6 +7,7 @@ namespace AIArmada\Promotions\Models;
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Targeting\Contracts\TargetingEngineInterface;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
@@ -70,7 +71,7 @@ class Promotion extends Model implements Auditable
     use HasUuids;
     use LogsCommerceActivity;
 
-    protected static string $ownerScopeConfigKey = 'promotions.features.owner';
+    protected static string $ownerScopeConfigKey = 'promotions.owner';
 
     /** @var list<string> */
     protected $fillable = [
@@ -321,11 +322,11 @@ class Promotion extends Model implements Auditable
      */
     public function scopeForOwner(Builder $query, Model | string | null $owner = OwnerContext::CURRENT, bool $includeGlobal = true): Builder
     {
-        if (! config('promotions.features.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('promotions.owner')->enabled) {
             return $query;
         }
 
-        $includeGlobal = $includeGlobal && config('promotions.features.owner.include_global', false);
+        $includeGlobal = $includeGlobal && OwnerScopeConfigFactory::fromConfig('promotions.owner')->includeGlobal;
 
         /** @var Builder<static> $scoped */
         $scoped = $this->baseScopeForOwner($query, $owner, $includeGlobal);
@@ -478,7 +479,7 @@ class Promotion extends Model implements Auditable
     protected static function booted(): void
     {
         static::updating(function (Promotion $promotion): void {
-            if (! config('promotions.features.owner.enabled', false)) {
+            if (! OwnerScopeConfigFactory::fromConfig('promotions.owner')->enabled) {
                 return;
             }
 
@@ -516,7 +517,7 @@ class Promotion extends Model implements Auditable
                 }
             }
 
-            if (! config('promotions.features.owner.enabled', false)) {
+            if (! OwnerScopeConfigFactory::fromConfig('promotions.owner')->enabled) {
                 return;
             }
 
@@ -541,7 +542,7 @@ class Promotion extends Model implements Auditable
                 ! $promotion->exists
                 && $promotion->owner_type === null
                 && $promotion->owner_id === null
-                && (bool) config('promotions.features.owner.auto_assign_on_create', true)
+                && OwnerScopeConfigFactory::fromConfig('promotions.owner')->autoAssignOnCreate
             ) {
                 $promotion->assignOwner($owner);
             }

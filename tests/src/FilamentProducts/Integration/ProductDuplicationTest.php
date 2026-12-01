@@ -35,9 +35,9 @@ beforeEach(function (): void {
         $table->timestamps();
     });
 
-    config()->set('products.features.owner.enabled', true);
-    config()->set('products.features.owner.include_global', false);
-    config()->set('products.features.owner.auto_assign_on_create', true);
+    config()->set('products.owner.enabled', true);
+    config()->set('products.owner.include_global', false);
+    config()->set('products.owner.auto_assign_on_create', true);
 
     $owner = TestOwner::query()->create(['name' => 'Owner']);
 

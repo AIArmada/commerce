@@ -8,6 +8,7 @@ use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\CommerceSupport\Contracts\Priceable;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Pricing\Contracts\PriceCalculatorInterface;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
@@ -270,13 +271,13 @@ final class CalculatePricingStep extends AbstractCheckoutStep
 
         $modelIsGlobal = $modelOwnerType === null && $modelOwnerId === null;
 
-        if (! config('checkout.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('checkout.owner')->enabled) {
             // No tenant boundary is configured, so only a definite
             // cross-tenant pair (both sides owned, and different) is
             // rejected. Global catalog models stay usable either way.
             return $modelIsGlobal || ($sessionOwnerType === null && $sessionOwnerId === null);
         }
 
-        return $modelIsGlobal && (bool) config('checkout.owner.include_global', false);
+        return $modelIsGlobal && OwnerScopeConfigFactory::fromConfig('checkout.owner')->includeGlobal;
     }
 }

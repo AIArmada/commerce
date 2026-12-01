@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Promotions\Support;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Promotions\Enums\PromotionType;
 use AIArmada\Promotions\Models\Promotion;
 use Carbon\CarbonImmutable;
@@ -107,7 +108,7 @@ final readonly class PromotionInputValidator
 
         $query = Promotion::query()->where('code', $normalized);
 
-        if (config('promotions.features.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('promotions.owner')->enabled) {
             $owner = OwnerContext::resolve();
 
             if ($owner === null) {

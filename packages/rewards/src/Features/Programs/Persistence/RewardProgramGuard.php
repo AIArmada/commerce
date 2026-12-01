@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Rewards\Features\Programs\Persistence;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -30,7 +31,7 @@ final class RewardProgramGuard
     {
         $id = $program instanceof RewardProgram ? (string) $program->getKey() : $program;
 
-        if (! config('rewards.owner.enabled', true)) {
+        if (! OwnerScopeConfigFactory::fromConfig('rewards.owner')->enabled) {
             $plain = RewardProgram::query()->whereKey($id)->first();
 
             if (! $plain instanceof RewardProgram) {
@@ -70,7 +71,7 @@ final class RewardProgramGuard
      */
     public static function withProgramOwner(RewardProgram | string $program, callable $callback): mixed
     {
-        if (! config('rewards.owner.enabled', true)) {
+        if (! OwnerScopeConfigFactory::fromConfig('rewards.owner')->enabled) {
             return $callback();
         }
 

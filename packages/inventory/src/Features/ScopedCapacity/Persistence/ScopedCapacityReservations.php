@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Inventory\Features\ScopedCapacity\Persistence;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Inventory\Contracts\ScopedCapacityReservationServiceInterface;
 use AIArmada\Inventory\Data\ScopedCapacityLine;
 use AIArmada\Inventory\Data\ScopedCapacityOutcome;
@@ -416,7 +417,7 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
     /** @return array{owner_type: string|null, owner_id: string|null} */
     private function owner(): array
     {
-        $enabled = (bool) config('inventory.owner.enabled', false);
+        $enabled = OwnerScopeConfigFactory::fromConfig('inventory.owner')->enabled;
         $model = $enabled ? OwnerContext::resolve() : null;
 
         if ($enabled) {

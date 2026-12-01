@@ -30,7 +30,7 @@ it('honours per-instance table overrides for self-referencing models', function 
 });
 
 it('eager loads ticket types through the resolved-modes scope', function (): void {
-    config()->set('events.features.owner.enabled', false);
+    config()->set('events.owner.enabled', false);
 
     $event = Event::factory()->create();
 

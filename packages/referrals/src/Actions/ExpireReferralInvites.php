@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Referrals\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\Referrals\Enums\ReferralInviteStatus;
 use AIArmada\Referrals\Models\ReferralInvite;
@@ -19,12 +20,12 @@ final readonly class ExpireReferralInvites
 {
     public function handle(CarbonImmutable $now): int
     {
-        if (! (bool) config('referrals.owner.enabled', true)) {
+        if (! OwnerScopeConfigFactory::fromConfig('referrals.owner')->enabled) {
             return $this->expireCurrentOwner($now);
         }
 
-        $typeColumn = (string) config('referrals.owner.owner_type_column', 'owner_type');
-        $idColumn = (string) config('referrals.owner.owner_id_column', 'owner_id');
+        $typeColumn = OwnerScopeConfigFactory::fromConfig('referrals.owner')->ownerTypeColumn;
+        $idColumn = OwnerScopeConfigFactory::fromConfig('referrals.owner')->ownerIdColumn;
         $pageSize = 500;
         $offset = 0;
         $expiredCount = 0;

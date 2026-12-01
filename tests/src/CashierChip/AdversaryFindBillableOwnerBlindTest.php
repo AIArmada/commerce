@@ -25,7 +25,7 @@ uses(CashierChipTestCase::class);
  * No package logic is mocked; only config + the owner resolver binding.
  */
 it('refuses to resolve a foreign billable without an owner context', function (): void {
-    config()->set('cashier-chip.features.owner.enabled', true);
+    config()->set('cashier-chip.owner.enabled', true);
 
     $victim = $this->createUser([
         'name' => 'Victim Tenant User',

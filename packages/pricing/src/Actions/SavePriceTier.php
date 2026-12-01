@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Pricing\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Pricing\Models\PriceTier;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -17,7 +18,7 @@ final readonly class SavePriceTier
         return DB::transaction(function () use ($attributes): PriceTier {
             $record = new PriceTier($attributes);
 
-            if (config('pricing.features.owner.enabled', false)) {
+            if (OwnerScopeConfigFactory::fromConfig('pricing.owner')->enabled) {
                 $owner = OwnerContext::resolve();
                 OwnerContext::assertResolvedOrExplicitGlobal($owner);
 

@@ -262,8 +262,8 @@ describe('startCheckout customer validation', function (): void {
     it('accepts a checkout customer owned by the ambient owner', function (): void {
         config()->set('checkout.owner.enabled', true);
         config()->set('checkout.owner.auto_assign_on_create', true);
-        config()->set('customers.features.owner.enabled', true);
-        config()->set('customers.features.owner.auto_assign_on_create', true);
+        config()->set('customers.owner.enabled', true);
+        config()->set('customers.owner.auto_assign_on_create', true);
 
         $owner = User::factory()->create();
 
@@ -289,7 +289,7 @@ describe('startCheckout customer validation', function (): void {
 
     it('rejects an owned customer in a global checkout even when customer scoping is disabled', function (): void {
         config()->set('checkout.owner.enabled', false);
-        config()->set('customers.features.owner.enabled', false);
+        config()->set('customers.owner.enabled', false);
 
         $owner = User::factory()->create();
         $customer = Customer::create([
@@ -694,7 +694,7 @@ describe('repeated failure callbacks', function (): void {
 describe('pricing priceable resolution', function (): void {
     it('batch-loads priceables with one query per class', function (): void {
         config()->set('checkout.owner.enabled', false);
-        config()->set('products.features.owner.enabled', false);
+        config()->set('products.owner.enabled', false);
 
         $products = [];
         $items = [];
@@ -746,7 +746,7 @@ describe('pricing priceable resolution', function (): void {
         // scope config snapshots at model boot) so the batch load finds the
         // row and the owner-consistency check itself must reject it.
         config()->set('checkout.owner.enabled', false);
-        config()->set('products.features.owner.enabled', false);
+        config()->set('products.owner.enabled', false);
 
         $ownerA = User::factory()->create();
         $ownerB = User::factory()->create();
@@ -790,7 +790,7 @@ describe('pricing priceable resolution', function (): void {
     it('honors include_global for catalog products under strict owner mode', function (): void {
         config()->set('checkout.owner.enabled', true);
         config()->set('checkout.owner.include_global', true);
-        config()->set('products.features.owner.enabled', false);
+        config()->set('products.owner.enabled', false);
 
         $owner = User::factory()->create();
 

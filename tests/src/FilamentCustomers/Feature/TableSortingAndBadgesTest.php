@@ -23,7 +23,7 @@ if (! function_exists('filamentCustomers_makeOwner')) {
 }
 
 it('sorts the customer name column by real name columns, not the accessor', function (): void {
-    config()->set('customers.features.owner.enabled', false);
+    config()->set('customers.owner.enabled', false);
 
     Customer::query()->create([
         'first_name' => 'Zed',
@@ -58,8 +58,8 @@ it('sorts the customer name column by real name columns, not the accessor', func
 });
 
 it('caches navigation badges per owner instead of counting on every render', function (): void {
-    config()->set('customers.features.owner.enabled', true);
-    config()->set('customers.features.owner.include_global', false);
+    config()->set('customers.owner.enabled', true);
+    config()->set('customers.owner.include_global', false);
 
     $owner = filamentCustomers_makeOwner('00000000-0000-0000-0000-00000000000a');
 

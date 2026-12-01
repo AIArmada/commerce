@@ -116,9 +116,9 @@ abstract class ProductsTestCase extends Orchestra
             'extract_identifier_from_self_healing_route_key' => ExtractIdentifierFromSelfHealingRouteKeyAction::class,
         ]);
 
-        $app['config']->set('products.features.owner.enabled', true);
-        $app['config']->set('products.features.owner.include_global', false);
-        $app['config']->set('products.features.owner.auto_assign_on_create', true);
+        $app['config']->set('products.owner.enabled', true);
+        $app['config']->set('products.owner.include_global', false);
+        $app['config']->set('products.owner.auto_assign_on_create', true);
 
         // Spatie Permission config (required by commerce-support via team resolver)
         $app['config']->set('permission.models.permission', Permission::class);

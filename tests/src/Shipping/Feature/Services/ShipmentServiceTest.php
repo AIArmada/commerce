@@ -84,7 +84,7 @@ describe('ShipmentService', function (): void {
     });
 
     it('enforces owner context when owner scoping is enabled', function (): void {
-        config(['shipping.features.owner.enabled' => true]);
+        config(['shipping.owner.enabled' => true]);
 
         $owner = new class extends Model
         {
@@ -129,7 +129,7 @@ describe('ShipmentService', function (): void {
         expect($shipment->owner_id)->toBe('test-owner-123');
         expect($shipment->owner_type)->toBe($owner->getMorphClass());
 
-        config(['shipping.features.owner.enabled' => false]);
+        config(['shipping.owner.enabled' => false]);
     });
 
     it('can mark shipment as pending', function (): void {

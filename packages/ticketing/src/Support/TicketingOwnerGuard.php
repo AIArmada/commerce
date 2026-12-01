@@ -6,6 +6,7 @@ namespace AIArmada\Ticketing\Support;
 
 use AIArmada\CommerceSupport\Data\OwnerScopeConfig;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -129,9 +130,7 @@ final class TicketingOwnerGuard
 
     private static function ownerScopeConfig(Model $model): OwnerScopeConfig
     {
-        $config = method_exists($model, 'ownerScopeConfig') ? $model->ownerScopeConfig() : null;
-
-        return $config instanceof OwnerScopeConfig ? $config : new OwnerScopeConfig(enabled: true);
+        return OwnerScopeConfigFactory::forModelClass($model::class);
     }
 
     private static function throwMissingRelation(Model $model, string $relationName): never

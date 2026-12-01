@@ -25,7 +25,7 @@ it('keeps variant parent and tenancy immutable after creation', function (): voi
 });
 
 it('blocks cross-tenant and global variant updates but allows owned ones', function (): void {
-    config()->set('products.features.owner.include_global', false);
+    config()->set('products.owner.include_global', false);
 
     $ownerA = User::query()->create(['name' => 'A', 'email' => 'variant-guard-a@example.com', 'password' => 'secret']);
     $ownerB = User::query()->create(['name' => 'B', 'email' => 'variant-guard-b@example.com', 'password' => 'secret']);
@@ -91,7 +91,7 @@ it('reuses loaded option values across summary calls', function (): void {
 });
 
 it('requires variant ownership to match its product including global parents', function (): void {
-    config()->set('products.features.owner.include_global', true);
+    config()->set('products.owner.include_global', true);
 
     $owner = User::query()->create(['name' => 'Variant Lineage Owner', 'email' => 'variant-lineage-owner@example.com', 'password' => 'secret']);
 
@@ -128,7 +128,7 @@ it('requires variant ownership to match its product including global parents', f
 });
 
 it('requires explicit variant ownership when auto assignment is disabled', function (): void {
-    config()->set('products.features.owner.auto_assign_on_create', false);
+    config()->set('products.owner.auto_assign_on_create', false);
 
     $owner = User::query()->create(['name' => 'Variant No Assign Owner', 'email' => 'variant-no-assign-owner@example.com', 'password' => 'secret']);
 

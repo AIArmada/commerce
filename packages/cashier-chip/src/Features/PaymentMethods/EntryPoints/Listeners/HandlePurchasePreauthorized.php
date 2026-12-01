@@ -10,6 +10,7 @@ use AIArmada\CashierChip\Support\PaymentMethodMetadata;
 use AIArmada\Chip\Events\PurchasePreauthorized;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -20,7 +21,7 @@ class HandlePurchasePreauthorized
 {
     public function handle(PurchasePreauthorized $event): void
     {
-        if ((bool) config('cashier-chip.features.owner.enabled', false) && OwnerContext::resolve() === null) {
+        if (OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->enabled && OwnerContext::resolve() === null) {
             return;
         }
 
@@ -33,7 +34,7 @@ class HandlePurchasePreauthorized
         }
 
         /** @var (Model&BillableModel)|null $billable */
-        $billable = (bool) config('cashier-chip.features.owner.enabled', false)
+        $billable = OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->enabled
             ? Cashier::findBillableForWebhook($clientId)
             : Cashier::findBillable($clientId);
 

@@ -11,6 +11,7 @@ use AIArmada\Checkout\States\Completed;
 use AIArmada\Checkout\States\PaymentFailed;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Customers\Models\Customer;
@@ -227,8 +228,8 @@ class CheckoutSession extends Model
     {
         static::creating(function (CheckoutSession $session): void {
             if (
-                (bool) config('checkout.owner.enabled', false)
-                && (bool) config('checkout.owner.auto_assign_on_create', true)
+                OwnerScopeConfigFactory::fromConfig('checkout.owner')->enabled
+                && OwnerScopeConfigFactory::fromConfig('checkout.owner')->autoAssignOnCreate
                 && ! $session->hasOwner()
             ) {
                 $owner = OwnerContext::resolve();

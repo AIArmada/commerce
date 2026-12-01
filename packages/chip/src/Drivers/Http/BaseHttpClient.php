@@ -9,6 +9,7 @@ use AIArmada\Chip\Exceptions\ChipRateLimitException;
 use AIArmada\Chip\Exceptions\ChipValidationException;
 use AIArmada\Chip\Support\SensitiveLogData;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -155,7 +156,7 @@ abstract class BaseHttpClient
     {
         $key = 'chip_api:' . static::class;
 
-        if (! (bool) config('chip.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled) {
             return $key;
         }
 

@@ -24,6 +24,7 @@ use AIArmada\Cart\Services\CartFactory;
 use AIArmada\Cart\Services\RulePresets;
 use AIArmada\Cart\Storage\StorageInterface;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\ValidatesConfiguration;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Foundation\Application;
@@ -121,7 +122,7 @@ final class CartServiceProvider extends PackageServiceProvider
      */
     protected function validateOwnerConfiguration(): void
     {
-        if (! config('cart.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('cart.owner')->enabled) {
             return;
         }
 

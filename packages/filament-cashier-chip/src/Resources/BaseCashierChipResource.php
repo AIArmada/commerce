@@ -12,6 +12,7 @@ use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScope;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Filament\Resources\Resource;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -56,7 +57,7 @@ abstract class BaseCashierChipResource extends Resource
 
     protected static function hasBillingPermission(string $action): bool
     {
-        return (! config('cashier-chip.features.owner.enabled', false) || OwnerContext::resolve() !== null)
+        return (! OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->enabled || OwnerContext::resolve() !== null)
             && FilamentPermission::hasAbility('cashier-chip.' . static::navigationSortKey() . '.' . $action);
     }
 
@@ -98,7 +99,7 @@ abstract class BaseCashierChipResource extends Resource
     {
         $query = parent::getEloquentQuery();
 
-        if (! (bool) config('cashier-chip.features.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->enabled) {
             return $query;
         }
 

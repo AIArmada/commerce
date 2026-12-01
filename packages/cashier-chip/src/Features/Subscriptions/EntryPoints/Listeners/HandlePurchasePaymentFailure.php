@@ -8,12 +8,13 @@ use AIArmada\CashierChip\Billing\Cashier;
 use AIArmada\CashierChip\Features\Subscriptions\Actions\SyncChipPurchaseStatus;
 use AIArmada\Chip\Events\PurchasePaymentFailure;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 
 class HandlePurchasePaymentFailure
 {
     public function handle(PurchasePaymentFailure $event): void
     {
-        if ((bool) config('cashier-chip.features.owner.enabled', false) && OwnerContext::resolve() === null) {
+        if (OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->enabled && OwnerContext::resolve() === null) {
             return;
         }
 
@@ -25,7 +26,7 @@ class HandlePurchasePaymentFailure
             return;
         }
 
-        $billable = (bool) config('cashier-chip.features.owner.enabled', false)
+        $billable = OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->enabled
             ? Cashier::findBillableForWebhook($clientId)
             : Cashier::findBillable($clientId);
 

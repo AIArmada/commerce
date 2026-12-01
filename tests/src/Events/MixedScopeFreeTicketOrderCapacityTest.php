@@ -40,7 +40,7 @@ if (! function_exists('createMixedScopeOrderItem')) {
 
 beforeEach(function (): void {
     config()->set('events.features.free_only.auto_derive_pricing_from_ticket_types', true);
-    config()->set('events.features.owner.enabled', true);
+    config()->set('events.owner.enabled', true);
     config()->set('events.features.enforce_scope_capacity_on_paid_registrations', false);
 });
 

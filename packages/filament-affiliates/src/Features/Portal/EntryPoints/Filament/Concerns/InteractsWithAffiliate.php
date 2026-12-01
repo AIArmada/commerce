@@ -17,6 +17,7 @@ use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentAffiliates\Support\ConversionCountProjection;
 use AIArmada\FilamentAffiliates\Support\RankLabelProjection;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
@@ -52,7 +53,7 @@ trait InteractsWithAffiliate
             return Affiliate::query()->forOwner()->whereKey($affiliateId)->first();
         };
 
-        $owner = (bool) config('affiliates.owner.enabled', false)
+        $owner = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
             ? OwnerUiScope::resolveOwner(Affiliate::class)
             : $user;
 
@@ -229,7 +230,7 @@ trait InteractsWithAffiliate
 
         return Voucher::query()
             ->forAffiliate((string) $affiliate->getKey())
-            ->when(config('vouchers.owner.enabled', false), fn (Builder $query): Builder => $query
+            ->when(OwnerScopeConfigFactory::fromConfig('vouchers.owner')->enabled, fn (Builder $query): Builder => $query
                 ->where('owner_type', $affiliate->owner_type)
                 ->where('owner_id', $affiliate->owner_id))
             ->orderByDesc('created_at')

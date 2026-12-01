@@ -8,6 +8,7 @@ use AIArmada\Affiliates\Features\Commissions\Api\VolumeTierAdministration;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateVolumeTier;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Validator;
@@ -63,7 +64,7 @@ final class AdministerVolumeTier implements VolumeTierAdministration
     {
         $query = AffiliateVolumeTier::query();
 
-        if ((bool) config('affiliates.owner.enabled', false) && OwnerContext::isExplicitGlobal()) {
+        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled && OwnerContext::isExplicitGlobal()) {
             return $query->forGlobalProgramConfiguration();
         }
 
@@ -73,7 +74,7 @@ final class AdministerVolumeTier implements VolumeTierAdministration
     private function lockProgram(?string $programId): void
     {
         if ($programId === null) {
-            if ((bool) config('affiliates.owner.enabled', false) && ! OwnerContext::isExplicitGlobal()) {
+            if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled && ! OwnerContext::isExplicitGlobal()) {
                 throw new AuthorizationException('Global volume tiers require explicit global context.');
             }
 

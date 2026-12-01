@@ -8,6 +8,7 @@ use AIArmada\Chip\Actions\DispatchChipWebhookAction;
 use AIArmada\Chip\Support\ChipWebhookOwnerResolver;
 use AIArmada\CommerceSupport\Features\Webhooks\EntryPoints\CommerceWebhookProcessor;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -35,7 +36,7 @@ class ProcessChipWebhook extends CommerceWebhookProcessor
     {
         $this->resolvedOwner = $this->resolveOwner($payload);
 
-        if ((bool) config('chip.owner.enabled', false) && $this->resolvedOwner === null) {
+        if (OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled && $this->resolvedOwner === null) {
             throw new RuntimeException('Owner resolution failed');
         }
 
@@ -47,7 +48,7 @@ class ProcessChipWebhook extends CommerceWebhookProcessor
     /** @param  array<string, mixed>  $payload */
     private function resolveOwner(array $payload): ?Model
     {
-        if (! (bool) config('chip.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled) {
             return null;
         }
 

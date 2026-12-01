@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Promotions\Actions;
 
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Promotions\Events\PromotionDeactivated;
 use AIArmada\Promotions\Models\Promotion;
@@ -14,7 +15,7 @@ final readonly class DeactivatePromotion
     public function handle(Promotion $promotion): Promotion
     {
         return $promotion->getConnection()->transaction(function () use ($promotion): Promotion {
-            $locked = config('promotions.features.owner.enabled', false)
+            $locked = OwnerScopeConfigFactory::fromConfig('promotions.owner')->enabled
                 ? OwnerWriteGuard::findOrFailForOwner(Promotion::class, $promotion->getKey(), lockForUpdate: true)
                 : Promotion::query()->whereKey($promotion->getKey())->lockForUpdate()->firstOrFail();
 

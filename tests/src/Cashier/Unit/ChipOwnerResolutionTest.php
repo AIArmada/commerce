@@ -32,13 +32,13 @@ beforeEach(function (): void {
     config()->set('cashier.models.billable', OwnerScopedBillableUser::class);
     config()->set('cashier.tests.owner.enabled', true);
     config()->set('commerce-support.owner.enabled', false);
-    config()->set('cashier-chip.features.owner.enabled', false);
+    config()->set('cashier-chip.owner.enabled', false);
     config()->set('chip.owner.enabled', false);
 });
 
 it('keeps native CHIP customer lookup independent from the global owner flag', function (): void {
     config()->set('commerce-support.owner.enabled', true);
-    config()->set('cashier-chip.features.owner.enabled', false);
+    config()->set('cashier-chip.owner.enabled', false);
 
     $directory = Mockery::mock(ChipCustomerDirectoryInterface::class);
     $directory->shouldReceive('findByChipCustomerId')

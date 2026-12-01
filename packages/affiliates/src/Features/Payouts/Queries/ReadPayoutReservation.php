@@ -7,6 +7,7 @@ namespace AIArmada\Affiliates\Features\Payouts\Queries;
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutReservationReader;
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutReservationRecord;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutOperation;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use LogicException;
 
 final readonly class ReadPayoutReservation implements PayoutReservationReader
@@ -25,7 +26,7 @@ final readonly class ReadPayoutReservation implements PayoutReservationReader
         $this->assertConnection($connectionId);
 
         $query = AffiliatePayoutOperation::query()->withoutOwnerScope()->whereKey($operationId);
-        if ((bool) config('affiliates.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             $query->where('owner_type', $ownerType)->where('owner_id', $ownerId);
         }
 

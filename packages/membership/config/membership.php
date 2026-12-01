@@ -38,11 +38,9 @@ return [
     ],
 
     'owner' => [
-        'enabled' => true,
-        'include_global' => false,
-        'auto_assign_on_create' => true,
-        'owner_type_column' => 'owner_type',
-        'owner_id_column' => 'owner_id',
+        'enabled' => env('MEMBERSHIP_OWNER_ENABLED'),
+        'include_global' => env('MEMBERSHIP_OWNER_INCLUDE_GLOBAL'),
+        'auto_assign_on_create' => env('MEMBERSHIP_OWNER_AUTO_ASSIGN_ON_CREATE'),
     ],
 
     'features' => [

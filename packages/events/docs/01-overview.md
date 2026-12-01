@@ -124,7 +124,7 @@ Each level (Event → Occurrence → Session) can override pricing and registrat
 
 ## Owner Scoping
 
-Event roots use `commerce-support` owner scoping (`HasOwner` on `Event`, `EventSeries`, `EventTemplate`, `EventOrganizer`, `EventItinerary`, `EventHeadcountLog`, `EventWalkIn`). Event-bound children inherit the event boundary through `AIArmada\Events\Platform\ScopesByEventOwner` (`event_owner` global scope) and pre-conversion submissions use their target owner through `EventSubmissionOwnerScope`. Writes resolve the owning event first through `Platform\EventWriteGuard::findOrFail()`. When `events.features.owner.enabled` is `true`, those queries require the current owner or explicit global context.
+Event roots use `commerce-support` owner scoping (`HasOwner` on `Event`, `EventSeries`, `EventTemplate`, `EventOrganizer`, `EventItinerary`, `EventHeadcountLog`, `EventWalkIn`). Event-bound children inherit the event boundary through `AIArmada\Events\Platform\ScopesByEventOwner` (`event_owner` global scope) and pre-conversion submissions use their target owner through `EventSubmissionOwnerScope`. Writes resolve the owning event first through `Platform\EventWriteGuard::findOrFail()`. When `events.owner.enabled` is `true`, those queries require the current owner or explicit global context.
 
 ## Related Packages
 

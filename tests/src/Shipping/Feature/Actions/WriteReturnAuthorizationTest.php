@@ -7,7 +7,7 @@ use AIArmada\Shipping\Features\Returns\Models\ReturnAuthorization;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 it('creates pending returns and ignores injected lifecycle and owner fields', function (): void {
-    config(['shipping.features.owner.enabled' => false]);
+    config(['shipping.owner.enabled' => false]);
     $api = app(ManageReturnAuthorization::class);
     $id = $api->create(['type' => 'refund', 'reason' => 'damaged', 'status' => 'completed', 'owner_id' => 'injected']);
     $record = ReturnAuthorization::query()->findOrFail($id);
@@ -17,7 +17,7 @@ it('creates pending returns and ignores injected lifecycle and owner fields', fu
 });
 
 it('restricts item mutations to their owning return and validates quantities', function (): void {
-    config(['shipping.features.owner.enabled' => false]);
+    config(['shipping.owner.enabled' => false]);
     $api = app(ManageReturnAuthorization::class);
     $first = $api->create(['type' => 'refund', 'reason' => 'damaged']);
     $second = $api->create(['type' => 'refund', 'reason' => 'damaged']);

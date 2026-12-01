@@ -42,9 +42,9 @@ abstract class CommunicationsEngineTestCase extends Orchestra
         $app['config']->set('database.connections.' . $this->engineConnection, $connection);
         $app['config']->set('cache.default', 'array');
         $app['config']->set('session.driver', 'array');
-        $app['config']->set('communications.features.owner.enabled', true);
-        $app['config']->set('communications.features.owner.include_global', false);
-        $app['config']->set('communications.features.owner.auto_assign_on_create', true);
+        $app['config']->set('communications.owner.enabled', true);
+        $app['config']->set('communications.owner.include_global', false);
+        $app['config']->set('communications.owner.auto_assign_on_create', true);
     }
 
     /**
@@ -54,9 +54,9 @@ abstract class CommunicationsEngineTestCase extends Orchestra
     {
         parent::resolveApplicationConfiguration($app);
 
-        $app['config']->set('communications.features.owner.enabled', true);
-        $app['config']->set('communications.features.owner.include_global', false);
-        $app['config']->set('communications.features.owner.auto_assign_on_create', true);
+        $app['config']->set('communications.owner.enabled', true);
+        $app['config']->set('communications.owner.include_global', false);
+        $app['config']->set('communications.owner.auto_assign_on_create', true);
         $app['config']->set('audit.enabled', false);
         $app['config']->set('activitylog.enabled', false);
     }

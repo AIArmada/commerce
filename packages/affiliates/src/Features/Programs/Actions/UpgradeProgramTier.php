@@ -15,6 +15,7 @@ use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramTier;
 use AIArmada\Affiliates\Features\Programs\Queries\ProgramMembershipQuery;
 use AIArmada\Affiliates\Features\Programs\Queries\ProgramTierQualificationQuery;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -118,7 +119,7 @@ final readonly class UpgradeProgramTier implements ProgramTierManagement
 
     private function resolveProgram(string $programId): AffiliateProgram
     {
-        return (bool) config('affiliates.owner.enabled', false)
+        return OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
             ? OwnerWriteGuard::findOrFailForOwner(AffiliateProgram::class, $programId, includeGlobal: true)
             : AffiliateProgram::query()->findOrFail($programId);
     }

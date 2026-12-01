@@ -39,9 +39,9 @@ if (! function_exists('makeCustomerSegmentFilterOwner')) {
 }
 
 beforeEach(function (): void {
-    config()->set('customers.features.owner.enabled', true);
-    config()->set('customers.features.owner.include_global', false);
-    config()->set('customers.features.owner.auto_assign_on_create', true);
+    config()->set('customers.owner.enabled', true);
+    config()->set('customers.owner.include_global', false);
+    config()->set('customers.owner.auto_assign_on_create', true);
 });
 
 function bindCustomerSegmentFilterOwner(Model $owner): void

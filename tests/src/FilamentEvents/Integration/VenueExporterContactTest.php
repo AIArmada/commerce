@@ -9,13 +9,13 @@ use AIArmada\FilamentEvents\Actions\Exporter\VenueExporter;
 use Illuminate\Support\Facades\DB;
 
 beforeEach(function (): void {
-    config()->set('events.features.owner.enabled', false);
+    config()->set('events.owner.enabled', false);
 });
 
 it('resolves venue export contacts from the eager-loaded primary contact projection', function (): void {
-    config()->set('events.features.owner.enabled', true);
-    config()->set('events.features.owner.include_global', false);
-    config()->set('events.features.owner.auto_assign_on_create', true);
+    config()->set('events.owner.enabled', true);
+    config()->set('events.owner.include_global', false);
+    config()->set('events.owner.auto_assign_on_create', true);
 
     OwnerContext::withOwner(null, function (): void {
         $first = Venue::factory()->create(['name' => 'First Export Venue']);

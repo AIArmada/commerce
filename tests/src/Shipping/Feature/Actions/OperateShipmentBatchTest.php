@@ -10,7 +10,7 @@ use AIArmada\Shipping\Features\Shipments\Models\Shipment;
 use Illuminate\Support\Facades\Gate;
 
 it('executes authorized shipment identifiers once and counts denied records', function (): void {
-    config(['shipping.features.owner.enabled' => false]);
+    config(['shipping.owner.enabled' => false]);
     $manual = app(ManageManualShipment::class);
     $allowed = $manual->create(['reference' => 'BATCH-ALLOWED', 'carrier_code' => 'manual', 'origin_address' => [], 'destination_address' => []]);
     $denied = $manual->create(['reference' => 'BATCH-DENIED', 'carrier_code' => 'manual', 'origin_address' => [], 'destination_address' => []]);

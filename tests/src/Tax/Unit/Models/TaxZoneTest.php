@@ -191,7 +191,7 @@ describe('TaxZone', function () use ($bindTaxOwnerForScoping): void {
     });
 
     it('for owner scope when owner disabled', function (): void {
-        config(['tax.features.owner.enabled' => false]);
+        config(['tax.owner.enabled' => false]);
 
         TaxZone::create([
             'name' => 'Global Zone',
@@ -205,7 +205,7 @@ describe('TaxZone', function () use ($bindTaxOwnerForScoping): void {
     });
 
     it('for owner scope with null owner', function () use ($bindTaxOwnerForScoping): void {
-        config(['tax.features.owner.enabled' => true]);
+        config(['tax.owner.enabled' => true]);
 
         $owner = User::factory()->create();
 
@@ -235,7 +235,7 @@ describe('TaxZone', function () use ($bindTaxOwnerForScoping): void {
     });
 
     it('for owner scope with null owner exclude global', function () use ($bindTaxOwnerForScoping): void {
-        config(['tax.features.owner.enabled' => true]);
+        config(['tax.owner.enabled' => true]);
 
         $bindTaxOwnerForScoping(null);
 
@@ -255,8 +255,8 @@ describe('TaxZone', function () use ($bindTaxOwnerForScoping): void {
     });
 
     it('for owner scope with owner include global', function () use ($bindTaxOwnerForScoping): void {
-        config(['tax.features.owner.enabled' => true]);
-        config(['tax.features.owner.include_global' => true]);
+        config(['tax.owner.enabled' => true]);
+        config(['tax.owner.include_global' => true]);
 
         $owner = User::factory()->create();
 
@@ -304,7 +304,7 @@ describe('TaxZone', function () use ($bindTaxOwnerForScoping): void {
     });
 
     it('for owner scope with owner exclude global', function () use ($bindTaxOwnerForScoping): void {
-        config(['tax.features.owner.enabled' => true]);
+        config(['tax.owner.enabled' => true]);
 
         $owner = User::factory()->create();
 

@@ -10,6 +10,7 @@ use AIArmada\Affiliates\Features\Payouts\Api\PayoutReconciliationQueries;
 use AIArmada\Affiliates\Features\Payouts\Api\SettlementPayoutRow;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\FilamentAffiliates\Contracts\PayoutPdfRenderer;
 use BackedEnum;
@@ -139,14 +140,14 @@ final class PayoutExportService
 
     private function resolveOwnerScopedPayout(AffiliatePayout $payout): AffiliatePayout
     {
-        if (! (bool) config('affiliates.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             return $payout->exists
                 ? AffiliatePayout::query()->whereKey($payout->getKey())->firstOrFail()
                 : $payout;
         }
 
         return AffiliatePayout::query()
-            ->forOwner(includeGlobal: (bool) config('affiliates.owner.include_global', false) && ! OwnerScopeOverride::suppressIncludeGlobal())
+            ->forOwner(includeGlobal: OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal && ! OwnerScopeOverride::suppressIncludeGlobal())
             ->whereKey($payout->getKey())
             ->firstOrFail();
     }

@@ -38,8 +38,8 @@ function bindTaxOwner(?Model $owner): void
 }
 
 it('blocks cross-tenant reads and writes when owner scoping is enabled', function (): void {
-    config()->set('tax.features.owner.enabled', true);
-    config()->set('tax.features.owner.include_global', false);
+    config()->set('tax.owner.enabled', true);
+    config()->set('tax.owner.include_global', false);
     config()->set('tax.features.zone_resolution.unknown_zone_behavior', 'zero');
 
     $ownerA = User::query()->create([
@@ -103,8 +103,8 @@ it('blocks cross-tenant reads and writes when owner scoping is enabled', functio
 });
 
 it('blocks creating an exemption referencing an out-of-scope zone', function (): void {
-    config()->set('tax.features.owner.enabled', true);
-    config()->set('tax.features.owner.include_global', false);
+    config()->set('tax.owner.enabled', true);
+    config()->set('tax.owner.include_global', false);
 
     $ownerA = User::query()->create([
         'name' => 'Owner A',
@@ -139,8 +139,8 @@ it('blocks creating an exemption referencing an out-of-scope zone', function ():
 });
 
 it('blocks creating an exemption referencing an out-of-scope exemptable entity', function (): void {
-    config()->set('tax.features.owner.enabled', true);
-    config()->set('tax.features.owner.include_global', false);
+    config()->set('tax.owner.enabled', true);
+    config()->set('tax.owner.include_global', false);
 
     $ownerA = User::query()->create([
         'name' => 'Owner A',
@@ -174,8 +174,8 @@ it('blocks creating an exemption referencing an out-of-scope exemptable entity',
 });
 
 it('only nulls tax rate classes for the same owner when deleting a tax class', function (): void {
-    config()->set('tax.features.owner.enabled', true);
-    config()->set('tax.features.owner.include_global', false);
+    config()->set('tax.owner.enabled', true);
+    config()->set('tax.owner.include_global', false);
 
     $ownerA = User::query()->create([
         'name' => 'Owner A',
@@ -251,8 +251,8 @@ it('only nulls tax rate classes for the same owner when deleting a tax class', f
 });
 
 it('blocks deleting a tax class outside the current owner scope', function (): void {
-    config()->set('tax.features.owner.enabled', true);
-    config()->set('tax.features.owner.include_global', false);
+    config()->set('tax.owner.enabled', true);
+    config()->set('tax.owner.include_global', false);
 
     $ownerA = User::query()->create([
         'name' => 'Owner A',
@@ -293,8 +293,8 @@ it('blocks deleting a tax class outside the current owner scope', function (): v
 });
 
 it('does not throw when updating a tax rate unrelated field without changing zone_id', function (): void {
-    config()->set('tax.features.owner.enabled', true);
-    config()->set('tax.features.owner.include_global', false);
+    config()->set('tax.owner.enabled', true);
+    config()->set('tax.owner.include_global', false);
 
     $owner = User::query()->create([
         'name' => 'Owner Update Guard',
@@ -326,8 +326,8 @@ it('does not throw when updating a tax rate unrelated field without changing zon
 });
 
 it('does not throw when updating a tax exemption unrelated field without changing tax_zone_id', function (): void {
-    config()->set('tax.features.owner.enabled', true);
-    config()->set('tax.features.owner.include_global', false);
+    config()->set('tax.owner.enabled', true);
+    config()->set('tax.owner.include_global', false);
 
     $owner = User::query()->create([
         'name' => 'Owner Exemption Update Guard',
@@ -359,8 +359,8 @@ it('does not throw when updating a tax exemption unrelated field without changin
 });
 
 it('blocks promotion of persisted global tax records into owner scope', function (): void {
-    config()->set('tax.features.owner.enabled', true);
-    config()->set('tax.features.owner.include_global', true);
+    config()->set('tax.owner.enabled', true);
+    config()->set('tax.owner.include_global', true);
 
     $owner = User::query()->create([
         'name' => 'Owner Promote Guard',

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentProducts\Queries;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentProducts\Persistence\ProductStatsCache;
 use AIArmada\Products\Queries\CatalogStatistics;
 
@@ -13,11 +14,11 @@ final readonly class ProductStatsAggregator
     /** @return array<string, int|float> */
     public function getStats(): array
     {
-        $owner = (bool) config('products.features.owner.enabled', false)
+        $owner = OwnerScopeConfigFactory::fromConfig('products.owner')->enabled
             ? OwnerContext::resolve()
             : null;
 
-        if ((bool) config('products.features.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
             OwnerContext::assertResolvedOrExplicitGlobal(
                 $owner,
                 'Product statistics require an owner context or explicit global context.',

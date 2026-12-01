@@ -39,7 +39,7 @@ final class OwnerScopedQuery
         $targetIsBillable = $billableModel !== null && is_a($target::class, $billableModel, true);
 
         if ($billableConfig === null && $targetEffective === null) {
-            return (bool) config('commerce-support.owner.enabled', false)
+            return BillingOwnerScope::ownerModeEnabled()
                 ? self::empty($query)
                 : $query;
         }

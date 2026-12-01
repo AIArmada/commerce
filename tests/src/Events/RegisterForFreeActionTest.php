@@ -16,7 +16,7 @@ use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 
 beforeEach(function (): void {
     config()->set('events.features.free_only.auto_derive_pricing_from_ticket_types', true);
-    config()->set('events.features.owner.enabled', true);
+    config()->set('events.owner.enabled', true);
 });
 
 it('registers a single participant for a free event', function (): void {

@@ -121,7 +121,7 @@ it('blocks cross-owner address attachments and global access without explicit co
 });
 
 it('never demotes or detaches global attachments when mutating an owned host attachment', function (): void {
-    config()->set('addressing.features.owner.include_global', true);
+    config()->set('addressing.owner.include_global', true);
     $owner = User::factory()->create();
     $host = AddressingOwnerTestHost::query()->create(['name' => 'Shared Host']);
 
@@ -142,7 +142,7 @@ it('never demotes or detaches global attachments when mutating an owned host att
 });
 
 it('rejects mutations of visible global addresses by tenant owners', function (): void {
-    config()->set('addressing.features.owner.include_global', true);
+    config()->set('addressing.owner.include_global', true);
     $owner = User::factory()->create();
     $global = OwnerContext::withOwner(null, fn (): Address => Address::query()->create([
         'line1' => 'Global address',
@@ -165,7 +165,7 @@ it('rejects mutations of visible global addresses by tenant owners', function ()
 });
 
 it('rejects snapshots of addresses owned by another tenant', function (): void {
-    config()->set('addressing.features.owner.include_global', true);
+    config()->set('addressing.owner.include_global', true);
     $ownerA = User::factory()->create();
     $ownerB = User::factory()->create();
     $host = AddressingOwnerTestHost::query()->create(['name' => 'Shared Host']);

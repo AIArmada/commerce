@@ -34,7 +34,7 @@ it('serializes sibling session bookings against the last occurrence place on Pos
         'database.connections.events_postgres_first' => $connection,
         'database.connections.events_postgres_second' => $connection,
         'events.database.json_column_type' => 'jsonb',
-        'events.features.owner.enabled' => true,
+        'events.owner.enabled' => true,
         'events.features.free_only.auto_derive_pricing_from_ticket_types' => false,
         'events.sync.build_search_documents' => false,
     ]);

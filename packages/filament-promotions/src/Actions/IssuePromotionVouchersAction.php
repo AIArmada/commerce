@@ -6,6 +6,7 @@ namespace AIArmada\FilamentPromotions\Actions;
 
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Promotions\Actions\IssueVouchersFromPromotion;
 use AIArmada\Promotions\Models\Promotion;
@@ -89,7 +90,7 @@ final class IssuePromotionVouchersAction extends Action
 
     private function resolvePromotion(Promotion $record): Promotion
     {
-        if (! config('promotions.features.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('promotions.owner')->enabled) {
             return $record;
         }
 

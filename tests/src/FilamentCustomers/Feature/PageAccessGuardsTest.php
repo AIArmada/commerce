@@ -20,8 +20,8 @@ if (! function_exists('filamentCustomers_makeOwner')) {
 }
 
 beforeEach(function (): void {
-    config()->set('customers.features.owner.enabled', true);
-    config()->set('customers.features.owner.include_global', false);
+    config()->set('customers.owner.enabled', true);
+    config()->set('customers.owner.include_global', false);
 });
 
 it('blocks merge page customer lookups outside the current owner scope', function (): void {

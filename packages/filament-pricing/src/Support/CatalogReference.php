@@ -6,6 +6,7 @@ namespace AIArmada\FilamentPricing\Support;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Products\Models\Product;
 use AIArmada\Products\Models\Variant;
 use Illuminate\Database\Eloquent\Builder;
@@ -66,7 +67,7 @@ final class CatalogReference
         }
 
         $owner = OwnerContext::resolve();
-        $includeGlobal = (bool) config('products.features.owner.include_global', false);
+        $includeGlobal = OwnerScopeConfigFactory::fromConfig('products.owner')->includeGlobal;
 
         $exists = $type === Product::class
             ? self::applyOwnerScope(Product::query(), 'products', $owner)->whereKey($id)->exists()
@@ -92,7 +93,7 @@ final class CatalogReference
      */
     public static function applyOwnerScope(Builder $query, string $configKey, ?Model $owner = null, ?bool $includeGlobal = null): Builder
     {
-        if (! (bool) config($configKey . '.features.owner.enabled', false)) {
+        if (! (bool) config($configKey . '.owner.enabled', false)) {
             return $query;
         }
 
@@ -102,7 +103,7 @@ final class CatalogReference
         return OwnerQuery::applyToEloquentBuilder(
             $query,
             $owner,
-            $includeGlobal ?? (bool) config($configKey . '.features.owner.include_global', false),
+            $includeGlobal ?? (bool) config($configKey . '.owner.include_global', false),
         );
     }
 }

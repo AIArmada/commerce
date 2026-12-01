@@ -6,6 +6,7 @@ namespace AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Resou
 
 use AIArmada\Affiliates\Features\Upline\Models\AffiliateUpline;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Resources\AffiliateUplineResource\Pages\ListAffiliateUplines;
 use AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Resources\AffiliateUplineResource\Pages\ViewAffiliateUpline;
 use BackedEnum;
@@ -68,7 +69,7 @@ final class AffiliateUplineResource extends Resource
         /** @var Builder<AffiliateUpline> $query */
         $query = parent::getEloquentQuery()->with(['ancestor', 'descendant']);
 
-        if (! (bool) config('affiliates.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             /** @var Builder<Model> $unscopedQuery */
             $unscopedQuery = $query;
 

@@ -7,6 +7,7 @@ namespace AIArmada\FilamentCart\Resources;
 use AIArmada\Cart\Features\Conditions\Models\Condition;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentCart\Resources\ConditionResource\Pages\CreateCondition;
 use AIArmada\FilamentCart\Resources\ConditionResource\Pages\EditCondition;
 use AIArmada\FilamentCart\Resources\ConditionResource\Pages\ListConditions;
@@ -78,7 +79,7 @@ final class ConditionResource extends Resource
             return $query->globalOnly();
         }
 
-        return $query->forOwner($owner, (bool) config('cart.owner.include_global', false));
+        return $query->forOwner($owner, OwnerScopeConfigFactory::fromConfig('cart.owner')->includeGlobal);
     }
 
     public static function getRelations(): array
@@ -101,7 +102,7 @@ final class ConditionResource extends Resource
     {
         $context = OwnerScopedCacheContext::for(
             'filament-cart.nav.conditions-count',
-            (bool) config('cart.owner.include_global', false),
+            OwnerScopeConfigFactory::fromConfig('cart.owner')->includeGlobal,
             Condition::ownerScopingEnabled(),
             Condition::resolveCurrentOwner(),
         );

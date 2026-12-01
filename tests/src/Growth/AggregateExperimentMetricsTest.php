@@ -348,7 +348,7 @@ it('rejects aggregating metrics for experiments outside the current owner scope'
 });
 
 it('rejects aggregating metrics for experiments tied to a foreign tracked property when growth owner scoping is disabled but signals owner scoping remains enabled', function (): void {
-    config()->set('growth.features.owner.enabled', false);
+    config()->set('growth.owner.enabled', false);
 
     $ownerA = growthMetricsOwner();
     $ownerB = growthMetricsOwner();
@@ -525,7 +525,7 @@ it('ignores revenue from signal events recorded in a different currency than the
 });
 
 it('ignores mismatched owner rows when aggregating a global experiment that is only readable in tenant context', function (): void {
-    config()->set('growth.features.owner.include_global', true);
+    config()->set('growth.owner.include_global', true);
 
     $owner = growthMetricsOwner();
 
@@ -674,7 +674,7 @@ it('ignores mismatched owner rows when aggregating a global experiment that is o
 });
 
 it('resolves the tracked property for readable global experiments using the experiment owner tuple', function (): void {
-    config()->set('growth.features.owner.include_global', true);
+    config()->set('growth.owner.include_global', true);
     config()->set('signals.owner.include_global', false);
 
     $owner = growthMetricsOwner();
@@ -742,7 +742,7 @@ it('resolves the tracked property for readable global experiments using the expe
 });
 
 it('aggregates readable global experiments through tracked properties when signals include_global is enabled and growth owner scoping is disabled', function (): void {
-    config()->set('growth.features.owner.enabled', false);
+    config()->set('growth.owner.enabled', false);
     config()->set('signals.owner.include_global', true);
 
     $owner = growthMetricsOwner();

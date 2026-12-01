@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Tax\Queries;
 
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Tax\Models\TaxZone;
 use AIArmada\Tax\Services\TaxCalculationMemo;
 use Closure;
@@ -30,7 +31,7 @@ final class ResolveAdditiveTaxZones
 
         $owner = TaxOwnerScope::resolve($context);
 
-        $key = serialize([$address, $base?->id, config('tax.features.owner.enabled', false), $owner?->getMorphClass(), $owner?->getKey(), TaxOwnerScope::includesGlobal()]);
+        $key = serialize([$address, $base?->id, OwnerScopeConfigFactory::fromConfig('tax.owner')->enabled, $owner?->getMorphClass(), $owner?->getKey(), TaxOwnerScope::includesGlobal()]);
 
         /** @var Closure(): list<TaxZone> $load */
         $load = static function () use ($address, $context, $owner, $base): array {
@@ -56,7 +57,7 @@ final class ResolveAdditiveTaxZones
                         throw new InvalidArgumentException('Duplicate additive jurisdiction code.');
                     }
 
-                    if (! config('tax.features.owner.enabled', false)) {
+                    if (! OwnerScopeConfigFactory::fromConfig('tax.owner')->enabled) {
                         throw new InvalidArgumentException('Ambiguous additive jurisdiction in unscoped mode.');
                     }
 

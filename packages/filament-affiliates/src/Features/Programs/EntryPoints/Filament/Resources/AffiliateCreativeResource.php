@@ -8,6 +8,7 @@ use AIArmada\Affiliates\Features\Programs\Api\CreativeAdministration;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramCreative;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -78,7 +79,7 @@ final class AffiliateCreativeResource extends Resource
 
         $query = $query->general()->with('media');
 
-        if (! (bool) config('affiliates.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             return $query;
         }
 
@@ -89,7 +90,7 @@ final class AffiliateCreativeResource extends Resource
 
     private static function hasGeneralContext(): bool
     {
-        return ! (bool) config('affiliates.owner.enabled', false) || OwnerContext::isExplicitGlobal();
+        return ! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled || OwnerContext::isExplicitGlobal();
     }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-photo';

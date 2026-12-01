@@ -49,7 +49,7 @@ function readableExperiment(User $owner, ExperimentStatus $status): Experiment
 
 describe('Experiment resolver readable strategy', function (): void {
     beforeEach(function (): void {
-        config()->set('growth.features.owner.enabled', true);
+        config()->set('growth.owner.enabled', true);
         config()->set('signals.owner.enabled', true);
     });
 
@@ -88,7 +88,7 @@ describe('Experiment resolver readable strategy', function (): void {
     });
 
     it('rejects readable resolution of non-active experiments without owner scoping', function (): void {
-        config()->set('growth.features.owner.enabled', false);
+        config()->set('growth.owner.enabled', false);
         config()->set('signals.owner.enabled', false);
 
         $owner = readableOwner();

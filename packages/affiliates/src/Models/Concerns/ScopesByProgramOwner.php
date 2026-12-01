@@ -38,7 +38,7 @@ trait ScopesByProgramOwner
         });
 
         static::addGlobalScope('program_owner', function (Builder $builder): void {
-            if (! (bool) config('affiliates.owner.enabled', false)) {
+            if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
                 return;
             }
 
@@ -60,7 +60,7 @@ trait ScopesByProgramOwner
 
     public function scopeForGlobalProgramConfiguration(Builder $query): Builder
     {
-        if (! (bool) config('affiliates.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             return $query;
         }
 
@@ -99,7 +99,7 @@ trait ScopesByProgramOwner
 
     protected static function guardProgramOwnerForeignKey(Model $model): void
     {
-        if (! (bool) config('affiliates.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             return;
         }
 

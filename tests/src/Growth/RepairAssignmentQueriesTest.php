@@ -72,7 +72,7 @@ function repairQueryExperiment(User $owner): Experiment
 
 describe('Variant resolution scoping and run caching', function (): void {
     beforeEach(function (): void {
-        config()->set('growth.features.owner.enabled', true);
+        config()->set('growth.owner.enabled', true);
         config()->set('signals.owner.enabled', true);
     });
 

@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
 use AIArmada\Vouchers\Features\Lifecycle\States\Depleted;
@@ -88,7 +89,7 @@ final class VoucherStatsAggregator
         $scoped = OwnerQuery::applyToEloquentBuilder(
             $query,
             OwnerContext::resolve(),
-            (bool) config('vouchers.owner.include_global', false),
+            OwnerScopeConfigFactory::fromConfig('vouchers.owner')->includeGlobal,
         );
 
         return $scoped;
@@ -102,7 +103,7 @@ final class VoucherStatsAggregator
         /** @var Builder<VoucherUsage> $query */
         $query = VoucherUsage::query();
 
-        if (! config('vouchers.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('vouchers.owner')->enabled) {
             return $query;
         }
 
@@ -111,7 +112,7 @@ final class VoucherStatsAggregator
         $voucherQuery = OwnerQuery::applyToEloquentBuilder(
             $voucherQuery,
             OwnerContext::resolve(),
-            (bool) config('vouchers.owner.include_global', false),
+            OwnerScopeConfigFactory::fromConfig('vouchers.owner')->includeGlobal,
         );
 
         return $query->whereIn('voucher_id', $voucherQuery);

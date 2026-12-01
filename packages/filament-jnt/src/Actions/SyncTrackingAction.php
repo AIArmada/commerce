@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentJnt\Actions;
 
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Jnt\Features\Orders\Api\SyncStoredTracking;
 use AIArmada\Jnt\Features\Orders\Models\JntOrder;
@@ -73,7 +74,7 @@ final class SyncTrackingAction
 
     private static function recordIsAccessible(JntOrder $record): bool
     {
-        if (! config('jnt.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('jnt.owner')->enabled) {
             return true;
         }
 

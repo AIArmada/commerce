@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\CashierChip\Features\Subscriptions\Models;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
@@ -39,7 +40,7 @@ class RenewalAttempt extends Model
     use HasOwnerScopeConfig;
     use HasUuids;
 
-    protected static string $ownerScopeConfigKey = 'cashier-chip.features.owner';
+    protected static string $ownerScopeConfigKey = 'cashier-chip.owner';
 
     protected static function booted(): void
     {
@@ -50,8 +51,8 @@ class RenewalAttempt extends Model
         });
 
         static::creating(function (self $attempt): void {
-            if (! (bool) config('cashier-chip.features.owner.enabled', false)
-                || ! (bool) config('cashier-chip.features.owner.auto_assign_on_create', true)) {
+            if (! OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->enabled
+                || ! OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->autoAssignOnCreate) {
                 return;
             }
 
@@ -65,7 +66,7 @@ class RenewalAttempt extends Model
             $subscription = OwnerWriteGuard::findOrFailForOwner(
                 Subscription::class,
                 $subscriptionId,
-                includeGlobal: (bool) config('cashier-chip.features.owner.include_global', false),
+                includeGlobal: OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->includeGlobal,
                 message: 'Subscription is not accessible in the current owner scope.',
             );
 
@@ -105,12 +106,12 @@ class RenewalAttempt extends Model
      */
     final public function scopeForOwner(Builder $query, Model | string | null $owner = null, ?bool $includeGlobal = null): Builder
     {
-        if (! (bool) config('cashier-chip.features.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->enabled) {
             return $query;
         }
 
         $owner ??= $this->resolveOwner();
-        $includeGlobal ??= (bool) config('cashier-chip.features.owner.include_global', false);
+        $includeGlobal ??= OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->includeGlobal;
 
         if (! is_string($owner)) {
             OwnerContext::assertResolvedOrExplicitGlobal(

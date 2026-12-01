@@ -297,7 +297,7 @@ it('throws a clear exception for empty session identifier key when using header 
 });
 
 it('returns authorization exception when slug is not readable and owner scopes are disabled', function (): void {
-    config()->set('growth.features.owner.enabled', false);
+    config()->set('growth.owner.enabled', false);
     config()->set('signals.owner.enabled', false);
 
     expect(fn (): mixed => app(ExperimentResolver::class)->resolveBySlug('missing-slug'))

@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\Event as EventFacade;
 use Illuminate\Support\Facades\Notification;
 
 beforeEach(function (): void {
-    config()->set('events.features.owner.enabled', false);
+    config()->set('events.owner.enabled', false);
     config()->set('events.notifications.welcome.enabled', true);
 });
 
@@ -58,7 +58,7 @@ it('does not emit approval events or queue welcome notifications when the transa
 });
 
 it('dispatches approval side effects once in the approving owner context after commit', function (): void {
-    config()->set('events.features.owner.enabled', true);
+    config()->set('events.owner.enabled', true);
     Notification::fake();
 
     $owner = User::factory()->create();

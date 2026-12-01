@@ -14,6 +14,7 @@ use AIArmada\Affiliates\Features\Reporting\Models\AffiliateDailyStat;
 use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Connection;
@@ -329,13 +330,13 @@ final class CohortQuery implements CohortApi
             ->whereBetween('a.created_at', [$from, $to])
             ->groupBy('source');
 
-        if ((bool) config('affiliates.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             $owner = OwnerContext::resolve();
             OwnerContext::assertResolvedOrExplicitGlobal(
                 $owner,
                 'Cohort queries require an owner context or explicit global context.',
             );
-            $includeGlobal = (bool) config('affiliates.owner.include_global', false) && ! OwnerScopeOverride::suppressIncludeGlobal();
+            $includeGlobal = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal && ! OwnerScopeOverride::suppressIncludeGlobal();
 
             OwnerQuery::applyToQueryBuilder($query, $owner, $includeGlobal, 'a.owner_type', 'a.owner_id');
         }
@@ -538,7 +539,7 @@ final class CohortQuery implements CohortApi
 
     private function applyConversionsOwnerScope(QueryBuilder $query, string $conversionsTable): void
     {
-        if (! (bool) config('affiliates.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             return;
         }
 
@@ -551,7 +552,7 @@ final class CohortQuery implements CohortApi
         OwnerQuery::applyToQueryBuilder(
             $query,
             $owner,
-            (bool) config('affiliates.owner.include_global', false) && ! OwnerScopeOverride::suppressIncludeGlobal(),
+            OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal && ! OwnerScopeOverride::suppressIncludeGlobal(),
             "{$conversionsTable}.owner_type",
             "{$conversionsTable}.owner_id",
         );

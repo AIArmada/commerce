@@ -97,12 +97,12 @@ Owner scoping is configured per package and resolved through `commerce-support`:
 use AIArmada\CommerceSupport\Support\OwnerContext;
 
 // Check if owner scoping is enabled
-if (config('pricing.features.owner.enabled', false)) {
+if (config('pricing.owner.enabled', false)) {
     // Owner scoping is active
 }
 
 // Check if global records should be included
-$includeGlobal = config('pricing.features.owner.include_global', false);
+$includeGlobal = config('pricing.owner.include_global', false);
 
 // Resolve current owner
 $owner = OwnerContext::resolve();

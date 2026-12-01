@@ -7,6 +7,7 @@ namespace AIArmada\FilamentShipping\Resources\ShippingRateResource\Schemas;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScope;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentShipping\Support\MoneyInput;
 use AIArmada\Shipping\Features\Rates\Models\ShippingZone;
 use Filament\Forms\Components\Repeater;
@@ -200,7 +201,7 @@ final class ShippingRateForm
             ->withoutGlobalScope(OwnerScope::class)
             ->where('active', true);
 
-        if ((bool) config('shipping.features.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('shipping.owner')->enabled) {
             $owner = OwnerContext::resolve();
 
             if ($owner === null && ! OwnerContext::isExplicitGlobal()) {

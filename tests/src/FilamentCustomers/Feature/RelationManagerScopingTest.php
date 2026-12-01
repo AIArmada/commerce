@@ -67,8 +67,8 @@ if (! function_exists('filamentCustomers_makeSchemaLivewire')) {
 }
 
 beforeEach(function (): void {
-    config()->set('customers.features.owner.enabled', true);
-    config()->set('customers.features.owner.include_global', false);
+    config()->set('customers.owner.enabled', true);
+    config()->set('customers.owner.include_global', false);
 });
 
 it('scopes the address attach picker to the current owner', function (): void {

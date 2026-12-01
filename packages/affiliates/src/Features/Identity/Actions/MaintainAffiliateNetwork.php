@@ -8,6 +8,7 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateNetworkMaintenance;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Identity\Queries\GuardAffiliateAccess;
 use AIArmada\Affiliates\Features\Identity\Queries\ReadAffiliateNetwork;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -46,7 +47,7 @@ final readonly class MaintainAffiliateNetwork implements AffiliateNetworkMainten
             throw new InvalidArgumentException('Only commercial affiliates can participate in an upline.');
         }
 
-        if ($sponsor !== null && config('affiliates.owner.enabled', false)
+        if ($sponsor !== null && OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
             && ($affiliate->owner_type !== $sponsor->owner_type || $affiliate->owner_id !== $sponsor->owner_id)) {
             throw new InvalidArgumentException('Affiliate and sponsor must belong to the same owner.');
         }

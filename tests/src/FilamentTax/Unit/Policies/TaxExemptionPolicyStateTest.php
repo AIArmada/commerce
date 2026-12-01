@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Gate;
 uses(TestCase::class);
 
 it('enforces exemption lifecycle state in record policies', function (): void {
-    config()->set('tax.features.owner.enabled', false);
+    config()->set('tax.owner.enabled', false);
 
     foreach (['tax.exemptions.view', 'tax.exemptions.update', 'tax.exemptions.delete', 'tax.exemptions.approve', 'tax.exemptions.reject', 'tax.exemptions.renew', 'tax.exemptions.download'] as $permission) {
         Gate::define($permission, fn (): bool => true);

@@ -188,9 +188,9 @@ function regression_notificationTitles(): array
 
 function regression_enableOwnerScoping(): void
 {
-    config()->set('cashier-chip.features.owner.enabled', true);
-    config()->set('cashier-chip.features.owner.include_global', false);
-    config()->set('cashier-chip.features.owner.auto_assign_on_create', true);
+    config()->set('cashier-chip.owner.enabled', true);
+    config()->set('cashier-chip.owner.include_global', false);
+    config()->set('cashier-chip.owner.auto_assign_on_create', true);
 }
 
 it('bulk pause uses domain transitions, sets paused_at, and stays owner-scoped', function (): void {
@@ -243,7 +243,7 @@ it('customer resource query does not crash when owner scoping is enabled', funct
 });
 
 it('missing owner key defaults to unscoped like the domain', function (): void {
-    config()->offsetUnset('cashier-chip.features.owner.enabled');
+    config()->offsetUnset('cashier-chip.owner.enabled');
     regression_bindOwner(null);
 
     $owner = User::query()->create(['name' => 'A', 'email' => 'repair-r1-19@example.com']);
@@ -466,7 +466,7 @@ it('sync action refuses models without CHIP support', function (): void {
 });
 
 it('rejects an ownerless sync job instead of escalating it to global access', function (): void {
-    config()->set('cashier-chip.features.owner.enabled', true);
+    config()->set('cashier-chip.owner.enabled', true);
     regression_bindOwner(null);
 
     expect(fn () => (new SyncCustomersToChipJob)->handle(app(SyncCustomersToChip::class)))

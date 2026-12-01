@@ -10,6 +10,7 @@ use AIArmada\Cart\Features\LiveCart\Persistence\DatabaseStorage;
 use AIArmada\Cart\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Cart\Storage\StorageInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\ConnectionResolverInterface;
 use RuntimeException;
@@ -27,7 +28,7 @@ final class FeatureModule implements FeatureModuleContract
                 config('cart.database.ttl'),
             );
 
-            if (config('cart.owner.enabled', false)) {
+            if (OwnerScopeConfigFactory::fromConfig('cart.owner')->enabled) {
                 $owner = OwnerContext::resolve();
                 if ($owner !== null) {
                     return $storage->withOwner($owner);

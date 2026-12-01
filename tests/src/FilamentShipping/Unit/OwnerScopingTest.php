@@ -28,8 +28,8 @@ beforeEach(function (): void {
 });
 
 it('scopes ShipmentResource to current owner plus global', function (): void {
-    config()->set('shipping.features.owner.enabled', true);
-    config()->set('shipping.features.owner.include_global', true);
+    config()->set('shipping.owner.enabled', true);
+    config()->set('shipping.owner.include_global', true);
 
     $ownerA = TestOwner::query()->create(['name' => 'Owner A']);
     $ownerB = TestOwner::query()->create(['name' => 'Owner B']);
@@ -85,8 +85,8 @@ it('scopes ShipmentResource to current owner plus global', function (): void {
 });
 
 it('returns empty when owner scoping is enabled but owner context is missing', function (): void {
-    config()->set('shipping.features.owner.enabled', true);
-    config()->set('shipping.features.owner.include_global', true);
+    config()->set('shipping.owner.enabled', true);
+    config()->set('shipping.owner.include_global', true);
 
     $ownerA = TestOwner::query()->create(['name' => 'Owner A']);
 
@@ -127,8 +127,8 @@ it('returns empty when owner scoping is enabled but owner context is missing', f
 });
 
 it('shows global shipments in explicit global context', function (): void {
-    config()->set('shipping.features.owner.enabled', true);
-    config()->set('shipping.features.owner.include_global', false);
+    config()->set('shipping.owner.enabled', true);
+    config()->set('shipping.owner.include_global', false);
 
     OwnerContext::withOwner(null, fn () => Shipment::query()->create([
         'owner_type' => null,

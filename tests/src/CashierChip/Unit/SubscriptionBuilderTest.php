@@ -168,8 +168,8 @@ describe('SubscriptionBuilder', function (): void {
     })->throws(Exception::class, 'At least one price is required');
 
     it('create requires owner context when owner scoping enabled', function (): void {
-        config()->set('cashier-chip.features.owner.enabled', true);
-        config()->set('cashier-chip.features.owner.include_global', false);
+        config()->set('cashier-chip.owner.enabled', true);
+        config()->set('cashier-chip.owner.include_global', false);
 
         $user = User::create([
             'name' => 'Test User',

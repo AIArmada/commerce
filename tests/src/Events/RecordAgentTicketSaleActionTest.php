@@ -10,7 +10,7 @@ use AIArmada\Inventory\Features\Stock\Actions\SaveInventoryLocation;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
 
 beforeEach(function (): void {
-    config()->set('events.features.owner.enabled', false);
+    config()->set('events.owner.enabled', false);
     config()->set('events.features.enforce_scope_capacity_on_paid_registrations', true);
     config()->set('inventory.owner.enabled', false);
 });

@@ -89,7 +89,7 @@ final readonly class ReadAffiliateReporting implements AffiliateReportingReader
     {
         return new OwnerBatchRunner(
             Affiliate::class,
-            ['enabled' => 'affiliates.owner.enabled', 'include_global' => 'affiliates.owner.include_global'],
+            'affiliates.owner',
         );
     }
 

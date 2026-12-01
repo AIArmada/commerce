@@ -18,6 +18,7 @@ use AIArmada\Affiliates\Features\Payouts\States\PayoutStatus;
 use AIArmada\Affiliates\Features\Payouts\States\PendingPayout;
 use AIArmada\Affiliates\Features\Payouts\States\ProcessingPayout;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -89,7 +90,7 @@ final readonly class CreatePayout
                     throw new InvalidArgumentException('Payout conversion selection changed during reservation.');
                 }
 
-                if (config('affiliates.owner.enabled', false)
+                if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
                     && ($affiliate->reference->ownerType !== $selection->ownerType || $affiliate->reference->ownerId !== $selection->ownerId)) {
                     throw new InvalidArgumentException('Payout conversion owner must match the affiliate.');
                 }

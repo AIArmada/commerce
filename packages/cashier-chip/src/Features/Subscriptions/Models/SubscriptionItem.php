@@ -10,6 +10,7 @@ use AIArmada\CashierChip\Concerns\Prorates;
 use AIArmada\CashierChip\Database\Factories\SubscriptionItemFactory;
 use AIArmada\CashierChip\Features\Subscriptions\Actions\UpdateSubscriptionItems;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -50,7 +51,7 @@ class SubscriptionItem extends Model
     use InteractsWithPaymentBehavior;
     use Prorates;
 
-    protected static string $ownerScopeConfigKey = 'cashier-chip.features.owner';
+    protected static string $ownerScopeConfigKey = 'cashier-chip.owner';
 
     /**
      * @var list<string>
@@ -88,12 +89,12 @@ class SubscriptionItem extends Model
      */
     final public function scopeForOwner(Builder $query, Model | string | null $owner = null, ?bool $includeGlobal = null): Builder
     {
-        if (! (bool) config('cashier-chip.features.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->enabled) {
             return $query;
         }
 
         $owner ??= $this->resolveOwner();
-        $includeGlobal ??= (bool) config('cashier-chip.features.owner.include_global', false);
+        $includeGlobal ??= OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->includeGlobal;
 
         if (! is_string($owner)) {
             OwnerContext::assertResolvedOrExplicitGlobal(
@@ -108,11 +109,11 @@ class SubscriptionItem extends Model
     protected static function booted(): void
     {
         static::creating(function (self $item): void {
-            if (! (bool) config('cashier-chip.features.owner.enabled', false)) {
+            if (! OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->enabled) {
                 return;
             }
 
-            if (! (bool) config('cashier-chip.features.owner.auto_assign_on_create', true)) {
+            if (! OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->autoAssignOnCreate) {
                 return;
             }
 

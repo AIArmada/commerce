@@ -35,7 +35,7 @@ trait ScopesByAffiliateOwner
         });
 
         static::addGlobalScope('affiliate_owner', function (Builder $builder): void {
-            if (! (bool) config('affiliates.owner.enabled', false)) {
+            if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
                 return;
             }
 
@@ -69,7 +69,7 @@ trait ScopesByAffiliateOwner
 
     protected static function guardAffiliateOwnerForeignKey(Model $model): void
     {
-        if (! (bool) config('affiliates.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             return;
         }
 

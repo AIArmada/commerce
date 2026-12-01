@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentVouchers\Resources\VoucherResource\Pages\CreateVoucher;
 use AIArmada\FilamentVouchers\Resources\VoucherResource\Pages\EditVoucher;
 use AIArmada\FilamentVouchers\Resources\VoucherResource\Pages\ListVouchers;
@@ -124,14 +125,14 @@ final class VoucherResource extends Resource
         /** @var Builder<Voucher> $query */
         $query = parent::getEloquentQuery();
 
-        if (config('vouchers.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('vouchers.owner')->enabled) {
             $owner = OwnerContext::resolve();
 
             /** @var Builder<Voucher> $scoped */
             $scoped = OwnerQuery::applyToEloquentBuilder(
                 $query,
                 $owner,
-                (bool) config('vouchers.owner.include_global', false),
+                OwnerScopeConfigFactory::fromConfig('vouchers.owner')->includeGlobal,
             );
 
             return $scoped;

@@ -10,6 +10,7 @@ use AIArmada\Affiliates\Features\Programs\Api\ProgramEnrollment;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramMembershipReader;
 use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Routing\Controller;
 
@@ -85,7 +86,7 @@ final class ProgramMembershipController extends Controller
 
     private function requireOwnerContext(): ?JsonResponse
     {
-        if (! (bool) config('affiliates.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             return null;
         }
 

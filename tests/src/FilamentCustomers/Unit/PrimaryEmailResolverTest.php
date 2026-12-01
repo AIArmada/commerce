@@ -18,10 +18,10 @@ if (! function_exists('filamentCustomers_makeOwner')) {
 }
 
 beforeEach(function (): void {
-    config()->set('customers.features.owner.enabled', true);
-    config()->set('customers.features.owner.include_global', false);
-    config()->set('contacting.features.owner.enabled', true);
-    config()->set('contacting.features.owner.include_global', false);
+    config()->set('customers.owner.enabled', true);
+    config()->set('customers.owner.include_global', false);
+    config()->set('contacting.owner.enabled', true);
+    config()->set('contacting.owner.include_global', false);
 });
 
 function filamentCustomers_addEmail(Customer $customer, string $email, bool $primary = false, int $sortOrder = 0, ?CarbonImmutable $validFrom = null, ?CarbonImmutable $validUntil = null): void

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Inventory\Support;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 
@@ -104,7 +105,7 @@ final class InventoryOwnerWriteGuard
             return;
         }
 
-        if ((bool) config('inventory.owner.auto_assign_on_create', true)) {
+        if (OwnerScopeConfigFactory::fromConfig('inventory.owner')->autoAssignOnCreate) {
             return;
         }
 

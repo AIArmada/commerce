@@ -48,9 +48,9 @@ return [
 
     /* Features */
     'owner' => [
-        'enabled' => env('DOCS_OWNER_ENABLED', false),
-        'include_global' => env('DOCS_OWNER_INCLUDE_GLOBAL', false),
-        'auto_assign_on_create' => env('DOCS_OWNER_AUTO_ASSIGN_ON_CREATE', true),
+        'enabled' => env('DOCS_OWNER_ENABLED'),
+        'include_global' => env('DOCS_OWNER_INCLUDE_GLOBAL'),
+        'auto_assign_on_create' => env('DOCS_OWNER_AUTO_ASSIGN_ON_CREATE'),
     ],
 
     /* Email */

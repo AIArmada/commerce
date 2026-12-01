@@ -7,6 +7,7 @@ namespace AIArmada\Tax\Queries;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScope;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -23,7 +24,7 @@ final class TaxOwnerScope
      */
     public static function resolve(array $context): ?Model
     {
-        if (! config('tax.features.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('tax.owner')->enabled) {
             return null;
         }
 
@@ -52,7 +53,7 @@ final class TaxOwnerScope
      */
     public static function apply(Builder $query, array $context): Builder
     {
-        if (! config('tax.features.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('tax.owner')->enabled) {
             return $query;
         }
 
@@ -74,7 +75,7 @@ final class TaxOwnerScope
      */
     public static function applyStrict(Builder $query, array $context = []): Builder
     {
-        if (! config('tax.features.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('tax.owner')->enabled) {
             return $query;
         }
 
@@ -88,7 +89,7 @@ final class TaxOwnerScope
     public static function includesGlobal(): bool
     {
         return ! OwnerScopeOverride::suppressIncludeGlobal()
-            && (bool) config('tax.features.owner.include_global', false);
+            && OwnerScopeConfigFactory::fromConfig('tax.owner')->includeGlobal;
     }
 
     /**
@@ -106,7 +107,7 @@ final class TaxOwnerScope
             return new Collection;
         }
 
-        if (config('tax.features.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('tax.owner')->enabled) {
             $query = OwnerQuery::applyToEloquentBuilder(
                 $query->withoutGlobalScope(OwnerScope::class),
                 self::resolve([]),

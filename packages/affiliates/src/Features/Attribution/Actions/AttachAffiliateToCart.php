@@ -19,6 +19,7 @@ use AIArmada\Affiliates\Support\IpHasher;
 use AIArmada\Cart\Cart;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Contracts\Events\Dispatcher;
@@ -354,7 +355,7 @@ final readonly class AttachAffiliateToCart implements CartAttribution
                 $instance
             ));
 
-        if (config('affiliates.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             if ($ownerType && $ownerId) {
                 $query->where('owner_type', $ownerType)->where('owner_id', $ownerId);
             } else {
@@ -398,7 +399,7 @@ final readonly class AttachAffiliateToCart implements CartAttribution
 
     private function applyOwnerScope(Builder $query): Builder
     {
-        if (! config('affiliates.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             return $query;
         }
 
@@ -410,7 +411,7 @@ final readonly class AttachAffiliateToCart implements CartAttribution
 
     private function resolveOwner(): ?Model
     {
-        if (! config('affiliates.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             return null;
         }
 

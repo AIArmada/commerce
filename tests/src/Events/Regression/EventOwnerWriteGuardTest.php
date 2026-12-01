@@ -18,12 +18,12 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 beforeEach(function (): void {
-    config()->set('events.features.owner.enabled', true);
-    config()->set('events.features.owner.include_global', false);
+    config()->set('events.owner.enabled', true);
+    config()->set('events.owner.include_global', false);
 });
 
 it('does not let include-global reads authorize writes against global parents', function (): void {
-    config()->set('events.features.owner.include_global', true);
+    config()->set('events.owner.include_global', true);
 
     $owner = User::factory()->create();
 
@@ -44,7 +44,7 @@ it('does not let include-global reads authorize writes against global parents', 
 });
 
 it('rejects reparenting a global occurrence into the current owner', function (): void {
-    config()->set('events.features.owner.include_global', true);
+    config()->set('events.owner.include_global', true);
 
     $owner = User::factory()->create();
 

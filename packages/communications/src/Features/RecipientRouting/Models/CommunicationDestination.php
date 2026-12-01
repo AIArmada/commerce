@@ -63,7 +63,7 @@ final class CommunicationDestination extends Model
 
     protected $hidden = ['address', 'external_id'];
 
-    protected static string $ownerScopeConfigKey = 'communications.features.owner';
+    protected static string $ownerScopeConfigKey = 'communications.owner';
 
     public function getTable(): string
     {

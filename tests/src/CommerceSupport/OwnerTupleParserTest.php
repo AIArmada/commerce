@@ -59,6 +59,22 @@ describe('OwnerTupleParser', function (): void {
         ))->toThrow(InvalidArgumentException::class);
     });
 
+    it('inherits global and package column names without explicit model configuration', function (): void {
+        config()->set('commerce-support.owner.owner_type_column', 'global_type');
+        config()->set('commerce-support.owner.owner_id_column', 'global_id');
+        config()->set('testing.owner.owner_type_column', 'package_type');
+        config()->set('testing.owner.owner_id_column', null);
+
+        expect(OwnerTupleColumns::forModelClass(TestOwnerTupleModel::class))
+            ->toEqual(new OwnerTupleColumns('global_type', 'global_id'))
+            ->and(OwnerTupleColumns::forConfigKey('testing.owner'))
+            ->toEqual(new OwnerTupleColumns('package_type', 'global_id'))
+            ->and(OwnerTupleColumns::forModelClassOrConfigKey(TestOwnerTupleModel::class, 'testing.owner'))
+            ->toEqual(new OwnerTupleColumns('package_type', 'global_id'))
+            ->and(OwnerTupleColumns::forModelClassOrConfigKey(TestOwnerTupleScopedModel::class, 'testing.owner'))
+            ->toEqual(new OwnerTupleColumns('tenant_type', 'tenant_id'));
+    });
+
     it('resolves owner tuple column names from model scope config', function (): void {
         $columns = OwnerTupleColumns::forModelClass(TestOwnerTupleScopedModel::class);
 

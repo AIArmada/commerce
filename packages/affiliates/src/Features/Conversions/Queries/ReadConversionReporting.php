@@ -17,6 +17,7 @@ use AIArmada\Affiliates\States\Active;
 use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -100,7 +101,7 @@ final readonly class ReadConversionReporting implements ConversionReportingReade
             })
             ->groupBy("{$affiliatesTable}.id", "{$affiliatesTable}.name", "{$conversionsTable}.commission_currency");
 
-        if ((bool) config('affiliates.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             $includeGlobal = $includeGlobal && ! OwnerScopeOverride::suppressIncludeGlobal();
             $owner = OwnerContext::resolve();
             OwnerContext::assertResolvedOrExplicitGlobal(
@@ -154,7 +155,7 @@ final readonly class ReadConversionReporting implements ConversionReportingReade
                 $join->on("{$attributions}.id", '=', "{$conversions}.affiliate_attribution_id")
                     ->on("{$attributions}.affiliate_id", '=', "{$conversions}.affiliate_id");
 
-                if (config('affiliates.owner.enabled', false)) {
+                if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
                     foreach (['owner_type', 'owner_id'] as $column) {
                         $left = "{$attributions}.{$column}";
                         $right = "{$conversions}.{$column}";

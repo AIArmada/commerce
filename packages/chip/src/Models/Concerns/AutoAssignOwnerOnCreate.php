@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Chip\Models\Concerns;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 
 /**
  * Auto-assign the current owner on model creation when enabled.
@@ -14,11 +15,11 @@ trait AutoAssignOwnerOnCreate
     protected static function bootAutoAssignOwnerOnCreate(): void
     {
         static::creating(function (self $model): void {
-            if (! (bool) config('chip.owner.enabled', false)) {
+            if (! OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled) {
                 return;
             }
 
-            if (! (bool) config('chip.owner.auto_assign_on_create', true)) {
+            if (! OwnerScopeConfigFactory::fromConfig('chip.owner')->autoAssignOnCreate) {
                 return;
             }
 

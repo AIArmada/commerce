@@ -21,7 +21,7 @@ class DefaultColumnPricingReferenceModel extends Model
 }
 
 beforeEach(function (): void {
-    config()->set('pricing.features.owner.enabled', true);
+    config()->set('pricing.owner.enabled', true);
 });
 
 it('rejects references to classes that are not Eloquent models', function (): void {

@@ -10,6 +10,7 @@ use AIArmada\Affiliates\Features\Attribution\Api\CartAttribution;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionHistoryReader;
 use AIArmada\Cart\Cart;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 
 final class CartBridge
 {
@@ -52,7 +53,7 @@ final class CartBridge
             return null;
         }
 
-        if ((bool) config('affiliates.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             $hasReference = app(ConversionHistoryReader::class)->hasSubjectReference($identifier, $instance);
 
             if (! $hasReference) {
@@ -64,7 +65,7 @@ final class CartBridge
 
         $cartQuery = $cartResourceClass::getEloquentQuery()->where('identifier', $identifier);
 
-        if ((bool) config('affiliates.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             $owner = OwnerContext::resolve();
             $cartQuery->forOwner($owner, false);
         }

@@ -16,7 +16,7 @@ use AIArmada\Communications\Models\Communication;
 use Carbon\CarbonImmutable;
 
 beforeEach(function (): void {
-    config()->set('communications.features.owner.enabled', false);
+    config()->set('communications.owner.enabled', false);
 
     $this->action = app(DispatchInboxNotificationAction::class);
 

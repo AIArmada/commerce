@@ -7,6 +7,7 @@ namespace AIArmada\Products\Models;
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
@@ -50,7 +51,7 @@ class AttributeValue extends Model implements Auditable
     use IsCatalogEntity;
     use LogsCommerceActivity;
 
-    protected static string $ownerScopeConfigKey = 'products.features.owner';
+    protected static string $ownerScopeConfigKey = 'products.owner';
 
     protected $fillable = [
         'owner_type',
@@ -85,7 +86,7 @@ class AttributeValue extends Model implements Auditable
         $includeGlobalToScope = $includeGlobal;
 
         if (func_num_args() < 3) {
-            $includeGlobalToScope = (bool) config('products.features.owner.include_global', false);
+            $includeGlobalToScope = OwnerScopeConfigFactory::fromConfig('products.owner')->includeGlobal;
         }
 
         /** @var Builder<static> $scoped */
@@ -171,7 +172,7 @@ class AttributeValue extends Model implements Auditable
                 throw new InvalidArgumentException('Invalid attributable: attribute values may only attach to products or variants.');
             }
 
-            if (! (bool) config('products.features.owner.enabled', false)) {
+            if (! OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
                 if (! Attribute::query()->whereKey($attributeValue->attribute_id)->exists()) {
                     throw new InvalidArgumentException('Invalid attribute_id: attribute not found.');
                 }
@@ -193,7 +194,7 @@ class AttributeValue extends Model implements Auditable
 
             $currentOwner = OwnerContext::resolve();
 
-            $includeGlobal = (bool) config('products.features.owner.include_global', false);
+            $includeGlobal = OwnerScopeConfigFactory::fromConfig('products.owner')->includeGlobal;
 
             /** @var class-string<Model> $resolvedType */
             $attributable = OwnerWriteGuard::findOrFailForOwner(

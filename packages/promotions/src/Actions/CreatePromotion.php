@@ -6,6 +6,7 @@ namespace AIArmada\Promotions\Actions;
 
 use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Promotions\Events\PromotionCreated;
 use AIArmada\Promotions\Models\Promotion;
 use AIArmada\Promotions\Support\PromotionInputValidator;
@@ -30,7 +31,7 @@ final readonly class CreatePromotion
 
     private function assertOwnerContext(): void
     {
-        if (! config('promotions.features.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('promotions.owner')->enabled) {
             return;
         }
 

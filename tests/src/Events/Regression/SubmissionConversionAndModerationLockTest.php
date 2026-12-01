@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Spatie\ModelStates\Exceptions\TransitionNotFound;
 
 beforeEach(function (): void {
-    config()->set('events.features.owner.enabled', false);
+    config()->set('events.owner.enabled', false);
 });
 
 it('rejects converting the same submission twice', function (): void {

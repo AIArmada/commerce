@@ -10,7 +10,7 @@ use AIArmada\Events\Features\Catalog\Models\EventTemplate;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 it('rejects guarded template overrides', function (): void {
-    config()->set('events.features.owner.enabled', false);
+    config()->set('events.owner.enabled', false);
 
     $event = Event::factory()->create(['title' => 'Source Event']);
     $template = EventTemplate::factory()->create([
@@ -30,7 +30,7 @@ it('rejects guarded template overrides', function (): void {
 });
 
 it('applies allowed overrides while ignoring unlisted keys', function (): void {
-    config()->set('events.features.owner.enabled', false);
+    config()->set('events.owner.enabled', false);
 
     $event = Event::factory()->create(['title' => 'Source Event']);
     $template = EventTemplate::factory()->create([
@@ -51,13 +51,13 @@ it('applies allowed overrides while ignoring unlisted keys', function (): void {
 });
 
 it('does not resolve templates across owners', function (): void {
-    $originalOwnerEnabled = config('events.features.owner.enabled');
-    $originalOwnerIncludeGlobal = config('events.features.owner.include_global');
-    $originalOwnerAutoAssign = config('events.features.owner.auto_assign_on_create');
+    $originalOwnerEnabled = config('events.owner.enabled');
+    $originalOwnerIncludeGlobal = config('events.owner.include_global');
+    $originalOwnerAutoAssign = config('events.owner.auto_assign_on_create');
 
-    config()->set('events.features.owner.enabled', true);
-    config()->set('events.features.owner.include_global', false);
-    config()->set('events.features.owner.auto_assign_on_create', true);
+    config()->set('events.owner.enabled', true);
+    config()->set('events.owner.include_global', false);
+    config()->set('events.owner.auto_assign_on_create', true);
 
     try {
         $ownerA = User::factory()->create();
@@ -74,8 +74,8 @@ it('does not resolve templates across owners', function (): void {
             });
         })->toThrow(ModelNotFoundException::class);
     } finally {
-        config()->set('events.features.owner.enabled', $originalOwnerEnabled);
-        config()->set('events.features.owner.include_global', $originalOwnerIncludeGlobal);
-        config()->set('events.features.owner.auto_assign_on_create', $originalOwnerAutoAssign);
+        config()->set('events.owner.enabled', $originalOwnerEnabled);
+        config()->set('events.owner.include_global', $originalOwnerIncludeGlobal);
+        config()->set('events.owner.auto_assign_on_create', $originalOwnerAutoAssign);
     }
 });

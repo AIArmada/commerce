@@ -11,6 +11,7 @@ use AIArmada\Affiliates\Features\Payouts\Api\PayoutAdministration;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Resources\AffiliatePayoutResource;
 use Filament\Resources\Pages\CreateRecord;
@@ -72,11 +73,11 @@ final class CreateAffiliatePayout extends CreateRecord
         }
 
         try {
-            $affiliate = (bool) config('affiliates.owner.enabled', false)
+            $affiliate = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
                 ? OwnerWriteGuard::findOrFailForOwner(
                     Affiliate::class,
                     (string) $affiliateId,
-                    includeGlobal: (bool) config('affiliates.owner.include_global', false),
+                    includeGlobal: OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal,
                     message: 'The selected affiliate is not accessible in the current owner scope.',
                 )
                 : Affiliate::query()->find((string) $affiliateId);
@@ -217,7 +218,7 @@ final class CreateAffiliatePayout extends CreateRecord
     {
         $query = Affiliate::query()->whereCommercialPurpose();
 
-        if ((bool) config('affiliates.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             $query->forOwner();
         }
 

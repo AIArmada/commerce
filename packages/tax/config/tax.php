@@ -56,14 +56,14 @@ return [
         ],
     ],
 
+    'owner' => [
+        'enabled' => env('TAX_OWNER_ENABLED'),
+        'include_global' => env('TAX_OWNER_INCLUDE_GLOBAL'),
+        'auto_assign_on_create' => env('TAX_OWNER_AUTO_ASSIGN'),
+    ],
+
     'features' => [
         'enabled' => env('TAX_ENABLED', true),
-
-        'owner' => [
-            'enabled' => env('TAX_OWNER_ENABLED', false),
-            'include_global' => false,
-            'auto_assign_on_create' => env('TAX_OWNER_AUTO_ASSIGN', true),
-        ],
 
         'zone_resolution' => [
             'use_customer_address' => true,

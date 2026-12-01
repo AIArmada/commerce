@@ -6,6 +6,7 @@ namespace AIArmada\Docs\Features\Lifecycle\Actions;
 
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Docs\Contracts\PdfRenderer;
 use AIArmada\Docs\Contracts\RichContentRendererInterface;
 use AIArmada\Docs\Data\PdfRenderOptions;
@@ -378,7 +379,7 @@ final readonly class RenderDocument implements DocumentRendering
             ->where('is_default', true)
             ->where('doc_type', $doc->doc_type);
 
-        if (config('docs.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {
             $query->orderByRaw('CASE WHEN owner_id IS NULL THEN 1 ELSE 0 END');
         }
 
@@ -392,12 +393,12 @@ final readonly class RenderDocument implements DocumentRendering
     {
         $query = app(TemplateRelationModel::class)->template()::query();
 
-        if (! config('docs.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {
             return $query;
         }
 
         $owner = OwnerContext::fromTypeAndIdOrFail($doc->owner_type, $doc->owner_id);
 
-        return $query->forOwner($owner, (bool) config('docs.owner.include_global', false));
+        return $query->forOwner($owner, OwnerScopeConfigFactory::fromConfig('docs.owner')->includeGlobal);
     }
 }

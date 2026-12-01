@@ -46,7 +46,7 @@ final class PostgresOrderSplitEnvironment
         $this->originalOrdersJsonType = config('orders.database.json_column_type');
         $this->originalEventsJsonType = config('events.database.json_column_type');
         $this->originalTicketingJsonType = config('ticketing.database.json_column_type');
-        $this->originalEventsOwner = config('events.features.owner.enabled');
+        $this->originalEventsOwner = config('events.owner.enabled');
         $this->originalTicketingOwner = config('ticketing.owner.enabled');
         $this->originalOrdersOwner = config('orders.owner.enabled');
 
@@ -147,7 +147,7 @@ final class PostgresOrderSplitEnvironment
             'orders.database.json_column_type' => $this->originalOrdersJsonType,
             'events.database.json_column_type' => $this->originalEventsJsonType,
             'ticketing.database.json_column_type' => $this->originalTicketingJsonType,
-            'events.features.owner.enabled' => $this->originalEventsOwner,
+            'events.owner.enabled' => $this->originalEventsOwner,
             'ticketing.owner.enabled' => $this->originalTicketingOwner,
             'orders.owner.enabled' => $this->originalOrdersOwner,
         ]);
@@ -169,7 +169,7 @@ final class PostgresOrderSplitEnvironment
             'orders.database.json_column_type' => 'jsonb',
             'events.database.json_column_type' => 'jsonb',
             'ticketing.database.json_column_type' => 'jsonb',
-            'events.features.owner.enabled' => false,
+            'events.owner.enabled' => false,
             'ticketing.owner.enabled' => false,
             'orders.owner.enabled' => false,
         ]);

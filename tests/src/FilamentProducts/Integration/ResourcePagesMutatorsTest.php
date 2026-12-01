@@ -69,9 +69,9 @@ it('uses parent id from request query in CreateCategory', function (): void {
 });
 
 it('removes cross-owner parent ids in EditCategory mutator', function (): void {
-    config()->set('products.features.owner.enabled', true);
-    config()->set('products.features.owner.include_global', false);
-    config()->set('products.features.owner.auto_assign_on_create', true);
+    config()->set('products.owner.enabled', true);
+    config()->set('products.owner.include_global', false);
+    config()->set('products.owner.auto_assign_on_create', true);
 
     $ownerA = TestOwner::query()->create(['name' => 'Owner A']);
     $ownerB = TestOwner::query()->create(['name' => 'Owner B']);

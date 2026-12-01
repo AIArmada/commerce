@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Rewards\Features\Programs\Queries;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Rewards\Data\RewardProgramStatus;
 use AIArmada\Rewards\Features\Programs\Api\RewardPolicySnapshot;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
@@ -108,7 +109,7 @@ final readonly class RewardProgramLockQuery implements RewardProgramLockApi
         $decision = CarbonImmutable::parse($at)->setTimezone('UTC');
         $query = RewardProgram::query();
 
-        if ($systemEnumeration && config('rewards.owner.enabled', true)
+        if ($systemEnumeration && OwnerScopeConfigFactory::fromConfig('rewards.owner')->enabled
             && OwnerContext::isExplicitGlobal()) {
             $query->withoutGlobalScopes();
         }

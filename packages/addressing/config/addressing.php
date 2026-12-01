@@ -484,16 +484,17 @@ return [
         'area_relationship' => null, // Defaults to the Geography feature model.
     ],
 
+    'owner' => [
+        'enabled' => env('ADDRESSING_OWNER_ENABLED'),
+        'include_global' => env('ADDRESSING_OWNER_INCLUDE_GLOBAL'),
+        'auto_assign_on_create' => env('ADDRESSING_OWNER_AUTO_ASSIGN'),
+    ],
+
     'features' => [
         'spatial' => [
             'postgis' => env('ADDRESSING_SPATIAL_POSTGIS', false),
             'geohash' => env('ADDRESSING_SPATIAL_GEOHASH', false),
             'h3' => env('ADDRESSING_SPATIAL_H3', false),
-        ],
-        'owner' => [
-            'enabled' => env('ADDRESSING_OWNER_ENABLED', true),
-            'include_global' => env('ADDRESSING_OWNER_INCLUDE_GLOBAL', false),
-            'auto_assign_on_create' => env('ADDRESSING_OWNER_AUTO_ASSIGN', true),
         ],
     ],
 

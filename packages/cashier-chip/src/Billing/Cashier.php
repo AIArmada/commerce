@@ -11,6 +11,7 @@ use AIArmada\Chip\Contracts\ChipCustomerDirectoryInterface;
 use AIArmada\Chip\Services\ChipCollectService;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use InvalidArgumentException;
@@ -154,7 +155,7 @@ final class Cashier
             return null;
         }
 
-        $shouldValidateBillableOwner = (bool) config('cashier-chip.features.owner.validate_billable_owner', true);
+        $shouldValidateBillableOwner = (bool) config('cashier-chip.owner.validate_billable_owner', true);
 
         if (! $shouldValidateBillableOwner) {
             return static::resolveBillable($chipId);
@@ -174,7 +175,7 @@ final class Cashier
 
     private static function ownerScopingEnabled(): bool
     {
-        return (bool) config('cashier-chip.features.owner.enabled', false);
+        return OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->enabled;
     }
 
     public static function chip(): ChipCollectService | FakeChipCollectService

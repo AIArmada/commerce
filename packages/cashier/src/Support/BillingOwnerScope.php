@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Data\OwnerScopeConfig;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScope;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -61,7 +62,7 @@ final class BillingOwnerScope
         }
 
         if (in_array(HasOwner::class, class_uses_recursive($modelClass), true)) {
-            return new OwnerScopeConfig(enabled: true);
+            return OwnerScopeConfigFactory::forModelClass($modelClass);
         }
 
         return null;
@@ -69,87 +70,38 @@ final class BillingOwnerScope
 
     public static function effectiveOwnerConfig(string $modelClass): ?OwnerScopeConfig
     {
-        $native = self::modelOwnerConfig($modelClass);
+        $config = self::modelOwnerConfig($modelClass);
 
-        if ($native === null) {
-            return null;
-        }
-
-        $globalEnabled = (bool) config('commerce-support.owner.enabled', false);
-
-        if (! $native->enabled && ! $globalEnabled) {
-            return null;
-        }
-
-        if ($native->enabled && ! $globalEnabled) {
-            return $native;
-        }
-
-        return new OwnerScopeConfig(
-            enabled: true,
-            includeGlobal: $native->includeGlobal,
-            owner: $native->owner,
-            ownerTypeColumn: $native->ownerTypeColumn,
-            ownerIdColumn: $native->ownerIdColumn,
-            autoAssignOnCreate: $native->autoAssignOnCreate,
-        );
+        return $config?->enabled === true ? $config : null;
     }
 
     public static function billableOwnerConfig(?string $override = null): ?OwnerScopeConfig
     {
-        $model = self::billableModel($override);
-
-        if ($model === null) {
-            return null;
-        }
-
-        $globalEnabled = (bool) config('commerce-support.owner.enabled', false);
-        $overrideModel = self::normalizeModelClass($override);
-        $native = $overrideModel === null ? self::modelOwnerConfig($model) : self::modelOwnerConfig($overrideModel);
-        $configuredModel = self::configuredBillableModel();
-        $configuredNative = $configuredModel === null ? null : self::modelOwnerConfig($configuredModel);
-
-        $enforcedNative = match (true) {
-            $native?->enabled === true => $native,
-            $configuredNative?->enabled === true => $configuredNative,
-            default => null,
-        };
-
-        if (! $globalEnabled && $enforcedNative === null) {
-            return null;
-        }
-
-        $base = $enforcedNative ?? $native ?? $configuredNative;
-
-        if ($base === null) {
-            return null;
-        }
-
-        return new OwnerScopeConfig(
-            enabled: true,
-            includeGlobal: $base->includeGlobal,
-            owner: $base->owner,
-            ownerTypeColumn: $base->ownerTypeColumn,
-            ownerIdColumn: $base->ownerIdColumn,
-            autoAssignOnCreate: $base->autoAssignOnCreate,
-        );
-    }
-
-    public static function ownerModeEnabled(?string $override = null): bool
-    {
-        if ((bool) config('commerce-support.owner.enabled', false)) {
-            return true;
-        }
-
         $overrideModel = self::normalizeModelClass($override);
 
-        if ($overrideModel !== null && self::modelOwnerConfig($overrideModel)?->enabled === true) {
-            return true;
+        if ($overrideModel !== null) {
+            $overrideConfig = self::effectiveOwnerConfig($overrideModel);
+
+            if ($overrideConfig !== null) {
+                return $overrideConfig;
+            }
         }
 
         $configured = self::configuredBillableModel();
 
-        return $configured !== null && self::modelOwnerConfig($configured)?->enabled === true;
+        return $configured === null ? null : self::effectiveOwnerConfig($configured);
+    }
+
+    public static function ownerModeEnabled(?string $override = null): bool
+    {
+        if (self::billableOwnerConfig($override) !== null) {
+            return true;
+        }
+
+        $configured = self::configuredBillableModel();
+        $native = $configured === null ? null : self::modelOwnerConfig($configured);
+
+        return $native !== null ? $native->enabled : OwnerScopeConfigFactory::fromGlobal()->enabled;
     }
 
     public static function resolveOwner(?OwnerScopeConfig $config = null): ?Model

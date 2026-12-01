@@ -62,7 +62,7 @@ final class CommunicationSuppression extends Model
     /** @var list<string> */
     protected $hidden = ['destination_hash', 'metadata'];
 
-    protected static string $ownerScopeConfigKey = 'communications.features.owner';
+    protected static string $ownerScopeConfigKey = 'communications.owner';
 
     public function getTable(): string
     {

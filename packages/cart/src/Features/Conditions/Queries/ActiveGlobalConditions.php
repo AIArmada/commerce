@@ -10,6 +10,7 @@ use AIArmada\Cart\Features\Conditions\Models\Condition;
 use AIArmada\Cart\Runtime\CartOwnerIdentity;
 use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleColumns;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection;
@@ -36,7 +37,7 @@ final class ActiveGlobalConditions
                 throw new AuthorizationException('Global conditions require the owner context of the source cart.');
             }
 
-            $query->forOwner($owner, (bool) config('cart.owner.include_global', false));
+            $query->forOwner($owner, OwnerScopeConfigFactory::fromConfig('cart.owner')->includeGlobal);
         }
 
         return $query->orderBy(new IdentifierExpression('CASE WHEN %s IS NULL THEN 1 ELSE 0 END', [$ownerIdColumn]))->orderBy('id')->get();

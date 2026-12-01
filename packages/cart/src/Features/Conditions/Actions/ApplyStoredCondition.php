@@ -14,6 +14,7 @@ use AIArmada\Cart\Features\Snapshots\Api\SnapshotConditionLookup;
 use AIArmada\Cart\Models\CartItem;
 use AIArmada\Cart\Runtime\CartInstanceManager;
 use AIArmada\Cart\Support\CartLimits;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Exception;
 use Illuminate\Database\Eloquent\Builder;
@@ -244,7 +245,7 @@ final class ApplyStoredCondition
         $condition = OwnerWriteGuard::findOrFailForOwner(
             Condition::class,
             $conditionId,
-            includeGlobal: (bool) config('cart.owner.include_global', false),
+            includeGlobal: OwnerScopeConfigFactory::fromConfig('cart.owner')->includeGlobal,
             message: 'Condition is not accessible in the current owner scope.',
         );
 

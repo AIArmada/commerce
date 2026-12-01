@@ -13,7 +13,7 @@ use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use Illuminate\Auth\Access\AuthorizationException;
 
 it('archives schedule records without cascading deletion of registrations', function (): void {
-    config(['events.features.owner.enabled' => true, 'events.features.owner.auto_assign_on_create' => true]);
+    config(['events.owner.enabled' => true, 'events.owner.auto_assign_on_create' => true]);
     $owner = User::factory()->create();
     $outsider = User::factory()->create();
 

@@ -154,7 +154,7 @@ function r2GrowthMetricsStub(string $experimentId, string $winnerName = 'Control
 }
 
 it('denies growth settings access without the settings permission', function (): void {
-    config()->set('growth.features.owner.enabled', false);
+    config()->set('growth.owner.enabled', false);
 
     test()->actingAs(r2GrowthUser());
 
@@ -162,7 +162,7 @@ it('denies growth settings access without the settings permission', function ():
 });
 
 it('allows growth settings access with the settings permission when owner scoping is disabled', function (): void {
-    config()->set('growth.features.owner.enabled', false);
+    config()->set('growth.owner.enabled', false);
     config()->set('signals.owner.enabled', false);
     Gate::define('growth.settings.manage', fn (): bool => true);
 
@@ -172,7 +172,7 @@ it('allows growth settings access with the settings permission when owner scopin
 });
 
 it('does not grant growth settings access through experiment viewing', function (): void {
-    config()->set('growth.features.owner.enabled', false);
+    config()->set('growth.owner.enabled', false);
 
     $owner = r2GrowthUser();
     $actor = r2GrowthUser();
@@ -195,7 +195,7 @@ it('uses the configured settings navigation group for the settings page', functi
 });
 
 it('requires explicit global context for growth settings writes when ownership is enabled', function (): void {
-    config()->set('growth.features.owner.enabled', true);
+    config()->set('growth.owner.enabled', true);
     config()->set('signals.owner.enabled', true);
 
     $owner = r2GrowthUser();
@@ -207,7 +207,7 @@ it('requires explicit global context for growth settings writes when ownership i
 });
 
 it('requires explicit global context to manage growth settings in Filament', function (bool $growthOwnerEnabled): void {
-    config()->set('growth.features.owner.enabled', $growthOwnerEnabled);
+    config()->set('growth.owner.enabled', $growthOwnerEnabled);
     config()->set('signals.owner.enabled', true);
     Gate::define('growth.settings.manage', fn (): bool => true);
 
@@ -228,7 +228,7 @@ it('requires explicit global context to manage growth settings in Filament', fun
 })->with([true, false]);
 
 it('batches winner snapshots through a single aggregation call', function (): void {
-    config()->set('growth.features.owner.enabled', false);
+    config()->set('growth.owner.enabled', false);
 
     $owner = r2GrowthUser();
     $property = r2GrowthProperty($owner);
@@ -277,13 +277,13 @@ it('batches winner snapshots through a single aggregation call', function (): vo
 });
 
 it('returns no winner snapshots when no experiments exist', function (): void {
-    config()->set('growth.features.owner.enabled', false);
+    config()->set('growth.owner.enabled', false);
 
     expect(app(ExperimentWinnersWidget::class)->getExperimentSnapshots())->toBe([]);
 });
 
 it('caps experiment search results instead of loading every experiment', function (): void {
-    config()->set('growth.features.owner.enabled', false);
+    config()->set('growth.owner.enabled', false);
 
     $owner = r2GrowthUser();
     $property = r2GrowthProperty($owner);
@@ -302,7 +302,7 @@ it('caps experiment search results instead of loading every experiment', functio
 });
 
 it('builds the results experiment select with lazy search and no preload query', function (): void {
-    config()->set('growth.features.owner.enabled', false);
+    config()->set('growth.owner.enabled', false);
 
     $page = app(ExperimentResultsPage::class);
 
@@ -323,8 +323,8 @@ it('builds the results experiment select with lazy search and no preload query',
 });
 
 it('resolves experiment option labels within the current owner scope', function (): void {
-    config()->set('growth.features.owner.enabled', true);
-    config()->set('growth.features.owner.include_global', false);
+    config()->set('growth.owner.enabled', true);
+    config()->set('growth.owner.include_global', false);
 
     $ownerA = r2GrowthUser();
     $ownerB = r2GrowthUser();
@@ -342,8 +342,8 @@ it('resolves experiment option labels within the current owner scope', function 
 });
 
 it('drops cross-owner experiment ids on the results page', function (): void {
-    config()->set('growth.features.owner.enabled', true);
-    config()->set('growth.features.owner.include_global', false);
+    config()->set('growth.owner.enabled', true);
+    config()->set('growth.owner.include_global', false);
 
     $ownerA = r2GrowthUser();
     $ownerB = r2GrowthUser();
@@ -368,8 +368,8 @@ it('drops cross-owner experiment ids on the results page', function (): void {
 });
 
 it('scopes winner snapshots to the current owner', function (): void {
-    config()->set('growth.features.owner.enabled', true);
-    config()->set('growth.features.owner.include_global', false);
+    config()->set('growth.owner.enabled', true);
+    config()->set('growth.owner.include_global', false);
 
     $ownerA = r2GrowthUser();
     $ownerB = r2GrowthUser();
@@ -402,7 +402,7 @@ it('scopes winner snapshots to the current owner', function (): void {
 });
 
 it('hides bulk experiment delete when no experiment is writable', function (): void {
-    config()->set('growth.features.owner.enabled', false);
+    config()->set('growth.owner.enabled', false);
 
     test()->actingAs(r2GrowthUser());
 
@@ -412,7 +412,7 @@ it('hides bulk experiment delete when no experiment is writable', function (): v
 });
 
 it('shows bulk experiment delete when a writable experiment exists', function (): void {
-    config()->set('growth.features.owner.enabled', false);
+    config()->set('growth.owner.enabled', false);
 
     $owner = r2GrowthUser();
     $actor = r2GrowthUser();

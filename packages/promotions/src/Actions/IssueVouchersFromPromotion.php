@@ -7,6 +7,7 @@ namespace AIArmada\Promotions\Actions;
 use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScope;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Promotions\Enums\PromotionType;
 use AIArmada\Promotions\Models\Promotion;
 use AIArmada\Vouchers\Runtime\VoucherServiceInterface;
@@ -44,8 +45,8 @@ final class IssueVouchersFromPromotion
         return $promotion->getConnection()->transaction(function () use ($count, $codePrefix, $overrides, $promotion, $voucherService): Collection {
             $promotion = Promotion::query()->withoutGlobalScope(OwnerScope::class)->whereKey($promotion->getKey())->lockForUpdate()->firstOrFail();
             $owner = OwnerContext::resolve();
-            $ownerScopingEnabled = (bool) config('promotions.features.owner.enabled', false)
-                || (bool) config('vouchers.owner.enabled', false);
+            $ownerScopingEnabled = OwnerScopeConfigFactory::fromConfig('promotions.owner')->enabled
+                || OwnerScopeConfigFactory::fromConfig('vouchers.owner')->enabled;
 
             if ($promotion->owner_type === null && $promotion->owner_id === null) {
                 if ($ownerScopingEnabled && ! OwnerContext::isExplicitGlobal()) {

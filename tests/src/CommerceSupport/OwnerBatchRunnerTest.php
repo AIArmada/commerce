@@ -10,6 +10,7 @@ use AIArmada\CommerceSupport\Support\NullOwnerResolver;
 use AIArmada\CommerceSupport\Support\OwnerBatchRunner;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -18,6 +19,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 beforeEach(function (): void {
+    config()->set('batch_runner_test.owner.enabled', true);
+    config()->set('batch_runner_include_test.owner.enabled', true);
+    config()->set('batch_runner_include_test.owner.include_global', true);
+
     Schema::dropIfExists('batch_runner_fixtures');
     Schema::create('batch_runner_fixtures', function (Blueprint $table): void {
         $table->id();
@@ -54,7 +59,7 @@ final class BatchRunnerFixture extends Model implements OwnerScopeConfigurable
 
     public static function ownerScopeConfig(): OwnerScopeConfig
     {
-        return new OwnerScopeConfig(enabled: true, includeGlobal: false);
+        return OwnerScopeConfigFactory::fromConfig('batch_runner_test.owner');
     }
 }
 
@@ -83,11 +88,9 @@ it('discovers owners and runs callback per owner', function (): void {
 
     batchRunnerWithoutOwner();
 
-    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, [
-        'enabled' => 'batch_runner_test.enabled',
-    ]);
+    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, 'batch_runner_test.owner');
 
-    config()->set('batch_runner_test.enabled', true);
+    config()->set('batch_runner_test.owner.enabled', true);
 
     $executedFor = collect();
 
@@ -116,11 +119,9 @@ it('runs once when an owner is already resolved', function (): void {
 
     $callCount = 0;
 
-    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, [
-        'enabled' => 'batch_runner_test.enabled',
-    ]);
+    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, 'batch_runner_test.owner');
 
-    config()->set('batch_runner_test.enabled', true);
+    config()->set('batch_runner_test.owner.enabled', true);
 
     $result = OwnerContext::withOwner($owner, function () use ($runner, &$callCount): int {
         return $runner->run(function () use (&$callCount): int {
@@ -137,11 +138,9 @@ it('runs once when an owner is already resolved', function (): void {
 it('runs in explicit global when no owner tuples exist', function (): void {
     batchRunnerWithoutOwner();
 
-    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, [
-        'enabled' => 'batch_runner_test.enabled',
-    ]);
+    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, 'batch_runner_test.owner');
 
-    config()->set('batch_runner_test.enabled', true);
+    config()->set('batch_runner_test.owner.enabled', true);
 
     $result = $runner->run(function (): string {
         expect(OwnerContext::isExplicitGlobal())->toBeTrue();
@@ -163,11 +162,9 @@ it('skips owner iteration when owner is disabled', function (): void {
         ['owner_type' => $owner->getMorphClass(), 'owner_id' => $owner->getKey(), 'label' => 'disabled'],
     ]);
 
-    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, [
-        'enabled' => 'batch_runner_test.enabled',
-    ]);
+    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, 'batch_runner_test.owner');
 
-    config()->set('batch_runner_test.enabled', false);
+    config()->set('batch_runner_test.owner.enabled', false);
 
     $callCount = 0;
 
@@ -202,11 +199,9 @@ it('forEach collects per-owner results into a collection', function (): void {
 
     batchRunnerWithoutOwner();
 
-    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, [
-        'enabled' => 'batch_runner_test.enabled',
-    ]);
+    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, 'batch_runner_test.owner');
 
-    config()->set('batch_runner_test.enabled', true);
+    config()->set('batch_runner_test.owner.enabled', true);
 
     $results = $runner->forEach(fn (): string => 'result-' . (OwnerContext::resolve()?->getKey() ?? 'global'));
 
@@ -237,11 +232,9 @@ it('reduces integer results into a sum via run()', function (): void {
 
     batchRunnerWithoutOwner();
 
-    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, [
-        'enabled' => 'batch_runner_test.enabled',
-    ]);
+    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, 'batch_runner_test.owner');
 
-    config()->set('batch_runner_test.enabled', true);
+    config()->set('batch_runner_test.owner.enabled', true);
 
     $result = $runner->run(fn (): int => 10);
 
@@ -268,11 +261,9 @@ it('reduces array results into a merged sum via run()', function (): void {
 
     batchRunnerWithoutOwner();
 
-    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, [
-        'enabled' => 'batch_runner_test.enabled',
-    ]);
+    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, 'batch_runner_test.owner');
 
-    config()->set('batch_runner_test.enabled', true);
+    config()->set('batch_runner_test.owner.enabled', true);
 
     $result = $runner->run(fn (): array => [
         'processed' => 5,
@@ -294,11 +285,9 @@ it('reduces array results into a merged sum via run()', function (): void {
 it('runs in explicit global when callback is invoked with null owner', function (): void {
     batchRunnerWithoutOwner();
 
-    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, [
-        'enabled' => 'batch_runner_test.enabled',
-    ]);
+    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, 'batch_runner_test.owner');
 
-    config()->set('batch_runner_test.enabled', true);
+    config()->set('batch_runner_test.owner.enabled', true);
 
     $foundCount = $runner->run(function (): int {
         $query = DB::table('batch_runner_fixtures');
@@ -326,11 +315,9 @@ it('honors an explicit global run without iterating tenant owners', function ():
 
     OwnerContext::setForRequest(null);
 
-    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, [
-        'enabled' => 'batch_runner_test.enabled',
-    ]);
+    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, 'batch_runner_test.owner');
 
-    config()->set('batch_runner_test.enabled', true);
+    config()->set('batch_runner_test.owner.enabled', true);
 
     $callCount = 0;
 
@@ -361,11 +348,9 @@ it('honors an explicit global forEach without iterating tenant owners', function
 
     OwnerContext::setForRequest(null);
 
-    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, [
-        'enabled' => 'batch_runner_test.enabled',
-    ]);
+    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, 'batch_runner_test.owner');
 
-    config()->set('batch_runner_test.enabled', true);
+    config()->set('batch_runner_test.owner.enabled', true);
 
     $results = $runner->forEach(function (): string {
         expect(OwnerContext::isExplicitGlobal())->toBeTrue()
@@ -398,11 +383,9 @@ it('deduplicates explicit global tuples when multiple global rows exist', functi
     batchRunnerWithoutOwner();
 
     $callCount = 0;
-    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, [
-        'enabled' => 'batch_runner_test.enabled',
-    ]);
+    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, 'batch_runner_test.owner');
 
-    config()->set('batch_runner_test.enabled', true);
+    config()->set('batch_runner_test.owner.enabled', true);
 
     $runner->forEach(function () use (&$callCount): int {
         $callCount++;
@@ -430,13 +413,13 @@ final class BatchRunnerIncludeFixture extends Model implements OwnerScopeConfigu
 
     public static function ownerScopeConfig(): OwnerScopeConfig
     {
-        return new OwnerScopeConfig(enabled: true, includeGlobal: true);
+        return OwnerScopeConfigFactory::fromConfig('batch_runner_include_test.owner');
     }
 }
 
 it('suppresses include_global during iteration without touching config', function (): void {
-    config()->set('batch_runner_include_test.enabled', true);
-    config()->set('batch_runner_include_test.include_global', true);
+    config()->set('batch_runner_include_test.owner.enabled', true);
+    config()->set('batch_runner_include_test.owner.include_global', true);
 
     $owner = User::query()->create([
         'name' => 'Include Global',
@@ -451,17 +434,14 @@ it('suppresses include_global during iteration without touching config', functio
 
     batchRunnerWithoutOwner();
 
-    $runner = new OwnerBatchRunner(BatchRunnerIncludeFixture::class, [
-        'enabled' => 'batch_runner_include_test.enabled',
-        'include_global' => 'batch_runner_include_test.include_global',
-    ]);
+    $runner = new OwnerBatchRunner(BatchRunnerIncludeFixture::class, 'batch_runner_include_test.owner');
 
     $seenCounts = collect();
     $seenConfig = collect();
 
     $runner->forEach(function () use ($seenCounts, $seenConfig): int {
         $seenCounts->push(BatchRunnerIncludeFixture::query()->count());
-        $seenConfig->push(config('batch_runner_include_test.include_global'));
+        $seenConfig->push(config('batch_runner_include_test.owner.include_global'));
 
         return 0;
     });
@@ -469,9 +449,42 @@ it('suppresses include_global during iteration without touching config', functio
     // Each iteration sees only its own scope (1 row), never owner+global (2).
     expect($seenCounts->every(fn ($v): bool => $v === 1))->toBeTrue()
         ->and($seenConfig->every(fn ($v): bool => $v === true))->toBeTrue()
-        ->and(config('batch_runner_include_test.include_global'))->toBe(true);
+        ->and(config('batch_runner_include_test.owner.include_global'))->toBe(true);
 
     // Outside the runner, include-global matching still applies.
+    OwnerContext::withOwner($owner, function (): void {
+        expect(BatchRunnerIncludeFixture::query()->count())->toBe(2);
+    });
+});
+
+it('resolves owner mode and include-global suppression across all models', function (): void {
+    config()->set('batch_runner_test.owner.include_global', false);
+
+    $owner = User::query()->create([
+        'name' => 'Multi-model Owner',
+        'email' => 'batch-multi-model@example.com',
+        'password' => 'secret',
+    ]);
+
+    DB::table('batch_runner_fixtures')->insert([
+        ['owner_type' => null, 'owner_id' => null, 'label' => 'global'],
+        ['owner_type' => $owner->getMorphClass(), 'owner_id' => $owner->getKey(), 'label' => 'owner'],
+    ]);
+
+    batchRunnerWithoutOwner();
+
+    $mixedRunner = new OwnerBatchRunner([BatchRunnerDisabledFixture::class, BatchRunnerIncludeFixture::class]);
+    $enabledRunner = new OwnerBatchRunner([BatchRunnerFixture::class, BatchRunnerIncludeFixture::class]);
+    $reversedRunner = new OwnerBatchRunner([BatchRunnerIncludeFixture::class, BatchRunnerDisabledFixture::class]);
+
+    $count = fn (): int => BatchRunnerIncludeFixture::query()->count();
+
+    expect($mixedRunner->run($count))->toBe(2)
+        ->and($mixedRunner->forEach($count)->all())->toBe([1, 1])
+        ->and($enabledRunner->forEachAcrossOwners($count)->all())->toBe([1, 1])
+        ->and($reversedRunner->forEach($count)->all())->toBe([1, 1])
+        ->and(config('batch_runner_include_test.owner.include_global'))->toBeTrue();
+
     OwnerContext::withOwner($owner, function (): void {
         expect(BatchRunnerIncludeFixture::query()->count())->toBe(2);
     });
@@ -491,11 +504,9 @@ it('fails fast on orphaned owner tuples before running callbacks', function (): 
 
     batchRunnerWithoutOwner();
 
-    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, [
-        'enabled' => 'batch_runner_test.enabled',
-    ]);
+    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, 'batch_runner_test.owner');
 
-    config()->set('batch_runner_test.enabled', true);
+    config()->set('batch_runner_test.owner.enabled', true);
 
     $callCount = 0;
 
@@ -515,11 +526,9 @@ it('fails fast on malformed owner tuples before running callbacks', function ():
 
     batchRunnerWithoutOwner();
 
-    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, [
-        'enabled' => 'batch_runner_test.enabled',
-    ]);
+    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, 'batch_runner_test.owner');
 
-    config()->set('batch_runner_test.enabled', true);
+    config()->set('batch_runner_test.owner.enabled', true);
 
     $callCount = 0;
 
@@ -611,11 +620,9 @@ it('sums only numeric array values without throwing on non-numeric values', func
 
     batchRunnerWithoutOwner();
 
-    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, [
-        'enabled' => 'batch_runner_test.enabled',
-    ]);
+    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, 'batch_runner_test.owner');
 
-    config()->set('batch_runner_test.enabled', true);
+    config()->set('batch_runner_test.owner.enabled', true);
 
     $result = $runner->run(fn (): array => [
         'processed' => 5,
@@ -648,11 +655,9 @@ it('replaces non-numeric carry values with numeric results instead of throwing',
 
     batchRunnerWithoutOwner();
 
-    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, [
-        'enabled' => 'batch_runner_test.enabled',
-    ]);
+    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, 'batch_runner_test.owner');
 
-    config()->set('batch_runner_test.enabled', true);
+    config()->set('batch_runner_test.owner.enabled', true);
 
     $call = 0;
 

@@ -36,7 +36,7 @@ final class CloneConfiguredOccurrence extends EventOccurrence {}
 final class CloneConfiguredSession extends EventSession {}
 
 beforeEach(function (): void {
-    config()->set('events.features.owner.enabled', false);
+    config()->set('events.owner.enabled', false);
 });
 
 it('clones a session with child contents', function (): void {
@@ -476,11 +476,11 @@ it('creates a session from a template via EventTemplateService', function (): vo
 });
 
 it('rejects cross-tenant event writes when cloning', function (): void {
-    $originalOwnerEnabled = config('events.features.owner.enabled');
+    $originalOwnerEnabled = config('events.owner.enabled');
 
-    config()->set('events.features.owner.enabled', true);
-    config()->set('events.features.owner.include_global', false);
-    config()->set('events.features.owner.auto_assign_on_create', true);
+    config()->set('events.owner.enabled', true);
+    config()->set('events.owner.include_global', false);
+    config()->set('events.owner.auto_assign_on_create', true);
 
     try {
         $ownerA = User::factory()->create();
@@ -494,7 +494,7 @@ it('rejects cross-tenant event writes when cloning', function (): void {
             });
         })->toThrow(AuthorizationException::class);
     } finally {
-        config()->set('events.features.owner.enabled', $originalOwnerEnabled);
+        config()->set('events.owner.enabled', $originalOwnerEnabled);
     }
 });
 

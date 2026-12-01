@@ -8,8 +8,8 @@ use AIArmada\Shipping\Features\Rates\Models\ShippingZone;
 
 describe('Shipping owner scope consolidation', function (): void {
     beforeEach(function (): void {
-        config()->set('shipping.features.owner.enabled', true);
-        config()->set('shipping.features.owner.include_global', false);
+        config()->set('shipping.owner.enabled', true);
+        config()->set('shipping.owner.include_global', false);
     });
 
     it('ShippingZone is owner-scoped via HasOwner global scope', function (): void {

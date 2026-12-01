@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Tax\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Tax\Models\TaxClass;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Queries\TaxReferenceLock;
@@ -113,7 +114,7 @@ final readonly class ReassignDeletedTaxClassRatesAction
 
     private function assertOwner(TaxClass $class): void
     {
-        if (! config('tax.features.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('tax.owner')->enabled) {
             return;
         }
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentProducts\Widgets;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentProducts\Resources\ProductResource;
 use AIArmada\Products\Enums\ProductStatus;
 use AIArmada\Products\Models\Product;
@@ -87,7 +88,7 @@ final class TopSellingProductsWidget extends BaseWidget
 
     private function withResolvedOwnerOrExplicitGlobal(callable $callback): mixed
     {
-        if ((bool) config('products.features.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
             OwnerContext::assertResolvedOrExplicitGlobal(
                 OwnerContext::resolve(),
                 'Recent products require an owner context or explicit global context.',

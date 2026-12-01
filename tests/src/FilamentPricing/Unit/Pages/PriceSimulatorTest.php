@@ -48,7 +48,7 @@ it('builds a result infolist when result exists', function (): void {
 });
 
 it('uses the published customer owner include-global setting', function (): void {
-    config()->set('customers.features.owner.include_global', true);
+    config()->set('customers.owner.include_global', true);
 
     $page = app(PriceSimulator::class);
     $method = (new ReflectionClass(PriceSimulator::class))->getMethod('customerIncludesGlobal');

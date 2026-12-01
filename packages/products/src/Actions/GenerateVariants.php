@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Products\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Products\Contracts\VariantGeneratorInterface;
 use AIArmada\Products\Models\Product;
 use AIArmada\Products\Models\Variant;
@@ -22,7 +23,7 @@ final readonly class GenerateVariants
         return DB::transaction(function () use ($product): Collection {
             $query = Product::query();
 
-            if (config('products.features.owner.enabled', false)) {
+            if (OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
                 $owner = OwnerContext::resolve();
                 OwnerContext::assertResolvedOrExplicitGlobal($owner);
                 $query->forOwner($owner, false);

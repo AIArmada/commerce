@@ -13,7 +13,7 @@ use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use Illuminate\Support\Str;
 
 beforeEach(function (): void {
-    config()->set('events.features.owner.enabled', false);
+    config()->set('events.owner.enabled', false);
 });
 
 it('records add and remove entries from the union of changed keys', function (): void {

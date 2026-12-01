@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\CommerceSupport\Contracts\Buyable;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
@@ -59,7 +60,7 @@ class ProductComponent extends Model implements Auditable
     use HasUuids;
     use LogsCommerceActivity;
 
-    protected static string $ownerScopeConfigKey = 'products.features.owner';
+    protected static string $ownerScopeConfigKey = 'products.owner';
 
     protected $fillable = [
         'owner_type',
@@ -116,7 +117,7 @@ class ProductComponent extends Model implements Auditable
         $includeGlobalToScope = $includeGlobal;
 
         if (func_num_args() < 3) {
-            $includeGlobalToScope = (bool) config('products.features.owner.include_global', false);
+            $includeGlobalToScope = OwnerScopeConfigFactory::fromConfig('products.owner')->includeGlobal;
         }
 
         /** @var Builder<static> $scoped */
@@ -299,9 +300,9 @@ class ProductComponent extends Model implements Auditable
             throw new InvalidCompositePackageException('External Buyable components cannot specify Product variants.');
         }
 
-        $includeGlobal = (bool) config('products.features.owner.include_global', false);
+        $includeGlobal = OwnerScopeConfigFactory::fromConfig('products.owner')->includeGlobal;
 
-        if (! (bool) config('products.features.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
             $parent = Product::query()->whereKey($component->product_id)->first();
             $componentProduct = $isBuyable ? null : Product::query()->whereKey($component->component_product_id)->first();
             $variant = $component->variant_id !== null

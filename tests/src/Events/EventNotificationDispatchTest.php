@@ -17,9 +17,9 @@ use AIArmada\Events\Notifications\EventChangeNoticeNotification;
 use Illuminate\Notifications\Notification;
 
 beforeEach(function (): void {
-    config()->set('events.features.owner.enabled', false);
-    config()->set('contacting.features.owner.enabled', false);
-    config()->set('communications.features.owner.enabled', false);
+    config()->set('events.owner.enabled', false);
+    config()->set('contacting.owner.enabled', false);
+    config()->set('communications.owner.enabled', false);
 });
 
 it('dispatches an event change notice through communications with event context', function (): void {

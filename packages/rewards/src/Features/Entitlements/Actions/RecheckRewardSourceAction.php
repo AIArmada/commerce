@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Rewards\Features\Entitlements\Actions;
 
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Rewards\Contracts\RewardCorrectionKeySource;
 use AIArmada\Rewards\Contracts\RewardSourceFactReader;
 use AIArmada\Rewards\Data\RewardSourceCorrectionStatus;
@@ -58,7 +59,7 @@ final readonly class RecheckRewardSourceAction
             ];
         }
 
-        $scoped = config('rewards.owner.enabled', true) && ! $this->systemEnumeration;
+        $scoped = OwnerScopeConfigFactory::fromConfig('rewards.owner')->enabled && ! $this->systemEnumeration;
         $awards = RewardAward::query()
             ->where('source_business_key', $this->businessKey)
             ->whereIn('status', [

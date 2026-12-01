@@ -61,7 +61,7 @@ class Address extends TransactionalDeletionModel
     use HasSpatialLocation;
     use HasUuids;
 
-    protected static string $ownerScopeConfigKey = 'addressing.features.owner';
+    protected static string $ownerScopeConfigKey = 'addressing.owner';
 
     /**
      * Attributes consumed by the address normalizer. Saves that touch none of

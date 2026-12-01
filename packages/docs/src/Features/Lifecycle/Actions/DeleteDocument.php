@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Docs\Features\Lifecycle\Actions;
 
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Docs\Contracts\DocumentApprovalRequests;
 use AIArmada\Docs\Contracts\DocumentDeliveryRecords;
@@ -27,7 +28,7 @@ final readonly class DeleteDocument implements DocumentDeletion
         }
 
         return $document->getConnection()->transaction(function () use ($document, $delete): ?bool {
-            if (config('docs.owner.enabled', false)) {
+            if (OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {
                 OwnerWriteGuard::findOrFailForOwner(Doc::class, (string) $document->getKey());
             }
 

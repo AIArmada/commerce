@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Pricing\Queries;
 
-use AIArmada\CommerceSupport\Data\OwnerScopeConfig;
 use AIArmada\CommerceSupport\Support\OwnerScope;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -23,7 +23,7 @@ final readonly class OwnerScopedPricingReference
         string $label,
         bool $allowMissingClass = false,
     ): void {
-        if (! (bool) config('pricing.features.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('pricing.owner')->enabled) {
             return;
         }
 
@@ -56,19 +56,7 @@ final readonly class OwnerScopedPricingReference
         /** @var Model $model */
         $model = new $type;
 
-        $config = method_exists($type, 'ownerScopeConfig')
-            ? $type::ownerScopeConfig()
-            : null;
-
-        if (! $config instanceof OwnerScopeConfig) {
-            $config = new OwnerScopeConfig(
-                enabled: true,
-                includeGlobal: false,
-                owner: null,
-                ownerTypeColumn: 'owner_type',
-                ownerIdColumn: 'owner_id',
-            );
-        }
+        $config = OwnerScopeConfigFactory::forModelClass($type);
 
         if ($id === null || (is_string($id) && mb_trim($id) === '')) {
             throw new AuthorizationException("{$label} does not reference a persisted record.");
@@ -77,7 +65,7 @@ final readonly class OwnerScopedPricingReference
         $query = $type::query()->withoutGlobalScope(OwnerScope::class)->whereKey($id);
         $ownerTypeColumn = $model->qualifyColumn($config->ownerTypeColumn);
         $ownerIdColumn = $model->qualifyColumn($config->ownerIdColumn);
-        $includeGlobal = (bool) config('pricing.features.owner.include_global', false);
+        $includeGlobal = OwnerScopeConfigFactory::fromConfig('pricing.owner')->includeGlobal;
 
         $query->where(function (Builder $scope) use ($ownerType, $ownerId, $ownerTypeColumn, $ownerIdColumn, $includeGlobal): void {
             if ($ownerType === null || $ownerId === null) {

@@ -6,6 +6,7 @@ namespace AIArmada\Ticketing\Features\Passes\Persistence;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Ticketing\Contracts\PassTransferServiceInterface;
 use AIArmada\Ticketing\Data\PassTransferData;
 use AIArmada\Ticketing\Data\TransferInputData;
@@ -171,7 +172,7 @@ final readonly class PassTransferWriter implements PassTransferServiceInterface
             throw new InvalidArgumentException('The holder already belongs to a different pass.');
         }
 
-        if (config('ticketing.owner.enabled', true)
+        if (OwnerScopeConfigFactory::fromConfig('ticketing.owner')->enabled
             && ($newHolder->owner_type !== $pass->owner_type || (string) $newHolder->owner_id !== (string) $pass->owner_id)
         ) {
             throw new AuthorizationException('The holder is not accessible in the current owner scope.');

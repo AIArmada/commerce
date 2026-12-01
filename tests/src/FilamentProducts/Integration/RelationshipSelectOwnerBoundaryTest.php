@@ -41,8 +41,8 @@ beforeEach(function (): void {
         $table->timestamps();
     });
 
-    config()->set('products.features.owner.enabled', true);
-    config()->set('products.features.owner.include_global', false);
+    config()->set('products.owner.enabled', true);
+    config()->set('products.owner.include_global', false);
 });
 
 it('rejects forged cross-owner ids before every catalog relationship sync', function (): void {

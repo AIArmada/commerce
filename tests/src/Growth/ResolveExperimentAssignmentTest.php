@@ -167,7 +167,7 @@ it('returns the same assignment for the same identity and session', function ():
 });
 
 it('allows resolving assignments without an owner context when growth owner scoping is disabled', function (): void {
-    config()->set('growth.features.owner.enabled', false);
+    config()->set('growth.owner.enabled', false);
     config()->set('signals.owner.enabled', false);
 
     $owner = growthCreateOwner();
@@ -197,7 +197,7 @@ it('hashes oversized anonymous identifiers into deterministic assignment subject
 });
 
 it('rejects resolving assignments for experiments tied to a foreign tracked property when growth owner scoping is disabled but signals owner scoping remains enabled', function (): void {
-    config()->set('growth.features.owner.enabled', false);
+    config()->set('growth.owner.enabled', false);
 
     $ownerA = growthCreateOwner();
     $ownerB = growthCreateOwner();
@@ -482,7 +482,7 @@ it('rejects resolving assignments with a signal identity from another owner when
 });
 
 it('rejects resolving assignments for global experiments outside explicit global context', function (): void {
-    config()->set('growth.features.owner.include_global', true);
+    config()->set('growth.owner.include_global', true);
 
     $owner = growthCreateOwner();
     [$experiment] = growthCreateGlobalExperimentContext();
@@ -493,7 +493,7 @@ it('rejects resolving assignments for global experiments outside explicit global
 });
 
 it('resolves assignments for global experiments inside explicit global context', function (): void {
-    config()->set('growth.features.owner.include_global', true);
+    config()->set('growth.owner.include_global', true);
 
     [$experiment, $variant] = growthCreateGlobalExperimentContext();
     $action = app(ResolveExperimentAssignment::class);
@@ -506,7 +506,7 @@ it('resolves assignments for global experiments inside explicit global context',
 });
 
 it('rejects direct assignment creation against a global experiment from a tenant context', function (): void {
-    config()->set('growth.features.owner.include_global', true);
+    config()->set('growth.owner.include_global', true);
 
     $owner = growthCreateOwner();
     [$experiment, $variant] = growthCreateGlobalExperimentContext();
@@ -523,7 +523,7 @@ it('rejects direct assignment creation against a global experiment from a tenant
 });
 
 it('rejects direct assignment creation against a foreign tracked property experiment when growth owner scoping is disabled but signals owner scoping remains enabled', function (): void {
-    config()->set('growth.features.owner.enabled', false);
+    config()->set('growth.owner.enabled', false);
 
     $ownerA = growthCreateOwner();
     $ownerB = growthCreateOwner();

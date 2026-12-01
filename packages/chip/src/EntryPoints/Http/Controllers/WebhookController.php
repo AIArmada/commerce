@@ -8,6 +8,7 @@ use AIArmada\Chip\Support\ChipWebhookOwnerResolver;
 use AIArmada\Chip\Webhooks\ChipWebhookPayload;
 use AIArmada\Chip\Webhooks\VerifiedChipWebhookSignature;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -57,7 +58,7 @@ class WebhookController extends Controller
         unset($payload['__owner_type'], $payload['__owner_id']);
         $owner = null;
 
-        if ((bool) config('chip.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled) {
             $owner = ChipWebhookOwnerResolver::resolveFromPayload($payload);
 
             if ($owner === null && config('chip.owner.webhook_brand_id_map', []) === []) {

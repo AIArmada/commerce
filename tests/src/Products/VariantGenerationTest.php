@@ -148,7 +148,7 @@ it('treats a missing job product as a no-op', function (): void {
 });
 
 it('rejects synchronous variant generation for a product owned by another tenant', function (): void {
-    config()->set('products.features.owner.enabled', true);
+    config()->set('products.owner.enabled', true);
 
     $ownerA = makeOwner('regen-direct-a@example.com');
     $ownerB = makeOwner('regen-direct-b@example.com');

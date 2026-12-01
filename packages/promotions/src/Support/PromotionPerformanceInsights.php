@@ -7,6 +7,7 @@ namespace AIArmada\Promotions\Support;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Promotions\Models\Promotion;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
@@ -185,7 +186,7 @@ final class PromotionPerformanceInsights
     {
         $owner = $this->resolveOrderOwner();
 
-        if (config('orders.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('orders.owner')->enabled) {
             OwnerContext::assertResolvedOrExplicitGlobal(
                 $owner,
                 'Promotion order insights require an owner context or explicit global context.',
@@ -202,7 +203,7 @@ final class PromotionPerformanceInsights
 
     private function resolveOrderOwner(): ?Model
     {
-        if (! config('orders.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('orders.owner')->enabled) {
             return null;
         }
 

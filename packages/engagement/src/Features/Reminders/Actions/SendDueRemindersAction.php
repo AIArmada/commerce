@@ -31,10 +31,7 @@ final readonly class SendDueRemindersAction
         $maxAttempts = max(1, (int) config('engagement.reminder.max_attempts', 3));
         $runner = new OwnerBatchRunner(
             Reminder::class,
-            [
-                'enabled' => 'engagement.owner.enabled',
-                'include_global' => 'engagement.owner.include_global',
-            ],
+            'engagement.owner',
         );
 
         $count = (int) $runner->forEachAcrossOwners(function () use ($now, $claimSeconds, $maxAttempts, &$remaining): int {

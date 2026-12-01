@@ -7,6 +7,7 @@ namespace AIArmada\Affiliates\Features\Payouts\Actions;
 use AIArmada\Affiliates\Data\PayoutResult;
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutAdministration;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 
 final readonly class AdministerPayout implements PayoutAdministration
@@ -34,7 +35,7 @@ final readonly class AdministerPayout implements PayoutAdministration
 
     private function findPayout(string $payoutId): AffiliatePayout
     {
-        return (bool) config('affiliates.owner.enabled', false)
+        return OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
             ? OwnerWriteGuard::findOrFailForOwner(AffiliatePayout::class, $payoutId)
             : AffiliatePayout::query()->findOrFail($payoutId);
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Docs\Features\Delivery\EntryPoints\Jobs;
 
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Docs\Features\Delivery\Actions\DeliverDocReminders;
 use AIArmada\Docs\Features\Delivery\Queries\DueDocReminders;
 use Illuminate\Bus\Queueable;
@@ -84,7 +85,7 @@ final class SendDocReminderJob implements ShouldBeUnique, ShouldQueue
             return false;
         }
 
-        if (! config('docs.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {
             return false;
         }
 

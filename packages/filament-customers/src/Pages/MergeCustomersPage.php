@@ -6,6 +6,7 @@ namespace AIArmada\FilamentCustomers\Pages;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\LikeSearch;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Customers\Features\Identity\Actions\MergeCustomers;
 use AIArmada\Customers\Models\Customer;
@@ -259,7 +260,7 @@ final class MergeCustomersPage extends Page implements HasForms
 
     private function resolveCustomer(string $id): ?Customer
     {
-        if (! (bool) config('customers.features.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('customers.owner')->enabled) {
             return Customer::find($id);
         }
 

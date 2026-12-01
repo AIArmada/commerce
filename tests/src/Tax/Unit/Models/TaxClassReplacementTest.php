@@ -112,8 +112,8 @@ it('locks a bulk class deletion set once in deterministic order', function (): v
 });
 
 it('reassigns owned rates that reference a deleted global class to the built-in default', function (): void {
-    config()->set('tax.features.owner.enabled', true);
-    config()->set('tax.features.owner.include_global', true);
+    config()->set('tax.owner.enabled', true);
+    config()->set('tax.owner.include_global', true);
 
     $firstOwner = User::factory()->create();
     $secondOwner = User::factory()->create();

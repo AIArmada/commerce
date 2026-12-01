@@ -6,6 +6,7 @@ namespace AIArmada\FilamentProducts\Persistence;
 
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 
@@ -19,7 +20,7 @@ final class ProductStatsCache
      */
     public static function remember(?Model $owner, Closure $load): array
     {
-        $key = (bool) config('products.features.owner.include_global', false)
+        $key = OwnerScopeConfigFactory::fromConfig('products.owner')->includeGlobal
             ? self::KEY . '.include-global'
             : self::KEY;
 

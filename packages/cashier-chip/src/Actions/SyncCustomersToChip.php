@@ -9,6 +9,7 @@ use AIArmada\CashierChip\Billing\CustomerOwnerResolver;
 use AIArmada\CashierChip\Exceptions\CustomerAlreadyCreated;
 use AIArmada\CashierChip\Support\DefaultCustomerOwnerResolver;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Log;
@@ -42,7 +43,7 @@ final readonly class SyncCustomersToChip
 
         $query = $model::query();
 
-        if ((bool) config('cashier-chip.features.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->enabled) {
             $owner = OwnerContext::resolve();
             OwnerContext::assertResolvedOrExplicitGlobal($owner);
             $resolver = method_exists($query->getModel(), 'ownerScopeConfig') ? $this->defaultOwnerResolver : $this->ownerResolver;

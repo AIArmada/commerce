@@ -7,6 +7,7 @@ namespace AIArmada\CashierChip\Invoices;
 use AIArmada\CashierChip\Contracts\InvoiceRenderer;
 use AIArmada\CashierChip\Data\InvoiceRenderData;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\Runtime\DocumentRendering;
 use Carbon\CarbonImmutable;
@@ -50,7 +51,7 @@ class DocsInvoiceRenderer implements InvoiceRenderer
             ]),
         ]);
 
-        if ((bool) config('docs.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {
             $owner = OwnerContext::resolve();
 
             if ($owner !== null) {

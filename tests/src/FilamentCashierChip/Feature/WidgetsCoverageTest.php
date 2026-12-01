@@ -194,9 +194,9 @@ it('covers all dashboard widgets code paths', function (): void {
 });
 
 it('scopes dashboard widget subscription queries to the current owner', function (): void {
-    config()->set('cashier-chip.features.owner.enabled', true);
-    config()->set('cashier-chip.features.owner.include_global', false);
-    config()->set('cashier-chip.features.owner.auto_assign_on_create', true);
+    config()->set('cashier-chip.owner.enabled', true);
+    config()->set('cashier-chip.owner.include_global', false);
+    config()->set('cashier-chip.owner.auto_assign_on_create', true);
 
     $ownerA = $this->createUser([
         'email' => 'filament-cashier-chip-widget-owner-a@example.com',
@@ -232,7 +232,7 @@ it('scopes dashboard widget subscription queries to the current owner', function
 it('denies the billing dashboard and all widgets without billing permissions', function (): void {
     $user = $this->createUser();
     $this->actingAs($user);
-    config(['cashier-chip.features.owner.enabled' => true]);
+    config(['cashier-chip.owner.enabled' => true]);
 
     OwnerContext::withOwner($user, function (): void {
         expect(BillingDashboard::canAccess())->toBeFalse();

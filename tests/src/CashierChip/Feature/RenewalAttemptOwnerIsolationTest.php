@@ -18,10 +18,10 @@ use Illuminate\Support\Str;
 uses(CashierChipTestCase::class);
 
 beforeEach(function (): void {
-    config()->set('cashier-chip.features.owner.enabled', true);
-    config()->set('cashier-chip.features.owner.include_global', false);
-    config()->set('cashier-chip.features.owner.auto_assign_on_create', true);
-    config()->set('cashier-chip.features.owner.validate_billable_owner', true);
+    config()->set('cashier-chip.owner.enabled', true);
+    config()->set('cashier-chip.owner.include_global', false);
+    config()->set('cashier-chip.owner.auto_assign_on_create', true);
+    config()->set('cashier-chip.owner.validate_billable_owner', true);
 
     Model::clearBootedModels();
 });

@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Event as EventFacade;
 
 beforeEach(function (): void {
-    config()->set('events.features.owner.enabled', false);
+    config()->set('events.owner.enabled', false);
 
     $this->event = Event::factory()->create(['timezone' => 'UTC']);
 });
@@ -380,8 +380,8 @@ it('preserves non-schedule updates on identical terminal re-syncs', function ():
 });
 
 it('rejects a forged event_id bypass in the lifecycle reschedule guard', function (): void {
-    $original = config('events.features.owner.enabled');
-    config()->set('events.features.owner.enabled', true);
+    $original = config('events.owner.enabled');
+    config()->set('events.owner.enabled', true);
 
     try {
         $ownerA = User::factory()->create();
@@ -420,6 +420,6 @@ it('rejects a forged event_id bypass in the lifecycle reschedule guard', functio
                 ->and($occurrenceA->fresh()->starts_at->toDateTimeString())->toBe('2026-07-01 09:00:00');
         });
     } finally {
-        config()->set('events.features.owner.enabled', $original);
+        config()->set('events.owner.enabled', $original);
     }
 });

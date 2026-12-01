@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\CashierChip\Features\PaymentMethods\Models;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use Illuminate\Database\Eloquent\Builder;
@@ -41,7 +42,7 @@ final class StoredPaymentMethod extends Model
 
     protected $hidden = ['recurring_token'];
 
-    protected static string $ownerScopeConfigKey = 'cashier-chip.features.owner';
+    protected static string $ownerScopeConfigKey = 'cashier-chip.owner';
 
     /**
      * @var list<string>
@@ -78,12 +79,12 @@ final class StoredPaymentMethod extends Model
      */
     final public function scopeForOwner(Builder $query, ?Model $owner = null, ?bool $includeGlobal = null): Builder
     {
-        if (! (bool) config('cashier-chip.features.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->enabled) {
             return $query;
         }
 
         $owner ??= OwnerContext::resolve();
-        $includeGlobal ??= (bool) config('cashier-chip.features.owner.include_global', false);
+        $includeGlobal ??= OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->includeGlobal;
 
         OwnerContext::assertResolvedOrExplicitGlobal(
             $owner,

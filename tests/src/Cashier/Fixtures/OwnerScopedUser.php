@@ -17,8 +17,6 @@ final class OwnerScopedUser extends Authenticatable
 
     protected static string $ownerScopeConfigKey = 'cashier.tests.owner';
 
-    protected static bool $ownerScopeEnabledByDefault = true;
-
     protected $guarded = [];
 
     protected $table = 'users';

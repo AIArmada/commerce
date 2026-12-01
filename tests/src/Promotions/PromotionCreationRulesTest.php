@@ -53,9 +53,9 @@ it('rejects invalid promotion input', function (array $overrides): void {
 ]);
 
 it('reuses codes across owners but rejects duplicates within one owner', function (): void {
-    config()->set('promotions.features.owner.enabled', true);
-    config()->set('promotions.features.owner.include_global', false);
-    config()->set('promotions.features.owner.auto_assign_on_create', true);
+    config()->set('promotions.owner.enabled', true);
+    config()->set('promotions.owner.include_global', false);
+    config()->set('promotions.owner.auto_assign_on_create', true);
 
     $ownerA = User::factory()->create();
     $ownerB = User::factory()->create();
@@ -78,7 +78,7 @@ it('reuses codes across owners but rejects duplicates within one owner', functio
 });
 
 it('requires an owner context or explicit global context when owner mode is on', function (): void {
-    config()->set('promotions.features.owner.enabled', true);
+    config()->set('promotions.owner.enabled', true);
 
     // The base test case binds a default owner; drop it to prove the guard.
     app()->instance(OwnerResolverInterface::class, new NullOwnerResolver);

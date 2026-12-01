@@ -8,7 +8,7 @@ use AIArmada\Shipping\Features\Rates\Models\ShippingZone;
 use Illuminate\Database\QueryException;
 
 it('enforces deterministic global shipping zone uniqueness', function (): void {
-    config()->set('shipping.features.owner.enabled', true);
+    config()->set('shipping.owner.enabled', true);
 
     OwnerContext::withOwner(null, function (): void {
         ShippingZone::query()->create(['name' => 'Global Zone', 'code' => 'GLOBAL', 'type' => 'country']);

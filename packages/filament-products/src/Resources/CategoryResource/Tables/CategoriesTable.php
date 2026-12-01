@@ -7,6 +7,7 @@ namespace AIArmada\FilamentProducts\Resources\CategoryResource\Tables;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentProducts\Actions\DeleteCatalogBulkAction;
 use AIArmada\FilamentProducts\Resources\CategoryResource;
 use AIArmada\Products\Actions\SaveCategory;
@@ -183,7 +184,7 @@ class CategoriesTable
         }
 
         $owner = OwnerContext::resolve();
-        $includeGlobal = (bool) config('products.features.owner.include_global', false);
+        $includeGlobal = OwnerScopeConfigFactory::fromConfig('products.owner')->includeGlobal;
 
         /** @var array<string, bool> $visited */
         $visited = [];

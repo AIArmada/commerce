@@ -73,7 +73,7 @@ describe('Category Policy', function (): void {
         });
 
         it('denies viewing global category when include_global is false', function (): void {
-            config()->set('products.features.owner.include_global', false);
+            config()->set('products.owner.include_global', false);
 
             $policy = new CategoryPolicy;
 
@@ -91,7 +91,7 @@ describe('Category Policy', function (): void {
         });
 
         it('allows viewing global category when include_global is true', function (): void {
-            config()->set('products.features.owner.include_global', true);
+            config()->set('products.owner.include_global', true);
 
             $policy = new CategoryPolicy;
 
@@ -289,7 +289,7 @@ describe('Product Policy', function (): void {
         });
 
         it('denies viewing global product when include_global is false', function (): void {
-            config()->set('products.features.owner.include_global', false);
+            config()->set('products.owner.include_global', false);
 
             $policy = new ProductPolicy;
 
@@ -311,7 +311,7 @@ describe('Product Policy', function (): void {
         });
 
         it('allows viewing global product when include_global is true', function (): void {
-            config()->set('products.features.owner.include_global', true);
+            config()->set('products.owner.include_global', true);
 
             $policy = new ProductPolicy;
 

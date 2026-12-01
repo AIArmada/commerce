@@ -21,6 +21,7 @@ use AIArmada\Affiliates\Features\Payouts\States\PendingPayout;
 use AIArmada\Affiliates\Features\Payouts\States\ProcessingPayout;
 use AIArmada\CommerceSupport\Support\CurrencyConverter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
@@ -76,14 +77,14 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
         $table = $model->getTable();
         $affiliate = 'settlement_affiliate';
         $morph = app(AffiliateProfileReader::class)->morphType();
-        $includeGlobal = (bool) config('affiliates.owner.include_global', false) && ! OwnerScopeOverride::suppressIncludeGlobal();
+        $includeGlobal = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal && ! OwnerScopeOverride::suppressIncludeGlobal();
 
         $query = AffiliatePayout::query()->forOwner(includeGlobal: $includeGlobal)
             ->leftJoin($identity->table . ' as ' . $affiliate, static function (JoinClause $join) use ($table, $affiliate, $identity, $morph): void {
                 $join->on($table . '.payee_id', '=', $affiliate . '.' . $identity->keyColumn)
                     ->where($table . '.payee_type', '=', $morph);
 
-                if (config('affiliates.owner.enabled', false)) {
+                if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
                     foreach (['owner_type', 'owner_id'] as $column) {
                         $left = $table . '.' . $column;
                         $right = $affiliate . '.' . $column;
@@ -124,7 +125,7 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
     /** @return array<string, mixed> */
     public function generateReport(?string $startDate = null, ?string $endDate = null): array
     {
-        $query = AffiliatePayout::query()->forOwner(includeGlobal: (bool) config('affiliates.owner.include_global', false) && ! OwnerScopeOverride::suppressIncludeGlobal());
+        $query = AffiliatePayout::query()->forOwner(includeGlobal: OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal && ! OwnerScopeOverride::suppressIncludeGlobal());
 
         if ($startDate !== null) {
             $query->where('created_at', '>=', $startDate);

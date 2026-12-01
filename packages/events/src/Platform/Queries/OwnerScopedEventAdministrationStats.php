@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Platform\Queries;
 
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\Events\Contracts\EventAdministrationStats;
 use AIArmada\Events\Data\EventAdministrationStatsData;
@@ -30,7 +31,7 @@ final readonly class OwnerScopedEventAdministrationStats implements EventAdminis
             ->toBase()
             ->first();
 
-        $ownerScopeAddsEventExistence = (bool) config('events.features.owner.enabled', true);
+        $ownerScopeAddsEventExistence = OwnerScopeConfigFactory::fromConfig('events.owner')->enabled;
 
         $occurrences = $occurrenceClass::query()
             ->when(! $ownerScopeAddsEventExistence, fn ($query) => $query->whereHas('event'))

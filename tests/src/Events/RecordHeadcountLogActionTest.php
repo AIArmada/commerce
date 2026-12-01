@@ -12,7 +12,7 @@ use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 
 beforeEach(function (): void {
     config()->set('events.features.free_only.open_door_mode', 'headcount');
-    config()->set('events.features.owner.enabled', true);
+    config()->set('events.owner.enabled', true);
 });
 
 it('records a headcount log for an open-door event', function (): void {

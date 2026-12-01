@@ -134,7 +134,7 @@ it('scopes ExperimentResource query to the resolved owner', function (): void {
 });
 
 it('scopes ExperimentResource queries and mutation gates by accessible tracked properties when growth owner scoping is disabled', function (): void {
-    config()->set('growth.features.owner.enabled', false);
+    config()->set('growth.owner.enabled', false);
 
     $ownerA = filamentGrowth_makeOwner('00000000-0000-0000-0000-00000000000c');
     $ownerB = filamentGrowth_makeOwner('00000000-0000-0000-0000-00000000000d');
@@ -185,7 +185,7 @@ it('scopes VariantResource query to the resolved owner', function (): void {
 });
 
 it('scopes VariantResource queries and experiment helpers by accessible tracked properties when growth owner scoping is disabled', function (): void {
-    config()->set('growth.features.owner.enabled', false);
+    config()->set('growth.owner.enabled', false);
     config()->set('signals.owner.enabled', true);
 
     $ownerA = filamentGrowth_makeOwner('00000000-0000-0000-0000-00000000001c');
@@ -217,8 +217,8 @@ it('scopes VariantResource queries and experiment helpers by accessible tracked 
 });
 
 it('includes global experiments when growth owner include_global is enabled', function (): void {
-    config()->set('growth.features.owner.enabled', true);
-    config()->set('growth.features.owner.include_global', true);
+    config()->set('growth.owner.enabled', true);
+    config()->set('growth.owner.include_global', true);
 
     $ownerA = filamentGrowth_makeOwner('00000000-0000-0000-0000-00000000002a');
     $ownerB = filamentGrowth_makeOwner('00000000-0000-0000-0000-00000000002b');
@@ -245,8 +245,8 @@ it('includes global experiments when growth owner include_global is enabled', fu
 });
 
 it('includes global variants when growth owner include_global is enabled', function (): void {
-    config()->set('growth.features.owner.enabled', true);
-    config()->set('growth.features.owner.include_global', true);
+    config()->set('growth.owner.enabled', true);
+    config()->set('growth.owner.include_global', true);
 
     $ownerA = filamentGrowth_makeOwner('00000000-0000-0000-0000-00000000003a');
     $ownerB = filamentGrowth_makeOwner('00000000-0000-0000-0000-00000000003b');
@@ -273,7 +273,7 @@ it('includes global variants when growth owner include_global is enabled', funct
 });
 
 it('does not expose global tracked properties or experiments as writable create targets when signals include_global is enabled and growth owner scoping is disabled', function (): void {
-    config()->set('growth.features.owner.enabled', true);
+    config()->set('growth.owner.enabled', true);
     config()->set('signals.owner.include_global', true);
 
     $owner = filamentGrowth_makeOwner('00000000-0000-0000-0000-00000000003c');
@@ -295,7 +295,7 @@ it('does not expose global tracked properties or experiments as writable create 
 });
 
 it('treats global experiments as read-only unless the current context is explicitly global', function (): void {
-    config()->set('growth.features.owner.include_global', true);
+    config()->set('growth.owner.include_global', true);
 
     [$globalExperiment] = filamentGrowth_createGlobalExperiment('Read Only Global Experiment', 'G');
 
@@ -309,7 +309,7 @@ it('treats global experiments as read-only unless the current context is explici
 });
 
 it('treats global variants as read-only unless the current context is explicitly global', function (): void {
-    config()->set('growth.features.owner.include_global', true);
+    config()->set('growth.owner.include_global', true);
 
     [, $globalVariant] = filamentGrowth_createGlobalExperiment('Read Only Global Variant', 'G');
 
@@ -397,7 +397,7 @@ it('removes experiments and variants from readable queries when the tracked prop
 });
 
 it('scopes variant code uniqueness to writable experiments only', function (): void {
-    config()->set('growth.features.owner.enabled', false);
+    config()->set('growth.owner.enabled', false);
     config()->set('signals.owner.include_global', true);
 
     $owner = filamentGrowth_makeOwner('00000000-0000-0000-0000-00000000003f');
@@ -434,7 +434,7 @@ it('scopes variant code uniqueness to writable experiments only', function (): v
 });
 
 it('rejects mixed experiment bulk deletes before deleting any selected records', function (): void {
-    config()->set('growth.features.owner.include_global', true);
+    config()->set('growth.owner.include_global', true);
 
     $owner = filamentGrowth_makeOwner('00000000-0000-0000-0000-00000000004a');
 
@@ -458,7 +458,7 @@ it('rejects mixed experiment bulk deletes before deleting any selected records',
 });
 
 it('rejects mixed variant bulk deletes before deleting any selected records', function (): void {
-    config()->set('growth.features.owner.include_global', true);
+    config()->set('growth.owner.include_global', true);
 
     $owner = filamentGrowth_makeOwner('00000000-0000-0000-0000-00000000005a');
 
@@ -482,7 +482,7 @@ it('rejects mixed variant bulk deletes before deleting any selected records', fu
 });
 
 it('fails closed when helper lookups receive a foreign experiment record object', function (): void {
-    config()->set('growth.features.owner.include_global', true);
+    config()->set('growth.owner.include_global', true);
 
     $ownerA = filamentGrowth_makeOwner('00000000-0000-0000-0000-00000000006a');
     $ownerB = filamentGrowth_makeOwner('00000000-0000-0000-0000-00000000006b');
@@ -549,7 +549,7 @@ it('scopes tracked property helper queries to the resolved owner when signals ow
 });
 
 it('uses the resolved owner scope key for experiment slug validation when growth owner scoping is disabled but tracked properties remain owner scoped', function (): void {
-    config()->set('growth.features.owner.enabled', false);
+    config()->set('growth.owner.enabled', false);
     config()->set('signals.owner.enabled', true);
 
     $owner = filamentGrowth_makeOwner('00000000-0000-0000-0000-00000000007a');
@@ -571,7 +571,7 @@ it('uses the resolved owner scope key for experiment slug validation when growth
 });
 
 it('does not resolve foreign tracked properties for experiment resources when growth owner scoping is disabled but signals owner scoping remains enabled', function (): void {
-    config()->set('growth.features.owner.enabled', false);
+    config()->set('growth.owner.enabled', false);
 
     $ownerA = filamentGrowth_makeOwner('00000000-0000-0000-0000-00000000007c');
     $ownerB = filamentGrowth_makeOwner('00000000-0000-0000-0000-00000000007d');
@@ -665,8 +665,8 @@ it('uses distinct selected experiment module type cache keys for unresolved and 
 });
 
 it('counts only owner-matched child rows for readable global experiments in the experiment resource query', function (): void {
-    config()->set('growth.features.owner.enabled', true);
-    config()->set('growth.features.owner.include_global', true);
+    config()->set('growth.owner.enabled', true);
+    config()->set('growth.owner.include_global', true);
 
     $owner = filamentGrowth_makeOwner('00000000-0000-0000-0000-00000000008c');
 
@@ -747,8 +747,8 @@ it('counts only owner-matched child rows for readable global experiments in the 
 });
 
 it('finds readable global experiments when filtering by visible tracked property names', function (): void {
-    config()->set('growth.features.owner.enabled', true);
-    config()->set('growth.features.owner.include_global', true);
+    config()->set('growth.owner.enabled', true);
+    config()->set('growth.owner.include_global', true);
     config()->set('signals.owner.include_global', false);
 
     $owner = filamentGrowth_makeOwner('00000000-0000-0000-0000-00000000008d');

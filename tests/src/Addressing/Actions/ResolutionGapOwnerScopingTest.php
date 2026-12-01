@@ -225,7 +225,7 @@ it('reports gaps consolidated across every owner', function (): void {
 
 it('dedupes global gaps when auto assignment is disabled', function (): void {
     $owner = User::factory()->create();
-    config()->set('addressing.features.owner.auto_assign_on_create', false);
+    config()->set('addressing.owner.auto_assign_on_create', false);
 
     $first = OwnerContext::withOwner($owner, fn (): ResolutionGap => ResolutionGap::query()->withoutOwnerScope()->findOrFail(app(ResolutionGapReporter::class)->report('google-picker', 'MY', 'postal_locality', 'Auto Assign Off')));
     $second = OwnerContext::withOwner($owner, fn (): ResolutionGap => ResolutionGap::query()->withoutOwnerScope()->findOrFail(app(ResolutionGapReporter::class)->report('google-picker', 'MY', 'postal_locality', 'Auto Assign Off')));
@@ -239,7 +239,7 @@ it('dedupes global gaps when auto assignment is disabled', function (): void {
 
 it('dedupes global gaps when owner scoping is disabled', function (): void {
     $owner = User::factory()->create();
-    config()->set('addressing.features.owner.enabled', false);
+    config()->set('addressing.owner.enabled', false);
 
     $first = OwnerContext::withOwner($owner, fn (): ResolutionGap => ResolutionGap::query()->findOrFail(app(ResolutionGapReporter::class)->report('google-picker', 'MY', 'postal_locality', 'Owner Scoping Off')));
     $second = OwnerContext::withOwner($owner, fn (): ResolutionGap => ResolutionGap::query()->findOrFail(app(ResolutionGapReporter::class)->report('google-picker', 'MY', 'postal_locality', 'Owner Scoping Off')));

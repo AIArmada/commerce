@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace AIArmada\FilamentPricing\Policies\Concerns;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Database\Eloquent\Model;
 
 trait HandlesPricingOwnerScoping
 {
     private function canAccess(Model $model): bool
     {
-        if (! (bool) config('pricing.features.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('pricing.owner')->enabled) {
             return true;
         }
 
@@ -25,13 +26,13 @@ trait HandlesPricingOwnerScoping
             return true;
         }
 
-        return (bool) config('pricing.features.owner.include_global', false)
+        return OwnerScopeConfigFactory::fromConfig('pricing.owner')->includeGlobal
             && $this->isGlobalModel($model);
     }
 
     private function canMutate(Model $model): bool
     {
-        if (! (bool) config('pricing.features.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('pricing.owner')->enabled) {
             return true;
         }
 

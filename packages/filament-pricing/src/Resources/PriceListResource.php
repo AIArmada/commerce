@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentPricing\Resources;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentPricing\Resources\PriceListResource\Pages;
 use AIArmada\FilamentPricing\Resources\PriceListResource\RelationManagers;
 use AIArmada\FilamentPricing\Resources\PriceListResource\Schemas\PriceListForm;
@@ -47,7 +48,7 @@ final class PriceListResource extends Resource
         /** @var Builder<PriceList> $query */
         $query = parent::getEloquentQuery();
 
-        if (! (bool) config('pricing.features.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('pricing.owner')->enabled) {
             return $query;
         }
 
@@ -57,7 +58,7 @@ final class PriceListResource extends Resource
         /** @var Builder<PriceList> $scoped */
         $scoped = $query->forOwner(
             $owner,
-            (bool) config('pricing.features.owner.include_global', false),
+            OwnerScopeConfigFactory::fromConfig('pricing.owner')->includeGlobal,
         );
 
         return $scoped;
@@ -65,7 +66,7 @@ final class PriceListResource extends Resource
 
     private static function resolveOwner(): ?Model
     {
-        if (! (bool) config('pricing.features.owner.enabled', false)) {
+        if (! OwnerScopeConfigFactory::fromConfig('pricing.owner')->enabled) {
             return null;
         }
 

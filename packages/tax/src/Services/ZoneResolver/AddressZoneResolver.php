@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Tax\Services\ZoneResolver;
 
 use AIArmada\Addressing\Data\ResolvedAddressGeographyData;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Tax\Contracts\TaxZoneResolverCacheInterface;
 use AIArmada\Tax\Models\TaxZone;
 use AIArmada\Tax\Queries\ResolveTaxGeography;
@@ -94,7 +95,7 @@ final class AddressZoneResolver implements TaxZoneResolverCacheInterface, TaxZon
         return md5(serialize([
             'address_priority' => $this->getAddressPriority(),
             'addresses' => array_intersect_key($context, array_flip(['tax_address', 'shipping_address', 'billing_address', 'address'])),
-            'owner_enabled' => (bool) config('tax.features.owner.enabled', false),
+            'owner_enabled' => OwnerScopeConfigFactory::fromConfig('tax.owner')->enabled,
             'owner_type' => $owner?->getMorphClass(),
             'owner_id' => $owner?->getKey(),
             'include_global' => TaxOwnerScope::includesGlobal(),

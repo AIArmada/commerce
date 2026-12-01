@@ -103,7 +103,7 @@ final class CashierChipServiceProvider extends PackageServiceProvider
     private function bindCustomerOwnerResolver(): void
     {
         $this->app->bind(CustomerOwnerResolver::class, function ($app): CustomerOwnerResolver {
-            $configured = config('cashier-chip.features.owner.customer_resolver');
+            $configured = config('cashier-chip.owner.customer_resolver');
 
             if (is_string($configured) && $configured !== '' && class_exists($configured)) {
                 $resolved = $app->make($configured);

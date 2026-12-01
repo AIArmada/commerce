@@ -37,6 +37,8 @@ describe('engine notifications', function (): void {
 
         $this->app->register(LivewireServiceProvider::class);
         $this->app->register(CommunicationsServiceProvider::class);
+        config()->set('communications.owner.enabled', true);
+        config()->set('communications.owner.include_global', false);
         $this->loadMigrationsFrom(__DIR__ . '/../../../../packages/communications/database/migrations');
         $this->artisan('migrate', ['--database' => 'testing']);
     });

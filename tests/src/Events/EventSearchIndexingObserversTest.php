@@ -21,7 +21,7 @@ use AIArmada\Events\Features\Taxonomy\Models\EventClassification;
 use Illuminate\Support\Facades\Queue;
 
 beforeEach(function (): void {
-    config()->set('events.features.owner.enabled', false);
+    config()->set('events.owner.enabled', false);
     config()->set('events.sync.build_search_documents', true);
 });
 
@@ -161,7 +161,7 @@ it('clears classification facets when the last classification is removed', funct
 });
 
 it('removes search documents after an owned event has been deleted', function (): void {
-    config()->set('events.features.owner.enabled', true);
+    config()->set('events.owner.enabled', true);
 
     OwnerContext::withOwner(null, function (): void {
         $event = Event::factory()->create();

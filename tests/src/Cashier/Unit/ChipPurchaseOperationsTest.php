@@ -64,7 +64,7 @@ beforeEach(function (): void {
     config()->set('cashier.tests.owner.enabled', true);
     config()->set('commerce-support.owner.enabled', false);
     config()->set('chip.owner.enabled', false);
-    config()->set('cashier-chip.features.owner.enabled', false);
+    config()->set('cashier-chip.owner.enabled', false);
 
     $this->owner = Tenant::query()->create(['name' => 'Purchase owner']);
     $this->other = Tenant::query()->create(['name' => 'Purchase other']);
