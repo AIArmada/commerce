@@ -32,11 +32,11 @@ final readonly class FormatAddressAction implements AddressFormatter
 
     private function formatGeneric(AddressData $address): string
     {
-        $lines = array_values(AddressLineFilter::present([
+        $lines = AddressLineFilter::present([
             $address->line1,
             $address->line2,
             $address->line3,
-        ]));
+        ]);
 
         $cityLine = AddressLineFilter::present([
             $address->city,

@@ -11,13 +11,13 @@ final class AddressLineFilter
      * '0' is a present line, not an empty one.
      *
      * @param  array<?string>  $lines
-     * @return array<string>
+     * @return list<string>
      */
     public static function present(array $lines): array
     {
-        return array_filter(
+        return array_values(array_filter(
             $lines,
             static fn (?string $line): bool => $line !== null && $line !== '',
-        );
+        ));
     }
 }
