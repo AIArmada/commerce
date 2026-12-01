@@ -10,9 +10,9 @@ trait HasReferenceParts
 {
     /**
      * Reference parts are stored in the reference_parts JSON attribute as
-     * `{type, value}` entries. ReferencePartType is the vocabulary only.
+     * `{type, value, label}` entries. ReferencePartType is the default vocabulary.
      *
-     * @return array{type?: string, value?: string}|null
+     * @return array{type?: string, value?: string|null, label?: string|null}|null
      */
     public function getPart(ReferencePartType | string $type): ?array
     {
@@ -93,7 +93,7 @@ trait HasReferenceParts
             $grouped[] = [
                 'type' => $typeValue,
                 'label' => $enum?->label() ?? $typeValue,
-                'value' => $part['value'] ?? '',
+                'value' => $part['value'] ?? $part['label'] ?? '',
             ];
         }
 
