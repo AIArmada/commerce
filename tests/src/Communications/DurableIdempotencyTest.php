@@ -11,6 +11,7 @@ use AIArmada\Communications\Enums\CommunicationCategory;
 use AIArmada\Communications\Enums\CommunicationDirection;
 use AIArmada\Communications\Enums\CommunicationPriority;
 use AIArmada\Communications\Enums\CommunicationStatus;
+use AIArmada\Communications\Exceptions\DuplicateCommunicationException;
 use AIArmada\Communications\Features\Aggregate\Actions\AttachCommunicationReferenceAction;
 use AIArmada\Communications\Features\Aggregate\Models\CommunicationContent;
 use AIArmada\Communications\Features\Aggregate\Models\CommunicationRecipient;
@@ -91,7 +92,7 @@ it('rejects duplicates through the strict unique dispatch path', function (): vo
     $action->handleUnique(new DurableIdempotencyNotifiable, new DurableIdempotencyMailNotification, $context);
 
     expect(fn (): Communication => $action->handleUnique(new DurableIdempotencyNotifiable, new DurableIdempotencyMailNotification, $context))
-        ->toThrow(RuntimeException::class, 'Duplicate communication detected for idempotency key: durable-key-2');
+        ->toThrow(DuplicateCommunicationException::class, 'Duplicate communication detected for idempotency key: durable-key-2');
 });
 
 it('rejects blank idempotency keys before writing', function (): void {
@@ -125,7 +126,7 @@ it('rejects durable duplicates when the cache lock is unavailable', function ():
     Cache::store('array')->flush();
 
     expect(fn (): Communication => $manager->notify(new DurableIdempotencyNotifiable, new DurableIdempotencyMailNotification, $context))
-        ->toThrow(RuntimeException::class, 'Duplicate communication detected for idempotency key: durable-manager-key')
+        ->toThrow(DuplicateCommunicationException::class, 'Duplicate communication detected for idempotency key: durable-manager-key')
         ->and(Communication::query()->where('idempotency_key', 'durable-manager-key')->count())->toBe(1);
 });
 

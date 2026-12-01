@@ -9,6 +9,7 @@ use AIArmada\Communications\Contracts\CommunicationManager;
 use AIArmada\Communications\Contracts\CommunicationReferenceWriter;
 use AIArmada\Communications\Contracts\IdempotencyLock;
 use AIArmada\Communications\Data\CommunicationContextData;
+use AIArmada\Communications\Exceptions\DuplicateCommunicationException;
 use AIArmada\Communications\Models\Communication;
 use AIArmada\Communications\Support\EventReferenceNormalizer;
 use Illuminate\Notifications\Notification;
@@ -51,7 +52,18 @@ final class CommunicationManagerService implements CommunicationManager
                 );
 
                 if (! $acquired) {
-                    throw new RuntimeException('Duplicate communication detected for idempotency key: ' . $idempotencyKey);
+                    $config = Communication::ownerScopeConfig();
+                    $query = Communication::query();
+
+                    if ($config->enabled) {
+                        $query->forOwner($config->autoAssignOnCreate ? OwnerContext::resolveConfigured($config) : null);
+                    }
+
+                    if ($query->where('idempotency_key', $idempotencyKey)->exists()) {
+                        throw new DuplicateCommunicationException($idempotencyKey);
+                    }
+
+                    throw new RuntimeException('Communication dispatch is in progress for idempotency key: ' . $idempotencyKey);
                 }
 
                 $connection->afterRollBack(function () use ($rollbackState, $lockKey): void {
@@ -66,14 +78,8 @@ final class CommunicationManagerService implements CommunicationManager
                 $this->attachEventReference($communication, $eventReference);
 
                 return (string) $communication->getKey();
-            } catch (RuntimeException $exception) {
-                if ($lockKey !== null) {
-                    if ($this->isDuplicateException($exception, $idempotencyKey)) {
-                        $rollbackState->retainLock = true;
-                    } else {
-                        $this->idempotencyLock->release($lockKey);
-                    }
-                }
+            } catch (DuplicateCommunicationException $exception) {
+                $rollbackState->retainLock = true;
 
                 throw $exception;
             } catch (Throwable $exception) {
@@ -84,12 +90,6 @@ final class CommunicationManagerService implements CommunicationManager
                 throw $exception;
             }
         });
-    }
-
-    private function isDuplicateException(RuntimeException $exception, ?string $idempotencyKey): bool
-    {
-        return $idempotencyKey !== null
-            && $exception->getMessage() === 'Duplicate communication detected for idempotency key: ' . $idempotencyKey;
     }
 
     private function scopedLockKey(string $key): string

@@ -11,6 +11,7 @@ use AIArmada\Communications\Contracts\NotificationContentCapture;
 use AIArmada\Communications\Data\CommunicationContextData;
 use AIArmada\Communications\EntryPoints\Jobs\DispatchManagedNotificationJob;
 use AIArmada\Communications\Enums\DeliveryStatus;
+use AIArmada\Communications\Exceptions\DuplicateCommunicationException;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery;
 use AIArmada\Communications\Models\Communication;
 use Carbon\CarbonImmutable;
@@ -18,7 +19,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Notifications\Notification;
 use InvalidArgumentException;
-use RuntimeException;
 
 final class DispatchManagedNotificationAction
 {
@@ -51,7 +51,7 @@ final class DispatchManagedNotificationAction
         $result = $this->execute($notifiable, $notification, $context, $idempotencyKey);
 
         if (! $result['created']) {
-            throw new RuntimeException('Duplicate communication detected for idempotency key: ' . (string) $idempotencyKey);
+            throw new DuplicateCommunicationException((string) $idempotencyKey);
         }
 
         return $result['communication'];

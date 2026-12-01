@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Communications\Contracts\CommunicationManager;
 use AIArmada\Communications\Data\CommunicationContextData;
+use AIArmada\Communications\Exceptions\DuplicateCommunicationException;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -40,7 +41,10 @@ final readonly class DispatchAffiliateNotification
 
         $owner = OwnerContext::fromTypeAndIdOrFail($reference->ownerType, $reference->ownerId);
 
-        OwnerContext::withOwner($owner, static fn () => $dispatcher->notify($affiliate, $notification, $context));
+        try {
+            OwnerContext::withOwner($owner, static fn () => $dispatcher->notify($affiliate, $notification, $context));
+        } catch (DuplicateCommunicationException) {
+        }
     }
 
     private function dispatcher(): ?CommunicationManager
