@@ -11,6 +11,7 @@ use AIArmada\Links\Actions\CreateLink;
 use AIArmada\Links\Actions\DeactivateLink;
 use AIArmada\Links\Actions\DeleteLink;
 use AIArmada\Links\Actions\DeleteLinkForSubject;
+use AIArmada\Links\Actions\DetachLinkSubject;
 use AIArmada\Links\Actions\RecordLinkClick;
 use AIArmada\Links\Actions\UpdateLink;
 use AIArmada\Links\Models\Link;
@@ -61,23 +62,33 @@ test('public redirects work without owner context and keep the link owner on cli
 test('link management re-resolves supplied models under the current owner', function (): void {
     $ownerA = User::factory()->create();
     $ownerB = User::factory()->create();
+    $subjectId = (string) Str::uuid();
 
     $link = OwnerContext::withOwner($ownerA, fn () => CreateLink::run([
         'name' => 'Owner A',
         'slug' => 'owner-a-mutation',
         'destination_url' => 'https://merchant.example/a',
+        'subject_type' => 'offer-link',
+        'subject_id' => $subjectId,
+        'parameters' => ['offer' => 'original'],
     ]));
 
-    OwnerContext::withOwner($ownerB, function () use ($link): void {
+    OwnerContext::withOwner($ownerB, function () use ($link, $subjectId): void {
         expect(fn () => UpdateLink::run($link, ['name' => 'Forged']))
             ->toThrow(ModelNotFoundException::class)
+            ->and(fn () => DetachLinkSubject::run($link, 'offer-link', $subjectId))->toThrow(ModelNotFoundException::class)
             ->and(fn () => DeactivateLink::run($link))->toThrow(ModelNotFoundException::class)
             ->and(fn () => app(DeleteLink::class)->handle($link))->toThrow(ModelNotFoundException::class);
     });
 
-    OwnerContext::withOwner($ownerA, function () use ($link): void {
-        expect($link->fresh()->name)->toBe('Owner A')
-            ->and($link->fresh()->deactivated_at)->toBeNull();
+    OwnerContext::withOwner($ownerA, function () use ($link, $subjectId): void {
+        $fresh = $link->fresh();
+
+        expect($fresh->name)->toBe('Owner A')
+            ->and($fresh->deactivated_at)->toBeNull()
+            ->and($fresh->subject_type)->toBe('offer-link')
+            ->and($fresh->subject_id)->toBe($subjectId)
+            ->and($fresh->parameters)->toBe(['offer' => 'original']);
     });
 });
 
@@ -158,5 +169,35 @@ test('subject cascade deletion never widens to global links when include-global 
 
     OwnerContext::withOwner(null, function () use ($delete, $link, $subjectId): void {
         expect($delete->handle((string) $link->getKey(), 'offer-link', $subjectId))->toBeTrue();
+    });
+});
+
+test('tenant owners cannot detach global links even when include-global is enabled', function (): void {
+    config(['links.owner.include_global' => true]);
+
+    $owner = User::factory()->create();
+    $subjectId = (string) Str::uuid();
+    $link = OwnerContext::withOwner(null, fn () => CreateLink::run([
+        'name' => 'Global link',
+        'destination_url' => 'https://merchant.example/global',
+        'subject_type' => 'offer-link',
+        'subject_id' => $subjectId,
+        'parameters' => ['offer' => 'original'],
+    ]));
+
+    OwnerContext::withOwner($owner, function () use ($link, $subjectId): void {
+        expect(Link::query()->whereKey($link->getKey())->exists())->toBeTrue()
+            ->and(fn () => DetachLinkSubject::run($link, 'offer-link', $subjectId))
+            ->toThrow(ModelNotFoundException::class);
+    });
+
+    OwnerContext::withOwner(null, function () use ($link, $subjectId): void {
+        $fresh = $link->fresh();
+
+        expect($fresh->owner_type)->toBeNull()
+            ->and($fresh->owner_id)->toBeNull()
+            ->and($fresh->subject_type)->toBe('offer-link')
+            ->and($fresh->subject_id)->toBe($subjectId)
+            ->and($fresh->parameters)->toBe(['offer' => 'original']);
     });
 });

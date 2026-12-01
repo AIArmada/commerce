@@ -9,16 +9,21 @@ use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
 use AIArmada\CommerceSupport\Support\NullOwnerResolver;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentRewards\Queries\RewardProgramScopeQuery;
+use AIArmada\FilamentRewards\Resources\RewardAppealResource\Pages\ListRewardAppeals;
 use AIArmada\FilamentRewards\Resources\RewardAwardResource\RewardAwardResource;
 use AIArmada\FilamentRewards\Support\RewardAdminLookupCache;
+use AIArmada\FilamentRewards\Support\RewardAdminPresenter;
 use AIArmada\Rewards\Contracts\RewardSourceFactReader;
+use AIArmada\Rewards\Features\Entitlements\Models\RewardAppeal;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use AIArmada\Rewards\Features\Finance\Models\RewardPayoutRequest;
 use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
 use AIArmada\Rewards\Tests\Ledgers\Support\FakeRewardSourceFactReader;
 use AIArmada\Rewards\Tests\Ledgers\Support\RewardLedgerFixtures;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Livewire\Livewire;
 
 it('loads a visible award page recipient labels with one typed query', function (): void {
     $program = RewardProgram::factory()->create();
@@ -185,4 +190,121 @@ it('batch-loads fraud statuses for a bounded page instead of reading each key', 
         ->and($cache->fraudStatus('fraud-batch-1', static fn (): ?string => 'fallback'))->toBe('clear')
         ->and($cache->fraudStatus('fraud-batch-205', static fn (): ?string => 'fallback'))->toBe('clear')
         ->and($cache->fraudStatus('fraud-batch-missing', static fn (): ?string => null))->toBeNull();
+});
+
+it('renders cached recipient labels without a synthetic model attribute in strict mode', function (): void {
+    $program = RewardProgram::factory()->create();
+    $user = User::factory()->create();
+    $award = RewardAward::factory()->create([
+        'program_id' => $program->getKey(),
+        'recipient_type' => 'user',
+        'recipient_id' => (string) $user->getKey(),
+    ])->fresh();
+
+    $previous = Model::preventsAccessingMissingAttributes();
+    Model::preventAccessingMissingAttributes();
+
+    try {
+        app(RewardAdminLookupCache::class)->preloadRecipients([$award]);
+
+        expect($award->getAttributes())->not->toHaveKey('recipient_label')
+            ->and(RewardAdminPresenter::recipientLabelFor($award))->toBe((string) $user->email);
+    } finally {
+        Model::preventAccessingMissingAttributes($previous);
+    }
+});
+
+it('uses the recipient id for a user without a populated label in strict mode', function (): void {
+    $user = User::factory()->create(['email' => '', 'name' => '']);
+    $recipientId = (string) $user->getKey();
+
+    $previous = Model::preventsAccessingMissingAttributes();
+    Model::preventAccessingMissingAttributes();
+
+    try {
+        expect(app(RewardAdminLookupCache::class)->recipientLabel('user', $recipientId))->toBe($recipientId);
+    } finally {
+        Model::preventAccessingMissingAttributes($previous);
+    }
+});
+
+it('resolves non-user attributes and accessors without reading missing columns in strict mode', function (): void {
+    $recipient = new class extends Model {};
+    $recipient->setRawAttributes(['id' => '123', 'name' => 'Named recipient'], true);
+    $recipient->exists = true;
+
+    $accessorRecipient = new class extends Model
+    {
+        public function getDisplayNameAttribute(): string
+        {
+            return 'Accessor recipient';
+        }
+    };
+    $accessorRecipient->setRawAttributes(['id' => '456'], true);
+    $accessorRecipient->exists = true;
+
+    $award = new RewardAward;
+    $award->setRawAttributes(['recipient_id' => '123', 'recipient_type' => 'organization'], true);
+    $award->setRelation('recipient', $recipient);
+
+    $previous = Model::preventsAccessingMissingAttributes();
+    Model::preventAccessingMissingAttributes();
+
+    try {
+        $cache = app(RewardAdminLookupCache::class);
+
+        expect($cache->labelForModel($recipient, '123'))->toBe('Named recipient')
+            ->and(RewardAdminPresenter::recipientLabelFor($award))->toBe('Named recipient')
+            ->and($cache->labelForModel($accessorRecipient, '456'))->toBe('Accessor recipient');
+    } finally {
+        Model::preventAccessingMissingAttributes($previous);
+    }
+});
+
+it('short-circuits empty recipient keys without executing SQL in strict mode', function (): void {
+    $cache = app(RewardAdminLookupCache::class);
+    $previous = Model::preventsAccessingMissingAttributes();
+    Model::preventAccessingMissingAttributes();
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    try {
+        expect($cache->recipientLabel('user', ''))->toBe('')
+            ->and($cache->recipientLabel('', '123'))->toBe('123')
+            ->and(DB::getQueryLog())->toBe([]);
+    } finally {
+        DB::disableQueryLog();
+        Model::preventAccessingMissingAttributes($previous);
+    }
+});
+
+it('renders an appeal recipient from its eager-loaded award in strict mode', function (): void {
+    $staff = User::factory()->create();
+    $staff->assignRole(Role::findOrCreate('admin', 'web'));
+    $user = User::factory()->create();
+    $program = RewardProgram::factory()->create();
+    $award = RewardAward::factory()->create([
+        'program_id' => $program->getKey(),
+        'recipient_type' => 'user',
+        'recipient_id' => (string) $user->getKey(),
+    ]);
+    $appeal = RewardAppeal::factory()->create(['award_id' => $award->getKey()])->load('award');
+
+    $previous = Model::preventsAccessingMissingAttributes();
+    Model::preventAccessingMissingAttributes();
+
+    try {
+        $cache = app(RewardAdminLookupCache::class);
+        $cache->preloadRecipientsViaAward([$appeal]);
+
+        expect($appeal->getAttributes())->not->toHaveKey('recipient_label')
+            ->and($cache->awardRecipientLabel((string) $award->getKey()))->toBe((string) $user->email);
+
+        Livewire::actingAs($staff)
+            ->test(ListRewardAppeals::class)
+            ->assertCanSeeTableRecords([$appeal])
+            ->assertSee((string) $user->email);
+    } finally {
+        Model::preventAccessingMissingAttributes($previous);
+    }
 });

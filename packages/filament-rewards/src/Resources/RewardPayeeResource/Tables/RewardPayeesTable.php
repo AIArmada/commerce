@@ -30,7 +30,7 @@ class RewardPayeesTable
             ->columns([
                 TextColumn::make('recipient_label')
                     ->label('Recipient')
-                    ->state(fn (RewardPayee $record): string => RewardAdminPresenter::projectedRecipientLabel($record, $record->getKey()))
+                    ->state(fn (RewardPayee $record): string => RewardAdminPresenter::recipientLabelFor($record))
                     ->searchable(query: fn ($query, string $search) => $query->where('recipient_id', $search)),
                 TextColumn::make('method')->badge(),
                 TextColumn::make('account_display')->label('Account'),

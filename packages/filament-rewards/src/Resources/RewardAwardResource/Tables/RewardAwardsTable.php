@@ -43,7 +43,7 @@ class RewardAwardsTable
                     ->state(fn (RewardAward $record): string => (string) ($record->getAttribute('program_title') ?? $record->family_key)),
                 TextColumn::make('recipient_label')
                     ->label('Recipient')
-                    ->state(fn (RewardAward $record): string => RewardAdminPresenter::projectedRecipientLabel($record, $record->getKey()))
+                    ->state(fn (RewardAward $record): string => RewardAdminPresenter::recipientLabelFor($record))
                     ->searchable(query: fn ($query, string $search) => $query->where('recipient_id', $search)),
                 TextColumn::make('component')
                     ->badge()

@@ -39,7 +39,7 @@ class RewardBenefitGrantsTable
                     ->state(fn (RewardBenefitGrant $record): string => (string) ($record->item->title ?? $record->item_id)),
                 TextColumn::make('recipient_label')
                     ->label('Recipient')
-                    ->state(fn (RewardBenefitGrant $record): string => RewardAdminPresenter::projectedRecipientLabel($record, $record->getKey()))
+                    ->state(fn (RewardBenefitGrant $record): string => RewardAdminPresenter::recipientLabelFor($record))
                     ->searchable(query: fn ($query, string $search) => $query->where('recipient_id', $search)),
                 TextColumn::make('quantity')->numeric(),
                 TextColumn::make('status')->badge(),

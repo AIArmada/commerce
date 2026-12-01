@@ -41,6 +41,10 @@ final class RewardAdminLookupCache
 
     public function recipientLabel(string $recipientType, string $recipientId): string
     {
+        if ($recipientType === '' || $recipientId === '') {
+            return $recipientId;
+        }
+
         $key = $this->recipientKey($recipientType, $recipientId);
 
         if (array_key_exists($key, $this->recipients)) {
@@ -306,6 +310,12 @@ final class RewardAdminLookupCache
     private function modelLabel(Model $model, string $fallback): string
     {
         foreach (['email', 'name', 'display_name'] as $attribute) {
+            if (! array_key_exists($attribute, $model->getAttributes())
+                && ! $model->hasGetMutator($attribute)
+                && ! $model->hasAttributeMutator($attribute)) {
+                continue;
+            }
+
             $value = $model->getAttribute($attribute);
 
             if (is_string($value) && $value !== '') {
