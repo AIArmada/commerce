@@ -9,6 +9,7 @@ use AIArmada\Membership\Models\MembershipInvitation;
 use AIArmada\Membership\Support\MembershipSubjectGuard;
 use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 final readonly class ExpireMembershipInvitationAction
 {
@@ -32,7 +33,9 @@ final readonly class ExpireMembershipInvitationAction
                 return false;
             }
 
-            $locked->transitionTo(InvitationStatus::Expired)->save();
+            if (! $locked->transitionStatusTo(InvitationStatus::Expired)->save()) {
+                throw new RuntimeException('Membership invitation expiry was cancelled.');
+            }
 
             return true;
         });

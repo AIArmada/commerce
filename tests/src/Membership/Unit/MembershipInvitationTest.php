@@ -6,8 +6,12 @@ use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Membership\Actions\ExpireMembershipInvitationAction;
 use AIArmada\Membership\Enums\InvitationStatus;
+use AIArmada\Membership\Models\MembershipInvitation;
 use AIArmada\Membership\Tests\Fixtures\TestSubject;
 use AIArmada\Membership\Tests\MembershipTestCase;
+use Illuminate\Contracts\Events\Dispatcher;
+use OwenIt\Auditing\Auditable;
+use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
 
 uses(MembershipTestCase::class);
 
@@ -133,7 +137,7 @@ it('does not accept an invitation after its expiry deadline', function (): void 
         'expires_at' => now()->subDay(),
     ]);
 
-    expect(fn () => $invitation->transitionTo(InvitationStatus::Accepted, $this->inviter))
+    expect(fn () => $invitation->transitionStatusTo(InvitationStatus::Accepted, $this->inviter))
         ->toThrow(LogicException::class);
 
     expect($invitation->fresh())
@@ -168,7 +172,7 @@ it('is not valid when accepted', function (): void {
         'role' => 'admin',
         'invited_by' => $this->inviter->getKey(),
     ]);
-    $invitation->transitionTo(InvitationStatus::Accepted, $this->inviter)->save();
+    $invitation->transitionStatusTo(InvitationStatus::Accepted, $this->inviter)->save();
 
     expect($invitation->isValid())->toBeFalse();
 });
@@ -181,7 +185,7 @@ it('is not valid when revoked', function (): void {
         'role' => 'admin',
         'invited_by' => $this->inviter->getKey(),
     ]);
-    $invitation->transitionTo(InvitationStatus::Revoked, $this->inviter)->save();
+    $invitation->transitionStatusTo(InvitationStatus::Revoked, $this->inviter)->save();
 
     expect($invitation->isValid())->toBeFalse();
 });
@@ -200,4 +204,46 @@ it('is invalid at the exact expiry deadline', function (): void {
 
     expect($invitation->isExpired())->toBeTrue()
         ->and($invitation->isValid())->toBeFalse();
+});
+
+it('supports auditable invitation subclasses without a transition method collision', function (): void {
+    $invitation = new class extends MembershipInvitation implements AuditableContract
+    {
+        use Auditable;
+    };
+
+    $invitation->issue('auditable-invitation-token', now()->subDay());
+    $invitation->exists = true;
+
+    expect($invitation->transitionStatusTo(InvitationStatus::Expired))->toBe($invitation)
+        ->and($invitation->status)->toBe(InvitationStatus::Expired)
+        ->and($invitation->expired_at)->not->toBeNull();
+});
+
+it('throws and preserves the pending invitation when expiry persistence is cancelled', function (): void {
+    $invitation = $this->createInvitation([
+        'subject_type' => $this->subject->getMorphClass(),
+        'subject_id' => $this->subject->getKey(),
+        'recipient' => 'cancelled-expiry@example.com',
+        'role' => 'admin',
+        'invited_by' => $this->inviter->getKey(),
+        'expires_at' => now()->subDay(),
+    ]);
+
+    $originalAttributes = $invitation->refresh()->getRawOriginal();
+    $dispatcher = app(Dispatcher::class);
+    MembershipInvitation::setEventDispatcher(clone $dispatcher);
+
+    try {
+        MembershipInvitation::updating(fn (MembershipInvitation $record): ?bool => $record->getKey() === $invitation->getKey() ? false : null);
+
+        expect(fn () => ExpireMembershipInvitationAction::run($invitation))
+            ->toThrow(RuntimeException::class, 'Membership invitation expiry was cancelled.');
+    } finally {
+        MembershipInvitation::setEventDispatcher($dispatcher);
+    }
+
+    expect($invitation->refresh()->getRawOriginal())->toBe($originalAttributes)
+        ->and($invitation->status)->toBe(InvitationStatus::Pending)
+        ->and($invitation->expired_at)->toBeNull();
 });

@@ -100,7 +100,7 @@ it('dispatches MembershipInvitationAccepted event', function (): void {
 });
 
 it('throws on expired invitation', function (): void {
-    $this->invitation->transitionTo(InvitationStatus::Expired)->save();
+    $this->invitation->transitionStatusTo(InvitationStatus::Expired)->save();
 
     $this->expectException(RuntimeException::class);
 
@@ -111,7 +111,7 @@ it('throws on expired invitation', function (): void {
 });
 
 it('throws on revoked invitation', function (): void {
-    $this->invitation->transitionTo(InvitationStatus::Revoked, $this->inviter)->save();
+    $this->invitation->transitionStatusTo(InvitationStatus::Revoked, $this->inviter)->save();
 
     $this->expectException(RuntimeException::class);
 
@@ -122,7 +122,7 @@ it('throws on revoked invitation', function (): void {
 });
 
 it('throws on already accepted invitation', function (): void {
-    $this->invitation->transitionTo(InvitationStatus::Accepted, $this->acceptor)->save();
+    $this->invitation->transitionStatusTo(InvitationStatus::Accepted, $this->acceptor)->save();
 
     $this->expectException(RuntimeException::class);
 

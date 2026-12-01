@@ -77,7 +77,7 @@ final class AcceptInvitationAction
                 throw new RuntimeException('Invitation contains an invalid membership role.');
             }
 
-            if (! $lockedInvitation->transitionTo(InvitationStatus::Accepted, $user)->save()) {
+            if (! $lockedInvitation->transitionStatusTo(InvitationStatus::Accepted, $user)->save()) {
                 throw new RuntimeException('Membership invitation acceptance was cancelled.');
             }
 

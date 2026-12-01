@@ -108,7 +108,7 @@ class MembershipInvitation extends Model
     /**
      * Transition an invitation and record the actor and lifecycle timestamp.
      */
-    public function transitionTo(InvitationStatus | string $status, ?Model $actor = null): static
+    public function transitionStatusTo(InvitationStatus | string $status, ?Model $actor = null): static
     {
         if (! $this->exists) {
             throw new LogicException('A new invitation must use issue().');

@@ -73,8 +73,7 @@ it('hides revoke for settled invitations', function (): void {
 
     $pending = app(InviteMemberAction::class)->handle($org, 'pending-one@example.com', MemberRole::Viewer, $owner);
     $revoked = app(InviteMemberAction::class)->handle($org, 'settled-one@example.com', MemberRole::Viewer, $owner);
-    $revoked->transitionTo(InvitationStatus::Revoked, $owner)->save();
-    $revoked->save();
+    $revoked->transitionStatusTo(InvitationStatus::Revoked, $owner)->save();
 
     expect(invitationAction('revoke', $manager)->record($pending)->isVisible())->toBeTrue()
         ->and(invitationAction('revoke', $manager)->record($revoked->fresh())->isVisible())->toBeFalse();
