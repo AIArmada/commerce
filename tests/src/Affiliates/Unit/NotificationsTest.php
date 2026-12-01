@@ -103,9 +103,19 @@ describe('engine notifications', function (): void {
 
         expect($conversion)->not->toBeNull();
 
-        event(new AffiliateConversionRecorded($conversion));
+        $replayed = app(RecordAffiliateConversion::class)->record($cart, [
+            'external_reference' => 'NOTIFY-REPLAY',
+        ]);
+
+        expect($replayed?->id)->toBe($conversion->id);
+
         Cache::store('array')->flush();
-        event(new AffiliateConversionRecorded($conversion));
+
+        $replayedWithoutLock = app(RecordAffiliateConversion::class)->record($cart, [
+            'external_reference' => 'NOTIFY-REPLAY',
+        ]);
+
+        expect($replayedWithoutLock?->id)->toBe($conversion->id);
 
         expect(Communication::query()->withoutOwnerScope()
             ->where('idempotency_key', 'conversion:' . $conversion->id)->count())->toBe(1);
