@@ -39,7 +39,7 @@ it('keeps owner scope configuration centralized across package source and config
                 continue;
             }
 
-            if (preg_match('/\\bconfig\\s*\\(\\s*[\'"][^\'"]+\\.owner\\.(?:enabled|include_global|auto_assign_on_create|owner_type_column|owner_id_column)[\'"]/', $contents) === 1) {
+            if (preg_match('/\\b(?:config\\s*\\(|config\\s*\\(\\s*\\)\\s*->\\s*get\\s*\\(|Config::get\\s*\\()\\s*[\'"][^\'"]+\\.owner\\.(?:enabled|include_global|auto_assign_on_create|owner_type_column|owner_id_column)[\'"]/', $contents) === 1) {
                 $violations[] = $path . ': direct scope config read';
             }
         }

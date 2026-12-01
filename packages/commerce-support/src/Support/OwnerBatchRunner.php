@@ -107,7 +107,7 @@ final class OwnerBatchRunner
         foreach ((array) $this->modelClasses as $modelClass) {
             /** @var TModel $model */
             $model = new $modelClass;
-            $columns = OwnerTupleColumns::forModelClass($modelClass);
+            $columns = OwnerTupleColumns::forModelClassOrConfigKey($modelClass, $this->configKey);
 
             $rows = $model->getConnection()->table($model->getTable())
                 ->select([$columns->ownerTypeColumn, $columns->ownerIdColumn])
