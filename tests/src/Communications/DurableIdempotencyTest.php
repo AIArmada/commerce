@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Communications\Contracts\CommunicationContextAware;
+use AIArmada\Communications\Contracts\IdempotencyLock;
 use AIArmada\Communications\Data\CommunicationContextData;
 use AIArmada\Communications\EntryPoints\Jobs\DispatchManagedNotificationJob;
 use AIArmada\Communications\Enums\CommunicationCategory;
@@ -267,4 +268,25 @@ it('isolates manager idempotency cache locks across owners and avoids mutating d
     ));
 
     expect($contextAware->calls)->toBe(0);
+});
+
+it('does not treat an uncommitted cache-lock holder as a completed replay', function (): void {
+    $lock = Mockery::mock(IdempotencyLock::class);
+    $lock->shouldReceive('acquire')->once()->andReturnFalse();
+    app()->instance(IdempotencyLock::class, $lock);
+    $context = CommunicationContextData::from([
+        'purpose' => 'in-flight-idempotency',
+        'idempotencyKey' => 'in-flight-key',
+    ]);
+
+    try {
+        app(CommunicationManagerService::class)->notify(new DurableIdempotencyNotifiable, new DurableIdempotencyMailNotification, $context);
+
+        test()->fail('An uncommitted dispatch must not be accepted as a completed duplicate.');
+    } catch (RuntimeException $exception) {
+        expect($exception)->not->toBeInstanceOf(DuplicateCommunicationException::class)
+            ->and($exception->getMessage())->toContain('Communication dispatch is in progress');
+    }
+
+    expect(Communication::query()->where('idempotency_key', 'in-flight-key')->exists())->toBeFalse();
 });
