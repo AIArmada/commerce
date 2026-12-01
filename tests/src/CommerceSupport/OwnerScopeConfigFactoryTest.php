@@ -107,6 +107,92 @@ it('normalizes string booleans without treating false as truthy', function (): v
         ->and(OwnerScopeConfigFactory::fromConfig('owner-factory-test.owner')->autoAssignOnCreate)->toBeFalse();
 });
 
+it('inherits global settings when package values are blank', function (string $blank): void {
+    config()->set('commerce-support.owner', [
+        'enabled' => true,
+        'include_global' => true,
+        'auto_assign_on_create' => false,
+        'owner_type_column' => 'tenant_type',
+        'owner_id_column' => 'tenant_id',
+    ]);
+    config()->set('owner-factory-test.owner', [
+        'enabled' => $blank,
+        'include_global' => $blank,
+        'auto_assign_on_create' => $blank,
+        'owner_type_column' => $blank,
+        'owner_id_column' => $blank,
+    ]);
+
+    expect(OwnerScopeConfigFactory::fromConfig('owner-factory-test.owner'))
+        ->toEqual(new OwnerScopeConfig(true, true, null, 'tenant_type', 'tenant_id', false));
+})->with(['', '   ']);
+
+it('uses canonical defaults when global values are blank', function (string $blank): void {
+    config()->set('commerce-support.owner', [
+        'enabled' => $blank,
+        'include_global' => $blank,
+        'auto_assign_on_create' => $blank,
+        'owner_type_column' => $blank,
+        'owner_id_column' => $blank,
+    ]);
+
+    expect(OwnerScopeConfigFactory::fromGlobal())->toEqual(new OwnerScopeConfig)
+        ->and(OwnerScopeConfigFactory::fromConfig('owner-factory-test.owner'))->toEqual(new OwnerScopeConfig);
+})->with(['', '   ']);
+
+it('trims configured and explicit values without discarding false', function (): void {
+    config()->set('commerce-support.owner', [
+        'enabled' => ' true ',
+        'include_global' => ' true ',
+        'auto_assign_on_create' => ' false ',
+        'owner_type_column' => ' tenant_type ',
+        'owner_id_column' => ' tenant_id ',
+    ]);
+    config()->set('owner-factory-test.owner', [
+        'enabled' => ' false ',
+        'owner_type_column' => ' package_type ',
+    ]);
+
+    expect(OwnerScopeConfigFactory::fromGlobal())
+        ->toEqual(new OwnerScopeConfig(true, true, null, 'tenant_type', 'tenant_id', false))
+        ->and(OwnerScopeConfigFactory::fromConfig('owner-factory-test.owner', ownerIdColumn: ' model_id '))
+        ->toEqual(new OwnerScopeConfig(false, true, null, 'package_type', 'model_id', false));
+});
+
+it('rejects blank explicit column names', function (string $blank): void {
+    expect(fn () => OwnerScopeConfigFactory::fromConfig(ownerTypeColumn: $blank))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(fn () => OwnerScopeConfigFactory::fromConfig(ownerIdColumn: $blank))
+        ->toThrow(InvalidArgumentException::class);
+})->with(['', '   ']);
+
+it('caches property metadata per model but reads live static overrides', function (): void {
+    config()->set('commerce-support.owner.enabled', false);
+
+    try {
+        expect(OwnerFactoryMutableModel::ownerScopeConfig()->enabled)->toBeFalse();
+
+        OwnerFactoryMutableModel::$ownerScopeEnabled = true;
+
+        expect(OwnerFactoryMutableModel::ownerScopeConfig()->enabled)->toBeTrue()
+            ->and(OwnerFactoryMutableChild::ownerScopeConfig()->enabled)->toBeFalse();
+
+        OwnerFactoryMutableModel::$ownerScopeEnabled = false;
+        OwnerFactoryMutableChild::$ownerScopeEnabled = true;
+
+        expect(OwnerFactoryMutableModel::ownerScopeConfig()->enabled)->toBeFalse()
+            ->and(OwnerFactoryMutableChild::ownerScopeConfig()->enabled)->toBeTrue();
+
+        OwnerFactoryMutableModel::$ownerScopeEnabled = null;
+        config()->set('commerce-support.owner.enabled', true);
+
+        expect(OwnerFactoryMutableModel::ownerScopeConfig()->enabled)->toBeTrue();
+    } finally {
+        OwnerFactoryMutableModel::$ownerScopeEnabled = null;
+        OwnerFactoryMutableChild::$ownerScopeEnabled = false;
+    }
+});
+
 final class OwnerFactoryImplicitModel extends Model {}
 
 final class OwnerFactoryPackageModel extends Model
@@ -131,4 +217,16 @@ final class OwnerFactoryExplicitModel extends Model
     protected static string $ownerScopeOwnerTypeColumn = 'model_type';
 
     protected static string $ownerScopeOwnerIdColumn = 'model_id';
+}
+
+class OwnerFactoryMutableModel extends Model
+{
+    use HasOwnerScopeConfig;
+
+    public static ?bool $ownerScopeEnabled = null;
+}
+
+final class OwnerFactoryMutableChild extends OwnerFactoryMutableModel
+{
+    public static ?bool $ownerScopeEnabled = false;
 }

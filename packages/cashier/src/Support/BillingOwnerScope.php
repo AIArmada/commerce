@@ -77,16 +77,19 @@ final class BillingOwnerScope
 
     public static function billableOwnerConfig(?string $override = null): ?OwnerScopeConfig
     {
-        $configured = self::configuredBillableModel();
-        $configuredConfig = $configured === null ? null : self::effectiveOwnerConfig($configured);
+        $overrideModel = self::normalizeModelClass($override);
 
-        if ($configuredConfig !== null) {
-            return $configuredConfig;
+        if ($overrideModel !== null) {
+            $overrideConfig = self::effectiveOwnerConfig($overrideModel);
+
+            if ($overrideConfig !== null) {
+                return $overrideConfig;
+            }
         }
 
-        $model = self::billableModel($override);
+        $configured = self::configuredBillableModel();
 
-        return $model === null ? null : self::effectiveOwnerConfig($model);
+        return $configured === null ? null : self::effectiveOwnerConfig($configured);
     }
 
     public static function ownerModeEnabled(?string $override = null): bool
@@ -98,7 +101,7 @@ final class BillingOwnerScope
         $configured = self::configuredBillableModel();
         $native = $configured === null ? null : self::modelOwnerConfig($configured);
 
-        return $native->enabled ?? OwnerScopeConfigFactory::fromGlobal()->enabled;
+        return $native?->enabled ?? OwnerScopeConfigFactory::fromGlobal()->enabled;
     }
 
     public static function resolveOwner(?OwnerScopeConfig $config = null): ?Model

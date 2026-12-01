@@ -265,7 +265,7 @@
   ],
   "use_when": "Storing contact points or social handles on any model.",
   "skip_when": "Message sending history \u2014 see communications.",
-  "owner": "Owner-scoped (all 3 models; features.owner config).",
+  "owner": "Owner-scoped (all 3 models; owner config).",
   "paired": "filament-contacting",
   "context": "packages/contacting/CONTEXT.md",
   "overview": "packages/contacting/docs/01-overview.md"
@@ -306,7 +306,7 @@
   ],
   "use_when": "Customer records or segmentation.",
   "skip_when": "Person identity (titles/credentials) \u2014 see persons.",
-  "owner": "Owner-scoped (all models; customers.features.owner, default off).",
+  "owner": "Owner-scoped (all models; customers.owner, inherits global configuration when unset).",
   "paired": "filament-customers",
   "context": "packages/customers/CONTEXT.md",
   "overview": "packages/customers/docs/01-overview.md"
@@ -1226,7 +1226,7 @@
   ],
   "use_when": "Price resolution or list/tier management.",
   "skip_when": "Discount campaigns \u2014 see promotions; vouchers \u2014 see vouchers.",
-  "owner": "Owner-scoped (all 3; pricing.features.owner).",
+  "owner": "Owner-scoped (all 3; pricing.owner).",
   "paired": "filament-pricing",
   "context": "packages/pricing/CONTEXT.md",
   "overview": "packages/pricing/docs/01-overview.md"

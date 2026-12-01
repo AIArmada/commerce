@@ -457,6 +457,39 @@ it('suppresses include_global during iteration without touching config', functio
     });
 });
 
+it('resolves owner mode and include-global suppression across all models', function (): void {
+    config()->set('batch_runner_test.owner.include_global', false);
+
+    $owner = User::query()->create([
+        'name' => 'Multi-model Owner',
+        'email' => 'batch-multi-model@example.com',
+        'password' => 'secret',
+    ]);
+
+    DB::table('batch_runner_fixtures')->insert([
+        ['owner_type' => null, 'owner_id' => null, 'label' => 'global'],
+        ['owner_type' => $owner->getMorphClass(), 'owner_id' => $owner->getKey(), 'label' => 'owner'],
+    ]);
+
+    batchRunnerWithoutOwner();
+
+    $mixedRunner = new OwnerBatchRunner([BatchRunnerDisabledFixture::class, BatchRunnerIncludeFixture::class]);
+    $enabledRunner = new OwnerBatchRunner([BatchRunnerFixture::class, BatchRunnerIncludeFixture::class]);
+    $reversedRunner = new OwnerBatchRunner([BatchRunnerIncludeFixture::class, BatchRunnerDisabledFixture::class]);
+
+    $count = fn (): int => BatchRunnerIncludeFixture::query()->count();
+
+    expect($mixedRunner->run($count))->toBe(2)
+        ->and($mixedRunner->forEach($count)->all())->toBe([1, 1])
+        ->and($enabledRunner->forEachAcrossOwners($count)->all())->toBe([1, 1])
+        ->and($reversedRunner->forEach($count)->all())->toBe([1, 1])
+        ->and(config('batch_runner_include_test.owner.include_global'))->toBeTrue();
+
+    OwnerContext::withOwner($owner, function (): void {
+        expect(BatchRunnerIncludeFixture::query()->count())->toBe(2);
+    });
+});
+
 it('fails fast on orphaned owner tuples before running callbacks', function (): void {
     $owner = User::query()->create([
         'name' => 'Orphan Runner',

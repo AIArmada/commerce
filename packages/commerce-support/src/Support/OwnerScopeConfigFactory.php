@@ -57,14 +57,19 @@ final class OwnerScopeConfigFactory
         }
 
         if ($configKey !== null && $configKey !== '') {
-            $package = config($configKey . '.' . $setting);
+            $package = self::configuredValue(config($configKey . '.' . $setting));
 
             if ($package !== null) {
                 return $package;
             }
         }
 
-        return config('commerce-support.owner.' . $setting) ?? $default;
+        return self::configuredValue(config('commerce-support.owner.' . $setting)) ?? $default;
+    }
+
+    private static function configuredValue(mixed $value): mixed
+    {
+        return is_string($value) && mb_trim($value) === '' ? null : $value;
     }
 
     private static function boolean(mixed $value): bool
@@ -74,7 +79,7 @@ final class OwnerScopeConfigFactory
         }
 
         if (is_string($value) || is_int($value)) {
-            return match (mb_strtolower((string) $value)) {
+            return match (mb_strtolower(mb_trim((string) $value))) {
                 'true', '1' => true,
                 'false', '0' => false,
                 default => throw new InvalidArgumentException('Invalid owner scope boolean configuration.'),
@@ -86,10 +91,12 @@ final class OwnerScopeConfigFactory
 
     private static function column(mixed $value): string
     {
-        if (! is_string($value) || $value === '') {
+        $column = is_string($value) ? mb_trim($value) : '';
+
+        if ($column === '') {
             throw new InvalidArgumentException('Invalid owner scope column configuration.');
         }
 
-        return $value;
+        return $column;
     }
 }

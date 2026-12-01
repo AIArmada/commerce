@@ -6,21 +6,21 @@ namespace AIArmada\CommerceSupport\Traits;
 
 use AIArmada\CommerceSupport\Data\OwnerScopeConfig;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
-use ReflectionClass;
+use ReflectionProperty;
 
 trait HasOwnerScopeConfig
 {
     private static function readOptionalStaticProperty(string $property): mixed
     {
-        $reflection = new ReflectionClass(static::class);
+        /** @var array<class-string, array<string, ReflectionProperty | false>> $properties */
+        static $properties = [];
 
-        if (! $reflection->hasProperty($property)) {
-            return null;
-        }
+        $class = static::class;
+        $reflectedProperty = $properties[$class][$property] ??= property_exists($class, $property)
+            ? new ReflectionProperty($class, $property)
+            : false;
 
-        $reflectedProperty = $reflection->getProperty($property);
-
-        if (! $reflectedProperty->isStatic() || ! $reflectedProperty->isInitialized()) {
+        if ($reflectedProperty === false || ! $reflectedProperty->isStatic() || ! $reflectedProperty->isInitialized()) {
             return null;
         }
 

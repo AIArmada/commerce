@@ -85,7 +85,13 @@ final class OwnerBatchRunner
 
     private function isOwnerDisabled(): bool
     {
-        return ! $this->ownerScopeConfig()->enabled;
+        foreach ($this->ownerScopeConfigs() as $config) {
+            if ($config->enabled) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -179,18 +185,31 @@ final class OwnerBatchRunner
 
     private function resolveIncludeGlobal(): bool
     {
-        return $this->ownerScopeConfig()->includeGlobal;
-    }
-
-    private function ownerScopeConfig(): OwnerScopeConfig
-    {
-        $modelClass = is_array($this->modelClasses) ? ($this->modelClasses[0] ?? null) : $this->modelClasses;
-
-        if ($modelClass !== null && method_exists($modelClass, 'ownerScopeConfig')) {
-            return OwnerScopeConfigFactory::forModelClass($modelClass);
+        foreach ($this->ownerScopeConfigs() as $config) {
+            if ($config->includeGlobal) {
+                return true;
+            }
         }
 
-        return OwnerScopeConfigFactory::fromConfig($this->configKey);
+        return false;
+    }
+
+    /** @return iterable<OwnerScopeConfig> */
+    private function ownerScopeConfigs(): iterable
+    {
+        $modelClasses = (array) $this->modelClasses;
+
+        if ($modelClasses === []) {
+            yield OwnerScopeConfigFactory::fromConfig($this->configKey);
+
+            return;
+        }
+
+        foreach ($modelClasses as $modelClass) {
+            yield method_exists($modelClass, 'ownerScopeConfig')
+                ? OwnerScopeConfigFactory::forModelClass($modelClass)
+                : OwnerScopeConfigFactory::fromConfig($this->configKey);
+        }
     }
 
     private function reduce(Collection $results): mixed

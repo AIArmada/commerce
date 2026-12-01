@@ -35,7 +35,7 @@ it('keeps owner scope configuration centralized across package source and config
                 $violations[] = $path . ': legacy model default';
             }
 
-            if (in_array($file->getFilename(), ['OwnerScopeConfigFactory.php', 'SupportServiceProvider.php'], true)) {
+            if ($file->getFilename() === 'OwnerScopeConfigFactory.php') {
                 continue;
             }
 
