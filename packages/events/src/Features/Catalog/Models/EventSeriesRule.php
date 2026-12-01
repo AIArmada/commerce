@@ -57,7 +57,7 @@ final class EventSeriesRule extends Model
     }
 
     /**
-     * @return class-string<Model>
+     * @return class-string<EventSeries>
      */
     protected static function eventOwnerRootClass(): string
     {

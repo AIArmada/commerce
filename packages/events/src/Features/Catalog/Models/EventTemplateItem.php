@@ -62,7 +62,7 @@ final class EventTemplateItem extends Model
     }
 
     /**
-     * @return class-string<Model>
+     * @return class-string<EventTemplate>
      */
     protected static function eventOwnerRootClass(): string
     {

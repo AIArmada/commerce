@@ -9,6 +9,8 @@ use AIArmada\CommerceSupport\Support\NullOwnerResolver;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventAccessPolicy;
+use AIArmada\Events\Features\Catalog\Models\EventItinerary;
+use AIArmada\Events\Features\Catalog\Models\EventItineraryItem;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSeries;
 use AIArmada\Events\Features\Catalog\Models\EventSeriesRule;
@@ -88,7 +90,7 @@ it('honors the configured event model disabling owner scoping throughout the eve
         ->and($standalone->delete())->toBeTrue();
 });
 
-it('keeps independent templates and series owner scoped when event scoping is disabled', function (): void {
+it('keeps independent templates, series and itineraries owner scoped when event scoping is disabled', function (): void {
     config()->set([
         'commerce-support.owner.enabled' => true,
         'events.owner.enabled' => true,
@@ -99,32 +101,38 @@ it('keeps independent templates and series owner scoped when event scoping is di
 
     $owner = User::factory()->create();
     $outsider = User::factory()->create();
-    [$template, $item, $rule] = OwnerContext::withOwner($owner, function (): array {
+    [$template, $item, $rule, $itineraryItem] = OwnerContext::withOwner($owner, function (): array {
         $template = EventTemplate::factory()->create();
         $series = EventSeries::factory()->create();
+        $event = OwnerScopeDisabledEvent::query()->create(Event::factory()->raw());
+        $itinerary = EventItinerary::factory()->create(['event_id' => $event->id]);
 
         return [
             $template,
             EventTemplateItem::factory()->create(['event_template_id' => $template->id]),
             EventSeriesRule::factory()->create(['event_series_id' => $series->id]),
+            EventItineraryItem::factory()->create(['event_itinerary_id' => $itinerary->id, 'event_id' => $event->id]),
         ];
     });
 
     expect((new EventTemplatePolicy)->create($owner))->toBeFalse()
         ->and((new EventTemplatePolicy)->update($outsider, $template))->toBeFalse()
         ->and(fn () => EventTemplateItem::query()->count())->toThrow(NoCurrentOwnerException::class)
-        ->and(fn () => EventSeriesRule::query()->count())->toThrow(NoCurrentOwnerException::class);
+        ->and(fn () => EventSeriesRule::query()->count())->toThrow(NoCurrentOwnerException::class)
+        ->and(fn () => EventItineraryItem::query()->count())->toThrow(NoCurrentOwnerException::class);
 
-    OwnerContext::withOwner($owner, function () use ($owner, $template, $item, $rule): void {
+    OwnerContext::withOwner($owner, function () use ($owner, $template, $item, $rule, $itineraryItem): void {
         expect((new EventTemplatePolicy)->create($owner))->toBeTrue()
             ->and((new EventTemplatePolicy)->update($owner, $template))->toBeTrue()
             ->and(EventTemplateItem::query()->whereKey($item->id)->exists())->toBeTrue()
-            ->and(EventSeriesRule::query()->whereKey($rule->id)->exists())->toBeTrue();
+            ->and(EventSeriesRule::query()->whereKey($rule->id)->exists())->toBeTrue()
+            ->and(EventItineraryItem::query()->whereKey($itineraryItem->id)->exists())->toBeTrue();
     });
 
-    OwnerContext::withOwner($outsider, function () use ($item, $rule): void {
+    OwnerContext::withOwner($outsider, function () use ($item, $rule, $itineraryItem): void {
         expect(EventTemplateItem::query()->whereKey($item->id)->exists())->toBeFalse()
-            ->and(EventSeriesRule::query()->whereKey($rule->id)->exists())->toBeFalse();
+            ->and(EventSeriesRule::query()->whereKey($rule->id)->exists())->toBeFalse()
+            ->and(EventItineraryItem::query()->whereKey($itineraryItem->id)->exists())->toBeFalse();
     });
 });
 
