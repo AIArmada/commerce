@@ -14,7 +14,9 @@ use AIArmada\Affiliates\Features\Programs\Api\ProgramEnrollment;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Communications\CommunicationsServiceProvider;
+use AIArmada\Communications\EntryPoints\Jobs\DispatchManagedNotificationJob;
 use AIArmada\Communications\Models\Communication;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Livewire\LivewireServiceProvider;
@@ -86,6 +88,39 @@ describe('engine notifications', function (): void {
                 ->and($communication->recipients()->sole()->recipient_id)->toBe($affiliate->id)
                 ->and($communication->recipients()->sole()->recipient_type)->toBe($affiliate->getMorphClass());
         });
+    });
+
+    test('replayed conversion events do not dispatch duplicate communications', function (): void {
+        config()->set('communications.cache.idempotency_store', 'array');
+        $affiliate = createTestAffiliate(['contact_email' => 'replay-notify-' . uniqid() . '@example.com']);
+        $cart = app('cart')->getCurrentCart();
+        app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart);
+        $cart->add('replay-notify-item', 'Order item', 10.00, 1);
+
+        $conversion = app(RecordAffiliateConversion::class)->record($cart, [
+            'external_reference' => 'NOTIFY-REPLAY',
+        ]);
+
+        expect($conversion)->not->toBeNull();
+
+        $replayed = app(RecordAffiliateConversion::class)->record($cart, [
+            'external_reference' => 'NOTIFY-REPLAY',
+        ]);
+
+        expect($replayed?->id)->toBe($conversion->id);
+
+        Cache::store('array')->flush();
+
+        $replayedWithoutLock = app(RecordAffiliateConversion::class)->record($cart, [
+            'external_reference' => 'NOTIFY-REPLAY',
+        ]);
+
+        expect($replayedWithoutLock?->id)->toBe($conversion->id);
+
+        expect(Communication::query()->withoutOwnerScope()
+            ->where('idempotency_key', 'conversion:' . $conversion->id)->count())->toBe(1);
+
+        Queue::assertPushed(DispatchManagedNotificationJob::class, 1);
     });
 
     test('forged conversion events do not send affiliate notifications', function (): void {

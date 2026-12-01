@@ -5,12 +5,14 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Communications\Contracts\CommunicationContextAware;
+use AIArmada\Communications\Contracts\IdempotencyLock;
 use AIArmada\Communications\Data\CommunicationContextData;
 use AIArmada\Communications\EntryPoints\Jobs\DispatchManagedNotificationJob;
 use AIArmada\Communications\Enums\CommunicationCategory;
 use AIArmada\Communications\Enums\CommunicationDirection;
 use AIArmada\Communications\Enums\CommunicationPriority;
 use AIArmada\Communications\Enums\CommunicationStatus;
+use AIArmada\Communications\Exceptions\DuplicateCommunicationException;
 use AIArmada\Communications\Features\Aggregate\Actions\AttachCommunicationReferenceAction;
 use AIArmada\Communications\Features\Aggregate\Models\CommunicationContent;
 use AIArmada\Communications\Features\Aggregate\Models\CommunicationRecipient;
@@ -91,7 +93,7 @@ it('rejects duplicates through the strict unique dispatch path', function (): vo
     $action->handleUnique(new DurableIdempotencyNotifiable, new DurableIdempotencyMailNotification, $context);
 
     expect(fn (): Communication => $action->handleUnique(new DurableIdempotencyNotifiable, new DurableIdempotencyMailNotification, $context))
-        ->toThrow(RuntimeException::class, 'Duplicate communication detected for idempotency key: durable-key-2');
+        ->toThrow(DuplicateCommunicationException::class, 'Duplicate communication detected for idempotency key: durable-key-2');
 });
 
 it('rejects blank idempotency keys before writing', function (): void {
@@ -125,7 +127,7 @@ it('rejects durable duplicates when the cache lock is unavailable', function ():
     Cache::store('array')->flush();
 
     expect(fn (): Communication => $manager->notify(new DurableIdempotencyNotifiable, new DurableIdempotencyMailNotification, $context))
-        ->toThrow(RuntimeException::class, 'Duplicate communication detected for idempotency key: durable-manager-key')
+        ->toThrow(DuplicateCommunicationException::class, 'Duplicate communication detected for idempotency key: durable-manager-key')
         ->and(Communication::query()->where('idempotency_key', 'durable-manager-key')->count())->toBe(1);
 });
 
@@ -266,4 +268,25 @@ it('isolates manager idempotency cache locks across owners and avoids mutating d
     ));
 
     expect($contextAware->calls)->toBe(0);
+});
+
+it('does not treat an uncommitted cache-lock holder as a completed replay', function (): void {
+    $lock = Mockery::mock(IdempotencyLock::class);
+    $lock->shouldReceive('acquire')->once()->andReturnFalse();
+    app()->instance(IdempotencyLock::class, $lock);
+    $context = CommunicationContextData::from([
+        'purpose' => 'in-flight-idempotency',
+        'idempotencyKey' => 'in-flight-key',
+    ]);
+
+    try {
+        app(CommunicationManagerService::class)->notify(new DurableIdempotencyNotifiable, new DurableIdempotencyMailNotification, $context);
+
+        test()->fail('An uncommitted dispatch must not be accepted as a completed duplicate.');
+    } catch (RuntimeException $exception) {
+        expect($exception)->not->toBeInstanceOf(DuplicateCommunicationException::class)
+            ->and($exception->getMessage())->toContain('Communication dispatch is in progress');
+    }
+
+    expect(Communication::query()->where('idempotency_key', 'in-flight-key')->exists())->toBeFalse();
 });
