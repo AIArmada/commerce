@@ -61,7 +61,6 @@ trait ManagesCustomer
             'country' => $this->chipCountry(),
         ], $options);
 
-        // Add address if available
         if ($address = $this->chipAddress()) {
             $payload = array_merge($payload, $address);
         }
@@ -172,14 +171,6 @@ trait ManagesCustomer
     public function chipAddress(): array
     {
         return [];
-
-        // return [
-        //     'street_address' => '1 Main St.',
-        //     'city' => 'Kuala Lumpur',
-        //     'zip_code' => '50000',
-        //     'state' => 'Wilayah Persekutuan',
-        //     'country' => 'MY',
-        // ];
     }
 
     public function syncChipCustomerDetails(): ClientData

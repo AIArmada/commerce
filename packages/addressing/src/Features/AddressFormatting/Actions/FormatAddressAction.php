@@ -32,8 +32,6 @@ final readonly class FormatAddressAction implements AddressFormatter
 
     private function formatGeneric(AddressData $address): string
     {
-        // AddressLineFilter preserves keys, so reindex: the postcode merge
-        // below addresses the last line by position.
         $lines = array_values(AddressLineFilter::present([
             $address->line1,
             $address->line2,
