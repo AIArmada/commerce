@@ -234,6 +234,9 @@ foreach ($files as $path) {
     }
     $result .= substr($source, $cursor);
     $result = cleanWhitespace($result, $positions);
+    if (preg_match('/\r?\n(?:[ \t]*\r?\n)+\z/', $result)) {
+        $result = preg_replace('/(\r?\n)(?:[ \t]*\r?\n)+\z/', '$1', $result);
+    }
     if (signature($source) !== signature($result) || docs($source) !== docs($result)) {
         $stats['mismatches']++;
         throw new RuntimeException("Non-comment token or docblock mismatch: $path");
