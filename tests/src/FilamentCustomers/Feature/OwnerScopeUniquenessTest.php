@@ -30,7 +30,8 @@ use Livewire\Component as LivewireComponent;
 if (! function_exists('ownerScopeUniquenessSchemaLivewire')) {
     function ownerScopeUniquenessSchemaLivewire(): LivewireComponent & HasSchemas
     {
-        return new class extends LivewireComponent implements HasSchemas {
+        return new class extends LivewireComponent implements HasSchemas
+        {
             use InteractsWithSchemas;
 
             public function makeFilamentTranslatableContentDriver(): ?TranslatableContentDriver
