@@ -8,12 +8,7 @@ use AIArmada\References\Enums\ReferencePartType;
 
 trait HasReferenceParts
 {
-    /**
-     * Reference parts are stored in the reference_parts JSON attribute as
-     * `{type, value, label}` entries. ReferencePartType is the default vocabulary.
-     *
-     * @return array{type?: string, value?: string|null, label?: string|null}|null
-     */
+    /** @return array{type?: string, value?: string|null, label?: string|null}|null */
     public function getPart(ReferencePartType | string $type): ?array
     {
         $parts = $this->reference_parts ?? [];
