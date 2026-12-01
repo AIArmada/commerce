@@ -72,10 +72,10 @@ it('keeps reads functional when every owner mode is disabled', function (): void
     expect($names)->toBe(['single-tenant-a', 'single-tenant-b']);
 });
 
-it('enables the default owner tuple for a plain HasOwner model', function (): void {
+it('inherits enabled global owner mode for a plain HasOwner model', function (): void {
     createOwnerScopeTables();
 
-    config()->set('commerce-support.owner.enabled', false);
+    config()->set('commerce-support.owner.enabled', true);
 
     $owner = Tenant::query()->create(['name' => 'Plain owner']);
 
@@ -253,7 +253,7 @@ it('scopes CHIP subscriptions through the billable morph when native owner mode 
 it('does not duplicate rows when the same owner constraint is added twice', function (): void {
     createOwnerScopeTables();
 
-    config()->set('commerce-support.owner.enabled', false);
+    config()->set('commerce-support.owner.enabled', true);
 
     $owner = Tenant::query()->create(['name' => 'Double constraint owner']);
 
@@ -302,7 +302,7 @@ it('uses the relation owner key for billable subqueries', function (): void {
 it('qualifies owner tuple columns when the query joins a table with the same columns', function (): void {
     createOwnerScopeTables();
 
-    config()->set('commerce-support.owner.enabled', false);
+    config()->set('commerce-support.owner.enabled', true);
 
     $owner = Tenant::query()->create(['name' => 'Qualified owner']);
 
@@ -494,7 +494,7 @@ it('applies both native and billable ownership when both scopes are enforced', f
 it('preserves the default global exclusion and honors explicit include-global', function (): void {
     createOwnerScopeTables();
 
-    config()->set('commerce-support.owner.enabled', false);
+    config()->set('commerce-support.owner.enabled', true);
 
     $owner = Tenant::query()->create(['name' => 'Include global owner']);
 

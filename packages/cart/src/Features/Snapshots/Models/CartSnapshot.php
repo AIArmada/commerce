@@ -168,12 +168,12 @@ class CartSnapshot extends Model
 
     public static function ownerScopingEnabled(): bool
     {
-        return (bool) config('cart.owner.enabled', false);
+        return static::ownerScopeConfig()->enabled;
     }
 
     public static function includeGlobalRecords(): bool
     {
-        return (bool) config('cart.owner.include_global', false);
+        return static::ownerScopeConfig()->includeGlobal;
     }
 
     public static function resolveCurrentOwner(): ?EloquentModel

@@ -17,6 +17,8 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 beforeEach(function (): void {
+    config()->set('commerce-support.owner.enabled', true);
+
     if (app()->bound(OwnerResolverInterface::class)) {
         app()->forgetInstance(OwnerResolverInterface::class);
         app()->offsetUnset(OwnerResolverInterface::class);

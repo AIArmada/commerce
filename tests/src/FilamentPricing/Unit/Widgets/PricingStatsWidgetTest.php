@@ -67,11 +67,10 @@ it('builds pricing stats with correct counts', function (): void {
         ->and($stats[2]->getValue())->toBe('8');
 });
 
-it('uses the promotions feature owner settings and excludes global rows by default', function (): void {
+it('uses the promotions owner settings and excludes global rows by default', function (): void {
     config([
         'promotions.owner.enabled' => true,
         'promotions.owner.include_global' => false,
-        'promotions.owner.enabled' => false,
     ]);
 
     $owner = User::query()->create([

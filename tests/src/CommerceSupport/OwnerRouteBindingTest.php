@@ -12,6 +12,8 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 beforeEach(function (): void {
+    config()->set('commerce-support.owner.enabled', true);
+
     Schema::dropIfExists('owner_route_binding_fixtures');
     Schema::create('owner_route_binding_fixtures', function (Blueprint $table): void {
         $table->id();

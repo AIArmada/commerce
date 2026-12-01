@@ -14,6 +14,8 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 beforeEach(function (): void {
+    config()->set('commerce-support.owner.enabled', true);
+
     Schema::dropIfExists('owner_write_guard_fixtures');
     Schema::create('owner_write_guard_fixtures', function (Blueprint $table): void {
         $table->id();
