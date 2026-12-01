@@ -30,8 +30,7 @@ use Livewire\Component as LivewireComponent;
 if (! function_exists('ownerScopeUniquenessSchemaLivewire')) {
     function ownerScopeUniquenessSchemaLivewire(): LivewireComponent & HasSchemas
     {
-        return new class extends LivewireComponent implements HasSchemas
-        {
+        return new class extends LivewireComponent implements HasSchemas {
             use InteractsWithSchemas;
 
             public function makeFilamentTranslatableContentDriver(): ?TranslatableContentDriver
@@ -66,7 +65,6 @@ if (! function_exists('ownerScopeUniquenessSchemaLivewire')) {
         };
     }
 }
-
 
 it('uses configured owner columns for form uniqueness', function (string $form, string $model, string $package, string $field): void {
     config()->set([
