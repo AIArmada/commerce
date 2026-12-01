@@ -39,7 +39,9 @@ final class TaxZoneForm
                                     ->required()
                                     ->maxLength(20)
                                     ->unique(ignoreRecord: true, modifyRuleUsing: function (Unique $rule): Unique {
-                                        if (! OwnerScopeConfigFactory::fromConfig('tax.owner')->enabled) {
+                                        $config = OwnerScopeConfigFactory::forModelClass(TaxZone::class);
+
+                                        if (! $config->enabled) {
                                             return $rule;
                                         }
 
@@ -47,13 +49,13 @@ final class TaxZoneForm
 
                                         if ($owner !== null) {
                                             return $rule
-                                                ->where('owner_type', $owner->getMorphClass())
-                                                ->where('owner_id', $owner->getKey());
+                                                ->where($config->ownerTypeColumn, $owner->getMorphClass())
+                                                ->where($config->ownerIdColumn, $owner->getKey());
                                         }
 
                                         return $rule
-                                            ->whereNull('owner_type')
-                                            ->whereNull('owner_id');
+                                            ->whereNull($config->ownerTypeColumn)
+                                            ->whereNull($config->ownerIdColumn);
                                     })
                                     ->helperText('Unique identifier (e.g., MY, MY-SEL)'),
 

@@ -6,6 +6,7 @@ namespace AIArmada\FilamentTax\Resources\TaxExemptionResource\Schemas;
 
 use AIArmada\CommerceSupport\Support\ConnectionDriver;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Tax\Models\TaxExemption;
 use AIArmada\Tax\Queries\ExemptableEntityQuery;
 use AIArmada\Tax\States\TaxExemptionState\ApprovedState;
@@ -144,17 +145,23 @@ final class TaxExemptionForm
                                     ->label('Certificate Number')
                                     ->maxLength(100)
                                     ->unique(ignoreRecord: true, modifyRuleUsing: function (Unique $rule): Unique {
+                                        $config = OwnerScopeConfigFactory::forModelClass(TaxExemption::class);
+
+                                        if (! $config->enabled) {
+                                            return $rule;
+                                        }
+
                                         $owner = OwnerUiScope::resolveOwner(TaxExemption::class);
 
                                         if ($owner !== null) {
                                             return $rule
-                                                ->where('owner_type', $owner->getMorphClass())
-                                                ->where('owner_id', $owner->getKey());
+                                                ->where($config->ownerTypeColumn, $owner->getMorphClass())
+                                                ->where($config->ownerIdColumn, $owner->getKey());
                                         }
 
                                         return $rule
-                                            ->whereNull('owner_type')
-                                            ->whereNull('owner_id');
+                                            ->whereNull($config->ownerTypeColumn)
+                                            ->whereNull($config->ownerIdColumn);
                                     }),
 
                                 FileUpload::make('document_path')

@@ -428,7 +428,9 @@ final class AffiliateOfferForm
                 }
             });
 
-        if ($record === null || ! OwnerScopeConfigFactory::fromConfig('affiliate-network.owner')->enabled) {
+        $config = OwnerScopeConfigFactory::forModelClass($query->getModel()::class);
+
+        if ($record === null || ! $config->enabled) {
             return $query;
         }
 
@@ -437,7 +439,7 @@ final class AffiliateOfferForm
             ? OwnerContext::fromTypeAndId($site->ownerType, $site->ownerId)
             : null;
 
-        return OwnerQuery::applyToEloquentBuilder($query, $owner);
+        return OwnerQuery::applyToEloquentBuilder($query, $owner, $config->includeGlobal, $config->ownerTypeColumn, $config->ownerIdColumn);
     }
 
     /**
@@ -448,7 +450,9 @@ final class AffiliateOfferForm
     {
         $query->withoutGlobalScope(OwnerScope::class)->where('is_active', true);
 
-        if (! OwnerScopeConfigFactory::fromConfig('affiliate-network.owner')->enabled) {
+        $config = OwnerScopeConfigFactory::forModelClass($query->getModel()::class);
+
+        if (! $config->enabled) {
             return $query;
         }
 
@@ -463,7 +467,7 @@ final class AffiliateOfferForm
 
         $owner = OwnerContext::fromTypeAndId($site->ownerType, $site->ownerId);
 
-        return OwnerQuery::applyToEloquentBuilder($query, $owner, OwnerScopeConfigFactory::fromConfig('affiliate-network.owner')->includeGlobal);
+        return OwnerQuery::applyToEloquentBuilder($query, $owner, $config->includeGlobal, $config->ownerTypeColumn, $config->ownerIdColumn);
     }
 
     /**

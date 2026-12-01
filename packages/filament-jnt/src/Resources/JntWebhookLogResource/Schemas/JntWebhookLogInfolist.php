@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentJnt\Resources\JntWebhookLogResource\Schemas;
 
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentJnt\Resources\JntOrderResource;
 use AIArmada\Jnt\Features\Orders\Models\JntOrder;
 use AIArmada\Jnt\Features\Tracking\Models\JntWebhookLog;
@@ -100,7 +101,18 @@ final class JntWebhookLogInfolist
             Section::make('Related Order')
                 ->schema([
                     TextEntry::make('related_order_reference')
-                        ->state(fn (JntWebhookLog $record): ?string => JntOrder::query()->whereKey($record->order_id)->where('owner_type', $record->owner_type)->where('owner_id', $record->owner_id)->first()?->order_id)
+                        ->state(function (JntWebhookLog $record): ?string {
+                            $config = OwnerScopeConfigFactory::forModelClass(JntOrder::class);
+                            $recordConfig = OwnerScopeConfigFactory::forModelClass($record::class);
+                            $query = JntOrder::query()->whereKey($record->order_id);
+
+                            if ($config->enabled) {
+                                $query->where($config->ownerTypeColumn, $record->getAttribute($recordConfig->ownerTypeColumn))
+                                    ->where($config->ownerIdColumn, $record->getAttribute($recordConfig->ownerIdColumn));
+                            }
+
+                            return $query->first()?->order_id;
+                        })
                         ->label('Order ID')
                         ->icon(Heroicon::OutlinedShoppingBag)
                         ->url(fn (JntWebhookLog $record): ?string => $record->order_id

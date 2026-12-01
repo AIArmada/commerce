@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentCustomers\Resources\SegmentResource\Schemas;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Customers\Enums\CustomerStatus;
 use AIArmada\Customers\Enums\SegmentType;
 use AIArmada\Customers\Features\Segmentation\Actions\SyncManualSegmentMemberships;
@@ -49,17 +50,23 @@ final class SegmentForm
                                     ->required()
                                     ->maxLength(100)
                                     ->unique(ignoreRecord: true, modifyRuleUsing: function ($rule) {
+                                        $config = OwnerScopeConfigFactory::forModelClass(Segment::class);
+
+                                        if (! $config->enabled) {
+                                            return $rule;
+                                        }
+
                                         $owner = OwnerUiScope::resolveOwner(Segment::class);
 
                                         if ($owner !== null) {
                                             return $rule
-                                                ->where('owner_type', $owner->getMorphClass())
-                                                ->where('owner_id', $owner->getKey());
+                                                ->where($config->ownerTypeColumn, $owner->getMorphClass())
+                                                ->where($config->ownerIdColumn, $owner->getKey());
                                         }
 
                                         return $rule
-                                            ->whereNull('owner_type')
-                                            ->whereNull('owner_id');
+                                            ->whereNull($config->ownerTypeColumn)
+                                            ->whereNull($config->ownerIdColumn);
                                     }),
 
                                 Select::make('type')
@@ -183,10 +190,15 @@ final class SegmentForm
 
     protected static function ensureRecordOwnerScope(Segment $record): ?Model
     {
-        $owner = OwnerUiScope::resolveOwner(Segment::class);
+        $config = OwnerScopeConfigFactory::forModelClass($record::class);
+        $owner = OwnerUiScope::resolveOwner($record::class);
+
+        if (! $config->enabled) {
+            return $owner;
+        }
 
         if ($owner === null) {
-            abort_unless($record->owner_type === null && $record->owner_id === null, 403);
+            abort_unless($record->getAttribute($config->ownerTypeColumn) === null && $record->getAttribute($config->ownerIdColumn) === null, 403);
 
             return null;
         }

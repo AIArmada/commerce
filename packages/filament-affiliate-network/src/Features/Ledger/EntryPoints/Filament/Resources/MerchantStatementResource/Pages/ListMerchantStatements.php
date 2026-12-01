@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliateNetwork\Features\Ledger\EntryPoints\Filament\Resources\MerchantStatementResource\Pages;
 
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\GenerateMerchantStatement;
-use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use AIArmada\AffiliateNetwork\Platform\RelatedModelResolver;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
@@ -32,7 +32,7 @@ final class ListMerchantStatements extends ListRecords
                 ->form([
                     Select::make('site_id')
                         ->label('Site')
-                        ->options(fn (): array => OwnerScopeOverride::withoutIncludeGlobal(fn (): array => AffiliateSite::query()
+                        ->options(fn (): array => OwnerScopeOverride::withoutIncludeGlobal(fn (): array => RelatedModelResolver::resolve('site')::query()
                             ->orderBy('name')
                             ->pluck('name', 'id')
                             ->all()))
@@ -52,13 +52,14 @@ final class ListMerchantStatements extends ListRecords
                         ->afterOrEqual('period_start'),
                 ])
                 ->action(function (array $data): void {
-                    $site = OwnerScopeOverride::withoutIncludeGlobal(fn () => AffiliateSite::query()
+                    $site = OwnerScopeOverride::withoutIncludeGlobal(fn () => RelatedModelResolver::resolve('site')::query()
                         ->whereKey((string) $data['site_id'])
                         ->firstOrFail());
 
-                    $owner = OwnerContext::resolve();
+                    $config = OwnerScopeConfigFactory::forModelClass(RelatedModelResolver::resolve('merchant_statement'));
+                    $owner = OwnerContext::resolveConfigured($config);
 
-                    if (OwnerScopeConfigFactory::fromConfig('affiliate-network.owner')->enabled) {
+                    if ($config->enabled) {
                         OwnerContext::assertResolvedOrExplicitGlobal($owner);
                     }
 

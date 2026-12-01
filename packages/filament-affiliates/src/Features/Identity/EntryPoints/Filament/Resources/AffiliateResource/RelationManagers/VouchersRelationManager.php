@@ -41,9 +41,12 @@ final class VouchersRelationManager extends RelationManager
         $owner = $this->getOwnerRecord();
         $relation = $owner->hasMany(Voucher::class, 'affiliate_id');
 
-        if (OwnerScopeConfigFactory::fromConfig('vouchers.owner')->enabled) {
-            $relation->where('owner_type', $owner->getAttribute('owner_type'))
-                ->where('owner_id', $owner->getAttribute('owner_id'));
+        $config = OwnerScopeConfigFactory::forModelClass(Voucher::class);
+        $ownerConfig = OwnerScopeConfigFactory::forModelClass($owner::class);
+
+        if ($config->enabled) {
+            $relation->where($config->ownerTypeColumn, $owner->getAttribute($ownerConfig->ownerTypeColumn))
+                ->where($config->ownerIdColumn, $owner->getAttribute($ownerConfig->ownerIdColumn));
         }
 
         return $relation;

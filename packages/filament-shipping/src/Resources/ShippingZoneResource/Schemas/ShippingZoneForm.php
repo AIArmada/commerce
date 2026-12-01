@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentShipping\Resources\ShippingZoneResource\Schemas;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Shipping\Features\Rates\Models\ShippingZone;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
@@ -32,10 +33,20 @@ final class ShippingZoneForm
                         TextInput::make('code')
                             ->required()
                             ->rules(function ($record) {
-                                $owner = OwnerContext::resolve();
-                                $rule = Rule::unique(ShippingZone::class, 'code')
-                                    ->where('owner_type', $owner?->getMorphClass())
-                                    ->where('owner_id', $owner?->getKey());
+                                $config = OwnerScopeConfigFactory::forModelClass(ShippingZone::class);
+                                $rule = Rule::unique(ShippingZone::class, 'code');
+
+                                if ($config->enabled) {
+                                    $owner = OwnerContext::resolveConfigured($config);
+                                    OwnerContext::assertResolvedOrExplicitGlobal($owner);
+
+                                    if ($owner === null) {
+                                        $rule->whereNull($config->ownerTypeColumn)->whereNull($config->ownerIdColumn);
+                                    } else {
+                                        $rule->where($config->ownerTypeColumn, $owner->getMorphClass())
+                                            ->where($config->ownerIdColumn, $owner->getKey());
+                                    }
+                                }
 
                                 if ($record !== null) {
                                     $rule = $rule->ignore($record->id);

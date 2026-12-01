@@ -53,7 +53,7 @@ trait InteractsWithAffiliate
             return Affiliate::query()->forOwner()->whereKey($affiliateId)->first();
         };
 
-        $owner = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
+        $owner = OwnerScopeConfigFactory::forModelClass(Affiliate::class)->enabled
             ? OwnerUiScope::resolveOwner(Affiliate::class)
             : $user;
 
@@ -228,11 +228,14 @@ trait InteractsWithAffiliate
             return new Collection;
         }
 
+        $config = OwnerScopeConfigFactory::forModelClass(Voucher::class);
+        $affiliateConfig = OwnerScopeConfigFactory::forModelClass($affiliate::class);
+
         return Voucher::query()
             ->forAffiliate((string) $affiliate->getKey())
-            ->when(OwnerScopeConfigFactory::fromConfig('vouchers.owner')->enabled, fn (Builder $query): Builder => $query
-                ->where('owner_type', $affiliate->owner_type)
-                ->where('owner_id', $affiliate->owner_id))
+            ->when($config->enabled, fn (Builder $query): Builder => $query
+                ->where($config->ownerTypeColumn, $affiliate->getAttribute($affiliateConfig->ownerTypeColumn))
+                ->where($config->ownerIdColumn, $affiliate->getAttribute($affiliateConfig->ownerIdColumn)))
             ->orderByDesc('created_at')
             ->orderBy('id')
             ->limit(max(0, min($limit, 100)))

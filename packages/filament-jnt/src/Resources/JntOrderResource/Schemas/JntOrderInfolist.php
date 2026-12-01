@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentJnt\Resources\JntOrderResource\Schemas;
 
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Jnt\Features\Orders\Models\JntOrder;
 use AIArmada\Jnt\Features\Orders\Models\JntOrderItem;
 use AIArmada\Jnt\Features\Tracking\Models\JntTrackingEvent;
@@ -251,10 +252,20 @@ final class JntOrderInfolist
                 ->schema([
                     RepeatableEntry::make('trackingEvents')
                         ->label('')
-                        ->getStateUsing(fn (JntOrder $record): mixed => JntTrackingEvent::query()->where('order_id', $record->id)->where('owner_type', $record->owner_type)->where('owner_id', $record->owner_id)
-                            ->latest('scan_time')
-                            ->limit((int) config('filament-jnt.infolist.tracking_events_limit', 50))
-                            ->get())
+                        ->getStateUsing(function (JntOrder $record): mixed {
+                            $config = OwnerScopeConfigFactory::forModelClass(JntTrackingEvent::class);
+                            $recordConfig = OwnerScopeConfigFactory::forModelClass($record::class);
+                            $query = JntTrackingEvent::query()->where('order_id', $record->id);
+
+                            if ($config->enabled) {
+                                $query->where($config->ownerTypeColumn, $record->getAttribute($recordConfig->ownerTypeColumn))
+                                    ->where($config->ownerIdColumn, $record->getAttribute($recordConfig->ownerIdColumn));
+                            }
+
+                            return $query->latest('scan_time')
+                                ->limit((int) config('filament-jnt.infolist.tracking_events_limit', 50))
+                                ->get();
+                        })
                         ->schema([
                             TextEntry::make('scan_time')
                                 ->label('Time')
