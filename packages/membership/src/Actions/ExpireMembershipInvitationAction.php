@@ -32,7 +32,7 @@ final readonly class ExpireMembershipInvitationAction
                 return false;
             }
 
-            $locked->transitionTo(InvitationStatus::Expired)->save();
+            $locked->transitionStatusTo(InvitationStatus::Expired)->save();
 
             return true;
         });

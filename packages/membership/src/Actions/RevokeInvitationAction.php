@@ -32,7 +32,7 @@ final class RevokeInvitationAction
                 ->whereKey($guardedInvitation->getKey())
                 ->firstOrFail();
 
-            $lockedInvitation->transitionTo(InvitationStatus::Revoked, $actor)->save();
+            $lockedInvitation->transitionStatusTo(InvitationStatus::Revoked, $actor)->save();
         });
     }
 }
