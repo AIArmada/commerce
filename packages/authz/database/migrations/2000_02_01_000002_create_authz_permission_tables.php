@@ -98,13 +98,5 @@ return new class extends Migration
 
             $table->primary([$permissionColumnName, $roleColumnName], 'role_has_permissions_permission_id_role_id_primary');
         });
-
-        $cacheKey = config('permission.cache.key');
-
-        if (is_string($cacheKey) && $cacheKey !== '') {
-            app('cache')
-                ->store(config('permission.cache.store') !== 'default' ? config('permission.cache.store') : null)
-                ->forget($cacheKey);
-        }
     }
 };
