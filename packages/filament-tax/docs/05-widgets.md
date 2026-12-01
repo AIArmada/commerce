@@ -430,4 +430,4 @@ class CustomTaxStatsWidget extends StatsOverviewWidget
 ```
 
 All count queries in the package widgets go through Eloquent, so the `OwnerScope`
-global scope keeps them tenant-safe when `tax.features.owner.enabled` is `true`.
+global scope keeps them tenant-safe when `tax.owner.enabled` is `true`.

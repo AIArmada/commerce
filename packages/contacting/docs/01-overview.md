@@ -76,4 +76,4 @@ class Customer extends Model
 
 ## Owner scoping
 
-All three models (`ContactMethod`, `SocialProfile`, `ContactSnapshot`) are owner-scoped via `HasOwner`. Behavior is controlled by `contacting.features.owner` (`enabled`, `include_global`, `auto_assign_on_create`). Cross-tenant reads must opt out explicitly; `DB::table()` paths need `OwnerQuery` handling.
+All three models (`ContactMethod`, `SocialProfile`, `ContactSnapshot`) are owner-scoped via `HasOwner`. Behavior is controlled by `contacting.owner` (`enabled`, `include_global`, `auto_assign_on_create`). Cross-tenant reads must opt out explicitly; `DB::table()` paths need `OwnerQuery` handling.

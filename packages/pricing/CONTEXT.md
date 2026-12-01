@@ -37,7 +37,7 @@ keywords:
 ## Decide fast
 - Use when: Price resolution or list/tier management.
 - Skip when: Discount campaigns — see promotions; vouchers — see vouchers.
-- Owner/security: Owner-scoped (all 3; pricing.features.owner).
+- Owner/security: Owner-scoped (all 3; pricing.owner).
 
 ## Key surfaces
 - Models: `Price`, `PriceList`, `PriceTier`

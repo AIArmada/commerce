@@ -41,7 +41,7 @@ php artisan migrate
 
 ## Configure owner resolution
 
-Owner scoping is off by default (`products.features.owner.enabled`). For a single-tenant or global catalog no owner setup is required.
+Owner scoping is off by default (`products.owner.enabled`). For a single-tenant or global catalog no owner setup is required.
 
 For multi-tenant installs, enable owner scoping and bind an `OwnerResolverInterface` implementation so the panel can resolve the current owner:
 

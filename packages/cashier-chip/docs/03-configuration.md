@@ -41,24 +41,18 @@ The owner-scope settings mirror the multitenancy contract from `commerce-support
 
 | Key | Purpose |
 | --- | --- |
-| `features.owner.enabled` | Turn owner scoping on or off |
-| `features.owner.include_global` | Include global rows when owner mode is enabled |
-| `features.owner.auto_assign_on_create` | Auto-assign the current owner on create |
-| `features.owner.validate_billable_owner` | Re-validate billable ownership on write flows |
-| `features.owner.customer_resolver` | Custom `CustomerOwnerResolver` class for customer scoping (`null` uses the default) |
+| `owner.enabled` | Turn owner scoping on or off |
+| `owner.include_global` | Include global rows when owner mode is enabled |
+| `owner.auto_assign_on_create` | Auto-assign the current owner on create |
+| `owner.validate_billable_owner` | Re-validate billable ownership on write flows |
+| `owner.customer_resolver` | Custom `CustomerOwnerResolver` class for customer scoping (`null` uses the default) |
 
 When owner scoping is enabled, `RenewalAttempt` records inherit `owner_type` and `owner_id` from
 their parent subscription. Direct renewal-attempt queries and writes therefore require the same
 owner context as the subscription. The package migrations add the owner columns and backfill
 legacy attempts from their parent subscriptions.
 
-Owner scoping is controlled independently by `features.owner.enabled`. The application-wide
-`commerce-support.owner.enabled` switch does not widen native CHIP model, listener, or renewal
-queries: those surfaces keep using the native flag so the subscription tables, renewal attempts,
-and webhook listeners cannot disagree about whether owner columns apply. The unified
-`aiarmada/cashier` gateway layer applies its own owner decision when it resolves a linked CHIP
-billable, regardless of the native flag, so a Cashier-side owner boundary is still enforced for
-gateway lookups and refunds.
+The native `cashier-chip.owner.enabled` setting inherits `commerce-support.owner.enabled` when unset; explicit package and model overrides take precedence. The unified Cashier gateway layer independently protects the configured billable boundary.
 
 Billable customer models (`User`, `Team`) usually carry no owner tuple, so customer lists
 cannot always use owner-column constraints. The built-in
@@ -67,7 +61,7 @@ owner tuple when it defines one, self-identity (owner IS the customer), an owned
 link, or an owned subscription, and fails closed with no rows when none apply. Explicit global
 context sees global-only rows on tuple models and all rows on billables without an owner tuple.
 
-> **warning**: `features.owner.customer_resolver` is present in the shipped config but is not
+> **warning**: `owner.customer_resolver` is present in the shipped config but is not
 > consulted by the code. The built-in `DefaultCustomerOwnerResolver` is always used. To change
 > customer-to-owner mapping, bind `AIArmada\CashierChip\Billing\CustomerOwnerResolver`
 > in a service provider rather than setting this key.

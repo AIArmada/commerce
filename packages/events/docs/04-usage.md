@@ -860,7 +860,7 @@ class User extends Model implements CanOrganizeEvents
 
 ## Owner-Scoped Queries
 
-When `events.features.owner.enabled` is `true`, event roots use `HasOwner`.
+When `events.owner.enabled` is `true`, event roots use `HasOwner`.
 Event-bound children inherit the event boundary through
 `Platform\ScopesByEventOwner` (the `event_owner` global scope), series and
 template children inherit their root boundary, submissions use their target

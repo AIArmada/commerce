@@ -23,26 +23,21 @@ return [
         'currency' => 'MYR',
     ],
 
-    'features' => [
-        'owner' => [
-            'enabled' => false,
-            'include_global' => false,
-            'auto_assign_on_create' => true,
-        ],
+    'owner' => [
+        'enabled' => env('PROMOTIONS_OWNER_ENABLED'),
+        'include_global' => env('PROMOTIONS_OWNER_INCLUDE_GLOBAL'),
+        'auto_assign_on_create' => env('PROMOTIONS_OWNER_AUTO_ASSIGN_ON_CREATE'),
     ],
 ];
 ```
 
 ## Owner defaults
 
-- The package ships with `features.owner.enabled = false`; set it to `true` for owner-scoped promotions. Once enabled, reads and writes are owner-aware.
+- The package inherits global owner settings when its own keys are unset; explicitly set `owner.enabled` to override the global value. Once enabled, reads and writes are owner-aware.
 - `include_global = false` is fail-closed; owner-scoped queries do not include global rows unless explicitly requested.
 - `auto_assign_on_create = true` assigns owner automatically when an owner context exists.
 
-> **info**
-> The three `features.owner.*` values are plain literals in the shipped config, not
-> env-driven. `PROMOTIONS_JSON_COLUMN_TYPE` is the only environment variable the
-> package reads.
+The three owner settings are nullable environment overrides.
 
 Promotion owner tuples are enforced by the model and by the order-redemption listener. Cross-owner administration must enter an explicit `OwnerContext::withOwner(...)` scope.
 
@@ -64,8 +59,9 @@ If needed, override in your app-level published config. The package itself does 
 
 ```php
 $table = config('promotions.database.tables.promotions');
-$ownerEnabled = config('promotions.owner.enabled');
-$includeGlobal = config('promotions.owner.include_global');
+$scope = \AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory::fromConfig('promotions.owner');
+$ownerEnabled = $scope->enabled;
+$includeGlobal = $scope->includeGlobal;
 ```
 
 ## Evaluation time and usage limits

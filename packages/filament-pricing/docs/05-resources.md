@@ -42,7 +42,7 @@ public static function getEloquentQuery(): Builder
 {
     $query = parent::getEloquentQuery();
 
-    if (! (bool) config('pricing.features.owner.enabled', false)) {
+    if (! (bool) config('pricing.owner.enabled', false)) {
         return $query;
     }
 
@@ -50,7 +50,7 @@ public static function getEloquentQuery(): Builder
 
     return $query->forOwner(
         $owner,
-        (bool) config('pricing.features.owner.include_global', false),
+        (bool) config('pricing.owner.include_global', false),
     );
 }
 ```

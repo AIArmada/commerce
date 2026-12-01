@@ -8,7 +8,7 @@ The Filament Pricing package fully supports multitenancy, automatically scoping 
 
 ## How It Works
 
-When `pricing.features.owner.enabled` is `true`:
+When `pricing.owner.enabled` is `true`:
 
 1. **Resources** scope their queries to the current owner
 2. **Relation managers** validate foreign keys against owner scope
@@ -24,7 +24,7 @@ public static function getEloquentQuery(): Builder
 {
     $query = parent::getEloquentQuery();
 
-    if (! (bool) config('pricing.features.owner.enabled', false)) {
+    if (! (bool) config('pricing.owner.enabled', false)) {
         return $query;
     }
 
@@ -32,13 +32,13 @@ public static function getEloquentQuery(): Builder
 
     return $query->forOwner(
         $owner,
-        (bool) config('pricing.features.owner.include_global', false),
+        (bool) config('pricing.owner.include_global', false),
     );
 }
 
 private static function resolveOwner(): ?Model
 {
-    if (! (bool) config('pricing.features.owner.enabled', false)) {
+    if (! (bool) config('pricing.owner.enabled', false)) {
         return null;
     }
 
@@ -65,7 +65,7 @@ private function resolveOwner(): ?Model
     $query = OwnerQuery::applyToEloquentBuilder(
         Product::query(),
         $owner,
-        (bool) config('products.features.owner.include_global', false)
+        (bool) config('products.owner.include_global', false)
     );
 
     return LikeSearch::whereLike($query, 'name', LikeSearch::contains($search))
@@ -89,14 +89,14 @@ private function resolveOwner(): ?Model
 
 private function customerIncludesGlobal(): bool
 {
-    return (bool) config('customers.features.owner.include_global', false);
+    return (bool) config('customers.owner.include_global', false);
 }
 ```
 
 This is applied to:
-- Product searches (`products.features.owner.include_global`)
+- Product searches (`products.owner.include_global`)
 - Variant searches, via `whereHas('product', ...)` on the owning product
-- Customer searches, which use `customers.features.owner.include_global` instead
+- Customer searches, which use `customers.owner.include_global` instead
 
 ## Widget Scoping
 

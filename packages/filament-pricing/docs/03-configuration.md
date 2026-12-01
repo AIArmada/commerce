@@ -147,7 +147,7 @@ The `PricingStatsWidget` uses:
 
 ## Multitenancy Settings
 
-When `pricing.features.owner.enabled` is `true`:
+When `pricing.owner.enabled` is `true`:
 
 1. **Resources** automatically scope queries to current owner
 2. **Relation managers** validate foreign keys against owner scope

@@ -517,7 +517,7 @@ $zones = TaxZone::forOwner($owner, includeGlobal: true)->get();
 $zones = TaxZone::globalOnly()->get();
 
 // Check if owner scoping is enabled:
-if (config('tax.features.owner.enabled', false)) {
+if (config('tax.owner.enabled', false)) {
     $owner = OwnerContext::resolve();
 }
 ```

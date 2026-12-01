@@ -162,7 +162,7 @@ public function calculate(): void
     }
 
     $owner = OwnerContext::resolve();
-    $includeGlobal = (bool) config('products.features.owner.include_global', false);
+    $includeGlobal = (bool) config('products.owner.include_global', false);
 
     // Get priceable based on type — always owner-scoped
     $priceable = $input['product_type'] === 'product'
@@ -302,10 +302,10 @@ protected function getStats(): array
     if (class_exists(Promotion::class)) {
         $promotionQuery = Promotion::query();
 
-        if ((bool) config('promotions.features.owner.enabled', false)) {
+        if ((bool) config('promotions.owner.enabled', false)) {
             $promotionQuery = $promotionQuery->forOwner(
                 OwnerContext::resolve(),
-                (bool) config('promotions.features.owner.include_global', false),
+                (bool) config('promotions.owner.include_global', false),
             );
         }
 

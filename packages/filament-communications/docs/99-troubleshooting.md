@@ -14,7 +14,7 @@ title: Troubleshooting
 
 All queries use `getEloquentQuery()` with owner-aware scoping. If data appears incorrect:
 
-1. Verify `communications.features.owner` configuration
+1. Verify `communications.owner` configuration
 2. Check the current owner context
 
 ## Missing resources

@@ -141,7 +141,7 @@ Use this package when you need the source-of-truth catalog domain: products, var
 
 ## Owner semantics
 
-When `products.features.owner.enabled` is on, tenant-owned reads and writes follow the hardened `commerce-support` rules:
+When `products.owner.enabled` is on, tenant-owned reads and writes follow the hardened `commerce-support` rules:
 
 - normal reads rely on the owner scope or `forOwner()`
 - global-only reads use `globalOnly()`

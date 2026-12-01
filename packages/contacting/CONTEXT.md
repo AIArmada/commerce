@@ -39,7 +39,7 @@ keywords:
 ## Decide fast
 - Use when: Storing contact points or social handles on any model.
 - Skip when: Message sending history — see communications.
-- Owner/security: Owner-scoped (all 3 models; features.owner config).
+- Owner/security: Owner-scoped (all 3 models; owner config).
 - Contact rows are the sole canonical multi-value/history surface. Consumer
   models must not persist duplicate native email/phone columns or fall back to
   them.

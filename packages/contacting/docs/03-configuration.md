@@ -52,12 +52,13 @@ then the config value.
 ## Features
 
 ```php
+'owner' => [
+    'enabled' => env('CONTACTING_OWNER_ENABLED'),
+    'include_global' => env('CONTACTING_OWNER_INCLUDE_GLOBAL'),
+    'auto_assign_on_create' => env('CONTACTING_OWNER_AUTO_ASSIGN'),
+],
+
 'features' => [
-    'owner' => [
-        'enabled' => env('CONTACTING_OWNER_ENABLED', true),
-        'include_global' => env('CONTACTING_OWNER_INCLUDE_GLOBAL', false),
-        'auto_assign_on_create' => env('CONTACTING_OWNER_AUTO_ASSIGN', true),
-    ],
     'contact_snapshots' => env('CONTACTING_SNAPSHOTS_ENABLED', true),
     'strict_social_platforms' => false,
     'strict_contact_types' => false,

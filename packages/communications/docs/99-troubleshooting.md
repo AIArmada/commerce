@@ -36,14 +36,14 @@ php artisan vendor:publish --provider="AIArmada\Communications\CommunicationsSer
 
 If queries return unexpected results:
 
-1. Verify `communications.features.owner.enabled` matches your tenancy model
+1. Verify `communications.owner.enabled` matches your tenancy model
 2. Check that `OwnerContext::withOwner()` wraps the operation
 3. For raw `DB::table()` queries, apply `OwnerQuery::applyToQueryBuilder()`
 
 ## Inbox entries are missing
 
 1. Confirm the recipient model uses `HasInbox`
-2. Confirm `communications.features.owner.enabled` matches your owner context
+2. Confirm `communications.owner.enabled` matches your owner context
 3. Check that the inbox was created through `DispatchInboxNotificationAction` or `AIArmada\Communications\Features\Inbox\Actions\ManageInboxEntries`
 4. Verify the `communications.inbox-index` component is registered when you expect the Livewire screen
 

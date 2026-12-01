@@ -38,7 +38,7 @@ The `aiarmada/tax` package owns zone-based tax calculation, tax configuration da
 
 ## Owner scoping and security notes
 
-- Owner enforcement is controlled by `tax.features.owner.enabled`, `tax.features.owner.include_global`, and `tax.features.owner.auto_assign_on_create`
+- Owner enforcement is controlled by `tax.owner.enabled`, `tax.owner.include_global`, and `tax.owner.auto_assign_on_create`
 - Missing owner context is not the same as global access; non-request surfaces should set owner context explicitly through `commerce-support`
 - Packages that submit zone, class, rate, or exemption identifiers must validate them in the current owner scope instead of trusting filtered UI options
 

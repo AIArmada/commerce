@@ -231,7 +231,7 @@ single immutable `RecordReference` identifying the subscription. `SubscriptionRe
 
 ## Owner Scoping
 
-When `cashier-chip.features.owner.enabled` is true, every listener returns early if no owner is
+When `cashier-chip.owner.enabled` is true, every listener returns early if no owner is
 resolved. The CHIP package resolves the owner from `brand_id` before dispatching and wraps handling
 in `OwnerContext::withOwner()`.
 

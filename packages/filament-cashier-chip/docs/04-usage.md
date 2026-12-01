@@ -178,7 +178,7 @@ Statuses are CHIP purchase statuses, colored by
 ## Owner Scoping
 
 All resources automatically apply owner scoping when
-`cashier-chip.features.owner.enabled` is true. Subscription and invoice queries
+`cashier-chip.owner.enabled` is true. Subscription and invoice queries
 use owner-column constraints. Customer queries use the configured customer
 resolver because billable models often carry no owner tuple:
 
@@ -190,7 +190,7 @@ resolver because billable models often carry no owner tuple:
 Explicit global context sees global-only rows on tuple models and all rows on
 billables without an owner tuple. Record actions on the customer view page
 revalidate the record through the same resolver and throw on cross-tenant
-access. Point `cashier-chip.features.owner.customer_resolver` at a custom
+access. Point `cashier-chip.owner.customer_resolver` at a custom
 `AIArmada\CashierChip\Billing\CustomerOwnerResolver` implementation
 when the default mapping does not fit.
 

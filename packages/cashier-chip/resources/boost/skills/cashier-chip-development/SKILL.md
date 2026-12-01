@@ -7,7 +7,7 @@ description: Develop Cashier CHIP integrations using Laravel Dune feature bounda
 
 - Subscription renewal claims, settlement and reconciliation belong to the Subscriptions feature. Preserve owner context and the frozen renewal amount.
 - Use concrete Actions rather than writing subscription or renewal state from entry points.
-- Customer sync runs in Cashier CHIP, not the Filament adapter. An unresolved owner must not become an implicit global job. Owner mode is enabled by either `cashier-chip.features.owner.enabled` or `commerce-support.owner.enabled`.
+- Customer sync runs in Cashier CHIP, not the Filament adapter. An unresolved owner must not become an implicit global job. Owner mode is enabled by either `cashier-chip.owner.enabled` or `commerce-support.owner.enabled`.
 - Do not retry an ambiguous remote charge using a new idempotency key.
 
 ```php

@@ -86,7 +86,7 @@ Common issues and solutions for the Filament Tax plugin.
 1. **Owner scoping active?**
    ```php
    // Check config
-   config('tax.features.owner.enabled');
+   \AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory::fromConfig('tax.owner')->enabled;
    
    // If enabled, verify owner context
    use AIArmada\CommerceSupport\Support\OwnerContext;

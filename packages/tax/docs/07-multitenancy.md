@@ -59,7 +59,7 @@ When `owner.enabled` is `true`:
 | `TaxRate` | `owner_type`, `owner_id` |
 | `TaxExemption` | `owner_type`, `owner_id` |
 
-All three read their boundary from `tax.features.owner`, so they are scoped independently
+All three read their boundary from `tax.owner`, so they are scoped independently
 rather than inherited from `TaxZone`.
 
 ## Global Tax Zones
@@ -150,7 +150,7 @@ Deleting an owner class only reassigns that owner's rates within the same owner 
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 
 it('scopes tax zones to owner', function () {
-    config(['tax.features.owner.enabled' => true]);
+    config(['tax.owner.enabled' => true]);
 
     $teamA = Team::factory()->create();
     $teamB = Team::factory()->create();
