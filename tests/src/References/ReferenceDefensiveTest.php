@@ -212,3 +212,43 @@ test('effective contributors respect suppressed global parent inheritance', func
         ->and(OwnerContext::withOwner($owner, fn (): array => $edition->effectiveContributors(ReferenceContributorRole::Author)->pluck('contributor_id')->all()))
         ->toBe([(string) $author->getKey()]);
 });
+
+
+test('supports explicit host lifecycle and part vocabularies without weakening the default model', function (): void {
+    config()->set('references.owner.enabled', false);
+
+    $host = new class extends Reference
+    {
+        protected function casts(): array
+        {
+            return [...parent::casts(), 'status' => 'string'];
+        }
+
+        protected function acceptsReferenceStatus(string $status): bool
+        {
+            return $status === 'reviewed';
+        }
+
+        protected function acceptsReferencePartType(string $type): bool
+        {
+            return $type === 'host-section';
+        }
+    };
+
+    $host->forceFill([
+        'type' => ReferenceType::Book,
+        'status' => 'reviewed',
+        'title' => 'Host workflow',
+        'reference_parts' => [['type' => 'host-section', 'value' => null, 'label' => 'Introduction']],
+    ]);
+
+    expect($host->save())->toBeTrue()
+        ->and($host->getRawOriginal('status'))->toBe('reviewed');
+
+    expect(fn (): bool => $host->forceFill(['status' => 'unknown'])->save())
+        ->toThrow(ValidationException::class, 'Invalid reference status');
+
+    expect(fn (): bool => makeDefensiveReference('Default reference')->forceFill([
+        'reference_parts' => [['type' => 'host-section', 'value' => '1']],
+    ])->save())->toThrow(ValidationException::class, 'Invalid reference_parts');
+});
