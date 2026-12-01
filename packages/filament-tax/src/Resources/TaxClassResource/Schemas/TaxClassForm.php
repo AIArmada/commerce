@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentTax\Resources\TaxClassResource\Schemas;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Tax\Models\TaxClass;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -42,17 +43,23 @@ final class TaxClassForm
                             ->maxLength(50)
                             ->disabled(fn (string $operation): bool => $operation !== 'create')
                             ->unique(ignoreRecord: true, modifyRuleUsing: function (Unique $rule): Unique {
+                                $config = OwnerScopeConfigFactory::forModelClass(TaxClass::class);
+
+                                if (! $config->enabled) {
+                                    return $rule;
+                                }
+
                                 $owner = OwnerUiScope::resolveOwner(TaxClass::class);
 
                                 if ($owner !== null) {
                                     return $rule
-                                        ->where('owner_type', $owner->getMorphClass())
-                                        ->where('owner_id', $owner->getKey());
+                                        ->where($config->ownerTypeColumn, $owner->getMorphClass())
+                                        ->where($config->ownerIdColumn, $owner->getKey());
                                 }
 
                                 return $rule
-                                    ->whereNull('owner_type')
-                                    ->whereNull('owner_id');
+                                    ->whereNull($config->ownerTypeColumn)
+                                    ->whereNull($config->ownerIdColumn);
                             }),
 
                         Textarea::make('description')
