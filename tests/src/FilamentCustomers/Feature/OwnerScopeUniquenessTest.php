@@ -76,7 +76,7 @@ it('uses configured owner columns for form uniqueness', function (string $form, 
 
     $owner = User::factory()->create();
 
-    OwnerContext::withOwner($owner, function () use ($form, $model, $field): void {
+    OwnerContext::withOwner($owner, function () use ($owner, $form, $model, $field): void {
         $schema = $form::configure(Schema::make(ownerScopeUniquenessSchemaLivewire())->model($model));
         $input = collect($schema->getFlatComponents())->first(fn (Component $component): bool => $component instanceof TextInput && $component->getName() === $field);
 
