@@ -11,9 +11,8 @@ This index intentionally points only to **current** documentation.
 
 1. `packages/*/docs/*.md` are the canonical source for package behavior, configuration, extension points, and admin UI.
 2. `docs/*.md` and active subfolders under `docs/` are ecosystem guides, onboarding, operations, and cross-package context.
-3. Historical implementation context should come from Git history, targeted audits, or the repository memory files under `memories/repo/`.
-4. `memories/**/*` is assistant working memory, not product documentation.
-5. `stubs/**/*` contains static-analysis support files, not runtime implementation.
+3. Historical implementation context comes from Git history; verified outstanding work belongs in GitHub Issues.
+4. `stubs/**/*` contains static-analysis support files, not runtime implementation.
 
 ## Current root-level guides
 
@@ -102,4 +101,4 @@ This index intentionally points only to **current** documentation.
 
 ## Need history?
 
-Use Git history or repository memory files when you need older implementation context. Current package behavior should always be taken from the package docs listed above.
+Use Git history when you need older implementation context. Current package behavior should always be taken from the package docs listed above.

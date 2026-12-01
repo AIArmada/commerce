@@ -6,6 +6,7 @@ These files are intentionally split by concern for easier maintenance. Read and 
 - `00-overview` — contract, runtime baseline, verification baseline, repo navigation.
 - `general` — agent interaction, planning, change shape, proof, git safety.
 - `development` — tooling scope, code conventions, compatibility policy.
+- `no-leftovers` — removal of obsolete implementation, temporary artifacts, and stale documentation.
 - `database` — schema, columns, lifecycle timestamps, migrations, persistence policy.
 - `model` — Eloquent base contract, relations, state-machine wiring.
 - `config` — config keys, section order, JSON column type.
