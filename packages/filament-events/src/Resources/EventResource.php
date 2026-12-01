@@ -6,6 +6,7 @@ namespace AIArmada\FilamentEvents\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Events\Contracts\EventCloneService;
 use AIArmada\Events\Contracts\EventLifecycleWorkflow;
 use AIArmada\Events\Data\EventVisibility;
@@ -292,17 +293,19 @@ class EventResource extends Resource
                 ->schema([
                     TextInput::make('title')->required()->maxLength(255),
                     TextInput::make('slug')->required()->maxLength(255)->unique(ignoreRecord: true, modifyRuleUsing: static function (Unique $rule): Unique {
-                        if (! Event::ownerScopeConfig()->enabled) {
+                        $config = OwnerScopeConfigFactory::forModelClass(ModelResolver::eventClass());
+
+                        if (! $config->enabled) {
                             return $rule;
                         }
 
                         $owner = OwnerContext::resolve();
 
                         if (! $owner instanceof Model) {
-                            return $rule->whereNull('owner_type')->whereNull('owner_id');
+                            return $rule->whereNull($config->ownerTypeColumn)->whereNull($config->ownerIdColumn);
                         }
 
-                        return $rule->where('owner_type', $owner->getMorphClass())->where('owner_id', $owner->getKey());
+                        return $rule->where($config->ownerTypeColumn, $owner->getMorphClass())->where($config->ownerIdColumn, $owner->getKey());
                     }),
                     Textarea::make('summary')->rows(3),
                     Textarea::make('description')->rows(5),

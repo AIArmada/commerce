@@ -25,7 +25,7 @@ final class EventTemplatePolicy
 
     public function create(Authenticatable $actor): bool
     {
-        return $this->canCreateForOwner($actor);
+        return $this->canCreateForOwner($actor, EventTemplate::class);
     }
 
     public function update(Authenticatable $actor, EventTemplate $template): bool
@@ -40,12 +40,12 @@ final class EventTemplatePolicy
 
     private function canManageTemplate(Authenticatable $actor, EventTemplate $template, string $ability): bool
     {
-        if (! $this->eventOwnerScopeEnabled()) {
+        if (! $this->eventOwnerScopeEnabled(EventTemplate::class)) {
             return true;
         }
 
         $owner = $template->getRelationValue('owner');
 
-        return $owner instanceof Model && $this->canManageOwnerTarget($actor, $ability, $owner);
+        return $owner instanceof Model && $this->canManageOwnerTarget($actor, $ability, $owner, EventTemplate::class);
     }
 }

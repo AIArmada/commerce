@@ -70,7 +70,10 @@ final class EventItineraryItem extends Model
     /** @return BelongsTo<Event, $this> */
     public function event(): BelongsTo
     {
-        return $this->belongsTo(Event::class, 'event_id');
+        /** @var class-string<Event> $eventClass */
+        $eventClass = ModelResolver::eventClass();
+
+        return $this->belongsTo($eventClass, 'event_id');
     }
 
     /** @return BelongsTo<EventOccurrence, $this> */

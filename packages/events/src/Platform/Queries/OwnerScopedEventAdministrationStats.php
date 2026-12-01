@@ -31,7 +31,7 @@ final readonly class OwnerScopedEventAdministrationStats implements EventAdminis
             ->toBase()
             ->first();
 
-        $ownerScopeAddsEventExistence = OwnerScopeConfigFactory::fromConfig('events.owner')->enabled;
+        $ownerScopeAddsEventExistence = OwnerScopeConfigFactory::forModelClass($eventClass)->enabled;
 
         $occurrences = $occurrenceClass::query()
             ->when(! $ownerScopeAddsEventExistence, fn ($query) => $query->whereHas('event'))

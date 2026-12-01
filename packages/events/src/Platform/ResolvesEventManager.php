@@ -34,13 +34,16 @@ trait ResolvesEventManager
         return $user instanceof Model && $this->sameModel($user, $owner);
     }
 
-    private function canManageOwnerTarget(mixed $user, string $ability, ?Model $target): bool
+    /**
+     * @param  class-string<Model>|null  $modelClass
+     */
+    private function canManageOwnerTarget(mixed $user, string $ability, ?Model $target, ?string $modelClass = null): bool
     {
         if (! $target instanceof Model) {
             return false;
         }
 
-        if (! $this->eventOwnerScopeEnabled()) {
+        if (! $this->eventOwnerScopeEnabled($modelClass)) {
             return true;
         }
 
@@ -51,9 +54,12 @@ trait ResolvesEventManager
         return $user instanceof Model && $this->sameModel($user, $target);
     }
 
-    private function canCreateForOwner(mixed $user): bool
+    /**
+     * @param  class-string<Model>|null  $modelClass
+     */
+    private function canCreateForOwner(mixed $user, ?string $modelClass = null): bool
     {
-        if (! $this->eventOwnerScopeEnabled()) {
+        if (! $this->eventOwnerScopeEnabled($modelClass)) {
             return true;
         }
 
@@ -70,9 +76,12 @@ trait ResolvesEventManager
         return $user instanceof Model && $this->sameModel($user, $owner);
     }
 
-    private function eventOwnerScopeEnabled(): bool
+    /**
+     * @param  class-string<Model>|null  $modelClass
+     */
+    private function eventOwnerScopeEnabled(?string $modelClass = null): bool
     {
-        return OwnerScopeConfigFactory::fromConfig('events.owner')->enabled;
+        return OwnerScopeConfigFactory::forModelClass($modelClass ?? ModelResolver::eventClass())->enabled;
     }
 
     private function sameModel(Model $left, Model $right): bool

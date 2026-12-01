@@ -70,7 +70,7 @@ final class EventQueryService
     public function findByOwner(Model $owner, int $limit = self::DEFAULT_LIMIT): Collection
     {
         $eventClass = ModelResolver::eventClass();
-        $config = OwnerScopeConfigFactory::fromConfig('events.owner');
+        $config = OwnerScopeConfigFactory::forModelClass($eventClass);
 
         $query = OwnerQuery::applyToEloquentBuilder(
             $eventClass::query(),

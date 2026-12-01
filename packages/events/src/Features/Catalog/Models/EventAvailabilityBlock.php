@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Events\Features\Catalog\Models;
 
 use AIArmada\Events\Database\Factories\EventAvailabilityBlockFactory;
+use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Events\Platform\ScopesByEventOwner;
 use Carbon\CarbonImmutable;
 use Eloquent;
@@ -89,7 +90,10 @@ final class EventAvailabilityBlock extends Model
      */
     public function event(): BelongsTo
     {
-        return $this->belongsTo(Event::class);
+        /** @var class-string<Event> $eventClass */
+        $eventClass = ModelResolver::eventClass();
+
+        return $this->belongsTo($eventClass, 'event_id');
     }
 
     protected static function eventOwnerMorphRelation(): string

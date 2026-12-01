@@ -61,6 +61,11 @@ final class EventTemplateItem extends Model
         return $this->belongsTo(EventTemplate::class, 'event_template_id');
     }
 
+    protected static function eventOwnerRootClass(): string
+    {
+        return EventTemplate::class;
+    }
+
     protected static function eventOwnerRelation(): string
     {
         return 'template';
