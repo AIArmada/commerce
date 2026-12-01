@@ -81,7 +81,6 @@ it('shows and manages CHIP subscriptions in the customer portal', function (): v
         'password' => bcrypt('secret'),
     ]);
 
-    // Align owner context with the current customer.
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($user));
 
     CashierChip::useCustomerModel($userModel);

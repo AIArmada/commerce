@@ -25,6 +25,5 @@ final class FilamentCashierServiceProvider extends PackageServiceProvider
 
     public function packageBooted(): void
     {
-        //
     }
 }

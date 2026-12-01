@@ -702,8 +702,6 @@ it('R5 refuses overturn when the frozen cap quota is exhausted', function (): vo
 
     expect($second->outcome)->toBe(RewardEvaluationOutcome::Rejected);
 
-    // The source later verifies, so the overturn reaches the frozen cap
-    // quota instead of failing its source gates.
     $reader->seed(RewardLedgerFixtures::fact('src-r5f-2', $memberId));
 
     $opened = OpenRewardAppealAction::run($second->award, 'user', $memberId, 'member', 'please', null, CarbonImmutable::parse('2026-06-20T00:00:00Z'));

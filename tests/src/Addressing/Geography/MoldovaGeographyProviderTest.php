@@ -31,11 +31,9 @@ it('pins the B20 GN-admin1 leg fixes: Basarabeasca, Bender zone, Roghi, MD-5219'
 
     $primary = fn (string $code) => $byCode->get($code)->where('isPrimary', true)->first()->areaSourceId;
 
-    // Basarabeasca unfolded from Cimișlia; Troițcoe correctly stays.
     expect($primary('MD-6701'))->toBe('md:district:basarabeasca')
         ->and($primary('MD-6716'))->toBe('md:district:basarabeasca')
         ->and($primary('MD-6717'))->toBe('md:district:cimislia')
-        // Right-bank Bender zone out of Transnistria (de-jure Law 764).
         ->and($primary('MD-3200'))->toBe('md:city:bender')
         ->and($primary('MD-3251'))->toBe('md:district:anenii-noi')
         ->and($primary('MD-3252'))->toBe('md:city:bender')
@@ -43,7 +41,6 @@ it('pins the B20 GN-admin1 leg fixes: Basarabeasca, Bender zone, Roghi, MD-5219'
         ->and($primary('MD-3351'))->toBe('md:district:causeni')
         ->and($primary('MD-5714'))->toBe('md:district:causeni')
         ->and($primary('MD-4523'))->toBe('md:district:dubasari')
-        // Stepanovca leg deleted; Lazo code added.
         ->and($byCode->get('MD-5222'))->toHaveCount(1)
         ->and($primary('MD-5219'))->toBe('md:district:drochia');
 });

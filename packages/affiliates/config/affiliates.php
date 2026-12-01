@@ -37,38 +37,16 @@ $tables = [
 ];
 
 return [
-    /*
-    |--------------------------------------------------------------------------
-    | Database
-    |--------------------------------------------------------------------------
-    */
     'database' => [
         'table_prefix' => $tablePrefix,
         'tables' => $tables,
         'json_column_type' => env('AFFILIATES_JSON_COLUMN_TYPE', 'jsonb'),
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Defaults
-    |--------------------------------------------------------------------------
-    |
-    | Commission calculations store amounts in the smallest unit (cents).
-    | Configure the fallback ISO currency and rounding precision (basis points
-    | for percentage commissions).
-    |
-    */
-
     'currency' => [
         'default' => env('AFFILIATES_DEFAULT_CURRENCY', 'MYR'),
         'percentage_scale' => env('AFFILIATES_PERCENTAGE_SCALE', 100), // basis points (100 = 1%)
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Features / Behavior
-    |--------------------------------------------------------------------------
-    */
 
     'features' => [
         'cart_integration' => [
@@ -82,30 +60,9 @@ return [
         ],
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Notifications
-    |--------------------------------------------------------------------------
-    |
-    | Managed notifications via aiarmada/communications when installed
-    | (program joins, conversions). On by default; silent when the
-    | communications package is absent regardless of this flag.
-    |
-    */
     'notifications' => [
         'enabled' => env('AFFILIATES_NOTIFICATIONS_ENABLED', true),
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Ownership (Multi-Tenancy)
-    |--------------------------------------------------------------------------
-    |
-    | When enabled, affiliates/attributions/conversions are automatically scoped
-    | to the current owner. The OwnerResolverInterface binding is provided by
-    | commerce-support.
-    |
-    */
 
     'owner' => [
         'enabled' => env('AFFILIATES_OWNER_ENABLED'),
@@ -113,31 +70,10 @@ return [
         'auto_assign_on_create' => env('AFFILIATES_OWNER_AUTO_ASSIGN'),
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Cart Integration
-    |--------------------------------------------------------------------------
-    |
-    | Affiliate attribution is stored in normalized tables. Cart attribution
-    | hydration is exposed through the CartBridge integration.
-    |
-    */
-
     'cart' => [
         // Enable affiliate customer discounts as cart conditions
         'customer_discounts_enabled' => env('AFFILIATES_CUSTOMER_DISCOUNTS_ENABLED', false),
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Cookie Tracking
-    |--------------------------------------------------------------------------
-    |
-    | Persist affiliate visits even before a cart exists by dropping a tracking
-    | cookie. Configure the cookie name, lifetime, and auto-registration of the
-    | middleware that captures affiliate query parameters.
-    |
-    */
 
     'cookies' => [
         'enabled' => env('AFFILIATES_COOKIES_ENABLED', true),
@@ -154,16 +90,6 @@ return [
         'require_consent' => env('AFFILIATES_COOKIES_REQUIRE_CONSENT', false),
         'consent_cookie' => env('AFFILIATES_COOKIES_CONSENT_COOKIE', 'affiliate_consent'),
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Public Pages
-    |--------------------------------------------------------------------------
-    |
-    | Provide package-owned primitives for public referral entry routes,
-    | request-scoped referral context, and shared banner data on public pages.
-    |
-    */
 
     'public_pages' => [
         'enabled' => env('AFFILIATES_PUBLIC_PAGES_ENABLED', true),
@@ -182,24 +108,12 @@ return [
         ],
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Voucher Integration
-    |--------------------------------------------------------------------------
-    */
-
     'integrations' => [
         'vouchers' => [
             'attach_on_apply' => env('AFFILIATES_ATTACH_ON_VOUCHER', true),
             'match_default_voucher_code' => env('AFFILIATES_MATCH_DEFAULT_VOUCHER', true),
         ],
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Commission Settings
-    |--------------------------------------------------------------------------
-    */
 
     'commissions' => [
         'auto_approve' => env('AFFILIATES_AUTO_APPROVE', false),
@@ -233,12 +147,6 @@ return [
         ],
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Tracking Defaults
-    |--------------------------------------------------------------------------
-    */
-
     'tracking' => [
         'attribution_ttl_days' => env('AFFILIATES_ATTRIBUTION_TTL_DAYS', 30),
         'max_attributions_per_identifier' => env('AFFILIATES_ATTRIBUTION_MAX', 5),
@@ -256,12 +164,6 @@ return [
         ],
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Events
-    |--------------------------------------------------------------------------
-    */
-
     'events' => [
         'dispatch_attributed' => env('AFFILIATES_EVENT_ATTRIBUTED', true),
         // Open-registration auto-approval listens for this event: disabling
@@ -269,12 +171,6 @@ return [
         'dispatch_conversion' => env('AFFILIATES_EVENT_CONVERSION', true),
         'dispatch_webhooks' => env('AFFILIATES_EVENT_WEBHOOKS', false),
     ],
-
-    /*
-|--------------------------------------------------------------------------
-| Webhooks
-|--------------------------------------------------------------------------
-*/
 
     'webhooks' => [
         'signature_secret' => env('AFFILIATES_WEBHOOK_SIGNATURE_SECRET'),
@@ -289,13 +185,6 @@ return [
         ],
     ],
 
-    /*
-|--------------------------------------------------------------------------
-| Links
-|--------------------------------------------------------------------------
-*/
-
-    // Public Handles
     'handles' => [
         'allow_custom' => true,
     ],
@@ -306,30 +195,12 @@ return [
         'allowed_hosts' => array_filter(explode(',', (string) env('AFFILIATES_LINK_ALLOWED_HOSTS', ''))),
     ],
 
-    /*
-|--------------------------------------------------------------------------
-| Public API
-|--------------------------------------------------------------------------
-*/
-
     'api' => [
         'enabled' => env('AFFILIATES_API_ENABLED', false),
         'prefix' => env('AFFILIATES_API_PREFIX', 'api/affiliates'),
         'middleware' => ['api', 'throttle:60,1'],
         'token' => env('AFFILIATES_API_TOKEN'), // static bearer token, required
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Affiliate Network Merchant SDK
-    |--------------------------------------------------------------------------
-    |
-    | Connection details for reporting sales to an affiliate network via
-    | NetworkPostbackGateway, plus the referral-capture settings used by the
-    | CaptureNetworkReferral middleware. Only needed on merchant stores
-    | that sell through a network marketplace.
-    |
-    */
 
     'merchant' => [
         'network_url' => env('AFFILIATE_NETWORK_URL'),
@@ -344,12 +215,6 @@ return [
         'timeout_seconds' => env('AFFILIATE_NETWORK_TIMEOUT', 8),
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Tax
-    |--------------------------------------------------------------------------
-    */
-
     'tax' => [
         'storage_disk' => env('AFFILIATES_TAX_STORAGE_DISK', 'local'),
         'pdf_driver' => env('AFFILIATES_TAX_PDF_DRIVER', 'browsershot'),
@@ -362,12 +227,6 @@ return [
             'tin' => env('AFFILIATES_TAX_PAYER_TIN', ''),
         ],
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Bonuses
-    |--------------------------------------------------------------------------
-    */
 
     'bonuses' => [
         'top_performer' => [
@@ -401,12 +260,6 @@ return [
         ],
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Fraud Detection
-    |--------------------------------------------------------------------------
-    */
-
     'fraud' => [
         'enabled' => env('AFFILIATES_FRAUD_ENABLED', true),
         'blocking_threshold' => env('AFFILIATES_FRAUD_BLOCK_THRESHOLD', 100),
@@ -427,27 +280,10 @@ return [
         ],
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Upline / MLM Settings
-    |--------------------------------------------------------------------------
-    */
-
     'upline' => [
         'enabled' => env('AFFILIATES_UPLINE_ENABLED', true),
         'max_depth' => env('AFFILIATES_UPLINE_MAX_DEPTH', 10),
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Registration & Approval
-    |--------------------------------------------------------------------------
-    |
-    | Configure self-registration for affiliates. The owner model determines
-    | the polymorphic relationship owner. Approval mode controls how new
-    | affiliate registrations are handled.
-    |
-    */
 
     'registration' => [
         'enabled' => env('AFFILIATES_REGISTRATION_ENABLED', true),
@@ -456,16 +292,6 @@ return [
         'default_commission_rate' => env('AFFILIATES_REGISTRATION_COMMISSION_RATE', 1000), // 10% in basis points
         'open_approval_min_commission_minor' => env('AFFILIATES_OPEN_APPROVAL_MIN_COMMISSION', 0), // qualifying conversion must exceed this
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Program Catalog (network sync source)
-    |--------------------------------------------------------------------------
-    |
-    | Read-only snapshot consumed by affiliate-network (shared DB or HTTP).
-    | max_subjects caps snapshot size per program; paginate later if needed.
-    |
-    */
 
     'catalog' => [
         'enabled' => env('AFFILIATES_CATALOG_ENABLED', true),

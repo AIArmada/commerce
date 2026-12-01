@@ -69,7 +69,6 @@ class VietnamGeographyProvider implements CountryAddressAreaMetadataProvider, Co
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Vietnamese administrative terms.
         return [
             'province' => 'Tỉnh',
             'municipality' => 'Thành phố',

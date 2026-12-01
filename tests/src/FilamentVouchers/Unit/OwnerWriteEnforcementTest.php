@@ -61,7 +61,6 @@ it('keeps global rows global on update when owner mode enabled', function (): vo
     expect($voucher->owner_type)->toBeNull();
     expect($voucher->owner_id)->toBeNull();
 
-    // Attempting to update owner fields on a global row should throw
     $voucher->owner_type = $ownerA->getMorphClass();
     $voucher->owner_id = (string) $ownerA->getKey();
 
@@ -99,7 +98,6 @@ it('prevents changing ownership on update when owner mode enabled', function ():
     expect($voucher->owner_type)->toBe($ownerA->getMorphClass());
     expect((string) $voucher->owner_id)->toBe((string) $ownerA->getKey());
 
-    // Attempting to change the owner should preserve original and throw
     $voucher->refresh();
     $voucher->owner_type = $ownerB->getMorphClass();
     $voucher->owner_id = (string) $ownerB->getKey();

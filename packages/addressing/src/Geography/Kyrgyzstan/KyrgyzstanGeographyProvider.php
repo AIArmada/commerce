@@ -69,7 +69,6 @@ class KyrgyzstanGeographyProvider implements CountryAddressAreaMetadataProvider,
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Kyrgyz administrative terms.
         return [
             'region' => 'Oblus',
             'city' => 'Shaar',

@@ -36,7 +36,6 @@ final class CalculateTaxStep extends AbstractCheckoutStep
 
     public function canSkip(CheckoutSession $session): bool
     {
-        // Skip if tax package is not installed or disabled
         return $this->taxAdapter === null
             || ! config('checkout.integrations.tax.enabled', true);
     }
@@ -47,7 +46,6 @@ final class CalculateTaxStep extends AbstractCheckoutStep
             return $this->skipped('Tax calculation not available');
         }
 
-        // Calculate tax based on shipping address/billing address
         $taxResult = $this->taxAdapter->calculateTax($session);
 
         $taxData = [

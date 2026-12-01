@@ -47,7 +47,6 @@ describe('SegmentationService', function (): void {
 
     describe('rebuildAllSegments', function (): void {
         it('returns results for automatic segments', function (): void {
-            // Create an automatic segment
             Segment::create([
                 'name' => 'Rebuild All ' . uniqid(),
                 'slug' => 'rebuild-all-' . uniqid(),
@@ -138,13 +137,10 @@ describe('SegmentationService', function (): void {
                 'status' => CustomerStatus::Active,
             ]);
 
-            // Add to manual segment
             $customer->segments()->attach($manualSegment->id);
 
-            // Evaluate customer
             $this->service->evaluateCustomer($customer);
 
-            // Manual membership should be preserved
             expect($customer->fresh()->segments->pluck('id'))->toContain($manualSegment->id);
         });
     });

@@ -12,7 +12,6 @@ it('pins the verified Reunion tree of 4 districts and 24 communes', function ():
     expect($areas->where('level', 1))->toHaveCount(4)
         ->and($areas->where('type', 'commune'))->toHaveCount(24);
 
-    // INSEE commune codes + WP arrondissement parents, exact.
     expect($byId->get('re:commune:saint-denis')->code)->toBe('97411')
         ->and($byId->get('re:commune:saint-pierre')->code)->toBe('97416')
         ->and($byId->get('re:commune:saint-paul')->code)->toBe('97415')
@@ -33,9 +32,6 @@ it('bundles the 37 Reunion postcodes with the 97490 fix and no 97428', function 
 
     $byCode = $postcodes->keyBy->code;
 
-    // B7 swap: 97428 phantom out (absent from Hexasmal, GeoNames
-    // RE.txt, and BAN), 97490 Sainte-Clotilde in (all three carry
-    // it for Saint-Denis). Hexasmal mapping, exact.
     expect($byCode->has('97428'))->toBeFalse()
         ->and((string) $byCode->get('97490')->areaSourceId)->toBe('re:commune:saint-denis')
         ->and((string) $byCode->get('97400')->areaSourceId)->toBe('re:commune:saint-denis')

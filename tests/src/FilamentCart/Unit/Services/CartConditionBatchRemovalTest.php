@@ -51,7 +51,6 @@ describe('RemoveStoredConditions action', function (): void {
             'attributes' => ['condition_id' => $storedCondition->id],
         ]);
 
-        // Create Real Cart with Mocked Storage
         $storage = Mockery::mock(StorageInterface::class);
         $storageSnapshot = new CartStorageSnapshot(
             id: 'cart-id',

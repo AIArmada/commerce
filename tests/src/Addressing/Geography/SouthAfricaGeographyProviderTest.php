@@ -17,7 +17,6 @@ it('pins the verified South Africa tree of 9 provinces, 8 metros, 44 districts',
 
     $byId = $areas->keyBy->sourceId;
 
-    // ISO 3166-2:ZA codes.
     expect($byId->get('za:province:eastern-cape')->code)->toBe('EC')
         ->and($byId->get('za:province:free-state')->code)->toBe('FS')
         ->and($byId->get('za:province:gauteng')->code)->toBe('GP')
@@ -28,7 +27,6 @@ it('pins the verified South Africa tree of 9 provinces, 8 metros, 44 districts',
         ->and($byId->get('za:province:northern-cape')->code)->toBe('NC')
         ->and($byId->get('za:province:western-cape')->code)->toBe('WC');
 
-    // Per-province metro+district counts (Alfred Nzo DC44 sits in EC).
     $l2 = $areas->where('level', 2);
     $expected = [
         'za:province:eastern-cape' => 8,
@@ -62,33 +60,30 @@ it('bundles the 3277 South Africa codes as 3318 municipal links', function (): v
     $byCode = $postcodes->groupBy->code;
     $primary = static fn (string $code): string => (string) $byCode->get($code)->firstWhere('isPrimary', true)->areaSourceId;
 
-    // UPU ZAF profile anchors.
-    expect($primary('0083'))->toBe('za:city_municipality:city-of-tshwane') // ARCADIA PRETORIA
-        ->and($primary('7975'))->toBe('za:city_municipality:city-of-cape-town') // FISH HOEK
-        ->and($primary('1852'))->toBe('za:city_municipality:city-of-johannesburg') // MEADOWLANDS
-        ->and($primary('5170'))->toBe('za:district_municipality:or-tambo') // TSOLO
-        ->and($primary('0305'))->toBe('za:district_municipality:bojanala') // RUSTENBURG
-        ->and($primary('1715'))->toBe('za:city_municipality:city-of-johannesburg'); // FLORIDA
+    expect($primary('0083'))->toBe('za:city_municipality:city-of-tshwane')
+        ->and($primary('7975'))->toBe('za:city_municipality:city-of-cape-town')
+        ->and($primary('1852'))->toBe('za:city_municipality:city-of-johannesburg')
+        ->and($primary('5170'))->toBe('za:district_municipality:or-tambo')
+        ->and($primary('0305'))->toBe('za:district_municipality:bojanala')
+        ->and($primary('1715'))->toBe('za:city_municipality:city-of-johannesburg');
 
-    // B9 fixed cells: postal-town inheritance corrected to street geography.
-    expect($primary('9992'))->toBe('za:district_municipality:xhariep') // Bethulie, was Namakwa
-        ->and($primary('1861'))->toBe('za:city_municipality:city-of-johannesburg') // Naledi Soweto, was Capricorn
-        ->and($primary('0950'))->toBe('za:district_municipality:vhembe') // Thohoyandou, was Capricorn
-        ->and($primary('8160'))->toBe('za:district_municipality:west-coast') // Vredendal, was CPT
-        ->and($primary('6175'))->toBe('za:city_municipality:nelson-mandela-bay') // Colchester, was Sarah Baartman
-        ->and($primary('0924'))->toBe('za:district_municipality:capricorn') // Vivo, was Vhembe
-        ->and($primary('1609'))->toBe('za:city_municipality:city-of-ekurhuleni') // Edenvale, was JHB
-        ->and($primary('1688'))->toBe('za:city_municipality:city-of-johannesburg') // Rabie Ridge, was EKU
-        ->and($primary('1689'))->toBe('za:city_municipality:city-of-ekurhuleni') // Tembisa, was JHB
-        ->and($primary('0472'))->toBe('za:district_municipality:nkangala') // Siyabuswa, was Sekhukhune
-        ->and($primary('0418'))->toBe('za:district_municipality:bojanala') // Mathibestad, was Tshwane
-        ->and($primary('7583'))->toBe('za:city_municipality:city-of-cape-town') // Kuils River, was Sekhukhune
-        ->and($primary('4480'))->toBe('za:district_municipality:ilembe') // Darnall, was John Taolo Gaetsewe
-        ->and($primary('9358'))->toBe('za:district_municipality:lejweleputswa') // Ikgomotseng, was Mangaung
-        ->and($primary('5900'))->toBe('za:district_municipality:chris-hani') // Middelburg EC keep (Inxuba Yethemba)
-        ->and($primary('1693'))->toBe('za:city_municipality:city-of-johannesburg'); // Ivory Park keep
+    expect($primary('9992'))->toBe('za:district_municipality:xhariep')
+        ->and($primary('1861'))->toBe('za:city_municipality:city-of-johannesburg')
+        ->and($primary('0950'))->toBe('za:district_municipality:vhembe')
+        ->and($primary('8160'))->toBe('za:district_municipality:west-coast')
+        ->and($primary('6175'))->toBe('za:city_municipality:nelson-mandela-bay')
+        ->and($primary('0924'))->toBe('za:district_municipality:capricorn')
+        ->and($primary('1609'))->toBe('za:city_municipality:city-of-ekurhuleni')
+        ->and($primary('1688'))->toBe('za:city_municipality:city-of-johannesburg')
+        ->and($primary('1689'))->toBe('za:city_municipality:city-of-ekurhuleni')
+        ->and($primary('0472'))->toBe('za:district_municipality:nkangala')
+        ->and($primary('0418'))->toBe('za:district_municipality:bojanala')
+        ->and($primary('7583'))->toBe('za:city_municipality:city-of-cape-town')
+        ->and($primary('4480'))->toBe('za:district_municipality:ilembe')
+        ->and($primary('9358'))->toBe('za:district_municipality:lejweleputswa')
+        ->and($primary('5900'))->toBe('za:district_municipality:chris-hani')
+        ->and($primary('1693'))->toBe('za:city_municipality:city-of-johannesburg');
 
-    // Metro cluster pins incl stable neighbours.
     expect($primary('0002'))->toBe('za:city_municipality:city-of-tshwane')
         ->and($primary('0003'))->toBe('za:city_municipality:city-of-tshwane')
         ->and($primary('0004'))->toBe('za:city_municipality:city-of-tshwane')
@@ -99,7 +94,6 @@ it('bundles the 3277 South Africa codes as 3318 municipal links', function (): v
         ->and($primary('7101'))->toBe('za:city_municipality:city-of-cape-town')
         ->and($primary('7102'))->toBe('za:city_municipality:city-of-cape-town');
 
-    // B9 fills: street-distinct SAPO+BB codes absent from the old set.
     expect($primary('0180'))->toBe('za:city_municipality:city-of-tshwane')
         ->and($primary('0321'))->toBe('za:district_municipality:bojanala')
         ->and($primary('0323'))->toBe('za:district_municipality:bojanala')
@@ -111,7 +105,6 @@ it('bundles the 3277 South Africa codes as 3318 municipal links', function (): v
         ->and($primary('6750'))->toBe('za:district_municipality:overberg')
         ->and($primary('9423'))->toBe('za:district_municipality:lejweleputswa');
 
-    // All 41 dual links: 7 kept boundary splits + 33 new + 1682 fill-dual.
     $duals = [
         '0190' => ['za:city_municipality:city-of-tshwane', 'za:district_municipality:bojanala'],
         '0193' => ['za:city_municipality:city-of-tshwane', 'za:district_municipality:bojanala'],
@@ -161,14 +154,13 @@ it('bundles the 3277 South Africa codes as 3318 municipal links', function (): v
     $secondary = static fn (string $code): string => (string) $byCode->get($code)->firstWhere('isPrimary', false)->areaSourceId;
 
     foreach ($duals as $code => $legs) {
-        $code = mb_str_pad((string) $code, 4, '0', STR_PAD_LEFT); // int-cast keys lose leading zeros
+        $code = mb_str_pad((string) $code, 4, '0', STR_PAD_LEFT);
 
         expect($byCode->get($code))->toHaveCount(2, $code)
             ->and($primary($code))->toBe($legs[0], $code)
             ->and($secondary($code))->toBe($legs[1], $code);
     }
 
-    // All 52 municipalities covered; metro + biggest-move spot counts.
     $counts = $postcodes->where('isPrimary', true)->countBy(static fn ($row): string => (string) $row->areaSourceId);
 
     expect($counts)->toHaveCount(52)

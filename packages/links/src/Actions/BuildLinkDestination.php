@@ -42,7 +42,6 @@ final readonly class BuildLinkDestination
             $query[$key] = $value;
         }
 
-        // Ad click IDs pass through so merchants keep their own ad attribution.
         foreach (LinkAttributes::CLICK_ID_KEYS as $key) {
             $incoming = $incomingQuery[$key] ?? null;
 
@@ -51,8 +50,6 @@ final readonly class BuildLinkDestination
             }
         }
 
-        // Dynamic sub IDs let one link carry per-affiliate tracking through to
-        // the merchant; explicit link parameters below still win.
         foreach (['sub1', 'sub2', 'sub3'] as $key) {
             $incoming = $incomingQuery[$key] ?? null;
 
@@ -61,8 +58,6 @@ final readonly class BuildLinkDestination
             }
         }
 
-        // Link parameters are the owner's explicit intent: they always win,
-        // so request query strings can never spoof attribution values.
         $parameters = is_array($link->parameters) ? $link->parameters : [];
 
         foreach ($parameters as $key => $value) {

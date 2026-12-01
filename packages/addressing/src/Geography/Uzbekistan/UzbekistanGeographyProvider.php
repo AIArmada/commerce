@@ -69,7 +69,6 @@ class UzbekistanGeographyProvider implements CountryAddressAreaMetadataProvider,
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Cities are shahar; regions, republics, and tumans match their headlines.
         return [
             'city' => 'Shahar',
             'region' => 'Region',
@@ -90,7 +89,6 @@ class UzbekistanGeographyProvider implements CountryAddressAreaMetadataProvider,
         $roles = [];
 
         foreach ($this->addressAreaSource()->areas() as $area) {
-            // `city` spans two levels: Tashkent City (L1) vs regional-subordination cities (L2).
             $areaRoles = match (true) {
                 $area->type === 'region' || $area->type === 'republic' => ['region'],
                 $area->type === 'city' && $area->level === 1 => ['region'],

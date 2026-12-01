@@ -89,7 +89,7 @@ describe('HasInventory trait', function (): void {
 
     describe('getTotalAvailable', function (): void {
         it('returns available quantity minus reserved', function (): void {
-            expect($this->item->getTotalAvailable())->toBe(90); // 100 - 10 reserved
+            expect($this->item->getTotalAvailable())->toBe(90);
         });
     });
 

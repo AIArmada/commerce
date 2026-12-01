@@ -155,7 +155,6 @@ describe('ChipValidationException', function (): void {
             'currency' => 'required|in:MYR,USD,SGD',
         ]);
 
-        // Check if validation fails without throwing exception
         expect($validator->fails())->toBeTrue();
 
         $exception = ChipValidationException::fromValidator($validator);

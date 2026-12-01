@@ -32,9 +32,6 @@ final class ReserveScopedCapacityStep extends AbstractCheckoutStep
 
     public function canSkip(CheckoutSession $session): bool
     {
-        // Inventory registers its reservation contract in a deferred
-        // provider. An app()->bound() check can be false until make() loads
-        // that provider, so only the application-owned policy is optional.
         return ! app()->bound(ScopedCapacityCheckoutProviderInterface::class);
     }
 
@@ -55,9 +52,6 @@ final class ReserveScopedCapacityStep extends AbstractCheckoutStep
         $reference = data_get($pricingData, 'scoped_capacity_reservation.reference');
 
         if (! is_string($reference) || mb_trim($reference) === '') {
-            // Persist the intent BEFORE allocating capacity. If a worker
-            // crashes after reserve(), the same reference can be recovered
-            // and retried without acquiring a second hold.
             $reference = 'checkout:' . $session->getKey() . ':' . Str::uuid();
             $pricingData['scoped_capacity_reservation'] = [
                 'reference' => $reference,
@@ -96,8 +90,6 @@ final class ReserveScopedCapacityStep extends AbstractCheckoutStep
                 throw new RuntimeException('Checkout session could not persist the confirmed capacity hold.');
             }
         } catch (Throwable $exception) {
-            // The durable reference is available for recovery, but release
-            // immediately on a failed checkout step to avoid leaking capacity.
             try {
                 app(ScopedCapacityReservationServiceInterface::class)->release($reference);
             } catch (Throwable $releaseException) {
@@ -130,9 +122,6 @@ final class ReserveScopedCapacityStep extends AbstractCheckoutStep
             $capacity = app(ScopedCapacityReservationServiceInterface::class);
             $current = $capacity->find($reservation['reference']);
 
-            // Confirmed capacity belongs to the created order, not to a
-            // temporary checkout hold. A failed subsequent optional step
-            // must not silently cancel a committed allocation.
             if ($current->state === 'committed') {
                 return $this->compensated('Scoped capacity already committed to an order; not released');
             }

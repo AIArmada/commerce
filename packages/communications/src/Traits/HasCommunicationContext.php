@@ -60,7 +60,6 @@ trait HasCommunicationContext
                 );
             }
         } catch (Throwable) {
-            // Silently handle - we're in a failure handler
         }
     }
 }

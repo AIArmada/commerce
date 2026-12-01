@@ -24,7 +24,6 @@ trait ValidationTrait
         if (empty(mb_trim($this->name))) {
             throw new InvalidCartItemException('Cart item name cannot be empty');
         }
-        // Check string length limits
         $maxStringLength = $limits->maxStringLength;
         if (mb_strlen($this->id) > $maxStringLength) {
             throw new InvalidCartItemException("Cart item ID cannot exceed {$maxStringLength} characters");
@@ -38,7 +37,6 @@ trait ValidationTrait
         if ($this->quantity < 1) {
             throw new InvalidCartItemException('Cart item quantity must be at least 1');
         }
-        // Check quantity limits
         $maxQuantity = $limits->maxItemQuantity;
         if ($this->quantity > $maxQuantity) {
             throw new InvalidCartItemException("Cart item quantity cannot exceed {$maxQuantity}");
@@ -48,7 +46,6 @@ trait ValidationTrait
                 throw new UnknownModelException("Model class '{$this->associatedModel}' does not exist");
             }
         }
-        // Validate attributes size
         if (! empty($this->attributes)) {
             $attributesArray = $this->attributes->toArray();
             $this->validateDataSize($attributesArray, 'item attributes');

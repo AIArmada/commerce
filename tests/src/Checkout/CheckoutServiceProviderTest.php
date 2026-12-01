@@ -250,7 +250,6 @@ describe('CheckoutServiceProvider', function (): void {
         config()->set('checkout.steps.enabled.create_order', true);
         config()->set('checkout.steps.enabled.persist_customer', false);
 
-        // Also make owner config invalid to ensure step validation fails first.
         config()->set('checkout.owner.enabled', true);
 
         $provider = new CheckoutServiceProvider(app());

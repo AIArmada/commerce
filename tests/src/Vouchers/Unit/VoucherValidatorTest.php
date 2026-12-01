@@ -190,11 +190,11 @@ test('validates voucher with minimum cart value not met', function (): void {
         'value' => 10,
         'currency' => 'MYR',
         'status' => 'active',
-        'min_cart_value' => 20000, // 20000 cents = $200.00
+        'min_cart_value' => 20000,
     ]);
 
     $validator = app(VoucherValidator::class);
-    $cart = ['total' => 10000]; // 10000 cents = $100.00
+    $cart = ['total' => 10000];
 
     $result = $validator->validate('mincart', $cart);
 
@@ -210,14 +210,14 @@ test('validates with object cart', function (): void {
         'value' => 10,
         'currency' => 'MYR',
         'status' => 'active',
-        'min_cart_value' => 5000, // 5000 cents = $50.00
+        'min_cart_value' => 5000,
     ]);
 
     $cart = new class
     {
         public function getRawSubtotalWithoutConditions()
         {
-            return 10000; // 10000 cents = $100.00
+            return 10000;
         }
     };
 

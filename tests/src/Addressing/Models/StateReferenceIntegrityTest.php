@@ -95,8 +95,6 @@ it('clears address references across owners when a state is deleted', function (
         'country_code' => 'MY',
     ]));
 
-    // Deleted inside one owner's context: reference maintenance must still
-    // reach the other owner's rows instead of depending on tenancy.
     OwnerContext::withOwner($ownerA, fn (): ?bool => $state->delete());
 
     $freshA = OwnerContext::withOwner($ownerA, fn (): ?Address => Address::query()->whereKey($addressA->getKey())->first());
@@ -172,8 +170,6 @@ it('clears cross-owner references through a real provider cleanup and keeps late
     expect($freshA?->state_id)->toBeNull()
         ->and($freshB?->state_id)->toBeNull();
 
-    // The stale pointer is gone, so a later line edit normalizes instead of
-    // throwing on a dangling state reference.
     OwnerContext::withOwner($ownerA, function () use ($freshA): void {
         $freshA->line1 = 'Owner A street updated';
         $freshA->save();
@@ -261,8 +257,6 @@ it('prunes only state-dependent assignments across owners when a state is delete
     OwnerContext::withOwner($ownerA, fn (): mixed => app(AddressAssignmentWriter::class)->execute((string) $addressA->getKey(), $sync()));
     OwnerContext::withOwner($ownerB, fn (): mixed => app(AddressAssignmentWriter::class)->execute((string) $addressB->getKey(), $sync()));
 
-    // The per-save hook prunes the same way: nulling through a model save
-    // drops the state-parented district but keeps the parentless zone.
     $addressC = OwnerContext::withOwner($ownerA, fn (): Address => Address::query()->create([
         'line1' => 'Owner C street',
         'state' => 'Selangor',
@@ -271,8 +265,6 @@ it('prunes only state-dependent assignments across owners when a state is delete
     ]));
     OwnerContext::withOwner($ownerA, fn (): mixed => app(AddressAssignmentWriter::class)->execute((string) $addressC->getKey(), $sync()));
     OwnerContext::withOwner($ownerA, function () use ($addressC): void {
-        // Null through a model save: free-text must not re-resolve to the
-        // still-existing State row, so use a non-matching name.
         $addressC->state_id = null;
         $addressC->state = 'Deleted State';
         $addressC->save();
@@ -382,8 +374,6 @@ it('prunes assignments cross-owner without owner resolution when owner mode is d
         'country_code' => 'MY',
     ]));
 
-    // Models booted while owner mode was enabled; flipping at runtime must
-    // not let the stale booted scope hide cross-owner rows from cleanup.
     config()->set('addressing.owner.enabled', false);
 
     $state->delete();
@@ -401,7 +391,6 @@ it('prunes assignments cross-owner without owner resolution when owner mode is d
             ->and($roles)->toEqualCanonicalizing(['test_zone']);
     }
 
-    // Frozen snapshots survive reference cleanup untouched.
     $frozen = AddressSnapshot::query()->withoutOwnerScope()->whereKey($snapshot->getKey())->firstOrFail();
 
     expect($frozen->address_id)->toBe($addressA->getKey())

@@ -55,7 +55,6 @@ function filamentCashierChip_createOwnedSubscription(Model $owner): Subscription
     return OwnerContext::withOwner($owner, function () use ($owner): Subscription {
         $subscription = new Subscription;
         $subscription->forceFill([
-            // Safe fast-path: billable == owner for strict owner validation.
             'owner_type' => $owner->getMorphClass(),
             'owner_id' => (string) $owner->getKey(),
             'billable_type' => $owner->getMorphClass(),

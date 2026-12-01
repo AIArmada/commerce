@@ -23,10 +23,10 @@ return new class extends Migration
             $table->string('code');
             $table->string('name');
             $table->text('description')->nullable();
-            $table->string('type')->default('text'); // AttributeType enum
+            $table->string('type')->default('text');
 
             $table->{$jsonColumnType}('validation')->nullable();
-            $table->{$jsonColumnType}('options')->nullable(); // For select/multiselect types
+            $table->{$jsonColumnType}('options')->nullable();
 
             $table->boolean('is_required')->default(false);
             $table->boolean('is_filterable')->default(false);
@@ -35,7 +35,7 @@ return new class extends Migration
             $table->boolean('is_visible_on_front')->default(true);
 
             $table->unsignedInteger('position')->default(0);
-            $table->string('suffix')->nullable(); // e.g., 'kg', 'cm'
+            $table->string('suffix')->nullable();
             $table->string('placeholder')->nullable();
             $table->string('help_text')->nullable();
 

@@ -890,7 +890,6 @@ it('refuses concurrent mismatched reservation reuse across disjoint recipients',
 
         expect(RewardPointMovement::query()->whereIn('lot_id', $loserLotIds)->where('kind', 'reserve')->count())->toBe(0);
 
-        // Conflict recovery: the loser retries with a fresh key and succeeds.
         $recovery = ReserveRewardPointsAction::run('user', $loserId, $family, 'pts', 50, 'rsv:race-mismatch-retry', 'hold', CarbonImmutable::parse('2026-06-06T00:00:00Z'));
 
         expect($recovery)->not->toBe([])
@@ -1485,8 +1484,6 @@ it('blocks unattested reversal under release contention, then converges', functi
             expect($a['error'] ?? '')->toContain('unknown external status');
         }
 
-        // Either the reversal won after the release, or it blocked and the
-        // retry below converges; both paths end in one coherent settlement.
         $reversed = TransitionRewardAwardAction::run($result->award, RewardAwardStatus::Reversed, 'user', $staff, 'staff', 'race-retry', null, null, CarbonImmutable::parse('2026-06-17T12:00:00Z'));
 
         expect($reversed->status)->toBe(RewardAwardStatus::Reversed)

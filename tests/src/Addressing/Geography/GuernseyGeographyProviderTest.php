@@ -35,8 +35,6 @@ it('bundles the 10 GY districts across 13 parish links', function (): void {
 
     $primary = static fn (string $code): string => (string) $byCode->get($code)->firstWhere('isPrimary', true)->areaSourceId;
 
-    // GY postcode-area table + GeoNames GG dump agree on both sides
-    // of every dual; primaries alphabetical.
     expect($primary('GY1'))->toBe('gg:parish:st-peter-port')
         ->and($primary('GY9'))->toBe('gg:dependency:alderney')
         ->and($primary('GY10'))->toBe('gg:dependency:sark')

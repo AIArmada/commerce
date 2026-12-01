@@ -120,7 +120,6 @@ describe('dynamic condition lifecycle', function (): void {
 
         expect($factory->created)->not->toBeEmpty();
 
-        // Cart starts empty so the dynamic discount is inactive.
         expect($cart->getConditions()->has('vip_discount'))->toBeFalse();
 
         $cart->add('sku-1', 'Sample A', 100, 1);
@@ -128,7 +127,6 @@ describe('dynamic condition lifecycle', function (): void {
 
         expect($cart->getConditions()->has('vip_discount'))->toBeTrue();
 
-        // Spin up a new cart instance to ensure rules are restored with metadata.
         $restoredFactory = new RecordingRulesFactory;
         $restoredCart = new Cart($this->storage, $this->identifier, events: null);
         $restoredCart->withRulesFactory($restoredFactory);
@@ -138,7 +136,6 @@ describe('dynamic condition lifecycle', function (): void {
             ->and($restoredFactory->created[0]['metadata']['context']['min_items'] ?? null)
             ->toBe(2);
 
-        // Restore cart is empty, so add items to trigger evaluation again.
         $restoredCart->add('sku-1', 'Sample A', 100, 1);
         $restoredCart->add('sku-2', 'Sample B', 80, 1);
 
@@ -588,7 +585,6 @@ describe('ManagesDynamicConditions edge cases', function (): void {
         $factory = new RecordingRulesFactory;
         $cart = new Cart($this->storage, $this->identifier, events: null);
 
-        // Manually inject bad metadata
         $this->storage->putMetadata(
             $this->identifier,
             'default',
@@ -622,7 +618,6 @@ describe('ManagesDynamicConditions edge cases', function (): void {
         $factory = new RecordingRulesFactory;
         $cart = new Cart($this->storage, $this->identifier, events: null);
 
-        // Manually inject metadata without rule_factory_key
         $this->storage->putMetadata(
             $this->identifier,
             'default',
@@ -666,7 +661,6 @@ describe('ManagesDynamicConditions edge cases', function (): void {
         $cart->add('item1', 'Item 1', 100, 1);
         expect($cart->getConditions()->has('multi_key'))->toBeTrue();
 
-        // Restore in new cart
         $newCart = new Cart($this->storage, $this->identifier, events: null);
         $newCart->withRulesFactory(new RecordingRulesFactory);
         $newCart->add('item1', 'Item 1', 100, 1);
@@ -698,7 +692,6 @@ describe('ManagesDynamicConditions edge cases', function (): void {
 
     it('throws exception when using mixed rules with factory key but no factory set', function (): void {
         $cart = new Cart($this->storage, $this->identifier, events: null);
-        // Do not set rules factory
 
         $cart->registerDynamicCondition(
             condition: [
@@ -709,7 +702,7 @@ describe('ManagesDynamicConditions edge cases', function (): void {
 
                 'value' => '-10%',
             ],
-            rules: ['always-true', fn () => true], // Mixed: factory key + closure
+            rules: ['always-true', fn () => true],
             ruleFactoryKey: null,
             metadata: []
         );
@@ -729,7 +722,7 @@ describe('ManagesDynamicConditions edge cases', function (): void {
 
                 'value' => '-10%',
             ],
-            rules: ['unknown-factory-key', fn () => true], // Mixed: unknown key + closure
+            rules: ['unknown-factory-key', fn () => true],
             ruleFactoryKey: null,
             metadata: []
         );
@@ -737,7 +730,6 @@ describe('ManagesDynamicConditions edge cases', function (): void {
 
     it('throws exception when using array of factory keys but no factory set', function (): void {
         $cart = new Cart($this->storage, $this->identifier, events: null);
-        // Do not set rules factory
 
         $cart->registerDynamicCondition(
             condition: [
@@ -748,7 +740,7 @@ describe('ManagesDynamicConditions edge cases', function (): void {
 
                 'value' => '-10%',
             ],
-            rules: ['always-true', 'min-items'], // Array of factory keys
+            rules: ['always-true', 'min-items'],
             ruleFactoryKey: null,
             metadata: []
         );
@@ -768,7 +760,7 @@ describe('ManagesDynamicConditions edge cases', function (): void {
 
                 'value' => '-10%',
             ],
-            rules: ['always-true', 'unknown-key'], // Array with unknown key
+            rules: ['always-true', 'unknown-key'],
             ruleFactoryKey: null,
             metadata: []
         );

@@ -15,8 +15,6 @@ use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resour
 use Illuminate\Support\Facades\Gate;
 
 beforeEach(function (): void {
-    // Gate treats zero-arg callbacks as guest-disallowed; the nullable
-    // $user parameter is what lets this before-hook run unauthenticated.
     Gate::before(fn (?object $user): bool => true);
 });
 
@@ -95,7 +93,6 @@ test('approving an off-record conversion credits lifetime earnings for the uncov
         'currency' => 'USD',
     ]);
 
-    // Created outside the record path: pending but never held.
     $conversion = AffiliateConversion::create([
         'affiliate_id' => $affiliate->id,
         'affiliate_code' => $affiliate->code,
@@ -118,7 +115,6 @@ test('approving an off-record conversion credits lifetime earnings for the uncov
 
 function createOffRecordPendingHeld(Affiliate $affiliate, int $commissionMinor): AffiliateConversion
 {
-    // Created outside the record path: pending but never held.
     return AffiliateConversion::create([
         'affiliate_id' => $affiliate->id,
         'affiliate_code' => $affiliate->code,

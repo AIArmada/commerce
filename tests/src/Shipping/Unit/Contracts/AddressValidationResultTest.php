@@ -5,10 +5,6 @@ declare(strict_types=1);
 use AIArmada\Shipping\Contracts\AddressValidationResult;
 use AIArmada\Shipping\Data\AddressData;
 
-// ============================================
-// AddressValidationResult Tests
-// ============================================
-
 it('creates valid result', function (): void {
     $result = new AddressValidationResult(valid: true);
 

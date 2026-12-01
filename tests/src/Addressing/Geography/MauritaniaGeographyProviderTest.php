@@ -22,9 +22,6 @@ it('pins the verified Mauritania tree of 15 regions and 63 departments', functio
         ->and($areas->where('parentSourceId', 'mr:region:nouakchott-ouest'))->toHaveCount(3)
         ->and($areas->where('parentSourceId', 'mr:region:nouakchott-sud'))->toHaveCount(3);
 
-    // ISO 3166-2:MR codes; 2014 Nouakchott 3-way split per the
-    // Departments-of-Mauritania oracle: Ksar under Ouest, Dar Naim
-    // under Nord, Arafat under Sud.
     expect($byId->get('mr:region:hodh-ech-chargui')->code)->toBe('01')
         ->and($byId->get('mr:region:dakhlet-nouadhibou')->code)->toBe('08')
         ->and($byId->get('mr:region:nouakchott-ouest')->code)->toBe('13')

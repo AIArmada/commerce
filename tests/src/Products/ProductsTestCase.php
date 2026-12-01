@@ -120,7 +120,6 @@ abstract class ProductsTestCase extends Orchestra
         $app['config']->set('products.owner.include_global', false);
         $app['config']->set('products.owner.auto_assign_on_create', true);
 
-        // Spatie Permission config (required by commerce-support via team resolver)
         $app['config']->set('permission.models.permission', Permission::class);
         $app['config']->set('permission.models.role', Role::class);
         $app['config']->set('permission.table_names.roles', 'roles');

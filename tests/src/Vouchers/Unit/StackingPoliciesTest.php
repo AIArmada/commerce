@@ -6,8 +6,6 @@ namespace Tests\Unit\Vouchers;
 
 use AIArmada\Vouchers\Stacking\StackingDecision;
 
-/* StackingMode/StackingRuleType enum asserts removed; superseded by StackingEnumsTest. */
-
 describe('StackingDecision', function (): void {
     it('can create an allowed decision', function (): void {
         $decision = StackingDecision::allow();
@@ -40,5 +38,3 @@ describe('StackingDecision', function (): void {
         expect($array['suggested_replacement'])->toBeNull();
     });
 });
-
-/* StackingPolicy factory/fluent asserts removed; superseded by Stacking/StackingPolicyTest. */

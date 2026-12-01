@@ -270,9 +270,6 @@ it('preserves a final dead row when a paused transport send resumes with success
         $ownerType = $delivery->owner_type;
         $ownerId = $delivery->owner_id;
 
-        // Deterministic order on separate connections: the sender claims and
-        // blocks inside the fake transport; the failer finalizes dead only
-        // after the sender provably entered the transport, then releases it.
         $results = EngineRace::run([
             'sender' => static function (string $workdir) use ($deliveryId, $ownerType, $ownerId): array {
                 app()->instance(AlertTransport::class, new SigengBlockingAlertTransport($workdir, 'success'));
@@ -384,8 +381,6 @@ it('preserves a final dead row when a paused transport error resumes after it', 
 
         $delivery->refresh();
 
-        // The late transport error (which would map to invalid_destination)
-        // must not regress the final dead row back to failed.
         expect($delivery->status)->toBe('dead')
             ->and($delivery->dead_at?->toAtomString())->toBe($results['failer']['observed_dead_at'])
             ->and($delivery->sent_at)->toBeNull()

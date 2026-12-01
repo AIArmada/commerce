@@ -126,9 +126,6 @@ final readonly class CreatePayout
 
                 $reference = $attributes['reference'] ?? $this->generateReference();
 
-                // Handle status - accept either enum or string. Terminal states are
-                // rejected: conversions and balance sync happen through status
-                // transitions after creation, never at creation time.
                 $status = $attributes['status'] ?? PendingPayout::class;
                 $status = PayoutStatus::fromString($status);
 
@@ -232,8 +229,6 @@ final readonly class CreatePayout
     {
         $metadata = $attributes['metadata'] ?? [];
 
-        // Reserved key: only the validated override below may set it, so
-        // caller-supplied metadata can never forge an audited override.
         unset($metadata['payout_override']);
 
         if ($payoutOverride !== null) {

@@ -187,7 +187,6 @@ it('recovers duplicate identity creation inside an outer transaction after a con
         expect((string) $identity->id)->toBe((string) $winnerId)
             ->and((string) $identity->external_id)->toBe($externalId);
 
-        // The outer transaction stays usable after the duplicate recovery.
         $second = app(IdentifySignalIdentity::class)->handle($property, [
             'external_id' => $secondExternalId,
         ]);

@@ -313,7 +313,6 @@ describe('JntTrackingService', function (): void {
         config()->set('jnt.owner.enabled', true);
         config()->set('jnt.owner.include_global', false);
 
-        // Force a null owner even if a test-bound OwnerResolverInterface exists.
         OwnerContext::setForRequest(null);
 
         JntOrder::query()->create([

@@ -45,13 +45,11 @@ final readonly class CartItem implements Arrayable, Jsonable, JsonSerializable, 
         array | Collection $conditions = [],
         public string | object | null $associatedModel = null
     ) {
-        // Normalize ID to string for consistent handling
         $this->id = (string) $id;
 
         $this->attributes = new Collection($attributes);
         $this->conditions = $this->normalizeConditions($conditions);
 
-        // Store price as integer cents
         $this->price = $this->normalizeToInt($price);
 
         $this->validateCartItem();

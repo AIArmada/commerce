@@ -7,7 +7,6 @@ use Illuminate\Support\Facades\Schema;
 it('uses nullableMorphs for JNT owner columns', function (): void {
     $repoRoot = dirname(__DIR__, 4);
 
-    // Check the initial migration files which already include owner columns
     $ordersMigration = $repoRoot . '/packages/jnt/database/migrations/2001_04_01_000001_create_jnt_orders_table.php';
     $itemsMigration = $repoRoot . '/packages/jnt/database/migrations/2001_04_01_000002_create_jnt_order_items_table.php';
     $parcelsMigration = $repoRoot . '/packages/jnt/database/migrations/2001_04_01_000003_create_jnt_order_parcels_table.php';

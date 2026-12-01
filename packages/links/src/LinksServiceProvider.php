@@ -34,7 +34,6 @@ final class LinksServiceProvider extends PackageServiceProvider
         $this->app->bind(SlugGeneratorInterface::class, DefaultSlugGenerator::class);
         $this->app->bind(BotDetectorInterface::class, DefaultBotDetector::class);
         $this->app->bind(UserAgentParserInterface::class, DeviceDetectorUserAgentParser::class);
-        // bindIf: consumers override with bind() regardless of provider order.
         $this->app->bindIf(LinkGateInterface::class, DefaultLinkGate::class);
     }
 }

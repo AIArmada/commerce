@@ -26,7 +26,6 @@ use AIArmada\CommerceSupport\Settings\ExchangeRateSettings;
 use Illuminate\Support\Facades\Artisan;
 
 beforeEach(function (): void {
-    // Settings cache outlives RefreshDatabase rollbacks within a process.
     Artisan::call('settings:clear-cache');
 
     $this->service = app(PayoutReconciliationQueries::class);
@@ -170,7 +169,6 @@ describe('PayoutReconciliationQueries', function (): void {
 
     describe('getPayoutsNeedingReconciliation', function (): void {
         test('returns payouts in processing status older than 1 hour', function (): void {
-            // Create old processing payout with external reference
             $oldPayout = AffiliatePayout::create([
                 'reference' => 'PAY-OLD-' . uniqid(),
                 'payee_type' => Affiliate::class,
@@ -182,11 +180,9 @@ describe('PayoutReconciliationQueries', function (): void {
                 'external_reference' => 'EXT-OLD',
             ]);
 
-            // Manually update the timestamp
             AffiliatePayout::where('id', $oldPayout->id)
                 ->update(['updated_at' => now()->subHours(2)]);
 
-            // Create recent payout (should not be returned)
             AffiliatePayout::create([
                 'reference' => 'PAY-NEW-' . uniqid(),
                 'payee_type' => Affiliate::class,
@@ -272,10 +268,6 @@ describe('PayoutReconciliationQueries', function (): void {
             AffiliatePayout::where('id', $payout->id)
                 ->update(['updated_at' => now()->subHours(2)]);
 
-            // The provider outcome is known (completed) and the local
-            // gate refuses it: re-polling would spam a provider call and
-            // a fresh timeline event per cycle. Operator action, not
-            // reconciliation, unblocks it.
             expect($this->service->payoutIdsNeedingReconciliation())->toBeEmpty();
         });
 
@@ -463,7 +455,6 @@ describe('PayoutReconciliationQueries', function (): void {
                 app(UpdatePayoutStatus::class)->handle($payout, CompletedPayout::value());
             }
 
-            // Simulate out-of-band corruption after the canonical reservation.
             AffiliatePayout::query()->whereKey($payout->id)->update([
                 'total_minor' => 20000,
                 'payee_type' => $alternatePayee ? $payee->getMorphClass() : $payout->payee_type,
@@ -604,7 +595,6 @@ describe('PayoutReconciliationQueries', function (): void {
         });
 
         test('detects balance discrepancy', function (): void {
-            // Create approved conversion
             $conversion = AffiliateConversion::create([
                 'affiliate_id' => $this->affiliate->id,
                 'affiliate_code' => $this->affiliate->code,
@@ -617,9 +607,8 @@ describe('PayoutReconciliationQueries', function (): void {
 
             app(ApplyConversionAccounting::class)->handle($conversion);
 
-            // Balance doesn't match (should be 10000)
             AffiliateBalance::query()->where('affiliate_id', $this->affiliate->getKey())->where('currency', 'USD')->first()->update([
-                'available_minor' => 5000, // Wrong!
+                'available_minor' => 5000,
             ]);
 
             $result = $this->service->auditAffiliateBalance((string) $this->affiliate->getKey(), 'USD');

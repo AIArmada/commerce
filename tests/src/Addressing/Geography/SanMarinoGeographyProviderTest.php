@@ -12,8 +12,6 @@ it('pins the verified San Marino tree of 9 castelli', function (): void {
     expect($areas->where('type', 'municipality'))->toHaveCount(9)
         ->and($areas->where('level', 1))->toHaveCount(9);
 
-    // ISO 3166-2:SM codes; SM-07 Città di San Marino ships as
-    // San Marino.
     expect($byId->get('sm:municipality:acquaviva')->code)->toBe('01')
         ->and($byId->get('sm:municipality:chiesanuova')->code)->toBe('02')
         ->and($byId->get('sm:municipality:domagnano')->code)->toBe('03')
@@ -31,7 +29,6 @@ it('bundles the 10 Sammarinese postcodes as municipality primaries', function ()
 
     $postcodes = $source->postalCodes()->collect();
 
-    // UPU smrEn full locality list; Serravalle holds 47891+47899.
     expect($postcodes)->toHaveCount(10)
         ->and($postcodes->every(static fn ($row): bool => $row->isPrimary))->toBeTrue();
 

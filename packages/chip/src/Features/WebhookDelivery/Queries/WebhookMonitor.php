@@ -92,8 +92,6 @@ class WebhookMonitor
     {
         $since ??= CarbonImmutable::now()->subDay();
 
-        // Group in PHP for database portability, but stream in chunks so a
-        // busy day never hydrates every webhook row at once.
         /** @var array<string, array{total: int, processed: int, failed: int}> $buckets */
         $buckets = [];
 

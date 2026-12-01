@@ -236,8 +236,6 @@ describe('CompoundVoucherCondition', function (): void {
     });
 });
 
-/* BOGO/Tiered/Bundle/Cashback behavior sections removed; superseded by dedicated condition test files. */
-
 it('rehydrates compound voucher rules with the canonical factory and rejects changed configuration', function (): void {
     $cart = createCompoundTestCart();
     $voucher = createCompoundVoucherData(VoucherType::BuyXGetY, [

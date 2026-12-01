@@ -38,7 +38,7 @@ final class DispatchDueCommunicationsCommand extends Command
         $owner = $this->option('owner');
 
         if ($owner === null) {
-            return null; // explicit global
+            return null;
         }
 
         if (is_string($owner) && str_contains($owner, ':')) {

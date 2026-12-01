@@ -57,11 +57,9 @@ it('reports an ended promotion as not currently active without a sweep', functio
     ]);
     $live = Promotion::factory()->active()->create();
 
-    // The stored flag is untouched: nothing sweeps it.
     expect($ended->is_active)->toBeTrue()
         ->and($ended->is_currently_active)->toBeFalse()
         ->and($live->fresh()->is_currently_active)->toBeTrue()
-        // The canonical scope already refused it before any deactivation.
         ->and($ended->isActive())->toBeFalse()
         // Filament resolves column state through data_get, which will not call
         // a bare method: the attribute must be readable that way too.
@@ -94,8 +92,6 @@ it('keeps a promotion at its usage limit out of the canonical scope but inside c
         'usage_count' => 1,
     ]);
 
-    // Usage cap is a redemption constraint, not a lifecycle end, so reporting
-    // still counts it while the discount engine refuses it.
     expect($capped->isActive())->toBeFalse()
         ->and($capped->is_currently_active)->toBeTrue()
         ->and(Promotion::query()->currentlyActive()->pluck('id'))->toContain($capped->id);

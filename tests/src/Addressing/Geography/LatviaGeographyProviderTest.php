@@ -30,12 +30,10 @@ it('pins the B20 leg-collapse fixes: rural moves, city duals, Varaklani to Madon
 
     $primary = fn (string $code) => $byCode->get($code)->where('isPrimary', true)->first()->areaSourceId;
 
-    // Rural moves off collapsed city legs.
     expect($primary('LV-3011'))->toBe('lv:municipality:jelgava')
         ->and($primary('LV-4206'))->toBe('lv:municipality:valmiera')
         ->and($primary('LV-5011'))->toBe('lv:municipality:ogre')
         ->and($primary('LV-5204'))->toBe('lv:municipality:jekabpils')
-        // City singles + new duals (municipality primary).
         ->and($primary('LV-3602'))->toBe('lv:state_city:ventspils')
         ->and($primary('LV-3001'))->toBe('lv:municipality:jelgava')
         ->and($byCode->get('LV-3001')->pluck('areaSourceId')->contains('lv:state_city:jelgava'))->toBeTrue()
@@ -43,8 +41,6 @@ it('pins the B20 leg-collapse fixes: rural moves, city duals, Varaklani to Madon
         ->and($primary('LV-5001'))->toBe('lv:municipality:ogre')
         ->and($primary('LV-5201'))->toBe('lv:municipality:jekabpils')
         ->and($primary('LV-5015'))->toBe('lv:municipality:ogre')
-        // Varaklani codes follow the 2025 merger into Madona.
         ->and($primary('LV-4838'))->toBe('lv:municipality:madona')
-        // Verified keep: town single.
         ->and($primary('LV-5003'))->toBe('lv:city:ogre');
 });

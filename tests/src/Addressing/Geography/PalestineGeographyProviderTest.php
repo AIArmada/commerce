@@ -14,8 +14,6 @@ it('pins the verified Palestine tree of 16 governorates', function (): void {
 
     $byId = $areas->keyBy->sourceId;
 
-    // ISO 3166-2:PS codes; 'Jerusalem (Quds)' and 'Ramallah' are display
-    // shortenings of the ISO/OCHA names (verified against OCHA COD-AB).
     expect($byId->get('ps:governorate:bethlehem')->code)->toBe('BTH')
         ->and($byId->get('ps:governorate:deir-el-balah')->code)->toBe('DEB')
         ->and($byId->get('ps:governorate:gaza')->code)->toBe('GZA')
@@ -48,18 +46,13 @@ it('bundles the 603 ministry P3 codes as single primary governorate links', func
 
     $byCode = $postcodes->keyBy->code;
 
-    // UPU pseFr 05/2025 anchors.
     expect((string) $byCode->get('P126')->areaSourceId)->toBe('ps:governorate:jerusalem-quds')
         ->and((string) $byCode->get('P144')->areaSourceId)->toBe('ps:governorate:jerusalem-quds')
         ->and((string) $byCode->get('P610')->areaSourceId)->toBe('ps:governorate:ramallah');
 
-    // P149 is Jerusalem, not Bethlehem: the ministry table lists Beit Safafa
-    // + Sharafat under Jerusalem and legal range P100-P149 is Jerusalem, so
-    // Mapanet's lone Al Walaja/Bethlehem row takes no secondary.
     expect((string) $byCode->get('P149')->areaSourceId)->toBe('ps:governorate:jerusalem-quds')
         ->and((string) $byCode->get('P150')->areaSourceId)->toBe('ps:governorate:bethlehem');
 
-    // Legal-range boundary pins (Instruction No. 1/2022 Art. 5).
     expect((string) $byCode->get('P339')->areaSourceId)->toBe('ps:governorate:tulkarm')
         ->and((string) $byCode->get('P340')->areaSourceId)->toBe('ps:governorate:qalqilya')
         ->and((string) $byCode->get('P399')->areaSourceId)->toBe('ps:governorate:salfit')
@@ -69,7 +62,6 @@ it('bundles the 603 ministry P3 codes as single primary governorate links', func
         ->and((string) $byCode->get('P969')->areaSourceId)->toBe('ps:governorate:khan-yunis')
         ->and((string) $byCode->get('P970')->areaSourceId)->toBe('ps:governorate:rafah');
 
-    // Ministry per-governorate distinct counts.
     $counts = $postcodes->countBy(static fn ($row): string => (string) $row->areaSourceId);
 
     expect($counts->get('ps:governorate:bethlehem'))->toBe(41)

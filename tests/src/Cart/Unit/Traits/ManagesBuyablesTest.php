@@ -245,13 +245,13 @@ describe('ManagesBuyables Trait', function (): void {
     it('throws when quantity increment is invalid', function (): void {
         $buyable = createTestBuyable(increment: 5);
 
-        $this->cart->addBuyable($buyable, 7); // Not a multiple of 5
+        $this->cart->addBuyable($buyable, 7);
     })->throws(ProductNotPurchasableException::class);
 
     it('calculates total weight', function (): void {
         $buyable = createTestBuyable();
 
-        $this->cart->addBuyable($buyable, 2); // 500g * 2 = 1000g
+        $this->cart->addBuyable($buyable, 2);
 
         expect($this->cart->getTotalWeight())->toBe(1000);
     });
@@ -268,8 +268,8 @@ describe('ManagesBuyables Trait', function (): void {
         $buyable1 = createTestBuyable(id: 'p1');
         $buyable2 = createTestBuyable(id: 'p2');
 
-        $this->cart->addBuyable($buyable1, 2); // 500g * 2
-        $this->cart->addBuyable($buyable2, 3); // 500g * 3
+        $this->cart->addBuyable($buyable1, 2);
+        $this->cart->addBuyable($buyable2, 3);
 
         expect($this->cart->getTotalWeight())->toBe(2500);
     });

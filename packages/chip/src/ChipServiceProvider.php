@@ -211,9 +211,6 @@ final class ChipServiceProvider extends PackageServiceProvider
             );
         });
 
-        // The package webhook route relies on the Spatie signature validator;
-        // hosts with custom webhook routes can opt into this middleware via
-        // the alias instead of duplicating verification logic.
         $this->app->make(Router::class)->aliasMiddleware('chip.verify-webhook', VerifyWebhookSignature::class);
     }
 

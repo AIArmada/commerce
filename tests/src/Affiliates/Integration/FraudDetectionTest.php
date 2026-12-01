@@ -28,7 +28,6 @@ beforeEach(function (): void {
         'currency' => 'USD',
     ]);
 
-    // Create attribution for touchpoints
     $this->attribution = AffiliateAttribution::create([
         'affiliate_id' => $this->affiliate->id,
         'affiliate_code' => $this->affiliate->code,
@@ -40,7 +39,6 @@ beforeEach(function (): void {
 
     $this->fraudService = app(FraudApi::class);
 
-    // Enable fraud detection
     config([
         'affiliates.fraud.velocity.enabled' => true,
         'affiliates.fraud.velocity.max_clicks_per_hour' => 10,
@@ -63,7 +61,6 @@ test('click velocity fraud is detected when threshold is exceeded', function ():
     $request->server->set('REMOTE_ADDR', '192.168.1.100');
     $request->headers->set('User-Agent', 'Mozilla/5.0 Test Browser');
 
-    // Prefill the cache to simulate previous clicks
     $cacheKey = "fraud:clicks:{$this->affiliate->id}:" . IpHasher::hash('192.168.1.100');
     Cache::put($cacheKey, 10, now()->addHour());
 
@@ -84,7 +81,6 @@ test('geo anomaly fraud is detected for rapid IP changes', function (): void {
 
     $fraudService = app(FraudApi::class);
 
-    // Create recent touchpoint with different IP (within 5 minute window)
     AffiliateTouchpoint::create([
         'affiliate_attribution_id' => $this->attribution->id,
         'affiliate_id' => $this->affiliate->id,
@@ -115,7 +111,6 @@ test('fingerprint repeat fraud is detected', function (): void {
 
     $fingerprint = hash('sha256', 'Mozilla/5.0 Test|192.168.1.1');
 
-    // Create multiple touchpoints with same fingerprint
     for ($i = 1; $i <= 4; $i++) {
         AffiliateTouchpoint::create([
             'affiliate_attribution_id' => $this->attribution->id,
@@ -144,7 +139,6 @@ test('conversion velocity fraud is detected when daily limit exceeded', function
 
     $fraudService = app(FraudApi::class);
 
-    // Create conversions to hit the daily limit
     for ($i = 1; $i <= 5; $i++) {
         AffiliateConversion::create([
             'commission_currency' => 'USD',
@@ -159,7 +153,6 @@ test('conversion velocity fraud is detected when daily limit exceeded', function
         ]);
     }
 
-    // Create the conversion that exceeds the limit
     $conversion = AffiliateConversion::create([
         'commission_currency' => 'USD',
         'affiliate_id' => $this->affiliate->id,
@@ -186,7 +179,6 @@ test('self referral fraud is detected', function (): void {
 
     config(['auth.providers.users.model' => User::class]);
 
-    // Affiliate owned by user-123, purchase acted by the same user
     $this->affiliate->forceFill([
         'owner_type' => (new User)->getMorphClass(),
         'owner_id' => 'user-123',
@@ -219,13 +211,11 @@ test('fast conversion fraud is detected for suspiciously quick conversions', fun
 
     $fraudService = app(FraudApi::class);
 
-    // Enable conversion time fraud check
     config(['affiliates.fraud.anomaly.conversion_time.enabled' => true]);
     config(['affiliates.fraud.anomaly.conversion_time.min_seconds' => 5]);
 
     $clickTime = now()->subSeconds(2);
 
-    // Create attribution that happened recently
     $attribution = AffiliateAttribution::create([
         'affiliate_id' => $this->affiliate->id,
         'affiliate_code' => $this->affiliate->code,
@@ -233,7 +223,6 @@ test('fast conversion fraud is detected for suspiciously quick conversions', fun
         'expires_at' => now()->addDays(30),
     ]);
 
-    // Create conversion just seconds after the click
     $conversion = AffiliateConversion::create([
         'commission_currency' => 'USD',
         'affiliate_id' => $this->affiliate->id,
@@ -254,12 +243,10 @@ test('fast conversion fraud is detected for suspiciously quick conversions', fun
         ->and($fastSignal->severity)->toBe(FraudSeverity::High)
         ->and($fastSignal->riskPoints)->toBe(45);
 
-    // At minimum, the result should be allowed since no critical signals
     expect($result->allowed)->toBeTrue();
 });
 
 test('risk profile aggregates signals correctly', function (): void {
-    // Create various fraud signals
     AffiliateFraudSignal::create([
         'affiliate_id' => $this->affiliate->id,
         'rule_code' => 'CLICK_VELOCITY',
@@ -322,7 +309,6 @@ test('clean conversion passes all fraud checks', function (): void {
 
     $fraudService = app(FraudApi::class);
 
-    // Create attribution from 10 minutes ago
     $attribution = AffiliateAttribution::create([
         'affiliate_id' => $this->affiliate->id,
         'affiliate_code' => $this->affiliate->code,
@@ -359,7 +345,6 @@ test('multiple fraud signals accumulate to block traffic', function (): void {
 
     $fingerprint = hash('sha256', 'Mozilla/5.0 Bot|192.168.1.1');
 
-    // Create touchpoints for fingerprint fraud
     for ($i = 1; $i <= 4; $i++) {
         AffiliateTouchpoint::create([
             'affiliate_attribution_id' => $this->attribution->id,
@@ -372,7 +357,6 @@ test('multiple fraud signals accumulate to block traffic', function (): void {
         ]);
     }
 
-    // Create recent touchpoint for geo anomaly
     AffiliateTouchpoint::create([
         'affiliate_attribution_id' => $this->attribution->id,
         'affiliate_id' => $this->affiliate->id,
@@ -382,7 +366,6 @@ test('multiple fraud signals accumulate to block traffic', function (): void {
         'touched_at' => now()->subMinutes(1),
     ]);
 
-    // Prefill velocity cache
     $cacheKey = "fraud:clicks:{$this->affiliate->id}:" . IpHasher::hash('192.168.1.1');
     Cache::put($cacheKey, 10, now()->addHour());
 

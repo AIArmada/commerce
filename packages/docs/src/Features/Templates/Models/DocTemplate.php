@@ -84,9 +84,6 @@ final class DocTemplate extends Model implements Auditable
 
     protected static function booted(): void
     {
-        // creating (not saving): HasOwner auto-assigns the owner tuple in its own
-        // creating hook, and trait boots register before booted(), so the tuple
-        // is present here. Owner tuples are immutable afterwards.
         self::creating(function (DocTemplate $template): void {
             $template->owner_scope = OwnerScopeKey::forAttributes($template->getAttributes());
         });

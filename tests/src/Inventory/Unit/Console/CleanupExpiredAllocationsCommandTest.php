@@ -26,7 +26,6 @@ describe('CleanupExpiredAllocationsCommand', function (): void {
     });
 
     it('cleanup command removes expired allocations', function (): void {
-        // Create expired allocation
         InventoryAllocation::factory()->create([
             'inventoryable_type' => $this->item->getMorphClass(),
             'inventoryable_id' => $this->item->getKey(),
@@ -37,7 +36,6 @@ describe('CleanupExpiredAllocationsCommand', function (): void {
             'expires_at' => now()->subHour(),
         ]);
 
-        // Create active allocation
         InventoryAllocation::factory()->create([
             'inventoryable_type' => $this->item->getMorphClass(),
             'inventoryable_id' => $this->item->getKey(),
@@ -52,13 +50,11 @@ describe('CleanupExpiredAllocationsCommand', function (): void {
             ->expectsOutput('Cleaning up expired inventory allocations...')
             ->assertSuccessful();
 
-        // Expired should be gone, active should remain
         expect(InventoryAllocation::where('cart_id', 'cart-expired')->exists())->toBeFalse();
         expect(InventoryAllocation::where('cart_id', 'cart-active')->exists())->toBeTrue();
     });
 
     it('cleanup command dry run shows count', function (): void {
-        // Create expired allocations
         InventoryAllocation::factory()->create([
             'inventoryable_type' => $this->item->getMorphClass(),
             'inventoryable_id' => $this->item->getKey(),
@@ -83,7 +79,6 @@ describe('CleanupExpiredAllocationsCommand', function (): void {
             ->expectsOutput('Would clean up 2 expired allocations.')
             ->assertSuccessful();
 
-        // Both should still exist since dry run
         expect(InventoryAllocation::where('cart_id', 'cart-expired-1')->exists())->toBeTrue();
         expect(InventoryAllocation::where('cart_id', 'cart-expired-2')->exists())->toBeTrue();
     });

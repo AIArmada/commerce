@@ -35,7 +35,6 @@ final readonly class UpdateProductStatus
 
             $locked->status = $newStatus;
 
-            // Transition rules for lifecycle timestamps
             $now = CarbonImmutable::now();
 
             match ($newStatus) {

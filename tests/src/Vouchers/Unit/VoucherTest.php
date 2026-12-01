@@ -27,22 +27,18 @@ test('voucher has relations', function (): void {
 });
 
 test('voucher scope for owner', function (): void {
-    // Test with owner disabled
     Config::set('vouchers.owner.enabled', false);
     $query = Voucher::forOwner(null);
     expect($query)->toBeInstanceOf(Builder::class);
 
     Config::set('vouchers.owner.enabled', true);
 
-    // Test with no owner, include global
     $query = Voucher::forOwner(null, true);
     expect($query)->toBeInstanceOf(Builder::class);
 
-    // Test with no owner, exclude global
     $query = Voucher::forOwner(null, false);
     expect($query)->toBeInstanceOf(Builder::class);
 
-    // Test with owner
     $user = new class extends Model
     {
         protected $table = 'users';
@@ -75,7 +71,6 @@ test('voucher has uses left', function (): void {
 
     expect($voucher->hasUsageLimitRemaining())->toBeTrue();
 
-    // Add usages
     for ($i = 0; $i < 5; $i++) {
         VoucherUsage::create([
             'voucher_id' => $voucher->id,

@@ -21,10 +21,6 @@ it('pins the verified Tonga division names and per-division district counts', fu
     $areas = app(TongaGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
 
-    // ISO 3166-2:TO divisions (Statoids primary: Niuas, Ongo Niua a
-    // variant); okina forms match WP division titles. District codes
-    // TO-011..TO-056 per the WP district table (its duplicate TO-024
-    // for Ha'ano is a typo; bundled TO-025 sequential is correct).
     expect($byId->get('to:division:eua')->name)->toBe('ʻEua')
         ->and($byId->get('to:division:haapai')->name)->toBe('Haʻapai')
         ->and($byId->get('to:division:niuas')->name)->toBe('Niuas')

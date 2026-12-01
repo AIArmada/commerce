@@ -171,9 +171,6 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
                 $this->assertSameOwner($attribution, $affiliate);
             }
 
-            // Fresh instance per attempt: reusing a saved model across
-            // outer-transaction retries leaves exists=true after rollback,
-            // turning the replayed save into a silent no-op (phantom).
             $conversion = new AffiliateConversion([
                 'idempotency_key' => $idempotencyKey,
                 'affiliate_id' => $affiliate->reference->id,
@@ -257,8 +254,6 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
                 'disposition' => $rejected ? AffiliateOutcomeDisposition::Rejected : AffiliateOutcomeDisposition::Created,
                 'conversion_id' => (string) $conversion->getKey(),
             ];
-            // Concurrent same-key inserts deadlock on gap locks under
-            // InnoDB; the retry replays the committed winner row.
         }, 3);
 
         $stored = AffiliateConversion::query()->whereKey($committed['conversion_id'])->firstOrFail();

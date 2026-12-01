@@ -64,7 +64,6 @@ class BillingController extends Controller
             'password' => bcrypt(Str::random(12)),
         ]);
 
-        // Create purchase with Chip
         $purchase = Cashier::chip()->createPurchase([
             'amount' => $product->price,
             'currency' => 'MYR',

@@ -306,9 +306,6 @@ final class PurchaseBuilder
 
     public function fromCustomer(CustomerInterface $customer): self
     {
-        // Gateway-linked customers resolve to the linked CHIP Client record,
-        // so skip the client build entirely: its output would be discarded
-        // by clientId() below.
         $gatewayCustomerId = $customer->getGatewayCustomerId();
 
         if ($gatewayCustomerId !== null) {
@@ -861,9 +858,6 @@ final class PurchaseBuilder
                 throw new ChipValidationException('Product quantity must be numeric.');
             }
 
-            // 2**53 is the float64-exactness boundary; larger whole floats
-            // would silently narrow on (int) cast, so they stay strings
-            // for the range check below.
             $normalized = floor($quantity) === $quantity && $quantity < 2 ** 53 ? (int) $quantity : (string) $quantity;
         } else {
             $value = mb_trim($quantity);

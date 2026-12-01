@@ -22,7 +22,6 @@ final class ConditionTargetDisplay
             try {
                 return ConditionTarget::from($definition)->toDsl();
             } catch (Throwable) {
-                // Fall through to the default preset below.
             }
         }
 
@@ -40,7 +39,6 @@ final class ConditionTargetDisplay
 
                 return $definition;
             } catch (Throwable) {
-                // Fall through to the default preset below.
             }
         }
 
@@ -56,7 +54,6 @@ final class ConditionTargetDisplay
             try {
                 return ConditionTarget::from($dsl)->toArray();
             } catch (Throwable) {
-                // Fall through to the empty definition below.
             }
         }
 

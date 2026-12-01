@@ -12,8 +12,6 @@ final readonly class ChipPurchasePayloadBuilder
 {
     public function idempotencyKey(CheckoutSession $session): string
     {
-        // Prefer the key frozen for the claimed attempt so a crashed or
-        // retried attempt always reconciles the same external charge.
         $frozen = data_get($session->payment_data ?? [], 'payment_attempt.idempotency_key');
 
         if (is_string($frozen) && $frozen !== '') {

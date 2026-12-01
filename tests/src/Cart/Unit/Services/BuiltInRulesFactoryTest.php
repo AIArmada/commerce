@@ -93,7 +93,7 @@ describe('BuiltInRulesFactory', function (): void {
         $factory = new BuiltInRulesFactory;
         $cart = makeRulesFactoryCart('day-of-week');
 
-        CarbonImmutable::setTestNow(CarbonImmutable::create(2025, 1, 6, 9, 0)); // Monday
+        CarbonImmutable::setTestNow(CarbonImmutable::create(2025, 1, 6, 9, 0));
         $rule = $factory->createRules('day-of-week', ['context' => ['days' => ['monday', 'fri']]])[0];
 
         expect($rule($cart))->toBeTrue();

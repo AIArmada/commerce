@@ -99,10 +99,6 @@ class PriceList extends AtomicPriceListPersistence implements Auditable
         return config('pricing.database.tables.price_lists', 'price_lists');
     }
 
-    // =========================================================================
-    // RELATIONSHIPS
-    // =========================================================================
-
     /**
      * @return HasMany<Price, $this>
      */
@@ -120,10 +116,6 @@ class PriceList extends AtomicPriceListPersistence implements Auditable
     {
         return $this->hasMany(PriceTier::class);
     }
-
-    // =========================================================================
-    // SCOPES
-    // =========================================================================
 
     /**
      * @param  Builder<self>  $query
@@ -151,10 +143,6 @@ class PriceList extends AtomicPriceListPersistence implements Auditable
     {
         return $query->where('is_default', true);
     }
-
-    // =========================================================================
-    // HELPERS
-    // =========================================================================
 
     /**
      * Single transition helper: keeps is_active and deactivated_at in sync.
@@ -193,10 +181,6 @@ class PriceList extends AtomicPriceListPersistence implements Auditable
         return true;
     }
 
-    // =========================================================================
-    // ACTIVITY LOG
-    // =========================================================================
-
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
@@ -225,10 +209,6 @@ class PriceList extends AtomicPriceListPersistence implements Auditable
             'ends_at',
         ];
     }
-
-    // =========================================================================
-    // BOOT
-    // =========================================================================
 
     protected static function booted(): void
     {

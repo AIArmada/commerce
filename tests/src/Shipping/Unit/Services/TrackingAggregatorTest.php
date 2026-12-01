@@ -17,10 +17,6 @@ use AIArmada\Shipping\Features\Shipments\States\ReturnToSender;
 use AIArmada\Shipping\Features\Shipments\States\ShipmentStatus as ShipmentStatusState;
 use AIArmada\Shipping\ShippingManager;
 
-// ============================================
-// TrackingAggregator Tests
-// ============================================
-
 beforeEach(function (): void {
     $this->shippingManager = Mockery::mock(ShippingManager::class);
     $this->aggregator = new TrackingAggregator($this->shippingManager);
@@ -118,7 +114,6 @@ it('handles errors in batch sync', function (): void {
 });
 
 it('maps tracking status to shipment status correctly', function (): void {
-    // Test the mapping method via reflection
     $method = new ReflectionMethod(TrackingAggregator::class, 'mapTrackingToShipmentStatus');
 
     $aggregator = new TrackingAggregator($this->shippingManager);

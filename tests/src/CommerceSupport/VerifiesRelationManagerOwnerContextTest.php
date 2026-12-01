@@ -205,7 +205,6 @@ it('aborts with 403 through a real Livewire request cycle after an owner switch'
         'pageClass' => Page::class,
     ]);
 
-    // Mount hook ran automatically and stamped the visible owner record.
     expect($test->get('recordOwnerStamp'))->toBeString();
 
     $test->call('$refresh');

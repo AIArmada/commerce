@@ -77,7 +77,6 @@ class ChipCollectService
      */
     public function getPaymentMethods(array $filters = []): array
     {
-        // Set default brand_id and currency from config if not provided
         $filters['brand_id'] ??= $this->getBrandId();
         $filters['currency'] ??= config('chip.defaults.currency', 'MYR');
         // CHIP documents 1000 minor units as the safe lookup amount for

@@ -25,7 +25,6 @@ use AIArmada\Affiliates\States\Pending;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Event;
 
-// Affiliate registration action tests
 test('CreateAffiliate creates an affiliate', function (): void {
     $affiliate = app(CreateAffiliate::class)->handle([
         'code' => 'REG001',
@@ -70,7 +69,6 @@ test('affiliate lifecycle rejects a pending affiliate', function (): void {
         ->and($affiliate->refresh()->status->equals(Disabled::class))->toBeTrue();
 });
 
-// DailyStatsWriter Tests
 test('DailyStatsWriter aggregateForAffiliate creates or updates daily stats', function (): void {
     $service = app(DailyStatsWriter::class);
 
@@ -83,7 +81,6 @@ test('DailyStatsWriter aggregateForAffiliate creates or updates daily stats', fu
         'currency' => 'USD',
     ]);
 
-    // Test aggregation without touchpoints (simpler test)
     $stats = $service->aggregateForAffiliate((string) $affiliate->getKey(), CarbonImmutable::now());
 
     expect($stats)->toHaveCount(1);
@@ -294,11 +291,9 @@ test('DailyStatsWriter backfill processes date range', function (): void {
 
     $count = $service->aggregateRange(CarbonImmutable::now()->subDays(2), CarbonImmutable::now());
 
-    // Should process 3 days worth of stats for at least 1 affiliate = 3+ records
     expect($count)->toBeGreaterThanOrEqual(3);
 });
 
-// ProgramService Tests
 test('ProgramService joinProgram creates membership', function (): void {
     Event::fake([AffiliateProgramJoined::class]);
 

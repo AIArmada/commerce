@@ -57,8 +57,6 @@ describe('WebhookService', function (): void {
 
             expect($this->service->verifySignature($signature, ''))->toBeFalse();
         });
-
-        /* Timing-safe comparison is unobservable; valid-signature path covered above. */
     });
 
     describe('generateSignature()', function (): void {
@@ -158,7 +156,6 @@ describe('WebhookService', function (): void {
         it('returns valid UUID for requestId', function (): void {
             $response = $this->service->successResponse();
 
-            // UUID v4 format: xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx
             expect($response['requestId'])->toMatch('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i');
         });
     });
@@ -306,7 +303,6 @@ describe('WebhookService', function (): void {
 
     describe('Real-World Scenarios', function (): void {
         it('handles complete J&T webhook flow', function (): void {
-            // Create a realistic J&T webhook payload
             $bizContent = json_encode([
                 'billCode' => 'JNTMY0000123456',
                 'txlogisticId' => 'ECOM-2024-001',
@@ -338,39 +334,32 @@ describe('WebhookService', function (): void {
                 ],
             ]);
 
-            // Generate valid signature
             $signature = base64_encode(md5($bizContent . $this->privateKey, true));
 
-            // Create request
             $request = Request::create('/webhook', 'POST', [
                 'bizContent' => $bizContent,
             ], [], [], [
                 'HTTP_DIGEST' => $signature,
             ]);
 
-            // Verify and parse
             $webhookData = $this->service->verifyAndParse($request);
 
-            // Assertions
             expect($webhookData)->toBeInstanceOf(WebhookData::class)
                 ->and($webhookData->billCode)->toBe('JNTMY0000123456')
                 ->and($webhookData->txlogisticId)->toBe('ECOM-2024-001')
                 ->and($webhookData->details)->toHaveCount(2);
 
-            // Verify latest detail
             $latestDetail = $webhookData->getLatestDetail();
             expect($latestDetail)->not->toBeNull()
                 ->and($latestDetail->scanType)->toBe('dispatch')
                 ->and($latestDetail->scanNetworkName)->toBe('Penang Hub');
 
-            // Generate success response
             $response = $this->service->successResponse();
             expect($response['code'])->toBe('1')
                 ->and($response['msg'])->toBe('success');
         });
 
         it('handles webhook with signature mismatch attack attempt', function (): void {
-            // Attacker tries to modify content but keeps original signature
             $originalContent = json_encode([
                 'billCode' => 'JNTMY0000123456',
                 'details' => [],
@@ -378,7 +367,6 @@ describe('WebhookService', function (): void {
 
             $validSignature = base64_encode(md5($originalContent . $this->privateKey, true));
 
-            // Attacker modifies the content
             $modifiedContent = json_encode([
                 'billCode' => 'HACKED123456',
                 'details' => [],
@@ -390,7 +378,6 @@ describe('WebhookService', function (): void {
                 'HTTP_DIGEST' => $validSignature,
             ]);
 
-            // Should return null (signature verification fails)
             $webhookData = $this->service->verifyAndParse($request);
 
             expect($webhookData)->toBeNull();

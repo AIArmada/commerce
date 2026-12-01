@@ -152,7 +152,7 @@ class ConditionFactory extends Factory
             'percentage' => random_int(1, 50) . '%',
             'fixed_positive' => '+' . random_int(100, 10000),
             'fixed_negative' => '-' . random_int(100, 10000),
-            default => '+' . random_int(100, 10000), // fallback
+            default => '+' . random_int(100, 10000),
         };
     }
 

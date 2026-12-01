@@ -48,7 +48,7 @@ describe('SafetyStockBreached', function (): void {
     it('get deficit calculates correctly', function (): void {
         $event = new SafetyStockBreached($this->item, $this->level, AlertStatus::LowStock);
 
-        expect($event->getDeficit())->toBe(7); // 10 - 3 = 7
+        expect($event->getDeficit())->toBe(7);
     });
 
     it('get safety stock returns zero when null', function (): void {
@@ -68,6 +68,6 @@ describe('SafetyStockBreached', function (): void {
         $event = new SafetyStockBreached($this->item, $levelWithoutSafetyStock, AlertStatus::LowStock);
 
         expect($event->getSafetyStock())->toBe(0);
-        expect($event->getDeficit())->toBe(0); // 0 - 5 = 0 (max(0, ...))
+        expect($event->getDeficit())->toBe(0);
     });
 });

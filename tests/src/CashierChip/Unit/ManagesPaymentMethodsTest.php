@@ -34,7 +34,6 @@ describe('ManagesPaymentMethods', function (): void {
     it('delete payment method returns early without chip id', function (): void {
         $user = $this->createUser(['email' => 'test@example.com']);
 
-        // Should not throw
         $user->deletePaymentMethod('pm_123');
 
         $this->assertTrue(true);

@@ -69,7 +69,6 @@ class YemenGeographyProvider implements CountryAddressAreaMetadataProvider, Coun
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Arabic administrative terms.
         return [
             'governorate' => 'Muhafaza',
             'municipality' => 'Municipality',

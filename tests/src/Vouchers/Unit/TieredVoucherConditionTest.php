@@ -121,7 +121,7 @@ describe('TieredVoucherCondition', function (): void {
             $voucher = createTieredVoucherDataFor();
             $condition = new TieredVoucherCondition($voucher, $voucher->valueConfig);
 
-            $cart = createTieredTestCart(5000); // $50 - below Bronze ($100)
+            $cart = createTieredTestCart(5000);
 
             expect($condition->getApplicableTier($cart))->toBeNull();
         });
@@ -130,7 +130,7 @@ describe('TieredVoucherCondition', function (): void {
             $voucher = createTieredVoucherDataFor();
             $condition = new TieredVoucherCondition($voucher, $voucher->valueConfig);
 
-            $cart = createTieredTestCart(10000); // $100 - exactly Bronze
+            $cart = createTieredTestCart(10000);
 
             $tier = $condition->getApplicableTier($cart);
             expect($tier)->not->toBeNull();
@@ -141,7 +141,7 @@ describe('TieredVoucherCondition', function (): void {
             $voucher = createTieredVoucherDataFor();
             $condition = new TieredVoucherCondition($voucher, $voucher->valueConfig);
 
-            $cart = createTieredTestCart(30000); // $300 - between Silver ($200) and Gold ($500)
+            $cart = createTieredTestCart(30000);
 
             $tier = $condition->getApplicableTier($cart);
             expect($tier)->not->toBeNull();
@@ -152,7 +152,7 @@ describe('TieredVoucherCondition', function (): void {
             $voucher = createTieredVoucherDataFor();
             $condition = new TieredVoucherCondition($voucher, $voucher->valueConfig);
 
-            $cart = createTieredTestCart(75000); // $750 - above Gold ($500)
+            $cart = createTieredTestCart(75000);
 
             $tier = $condition->getApplicableTier($cart);
             expect($tier)->not->toBeNull();
@@ -176,7 +176,7 @@ describe('TieredVoucherCondition', function (): void {
             $voucher = createTieredVoucherDataFor();
             $condition = new TieredVoucherCondition($voucher, $voucher->valueConfig);
 
-            $cart = createTieredTestCart(15000); // $150 - in Bronze tier
+            $cart = createTieredTestCart(15000);
 
             $nextTier = $condition->getNextTier($cart);
             expect($nextTier)->not->toBeNull();
@@ -187,7 +187,7 @@ describe('TieredVoucherCondition', function (): void {
             $voucher = createTieredVoucherDataFor();
             $condition = new TieredVoucherCondition($voucher, $voucher->valueConfig);
 
-            $cart = createTieredTestCart(75000); // $750 - above Gold
+            $cart = createTieredTestCart(75000);
 
             expect($condition->getNextTier($cart))->toBeNull();
         });
@@ -198,9 +198,8 @@ describe('TieredVoucherCondition', function (): void {
             $voucher = createTieredVoucherDataFor();
             $condition = new TieredVoucherCondition($voucher, $voucher->valueConfig);
 
-            $cart = createTieredTestCart(5000); // $50
+            $cart = createTieredTestCart(5000);
 
-            // Need $50 more to reach Bronze ($100)
             expect($condition->getAmountToNextTier($cart))->toBe(5000);
         });
 
@@ -208,9 +207,8 @@ describe('TieredVoucherCondition', function (): void {
             $voucher = createTieredVoucherDataFor();
             $condition = new TieredVoucherCondition($voucher, $voucher->valueConfig);
 
-            $cart = createTieredTestCart(15000); // $150 in Bronze
+            $cart = createTieredTestCart(15000);
 
-            // Need $50 more to reach Silver ($200)
             expect($condition->getAmountToNextTier($cart))->toBe(5000);
         });
 
@@ -218,7 +216,7 @@ describe('TieredVoucherCondition', function (): void {
             $voucher = createTieredVoucherDataFor();
             $condition = new TieredVoucherCondition($voucher, $voucher->valueConfig);
 
-            $cart = createTieredTestCart(75000); // Above Gold
+            $cart = createTieredTestCart(75000);
 
             expect($condition->getAmountToNextTier($cart))->toBe(0);
         });
@@ -229,7 +227,7 @@ describe('TieredVoucherCondition', function (): void {
             $voucher = createTieredVoucherDataFor();
             $condition = new TieredVoucherCondition($voucher, $voucher->valueConfig);
 
-            $cart = createTieredTestCart(15000); // $150 in Bronze
+            $cart = createTieredTestCart(15000);
 
             expect($condition->meetsRequirements($cart))->toBeTrue();
         });
@@ -238,7 +236,7 @@ describe('TieredVoucherCondition', function (): void {
             $voucher = createTieredVoucherDataFor();
             $condition = new TieredVoucherCondition($voucher, $voucher->valueConfig);
 
-            $cart = createTieredTestCart(5000); // $50 below Bronze
+            $cart = createTieredTestCart(5000);
 
             expect($condition->meetsRequirements($cart))->toBeFalse();
         });
@@ -249,9 +247,8 @@ describe('TieredVoucherCondition', function (): void {
             $voucher = createTieredVoucherDataFor();
             $condition = new TieredVoucherCondition($voucher, $voucher->valueConfig);
 
-            $cart = createTieredTestCart(10000); // $100 at Bronze (5% off)
+            $cart = createTieredTestCart(10000);
 
-            // 5% of $100 = $5
             expect($condition->calculateDiscount($cart))->toBe(500);
         });
 
@@ -259,9 +256,8 @@ describe('TieredVoucherCondition', function (): void {
             $voucher = createTieredVoucherDataFor();
             $condition = new TieredVoucherCondition($voucher, $voucher->valueConfig);
 
-            $cart = createTieredTestCart(30000); // $300 at Silver (10% off)
+            $cart = createTieredTestCart(30000);
 
-            // 10% of $300 = $30
             expect($condition->calculateDiscount($cart))->toBe(3000);
         });
 
@@ -269,9 +265,8 @@ describe('TieredVoucherCondition', function (): void {
             $voucher = createTieredVoucherDataFor();
             $condition = new TieredVoucherCondition($voucher, $voucher->valueConfig);
 
-            $cart = createTieredTestCart(60000); // $600 at Gold (15% off)
+            $cart = createTieredTestCart(60000);
 
-            // 15% of $600 = $90
             expect($condition->calculateDiscount($cart))->toBe(9000);
         });
 
@@ -293,9 +288,8 @@ describe('TieredVoucherCondition', function (): void {
             ]);
             $condition = new TieredVoucherCondition($voucher, $voucher->valueConfig);
 
-            $cart = createTieredTestCart(25000); // $250 at Medium
+            $cart = createTieredTestCart(25000);
 
-            // Fixed $15 discount
             expect($condition->calculateDiscount($cart))->toBe(1500);
         });
 
@@ -303,7 +297,7 @@ describe('TieredVoucherCondition', function (): void {
             $voucher = createTieredVoucherDataFor();
             $condition = new TieredVoucherCondition($voucher, $voucher->valueConfig);
 
-            $cart = createTieredTestCart(5000); // $50 below Bronze
+            $cart = createTieredTestCart(5000);
 
             expect($condition->calculateDiscount($cart))->toBe(0);
         });
@@ -314,9 +308,8 @@ describe('TieredVoucherCondition', function (): void {
             ]);
             $condition = new TieredVoucherCondition($voucher, $voucher->valueConfig);
 
-            $cart = createTieredTestCart(2000); // $20 cart, $50 discount
+            $cart = createTieredTestCart(2000);
 
-            // Should cap at cart value
             expect($condition->calculateDiscount($cart))->toBe(2000);
         });
     });
@@ -326,7 +319,7 @@ describe('TieredVoucherCondition', function (): void {
             $voucher = createTieredVoucherDataFor();
             $condition = new TieredVoucherCondition($voucher, $voucher->valueConfig);
 
-            $cart = createTieredTestCart(30000); // Silver tier
+            $cart = createTieredTestCart(30000);
 
             expect($condition->getDiscountDescription($cart))->toBe('Silver: 10% off');
         });

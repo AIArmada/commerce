@@ -31,7 +31,6 @@ describe('Database Storage Driver', function (): void {
     });
 
     it('uses session ID for guest users', function (): void {
-        // Should work without authenticated user
         Cart::add('guest-item', 'Guest Item', 50.00, 1);
 
         expect(Cart::get('guest-item'))->not->toBeNull();
@@ -48,7 +47,6 @@ describe('Database Storage Driver', function (): void {
     it('supports new storage interface methods', function (): void {
         Cart::add('interface-item', 'Interface Item', 100.00, 1);
 
-        // Test that storage interface is working
         expect(Cart::getItems())->toHaveCount(1);
 
         Cart::clear();
@@ -67,11 +65,10 @@ describe('Database Storage Persistence', function (): void {
         Cart::add('persistent', 'Persistent Item', 75.00, 2);
         $firstTotal = Cart::total()->getAmount();
 
-        // Simulate new request by getting fresh data
         $secondTotal = Cart::total()->getAmount();
 
         expect($firstTotal)->toBe($secondTotal);
-        expect($secondTotal)->toBe(15000);  // 75.00 * 2 = 150.00 as cents
+        expect($secondTotal)->toBe(15000);
     });
 
     it('handles JSON serialization correctly', function (): void {
@@ -155,7 +152,6 @@ describe('Database Storage Edge Cases', function (): void {
     });
 
     it('validates data size limits', function (): void {
-        // Add item with reasonable data size
         Cart::add('sized-item', 'Item', 10.00, 1, [
             'description' => str_repeat('a', 1000),
         ]);

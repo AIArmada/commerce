@@ -36,9 +36,6 @@ it('pins the verified SV tree of 14 departments and 44 municipalities', function
         ->and($areas->where('parentSourceId', 'sv:department:sonsonate'))->toHaveCount(4)
         ->and($areas->where('parentSourceId', 'sv:department:usulutan'))->toHaveCount(3);
 
-    // B9 inline fix carried forward: La Libertad x6 + La Paz x3 were
-    // mis-parented to Cuscatlan, San Miguel x3 to Morazan (names carry
-    // their department). ISO 3166-2:SV codes on departments.
     expect($byId->get('sv:department:san-salvador')->code)->toBe('SS')
         ->and($byId->get('sv:municipality:coastal-la-libertad')->parentSourceId)->toBe('sv:department:la-libertad')
         ->and($byId->get('sv:municipality:central-la-paz')->parentSourceId)->toBe('sv:department:la-paz')
@@ -59,11 +56,6 @@ it('bundles the verified 262-code overlay with exact municipality primaries', fu
     $byCode = $postcodes->groupBy->code;
     $primary = static fn (string $code): string => (string) $byCode->get($code)->firstWhere('isPrimary', true)->areaSourceId;
 
-    // San Salvador anchor: capital 1101 + 1115-1132 old-municipality codes.
-    // Composition per the official reform annex (es-wiki Anexo, D.O.
-    // 14/06/2023): Centro keeps Cuscatancingo/Delgado, Sur takes San
-    // Marcos/Santo Tomas/Santiago Texacuangos; en-wiki's 6/6/2 split is
-    // stale and was NOT followed.
     expect($primary('1101'))->toBe('sv:municipality:central-san-salvador')
         ->and($primary('1115'))->toBe('sv:municipality:southern-san-salvador')
         ->and($primary('1116'))->toBe('sv:municipality:eastern-san-salvador')
@@ -84,7 +76,6 @@ it('bundles the verified 262-code overlay with exact municipality primaries', fu
         ->and($primary('1131'))->toBe('sv:municipality:southern-san-salvador')
         ->and($primary('1132'))->toBe('sv:municipality:eastern-san-salvador');
 
-    // Department-capital anchors (old-municipality code -> new municipality).
     expect($primary('1201'))->toBe('sv:municipality:eastern-cabanas')
         ->and($primary('1301'))->toBe('sv:municipality:southern-chalatenango')
         ->and($primary('1401'))->toBe('sv:municipality:southern-cuscatlan')
@@ -100,7 +91,5 @@ it('bundles the verified 262-code overlay with exact municipality primaries', fu
         ->and($primary('3301'))->toBe('sv:municipality:central-san-miguel')
         ->and($primary('3401'))->toBe('sv:municipality:eastern-usulutan');
 
-    // Every new municipality holds at least one code (singletons: Santa Ana
-    // 2201, Acajutla 2302); no codeless municipalities, no dual links.
     expect($postcodes->pluck('areaSourceId')->unique())->toHaveCount(44);
 });

@@ -123,7 +123,6 @@ it('executes ViewOrder action handlers (error paths) without crashing', function
 
         public function refreshFormData(array $attributes): void
         {
-            // No Livewire context in these tests.
         }
     };
 

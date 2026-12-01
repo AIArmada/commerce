@@ -47,8 +47,6 @@ abstract class AffiliateNetworkTestCase extends Orchestra
     {
         parent::setUp();
 
-        // Reset any leaked static unguarded state from a previous test so every
-        // test starts at the framework default (guarded). Mirrors the base case.
         Model::reguard();
 
         Factory::guessFactoryNamesUsing(function (string $modelName): string {
@@ -105,8 +103,6 @@ abstract class AffiliateNetworkTestCase extends Orchestra
         $app['config']->set('affiliate-network.owner.include_global', false);
         $app['config']->set('affiliates.owner.enabled', false);
 
-        // Pin the default take-rate so suites never inherit ambient env values
-        // (AFFILIATE_NETWORK_FEE_BP from a local .env would otherwise change behavior).
         $app['config']->set('affiliate-network.fees.default_bp', 0);
     }
 

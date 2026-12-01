@@ -7,9 +7,6 @@ use AIArmada\Addressing\Data\AddressData;
 use AIArmada\Addressing\Features\Geography\Models\State;
 
 it('formats Malaysian addresses using the country formatter', function (): void {
-    // Ruled 2026-10-08: postcode joins the writer-computed partner (town
-    // here — Kajang; a mukim case would join the daerah). `city` is
-    // present but must be ignored: MY has no city level.
     $address = AddressData::from([
         'line1' => 'Lot 12 Jalan Mawar',
         'city' => 'Kajang',

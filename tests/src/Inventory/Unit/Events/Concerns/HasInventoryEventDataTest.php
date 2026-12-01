@@ -131,7 +131,7 @@ describe('HasInventoryEventData', function (): void {
             $event = new TestEventWithTrait($this->item);
 
             expect($event->getEventId())->not->toBeEmpty();
-            expect(mb_strlen($event->getEventId()))->toBe(36); // UUID length
+            expect(mb_strlen($event->getEventId()))->toBe(36);
         });
 
         it('sets occurred at to current time', function (): void {
@@ -252,7 +252,7 @@ describe('HasInventoryEventData', function (): void {
 
             expect($payload['event_type'])->toBe('test.event');
             expect($payload['quantity'])->toBe(20);
-            expect($payload['location_id'])->toBeNull(); // getLocationId returns null by default
+            expect($payload['location_id'])->toBeNull();
             expect($payload['cart_id'])->toBe('cart-789');
         });
     });

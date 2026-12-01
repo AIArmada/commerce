@@ -6,9 +6,6 @@ use AIArmada\Customers\Features\Segmentation\Models\Segment;
 use AIArmada\Customers\Models\Customer;
 
 beforeEach(function (): void {
-    // Owner-disabled on purpose: matchingCustomersQuery() resolves the
-    // segment owner through the morph map, which the fake test owner cannot
-    // pass. Global rows exercise the same condition-normalization contract.
     config()->set('customers.owner.enabled', false);
 });
 
@@ -20,9 +17,6 @@ it('honors the adapter-stored value_status condition shape when matching custome
         'accepts_marketing' => false,
     ]);
 
-    // A status rule the active customer does NOT satisfy must match
-    // nobody. Before the core fix, value_status was silently skipped and
-    // this matched every active customer.
     $suspendedOnly = Segment::query()->create([
         'name' => 'Suspended Only',
         'slug' => 'suspended-only-' . uniqid(),

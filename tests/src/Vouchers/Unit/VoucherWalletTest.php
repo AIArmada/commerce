@@ -19,7 +19,6 @@ use Illuminate\Support\Facades\Schema;
 beforeEach(function (): void {
     Config::set('vouchers.wallet.enabled', true);
 
-    // Keep the persisted tenant user separate from the wallet holder fixture.
     Schema::dropIfExists('test_wallet_users');
     Schema::create('test_wallet_users', function ($table): void {
         $table->id();
@@ -145,7 +144,6 @@ test('can claim voucher wallet entry', function (): void {
 
     expect($walletEntry->claimed_at)->not->toBeNull();
 
-    // Claiming again should not change
     $originalClaimedAt = $walletEntry->claimed_at;
     $walletEntry->claim();
     expect($walletEntry->claimed_at)->toEqual($originalClaimedAt);
@@ -178,7 +176,6 @@ test('can mark voucher wallet entry as redeemed', function (): void {
 
     expect($walletEntry->redeemed_at)->not->toBeNull();
 
-    // Marking again should not change
     $originalRedeemedAt = $walletEntry->redeemed_at;
     $walletEntry->markAsRedeemed();
     expect($walletEntry->redeemed_at)->toEqual($originalRedeemedAt);

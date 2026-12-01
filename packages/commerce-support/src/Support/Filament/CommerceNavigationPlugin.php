@@ -38,6 +38,5 @@ final class CommerceNavigationPlugin implements Plugin
 
     public function boot(Panel $panel): void
     {
-        //
     }
 }

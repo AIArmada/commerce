@@ -752,7 +752,6 @@ it('calculates Bolivia VAT exactly on gross consideration or the net price after
         ->and(fn () => $calculator->calculateTax(10000, context: $context))->toThrow(InvalidArgumentException::class)
         ->and(fn () => $calculator->calculateTax(10000, context: $context + ['bolivia_vat_basis' => 'net']))->toThrow(InvalidArgumentException::class);
 
-    // Synthetic commencement used solely to test the gate, not a statutory date.
     $net = ['bolivia_vat_basis' => 'net', 'bolivia_net_vat_effective_from' => new DateTimeImmutable('2027-02-01T04:00:00Z'), 'prices_include_tax' => false];
     expect(fn () => $calculator->calculateTax(10000, context: $context + $net))->toThrow(InvalidArgumentException::class)
         ->and($calculator->calculateTax(10000, context: array_replace($context, $net, ['calculated_at' => new DateTimeImmutable('2027-02-01T04:00:00Z')]))->taxAmount)->toBe(1300);

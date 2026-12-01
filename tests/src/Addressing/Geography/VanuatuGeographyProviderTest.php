@@ -31,8 +31,6 @@ it('pins the verified VU tree of 10/10/10/18/12/7 councils', function (): void {
         ->and($areas->where('parentSourceId', 'vu:province:tafea'))->toHaveCount(12)
         ->and($areas->where('parentSourceId', 'vu:province:torba'))->toHaveCount(7);
 
-    // B10 renames carried forward (census + COD + Statoids variants):
-    // HASC codes stay with their divisions.
     expect($byId->get('vu:area_council:east-ambae')->code)->toBe('VU.PM.LT')
         ->and($byId->get('vu:area_council:north-maewo')->code)->toBe('VU.PM.BV')
         ->and($byId->get('vu:area_council:south-epi')->code)->toBe('VU.SE.YA')
@@ -42,7 +40,6 @@ it('pins the verified VU tree of 10/10/10/18/12/7 councils', function (): void {
         ->and($byId->has('vu:area_council:yarsu'))->toBeFalse()
         ->and($byId->has('vu:area_council:central-torba'))->toBeFalse();
 
-    // B10 Torba: 7 island councils replace the 3 directional rows.
     expect($byId->get('vu:area_council:gaua')->parentSourceId)->toBe('vu:province:torba')
         ->and($byId->get('vu:area_council:vanua-lava')->parentSourceId)->toBe('vu:province:torba')
         ->and($byId->get('vu:area_council:merelava')->parentSourceId)->toBe('vu:province:torba');

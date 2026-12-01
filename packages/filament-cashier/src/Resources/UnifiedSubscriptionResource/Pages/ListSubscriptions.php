@@ -157,7 +157,6 @@ final class ListSubscriptions extends ListRecords
         $subscriptions = $this->getAllSubscriptions();
         $activeTab = $this->activeTab;
 
-        // Tab filtering
         if ($activeTab && ! in_array($activeTab, ['all', 'active', 'issues'])) {
             $subscriptions = $subscriptions->filter(fn (UnifiedSubscription $subscription): bool => $subscription->gateway === $activeTab);
         } elseif ($activeTab === 'active') {

@@ -109,7 +109,6 @@ abstract class MembershipTestCase extends BaseTestCase
     {
         parent::setUpDatabase();
 
-        // Membership applications table
         Schema::dropIfExists('membership_applications');
         Schema::create('membership_applications', function (Blueprint $table): void {
             $table->uuid('id')->primary();
@@ -140,7 +139,6 @@ abstract class MembershipTestCase extends BaseTestCase
             );
         });
 
-        // Membership invitations table
         Schema::dropIfExists('membership_invitations');
         Schema::create('membership_invitations', function (Blueprint $table): void {
             $table->uuid('id')->primary();
@@ -168,7 +166,6 @@ abstract class MembershipTestCase extends BaseTestCase
             $table->index('invited_by');
         });
 
-        // Test subjects table for HasMembers trait
         Schema::dropIfExists('test_subjects');
         Schema::create('test_subjects', function (Blueprint $table): void {
             $table->uuid('id')->primary();
@@ -176,7 +173,6 @@ abstract class MembershipTestCase extends BaseTestCase
             $table->timestamps();
         });
 
-        // Pivot table for HasMembers trait
         Schema::dropIfExists('test_subject_members');
         Schema::create('test_subject_members', function (Blueprint $table): void {
             $table->foreignUuid('test_subject_id');

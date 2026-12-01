@@ -19,7 +19,7 @@ describe('TaxRate', function (): void {
         $rate = TaxRate::create([
             'zone_id' => $zone->id,
             'name' => 'Standard Rate',
-            'rate' => 600, // 6.00%
+            'rate' => 600,
             'tax_class' => 'standard',
             'priority' => 10,
             'is_compound' => false,
@@ -153,35 +153,35 @@ describe('TaxRate', function (): void {
     });
 
     it('get rate percentage', function (): void {
-        $rate = new TaxRate(['rate' => 600]); // 6.00%
+        $rate = new TaxRate(['rate' => 600]);
 
         $this->assertEquals(6.0, $rate->getRatePercentage());
     });
 
     it('get rate decimal', function (): void {
-        $rate = new TaxRate(['rate' => 600]); // 6.00%
+        $rate = new TaxRate(['rate' => 600]);
 
         $this->assertEquals(0.06, $rate->getRateDecimal());
     });
 
     it('calculate tax', function (): void {
-        $rate = new TaxRate(['rate' => 1000]); // 10.00%
+        $rate = new TaxRate(['rate' => 1000]);
 
-        $tax = $rate->calculateTax(10000); // $100.00
+        $tax = $rate->calculateTax(10000);
 
-        $this->assertEquals(1000, $tax); // $10.00 in cents
+        $this->assertEquals(1000, $tax);
     });
 
     it('extract tax', function (): void {
-        $rate = new TaxRate(['rate' => 1000]); // 10.00%
+        $rate = new TaxRate(['rate' => 1000]);
 
-        $tax = $rate->extractTax(11000); // $110.00 inclusive
+        $tax = $rate->extractTax(11000);
 
-        $this->assertEquals(1000, $tax); // $10.00 in cents
+        $this->assertEquals(1000, $tax);
     });
 
     it('get formatted rate', function (): void {
-        $rate = new TaxRate(['rate' => 875]); // 8.75%
+        $rate = new TaxRate(['rate' => 875]);
 
         $this->assertEquals('8.75%', $rate->getFormattedRate());
     });
@@ -228,7 +228,6 @@ describe('TaxRate', function (): void {
 
         $rate->update(['rate' => 800]);
 
-        // No audits table in the test DB, so assert the audit contract holds and updates persist.
         $this->assertInstanceOf(Auditable::class, $rate);
         $this->assertEquals(800, $rate->refresh()->rate);
     });

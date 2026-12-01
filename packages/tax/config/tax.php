@@ -11,11 +11,6 @@ use AIArmada\Tax\Countries\Systems\UnitedStatesTaxSystem;
 $tablePrefix = (string) env('TAX_TABLE_PREFIX', env('COMMERCE_TABLE_PREFIX', ''));
 
 return [
-    /*
-    |--------------------------------------------------------------------------
-    | Database
-    |--------------------------------------------------------------------------
-    */
     'database' => [
         'tables' => [
             'tax_zones' => $tablePrefix . 'tax_zones',
@@ -27,11 +22,6 @@ return [
         'table_prefix' => $tablePrefix,
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Defaults
-    |--------------------------------------------------------------------------
-    */
     'defaults' => [
         'currency' => env('TAX_DEFAULT_CURRENCY', 'MYR'),
         'prices_include_tax' => env('TAX_PRICES_INCLUDE_TAX', false),
@@ -39,11 +29,6 @@ return [
         'round_per_rate' => true,
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Features
-    |--------------------------------------------------------------------------
-    */
     'countries' => [
         'use_system_defaults' => env('TAX_USE_COUNTRY_DEFAULTS', true),
         'seller_country' => env('TAX_SELLER_COUNTRY', 'MY'),

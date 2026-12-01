@@ -113,10 +113,6 @@ class OptionValue extends Model implements Auditable
         return $scoped;
     }
 
-    // =========================================================================
-    // RELATIONSHIPS
-    // =========================================================================
-
     /**
      * Get the parent option.
      *
@@ -141,10 +137,6 @@ class OptionValue extends Model implements Auditable
             'variant_id'
         );
     }
-
-    // =========================================================================
-    // SWATCH HELPERS
-    // =========================================================================
 
     /**
      * Check if this option value has a color swatch.
@@ -197,10 +189,6 @@ class OptionValue extends Model implements Auditable
         return mb_strlen($image) <= 2048 && strpbrk($image, "'\"()<>\\") === false;
     }
 
-    // =========================================================================
-    // BOOT
-    // =========================================================================
-
     protected static function booted(): void
     {
         static::creating(function (OptionValue $optionValue): void {
@@ -234,8 +222,6 @@ class OptionValue extends Model implements Auditable
                 message: 'Cross-tenant write blocked: option value product is not accessible in the current owner context.',
             );
 
-            // Prefer the product lineage; legacy rows may carry an owner on the
-            // option while the product is global.
             if ($product->hasOwner()) {
                 ChildOwnershipGuard::apply($optionValue, $product, 'product');
             } else {
@@ -244,7 +230,6 @@ class OptionValue extends Model implements Auditable
         });
 
         static::updating(function (OptionValue $optionValue): void {
-            // Parent and tenancy are immutable after creation.
             if ($optionValue->isDirty('option_id') || $optionValue->isDirty('owner_type') || $optionValue->isDirty('owner_id')) {
                 throw new InvalidArgumentException('Cross-tenant write blocked: option value option and owner are immutable after creation.');
             }
@@ -255,19 +240,16 @@ class OptionValue extends Model implements Auditable
 
             $currentOwner = OwnerContext::resolve();
 
-            // No owner context = system/admin operation, allow it
             if ($currentOwner === null) {
                 return;
             }
 
             $optionValueIsGlobal = $optionValue->owner_type === null && $optionValue->owner_id === null;
 
-            // Block tenant from updating global option values
             if ($optionValueIsGlobal) {
                 throw new InvalidArgumentException('Cross-tenant write blocked: cannot update global option value from an owner context.');
             }
 
-            // Block cross-tenant updates
             if (! $optionValue->belongsToOwner($currentOwner)) {
                 throw new InvalidArgumentException('Cross-tenant write blocked: option value does not belong to the current owner context.');
             }

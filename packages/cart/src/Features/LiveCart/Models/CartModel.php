@@ -202,7 +202,6 @@ class CartModel extends Model implements Auditable
      */
     protected static function booted(): void
     {
-        // No cascades needed - carts are standalone
     }
 
     /**
@@ -322,7 +321,6 @@ class CartModel extends Model implements Auditable
     #[Scope]
     protected function withItems(Builder $query): void
     {
-        // DB-agnostic approach: check for non-empty JSON array
         $query->whereNotNull('items');
 
         $driver = ConnectionDriver::name($query->getConnection());

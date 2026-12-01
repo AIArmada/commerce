@@ -40,7 +40,6 @@ it('links Byaroza-cluster codes to Byaroza not Brest', function (): void {
 
     $byCode = $source->postalCodes()->collect()->keyBy->code;
 
-    // GeoNames has no Byaroza-raion admin2; the cluster inherited admin2=Brest.
     expect($byCode->get('225210')->areaSourceId)->toBe('by:district:byaroza')
         ->and($byCode->get('225209')->areaSourceId)->toBe('by:district:byaroza')
         ->and($byCode->get('225247')->areaSourceId)->toBe('by:district:byaroza')

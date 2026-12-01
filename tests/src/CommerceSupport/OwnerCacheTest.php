@@ -127,7 +127,7 @@ describe('OwnerCache', function (): void {
 
         expect($value1)->toBe('expensive-result')
             ->and($value2)->toBe('expensive-result')
-            ->and($callCount)->toBe(1); // Callback only ran once
+            ->and($callCount)->toBe(1);
     });
 
     it('isolates cached query counts by bindings and bypasses uncommitted data', function (): void {
@@ -321,7 +321,6 @@ describe('OwnerCache', function (): void {
 
         OwnerCache::put($owner, 'shared', 'value');
 
-        // Explicit try/catch: not->toThrow(Throwable::class) is vacuous on interfaces.
         $thrown = null;
 
         try {

@@ -112,14 +112,11 @@ describe('WebhookRetryManager', function (): void {
         $webhook = new Webhook;
         $webhook->forceFill(['retry_count' => 0]);
 
-        // First retry = 60 seconds
         expect($manager->getNextRetryDelay($webhook))->toBe(60);
 
-        // Second retry = 300 seconds
         $webhook->forceFill(['retry_count' => 1]);
         expect($manager->getNextRetryDelay($webhook))->toBe(300);
 
-        // Third retry = 900 seconds
         $webhook->forceFill(['retry_count' => 2]);
         expect($manager->getNextRetryDelay($webhook))->toBe(900);
     });

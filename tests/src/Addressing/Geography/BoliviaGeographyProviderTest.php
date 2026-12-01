@@ -27,14 +27,14 @@ it('uses full official province names for the B13 renames', function (): void {
     $areas = app(BoliviaGeographyProvider::class)->addressAreaSource()->areas();
     $byId = $areas->keyBy('sourceId');
 
-    expect($byId->get('bo:province:narciso-campero')->name)->toBe('Narciso Campero') // WP dept table + Statoids
-        ->and($byId->get('bo:province:pedro-domingo-murillo')->name)->toBe('Pedro Domingo Murillo') // WP + Statoids
-        ->and($byId->get('bo:province:sabaya')->name)->toBe('Sabaya') // renamed from Atahuallpa: EN article + ES WP + GeoNames 2025
-        ->and($byId->get('bo:province:burdett-o-connor')->name)->toBe("Burdett O'Connor") // EN canonical redirect + ES infobox
-        ->and($byId->get('bo:province:pantaleon-dalence')->name)->toBe('Pantaleón Dalence') // accent position
-        ->and($byId->get('bo:province:tomas-barron')->name)->toBe('Tomás Barrón') // accent
-        ->and($byId->get('bo:province:sud-chichas')->name)->toBe('Sud Chichas') // WP + Statoids
-        ->and($byId->get('bo:province:sud-lipez')->name)->toBe('Sud Lípez'); // WP + Statoids
+    expect($byId->get('bo:province:narciso-campero')->name)->toBe('Narciso Campero')
+        ->and($byId->get('bo:province:pedro-domingo-murillo')->name)->toBe('Pedro Domingo Murillo')
+        ->and($byId->get('bo:province:sabaya')->name)->toBe('Sabaya')
+        ->and($byId->get('bo:province:burdett-o-connor')->name)->toBe("Burdett O'Connor")
+        ->and($byId->get('bo:province:pantaleon-dalence')->name)->toBe('Pantaleón Dalence')
+        ->and($byId->get('bo:province:tomas-barron')->name)->toBe('Tomás Barrón')
+        ->and($byId->get('bo:province:sud-chichas')->name)->toBe('Sud Chichas')
+        ->and($byId->get('bo:province:sud-lipez')->name)->toBe('Sud Lípez');
 });
 
 it('pins per-department province counts and the Cercado twins', function (): void {
@@ -52,7 +52,6 @@ it('pins per-department province counts and the Cercado twins', function (): voi
 
     $byId = $areas->keyBy('sourceId');
 
-    // Four departments have a Cercado; only Beni's is uninfixed.
     expect($byId->get('bo:province:cercado')->parentSourceId)->toBe('bo:department:beni')
         ->and($byId->get('bo:province:cochabamba:cercado')->parentSourceId)->toBe('bo:department:cochabamba')
         ->and($byId->get('bo:province:oruro:cercado')->parentSourceId)->toBe('bo:department:oruro')

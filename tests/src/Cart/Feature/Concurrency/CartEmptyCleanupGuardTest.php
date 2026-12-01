@@ -86,8 +86,6 @@ describe('CART-06 guarded automatic empty-cart cleanup', function (): void {
 
         $cart = new Cart($interleaved, 'cleanup-hook-destroy', $events);
 
-        // The competing add commits between the emptying commit and the
-        // automatic cleanup, so the guarded cleanup must leave it alone.
         $interleaved->interleaveAfter('putItems', fn () => $other->add('b', 'Item b', 200, 1));
 
         $cart->remove('a');
@@ -209,8 +207,6 @@ describe('CART-06 guarded automatic empty-cart cleanup', function (): void {
 
         $cart = new Cart($interleaved, 'cleanup-hook-recreate', $events);
 
-        // The competing writer deletes the row and recreates it, so the
-        // committed revision now points at a row UUID that no longer exists.
         $interleaved->interleaveAfter('putItems', function () use ($other): void {
             $other->destroy();
             $other->add('c', 'Item c', 300, 1);

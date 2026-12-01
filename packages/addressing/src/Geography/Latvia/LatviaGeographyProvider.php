@@ -85,7 +85,6 @@ class LatviaGeographyProvider implements CountryAddressAreaMetadataProvider, Cou
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Latvian administrative terms.
         return [
             'municipality' => 'Novads',
             'state_city' => 'Valstspilsēta',

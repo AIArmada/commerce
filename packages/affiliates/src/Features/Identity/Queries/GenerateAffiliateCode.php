@@ -23,7 +23,6 @@ final class GenerateAffiliateCode
             ? Str::substr($slug, 0, 6)
             : 'AFF';
 
-        // Ensure base is not empty after all transformations
         if ($base === '' || mb_strlen($base) === 0) {
             $base = 'AFF';
         }

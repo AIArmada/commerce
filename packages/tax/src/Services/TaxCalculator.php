@@ -183,8 +183,6 @@ class TaxCalculator implements TaxCalculatorInterface
             return $this->createZeroResult($zone->id, $context, $zone);
         }
 
-        // Non-compound taxes share the same net base. Compound rates are ordered by
-        // priority across all jurisdictions, with ID as the stable tie-breaker.
         $rates = $rates->sortBy([
             ['is_compound', 'asc'],
             ['priority', 'desc'],

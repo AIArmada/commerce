@@ -174,7 +174,6 @@ describe('SyncChipPurchaseStatus', function (): void {
 
             public function deletePaymentMethod(string $paymentMethodId): void
             {
-                // no-op
             }
 
             public function subscriptions(): MorphMany
@@ -289,7 +288,6 @@ describe('SyncChipPurchaseStatus', function (): void {
 
             public function deletePaymentMethod(string $paymentMethodId): void
             {
-                // no-op
             }
 
             public function subscriptions(): MorphMany
@@ -364,7 +362,6 @@ describe('SyncChipPurchaseStatus', function (): void {
             ],
         ]);
 
-        // Fake only after fixtures exist: model creating hooks stamp owner scope.
         Event::fake();
         Log::spy();
 

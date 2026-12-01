@@ -53,7 +53,6 @@ beforeEach(function (): void {
     Permission::query()->delete();
 });
 
-// AffiliateResource Tests
 it('AffiliateResource returns pages array', function (): void {
     $pages = AffiliateResource::getPages();
 
@@ -347,7 +346,6 @@ it('strips destination edits from a Dawah affiliate link edit payload', function
         ->and($updated->custom_slug)->toBe('frozenlink');
 });
 
-// AffiliateConversionResource Tests
 it('AffiliateConversionResource returns pages array', function (): void {
     $pages = AffiliateConversionResource::getPages();
 
@@ -469,7 +467,6 @@ it('AffiliateTaxDocumentResource returns pages array', function (): void {
         ->toHaveKey('view');
 });
 
-// AffiliatePayoutResource Tests
 it('AffiliatePayoutResource has relations', function (): void {
     $relations = AffiliatePayoutResource::getRelations();
 
@@ -511,7 +508,6 @@ it('AffiliatePayoutResource has navigation sort from config', function (): void 
     expect(AffiliatePayoutResource::getNavigationSort())->toBe(62);
 });
 
-// AffiliateProgramResource Tests
 it('AffiliateProgramResource returns pages array', function (): void {
     $pages = AffiliateProgramResource::getPages();
 
@@ -568,7 +564,6 @@ it('AffiliateProgramResource CRUD abilities follow affiliate permission set', fu
         ->and(AffiliateProgramResource::canCreate())->toBeTrue();
 });
 
-// AffiliateLinkResource Tests
 it('AffiliateLinkResource CRUD abilities follow affiliate permission set', function (): void {
     $user = User::create([
         'name' => 'Link CRUD Operator',
@@ -590,7 +585,6 @@ it('AffiliateLinkResource CRUD abilities follow affiliate permission set', funct
         ->and(AffiliateLinkResource::canCreate())->toBeTrue();
 });
 
-// AffiliateTouchpointResource Tests
 it('AffiliateTouchpointResource is read-only', function (): void {
     $touchpoint = new AffiliateTouchpoint;
 
@@ -606,7 +600,6 @@ it('AffiliateTouchpointResource returns pages array', function (): void {
         ->toHaveKey('view');
 });
 
-// AffiliateRankResource Tests
 it('AffiliateRankResource returns pages array', function (): void {
     expect(AffiliateRankResource::getPages())
 
@@ -622,7 +615,6 @@ it('AffiliateRankResource has navigation sort from config', function (): void {
     expect(AffiliateRankResource::getNavigationSort())->toBe(67);
 });
 
-// AffiliateUplineResource Tests
 it('AffiliateUplineResource is read-only', function (): void {
     $network = new AffiliateUpline;
 
@@ -638,7 +630,6 @@ it('AffiliateUplineResource returns pages array', function (): void {
         ->toHaveKey('view');
 });
 
-// AffiliateFraudSignalResource Tests
 it('AffiliateFraudSignalResource returns pages array', function (): void {
     $pages = AffiliateFraudSignalResource::getPages();
 

@@ -60,10 +60,6 @@ if (! function_exists('filamentShipping_makeSchemaLivewire')) {
 
 uses(TestCase::class);
 
-// ============================================
-// Relation Managers Tests
-// ============================================
-
 describe('RatesRelationManager', function (): void {
     it('can be instantiated', function (): void {
         $manager = new RatesRelationManager;

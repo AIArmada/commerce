@@ -21,21 +21,11 @@ if (is_string($sendWebhookKeysEnv)) {
 }
 
 return [
-    /*
-    |--------------------------------------------------------------------------
-    | Database
-    |--------------------------------------------------------------------------
-    */
     'database' => [
         'table_prefix' => env('CHIP_TABLE_PREFIX', 'chip_'),
         'json_column_type' => env('CHIP_JSON_COLUMN_TYPE', 'jsonb'),
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Credentials / API
-    |--------------------------------------------------------------------------
-    */
     'environment' => env('CHIP_ENVIRONMENT', 'sandbox'),
 
     'collect' => [
@@ -53,11 +43,6 @@ return [
         'api_secret' => env('CHIP_SEND_API_SECRET'),
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Defaults
-    |--------------------------------------------------------------------------
-    */
     'defaults' => [
         'currency' => env('CHIP_DEFAULT_CURRENCY', 'MYR'),
         'creator_agent' => env('CHIP_CREATOR_AGENT', 'AIArmada/Chip'),
@@ -68,15 +53,6 @@ return [
         'send_receipt' => env('CHIP_SEND_RECEIPT', false),
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Ownership (Multi-Tenancy)
-    |--------------------------------------------------------------------------
-    |
-    | When enabled, purchases are automatically scoped to the current owner.
-    | The OwnerResolverInterface binding is provided by commerce-support.
-    |
-    */
     'owner' => [
         'enabled' => env('CHIP_OWNER_ENABLED'),
         'include_global' => env('CHIP_OWNER_INCLUDE_GLOBAL'),
@@ -85,11 +61,6 @@ return [
         'send_webhook_owner' => [],
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | HTTP
-    |--------------------------------------------------------------------------
-    */
     'http' => [
         'timeout' => env('CHIP_HTTP_TIMEOUT', 30),
         'retry' => [
@@ -103,11 +74,6 @@ return [
         ],
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Webhooks
-    |--------------------------------------------------------------------------
-    */
     'webhooks' => [
         'enabled' => env('CHIP_WEBHOOKS_ENABLED', true),
         'route' => env('CHIP_WEBHOOK_ROUTE', '/chip/webhooks'),
@@ -128,11 +94,6 @@ return [
         ],
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Cache
-    |--------------------------------------------------------------------------
-    */
     'cache' => [
         'prefix' => env('CHIP_CACHE_PREFIX', 'chip:'),
         'default_ttl' => env('CHIP_CACHE_TTL', 3600),
@@ -143,11 +104,6 @@ return [
         ],
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Logging
-    |--------------------------------------------------------------------------
-    */
     'logging' => [
         'enabled' => env('CHIP_LOGGING_ENABLED', env('APP_DEBUG', false)),
         'channel' => env('CHIP_LOGGING_CHANNEL', 'stack'),

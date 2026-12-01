@@ -59,7 +59,6 @@ class SaoTomeAndPrincipeGeographyProvider implements CountryAddressAreaMetadataP
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Portuguese administrative terms.
         return [
             'district' => 'Distrito',
             'autonomous_region' => 'Região Autónoma',

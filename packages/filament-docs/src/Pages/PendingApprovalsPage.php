@@ -82,7 +82,6 @@ final class PendingApprovalsPage extends Page implements HasTable
             return 0;
         }
 
-        // Shared by the navigation badge and the page header; cached per user.
         return (int) OwnerCache::remember(
             OwnerUiScope::resolveOwner(DocApproval::class),
             'filament-docs.pending-approvals.count.' . str_replace(':', '-', (string) $userId),

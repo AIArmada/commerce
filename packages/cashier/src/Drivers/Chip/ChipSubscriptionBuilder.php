@@ -42,8 +42,6 @@ class ChipSubscriptionBuilder implements SubscriptionBuilderContract
             throw new InvalidArgumentException('CHIP subscriptions require a billable Eloquent model using the cashier-chip Billable implementation.');
         }
 
-        // Directly instantiate the native SubscriptionBuilder to avoid
-        // conflicts with the unified cashier package's method overrides
         /** @var BillableContract&Model&BillableModel $billable */
         $this->builder = new SubscriptionBuilder($billable, $type, $prices);
     }

@@ -47,8 +47,6 @@ final class CompositeBuyableRegistry
         $parentOwnerType = $parent->owner_type;
         $parentOwnerId = $parent->owner_id;
 
-        // An owned package may not reference an unscoped or foreign-owned
-        // entity. Even for global packages, the owner tuple must match.
         if (! array_key_exists('owner_type', $attributes)
             || ! array_key_exists('owner_id', $attributes)
             || (string) ($attributes['owner_type'] ?? '') !== (string) ($parentOwnerType ?? '')

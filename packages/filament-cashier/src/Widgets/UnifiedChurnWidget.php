@@ -26,7 +26,6 @@ final class UnifiedChurnWidget extends StatsOverviewWidget
         $canceledThisMonth = $counts['current'];
         $canceledLastMonth = $counts['previous'];
 
-        // Calculate trend
         $trend = $canceledLastMonth > 0
             ? round((($canceledThisMonth - $canceledLastMonth) / $canceledLastMonth) * 100)
             : null;

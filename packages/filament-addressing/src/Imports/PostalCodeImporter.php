@@ -232,7 +232,6 @@ class PostalCodeImporter extends Importer
 
     public function saveRecord(): void
     {
-        // The core import action already persisted the row.
     }
 
     private function buildPostalCodeData(): PostalCodeData

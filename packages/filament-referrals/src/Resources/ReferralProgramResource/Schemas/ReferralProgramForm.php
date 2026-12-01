@@ -27,10 +27,6 @@ class ReferralProgramForm
                     TextInput::make('slug')
                         ->required()
                         ->maxLength(191),
-                    // Status is a lifecycle field, not an edit field: it moves
-                    // only through the matrix-checked table actions. On edit it
-                    // is shown read-only and withheld from the payload, so a
-                    // tampered request cannot reactivate an archived program.
                     Select::make('status')
                         ->options(self::programStatusOptions())
                         ->required()

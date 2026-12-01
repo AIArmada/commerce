@@ -267,8 +267,6 @@ final class VoucherForm
                         ]),
                 ]),
 
-            // Product / category applicability is not persisted in the vouchers table
-            // and has been removed from the current application schema.
         ];
 
         if (interface_exists(AffiliateReferenceReader::class) && app()->bound(AffiliateReferenceReader::class)
@@ -412,7 +410,6 @@ final class VoucherForm
                                 ->placeholder('Global voucher (no owner)')
                                 ->live()
                                 ->helperText('Determines which vendor or store can manage this voucher')
-                                // Always save as morph map alias
                                 ->dehydrateStateUsing(
                                     static function (?string $state) use ($ownerRegistry): ?string {
                                         if ($state === null) {
@@ -426,7 +423,6 @@ final class VoucherForm
                                         return (string) Relation::getMorphAlias($state);
                                     }
                                 )
-                                // Always load as full class name from morph map alias
                                 ->afterStateHydrated(static function (?string $state, Set $set): void {
                                     if ($state !== null) {
                                         $set('owner_type', Relation::getMorphedModel($state));

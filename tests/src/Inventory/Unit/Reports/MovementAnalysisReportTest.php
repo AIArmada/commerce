@@ -143,7 +143,6 @@ describe('MovementAnalysisReport', function (): void {
         it('returns items sorted by movement count', function (): void {
             $item2 = InventoryItem::create(['name' => 'Item 2']);
 
-            // Create more movements for item2
             for ($i = 0; $i < 5; $i++) {
                 InventoryMovement::factory()->create([
                     'inventoryable_type' => $item2->getMorphClass(),

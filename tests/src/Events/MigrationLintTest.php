@@ -24,7 +24,6 @@ it('has uuid primary keys in all create table migrations', function (): void {
 
     foreach ($files as $file) {
         $content = file_get_contents($file);
-        // Only check migrations that CREATE tables (not alter/add)
         if (str_contains($content, 'Schema::create(')) {
             expect($content)->toContain("uuid('id')->primary()");
         }

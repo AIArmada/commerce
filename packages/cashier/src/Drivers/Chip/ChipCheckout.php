@@ -111,7 +111,6 @@ class ChipCheckout implements CheckoutContract
      */
     public function rawTotal(): int
     {
-        // Use the Purchase's nested PurchaseDetails object
         return $this->purchase->purchase->getTotalInCents();
     }
 
@@ -127,7 +126,6 @@ class ChipCheckout implements CheckoutContract
 
     public function customer(): ?CustomerContract
     {
-        // Would need to resolve from CHIP
         return null;
     }
 

@@ -151,7 +151,6 @@ describe('ItemUpdated Event', function (): void {
         $this->cart = new Cart($storage, 'update-user');
         $this->cart->add('prod-3', 'Updated Product', 3000, 1);
         $this->item = $this->cart->getItems()->first();
-        // ItemUpdated only takes (item, cart) - no old/new quantities in constructor
         $this->event = new ItemUpdated($this->item, $this->cart);
     });
 
@@ -239,7 +238,6 @@ describe('MetadataRemoved Event', function (): void {
     beforeEach(function (): void {
         $storage = new InMemoryStorage;
         $this->cart = new Cart($storage, 'meta-remove-user');
-        // MetadataRemoved takes (key, cart) - no value
         $this->event = new MetadataRemoved('coupon_code', $this->cart);
     });
 

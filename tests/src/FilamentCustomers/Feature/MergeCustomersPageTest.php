@@ -72,8 +72,6 @@ beforeEach(function (): void {
 });
 
 it('merges two in-scope customers for an authorized user', function (): void {
-    // A real User owner: the core merge action resolves the `owner` morph
-    // relation, which the anonymous fake owner cannot satisfy.
     $owner = filamentCustomers_makeUser('merge-owner');
 
     $user = filamentCustomers_makeUser('merge');

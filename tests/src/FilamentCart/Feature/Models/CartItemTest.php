@@ -41,7 +41,7 @@ describe('CartItem Model', function (): void {
             'cart_id' => $this->cart->id,
             'item_id' => 'item-1',
             'name' => 'Test Item',
-            'price' => 1000, // $10.00
+            'price' => 1000,
             'quantity' => 3,
         ]);
 
@@ -55,7 +55,7 @@ describe('CartItem Model', function (): void {
             'cart_id' => $this->cart->id,
             'item_id' => 'item-2',
             'name' => 'Test Item 2',
-            'price' => 1050, // $10.50
+            'price' => 1050,
             'quantity' => 1,
         ]);
 
@@ -121,8 +121,8 @@ describe('CartItem Model', function (): void {
         ]);
 
         expect(CartItem::byName('Widget')->count())->toBe(2);
-        expect(CartItem::priceBetween(500, 2000)->count())->toBe(1); // 1000 minor units matches
-        expect(CartItem::quantityBetween(4, 6)->count())->toBe(1); // 5 matches
+        expect(CartItem::priceBetween(500, 2000)->count())->toBe(1);
+        expect(CartItem::quantityBetween(4, 6)->count())->toBe(1);
 
         expect(CartItem::withConditions()->count())->toBe(1);
         expect(CartItem::withoutConditions()->count())->toBe(1);

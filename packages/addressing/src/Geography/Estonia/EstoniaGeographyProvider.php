@@ -69,7 +69,6 @@ class EstoniaGeographyProvider implements CountryAddressAreaMetadataProvider, Co
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Estonian administrative terms.
         return [
             'county' => 'Maakond',
             'rural_municipality' => 'Vald',

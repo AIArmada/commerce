@@ -31,7 +31,6 @@ abstract class TaxTestCase extends BaseTestCase
     {
         parent::defineEnvironment($app);
 
-        // Configure tax settings for testing
         $app['config']->set('tax.features.enabled', true);
         $app['config']->set('tax.defaults.prices_include_tax', false);
         $app['config']->set('tax.defaults.round_per_rate', true);
@@ -41,16 +40,13 @@ abstract class TaxTestCase extends BaseTestCase
         $app['config']->set('tax.features.zone_resolution.unknown_zone_behavior', 'zero');
         $app['config']->set('tax.features.exemptions.enabled', true);
         $app['config']->set('tax.owner.enabled', false);
-        // Keep owner auto-assignment aligned with package defaults for owner-scope tests
         $app['config']->set('tax.owner.auto_assign_on_create', true);
 
-        // Configure tax table names
         $app['config']->set('tax.database.tables.tax_zones', 'tax_zones');
         $app['config']->set('tax.database.tables.tax_classes', 'tax_classes');
         $app['config']->set('tax.database.tables.tax_rates', 'tax_rates');
         $app['config']->set('tax.database.tables.tax_exemptions', 'tax_exemptions');
 
-        // Configure Spatie Laravel Settings
         $app['config']->set('settings.repositories.database', [
             'type' => DatabaseSettingsRepository::class,
             'model' => 'Spatie\\LaravelSettings\\Models\\SettingsProperty',

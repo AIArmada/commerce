@@ -82,7 +82,6 @@ trait ManagesInstances
         $identifier ??= $this->getIdentifier();
         $instance ??= $this->instance();
 
-        // Remove cart completely from storage
         $this->storage->forget($identifier, $instance);
 
         $ownerType = $this->storage->getOwnerType();
@@ -154,13 +153,10 @@ trait ManagesInstances
         $identifier ??= $this->getIdentifier();
         $instance ??= $this->instance();
 
-        // Clear everything in a single storage operation
         $this->storage->clearAll($identifier, $instance);
 
-        // Invalidate pipeline cache after clearing cart
         $this->invalidatePipelineCache();
 
-        // Dispatch CartCleared event
         $this->dispatchEvent(new CartCleared($this));
 
         return true;
@@ -180,10 +176,8 @@ trait ManagesInstances
             return;
         }
 
-        // Invalidate pipeline cache after clearing cart
         $this->invalidatePipelineCache();
 
-        // Dispatch CartCleared event
         $this->dispatchEvent(new CartCleared($this));
     }
 }

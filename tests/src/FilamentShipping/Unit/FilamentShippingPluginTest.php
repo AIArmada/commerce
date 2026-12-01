@@ -16,10 +16,6 @@ use AIArmada\FilamentShipping\Widgets\PendingShipmentsWidget;
 use AIArmada\FilamentShipping\Widgets\ShippingDashboardWidget;
 use Filament\Panel;
 
-// ============================================
-// FilamentShippingPlugin Tests
-// ============================================
-
 it('creates plugin instance', function (): void {
     $plugin = FilamentShippingPlugin::make();
 

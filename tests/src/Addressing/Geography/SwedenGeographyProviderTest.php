@@ -22,17 +22,14 @@ it('links the B17 re-attached postort blocks to their home municipalities', func
 
     $byCode = $postcodes->groupBy->code;
 
-    // Kisa / Rimforsa / Horn postorts sit in Kinda kommun, not Linköping/Västervik.
     foreach (['590 36', '590 40', '590 41', '590 42', '590 46'] as $code) {
         expect($byCode->get($code)->first()->areaSourceId)->toBe('se:municipality:kinda');
     }
 
-    // Storvreta is Uppsala's third largest tätort, not Sala's.
     foreach (['743 01', '743 21', '743 40'] as $code) {
         expect($byCode->get($code)->first()->areaSourceId)->toBe('se:municipality:uppsala');
     }
 
-    // Höör, Vintrosa, Hållnäs, Rockneby/Läckeby, Stugun, Ydre blocks.
     expect($byCode->get('243 01')->first()->areaSourceId)->toBe('se:municipality:hoor')
         ->and($byCode->get('243 96')->first()->areaSourceId)->toBe('se:municipality:hoor')
         ->and($byCode->get('719 21')->first()->areaSourceId)->toBe('se:municipality:orebro')

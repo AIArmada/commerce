@@ -544,7 +544,6 @@ describe('SubscriptionIntegration', function (): void {
 
         $subscription->syncChipStatus();
 
-        // Status should remain active since not ended
         $this->assertEquals(SubscriptionStatus::Active, $subscription->chip_status);
     });
 });

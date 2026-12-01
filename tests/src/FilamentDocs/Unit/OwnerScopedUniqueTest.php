@@ -36,7 +36,6 @@ it('scopes document-number uniqueness to the current owner (H4)', function (): v
 
     OwnerContext::withOwner($ownerA, fn (): Doc => Doc::factory()->create(['doc_number' => 'INV-SHARED-1']));
 
-    // Same number in another owner scope validates clean.
     $otherOwnerResult = OwnerContext::withOwner($ownerB, fn (): bool => Validator::make(
         ['doc_number' => 'INV-SHARED-1'],
         ['doc_number' => filamentDocs_scopedDocNumberRule()],
@@ -44,7 +43,6 @@ it('scopes document-number uniqueness to the current owner (H4)', function (): v
 
     expect($otherOwnerResult)->toBeTrue();
 
-    // Same number in the same owner scope still fails.
     $sameOwnerResult = OwnerContext::withOwner($ownerA, fn (): bool => Validator::make(
         ['doc_number' => 'INV-SHARED-1'],
         ['doc_number' => filamentDocs_scopedDocNumberRule()],
@@ -86,7 +84,6 @@ it('scopes global rows to null owners in explicit global context (H4)', function
     OwnerContext::withOwner(null, fn (): Doc => Doc::factory()->create(['doc_number' => 'INV-GLOBAL-3']));
     OwnerContext::withOwner($owner, fn (): Doc => Doc::factory()->create(['doc_number' => 'INV-OWNED-3']));
 
-    // Explicit global context only collides with other global rows.
     $globalResult = OwnerContext::withOwner(null, function (): array {
         $duplicateGlobal = Validator::make(
             ['doc_number' => 'INV-GLOBAL-3'],

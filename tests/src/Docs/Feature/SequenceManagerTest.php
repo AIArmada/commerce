@@ -69,7 +69,6 @@ test('it previews next number without generating', function (): void {
     $preview = $manager->preview('invoice');
     $preview2 = $manager->preview('invoice');
 
-    // Preview should return the same value without incrementing
     expect($preview)->toBe($preview2);
 });
 
@@ -80,7 +79,6 @@ test('it reserves specific numbers', function (): void {
 
     expect($result)->toBeTrue();
 
-    // Next generated number should be 101
     $next = $manager->generate('invoice');
     expect($next)->toContain('101');
 });
@@ -107,13 +105,11 @@ test('it parses simple document numbers', function (): void {
 test('sequence numbers increment correctly', function (): void {
     $manager = app(SequenceManager::class);
 
-    // Generate multiple numbers
     $numbers = [];
     for ($i = 0; $i < 5; $i++) {
         $numbers[] = $manager->generate('invoice');
     }
 
-    // Extract numeric portions and verify they increment
     $numericParts = array_map(function ($n) {
         $parsed = app(SequenceManager::class)->parse($n);
 
@@ -131,7 +127,6 @@ test('different doc types have independent sequences', function (): void {
     $invoiceNum2 = $manager->generate('invoice');
     $receiptNum2 = $manager->generate('receipt');
 
-    // Both should be at number 2 in their respective sequences
     $invoiceParsed = $manager->parse($invoiceNum2);
     $receiptParsed = $manager->parse($receiptNum2);
 
@@ -144,7 +139,6 @@ test('sequence uses configured prefix', function (): void {
 
     $number = $manager->generate('invoice');
 
-    // Config has 'INV' prefix for invoice
     expect($number)->toStartWith('INV');
 });
 
@@ -153,7 +147,6 @@ test('sequence respects padding configuration', function (): void {
 
     $number = $manager->generate('invoice');
 
-    // Default padding is 6, so the first number is zero-padded to 000001.
     $numericParts = array_filter(explode('-', $number), 'is_numeric');
     $numericPart = array_pop($numericParts);
 

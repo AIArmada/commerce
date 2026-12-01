@@ -69,7 +69,6 @@ class KosovoGeographyProvider implements CountryAddressAreaMetadataProvider, Cou
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Albanian administrative terms (data uses Albanian forms).
         return [
             'district' => 'Rajoni',
             'municipality' => 'Komuna',

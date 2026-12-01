@@ -12,7 +12,6 @@ it('dispatches CartMerged with correct payload when migrating empty user cart', 
     config(['cart.storage' => 'database']);
     Cart::clear();
 
-    // Seed guest cart via storage
     $storage = Cart::storage();
     $guestIdentifier = 'guest-123';
     $userIdentifier = 'user-42';

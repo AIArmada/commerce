@@ -444,11 +444,6 @@ it('previews qualification from the program page sandbox', function (): void {
     TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Ready);
     TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active);
 
-    // The sandbox payload must satisfy the core array contract: string
-    // timestamps, string verification, and the beneficiary-role select.
-    // No enrollment is supplied, so the deterministic verdict is an
-    // ineligible enrollment-missing preview — the notification still
-    // carries every refusal reason for the operator.
     Livewire::actingAs($this->staff)
         ->test(ViewRewardProgram::class, ['record' => $program->getKey()])
         ->callAction('preview_qualification', data: [
@@ -812,11 +807,6 @@ it('refuses settling a foreign recovery from the admin table', function (): void
         ]),
     );
 
-    // Owner B's session invokes the settle table action on owner A's
-    // recovery. The recovery table query is award-scoped (RewardProgramScopeQuery),
-    // so the action cannot even resolve for a foreign row — and the
-    // action-side guard in SettleRewardRecoveryAction remains the handler-level
-    // boundary for any other caller (see RewardOwnerScopingTest).
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($other));
     OwnerContext::withOwner($other, fn () => $this->staff->assignRole(Role::findOrCreate('admin', 'web')));
     $this->staff->unsetRelation('roles');

@@ -664,8 +664,6 @@ it('blocks payment confirmation when the order carries no total', function (): v
     $result = app(CreateOrderStep::class)->handle($session);
     $freshSession = $session->fresh();
 
-    // The order model defaults grand_total to 0, so an order created
-    // without totals fails closed as a total drift, never as a paid order.
     expect($result->isSuccessful())->toBeFalse()
         ->and(data_get($freshSession?->payment_data, 'order_reconciliation.reason'))->toBe('amount_mismatch')
         ->and(data_get($freshSession?->payment_data, 'order_reconciliation.order_grand_total'))->toBe(0)
@@ -816,8 +814,6 @@ it('classifies state rejections from the exception rather than its copy of the r
     $order->forceFill([
         'id' => (string) Str::uuid(),
         'order_number' => 'ORD-FREE-STATE',
-        // Deliberately stale-looking: classification must follow the
-        // exception the seam threw, not this copy of the row.
         'grand_total' => 1000,
         'paid_total' => 0,
     ]);

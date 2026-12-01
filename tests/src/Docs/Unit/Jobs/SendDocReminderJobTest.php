@@ -121,7 +121,6 @@ test('sends reminders for upcoming due docs', function (): void {
         'customer_data' => ['email' => 'pastdue@example.com'],
     ]);
 
-    // Ignored docs
     Doc::factory()->create(['status' => Paid::class, 'due_date' => $dueDate, 'customer_data' => ['email' => 'paid@example.com']]);
     Doc::factory()->create(['status' => Sent::class, 'due_date' => now()->addDays(4), 'customer_data' => ['email' => 'notyet@example.com']]);
 
@@ -141,7 +140,6 @@ test('sends reminders for overdue docs', function (): void {
         'customer_data' => ['email' => 'overdue@example.com'],
     ]);
 
-    // Ignored docs
     Doc::factory()->create(['status' => Paid::class, 'due_date' => $overdueDate, 'customer_data' => ['email' => 'paid@example.com']]);
 
     $job = new SendDocReminderJob(daysAfterOverdue: 1);

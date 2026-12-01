@@ -172,7 +172,6 @@ it('handles missing client id gracefully', function (): void {
     $purchaseData = [
         'id' => 'test-purchase-id',
         'status' => 'paid',
-        // No client_id — listener bails early
     ];
 
     PurchasePaid::dispatch(PurchaseData::from($purchaseData), $purchaseData);
@@ -228,7 +227,6 @@ it('resolves billable by owner context when chip_id is duplicated across tenants
 
     $purchase = PurchaseData::from($purchaseData);
 
-    // Dispatch within ownerA context — only ownerA's billable should be updated
     OwnerContext::withOwner($ownerA, function () use ($purchase, $purchaseData): void {
         PurchasePaid::dispatch($purchase, $purchaseData);
     });

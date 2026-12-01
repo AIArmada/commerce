@@ -15,8 +15,6 @@ beforeEach(function (): void {
     $this->user = $this->createUser();
 });
 
-// Customer Management Tests
-
 it('can check if user has chip id', function (): void {
     expect($this->user->hasChipId())->toBeFalse();
 
@@ -60,8 +58,6 @@ it('can get default payment method', function (): void {
     expect($paymentMethod->lastFour())->toBeNull();
 });
 
-// Subscription Tests
-
 it('can check if subscribed', function (): void {
     expect($this->user->subscribed('standard'))->toBeFalse();
 
@@ -72,7 +68,6 @@ it('can check if subscribed', function (): void {
         'chip_price' => 'price_monthly',
     ]);
 
-    // Refresh the model to reload relationships
     $this->user->refresh();
 
     expect($this->user->subscribed('standard'))->toBeTrue();
@@ -135,7 +130,6 @@ it('can check if on trial', function (): void {
         'trial_ends_at' => Carbon::now()->addDays(14),
     ]);
 
-    // Refresh the model to reload relationships
     $this->user->refresh();
 
     expect($this->user->onTrial('standard'))->toBeTrue();
@@ -148,8 +142,6 @@ it('can check generic trial on model', function (): void {
 
     expect($this->user->onGenericTrial())->toBeTrue();
 });
-
-// Subscription Scopes
 
 it('can get only active subscriptions', function (): void {
     $this->createTrustedSubscription($this->user, [

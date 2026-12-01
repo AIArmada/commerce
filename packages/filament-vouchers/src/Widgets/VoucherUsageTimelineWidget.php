@@ -272,7 +272,6 @@ final class VoucherUsageTimelineWidget extends Widget
             return 'Guest';
         }
 
-        // Try to get name from common attributes
         if (isset($usage->redeemedBy->name)) {
             return $usage->redeemedBy->name;
         }
@@ -281,7 +280,6 @@ final class VoucherUsageTimelineWidget extends Widget
             return $usage->redeemedBy->email;
         }
 
-        // Fallback to identifier
         return (string) ($usage->user_identifier ?? 'Guest');
     }
 

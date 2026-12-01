@@ -104,7 +104,6 @@ final class OptionsRelationManager extends RelationManager
             ])
             ->defaultSort('position')
             ->filters([
-                //
             ])
             ->headerActions([
                 CreateAction::make()

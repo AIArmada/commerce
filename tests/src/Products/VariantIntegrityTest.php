@@ -57,8 +57,6 @@ it('blocks cross-tenant and global variant updates but allows owned ones', funct
 it('falls back to local stock and logs when inventory lookups fail', function (): void {
     Log::spy();
 
-    // The inventory tables are absent here, so the real service call fails
-    // exactly like an inventory outage would.
     $product = Product::create(['name' => 'Outage Product', 'price' => 1000, 'tracks_inventory' => true]);
     $variant = Variant::create(['product_id' => $product->id, 'name' => 'VO', 'sku' => 'OUTAGE-1']);
     $variant->forceFill(['stock' => 7]);
@@ -97,7 +95,6 @@ it('requires variant ownership to match its product including global parents', f
 
     $globalProduct = OwnerContext::withOwner(null, fn (): Product => Product::create(['name' => 'Global Variant Parent', 'price' => 1000]));
 
-    // Tenant contexts can read the global product but cannot attach tenant-owned variants.
     OwnerContext::withOwner($owner, function () use ($globalProduct, $owner): void {
         expect(fn () => Variant::create(['product_id' => $globalProduct->id, 'sku' => 'GV-TENANT']))
             ->toThrow(InvalidArgumentException::class, 'does not match its product owner');
@@ -112,7 +109,6 @@ it('requires variant ownership to match its product including global parents', f
 
     expect(Variant::query()->withoutOwnerScope()->count())->toBe(0);
 
-    // Global variants are created from explicit-global context and share the global tuple.
     $globalVariant = OwnerContext::withOwner(null, fn (): Variant => Variant::create([
         'product_id' => $globalProduct->id,
         'name' => 'Global Variant',

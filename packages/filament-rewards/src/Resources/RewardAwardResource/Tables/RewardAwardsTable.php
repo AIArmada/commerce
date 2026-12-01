@@ -246,8 +246,6 @@ class RewardAwardsTable
         string $reason,
         TransitionRewardAwardAction $transition,
     ): void {
-        // Fulfilled awards reverse through the recovery-aware connector;
-        // anything else reverses through the plain transition.
         if ($record->status === RewardAwardStatus::Fulfilled) {
             $staff = self::authorize($record, 'reverse');
 

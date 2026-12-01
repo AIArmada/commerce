@@ -71,7 +71,6 @@ describe('ChipWebhookProfile', function (): void {
 
 describe('WebhookValidator', function (): void {
     afterEach(function (): void {
-        // Ensure OpenSSL resources are freed
         if (isset($this->keyPair)) {
             openssl_free_key($this->keyPair);
         }

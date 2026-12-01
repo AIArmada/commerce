@@ -59,8 +59,6 @@ it('seeds consistently and resolves every municipal type through the municipalit
         ->toContain('Marijampolė');
 });
 
-// B10 revisit 2026-10-04 (verify-only): tree + overlay pins below.
-
 it('pins the verified Lithuania tree of 10 counties and 60 municipalities', function (): void {
     $areas = app(LithuaniaGeographyProvider::class)->addressAreaSource()->areas()->collect();
 
@@ -72,17 +70,14 @@ it('pins the verified Lithuania tree of 10 counties and 60 municipalities', func
         ->and($areas->where('level', 1))->toHaveCount(10)
         ->and($areas->where('level', 2))->toHaveCount(60);
 
-    // ISO 3166-2:LT county codes.
     expect($areas->where('level', 1)->pluck('code')->sort()->values()->all())->toBe(
         ['AL', 'KL', 'KU', 'MR', 'PN', 'SA', 'TA', 'TE', 'UT', 'VL']
     );
 
-    // Municipal statistical codes 01-60 complete.
     expect($areas->where('level', 2)->pluck('code')->sort()->values()->all())->toBe(
         array_map(static fn (int $i): string => sprintf('%02d', $i), range(1, 60))
     );
 
-    // Per-county L2 membership: 5/8/7/5/6/7/4/4/6/8.
     $byParent = $areas->where('level', 2)->countBy('parentSourceId')->sortKeys();
 
     expect($byParent->all())->toBe([
@@ -98,8 +93,6 @@ it('pins the verified Lithuania tree of 10 counties and 60 municipalities', func
         'lt:county:vilnius' => 8,
     ]);
 
-    // Marijampolė stays a plain municipality (code 25); Kazlų Rūda keeps
-    // the nominative name (the ISO-page display genitive is its typo).
     $byId = $areas->keyBy->sourceId;
 
     expect($byId->get('lt:municipality:marijampole')->code)->toBe('25')
@@ -123,22 +116,18 @@ it('bundles the 2023 GeoNames LT codes as 2068 municipality links', function ():
     $byCode = $postcodes->groupBy->code;
     $primary = static fn (string $code): string => (string) $byCode->get($code)->firstWhere('isPrimary', true)->areaSourceId;
 
-    // Every code carries exactly one primary.
     expect($byCode->every(static fn ($rows): bool => $rows->where('isPrimary', true)->count() === 1))->toBeTrue();
 
-    // Exactly the 45 same-county GeoNames splits are dual-linked.
     expect($byCode->filter(static fn ($rows): bool => $rows->count() > 1))->toHaveCount(45);
 
-    // Cluster pins.
     expect($primary('01001'))->toBe('lt:city_municipality:vilniaus-miestas')
         ->and($primary('00001'))->toBe('lt:city_municipality:palangos-miestas')
         ->and($primary('99069'))->toBe('lt:district_municipality:silute')
         ->and($primary('62001'))->toBe('lt:district_municipality:alytus-03')
-        ->and($primary('44001'))->toBe('lt:city_municipality:kauno-miestas') // 2:2 tie, city kept
+        ->and($primary('44001'))->toBe('lt:city_municipality:kauno-miestas')
         ->and($primary('69068'))->toBe('lt:municipality:kazlu-ruda')
         ->and($primary('72028'))->toBe('lt:municipality:pagegiai');
 
-    // Dual-pair secondaries.
     $secondary = static fn (string $code): string => (string) $byCode->get($code)->firstWhere('isPrimary', false)->areaSourceId;
 
     expect($secondary('00001'))->toBe('lt:district_municipality:klaipeda')
@@ -146,7 +135,6 @@ it('bundles the 2023 GeoNames LT codes as 2068 municipality links', function ():
         ->and($secondary('69068'))->toBe('lt:municipality:marijampole')
         ->and($secondary('91001'))->toBe('lt:city_municipality:klaipedos-miestas');
 
-    // The 3 dropped cross-county strays stay single-linked to the majority.
     expect($byCode->get('81001')->count())->toBe(1)
         ->and($primary('81001'))->toBe('lt:district_municipality:siauliai-44')
         ->and($byCode->get('96001')->count())->toBe(1)
@@ -154,7 +142,6 @@ it('bundles the 2023 GeoNames LT codes as 2068 municipality links', function ():
         ->and($byCode->get('96047')->count())->toBe(1)
         ->and($primary('96047'))->toBe('lt:district_municipality:klaipeda');
 
-    // Per-county primary counts (Vilnius county holds the street-level city block).
     $areas = app(LithuaniaGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
     $countyOf = fn (string $sid): string => (string) $areas->get($sid)->parentSourceId;
     $cc = $postcodes->where('isPrimary', true)->countBy(fn ($row): string => $countyOf((string) $row->areaSourceId));
@@ -172,7 +159,6 @@ it('bundles the 2023 GeoNames LT codes as 2068 municipality links', function ():
         'lt:county:vilnius' => 1459,
     ]);
 
-    // Per-municipality primaries: largest, district block, singletons.
     $mc = $postcodes->where('isPrimary', true)->countBy(static fn ($row): string => (string) $row->areaSourceId);
 
     expect($mc)->toHaveCount(60)

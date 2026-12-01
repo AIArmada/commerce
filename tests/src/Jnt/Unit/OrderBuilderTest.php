@@ -68,5 +68,3 @@ it('builds a valid order payload', function (): void {
         ->and($payload['offerFeeInfo']['offerValue'])->toBe('500.00')
         ->and($payload['codInfo']['codValue'])->toBe('199.90');
 });
-
-/* Validation throws (orderId/sender/items) covered by Builders/OrderBuilderValidationTest. */

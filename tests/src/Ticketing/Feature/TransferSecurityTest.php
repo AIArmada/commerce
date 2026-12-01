@@ -108,7 +108,6 @@ it('leaves no orphan holder when the transfer fails', function (): void {
         );
         $this->fail('Expected transfer to fail.');
     } catch (RuntimeException) {
-        // Expected: pass cannot transfer past its window.
     }
 
     expect(PassHolder::query()->count())->toBe($holdersBefore);
@@ -142,8 +141,6 @@ it('rejects bulk batches that mix owners', function (): void {
     $passA = OwnerContext::withOwner($ownerA, fn (): Pass => Pass::factory()->forHost(ticketingHost())->create());
     $passB = OwnerContext::withOwner($ownerB, fn (): Pass => Pass::factory()->forHost(ticketingHost())->create());
 
-    // Owner scoping snapshots at model boot; reboot models so the disabled
-    // flag takes effect, then restore boot state for subsequent tests.
     config()->set('ticketing.owner.enabled', false);
     Pass::clearBootedModels();
 
@@ -203,7 +200,6 @@ it('fails closed when transferring an owned pass outside its owner scope', funct
     $pass = OwnerContext::withOwner($owner, fn (): Pass => Pass::factory()->forHost(ticketingHost())->create());
     $newUser = createUserHolder('Scope Stranger', 'scope-stranger@example.com');
 
-    // The default test owner context does not match the pass owner.
     expect(fn () => app(TransferPassToHolderAction::class)->handle($pass, $newUser))
         ->toThrow(AuthorizationException::class);
 });

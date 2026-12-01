@@ -27,7 +27,6 @@ it('pins the official Old Royal Capital name for ME-06', function (): void {
     $areas = app(MontenegroGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
 
-    // Official Prijestonica style; ISO's short "Cetinje" is the outlier.
     expect($byId->get('me:municipality:old-royal-capital-cetinje')->name)->toBe('Old Royal Capital Cetinje')
         ->and($byId->get('me:municipality:old-royal-capital-cetinje')->code)->toBe('06');
 });
@@ -45,9 +44,6 @@ it('bundles the 149 Pošta CG postcodes across 150 municipality links', function
 
     $primary = static fn (string $code): string => (string) $byCode->get($code)->firstWhere('isPrimary', true)->areaSourceId;
 
-    // 85333 is genuinely shared: the Lepetane office (Tivat, Dec 2023)
-    // holds the primary on overwhelming addressed usage, while Pošta's
-    // own Jun-2023 notice names "pošta 85333 Dobrota 2" (Kotor).
     expect($primary('85333'))->toBe('me:municipality:tivat')
         ->and($byCode->get('85333'))->toHaveCount(2)
         ->and($byCode->get('85333')->firstWhere('isPrimary', false)->areaSourceId)->toBe('me:municipality:kotor');
@@ -59,26 +55,19 @@ it('bundles the 149 Pošta CG postcodes across 150 municipality links', function
         ->and($primary('85330'))->toBe('me:municipality:kotor')
         ->and($primary('81205'))->toBe('me:municipality:podgorica');
 
-    // Post-split municipalities keep their own delivery codes.
     expect($primary('81206'))->toBe('me:municipality:tuzi')
         ->and($primary('81304'))->toBe('me:municipality:zeta')
         ->and($primary('84326'))->toBe('me:municipality:gusinje')
         ->and($primary('84312'))->toBe('me:municipality:petnjica');
 
-    // Bay-of-Kotor neighbours around the shared code stay single-homed.
     expect($primary('85331'))->toBe('me:municipality:kotor')
         ->and($primary('85332'))->toBe('me:municipality:tivat')
         ->and($primary('85334'))->toBe('me:municipality:kotor')
         ->and($byCode->get('85331'))->toHaveCount(1);
 
-    // Pin-overrule keeps: the 84216 branch pin lands 85 km off in
-    // Nikšić but Kovačevići village is Pljevlja; the 85317 pin sits
-    // ~350 m across the border in Podlastva (Budva) while Lastva
-    // Grbaljska village (tagged 85317) is Kotor.
     expect($primary('84216'))->toBe('me:municipality:pljevlja')
         ->and($primary('85317'))->toBe('me:municipality:kotor');
 
-    // Service, retired, and stale codes stay out of the bundle.
     $codes = file($dir . '/montenegro-postal-codes.csv', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
 
     expect($codes)->toContain('ME,81000')

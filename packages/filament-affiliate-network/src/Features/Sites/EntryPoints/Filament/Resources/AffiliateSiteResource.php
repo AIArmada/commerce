@@ -76,7 +76,6 @@ final class AffiliateSiteResource extends Resource
      */
     public static function getEloquentQuery(): Builder
     {
-        // Admin resource: bypass owner scope to show all sites network-wide.
         /** @var Builder<AffiliateSite> $query */
         $query = parent::getEloquentQuery();
 

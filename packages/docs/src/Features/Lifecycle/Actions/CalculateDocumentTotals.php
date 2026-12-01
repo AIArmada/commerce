@@ -78,7 +78,6 @@ final readonly class CalculateDocumentTotals
             throw new InvalidArgumentException('Invalid amount or tax rate.');
         }
 
-        // Split the calculation to avoid overflowing the intermediate product.
         $whole = $this->multiply(intdiv($amountMinor, 10_000), $basisPoints);
         $fraction = intdiv(($amountMinor % 10_000) * $basisPoints + 5_000, 10_000);
 

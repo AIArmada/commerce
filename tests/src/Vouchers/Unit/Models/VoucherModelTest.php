@@ -76,7 +76,7 @@ describe('Voucher Model', function (): void {
         it('returns percentage format for percentage type', function (): void {
             $voucher = new Voucher;
             $voucher->type = VoucherType::Percentage;
-            $voucher->value = 1000; // 10.00%
+            $voucher->value = 1000;
 
             expect($voucher->value_label)->toBe('10 %');
         });
@@ -84,7 +84,7 @@ describe('Voucher Model', function (): void {
         it('returns percentage format with decimals', function (): void {
             $voucher = new Voucher;
             $voucher->type = VoucherType::Percentage;
-            $voucher->value = 1259; // 12.59%
+            $voucher->value = 1259;
 
             expect($voucher->value_label)->toBe('12.59 %');
         });
@@ -92,12 +92,11 @@ describe('Voucher Model', function (): void {
         it('returns currency format for fixed type', function (): void {
             $voucher = new Voucher;
             $voucher->type = VoucherType::Fixed;
-            $voucher->value = 5000; // 50.00 MYR
+            $voucher->value = 5000;
             $voucher->currency = 'MYR';
 
             $label = $voucher->value_label;
 
-            // Money library formats as "RM50.00" or similar
             expect($label)->toContain('50');
         });
 
@@ -111,7 +110,6 @@ describe('Voucher Model', function (): void {
 
             $label = $voucher->value_label;
 
-            // Money library formats as "$10.00" or similar
             expect($label)->toContain('10');
         });
     });
@@ -137,7 +135,6 @@ describe('Voucher Model', function (): void {
         it('calculates remaining uses correctly', function (): void {
             $voucher = new Voucher;
             $voucher->usage_limit = 100;
-            // times_used accessor reads usages_count attribute
             $voucher->setAttribute('usages_count', 30);
 
             expect($voucher->remaining_uses)->toBe(70);

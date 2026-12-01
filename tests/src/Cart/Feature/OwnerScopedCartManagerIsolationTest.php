@@ -52,8 +52,6 @@ describe('owner-scoped ambient cart manager', function (): void {
     });
 
     it('resolves ambient carts for the current owner and restores the previous owner state', function (): void {
-        // Resolve the facade while owner A is ambient. This is the historical
-        // bug window: the manager used to retain A's storage for the lifecycle.
         Cart::add('item-a', 'Item A', 10.00, 1);
 
         $identifier = Cart::getIdentifier();
@@ -62,7 +60,6 @@ describe('owner-scoped ambient cart manager', function (): void {
         expect($idA)->not->toBeNull();
 
         OwnerContext::withOwner($this->ownerB, function () use ($identifier): void {
-            // Same identifier, different owner: owner B sees its own empty cart.
             expect(Cart::getItems())->toHaveCount(0)
                 ->and(Cart::getIdentifier())->toBe($identifier);
 
@@ -74,7 +71,6 @@ describe('owner-scoped ambient cart manager', function (): void {
                 ->and(Cart::getId())->not->toBeNull();
         });
 
-        // Back in owner A, the original cart is intact and not the shared state.
         expect(Cart::getItems())->toHaveCount(1)
             ->and(Cart::get('item-a'))->not->toBeNull()
             ->and(Cart::get('item-b'))->toBeNull()
@@ -151,7 +147,6 @@ describe('owner-scoped ambient cart manager', function (): void {
 
             $ambientCart->add('item-b', 'Item B', 5.00, 1);
 
-            // The concrete cart obtained earlier keeps its explicitly selected owner.
             expect($cartA->getItems())->toHaveCount(1)
                 ->and($cartA->get('item-a'))->not->toBeNull()
                 ->and($cartA->get('item-b'))->toBeNull();
@@ -182,8 +177,6 @@ describe('owner-scoped ambient cart manager', function (): void {
         config()->set('cart.snapshots.synchronization.queue_connection', 'sync');
         config()->set('cart.snapshots.synchronization.queue_sync', true);
 
-        // Resolve the facade under owner A first; the snapshot job for owner B
-        // must still sync B's cart, not the retained A cart.
         Cart::add('item-a', 'Item A', 10.00, 1);
 
         $identifier = Cart::getIdentifier();

@@ -69,7 +69,6 @@ class BhutanGeographyProvider implements CountryAddressAreaMetadataProvider, Cou
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Bhutan's districts are dzongkhags, the standard term even in English discourse.
         return [
             'district' => 'Dzongkhag',
             'gewog' => 'Gewog',

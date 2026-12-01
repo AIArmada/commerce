@@ -209,7 +209,6 @@ describe('OwnerIdentificationMiddleware', function (): void {
             }
         };
 
-        // First request with owner1
         $request1 = Request::create('/test?owner=1', 'GET');
         $context1 = null;
 
@@ -222,7 +221,6 @@ describe('OwnerIdentificationMiddleware', function (): void {
         expect($context1)->not->toBeNull()
             ->and($context1->getKey())->toBe('store-1');
 
-        // Second request with owner2 (fresh request, fresh attributes)
         $request2 = Request::create('/test?owner=2', 'GET');
         $context2 = null;
 

@@ -156,9 +156,6 @@ test('allocation hydrates at most one batch when the prefix breaks early', funct
         $counting = false;
     }
 
-    // The FIFO prefix breaks at row 2, so lazy(1000) fetches only the first
-    // chunk; the 5,000 trailing rows are never hydrated. The old ->get()
-    // would hydrate all 5,002.
     expect($operation)->toBeNull()
         ->and($hydrated)->toBeLessThanOrEqual(1_000);
 });
@@ -195,8 +192,6 @@ test('allocation pages large scans in fixed-size batches', function (): void {
 
     $paged = array_filter($conversionSelects, static fn (string $sql): bool => str_contains($sql, 'limit'));
 
-    // 2,100 traversed rows in batches of 1,000 → 3 chunk selects. The old
-    // ->get() issued a single unbounded select.
     expect($paged)->toHaveCount(3);
 });
 

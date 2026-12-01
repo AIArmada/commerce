@@ -81,7 +81,6 @@ class GreeceGeographyProvider implements CountryAddressAreaMetadataProvider, Cou
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Greek administrative terms (ELOT transliteration).
         return [
             'administrative_region' => 'Periféreia',
             'municipality' => 'Dímos',

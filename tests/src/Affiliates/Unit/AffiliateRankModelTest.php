@@ -65,7 +65,7 @@ describe('AffiliateRank Model', function (): void {
         $goldRank = AffiliateRank::create([
             'name' => 'Gold',
             'slug' => 'gold',
-            'level' => 3, // Higher level = higher rank
+            'level' => 3,
             'commission_rate_basis_points' => 2000,
         ]);
 
@@ -100,8 +100,6 @@ describe('AffiliateRank Model', function (): void {
     });
 
     it('returns equal for same level ranks', function (): void {
-        // Level is unique, so we compare ranks by testing isHigherThan/isLowerThan
-        // Both should return false for the same rank
         $rank = AffiliateRank::create([
             'name' => 'Gold',
             'slug' => 'gold',

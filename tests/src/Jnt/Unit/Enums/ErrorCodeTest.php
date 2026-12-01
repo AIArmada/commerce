@@ -71,20 +71,16 @@ describe('ErrorCode Enum', function (): void {
         expect(ErrorCode::SUCCESS->getCategory())->toBe('Success');
         expect(ErrorCode::FAIL->getCategory())->toBe('Generic');
 
-        // Authentication
         expect(ErrorCode::DIGEST_EMPTY->getCategory())->toBe('Authentication');
         expect(ErrorCode::API_ACCOUNT_EMPTY->getCategory())->toBe('Authentication');
         expect(ErrorCode::SIGNATURE_VERIFICATION_FAILED->getCategory())->toBe('Authentication');
 
-        // Validation
         expect(ErrorCode::ILLEGAL_PARAMETERS->getCategory())->toBe('Validation');
         expect(ErrorCode::CUSTOMER_CODE_REQUIRED->getCategory())->toBe('Validation');
 
-        // Data
         expect(ErrorCode::DATA_NOT_FOUND->getCategory())->toBe('Data');
         expect(ErrorCode::DATA_NOT_FOUND_CANCEL->getCategory())->toBe('Data');
 
-        // Business Logic
         expect(ErrorCode::ORDER_CANNOT_BE_CANCELLED->getCategory())->toBe('Business Logic');
     });
 
@@ -110,7 +106,6 @@ describe('ErrorCode Enum', function (): void {
         expect(ErrorCode::fromCode(145003052))->toBe(ErrorCode::DIGEST_EMPTY);
         expect(ErrorCode::fromCode(999001030))->toBe(ErrorCode::DATA_NOT_FOUND);
 
-        // Unknown code returns null
         expect(ErrorCode::fromCode(999999))->toBeNull();
     });
 
@@ -158,7 +153,7 @@ describe('ErrorCode - Real-World Scenarios', function (): void {
 
         expect($error->getCategory())->toBe('Authentication');
         expect($error->isClientError())->toBeTrue();
-        expect($error->isRetryable())->toBeTrue(); // May be transient (clock skew)
+        expect($error->isRetryable())->toBeTrue();
         expect($error->getDescription())->toContain('privateKey');
     });
 
@@ -167,7 +162,7 @@ describe('ErrorCode - Real-World Scenarios', function (): void {
 
         expect($error->getCategory())->toBe('Data');
         expect($error->isClientError())->toBeTrue();
-        expect($error->isRetryable())->toBeFalse(); // Permanent error
+        expect($error->isRetryable())->toBeFalse();
         expect($error->getMessage())->toBe('Data cannot be found');
     });
 

@@ -17,8 +17,6 @@ it('pins the verified Ivory Coast tree of 14 districts and 31 regions', function
         ->and($areas->where('parentSourceId', 'ci:autonomous_district:abidjan'))->toHaveCount(0)
         ->and($areas->where('parentSourceId', 'ci:autonomous_district:yamoussoukro'))->toHaveCount(0);
 
-    // Districts-of-Ivory-Coast oracle: Bélier sits under Lacs (row moved
-    // into the Lacs group in the M2 revisit); autonomous districts terminal.
     expect($byId->get('ci:region:belier')->parentSourceId)->toBe('ci:district:lacs')
         ->and($byId->get('ci:region:n-zi')->parentSourceId)->toBe('ci:district:lacs')
         ->and($byId->get('ci:region:gbeke')->parentSourceId)->toBe('ci:district:vallee-du-bandama')

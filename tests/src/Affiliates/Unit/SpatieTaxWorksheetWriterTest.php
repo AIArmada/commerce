@@ -51,7 +51,7 @@ describe('SpatieTaxWorksheetWriter', function (): void {
             $data = [
                 'affiliate' => $this->affiliate,
                 'year' => 2024,
-                'total_amount' => 150000, // $1500.00
+                'total_amount' => 150000,
                 'tax_info' => [
                     'legal_name' => 'John Doe',
                     'address' => '123 Main St',
@@ -202,7 +202,7 @@ describe('SpatieTaxWorksheetWriter', function (): void {
             $data = [
                 'affiliate' => $this->affiliate,
                 'year' => 2024,
-                'total_amount' => 1234567, // $12,345.67
+                'total_amount' => 1234567,
                 'tax_info' => [
                     'legal_name' => 'High Earner',
                     'tin' => '123456789',
@@ -246,14 +246,13 @@ describe('SpatieTaxWorksheetWriter', function (): void {
                 'total_amount' => 100000,
                 'tax_info' => [
                     'legal_name' => 'SSN Person',
-                    'tin' => '123-45-6789', // SSN format
+                    'tin' => '123-45-6789',
                 ],
             ];
 
             $result = $this->generator->write(taxWorksheetRequest($data));
             $content = Storage::disk('local')->get($result);
 
-            // SSN: ***-**-6789
             expect($content)->toContain('***-**-6789');
             expect($content)->not->toContain('123-45-6789');
         });
@@ -286,7 +285,7 @@ describe('SpatieTaxWorksheetWriter', function (): void {
                 'total_amount' => 100000,
                 'tax_info' => [
                     'legal_name' => 'Business Entity',
-                    'tin' => '12-3456789', // EIN format (only 8 digits after removing -)
+                    'tin' => '12-3456789',
                 ],
             ];
 
@@ -305,14 +304,13 @@ describe('SpatieTaxWorksheetWriter', function (): void {
                 'total_amount' => 100000,
                 'tax_info' => [
                     'legal_name' => 'Short TIN',
-                    'tin' => '12345678', // Only 8 digits
+                    'tin' => '12345678',
                 ],
             ];
 
             $result = $this->generator->write(taxWorksheetRequest($data));
             $content = Storage::disk('local')->get($result);
 
-            // Should use alternate masking format
             expect($content)->toContain('***-**-5678');
         });
     });

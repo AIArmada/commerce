@@ -112,12 +112,10 @@ class SubscriptionService
         $hasRegistrationFee = isset($data['registration_fee']) && $data['registration_fee'] > 0;
         $hasFreeTrial = isset($data['trial_days']) && $data['trial_days'] > 0;
 
-        // Child keys ride the 2nd idempotency argument, never $data['reference'].
         $baseKey = $this->resolveLeafKey($data, null);
         $initialKey = $baseKey !== null ? $baseKey . '-initial' : null;
         $subscriptionKey = $baseKey !== null ? $baseKey . '-subscription' : null;
 
-        // Step 1: Create initial purchase (trial or registration)
         if ($hasFreeTrial) {
             $initialPurchase = $this->createWithFreeTrial($data, $initialKey);
         } elseif ($hasRegistrationFee) {
@@ -126,7 +124,6 @@ class SubscriptionService
             throw new InvalidArgumentException('Either registration_fee or trial_days must be provided');
         }
 
-        // Step 2: Create the recurring subscription purchase
         $subscriptionInput = [
             'client' => $data['client'],
             'amount' => $data['amount'],

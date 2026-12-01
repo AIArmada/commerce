@@ -69,7 +69,6 @@ class BoliviaGeographyProvider implements CountryAddressAreaMetadataProvider, Co
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Area names use Spanish official forms.
         return [
             'department' => 'Departamento',
             'province' => 'Provincia',

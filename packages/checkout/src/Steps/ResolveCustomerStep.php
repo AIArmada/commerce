@@ -47,9 +47,6 @@ final class ResolveCustomerStep extends AbstractCheckoutStep
     {
         $errors = [];
 
-        // Customer can be resolved from session, authenticated user, or guest checkout
-        // This step allows guest checkout by default when no customer_id is set
-
         return $errors;
     }
 
@@ -204,7 +201,6 @@ final class ResolveCustomerStep extends AbstractCheckoutStep
             try {
                 return app(PaymentGatewayResolverInterface::class)->getDefaultGateway();
             } catch (Throwable) {
-                // Fall back to configured default when no processor is registered.
             }
         }
 

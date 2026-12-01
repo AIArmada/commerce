@@ -654,7 +654,6 @@ describe('Product Model', function (): void {
         it('returns stock quantity', function (): void {
             $product = Product::create(['name' => 'Stock Product', 'price' => 1000]);
 
-            // Without inventory package tables configured, returns 0
             expect($product->getStockQuantity())->toBe(0);
         });
 
@@ -668,7 +667,6 @@ describe('Product Model', function (): void {
         it('physical products check actual stock', function (): void {
             $product = Product::create(['name' => 'Physical', 'price' => 1000, 'type' => ProductType::Simple]);
 
-            // Without inventory tables, stock is 0, so not in stock
             expect($product->isInStock())->toBeFalse()
                 ->and($product->hasStock(5))->toBeFalse();
         });

@@ -106,7 +106,6 @@ describe('ChargeChipCustomer', function (): void {
 
             public function deletePaymentMethod(string $paymentMethodId): void
             {
-                // no-op
             }
 
             public function subscriptions(): MorphMany

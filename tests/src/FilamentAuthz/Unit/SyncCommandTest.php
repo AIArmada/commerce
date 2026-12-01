@@ -6,7 +6,6 @@ use AIArmada\Authz\Features\Authorization\Models\Permission;
 use AIArmada\Authz\Features\Authorization\Models\Role;
 
 beforeEach(function (): void {
-    // Use single guard for predictable test output
     config()->set('authz.guards', ['web']);
     config()->set('authz.sync', [
         'permissions' => [

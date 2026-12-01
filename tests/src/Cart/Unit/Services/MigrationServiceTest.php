@@ -42,7 +42,6 @@ describe('CartMigrationService Swapping', function (): void {
     });
 
     it('swaps cart from one identifier to another', function (): void {
-        // Add items to guest cart
         Cart::add('item-1', 'Item 1', 10.00, 1);
 
         $oldIdentifier = session()->getId();
@@ -72,7 +71,6 @@ describe('CartMigrationService Migration', function (): void {
     it('migrates guest cart to user cart', function (): void {
         $sessionId = session()->getId();
 
-        // Add items as guest
         Cart::add('item', 'Item', 50.00, 1);
 
         $service = app(CartMigrationService::class);
@@ -87,7 +85,7 @@ describe('CartMigrationService Migration', function (): void {
         $service = app(CartMigrationService::class);
         $result = $service->migrateGuestCartToUser(42, 'default', $sessionId);
 
-        expect($result)->toBeFalse(); // No items to migrate
+        expect($result)->toBeFalse();
     });
 });
 

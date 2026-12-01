@@ -28,10 +28,6 @@ it('pins the verified FM tree of 40/4/11/20 municipalities', function (): void {
         ->and($areas->where('parentSourceId', 'fm:state:pohnpei'))->toHaveCount(11)
         ->and($areas->where('parentSourceId', 'fm:state:yap'))->toHaveCount(20);
 
-    // B10 holds carried forward: Tol stays a municipality (the WP
-    // admin table bolds it as a city, a single unexplained signal;
-    // bundle city = capital towns Weno/Kolonia only) and Utwe keeps
-    // its spelling (dedicated article "Utwe (or Utwa)" + Statoids).
     expect($byId->get('fm:municipality:tol')->type)->toBe('municipality')
         ->and($byId->get('fm:city:weno')->type)->toBe('city')
         ->and($byId->get('fm:city:kolonia')->type)->toBe('city')

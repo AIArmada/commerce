@@ -29,19 +29,6 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
-/*
-|--------------------------------------------------------------------------
-| CHK-11 / CHK-12 / CHK-10: frozen billable identity
-|--------------------------------------------------------------------------
-|
-| Native CashierChip billables are a supported boundary without the unified
-| Cashier contract. A frozen local model is resolved through the morph map,
-| owner-scoped, and then the adapter validates its own contract. The provider
-| customer identity and client fields are frozen with the request so a
-| mutated model cannot change a replay.
-|
-*/
-
 abstract class Chk11NativeBillableBase extends Model implements ChipBillableContract
 {
     use ChipBillableTrait;
@@ -55,8 +42,6 @@ abstract class Chk11NativeBillableBase extends Model implements ChipBillableCont
 
     public function chipId(): ?string
     {
-        // Read the raw attribute: ManagesCustomer maps `chip_id` through
-        // getChipIdAttribute(), which calls back into chipId().
         $value = $this->attributes['chip_id'] ?? null;
 
         return is_string($value) && $value !== '' ? $value : null;
@@ -214,8 +199,6 @@ it('charges an actual native CashierChip billable through the frozen request', f
     $session = chk11Session($billable);
     $request = chk11Request($billable);
 
-    // Reassociate the session after the request was frozen. Only the frozen
-    // identity may be charged.
     $replacement = Chk11NativeBillable::query()->create([
         'name' => 'Replacement Native',
         'email' => 'replacement-native@example.com',
@@ -224,7 +207,6 @@ it('charges an actual native CashierChip billable through the frozen request', f
     ]);
     $session->setRelation('billable', $replacement);
 
-    // Mutate the same persisted customer after the request was frozen.
     $billable->forceFill([
         'name' => 'Mutated Native',
         'email' => 'mutated-native@example.com',
@@ -239,8 +221,6 @@ it('charges an actual native CashierChip billable through the frozen request', f
     $first = app(CashierChipProcessor::class)->createPayment($session, $request);
     $second = app(CashierChipProcessor::class)->createPayment($session, $request);
 
-    // A genuinely new attempt may use the updated provider identity with a
-    // new key; it must not reuse or overwrite the first attempt's payload.
     $replacementRequest = chk11Request($billable, 'chk11-session:attempt:2');
     $third = app(CashierChipProcessor::class)->createPayment($session, $replacementRequest);
 
@@ -593,8 +573,6 @@ it('does not let an alias remap redirect a frozen billable charge', function ():
     $session = chk11Session($original);
     $request = chk11Request($original, 'chk12-remap:attempt:1');
 
-    // The alias now points at a different concrete model that has a row with
-    // the same key but a different provider customer id.
     Chk12RemappedBillable::query()->create([
         'id' => (string) $original->getKey(),
         'name' => 'Remapped Native',
@@ -636,8 +614,6 @@ it('resolves an enforced morph map without reinterpreting the frozen class', fun
 
     expect($purchase['client_id'])->toBe('cli_enforced_chk12');
 
-    // Remapping the alias while the morph map is enforced must not redirect
-    // the frozen concrete class, and an unnamed class must fail closed.
     Relation::morphMap(['chk12_billable' => Chk12RemappedBillable::class], false);
 
     $replay = app(CashierChipProcessor::class)->createPayment(

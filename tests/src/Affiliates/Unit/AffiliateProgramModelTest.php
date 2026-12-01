@@ -94,8 +94,8 @@ describe('AffiliateProgram Model', function (): void {
         $tiers = AffiliateProgramTier::query()->where('program_id', $program->getKey())->orderBy('level')->get();
 
         expect($tiers)->toHaveCount(2)
-            ->and($tiers->first()->name)->toBe('Silver') // Level 1 first (ordered by level)
-            ->and($tiers->last()->name)->toBe('Gold'); // Level 2 second
+            ->and($tiers->first()->name)->toBe('Silver')
+            ->and($tiers->last()->name)->toBe('Gold');
     });
 
     it('belongs to many affiliates through memberships', function (): void {
@@ -345,7 +345,6 @@ describe('AffiliateProgram Model', function (): void {
             'currency' => 'USD',
         ]);
 
-        // Affiliate has no conversions, should not be able to join
         expect(app(ProgramEligibilityReader::class)->canJoin((string) $affiliate->getKey(), (string) $program->getKey()))->toBeFalse();
     });
 
@@ -436,7 +435,6 @@ describe('AffiliateProgram Model', function (): void {
 
         $defaultTier = AffiliateProgramTier::query()->where('program_id', $program->getKey())->orderBy('level')->first();
 
-        // getDefaultTier returns the entry-level tier (lowest level number)
         expect($defaultTier)->not->toBeNull()
             ->and($defaultTier->name)->toBe('Bronze');
     });

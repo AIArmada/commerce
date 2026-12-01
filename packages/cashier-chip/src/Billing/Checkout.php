@@ -95,7 +95,6 @@ class Checkout implements Arrayable, Jsonable, JsonSerializable, Responsable
         $builder = Cashier::chip()->purchase()
             ->currency($currency);
 
-        // Add products
         if (isset($options['products'])) {
             foreach ($options['products'] as $product) {
                 $quantity = max(1, (int) ($product['quantity'] ?? 1));
@@ -116,7 +115,6 @@ class Checkout implements Arrayable, Jsonable, JsonSerializable, Responsable
             );
         }
 
-        // Add client information if owner exists
         if ($owner) {
             if (method_exists($owner, 'chipId') && $owner->chipId()) {
                 $builder->clientId($owner->chipId());
@@ -133,7 +131,6 @@ class Checkout implements Arrayable, Jsonable, JsonSerializable, Responsable
             }
         }
 
-        // Add redirect URLs
         if (isset($options['success_url'])) {
             $builder->successUrl($options['success_url']);
         }
@@ -150,22 +147,18 @@ class Checkout implements Arrayable, Jsonable, JsonSerializable, Responsable
             $builder->webhook($options['webhook_url']);
         }
 
-        // Configure receipt
         if (isset($options['send_receipt'])) {
             $builder->sendReceipt($options['send_receipt']);
         }
 
-        // Add recurring token request if specified
         if ($options['recurring'] ?? false) {
             $builder->forceRecurring(true);
         }
 
-        // Add reference
         if (isset($options['reference'])) {
             $builder->reference($options['reference']);
         }
 
-        // Merge any additional metadata
         if ($metadata !== []) {
             $builder->metadata($metadata);
         }

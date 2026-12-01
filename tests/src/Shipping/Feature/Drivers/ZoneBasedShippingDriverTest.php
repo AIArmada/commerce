@@ -14,10 +14,6 @@ use AIArmada\Shipping\Features\Rates\Models\ShippingRate;
 use AIArmada\Shipping\Features\Rates\Models\ShippingZone;
 use AIArmada\Shipping\Features\Rates\Queries\ShippingZoneResolver;
 
-// ============================================
-// ZoneBasedShippingDriver Tests
-// ============================================
-
 beforeEach(function (): void {
     $this->resolver = new ShippingZoneResolver;
     $this->driver = new ZoneBasedShippingDriver($this->resolver);
@@ -542,7 +538,7 @@ it('applies rate calculation types correctly', function (): void {
     );
 
     expect($rates)->toHaveCount(1);
-    expect($rates[0]->rate)->toBe(1100); // 500 + (200 * 3) for ceil(3.5kg)
+    expect($rates[0]->rate)->toBe(1100);
 });
 
 it('includes rate description as note', function (): void {

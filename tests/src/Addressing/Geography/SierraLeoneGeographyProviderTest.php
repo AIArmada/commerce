@@ -41,8 +41,6 @@ it('seeds the ISO 3166-2:SL provinces and area', function (): void {
 it('pins the verified district names and official Western long forms', function (): void {
     $byId = app(SierraLeoneGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
 
-    // Short forms match the Districts-table display labels; Stats SL long
-    // forms ship as alternative names (see below).
     expect($byId->get('sl:district:port-loko')->name)->toBe('Port Loko')
         ->and($byId->get('sl:district:koinadugu')->name)->toBe('Koinadugu')
         ->and($byId->get('sl:district:pujehun')->name)->toBe('Pujehun')

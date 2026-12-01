@@ -39,9 +39,6 @@ it('bundles the 118 FO delivery postcodes across 119 municipality links', functi
 
     $primary = static fn (string $code): string => (string) $byCode->get($code)->firstWhere('isPrimary', true)->areaSourceId;
 
-    // Tórshavn cluster: capital + Argir/Hoyvík suburbs, Nólsoy,
-    // Hestur, Koltur, Kollafjørður hamlets (da/fo Posta tables +
-    // GeoNames FO dump + WP Towns agree).
     expect($primary('FO-100'))->toBe('fo:municipality:torshavn')
         ->and($primary('FO-160'))->toBe('fo:municipality:torshavn')
         ->and($primary('FO-188'))->toBe('fo:municipality:torshavn')
@@ -51,15 +48,10 @@ it('bundles the 118 FO delivery postcodes across 119 municipality links', functi
         ->and($primary('FO-410'))->toBe('fo:municipality:torshavn')
         ->and($primary('FO-416'))->toBe('fo:municipality:torshavn');
 
-    // FO-485 Skálafjørður spans Runavík (primary) and Eystur
-    // (secondary); WP Towns lists both legs.
     expect($primary('FO-485'))->toBe('fo:municipality:runavik')
         ->and($byCode->get('FO-485'))->toHaveCount(2)
         ->and((string) $byCode->get('FO-485')->firstWhere('isPrimary', false)->areaSourceId)->toBe('fo:municipality:eystur');
 
-    // Off-town codes: Gøta district code, Nes (Vágur), Stóra Dímun
-    // in Skúvoy; Sandavágur in Vágar (WP Towns Vágur cell is a typo,
-    // Miðvágur row + roster confirm Vágar).
     expect($primary('FO-510'))->toBe('fo:municipality:eystur')
         ->and($primary('FO-925'))->toBe('fo:municipality:vagur')
         ->and($primary('FO-286'))->toBe('fo:municipality:skuvoy')
@@ -68,8 +60,6 @@ it('bundles the 118 FO delivery postcodes across 119 municipality links', functi
         ->and($primary('FO-800'))->toBe('fo:municipality:tvoroyri')
         ->and($primary('FO-970'))->toBe('fo:municipality:sumba');
 
-    // Held out: the 12 postboks codes (da postboks labels; each GN
-    // row duplicates its delivery locality).
     expect($byCode->has('FO-110'))->toBeFalse()
         ->and($byCode->has('FO-165'))->toBeFalse()
         ->and($byCode->has('FO-215'))->toBeFalse()

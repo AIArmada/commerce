@@ -241,10 +241,6 @@ final readonly class TransitionRewardAwardAction
             );
         }
 
-        // Fulfilled cash/benefit value already moved: raw reversal would
-        // silently skip payout recovery and grant-dispute settlement.
-        // Only the fulfillment connector (which prepares recovery first
-        // and says so in evidence) may reverse fulfilled money/benefits.
         if ($toEnum === RewardAwardStatus::Reversed
             && $locked->status === RewardAwardStatus::Fulfilled
             && $locked->component->requiresMoneyOrBenefitFulfillment()
@@ -351,11 +347,6 @@ final readonly class TransitionRewardAwardAction
             $decided,
         );
 
-        // Gratitude follows committed changes in the same atomic unit:
-        // approvals and fulfillments plan the recipient's delayed
-        // digest; reversals cancel or recalculate pending material.
-        // Planning is preference-gated — an opted-out or non-user
-        // recipient simply yields no slot, never a failed transition.
         if ($toEnum === RewardAwardStatus::Approved || $toEnum === RewardAwardStatus::Fulfilled) {
             try {
                 app(RewardGratitudePlanner::class)->planFor(
@@ -365,7 +356,6 @@ final readonly class TransitionRewardAwardAction
                     $decided,
                 );
             } catch (InvalidArgumentException) {
-                // No slot for this recipient; the award stands.
             }
         } elseif ($toEnum === RewardAwardStatus::Reversed) {
             app(RewardGratitudePlanner::class)->cancelPendingFor(

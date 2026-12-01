@@ -325,12 +325,10 @@ final class OwnerScopedBillableUser extends Authenticatable implements BillableC
 
     public function deletePaymentMethod(string $paymentMethodId): void
     {
-        // no-op for tests
     }
 
     public function deletePaymentMethods(): void
     {
-        // no-op for tests
     }
 
     public function charge(int $amount, ?string $paymentMethod = null, array $options = []): mixed

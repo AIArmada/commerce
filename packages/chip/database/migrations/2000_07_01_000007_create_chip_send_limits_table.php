@@ -13,7 +13,6 @@ return new class extends Migration
         $tablePrefix = config('chip.database.table_prefix', 'chip_');
 
         Schema::create($tablePrefix . 'send_limits', function (Blueprint $table): void {
-            // Core API fields - Send Limit structure from CHIP Send API
             $table->integer('id')->primary();
 
             // CHIP Send expresses these amounts in major currency units (for example, 1 = RM1).
@@ -21,7 +20,6 @@ return new class extends Migration
             $table->decimal('fee', 20, 2);
             $table->decimal('net_amount', 20, 2);
 
-            // Classification fields straight from the API contract
             $table->string('currency', 3);
             $table->string('fee_type', 16);
             $table->string('transaction_type', 16);

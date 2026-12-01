@@ -12,10 +12,6 @@ use AIArmada\Shipping\Features\Rates\EntryPoints\Cart\ShippingConditionProvider;
 use AIArmada\Shipping\Features\Rates\Queries\FreeShippingEvaluator;
 use AIArmada\Shipping\Features\Rates\Queries\RateShoppingEngine;
 
-// ============================================
-// ShippingConditionProvider Tests
-// ============================================
-
 beforeEach(function (): void {
     $this->rateEngine = Mockery::mock(RateShoppingEngine::class);
     $this->freeShippingEvaluator = Mockery::mock(FreeShippingEvaluator::class);
@@ -145,7 +141,7 @@ it('applies free shipping when evaluator returns applies true', function (): voi
     $conditions = $provider->getConditionsFor($cart);
 
     expect($conditions)->toHaveCount(1);
-    expect($conditions[0]->getValue())->toBe(0); // Free shipping
+    expect($conditions[0]->getValue())->toBe(0);
 });
 
 it('validates shipping condition requires shipping address', function (): void {

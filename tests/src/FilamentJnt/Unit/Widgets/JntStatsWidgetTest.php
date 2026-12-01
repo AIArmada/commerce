@@ -60,7 +60,6 @@ it('builds stats and respects owner scoping', function (): void {
         'problem_at' => null,
     ]));
 
-    // ownerA records: resolver is already ownerA, so auto-assign fires automatically.
     $ownerAInTransit = JntOrder::query()->create([
         'order_id' => 'A-1',
         'customer_code' => 'CUST',
@@ -110,7 +109,6 @@ it('builds stats and respects owner scoping', function (): void {
     expect($stats)->toHaveCount(6);
     expect(filamentJnt_invokeProtected($widget, 'getColumns'))->toBe(6);
 
-    // Global + ownerA records only.
     $expectedTotal = 1 + 4;
     expect($globalDelivered)->not()->toBeNull();
     expect($stats[0]->getValue())->toBe($expectedTotal);

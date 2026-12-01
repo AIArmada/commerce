@@ -76,12 +76,10 @@ final class FeatureModule implements FeatureModuleContract
             return;
         }
 
-        // Check if cart package is installed
         if (! interface_exists(CartManagerInterface::class)) {
             return;
         }
 
-        // Register cart event listeners for inventory release
         if (class_exists(CartCleared::class)) {
             Event::listen(
                 CartCleared::class,
@@ -96,7 +94,6 @@ final class FeatureModule implements FeatureModuleContract
             );
         }
 
-        // Register ItemAdded listener for validation/auto-allocation
         if (class_exists(ItemAdded::class)) {
             Event::listen(
                 ItemAdded::class,
@@ -104,7 +101,6 @@ final class FeatureModule implements FeatureModuleContract
             );
         }
 
-        // Extend CartManager with inventory functionality
         $app->extend('cart', function ($manager, $app) {
             if ($manager instanceof CartManagerWithInventory) {
                 return $manager;
@@ -113,7 +109,6 @@ final class FeatureModule implements FeatureModuleContract
             $proxy = CartManagerWithInventory::fromCartManager($manager);
             $proxy->setAllocationService($app->make(InventoryAllocationService::class));
 
-            // Clear cached facade instance
             if (class_exists(Cart::class)) {
                 Cart::clearResolvedInstance('cart');
             }
@@ -131,7 +126,6 @@ final class FeatureModule implements FeatureModuleContract
             return;
         }
 
-        // CashierChip integration
         if (class_exists(PaymentSucceeded::class)) {
             Event::listen(
                 PaymentSucceeded::class,
@@ -139,7 +133,6 @@ final class FeatureModule implements FeatureModuleContract
             );
         }
 
-        // Cashier (gateway-agnostic) integration
         if (class_exists(\AIArmada\Cashier\Events\PaymentSucceeded::class)) {
             Event::listen(
                 \AIArmada\Cashier\Events\PaymentSucceeded::class,
@@ -147,7 +140,6 @@ final class FeatureModule implements FeatureModuleContract
             );
         }
 
-        // Generic payment success events (for custom implementations)
         $customEvents = config('inventory.payment.events', []);
 
         foreach ($customEvents as $eventClass) {

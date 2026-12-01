@@ -83,7 +83,6 @@ class CzechRepublicGeographyProvider implements CountryAddressAreaMetadataProvid
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Czech administrative terms.
         return [
             'region' => 'Kraj',
             'capital_city' => 'Hlavní Město',

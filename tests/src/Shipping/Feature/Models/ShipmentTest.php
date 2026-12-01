@@ -99,16 +99,12 @@ describe('Shipment Model', function (): void {
             'destination_address' => ['name' => 'Dest'],
         ]);
 
-        // Test items relationship
         expect($shipment->items())->toBeInstanceOf(HasMany::class);
 
-        // Test events relationship
         expect($shipment->events())->toBeInstanceOf(HasMany::class);
 
-        // Test labels relationship
         expect($shipment->labels())->toBeInstanceOf(HasMany::class);
 
-        // Test shippable relationship
         expect($shipment->shippable())->toBeInstanceOf(MorphTo::class);
     });
 

@@ -25,6 +25,5 @@ final class FilamentReferralsServiceProvider extends PackageServiceProvider
 
     public function packageBooted(): void
     {
-        // The plugin registers the package resources and widget.
     }
 }

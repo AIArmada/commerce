@@ -119,7 +119,6 @@ final readonly class ManageDocumentRecords implements DocumentRecords
             $totalMinor = $data->totalMinor ?? $this->totals->net($subtotalMinor, $taxAmountMinor, $discountAmountMinor);
             $this->assertNonNegativeAmounts($subtotalMinor, $taxAmountMinor, $discountAmountMinor, $totalMinor);
 
-            // Merge metadata with pdf options (if provided)
             $metadata = $data->metadata ?? [];
             if ($data->pdfOptions !== null) {
                 $metadata['pdf'] = array_merge($metadata['pdf'] ?? [], $data->pdfOptions);
@@ -127,7 +126,6 @@ final readonly class ManageDocumentRecords implements DocumentRecords
 
             $statusClass = DocStatus::resolveStateClassFor($data->status ?? Draft::class);
 
-            // Only set due_date for payable statuses (not for PAID, CANCELLED, REFUNDED)
             $dueDate = $data->dueDate;
             if ($dueDate === null && DocStatus::fromString($statusClass)->isPayable()) {
                 $dueDays = (int) $this->resolveDefault($docType, 'due_days', 30);
@@ -198,7 +196,6 @@ final readonly class ManageDocumentRecords implements DocumentRecords
     {
         return OwnerContext::withOwner($owner, function () use ($type, $data, $owner, $source): Doc {
             return (new Doc)->getConnection()->transaction(function () use ($type, $data, $owner, $source): Doc {
-                // Generate document number
                 $docNumber = $this->sequenceManager->nextNumber($type->value);
                 $this->assertDocNumberAvailable($docNumber, $owner);
 
@@ -233,8 +230,6 @@ final readonly class ManageDocumentRecords implements DocumentRecords
                     'currency' => $this->normalizeCurrency($data['currency'] ?? $this->resolveDefault($type->value, 'currency', 'MYR')),
                 ]);
 
-                // A copy preserves the persisted financial snapshot, including
-                // header-level tax and amounts on documents without line items.
                 if ($source !== null) {
                     $docData = array_merge($docData, [
                         'subtotal_minor' => $source->subtotal_minor,
@@ -292,7 +287,6 @@ final readonly class ManageDocumentRecords implements DocumentRecords
                     throw $this->translateDocNumberViolation($exception, $docNumber);
                 }
 
-                // Create initial version
                 OwnerContext::withOwner(OwnerContext::fromTypeAndIdOrFail($doc->owner_type, $doc->owner_id), fn (): string => app(DocumentVersions::class)->capture((string) $doc->getKey(), 'Initial creation'));
 
                 return $doc;
@@ -341,7 +335,6 @@ final readonly class ManageDocumentRecords implements DocumentRecords
 
             $statusChange = $this->extractStatusChange($data, $doc);
 
-            // An explicit slug wins over any stored or passed template id.
             $slugProvided = array_key_exists('template_slug', $attributes) && filled($attributes['template_slug']);
 
             $templateId = $slugProvided
@@ -374,8 +367,6 @@ final readonly class ManageDocumentRecords implements DocumentRecords
                 $this->totals->assertItemCurrencies($doc->items ?? [], $attributes['currency']);
             }
 
-            // Totals are derived: recompute from items, or re-derive the total
-            // when only the discount changed.
             if (array_key_exists('items', $attributes)) {
                 $discount = $attributes['discount_amount_minor'] ?? $doc->discount_amount_minor;
                 $totals = $this->calculateTotals(
@@ -417,7 +408,6 @@ final readonly class ManageDocumentRecords implements DocumentRecords
                 app(DocumentLifecycle::class)->changeStatus((string) $doc->getKey(), $statusChange);
             }
 
-            // Create version snapshot
             app(DocumentVersions::class)->capture((string) $doc->getKey(), $summary);
 
             return $doc->fresh() ?? $doc;
@@ -435,7 +425,6 @@ final readonly class ManageDocumentRecords implements DocumentRecords
             ? $source->doc_type
             : DocType::tryFrom($source->doc_type);
 
-        // Validate conversion is allowed
         $allowedSources = $targetType->getConversionSources();
         if ($sourceType && ! in_array($sourceType, $allowedSources, true)) {
             throw new InvalidArgumentException(
@@ -443,7 +432,6 @@ final readonly class ManageDocumentRecords implements DocumentRecords
             );
         }
 
-        // Resolve a template for the target document type, not the source type.
         return $this->createTypedRecord($targetType, [
             'docable_type' => $source->docable_type,
             'docable_id' => $source->docable_id,

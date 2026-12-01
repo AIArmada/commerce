@@ -69,7 +69,6 @@ class DenmarkGeographyProvider implements CountryAddressAreaMetadataProvider, Co
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Danish administrative terms.
         return [
             'region' => 'Region',
             'municipality' => 'Kommune',

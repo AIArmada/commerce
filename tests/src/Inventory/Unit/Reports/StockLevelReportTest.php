@@ -425,7 +425,6 @@ describe('StockLevelReport', function (): void {
         });
 
         it('calculates accuracy from cycle counts', function (): void {
-            // Accurate count
             InventoryMovement::factory()->create([
                 'inventoryable_type' => $this->item->getMorphClass(),
                 'inventoryable_id' => $this->item->getKey(),

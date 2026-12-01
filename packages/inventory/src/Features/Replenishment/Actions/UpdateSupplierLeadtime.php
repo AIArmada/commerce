@@ -18,7 +18,6 @@ final readonly class UpdateSupplierLeadtime
                 ->whereKey($leadtime->getKey())
                 ->firstOrFail();
 
-            // Lock the complete supplier set in a consistent order before changing its primary.
             $suppliers = InventoryOwnerScope::forMutation(InventorySupplierLeadtime::query())
                 ->where('inventoryable_type', $target->inventoryable_type)
                 ->where('inventoryable_id', $target->inventoryable_id)

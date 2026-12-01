@@ -26,9 +26,6 @@ it('bundles the 30 Martinique postcodes with exact Hexasmal legs', function (): 
 
     $byCode = $postcodes->groupBy->code;
 
-    // Hexasmal distinct legs + GeoNames MQ.txt 30/30, exact.
-    // Shared codes: 97218 x3, 97222 x2, 97250 x3. Primaries
-    // kept per the stability rule (Hexasmal defines no primary).
     expect($byCode->get('97218'))->toHaveCount(3)
         ->and($byCode->get('97222'))->toHaveCount(2)
         ->and($byCode->get('97250'))->toHaveCount(3);

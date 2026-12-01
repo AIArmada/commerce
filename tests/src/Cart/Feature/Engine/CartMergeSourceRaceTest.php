@@ -191,7 +191,6 @@ it('preserves a source item added concurrently during the merge', function (): v
             ->first(['id', 'version', 'expired_at', 'merged_into_id']);
 
         expect($guestRow)->not->toBeNull()
-            // v1 seed -> v2 concurrent add -> v3 guarded consumption.
             ->and($guestRow->version)->toBe(3)
             ->and($guestRow->expired_at)->not->toBeNull()
             ->and($guestRow->merged_into_id)->not->toBeNull();
@@ -350,8 +349,6 @@ it('merges source metadata and conditions changed concurrently during the merge'
             ->first(['id', 'version', 'expired_at', 'merged_into_id']);
 
         expect($guestRow)->not->toBeNull()
-            // v1 seed -> v2 conditions -> v3 metadata -> v4 concurrent metadata
-            // -> v5 concurrent conditions -> v6 guarded consumption.
             ->and($guestRow->version)->toBe(6)
             ->and($guestRow->expired_at)->not->toBeNull()
             ->and($guestRow->merged_into_id)->not->toBeNull();
@@ -401,7 +398,6 @@ it('consumes a concurrently recreated source row by its new revision', function 
             ->first(['id', 'version', 'expired_at', 'merged_into_id']);
 
         expect($guestRow)->not->toBeNull()
-            // v1 recreation -> v2 guarded consumption of the replacement row.
             ->and($guestRow->version)->toBe(2)
             ->and($guestRow->expired_at)->not->toBeNull()
             ->and($guestRow->merged_into_id)->not->toBeNull();
@@ -439,7 +435,6 @@ it('lets only one of two consumers copy the source into different targets', func
         $targetStorage = $this->engineStorage($owner);
 
         expect($targetStorage->getItems($winnerTarget, 'default'))->toHaveKey('a')
-            // The loser's target write was rolled back: the payload is never copied twice.
             ->and($targetStorage->has($loserTarget, 'default'))->toBeFalse()
             ->and($this->engineStorage()->getItems($guestIdentifier, 'default'))->toBe([]);
 

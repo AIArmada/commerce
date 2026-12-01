@@ -14,10 +14,6 @@ use Illuminate\Support\Carbon;
 
 uses(TestCase::class);
 
-// ============================================
-// Filament Shipping Pages Tests
-// ============================================
-
 describe('ShippingDashboard', function (): void {
     it('returns title and widgets', function (): void {
         $page = new ShippingDashboard;

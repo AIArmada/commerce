@@ -19,10 +19,6 @@ use AIArmada\Shipping\Data\ShipmentData;
 use AIArmada\Shipping\Data\TrackingStatus;
 use Carbon\CarbonImmutable;
 
-// ============================================
-// JntShippingDriver Tests
-// ============================================
-
 beforeEach(function (): void {
     $this->jntService = Mockery::mock(JntExpressService::class);
     $this->trackingService = Mockery::mock(JntTrackingService::class);
@@ -176,7 +172,7 @@ describe('getRates', function (): void {
             name: 'Receiver',
             phone: '+60198765432',
             line1: '456 Second St',
-            postcode: '50000', // West Malaysia
+            postcode: '50000',
             country: 'MYS'
         );
 
@@ -184,7 +180,7 @@ describe('getRates', function (): void {
             name: 'Receiver',
             phone: '+60198765432',
             line1: '456 Second St',
-            postcode: '88000', // Sabah
+            postcode: '88000',
             country: 'MYS'
         );
 

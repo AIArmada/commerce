@@ -12,8 +12,6 @@ it('pins the verified Nauru tree of 14 districts', function (): void {
     expect($areas->where('type', 'district'))->toHaveCount(14)
         ->and($areas->where('level', 1))->toHaveCount(14);
 
-    // ISO 3166-2:NR codes, exact set. NR-05 stays "Baiti" (Statoids
-    // + ISO-noted local variant; Baitsi held out).
     expect($byId->get('nr:district:aiwo')->code)->toBe('01')
         ->and($byId->get('nr:district:anabar')->code)->toBe('02')
         ->and($byId->get('nr:district:anetan')->code)->toBe('03')

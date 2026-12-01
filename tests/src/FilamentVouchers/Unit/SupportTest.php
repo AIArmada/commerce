@@ -48,7 +48,6 @@ it('handles filament cart integration in both available and unavailable environm
         $bridge->warm();
         expect($bridge->isWarmed())->toBeTrue();
 
-        // Test cart stats when available
         $stats = $bridge->getVoucherCartStats();
         expect($stats)->toHaveKeys(['active_carts_with_vouchers', 'total_potential_discount']);
 
@@ -119,7 +118,6 @@ it('resolves voucher owner display labels via OwnerTypeRegistry', function (): v
 });
 
 it('converts cents to display format and back', function (): void {
-    // Cents to display
     expect(MoneyHelper::centsToDisplay(null))->toBeNull();
     expect(MoneyHelper::centsToDisplay(0))->toBe('0.00');
     expect(MoneyHelper::centsToDisplay(100))->toBe('1.00');
@@ -127,7 +125,6 @@ it('converts cents to display format and back', function (): void {
     expect(MoneyHelper::centsToDisplay(1999))->toBe('19.99');
     expect(MoneyHelper::centsToDisplay(12345))->toBe('123.45');
 
-    // Display to cents
     expect(MoneyHelper::displayToCents(null))->toBeNull();
     expect(MoneyHelper::displayToCents(''))->toBeNull();
     expect(MoneyHelper::displayToCents('0'))->toBe(0);
@@ -138,7 +135,6 @@ it('converts cents to display format and back', function (): void {
 });
 
 it('converts basis points to display percentage and back', function (): void {
-    // Basis points to display
     expect(MoneyHelper::basisPointsToDisplay(null))->toBeNull();
     expect(MoneyHelper::basisPointsToDisplay(0))->toBe('0.00');
     expect(MoneyHelper::basisPointsToDisplay(100))->toBe('1.00');
@@ -146,7 +142,6 @@ it('converts basis points to display percentage and back', function (): void {
     expect(MoneyHelper::basisPointsToDisplay(1050))->toBe('10.50');
     expect(MoneyHelper::basisPointsToDisplay(2575))->toBe('25.75');
 
-    // Display to basis points
     expect(MoneyHelper::displayToBasisPoints(null))->toBeNull();
     expect(MoneyHelper::displayToBasisPoints(''))->toBeNull();
     expect(MoneyHelper::displayToBasisPoints('0'))->toBe(0);

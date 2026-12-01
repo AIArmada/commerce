@@ -70,8 +70,6 @@ final readonly class ResolveAddressGeographyAction implements AddressGeographyRe
             $areaIds = array_merge($areaIds, $covered);
         }
 
-        // Postcodes are deliberately not promoted to confirmed areas: one
-        // postcode may serve more than one locality or administrative area.
         $visited = [];
         $pending = array_values(array_unique($areaIds));
 

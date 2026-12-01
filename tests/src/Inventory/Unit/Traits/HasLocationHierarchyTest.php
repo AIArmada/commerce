@@ -88,7 +88,7 @@ describe('HasLocationHierarchy', function (): void {
         it('returns null when no path', function (): void {
             $location = new InventoryLocation(['name' => 'No Path']);
             $location->path = null;
-            $location->parent_id = 'some-id'; // Not root but no path
+            $location->parent_id = 'some-id';
 
             expect($location->getRoot())->toBeNull();
         });
@@ -300,7 +300,6 @@ describe('HasLocationHierarchy', function (): void {
             $child = $service->createLocation('Child', 'C-001', $parent);
             $grandchild = $service->createLocation('Grandchild', 'GC-001', $child);
 
-            // Debug: check the path
             expect($grandchild->path)->toContain($parent->id);
             expect($grandchild->path)->toContain($child->id);
 
@@ -331,7 +330,6 @@ describe('HasLocationHierarchy', function (): void {
             $child->parent_id = $root2->id;
             $child->save();
 
-            // The depth should remain the same since both parents are roots
             expect($child->fresh()->depth)->toBe($originalDepth);
             expect($child->fresh()->parent_id)->toBe($root2->id);
         });

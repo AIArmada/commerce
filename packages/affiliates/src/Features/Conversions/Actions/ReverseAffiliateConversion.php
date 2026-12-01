@@ -50,9 +50,6 @@ final readonly class ReverseAffiliateConversion
             $netCommission = (int) $locked->commission_minor + (int) AffiliateConversion::query()->where('parent_conversion_id', $locked->getKey())->where('conversion_type', 'adjustment')->sum('commission_minor');
 
             if ($netCommission === 0) {
-                // No companion leg is needed, but the transition
-                // accounting still runs: a hold recorded before the
-                // commission was zeroed must be released, not stranded.
                 $locked->update(['status' => ReversedConversion::class]);
                 $this->accounting->handle($locked, $previousStatus);
                 $this->dispatchReversed($locked, $reason);

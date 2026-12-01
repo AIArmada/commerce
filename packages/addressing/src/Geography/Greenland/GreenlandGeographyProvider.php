@@ -59,7 +59,6 @@ class GreenlandGeographyProvider implements CountryAddressAreaMetadataProvider, 
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Municipalities are kommuner.
         return [
             'municipality' => 'Kommune',
         ];

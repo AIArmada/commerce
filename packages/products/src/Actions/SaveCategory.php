@@ -48,7 +48,6 @@ final readonly class SaveCategory
                 $query->forOwner($owner, false);
             }
 
-            // Serialize concurrent hierarchy moves within the same owner.
             if (array_key_exists('parent_id', $attributes) && $attributes['parent_id'] !== $category->parent_id) {
                 (clone $query)->orderBy('id')->lockForUpdate()->pluck('id');
             }

@@ -739,7 +739,6 @@ describe('network stats aggregation', function (): void {
         ]);
 
         config(['affiliate-network.currency.default' => 'USD']);
-        // Settings cache outlives RefreshDatabase rollbacks within a process.
         Artisan::call('settings:clear-cache');
         (new ExchangeRateSettings(['base' => 'USD', 'rates' => ['MYR' => 4.7], 'history' => []]))->save();
 

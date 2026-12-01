@@ -66,7 +66,6 @@ class Coupon implements Arrayable, Jsonable, JsonSerializable
             return null;
         }
 
-        // Convert from basis points to percentage
         return $this->voucher->value / 100;
     }
 
@@ -149,17 +148,14 @@ class Coupon implements Arrayable, Jsonable, JsonSerializable
      */
     public function isValid(): bool
     {
-        // Check status
         if (! ($this->voucher->status === VoucherStatus::Active)) {
             return false;
         }
 
-        // Check if started
         if ($this->voucher->startsAt && CarbonImmutable::instance($this->voucher->startsAt)->isFuture()) {
             return false;
         }
 
-        // Check if expired
         if ($this->voucher->expiresAt && CarbonImmutable::instance($this->voucher->expiresAt)->isPast()) {
             return false;
         }
@@ -193,7 +189,6 @@ class Coupon implements Arrayable, Jsonable, JsonSerializable
             return 0;
         }
 
-        // Check minimum cart value
         if ($this->minCartValue() && $amount < $this->minCartValue()) {
             return 0;
         }
@@ -208,12 +203,10 @@ class Coupon implements Arrayable, Jsonable, JsonSerializable
             $discount = (int) $this->voucher->value;
         }
 
-        // Apply max discount cap
         if ($this->maxDiscount() !== null) {
             $discount = min($discount, $this->maxDiscount());
         }
 
-        // Discount cannot exceed amount
         return min($discount, $amount);
     }
 

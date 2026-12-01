@@ -156,10 +156,6 @@ class Price extends Model implements Auditable
         });
     }
 
-    // =========================================================================
-    // RELATIONSHIPS
-    // =========================================================================
-
     /**
      * The priceable item (Product, Variant, etc.).
      */
@@ -177,10 +173,6 @@ class Price extends Model implements Auditable
     {
         return $this->belongsTo(PriceList::class);
     }
-
-    // =========================================================================
-    // SCOPES
-    // =========================================================================
 
     /**
      * @param  Builder<self>  $query
@@ -208,10 +200,6 @@ class Price extends Model implements Auditable
     {
         return $query->where('min_quantity', '<=', $quantity);
     }
-
-    // =========================================================================
-    // HELPERS
-    // =========================================================================
 
     public function isActive(): bool
     {
@@ -269,10 +257,6 @@ class Price extends Model implements Auditable
             throw new InvalidArgumentException('Price starts_at must not be after ends_at.');
         }
     }
-
-    // =========================================================================
-    // ACTIVITY LOG
-    // =========================================================================
 
     public function getActivitylogOptions(): LogOptions
     {

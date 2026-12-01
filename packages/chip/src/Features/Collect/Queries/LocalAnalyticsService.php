@@ -64,7 +64,6 @@ class LocalAnalyticsService implements PurchaseAnalytics
             ])
             ->first();
 
-        // Get previous period for comparison
         $periodLength = $startDate->diffInDays($endDate);
         $previousStart = $startDate->subDays($periodLength + 1);
         $previousEnd = $startDate->subDay();
@@ -204,8 +203,6 @@ class LocalAnalyticsService implements PurchaseAnalytics
      */
     public function getRevenueTrend(CarbonImmutable $startDate, CarbonImmutable $endDate, string $groupBy = 'day'): array
     {
-        // Group in PHP for database portability, but stream in chunks so a
-        // busy range never hydrates the whole table at once.
         /** @var array<string, array{count: int, revenue: int}> $buckets */
         $buckets = [];
 

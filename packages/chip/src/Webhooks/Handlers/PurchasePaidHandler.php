@@ -36,7 +36,6 @@ class PurchasePaidHandler implements WebhookHandler
             return WebhookResult::skipped('Purchase is not eligible for a paid update');
         }
 
-        // Dispatch Laravel event
         PurchasePaid::dispatch(
             PurchaseData::from($payload->rawPayload),
             $payload->rawPayload,

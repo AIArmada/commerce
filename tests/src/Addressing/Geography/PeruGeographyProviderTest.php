@@ -31,7 +31,6 @@ it('links 2671 postcodes with the B16 Loreto remaps and Lambayeque duals', funct
 
     $byCode = $postcodes->groupBy->code;
 
-    // GN row-count plurality primaries (14000 Chiclayo 72 > Lambayeque 62; 14013 Lambayeque 7 > Chiclayo 1).
     expect($byCode->get('14000')->map->areaSourceId->sort()->values()->all())
         ->toBe(['pe:province:chiclayo', 'pe:province:lambayeque'])
         ->and($byCode->get('14000')->where('isPrimary', true)->first()->areaSourceId)->toBe('pe:province:chiclayo')
@@ -41,7 +40,6 @@ it('links 2671 postcodes with the B16 Loreto remaps and Lambayeque duals', funct
 
     $primary = fn (string $code): string => $byCode->get($code)->where('isPrimary', true)->first()->areaSourceId;
 
-    // Loreto rotation remaps (GN-unanimous admin2).
     expect($primary('16110'))->toBe('pe:province:putumayo')
         ->and($primary('16320'))->toBe('pe:province:requena')
         ->and($primary('16440'))->toBe('pe:province:ucayali')

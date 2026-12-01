@@ -44,40 +44,15 @@ use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use Filament\Notifications\NotificationMailbox;
 use Illuminate\Support\Facades\DB;
 
-/*
-|--------------------------------------------------------------------------
-| Tia Engine (Test Impact Analysis)
-|--------------------------------------------------------------------------
-|
-| Run TIA automatically on local machines, skip on CI so pipelines always
-| execute the full suite. Fetch the shared baseline recorded by the
-| tia-baseline.yml workflow when no local graph exists.
-|
-*/
-
 pest()->tia()->locally()->baselined();
-
-/*
-|--------------------------------------------------------------------------
-| Test Case
-|--------------------------------------------------------------------------
-*/
 
 pest()->extend(TestCase::class)->in(
     'src/Ticketing',
     'src/FilamentTicketing',
     'src/FilamentSeating',
     'src/Seating',
-    // NOTE: 'src/Addressing' is bound per-subdir (not blanket) so that
-    // most of it can use the slim addressing cases below. Only
-    // AddressOwnerGuardTest stays here: it boots the events package.
-    // New subdirs under src/Addressing MUST be added to the slim binding.
     'src/Addressing/AddressOwnerGuardTest.php',
     'src/Authz',
-    // NOTE: 'src/Checkout' is bound by file glob (not blanket) so the
-    // engine-race directory can use CheckoutEngineTestCase (opt-in PostgreSQL
-    // via CHECKOUT_ENGINE_PGSQL_DATABASE) through an in-file uses() call.
-    // New src/Checkout test directories MUST be bound explicitly.
     'src/Checkout/*Test.php',
     'src/Chip',
     'src/CommerceSupport',
@@ -98,10 +73,6 @@ pest()->extend(TestCase::class)->in(
     'src/FilamentPromotions',
     'src/Vouchers',
     'src/Customers',
-    // NOTE: 'src/Orders' is bound by file glob (not blanket) so the
-    // engine-race directory can use OrdersEngineTestCase (opt-in PostgreSQL
-    // via ORDERS_ENGINE_PGSQL_DATABASE) through an in-file uses() call.
-    // New src/Orders test directories MUST be bound explicitly.
     'src/Orders/*Test.php',
     'src/Pricing',
     'src/Promotions',
@@ -109,11 +80,6 @@ pest()->extend(TestCase::class)->in(
     'src/Shipping',
     'src/Support',
     'src/FilamentCommerceSupport',
-    // NOTE: 'src/Communications' is bound by file glob (not blanket) so the
-    // engine-race directory can use CommunicationsEngineTestCase (opt-in
-    // PostgreSQL via COMMUNICATIONS_ENGINE_PGSQL_DATABASE) through an in-file
-    // uses() call. New src/Communications test directories MUST be bound
-    // explicitly.
     'src/Communications/*Test.php',
     'src/FilamentCommunications',
     'src/FilamentPersons',
@@ -127,10 +93,6 @@ pest()->extend(TestCase::class)->in(
 
 pest()->extend(CompositeCheckoutTestCase::class)->in('src/CompositeCheckout');
 
-// NOTE: 'src/Cart' is bound per-subdir (not blanket) so that the engine-race
-// directory can use CartEngineTestCase (opt-in PostgreSQL via
-// CART_ENGINE_PGSQL_DATABASE). New src/Cart test directories MUST be added
-// here or bound below.
 pest()->extend(TestCase::class)->in(
     'src/Cart/Feature/CheckoutableTest.php',
     'src/Cart/Feature/SnapshotLifecycleActionTest.php',
@@ -188,9 +150,6 @@ pest()->extend(FeedbackTestCase::class)->in('src/Feedback');
 
 pest()->extend(AddressingGeographyTestCase::class)->in('src/Addressing/Geography');
 
-// The consolidated country datasets assert pure provider logic (formatter output,
-// type labels, area names) and never touch persisted rows, so they sit in their
-// own folder bound to a case that skips the per-test schema rebuild.
 pest()->extend(AddressingGeographyDataTestCase::class)->in('src/Addressing/GeographyData');
 
 pest()->extend(AddressingDatabaseTestCase::class)->in(
@@ -206,28 +165,9 @@ pest()->extend(AddressingDatabaseTestCase::class)->in(
     'src/Addressing/OwnerScopingTest.php',
 );
 
-// CashierChip tests use their own CashierChipTestCase via uses() in each test file
-// Cashier (unified) tests use their own CashierTestCase via uses() in each test file
-
-/*
-|--------------------------------------------------------------------------
-| Expectations
-|--------------------------------------------------------------------------
-*/
-
-// expect()->extend('toBeCartable', function () {
-//     return $this->toBeInstanceOf(AIArmada\Cart\Contracts\CartableInterface::class);
-// });
-
 expect()->extend('toHaveValidCartStructure', function () {
     return $this->toHaveKeys(['items', 'conditions', 'metadata']);
 });
-
-/*
-|--------------------------------------------------------------------------
-| Test Helpers
-|--------------------------------------------------------------------------
-*/
 
 /**
  * Create a test user with optional roles assigned.

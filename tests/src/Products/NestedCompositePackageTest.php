@@ -77,7 +77,7 @@ it('flattens arbitrary composite depth with multiplicative quantities and preser
     ]);
 
     $entries = $outer->compositeSnapshot()->entries;
-    expect($outer->compositePrice())->toBe(1600) // (2 * 100 + 50) * 2 * 3 + 2 * 50
+    expect($outer->compositePrice())->toBe(1600)
         ->and($outer->fresh()->requires_shipping)->toBeTrue()
         ->and($outer->tracksInventory())->toBeFalse()
         ->and($entries)->toHaveCount(3)

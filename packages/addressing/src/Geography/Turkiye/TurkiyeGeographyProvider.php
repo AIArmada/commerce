@@ -69,7 +69,6 @@ class TurkiyeGeographyProvider implements CountryAddressAreaMetadataProvider, Co
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Turkish administrative terms.
         return [
             'province' => 'İl',
             'district' => 'İlçe',

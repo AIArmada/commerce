@@ -69,7 +69,6 @@ class NorwayGeographyProvider implements CountryAddressAreaMetadataProvider, Cou
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Norwegian administrative terms.
         return [
             'county' => 'Fylke',
             'municipality' => 'Kommune',

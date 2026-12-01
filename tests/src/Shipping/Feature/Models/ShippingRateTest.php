@@ -156,7 +156,7 @@ describe('ShippingRate Model', function (): void {
 
         ShippingRate::create([
             'zone_id' => $zone->id,
-            'carrier_code' => null, // Generic rate
+            'carrier_code' => null,
             'method_code' => 'standard',
             'name' => 'Generic Rate',
             'calculation_type' => 'flat',
@@ -164,10 +164,10 @@ describe('ShippingRate Model', function (): void {
         ]);
 
         $fedexRates = ShippingRate::forCarrier('fedex')->get();
-        expect($fedexRates)->toHaveCount(2); // Both FedEx and generic
+        expect($fedexRates)->toHaveCount(2);
 
         $upsRates = ShippingRate::forCarrier('ups')->get();
-        expect($upsRates)->toHaveCount(1); // Only generic
+        expect($upsRates)->toHaveCount(1);
         expect($upsRates->first()->name)->toBe('Generic Rate');
     });
 
@@ -214,16 +214,16 @@ describe('ShippingRate Model', function (): void {
             'method_code' => 'standard',
             'name' => 'Per Kg Rate',
             'calculation_type' => 'per_kg',
-            'base_rate' => 500, // Base for first kg
-            'per_unit_rate' => 200, // Per additional kg
+            'base_rate' => 500,
+            'per_unit_rate' => 200,
         ]);
 
         $packages = [
-            new PackageData(3500, 10, 5, 5, 1000, 'box', 1), // 3.5kg
+            new PackageData(3500, 10, 5, 5, 1000, 'box', 1),
         ];
 
         $calculated = $rate->calculateRate($packages);
-        expect($calculated)->toBe(1100); // 500 + (200 * 3) for 4kg total (ceil(3.5))
+        expect($calculated)->toBe(1100);
     });
 
     it('includes package quantity in weight pricing and eligibility', function (): void {
@@ -288,7 +288,7 @@ describe('ShippingRate Model', function (): void {
             'method_code' => 'standard',
             'name' => 'Constrained Rate',
             'calculation_type' => 'percentage',
-            'per_unit_rate' => 1000, // 10%
+            'per_unit_rate' => 1000,
             'min_charge' => 200,
             'max_charge' => 1000,
         ]);
@@ -297,10 +297,10 @@ describe('ShippingRate Model', function (): void {
             new PackageData(1000, 10, 5, 5, 500, 'box', 1),
         ];
 
-        $lowCartRate = $rate->calculateRate($packages, 1000); // 10% = 100, but min 200
+        $lowCartRate = $rate->calculateRate($packages, 1000);
         expect($lowCartRate)->toBe(200);
 
-        $highCartRate = $rate->calculateRate($packages, 20000); // 10% = 2000, but max 1000
+        $highCartRate = $rate->calculateRate($packages, 20000);
         expect($highCartRate)->toBe(1000);
     });
 
@@ -366,7 +366,7 @@ describe('ShippingRate Model', function (): void {
             'method_code' => 'standard',
             'name' => 'Table Rate',
             'calculation_type' => 'table',
-            'base_rate' => 500, // Fallback rate
+            'base_rate' => 500,
             'rate_table' => [
                 ['min_weight' => 0, 'max_weight' => 1000, 'rate' => 300],
                 ['min_weight' => 1001, 'max_weight' => 5000, 'rate' => 600],
@@ -375,17 +375,17 @@ describe('ShippingRate Model', function (): void {
         ]);
 
         $packages = [
-            new PackageData(500, 10, 5, 5, 250, 'box', 1), // 500g - first tier
+            new PackageData(500, 10, 5, 5, 250, 'box', 1),
         ];
         expect($rate->calculateRate($packages))->toBe(300);
 
         $mediumPackages = [
-            new PackageData(3000, 10, 5, 5, 500, 'box', 1), // 3kg - second tier
+            new PackageData(3000, 10, 5, 5, 500, 'box', 1),
         ];
         expect($rate->calculateRate($mediumPackages))->toBe(600);
 
         $heavyPackages = [
-            new PackageData(8000, 10, 5, 5, 1000, 'box', 1), // 8kg - third tier
+            new PackageData(8000, 10, 5, 5, 1000, 'box', 1),
         ];
         expect($rate->calculateRate($heavyPackages))->toBe(900);
     });
@@ -414,11 +414,11 @@ describe('ShippingRate Model', function (): void {
         ]);
 
         $packages = [
-            new PackageData(50000, 30, 30, 30, 2000, 'box', 1), // 50kg - exceeds all tiers
+            new PackageData(50000, 30, 30, 30, 2000, 'box', 1),
         ];
 
         $calculated = $rate->calculateRate($packages);
-        expect($calculated)->toBe(600); // Last tier rate
+        expect($calculated)->toBe(600);
     });
 
     it('returns base rate for empty rate table', function (): void {
@@ -446,7 +446,7 @@ describe('ShippingRate Model', function (): void {
         ];
 
         $calculated = $rate->calculateRate($packages);
-        expect($calculated)->toBe(500); // Falls back to base_rate
+        expect($calculated)->toBe(500);
     });
 
     it('returns base rate for null rate table', function (): void {
@@ -474,12 +474,8 @@ describe('ShippingRate Model', function (): void {
         ];
 
         $calculated = $rate->calculateRate($packages);
-        expect($calculated)->toBe(500); // Falls back to base_rate
+        expect($calculated)->toBe(500);
     });
-
-    // ─────────────────────────────────────────────────────────────
-    // CONDITION EVALUATION (meetsConditions)
-    // ─────────────────────────────────────────────────────────────
 
     it('meets conditions when no conditions are set', function (): void {
         $zone = ShippingZone::create([
@@ -810,7 +806,7 @@ describe('ShippingRate Model', function (): void {
             'calculation_type' => 'table',
             'base_rate' => 500,
             'rate_table' => [
-                ['min_weight' => 0, 'max_weight' => 10000], // Missing 'rate' key
+                ['min_weight' => 0, 'max_weight' => 10000],
             ],
         ]);
 
@@ -819,7 +815,7 @@ describe('ShippingRate Model', function (): void {
         ];
 
         $calculated = $rate->calculateRate($packages);
-        expect($calculated)->toBe(500); // Falls back to base_rate when tier has no rate
+        expect($calculated)->toBe(500);
     });
 
     it('calculates per item rate correctly', function (): void {
@@ -838,16 +834,16 @@ describe('ShippingRate Model', function (): void {
             'method_code' => 'standard',
             'name' => 'Per Item Rate',
             'calculation_type' => 'per_item',
-            'base_rate' => 300, // Base for first item
-            'per_unit_rate' => 100, // Per additional item
+            'base_rate' => 300,
+            'per_unit_rate' => 100,
         ]);
 
         $packages = [
-            new PackageData(500, 10, 5, 5, 250, 'box', 3), // 3 items
+            new PackageData(500, 10, 5, 5, 250, 'box', 3),
         ];
 
         $calculated = $rate->calculateRate($packages);
-        expect($calculated)->toBe(500); // 300 + (100 * 2) for 3 items
+        expect($calculated)->toBe(500);
     });
 
     it('handles unknown calculation type with base rate fallback', function (): void {
@@ -874,6 +870,6 @@ describe('ShippingRate Model', function (): void {
         ];
 
         $calculated = $rate->calculateRate($packages);
-        expect($calculated)->toBe(777); // Falls back to base_rate for unknown type
+        expect($calculated)->toBe(777);
     });
 });

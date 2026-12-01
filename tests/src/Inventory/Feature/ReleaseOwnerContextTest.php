@@ -76,7 +76,6 @@ test('repeat release finds the owned operation without ambient context', functio
 });
 
 test('release skips malformed and half-null owner tuples without an operation', function (): void {
-    // Owner columns are not fillable: plant the corrupt shapes directly.
     $emptyType = Order::create([
         'order_number' => 'ORD-CTX-RM1',
         'status' => PendingPayment::class,

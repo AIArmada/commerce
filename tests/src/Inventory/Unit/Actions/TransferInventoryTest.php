@@ -142,8 +142,6 @@ describe('TransferInventory', function (): void {
             'quantity_reserved' => 40,
         ]);
 
-        // Available is 50 - 40 = 10, so transferring 20 should fail
-
         $this->action->handle($this->item, $this->fromLocation->id, $this->toLocation->id, 20);
     })->throws(InsufficientInventoryException::class);
 

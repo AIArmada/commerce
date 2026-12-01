@@ -294,7 +294,6 @@ test('upline allocation skips purpose-tagged earners and ancestors', function ()
 
     expect(AffiliateConversion::query()->where('channel', 'upline')->exists())->toBeFalse();
 
-    // A tagged ancestor earns nothing while the commercial grandparent still can.
     $grandparent = createTestAffiliate(['code' => 'PURP-UPLINE-GP']);
     $taggedParent = createTestAffiliate(['code' => 'PURP-UPLINE-TP', 'purpose' => 'host_attribution_only', 'parent_affiliate_id' => $grandparent->getKey()]);
     $child = createTestAffiliate(['code' => 'PURP-UPLINE-CHILD', 'parent_affiliate_id' => $taggedParent->getKey()]);

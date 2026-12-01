@@ -35,13 +35,11 @@ final class DatabaseSeeder extends Seeder
         $this->command->info('═══════════════════════════════════════════════════════════════ 🎭');
         $this->command->info('');
 
-        // Global/non-owner seeders
         $this->call([
             PermissionSeeder::class,
             UserSeeder::class,
         ]);
 
-        // Single tenant: All data belongs to admin@commerce.demo
         $singleTenantOwner = User::query()
             ->where('email', 'admin@commerce.demo')
             ->firstOrFail();

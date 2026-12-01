@@ -70,19 +70,14 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
             'order_amount_minor' => $orderAmountMinor,
         ]);
 
-        // Get applicable rules ordered by priority
         $rules = $this->rules->matchingRules($context);
 
-        // Calculate base commission from highest priority matching rule
         $baseCommission = $this->calculateBaseCommission($rules, $orderAmountMinor);
 
-        // Apply volume tier if applicable
         $volumeBonus = $this->calculateVolumeBonus($affiliate, $orderAmountMinor, $context);
 
-        // Apply promotions
         $promotionBonus = $this->calculatePromotionBonus($affiliate, $baseCommission, $context);
 
-        // Apply caps
         $finalCommission = $this->pricing->clamp($baseCommission + $volumeBonus + $promotionBonus);
 
         return new CommissionCalculationResult(
@@ -137,11 +132,9 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
      */
     private function calculateBaseCommission(Collection $rules, int $orderAmountMinor): int
     {
-        // Use the highest priority matching rule
         $rule = $rules->first();
 
         if (! $rule) {
-            // Fall back to default config rate
             $defaultRateBasisPoints = (int) config('affiliates.commissions.default_rate', 1000);
 
             return (int) round($orderAmountMinor * $defaultRateBasisPoints / 10000);
@@ -179,8 +172,6 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
             return $volumeIn[$currency] ??= RevenueVolume::measurableIn($folded, $currency);
         };
 
-        // Tiers qualify in their own currency; mixed-currency tiers order by
-        // converted floor with unconvertible tiers sinking last.
         $tier = $this->volumeTiersForProgram($programId)
             ->filter(fn (AffiliateVolumeTier $candidate): bool => $candidate->containsVolume($volumeFor($candidate->currencyCode())))
             ->sort(function (AffiliateVolumeTier $left, AffiliateVolumeTier $right) use ($reference): int {
@@ -208,12 +199,10 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
             return 0;
         }
 
-        // Calculate bonus based on volume tier rate
         $tierCommission = (int) round($orderAmountMinor * $tier->commission_rate_basis_points / 10000);
         $defaultRateBasisPoints = (int) config('affiliates.commissions.default_rate', 1000);
         $defaultCommission = (int) round($orderAmountMinor * $defaultRateBasisPoints / 10000);
 
-        // Return the difference as bonus
         return max(0, $tierCommission - $defaultCommission);
     }
 

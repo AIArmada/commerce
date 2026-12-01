@@ -23,10 +23,8 @@ describe('RateShoppingEngine', function (): void {
     });
 
     it('can get all rates from multiple carriers', function (): void {
-        // Mock ShippingManager
         $shippingManager = Mockery::mock(ShippingManager::class);
 
-        // Mock drivers
         $fedexDriver = Mockery::mock(ShippingDriverInterface::class);
         $upsDriver = Mockery::mock(ShippingDriverInterface::class);
 
@@ -41,7 +39,6 @@ describe('RateShoppingEngine', function (): void {
         $shippingManager->shouldReceive('driver')->with('fedex')->andReturn($fedexDriver);
         $shippingManager->shouldReceive('driver')->with('ups')->andReturn($upsDriver);
 
-        // Mock Concurrency to return the rates directly
         $fedexRates = [
             new RateQuoteData(carrier: 'fedex', service: 'ground', rate: 1500, currency: 'USD', estimatedDays: 3),
             new RateQuoteData(carrier: 'fedex', service: 'express', rate: 2500, currency: 'USD', estimatedDays: 1),
@@ -59,7 +56,7 @@ describe('RateShoppingEngine', function (): void {
             ]);
 
         $engine = new RateShoppingEngine($shippingManager, [
-            'cache_ttl' => 0, // Disable caching for tests
+            'cache_ttl' => 0,
             'strategy' => 'cheapest',
         ]);
 
@@ -94,15 +91,13 @@ describe('RateShoppingEngine', function (): void {
 
         expect($rates)->toBeArray();
         expect($rates)->toHaveCount(3);
-        expect($rates[0]->carrier)->toBe('ups'); // Should be sorted by rate
+        expect($rates[0]->carrier)->toBe('ups');
         expect($rates[0]->rate)->toBe(1400);
     });
 
     it('can get best rate using selection strategy', function (): void {
-        // Mock ShippingManager
         $shippingManager = Mockery::mock(ShippingManager::class);
 
-        // Mock drivers
         $fedexDriver = Mockery::mock(ShippingDriverInterface::class);
         $upsDriver = Mockery::mock(ShippingDriverInterface::class);
 
@@ -117,7 +112,6 @@ describe('RateShoppingEngine', function (): void {
         $shippingManager->shouldReceive('driver')->with('fedex')->andReturn($fedexDriver);
         $shippingManager->shouldReceive('driver')->with('ups')->andReturn($upsDriver);
 
-        // Mock Concurrency
         Concurrency::shouldReceive('run')
             ->once()
             ->andReturn([
@@ -130,7 +124,7 @@ describe('RateShoppingEngine', function (): void {
             ]);
 
         $engine = new RateShoppingEngine($shippingManager, [
-            'cache_ttl' => 0, // Disable caching for tests
+            'cache_ttl' => 0,
             'strategy' => 'cheapest',
         ]);
 
@@ -164,7 +158,7 @@ describe('RateShoppingEngine', function (): void {
         $bestRate = $engine->getBestRate($origin, $destination, $packages);
 
         expect($bestRate)->toBeInstanceOf(RateQuoteData::class);
-        expect($bestRate->carrier)->toBe('ups'); // Cheapest strategy
+        expect($bestRate->carrier)->toBe('ups');
         expect($bestRate->rate)->toBe(1400);
     });
 
@@ -242,7 +236,7 @@ describe('RateShoppingEngine', function (): void {
             ->andReturn($fallbackRates);
 
         $shippingManager->shouldReceive('getAvailableDrivers')
-            ->andReturn([]); // No drivers available
+            ->andReturn([]);
 
         $bestRate = $engine->getBestRate($origin, $destination, $packages);
 
@@ -284,7 +278,7 @@ describe('RateShoppingEngine', function (): void {
         ];
 
         $shippingManager->shouldReceive('getAvailableDrivers')
-            ->andReturn([]); // No drivers available
+            ->andReturn([]);
 
         $bestRate = $engine->getBestRate($origin, $destination, $packages);
 
@@ -341,7 +335,7 @@ describe('RateShoppingEngine', function (): void {
         $bestRate = $engine->getBestRate($origin, $destination, $packages);
 
         expect($bestRate)->toBeInstanceOf(RateQuoteData::class);
-        expect($bestRate->service)->toBe('express'); // Fastest (1 day)
+        expect($bestRate->service)->toBe('express');
         expect($bestRate->estimatedDays)->toBe(1);
     });
 
@@ -367,7 +361,7 @@ describe('RateShoppingEngine', function (): void {
         $engine = new RateShoppingEngine($shippingManager, [
             'cache_ttl' => 0,
             'strategy' => 'preferred',
-            'carrier_priority' => ['fedex' => 1, 'ups' => 2], // Prefer FedEx (lower number = higher priority)
+            'carrier_priority' => ['fedex' => 1, 'ups' => 2],
         ]);
 
         $origin = new AddressData(
@@ -400,7 +394,7 @@ describe('RateShoppingEngine', function (): void {
         $bestRate = $engine->getBestRate($origin, $destination, $packages);
 
         expect($bestRate)->toBeInstanceOf(RateQuoteData::class);
-        expect($bestRate->carrier)->toBe('fedex'); // Preferred carrier even though UPS is cheaper
+        expect($bestRate->carrier)->toBe('fedex');
     });
 
     it('uses caching when cache_ttl is positive', function (): void {
@@ -444,7 +438,7 @@ describe('RateShoppingEngine', function (): void {
 
         $cacheRepository = Mockery::mock(Repository::class);
         $cacheRepository->shouldReceive('getStore')
-            ->andReturn(new stdClass); // Not taggable
+            ->andReturn(new stdClass);
 
         $cacheRepository->shouldReceive('get')->with('shipping:rates:configuration-generation')->once()->andReturn('configuration-generation');
         $cacheRepository->shouldReceive('get')->with('shipping:rates:generation:' . hash('sha256', 'shipping|shipping:rates'))->once()->andReturn('test-generation');
@@ -458,7 +452,7 @@ describe('RateShoppingEngine', function (): void {
             ->andReturn($rates);
 
         $shippingManager->shouldReceive('getAvailableDrivers')
-            ->never(); // Should not be called because cache handles it
+            ->never();
 
         $result = $engine->getAllRates($origin, $destination, $packages);
 
@@ -475,7 +469,7 @@ describe('RateShoppingEngine', function (): void {
         ]);
 
         $shippingManager->shouldReceive('hasDriver')->with('fedex')->andReturn(true);
-        $shippingManager->shouldReceive('hasDriver')->with('ups')->andReturn(false); // UPS not available
+        $shippingManager->shouldReceive('hasDriver')->with('ups')->andReturn(false);
         $shippingManager->shouldReceive('driver')->with('fedex')->andReturn($fedexDriver);
 
         $engine = new RateShoppingEngine($shippingManager, ['cache_ttl' => 0]);
@@ -514,7 +508,7 @@ describe('RateShoppingEngine', function (): void {
         $shippingManager = Mockery::mock(ShippingManager::class);
 
         $fedexDriver = Mockery::mock(ShippingDriverInterface::class);
-        $fedexDriver->shouldReceive('servicesDestination')->andReturn(false); // Does not service destination
+        $fedexDriver->shouldReceive('servicesDestination')->andReturn(false);
 
         $shippingManager->shouldReceive('hasDriver')->with('fedex')->andReturn(true);
         $shippingManager->shouldReceive('driver')->with('fedex')->andReturn($fedexDriver);
@@ -586,7 +580,6 @@ describe('RateShoppingEngine', function (): void {
             new PackageData(1000, 10, 5, 5, 500, 'box', 1),
         ];
 
-        // Should not throw, just return empty
         $rates = $engine->getRatesFromCarriers(['fedex'], $origin, $destination, $packages);
 
         expect($rates)->toBeEmpty();

@@ -12,7 +12,6 @@ it('pins the verified Palau tree of 16 states', function (): void {
     expect($areas->where('type', 'state'))->toHaveCount(16)
         ->and($areas->where('level', 1))->toHaveCount(16);
 
-    // ISO 3166-2:PW codes, exact set.
     expect($byId->get('pw:state:aimeliik')->code)->toBe('002')
         ->and($byId->get('pw:state:airai')->code)->toBe('004')
         ->and($byId->get('pw:state:angaur')->code)->toBe('010')

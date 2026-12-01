@@ -94,7 +94,6 @@ describe('InventoryLocation', function (): void {
         expect($default->code)->toBe(InventoryLocation::DEFAULT_LOCATION_CODE);
         expect($default->is_active)->toBeTrue();
 
-        // Calling again should return same location
         $default2 = app(SaveInventoryLocation::class)->getOrCreateDefault();
         expect($default2->id)->toBe($default->id);
     });
@@ -286,24 +285,21 @@ describe('InventoryLocation', function (): void {
     });
 
     it('scope with available capacity', function (): void {
-        // Location with capacity but full
         InventoryLocation::factory()->create([
             'capacity' => 100,
             'current_utilization' => 100,
         ]);
-        // Location with capacity and space
         InventoryLocation::factory()->create([
             'capacity' => 100,
             'current_utilization' => 50,
         ]);
-        // Location with unlimited capacity
         InventoryLocation::factory()->create([
             'capacity' => null,
         ]);
 
         $available = InventoryLocation::withAvailableCapacity(10)->get();
 
-        expect($available)->toHaveCount(2); // One with space + one unlimited
+        expect($available)->toHaveCount(2);
     });
 
     it('scope by pick sequence', function (): void {
@@ -337,11 +333,8 @@ describe('InventoryLocation', function (): void {
             'temperature_zone' => null,
         ]);
 
-        // Same zone should be compatible
         expect($chilledLocation->canStoreTemperatureZone(TemperatureZone::Chilled))->toBeTrue();
-        // Chilled is not compatible with Frozen
         expect($chilledLocation->canStoreTemperatureZone(TemperatureZone::Frozen))->toBeFalse();
-        // No zone = ambient, only ambient is compatible
         expect($noZoneLocation->canStoreTemperatureZone(TemperatureZone::Ambient))->toBeTrue();
         expect($noZoneLocation->canStoreTemperatureZone(TemperatureZone::Chilled))->toBeFalse();
     });
@@ -383,7 +376,6 @@ describe('InventoryLocation', function (): void {
         $location1 = InventoryLocation::factory()->create();
         $location2 = InventoryLocation::factory()->create();
 
-        // When disabled, forOwner should return all records
         $result = InventoryLocation::forOwner(null)->get();
 
         expect($result)->toHaveCount(2);
@@ -395,10 +387,8 @@ describe('InventoryLocation', function (): void {
             'inventory.owner.include_global' => true,
         ]);
 
-        // Create global location (no owner)
         $globalLocation = OwnerContext::withOwner(null, fn (): InventoryLocation => InventoryLocation::factory()->create());
 
-        // When owner is null and includeGlobal is true (default), return ownerless
         $result = InventoryLocation::forOwner(null, true)->get();
 
         expect($result->pluck('id')->toArray())->toContain($globalLocation->id);
@@ -422,10 +412,8 @@ describe('InventoryLocation', function (): void {
             }
         });
 
-        // Create owned location
         $ownedLocation = InventoryLocation::factory()->create();
 
-        // Create global location
         app()->instance(OwnerResolverInterface::class, new class implements OwnerResolverInterface
         {
             public function resolve(): ?RecordReference
@@ -435,7 +423,6 @@ describe('InventoryLocation', function (): void {
         });
         $globalLocation = OwnerContext::withOwner(null, fn (): InventoryLocation => InventoryLocation::factory()->create());
 
-        // Create location owned by different owner
         $otherOwner = InventoryItem::create(['name' => 'Other Owner']);
         app()->instance(OwnerResolverInterface::class, new class($otherOwner) implements OwnerResolverInterface
         {
@@ -448,7 +435,6 @@ describe('InventoryLocation', function (): void {
         });
         $otherLocation = InventoryLocation::factory()->create();
 
-        // With includeGlobal true, should get owner's + global
         $result = InventoryLocation::withoutGlobalScopes()->forOwner($owner, true)->get();
 
         expect($result->pluck('id')->toArray())->toContain($ownedLocation->id);
@@ -471,10 +457,8 @@ describe('InventoryLocation', function (): void {
             }
         });
 
-        // Create owned location
         $ownedLocation = InventoryLocation::factory()->create();
 
-        // Create global location
         app()->instance(OwnerResolverInterface::class, new class implements OwnerResolverInterface
         {
             public function resolve(): ?RecordReference
@@ -484,7 +468,6 @@ describe('InventoryLocation', function (): void {
         });
         $globalLocation = OwnerContext::withOwner(null, fn (): InventoryLocation => InventoryLocation::factory()->create());
 
-        // With includeGlobal false, should only get owner's
         $result = InventoryLocation::withoutGlobalScopes()->forOwner($owner, false)->get();
 
         expect($result->pluck('id')->toArray())->toContain($ownedLocation->id);

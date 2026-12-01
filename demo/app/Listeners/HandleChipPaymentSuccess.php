@@ -33,7 +33,6 @@ final class HandleChipPaymentSuccess
             'metadata' => $event->getMetadata(),
         ]);
 
-        // Find the order by reference (order_number) or metadata
         $order = $this->findOrder($event);
 
         if (! $order) {
@@ -90,7 +89,6 @@ final class HandleChipPaymentSuccess
 
         $this->ensureShipmentCreated($order);
 
-        // Process post-payment actions
         $this->trackAffiliateConversion($order, $event);
     }
 
@@ -99,7 +97,6 @@ final class HandleChipPaymentSuccess
      */
     private function findOrder(PurchasePaid $event): ?Order
     {
-        // First try by reference (order_number)
         if ($event->getReference()) {
             $order = Order::where('order_number', $event->getReference())->first();
             if ($order) {
@@ -107,13 +104,11 @@ final class HandleChipPaymentSuccess
             }
         }
 
-        // Then try by CHIP purchase ID in metadata
         $metadata = $event->getMetadata();
         if ($metadata && isset($metadata['order_id'])) {
             return Order::find($metadata['order_id']);
         }
 
-        // Finally try finding by chip_purchase_id in order metadata
         return Order::whereJsonContains('metadata->chip_purchase_id', $event->getPurchaseId())->first();
     }
 

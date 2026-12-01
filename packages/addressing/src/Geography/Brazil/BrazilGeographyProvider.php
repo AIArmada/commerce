@@ -69,8 +69,6 @@ class BrazilGeographyProvider implements CountryAddressAreaMetadataProvider, Cou
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Area names use Portuguese official forms, so the type labels use
-        // the Portuguese administrative terms.
         return [
             'state' => 'Estado',
             'federal_district' => 'Distrito Federal',

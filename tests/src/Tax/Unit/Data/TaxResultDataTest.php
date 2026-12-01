@@ -43,8 +43,6 @@ describe('TaxResultData', function (): void {
     });
 
     it('is exempt with zero rate', function (): void {
-        // Zero-rate is NOT an exemption — it is a valid 0% tax rate.
-        // Only a result with an exemptionReason set is truly exempt.
         $zeroResult = new TaxResultData(
             taxAmount: 0,
             rateId: 'zero',
@@ -74,7 +72,7 @@ describe('TaxResultData', function (): void {
 
     it('get formatted amount', function (): void {
         $result = new TaxResultData(
-            taxAmount: 1234, // $12.34
+            taxAmount: 1234,
             rateId: 'rate-123',
             rateName: 'Rate',
             ratePercentage: 600,
@@ -103,7 +101,7 @@ describe('TaxResultData', function (): void {
             taxAmount: 600,
             rateId: 'rate-123',
             rateName: 'Rate',
-            ratePercentage: 650, // 6.50%
+            ratePercentage: 650,
             zoneId: 'zone-123',
             zoneName: 'Zone',
         );
@@ -139,7 +137,6 @@ describe('TaxResultData', function (): void {
     });
 
     it('get summary with zero rate', function (): void {
-        // Zero-rate is not exempt — summary should show the rate name and 0.00%
         $zeroResult = new TaxResultData(
             taxAmount: 0,
             rateId: 'zero',
@@ -186,7 +183,6 @@ describe('TaxResultData', function (): void {
     });
 
     it('has compound taxes false for two non compound rates', function (): void {
-        // Two non-compound rates is NOT compound taxation.
         $result = new TaxResultData(
             taxAmount: 1100,
             rateId: 'rate-123',

@@ -78,20 +78,17 @@ describe('FifoCostService', function (): void {
         $result = $this->service->consume($this->item, 30, $this->location->id);
 
         expect($result['consumed'])->toBe(30);
-        expect($result['cost'])->toBe(15000); // 30 * 500
+        expect($result['cost'])->toBe(15000);
         expect($result['layers'])->toHaveCount(1);
     });
 
     it('consume across multiple layers fifo', function (): void {
-        // First layer - older, lower cost
         $this->service->addLayer($this->item, 50, 400, $this->location->id, null, null, CarbonImmutable::now()->subDays(2));
-        // Second layer - newer, higher cost
         $this->service->addLayer($this->item, 50, 600, $this->location->id, null, null, CarbonImmutable::now()->subDay());
 
         $result = $this->service->consume($this->item, 70, $this->location->id);
 
         expect($result['consumed'])->toBe(70);
-        // FIFO: 50 @ 400 + 20 @ 600 = 20000 + 12000 = 32000
         expect($result['cost'])->toBe(32000);
         expect($result['layers'])->toHaveCount(2);
     });
@@ -137,7 +134,6 @@ describe('FifoCostService', function (): void {
         $valuation = $this->service->calculateValuation($this->item, $this->location->id);
 
         expect($valuation['quantity'])->toBe(150);
-        // 100*400 + 50*600 = 40000 + 30000 = 70000
         expect($valuation['value'])->toBe(70000);
         expect($valuation['layers'])->toBe(2);
     });
@@ -146,10 +142,8 @@ describe('FifoCostService', function (): void {
         $this->service->addLayer($this->item, 50, 400, $this->location->id, null, null, CarbonImmutable::now()->subDays(2));
         $this->service->addLayer($this->item, 50, 600, $this->location->id, null, null, CarbonImmutable::now()->subDay());
 
-        // Estimate COGS for 70 units using FIFO
         $cogs = $this->service->estimateCogs($this->item, 70, $this->location->id);
 
-        // FIFO: 50 @ 400 + 20 @ 600 = 32000
         expect($cogs)->toBe(32000);
     });
 

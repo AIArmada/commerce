@@ -318,7 +318,6 @@ it('does not throw when updating a tax rate unrelated field without changing zon
         'is_active' => true,
     ]);
 
-    // Updating a non-zone_id field must NOT re-validate zone accessibility
     expect(fn () => $rate->update(['name' => 'Rate Updated']))
         ->not->toThrow(Exception::class);
 
@@ -351,7 +350,6 @@ it('does not throw when updating a tax exemption unrelated field without changin
         'status' => 'approved',
     ]);
 
-    // Updating a non-zone field must NOT re-validate zone accessibility
     expect(fn () => $exemption->update(['reason' => 'Updated reason']))
         ->not->toThrow(Exception::class);
 

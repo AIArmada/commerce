@@ -69,7 +69,6 @@ class RomaniaGeographyProvider implements CountryAddressAreaMetadataProvider, Co
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Romanian administrative terms (`municipality` spans Bucharest at L1 and county municipalities at L2).
         return [
             'department' => 'Județ',
             'municipality' => 'Municipiu',
@@ -91,7 +90,6 @@ class RomaniaGeographyProvider implements CountryAddressAreaMetadataProvider, Co
         $roles = [];
 
         foreach ($this->addressAreaSource()->areas() as $area) {
-            // `municipality` spans two levels: Bucharest (L1) vs county municipalities (L2).
             $areaRoles = match (true) {
                 $area->type === 'department' => ['department'],
                 $area->type === 'municipality' && $area->level === 1 => ['municipality'],

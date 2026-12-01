@@ -172,7 +172,6 @@ it('fails closed on hydrate when the restored tuple no longer matches the stamp'
     $component->record = guardRecord($ownerA);
     $component->mountVerifiesRecordOwnerContext();
 
-    // Simulate restoration returning a record whose tuple changed in storage.
     $component->record = guardRecord($ownerB);
 
     $component->hydrateVerifiesRecordOwnerContext();
@@ -215,7 +214,6 @@ it('fails closed on hydrate when the row was deleted by another process', functi
 
     expect($component->record)->not->toBeNull();
 
-    // Bypass the model so the in-memory exists flag stays true while the row is gone.
     DB::table('owner_guard_records')->where('id', $record->getKey())->delete();
 
     $component->hydrateVerifiesRecordOwnerContext();
@@ -228,7 +226,6 @@ it('fails closed on hydrate when no stamp exists', function (): void {
     $owner = guardOwner('Unstamped Owner');
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
 
-    // Record assigned without mount (e.g. a snapshot predating the guard).
     $component = app(OwnerGuardStubComponent::class);
     $component->record = guardRecord($owner);
 
@@ -370,14 +367,12 @@ it('suppresses include-global inside an OwnerScopeOverride', function (): void {
         fn () => OwnerGuardGlobalFixture::query()->create(['label' => 'override-global']),
     );
 
-    // Without the override the global record stays visible.
     $kept = app(OwnerGuardStubComponent::class);
     $kept->record = $record;
     $kept->mountVerifiesRecordOwnerContext();
 
     expect($kept->record)->not->toBeNull();
 
-    // Inside the override the same record fails closed, mirroring OwnerScope.
     $clearedAtMount = app(OwnerGuardStubComponent::class);
     $clearedAtMount->record = $record;
 
@@ -453,7 +448,6 @@ it('fails closed when swapped to another same-owner record', function (): void {
 
     expect($component->recordOwnerStamp)->toBeString();
 
-    // Same owner, different key: the stamped identity no longer matches.
     $component->record = guardRecord($owner, 'second');
 
     $component->hydrateVerifiesRecordOwnerContext();
@@ -518,7 +512,6 @@ it('wires the guard through a real Livewire request cycle', function (): void {
 
     $test = Livewire::test(OwnerGuardRoundTripStub::class, ['record' => $record]);
 
-    // Mount hook ran automatically and stamped the visible record.
     expect($test->get('recordOwnerStamp'))->toBeString()
         ->and($test->get('record'))->not->toBeNull();
 
@@ -530,7 +523,6 @@ it('wires the guard through a real Livewire request cycle', function (): void {
 
     $test->call('$refresh');
 
-    // Hydrate hook ran automatically and failed closed after the switch.
     expect($test->get('record'))->toBeNull()
         ->and($test->get('recordOwnerStamp'))->toBeNull();
 });
@@ -547,7 +539,6 @@ it('restores fresh storage state through the snapshot pipeline', function (): vo
 
     $test->call('ping');
 
-    // A stale in-memory instance would still read v1.
     expect($test->get('record')->label)->toBe('v2');
 });
 
@@ -594,11 +585,9 @@ it('verifies the record when a lazy mount resumes', function (): void {
 
     $test->call('__lazyLoad', $matches[1]);
 
-    // Mount hook ran on resume and stamped the visible record.
     expect($test->get('record'))->not->toBeNull()
         ->and($test->get('recordOwnerStamp'))->toBeString();
 
-    // A fresh lazy mount resolving under another owner fails closed.
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerA));
 
     $second = Livewire::test(OwnerGuardLazyStub::class, ['record' => guardRecord($ownerA)]);
@@ -624,7 +613,6 @@ it('pins visibility to a configured fixed owner', function (): void {
         fn () => OwnerGuardPinnedFixture::query()->create(['label' => 'pinned']),
     );
 
-    // Ambient context differs from the record owner, but the pin governs.
     $component = app(OwnerGuardStubComponent::class);
     $component->record = $record;
     $component->mountVerifiesRecordOwnerContext();
@@ -685,8 +673,6 @@ it('fails closed for records outside the configured fixed owner', function (): v
     $ownerA = guardOwner('Pin Exclude A');
     $ownerB = guardOwner('Pin Exclude B');
 
-    // Created before the pin is set: pinned models assign new records to the
-    // pin, so an off-pin record must predate it.
     $record = OwnerContext::withOwner(
         $ownerB,
         fn () => OwnerGuardPinnedFixture::query()->create(['label' => 'off-pin']),

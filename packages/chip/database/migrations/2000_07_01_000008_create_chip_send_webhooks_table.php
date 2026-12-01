@@ -21,11 +21,9 @@ return new class extends Migration
             $table->string('callback_url', 500);
             $table->string('email', 254);
 
-            // List of subscribed event hooks as returned by the API
             $jsonType = (string) commerce_json_column_type('chip', 'jsonb');
             $table->{$jsonType}('event_hooks');
 
-            // API lifecycle timestamps (ISO8601 strings converted to timestamps)
             $table->timestampTz('created_at');
             $table->timestampTz('updated_at');
 

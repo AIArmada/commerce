@@ -168,8 +168,6 @@ it('blocks promotion when a group interested registration exceeds remaining capa
             'total_participants' => 2,
         ]);
 
-        // Group interest is constructible through the canonical service
-        // contract, which accepts any positive total_participants.
         $group = EventRegistration::query()->findOrFail(app(RegistrationServiceInterface::class)->register([
             'event_id' => $event->id,
             'event_occurrence_id' => $occurrence->id,

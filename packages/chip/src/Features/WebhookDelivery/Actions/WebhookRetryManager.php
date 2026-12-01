@@ -167,11 +167,8 @@ class WebhookRetryManager
             ->where(function ($query) use ($now, $maxAttempts, $backoffSchedule, $staleCutoff): void {
                 $query->where('status', 'failed')
                     ->where(function ($query) use ($now, $maxAttempts, $backoffSchedule): void {
-                        // Never retried: eligible immediately.
                         $query->whereNull('last_retry_at');
 
-                        // Otherwise the backoff delay depends on the attempt count,
-                        // so compare last_retry_at against one cutoff per count.
                         for ($retryCount = 0; $retryCount < $maxAttempts; $retryCount++) {
                             $delay = $backoffSchedule[$retryCount + 1] ?? end($backoffSchedule);
                             $cutoff = $now->subSeconds(max(0, (int) $delay));

@@ -316,8 +316,6 @@ final class PayoutExportService
         $headers = array_shift($data);
         $rows = $data;
 
-        // Authoritative payout totals: payouts hold one currency by
-        // construction, so never re-sum (and never mislabel) conversions.
         $totalCommissionMinor = (int) $payout->total_minor;
         $conversionCount = count($rows);
         $currency = (string) ($payout->currency ?? 'MYR');

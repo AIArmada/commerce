@@ -34,9 +34,6 @@ it('pins the verified ZW tree of 1/3/7/8/9/7/7/7/7/8 districts', function (): vo
         ->and($areas->where('parentSourceId', 'zw:province:matabeleland-south'))->toHaveCount(7)
         ->and($areas->where('parentSourceId', 'zw:province:midlands'))->toHaveCount(8);
 
-    // B10 holds: the 4 post-Statoids splits stay (census/RDC-backed),
-    // and Harare keeps 3 — the WP section's 15 suburb entries are
-    // pollution contradicted by the article's own 64 lede.
     expect($byId->has('zw:district:mbire'))->toBeTrue()
         ->and($byId->has('zw:district:mhondoro-ngezi'))->toBeTrue()
         ->and($byId->has('zw:district:sanyati'))->toBeTrue()

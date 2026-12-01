@@ -51,14 +51,12 @@ it('pins the B21 verify-only pass: 40977 ZIPs, zero orphans, zero moves', functi
 
     $primary = fn (string $code) => $byCode->get($code)->where('isPrimary', true)->first()->areaSourceId;
 
-    // Anchors: NYC, Beverly Hills, Anchorage, DC design, CT planning region.
     expect($primary('00501'))->toBe('us:county:36103')
         ->and($primary('90210'))->toBe('us:county:06037')
         ->and($primary('99501'))->toBe('us:municipality:02020')
         ->and($primary('20001'))->toBe('us:district:district-of-columbia')
         ->and($primary('06001'))->toBe('us:planning_region:09110')
         ->and($primary('88134'))->toBe('us:county:35011')
-        // Scope: no territory, military, or MH ZIPs bundled.
         ->and($byCode->has('00601'))->toBeFalse()
         ->and($byCode->has('96960'))->toBeFalse()
         ->and($byCode->has('09001'))->toBeFalse();

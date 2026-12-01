@@ -69,7 +69,6 @@ class BurkinaFasoGeographyProvider implements CountryAddressAreaMetadataProvider
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // French is the administrative language; the reform tiers are régions and provinces.
         return [
             'region' => 'Région',
             'province' => 'Province',

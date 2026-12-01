@@ -44,8 +44,6 @@ final readonly class SyncPurchaseRefundState implements RefundStateSynchronizer
             return;
         }
 
-        // Lock the row so concurrent refund webhooks cannot both read the
-        // same cumulative total and undercount.
         DB::transaction(function () use ($purchaseId, $paymentId, $refundPayment, $refundAmount): void {
             $locked = Purchase::query()->forOwner(OwnerContext::CURRENT, false)->whereKey($purchaseId)->lockForUpdate()->first();
 

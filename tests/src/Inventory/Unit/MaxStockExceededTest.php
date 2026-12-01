@@ -46,7 +46,7 @@ describe('MaxStockExceeded', function (): void {
     it('get overage calculates correctly', function (): void {
         $event = new MaxStockExceeded($this->item, $this->level);
 
-        expect($event->getOverage())->toBe(50); // 150 - 100 = 50
+        expect($event->getOverage())->toBe(50);
     });
 
     it('get max stock returns zero when null', function (): void {
@@ -66,6 +66,6 @@ describe('MaxStockExceeded', function (): void {
         $event = new MaxStockExceeded($this->item, $levelWithoutMaxStock);
 
         expect($event->getMaxStock())->toBe(0);
-        expect($event->getOverage())->toBe(50); // 50 - 0 = 50
+        expect($event->getOverage())->toBe(50);
     });
 });

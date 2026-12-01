@@ -60,7 +60,6 @@ it('builds customer options, plans, payment methods, and can create a subscripti
         'password' => bcrypt('secret'),
     ]);
 
-    // Ensure customer options are generated within the correct owner context.
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($user));
     Auth::guard()->setUser($user);
 

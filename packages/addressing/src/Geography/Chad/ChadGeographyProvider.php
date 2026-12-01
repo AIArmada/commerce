@@ -69,7 +69,6 @@ class ChadGeographyProvider implements CountryAddressAreaMetadataProvider, Count
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // French administrative terms.
         return [
             'province' => 'Province',
             'department' => 'Département',

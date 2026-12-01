@@ -35,12 +35,8 @@ trait ManagesItems
         array | object | null $conditions = null,
         string | object | null $associatedModel = null
     ): CartItem | CartCollection {
-        // Handle array input - distinguish between single item and multiple items
         if (is_array($id)) {
-            // If array has 'id' key, it's a single item array
-            // Otherwise, it's an array of items
             if (isset($id['id'])) {
-                // Single item array: ['id' => '...', 'name' => '...', ...]
                 /** @var string|null $name */
                 $name = isset($id['name']) && is_string($id['name']) ? $id['name'] : null;
                 /** @var float|int|string|null $price */
@@ -68,7 +64,6 @@ trait ManagesItems
                 );
             }
 
-            // Multiple items: [['id' => '...'], ['id' => '...']]
             return $this->addMultiple($id);
         }
 
@@ -90,7 +85,6 @@ trait ManagesItems
      */
     public function update(string | int $id, array $data): ?CartItem
     {
-        // Normalize ID to string for consistent handling
         $id = (string) $id;
 
         $updated = null;
@@ -98,8 +92,6 @@ trait ManagesItems
         $remaining = null;
 
         $committedRevision = $this->mutateItems(function (CartCollection $cartItems) use ($id, $data, &$updated, &$removed, &$remaining): ?CartCollection {
-            // Attempt-local results: a losing attempt must not leak its stale
-            // item into the dispatch of the committed attempt.
             $updated = null;
             $removed = null;
             $remaining = null;
@@ -112,21 +104,17 @@ trait ManagesItems
             assert($item !== null, 'Item should exist since we checked has()');
             $this->assertRawLineCanBeChanged($item);
 
-            // Handle quantity updates
             if (isset($data['quantity'])) {
                 $quantity = $data['quantity'];
 
                 if (is_array($quantity)) {
-                    // Absolute quantity update; a missing value defaults to 0 (removal).
                     $newQuantity = array_key_exists('value', $quantity)
                         ? $this->resolveIntQuantity($quantity['value'], 'update quantity')
                         : 0;
                 } else {
-                    // Relative quantity update (default behavior)
                     $newQuantity = $item->quantity + $this->resolveIntQuantity($quantity, 'update quantity');
                 }
 
-                // Check for removal BEFORE creating new CartItem to avoid exceptions
                 if ($newQuantity <= 0) {
                     $cartItems->forget($id);
                     $removed = $item;
@@ -138,7 +126,6 @@ trait ManagesItems
                 $item = $item->setQuantity($newQuantity);
             }
 
-            // Update other properties
             foreach (['name', 'price', 'attributes'] as $property) {
                 if (isset($data[$property])) {
                     $method = 'set' . ucfirst($property);
@@ -163,18 +150,14 @@ trait ManagesItems
             return null;
         }
 
-        // Invalidate pipeline cache after cart modification
         $this->invalidatePipelineCacheIfEnabled();
 
-        // Mark dynamic conditions dirty before dispatching events so
-        // listeners observe the latest cart state.
         $this->markDynamicConditionsDirty();
 
         if ($removed !== null) {
             assert($remaining !== null);
             $this->dispatchEvent(new ItemRemoved($removed, $this));
 
-            // Handle empty cart based on configured behavior
             if ($remaining->isEmpty()) {
                 $this->handleEmptyCart($committedRevision);
             }
@@ -193,15 +176,12 @@ trait ManagesItems
      */
     public function remove(string | int $id): ?CartItem
     {
-        // Normalize ID to string for consistent handling
         $id = (string) $id;
 
         $removed = null;
         $remaining = null;
 
         $committedRevision = $this->mutateItems(function (CartCollection $cartItems) use ($id, &$removed, &$remaining): ?CartCollection {
-            // Attempt-local results: a losing attempt must not leak its stale
-            // item into the dispatch of the committed attempt.
             $removed = null;
             $remaining = null;
 
@@ -221,16 +201,12 @@ trait ManagesItems
             return null;
         }
 
-        // Invalidate pipeline cache after cart modification
         $this->invalidatePipelineCacheIfEnabled();
 
-        // Mark dynamic conditions dirty before dispatching events so
-        // listeners observe the latest cart state.
         $this->markDynamicConditionsDirty();
 
         $this->dispatchEvent(new ItemRemoved($removed, $this));
 
-        // Handle empty cart based on configured behavior
         if ($remaining->isEmpty()) {
             $this->handleEmptyCart($committedRevision);
         }
@@ -243,11 +219,8 @@ trait ManagesItems
      */
     public function get(string | int $id): ?CartItem
     {
-        // Ensure dynamic conditions are evaluated before returning item
-        // This is necessary for item-level dynamic conditions to be applied
         $this->evaluateDynamicConditionsIfDirty();
 
-        // Normalize ID to string for consistent handling
         $id = (string) $id;
 
         return $this->getItems()->get($id);
@@ -258,7 +231,6 @@ trait ManagesItems
      */
     public function has(string | int $id): bool
     {
-        // Normalize ID to string for consistent handling
         $id = (string) $id;
 
         return $this->getItems()->has($id);
@@ -269,7 +241,6 @@ trait ManagesItems
      */
     public function search(callable $callback): CartCollection
     {
-        // Ensure dynamic conditions are evaluated before searching
         $this->evaluateDynamicConditionsIfDirty();
 
         return $this->getItems()->filter($callback);
@@ -290,7 +261,6 @@ trait ManagesItems
         array | object | null $conditions,
         string | object | null $associatedModel
     ): CartItem {
-        // Normalize ID to string for consistent handling
         $id = (string) $id;
 
         $attributes = $this->withoutCanonicalCompositeAttributes($attributes);
@@ -304,7 +274,6 @@ trait ManagesItems
                 throw new InvalidCartItemException("Cart cannot contain more than {$limits->maxItems} items");
             }
 
-            // Create cart item
             $item = $this->createCartItem([
                 'id' => $id,
                 'name' => $name,
@@ -315,18 +284,15 @@ trait ManagesItems
                 'associated_model' => $associatedModel,
             ]);
 
-            // Check if item already exists in cart
             $isFirstItem = $cartItems->isEmpty();
 
             if ($cartItems->has($id)) {
-                // Update existing item quantity
                 $existingItem = $cartItems->get($id);
                 assert($existingItem !== null, 'Item should exist since we checked has()');
                 $this->assertRawLineCanBeChanged($existingItem);
                 $item = $item->setQuantity($existingItem->quantity + $quantity);
             }
 
-            // Store in cart
             $cartItems->put($id, $item);
             $addedItem = $item;
 
@@ -335,19 +301,14 @@ trait ManagesItems
 
         assert($addedItem !== null);
 
-        // Invalidate pipeline cache after cart modification
         $this->invalidatePipelineCacheIfEnabled();
 
-        // Mark dynamic conditions dirty before dispatching events so
-        // listeners observe the latest cart state.
         $this->markDynamicConditionsDirty();
 
-        // Dispatch CartCreated event only when adding the first item to an empty cart
         if ($isFirstItem) {
             $this->dispatchEvent(new CartCreated($this));
         }
 
-        // Dispatch ItemAdded event
         $this->dispatchEvent(new ItemAdded($addedItem, $this));
 
         return $addedItem;
@@ -377,7 +338,7 @@ trait ManagesItems
         match ($behavior) {
             EmptyCartBehavior::Destroy => $this->destroyIfUnchanged($committedRevision),
             EmptyCartBehavior::Clear => $this->clearIfUnchanged($committedRevision),
-            EmptyCartBehavior::Preserve => null, // Do nothing, keep conditions and metadata
+            EmptyCartBehavior::Preserve => null,
         };
     }
 
@@ -456,14 +417,10 @@ trait ManagesItems
 
         assert($added !== null);
 
-        // Invalidate pipeline cache after cart modification
         $this->invalidatePipelineCacheIfEnabled();
 
-        // Mark dynamic conditions dirty before dispatching events so
-        // listeners observe the latest cart state.
         $this->markDynamicConditionsDirty();
 
-        // Dispatch CartCreated event only when adding the first item to an empty cart
         if ($isFirstItem && ! $added->isEmpty()) {
             $this->dispatchEvent(new CartCreated($this));
         }
@@ -613,7 +570,6 @@ trait ManagesItems
             throw new InvalidCartItemException("Cart item quantity cannot exceed {$limits->maxItemQuantity}");
         }
 
-        // Validate associated model if provided
         if (isset($data['associated_model']) && is_string($data['associated_model'])) {
             if (! class_exists($data['associated_model'])) {
                 throw new UnknownModelException("Model {$data['associated_model']} does not exist");

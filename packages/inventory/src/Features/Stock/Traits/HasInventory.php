@@ -72,7 +72,7 @@ trait HasInventory
      */
     public function getAllocationStrategy(): ?AllocationStrategy
     {
-        return null; // Use global config by default
+        return null;
     }
 
     /**

@@ -18,8 +18,6 @@ it('pins the verified Cameroon tree of 10 regions and 58 departments', function 
         ->and($areas->where('parentSourceId', 'cm:region:adamawa'))->toHaveCount(5)
         ->and($areas->where('parentSourceId', 'cm:region:east'))->toHaveCount(4);
 
-    // ISO 3166-2:CM codes; Departments-of-Cameroon oracle: Mfoundi
-    // (Yaoundé) under Centre, Wouri (Douala) under Littoral.
     expect($byId->get('cm:region:adamawa')->code)->toBe('AD')
         ->and($byId->get('cm:region:west')->code)->toBe('OU')
         ->and($byId->get('cm:region:far-north')->code)->toBe('EN')

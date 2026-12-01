@@ -266,8 +266,6 @@ class PhilippinesGeographyProvider implements CountryAddressAreaMetadataProvider
      */
     private function stateDefinitions(): array
     {
-        // Provinces come from the CSV; the 17 regions stay global states
-        // only (name corrections, no areas).
         $regions = [
             ['name' => 'National Capital Region (Metro Manila)', 'code' => '00'],
             ['name' => 'Ilocos', 'code' => '01'],

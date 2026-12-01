@@ -212,8 +212,6 @@ describe('VoucherUsage Model', function (): void {
         });
 
         it('has userIdentifier accessor that accesses redeemedBy', function (): void {
-            // We test the accessor method exists and returns Attribute - the full flow
-            // requires database integration which is covered elsewhere
             $usage = new VoucherUsage;
 
             $reflection = new ReflectionClass($usage);
@@ -222,7 +220,6 @@ describe('VoucherUsage Model', function (): void {
             $attribute = $method->invoke($usage);
 
             expect($attribute)->toBeInstanceOf(Attribute::class);
-            // Verify it's a get-only accessor
             $getProperty = (new ReflectionClass($attribute))->getProperty('get');
 
             expect($getProperty->getValue($attribute))->toBeInstanceOf(Closure::class);

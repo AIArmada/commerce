@@ -192,7 +192,6 @@ class TimorLesteGeographyProvider implements CountryAddressAreaMetadataProvider,
             ['name' => 'Manufahi', 'code' => 'MF'],
             ['name' => 'Oecusse', 'code' => 'OE'],
             ['name' => 'Viqueque', 'code' => 'VI'],
-            // Split from Dili 2022; ISO has not assigned a code yet.
             ['name' => 'Atauro', 'code' => 'AT'],
         ];
     }

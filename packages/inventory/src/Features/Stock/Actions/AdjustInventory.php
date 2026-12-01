@@ -59,8 +59,6 @@ final class AdjustInventory
                 throw new InvalidArgumentException('No adjustment needed, quantities are equal');
             }
 
-            // Ledger path: the movement below is the audit record, so the
-            // level's direct-write auto-audit must stand down.
             if ($difference !== 0) {
                 $level->suppressLedgerAudit = true;
 

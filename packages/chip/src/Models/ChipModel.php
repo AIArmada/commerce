@@ -118,10 +118,6 @@ abstract class ChipModel extends Model implements Auditable
         return $this;
     }
 
-    // =========================================================================
-    // AUDIT CONFIGURATION
-    // =========================================================================
-
     /**
      * Get the attributes that should be audited for compliance.
      *
@@ -129,7 +125,6 @@ abstract class ChipModel extends Model implements Auditable
      */
     public function getAuditInclude(): array
     {
-        // Default attributes for all CHIP models - subclasses can override
         return [
             'status',
             'amount',

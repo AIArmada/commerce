@@ -57,7 +57,6 @@ final class ViewCart extends ViewRecord
     {
         $actions = [];
 
-        // Add voucher management actions if filament-vouchers is available
         if (class_exists(CartVoucherActions::class)) {
             $actions[] = CartVoucherActions::applyVoucher();
             $actions[] = CartVoucherActions::showAppliedVouchers();
@@ -110,7 +109,6 @@ final class ViewCart extends ViewRecord
     {
         $widgets = [];
 
-        // Add voucher widgets if filament-vouchers is available
         if (class_exists(AppliedVouchersWidget::class)) {
             $widgets[] = AppliedVouchersWidget::class;
         }
@@ -122,7 +120,6 @@ final class ViewCart extends ViewRecord
     {
         $widgets = [];
 
-        // Add voucher management widgets if filament-vouchers is available
         if (class_exists(QuickApplyVoucherWidget::class)) {
             $widgets[] = QuickApplyVoucherWidget::class;
         }

@@ -151,8 +151,6 @@ function affiliateLifecycleProperty(string $slug, string $name): TrackedProperty
 
 function affiliateLifecycleAffiliate(Model $owner, string $code): Affiliate
 {
-    // Tenant fixtures are born owned inside their owner context: no
-    // transient global row, no post-create reassignment.
     return OwnerContext::withOwner($owner, static function () use ($owner, $code): Affiliate {
         $affiliate = new Affiliate([
             'code' => $code,
@@ -837,8 +835,6 @@ it('rejects half-null owner tuples instead of routing globally', function (): vo
     expect(fn (): ?SignalEvent => app(CommerceSignalsRecorder::class)->recordAffiliateCreated($affiliate->lifecycleReference()))
         ->toThrow(InvalidArgumentException::class, 'both be present');
 
-    // Registered late so the model-created auto-dispatch above is not
-    // observed; only the half-null manual dispatch below is recorded.
     Event::listen(AffiliateCreated::class, RecordCommerceSignal::class);
 
     Event::dispatch(new AffiliateCreated($affiliate->lifecycleReference()));
@@ -1119,7 +1115,6 @@ it('rejects tuples whose owner row no longer exists', function (): void {
 
     $affiliate = affiliateLifecycleAffiliate($owner, 'DOOMED-ALI');
 
-    // Query-builder delete: removes the row without firing model cascades.
     User::query()->whereKey($owner->getKey())->delete();
     $affiliate = $affiliate->fresh() ?? $affiliate;
 
@@ -1149,7 +1144,6 @@ it('ignores joins for missing program rows', function (): void {
 
     $membership = affiliateLifecycleMembership($affiliate, $program);
 
-    // Query-builder delete: removes the row without firing model cascades.
     AffiliateProgram::query()->whereKey($program->getKey())->delete();
 
     Event::dispatch(new AffiliateProgramJoined($membership->joinReference($affiliate->lifecycleReference(), $program)));
@@ -1294,7 +1288,6 @@ it('rejects joins and fraud whose owner row no longer exists', function (): void
         'detected_at' => now(),
     ]);
 
-    // Query-builder delete: removes the row without firing model cascades.
     User::query()->whereKey($owner->getKey())->delete();
     $affiliate = $affiliate->fresh() ?? $affiliate;
 
@@ -1328,11 +1321,8 @@ it('ignores joins and fraud for missing affiliate rows', function (): void {
         'detected_at' => now(),
     ]);
 
-    // Query-builder delete: removes the row without firing model cascades.
     Affiliate::query()->whereKey($affiliate->getKey())->delete();
 
-    // Registered late so the model-created auto-dispatch above is not
-    // observed; only the ghost dispatches below are recorded.
     Event::listen(AffiliateProgramJoined::class, RecordCommerceSignal::class);
     Event::listen(FraudSignalDetected::class, RecordCommerceSignal::class);
 
@@ -1458,7 +1448,6 @@ it('rejects reverse optional reference mismatches on the strict recorder surface
 
     $recorder = app(CommerceSignalsRecorder::class);
 
-    // Canonical present, supplied null.
     $untieredMembership = clone $membership;
     $untieredMembership->forceFill(['tier_id' => null]);
 
@@ -1477,7 +1466,6 @@ it('rejects reverse optional reference mismatches on the strict recorder surface
     expect(fn (): ?SignalEvent => $recorder->recordAffiliateFraudSignalDetected(fraudSignalReference($touchpointOnlySignal)))
         ->toThrow(InvalidArgumentException::class, 'supplied fraud signal touchpoint_id does not match');
 
-    // Both present but different.
     $retargetedSignal = clone $signal;
     $retargetedSignal->forceFill(['conversion_id' => (string) Str::uuid()]);
 

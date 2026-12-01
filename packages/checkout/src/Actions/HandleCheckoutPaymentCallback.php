@@ -47,9 +47,6 @@ final readonly class HandleCheckoutPaymentCallback
                 return CheckoutCallbackResult::notFound();
             }
 
-            // Revalidate the route/notification gateway against the locked
-            // current attempt. An outer unlocked read cannot authorize a
-            // callback for a generation that changed after that read.
             if ($expectedGateways !== null) {
                 $gateway = $this->attemptManager()->currentAttemptGateway($session);
 
@@ -76,9 +73,6 @@ final readonly class HandleCheckoutPaymentCallback
                 return CheckoutCallbackResult::notFound();
             }
 
-            // A browser return must query the provider outside this lock.
-            // The service checks the captured attempt identity again before
-            // accepting the result under a new lock.
             if ($callbackType === 'success' && $payload === [] && $session->payment_id !== null) {
                 return $session;
             }

@@ -40,21 +40,6 @@ use Illuminate\Support\Str;
 
 use function Pest\Laravel\mock;
 
-/*
-|--------------------------------------------------------------------------
-| CHK-07: reject callbacks belonging to superseded attempts
-|--------------------------------------------------------------------------
-|
-| A callback/webhook outcome is bound to the attempt generation that owns
-| the session. A superseded generation's success, failure, or cancel must
-| not overwrite the current payment identity, compensate the winner, or
-| create an order. A callback for the current attempt (or a callback that
-| arrives before the create response) must still complete, a prior
-| attempt's redirect token must not authorize the new attempt, and
-| redelivered callbacks must stay idempotent.
-|
-*/
-
 beforeEach(function (): void {
     Model::clearBootedModels();
 });

@@ -42,8 +42,6 @@ final readonly class SynchronizePrimaryContactMethodAction
 
         $record->contactable()->lockForUpdate()->firstOrFail();
 
-        // The surrounding save transaction rolls this demotion back if a
-        // later model guard or the database constraint rejects the write.
         ContactMethod::query()
             ->where('contactable_type', $record->contactable_type)
             ->where('contactable_id', $record->contactable_id)

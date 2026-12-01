@@ -23,8 +23,6 @@ it('bundles the 2 Marshall Islands ZIPs on the hub atolls', function (): void {
 
     $postcodes = $source->postalCodes()->collect();
 
-    // UPU mhl range + GeoNames MH localities: 96960 Majuro, 96970
-    // Ebeye (Kwajalein); outer atolls route via the hubs.
     expect($postcodes)->toHaveCount(2);
 
     $byCode = $postcodes->keyBy->code;

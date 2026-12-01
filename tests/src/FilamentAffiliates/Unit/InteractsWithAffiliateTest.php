@@ -29,7 +29,6 @@ beforeEach(function (): void {
     User::query()->where('email', '!=', 'default-owner@example.com')->delete();
 });
 
-// Helper class to test the trait
 class TestInteractsWithAffiliateClass
 {
     use InteractsWithAffiliate;
@@ -162,7 +161,6 @@ it('getTotalConversions returns zero when no affiliate', function (): void {
 it('formatAmount formats with USD by default', function (): void {
     $testClass = new TestInteractsWithAffiliateClass;
 
-    // 10000 cents = $100.00
     $formatted = $testClass->formatAmount(10000, 'USD');
 
     expect($formatted)->toBe('USD 100.00');
@@ -171,7 +169,6 @@ it('formatAmount formats with USD by default', function (): void {
 it('formatAmount handles zero decimal currencies', function (): void {
     $testClass = new TestInteractsWithAffiliateClass;
 
-    // JPY has no decimal places
     $formatted = $testClass->formatAmount(1000, 'JPY');
 
     expect($formatted)->toBe('JPY 1,000');

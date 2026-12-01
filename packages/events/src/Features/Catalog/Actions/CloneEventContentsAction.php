@@ -235,8 +235,6 @@ final class CloneEventContentsAction
                 try {
                     $media->copy($target, $media->collection_name, $media->disk);
                 } catch (Throwable $exception) {
-                    // The clone has committed. Report storage failures without
-                    // falsely signalling a database rollback or skipping other copies.
                     report($exception);
                 }
             }

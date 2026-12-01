@@ -209,8 +209,6 @@ it('rejects a refund against a specified payment beyond that payment capacity', 
         ->and((int) $allocated[0]->amount)->toBe(5000)
         ->and($order->refresh()->getTotalPendingRefunded())->toBe(5000);
 
-    // The spec'd payment is exhausted, so the order remainder can only
-    // come from the other receipt.
     $remainder = $action->createPending($order, 5000, 'ord04-spec-rest', 'Remaining payment', [], $second);
 
     expect($remainder)->toHaveCount(1)
@@ -331,8 +329,6 @@ it('releases capacity when a reservation fails and rejects a failed replay', fun
     expect(fn (): array => $action->createPending($order, 5000, 'ord04-fail-key', 'Retry', [], $first))
         ->toThrow(RuntimeException::class, 'has already failed');
 
-    // The released capacity funds a fresh request, allocated FIFO from the
-    // failed payment's freed capacity.
     $replacement = $action->createPending($order, 6000, 'ord04-fail-key-2', 'Replacement');
     $replacementByPayment = ord04ByPayment($replacement);
 
@@ -431,7 +427,6 @@ it('routes cancellation reservations through the shared allocator after a split 
         ->and($order->getTotalPendingRefunded())->toBe(7000)
         ->and($order->getRemainingRefundable())->toBe(0);
 
-    // Re-running the cancellation allocator reserves nothing new.
     $again = $action->createCancellationReservations($order, 'Customer request');
 
     expect($again)->toBeEmpty()

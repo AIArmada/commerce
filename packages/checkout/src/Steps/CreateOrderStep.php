@@ -72,7 +72,6 @@ final class CreateOrderStep extends AbstractCheckoutStep
         $paymentData = $session->payment_data ?? [];
         $isFreeOrder = ($paymentData['type'] ?? null) === 'free_order';
 
-        // Reuse existing order if already created for this session (retry-safe)
         if ($session->order_id !== null) {
             $order = $orderService->find((string) $session->order_id);
 
@@ -87,9 +86,6 @@ final class CreateOrderStep extends AbstractCheckoutStep
             $shippingData = $session->shipping_data ?? [];
             $billingData = $session->billing_data ?? [];
 
-            // A composite checkout is sold from its frozen snapshot. Re-reading
-            // the live cart here could swap the reviewed composition or price
-            // after payment has already been taken.
             $liveCart = CompositeCartRevalidator::supports($session) || data_get($session->tax_data, 'lines', []) !== [] || (int) data_get($session->tax_data, 'shipping_additional_tax', 0) > 0
                 ? null
                 : app(CheckoutCartResolver::class)->resolveLiveCart($session);
@@ -136,17 +132,11 @@ final class CreateOrderStep extends AbstractCheckoutStep
                 );
             }
 
-            // Persist order_id immediately — before payment confirmation — so retries reuse this order
             CheckoutSessionStore::persist($session, ['order_id' => $order->id]);
         }
 
-        // Keep checkout provenance available to OrderPaid subscribers for
-        // carts created through the live-cart bridge as well as the snapshot
-        // builder path. This must be persisted before payment confirmation
-        // dispatches the paid event.
         app(OrderMetadataWriter::class)->merge($order->id, $this->buildOrderMetadata($session, $paymentData));
 
-        // Confirm payment if not a free order (triggers PaymentConfirmed transition → OrderPaid event)
         $paymentConfirmationEnabled = ! $isFreeOrder && config('checkout.create_order.confirm_payment', true);
         $paymentWasConfirmed = false;
 
@@ -154,19 +144,12 @@ final class CreateOrderStep extends AbstractCheckoutStep
             try {
                 app(OrderFulfillment::class)->confirmFree($order->id);
             } catch (OrderNotAwaitingPayment $e) {
-                // Classified from the exception, not the step's copy of
-                // the row: the seam judged the locked row, which may have
-                // moved since this copy was loaded.
                 $this->recordFreeOrderReconciliationMismatch($session, $order, $e->getMessage(), true);
 
                 return $this->failed('Free order confirmation failed', [
                     'order' => 'The order cannot be confirmed for processing in its current state.',
                 ]);
             } catch (InvalidArgumentException $e) {
-                // The session marked this checkout free but the order no
-                // longer money-qualifies — typically a live-cart reprice
-                // between pricing and order creation. Record the mismatch
-                // so the failure is diagnosable instead of a silent wedge.
                 $this->recordFreeOrderReconciliationMismatch($session, $order, $e->getMessage());
 
                 return $this->failed('Free order confirmation failed', [
@@ -365,16 +348,10 @@ final class CreateOrderStep extends AbstractCheckoutStep
             $paymentData['transaction_id'] ?? $paymentData['payment_id'] ?? $session->payment_id
         );
 
-        // Persist the stable checkout processor in OrderPayment::gateway.
-        // Wrapped processors (such as Cashier) keep the concrete provider in
-        // metadata so refunds/status checks can route to the same provider.
         $gateway = $this->paymentReferenceString(
             $paymentData['gateway'] ?? $session->selected_payment_gateway
         );
 
-        // The (order, gateway, transaction) triple is the payment
-        // idempotency key. Placeholder values would collapse distinct
-        // payments onto one key, so a missing reference fails closed.
         if ($transactionId === null || $gateway === null) {
             $this->recordIncompletePaymentReference($session, $transactionId, $gateway);
 
@@ -402,9 +379,6 @@ final class CreateOrderStep extends AbstractCheckoutStep
             return false;
         }
 
-        // The order must still match the session that priced it: a live-cart
-        // reprice between order creation and payment confirmation must not
-        // turn a session-total payment into an underpaid fulfilled order.
         $orderTotal = $this->minorAmount($order->grandTotal);
         $orderCurrency = $this->normalizeCurrency($order->currency);
 
@@ -455,7 +429,6 @@ final class CreateOrderStep extends AbstractCheckoutStep
                 'order_id' => $order->id,
                 'error' => $e->getMessage(),
             ]);
-            // Don't re-throw - order was created successfully, payment confirmation is supplementary
 
             return false;
         }

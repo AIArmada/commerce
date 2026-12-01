@@ -148,9 +148,6 @@ final class AddEventTicketTypeToCartAction
         ];
 
         if ($inventoryConfigured) {
-            // An absent inventory level means unlimited inventory for a
-            // ticket type. Only mark configured ticket types for checkout
-            // reservation so an unlimited ticket is not treated as sold out.
             $attributes['inventoryable_type'] = $ticketType->getMorphClass();
             $attributes['inventoryable_id'] = (string) $ticketType->getKey();
         }

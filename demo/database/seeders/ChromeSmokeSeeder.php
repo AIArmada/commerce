@@ -32,8 +32,6 @@ final class ChromeSmokeSeeder extends Seeder
 {
     public function run(): void
     {
-        // Reversal companions keep the original reference, so one prefix
-        // covers both the conversion and its compensating row.
         AffiliateConversion::query()->where('external_reference', 'like', 'CHROME-CONV%')->delete();
 
         NetworkConversionLeg::query()->where('external_reference', 'like', 'CHROME-LEG%')->delete();

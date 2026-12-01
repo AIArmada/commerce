@@ -13,12 +13,10 @@ it('ships 20 ISO-coded dzongkhags with the B16 renames', function (): void {
     expect($areas)->toHaveCount(225)
         ->and($l1)->toHaveCount(20)
         ->and($l1->map->code->sort()->values()->all())->toBe(['11', '12', '13', '14', '15', '21', '22', '23', '24', '31', '32', '33', '34', '41', '42', '43', '44', '45', 'GA', 'TY'])
-        // B16 renames (ISO + WP + district-government domains).
         ->and($byId->get('bt:district:chhukha')->name)->toBe('Chhukha')
         ->and($byId->has('bt:district:chukha'))->toBeFalse()
         ->and($byId->get('bt:district:lhuentse')->name)->toBe('Lhuentse')
         ->and($byId->has('bt:district:lhuntse'))->toBeFalse()
-        // Keeps (district governments beat ISO romanization).
         ->and($byId->get('bt:district:mongar')->name)->toBe('Mongar')
         ->and($byId->get('bt:district:pemagatshel')->name)->toBe('Pemagatshel')
         ->and($byId->get('bt:district:trashi-yangtse')->name)->toBe('Trashi Yangtse');
@@ -48,7 +46,6 @@ it('links 38 office base codes at district level', function (): void {
 
     $primary = fn (string $code): string => $byCode->get($code)->where('isPrimary', true)->first()->areaSourceId;
 
-    // Spots (youbianku office table + OSM; 21104 cross-block confirmed).
     expect($primary('11001'))->toBe('bt:district:thimphu')
         ->and($primary('12002'))->toBe('bt:district:paro')
         ->and($primary('21005'))->toBe('bt:district:chhukha')

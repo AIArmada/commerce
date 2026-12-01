@@ -69,7 +69,6 @@ class TunisiaGeographyProvider implements CountryAddressAreaMetadataProvider, Co
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // French administrative terms.
         return [
             'governorate' => 'Gouvernorat',
             'delegation' => 'Délégation',

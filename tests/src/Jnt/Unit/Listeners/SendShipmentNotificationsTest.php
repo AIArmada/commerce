@@ -135,7 +135,6 @@ describe('SendShipmentNotifications listener', function (): void {
 
         $notification = $method->invoke($listener, $event, new NotificationOrder('ORDER123', 'JNT123', null, null));
 
-        // Since tracking fails, notification will be null
         expect($notification)->toBeNull();
     });
 

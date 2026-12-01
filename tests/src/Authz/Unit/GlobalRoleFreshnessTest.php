@@ -73,7 +73,6 @@ it('reflects a super-admin revocation on the next gate check when teams are disa
 
     $second = User::query()->findOrFail($first->getKey());
 
-    // The first check loads the then-valid roles relation on the instance.
     expect($second->can('anything.at.all'))->toBeTrue();
 
     $first->removeRole($role);
@@ -106,7 +105,6 @@ it('reflects a super-admin grant on the next gate check when teams are disabled'
     $second = User::query()->findOrFail($first->getKey());
     $role = az02bSuperAdminRole();
 
-    // Warm the (empty) roles relation on the pre-grant instance.
     expect($second->can('anything.at.all'))->toBeFalse();
 
     $first->assignRole($role);
@@ -158,7 +156,6 @@ it('keeps loaded instances fresh around team-scoped removal when teams are enabl
 
     setPermissionsTeamId('team-a');
 
-    // The recheck runs under a team scope: the global assignment still wins.
     expect($second->can('anything.at.all'))->toBeTrue();
 
     setPermissionsTeamId(null);
@@ -182,9 +179,6 @@ it('reflects a revocation inside a nested scoped check when teams are disabled',
 
     $authz = app(Authz::class);
 
-    // userCanInScope resets request state before checking; the direct
-    // withScope form below does not receive the user, so the stale relation
-    // is only fenced by the global-role check itself.
     $nested = $authz->withScope('team-a', fn (): bool => (bool) $second->can('anything.at.all'));
 
     expect($authz->userCanInScope($second, 'anything.at.all', 'team-a'))->toBeFalse()
@@ -218,7 +212,6 @@ it('restores the registrar team state after a nested scoped global role check', 
         ->and($registrar->teams)->toBeTrue()
         ->and(getPermissionsTeamId())->toBeNull();
 
-    // Direct checker calls report the same fresh verdict and leave the state intact.
     expect(UserRoleChecker::hasGlobalRole($user, 'Super Admin'))->toBeTrue()
         ->and($registrar->teams)->toBeTrue();
 

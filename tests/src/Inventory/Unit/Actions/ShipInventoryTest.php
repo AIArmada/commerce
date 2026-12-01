@@ -92,8 +92,6 @@ describe('ShipInventory', function (): void {
             'quantity_reserved' => 15,
         ]);
 
-        // Available is 20 - 15 = 5, so shipping 10 should fail
-
         $this->action->handle($this->item, $this->location->id, 10);
     })->throws(InsufficientInventoryException::class);
 

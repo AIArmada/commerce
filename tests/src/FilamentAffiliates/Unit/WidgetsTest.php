@@ -23,11 +23,6 @@ beforeEach(function (): void {
     Affiliate::query()->delete();
 });
 
-// AffiliateStatsWidget Tests
-// PerformanceOverviewWidget Tests
-// RealTimeActivityWidget Tests
-// FraudAlertWidget Tests
-// PayoutQueueWidget Tests
 it('PayoutQueueWidget table heading includes pending count', function (): void {
     $affiliate = Affiliate::create([
         'code' => 'WIDG-' . Str::uuid(),
@@ -56,7 +51,6 @@ it('PayoutQueueWidget table heading includes pending count', function (): void {
     expect($heading)->toContain('Pending Payouts');
 });
 
-// UplineVisualizationWidget Tests
 it('UplineVisualizationWidget can mount with affiliate id', function (): void {
     $widget = new UplineVisualizationWidget;
     $widget->mount('test-affiliate-id');

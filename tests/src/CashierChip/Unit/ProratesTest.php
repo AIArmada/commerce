@@ -17,7 +17,7 @@ describe('Prorates', function (): void {
 
     it('prorate', function (): void {
         $subscription = new Subscription;
-        $subscription->noProrate(); // Set to none first
+        $subscription->noProrate();
         $subscription->prorate();
 
         $this->assertEquals('create_prorations', $subscription->prorateBehavior());

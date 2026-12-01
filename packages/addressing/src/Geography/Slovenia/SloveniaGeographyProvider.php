@@ -59,7 +59,6 @@ class SloveniaGeographyProvider implements CountryAddressAreaMetadataProvider, C
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Slovenian administrative terms.
         return [
             'municipality' => 'Občina',
             'urban_municipality' => 'Mestna občina',
@@ -78,7 +77,6 @@ class SloveniaGeographyProvider implements CountryAddressAreaMetadataProvider, C
         $roles = [];
 
         foreach ($this->addressAreaSource()->areas() as $area) {
-            // Urban municipalities are municipalities with city status and share the selector.
             $areaRoles = match ($area->type) {
                 'municipality' => ['municipality'],
                 'urban_municipality' => ['municipality'],

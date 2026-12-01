@@ -240,10 +240,6 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
         return $scoped;
     }
 
-    // =========================================================================
-    // RELATIONSHIPS
-    // =========================================================================
-
     /**
      * Get the product's variants.
      *
@@ -307,10 +303,6 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
 
         return $this->morphMany($priceClass, 'priceable');
     }
-
-    // =========================================================================
-    // SPATIE MEDIALIBRARY
-    // =========================================================================
 
     public function registerMediaCollections(): void
     {
@@ -392,10 +384,6 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
             ->optimize();
     }
 
-    // =========================================================================
-    // SPATIE SLUGGABLE
-    // =========================================================================
-
     public function getSlugOptions(): SlugOptions
     {
         return SlugOptions::create()
@@ -410,10 +398,6 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
     {
         return 'slug';
     }
-
-    // =========================================================================
-    // MONEY HELPERS
-    // =========================================================================
 
     public function getFormattedPrice(): string
     {
@@ -451,10 +435,6 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
         return Money::$currency($this->getBuyablePrice(), false);
     }
 
-    // =========================================================================
-    // STATUS HELPERS
-    // =========================================================================
-
     public function isActive(): bool
     {
         return $this->status === ProductStatus::Active;
@@ -474,10 +454,6 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
     {
         return $this->status->isPurchasable();
     }
-
-    // =========================================================================
-    // TYPE HELPERS
-    // =========================================================================
 
     public function hasVariants(): bool
     {
@@ -512,10 +488,6 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
         return $this->type === ProductType::Subscription;
     }
 
-    // =========================================================================
-    // PRICE HELPERS
-    // =========================================================================
-
     public function hasDiscount(): bool
     {
         return $this->compare_price && $this->compare_price > $this->price;
@@ -539,19 +511,11 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
         return round((($this->price - $this->cost) / $this->price) * 100, 1);
     }
 
-    // =========================================================================
-    // FEATURED IMAGE
-    // =========================================================================
-
     public function getFeaturedImageUrl(string $conversion = 'card'): ?string
     {
         return ProductMedia::firstAvailableUrl($this, ['hero', 'gallery'], $conversion)
             ?? $this->getFallbackMediaUrl('gallery');
     }
-
-    // =========================================================================
-    // SCOPES
-    // =========================================================================
 
     public function scopeActive(Builder $query): Builder
     {
@@ -607,10 +571,6 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
     {
         return $query->whereBetween('price', [$min, $max]);
     }
-
-    // =========================================================================
-    // BUYABLE INTERFACE
-    // =========================================================================
 
     public function getBuyableIdentifier(): string
     {
@@ -727,10 +687,6 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
         return 1;
     }
 
-    // =========================================================================
-    // PRICEABLE INTERFACE
-    // =========================================================================
-
     public function getBasePrice(): int
     {
         return $this->isCompositeProduct()
@@ -747,10 +703,6 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
     {
         return $this->hasDiscount();
     }
-
-    // =========================================================================
-    // INVENTORYABLE INTERFACE
-    // =========================================================================
 
     public function getInventorySku(): string
     {
@@ -778,16 +730,13 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
             }
         }
 
-        // Use inventory package if installed and configured
         if (class_exists(InventoryService::class)) {
             try {
                 return app(InventoryService::class)->getTotalAvailable($this);
             } catch (Throwable) {
-                // Inventory tables may not exist, fall back to local stock
             }
         }
 
-        // Fallback to local stock attribute
         return $this->stock ?? 0;
     }
 
@@ -829,10 +778,6 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
         );
     }
 
-    // =========================================================================
-    // BOOT
-    // =========================================================================
-
     protected static function booted(): void
     {
         static::saving(function (Product $product): void {
@@ -842,8 +787,6 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
                 return;
             }
 
-            // Fail at write time: an unknown code would throw from every
-            // Money formatting path at read time instead.
             $code = mb_strtoupper(mb_trim((string) $currency));
 
             if (! array_key_exists($code, Currency::getCurrencies())) {
@@ -978,19 +921,16 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
 
             $currentOwner = OwnerContext::resolve();
 
-            // No owner context = system/admin operation, allow it
             if ($currentOwner === null) {
                 return;
             }
 
             $productIsGlobal = $product->owner_type === null && $product->owner_id === null;
 
-            // Block tenant from updating global products
             if ($productIsGlobal) {
                 throw new InvalidArgumentException('Cross-tenant write blocked: cannot update global product from an owner context.');
             }
 
-            // Block cross-tenant updates
             if (! $product->belongsToOwner($currentOwner)) {
                 throw new InvalidArgumentException('Cross-tenant write blocked: product does not belong to the current owner context.');
             }

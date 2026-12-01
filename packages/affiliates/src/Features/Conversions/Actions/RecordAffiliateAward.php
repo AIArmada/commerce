@@ -204,26 +204,14 @@ final readonly class RecordAffiliateAward implements AwardPosting
             $metadata,
             $occurredAt,
         ): array {
-            // Lock order matches the shared accounting matrix
-            // (conversion, then affiliate, then balance) so concurrent
-            // awards serialize instead of deadlocking across engines.
             $existing = AffiliateConversion::query()
                 ->where('idempotency_key', $idempotencyKey)
                 ->lockForUpdate()
                 ->first();
 
-            // Authoritative recipient read: locked, same transaction and
-            // connection as posting, so a concurrent deactivation or
-            // correction that commits first is observed here and can
-            // never slip through a stale pre-transaction preflight.
             $recipient = app(AffiliateProfileReader::class)->lock($requestedAffiliateId, spl_object_id($connection));
 
             if ($existing instanceof AffiliateConversion) {
-                // Settlement path: the earned obligation is already
-                // recorded, so an identical retry settles without fresh
-                // authorization and without any new effect. Owner
-                // binding still requires the locked recipient row; a
-                // missing recipient fails closed with no disclosure.
                 if ($recipient === null) {
                     return [
                         'disposition' => AffiliateOutcomeDisposition::NoAffiliate,
@@ -251,9 +239,6 @@ final readonly class RecordAffiliateAward implements AwardPosting
                 ];
             }
 
-            // New money requires an attributable recipient AND an
-            // affirmative host decision, both evaluated here inside the
-            // lock boundary. Attribution status alone never posts.
             if ($recipient === null || ! $recipient->canBeAttributed) {
                 return [
                     'disposition' => AffiliateOutcomeDisposition::NoAffiliate,
@@ -261,10 +246,6 @@ final readonly class RecordAffiliateAward implements AwardPosting
                 ];
             }
 
-            // The host decides inside the posting transaction on the
-            // award connection: same-connection approval/source locks
-            // taken here are held through commit. The call must stay
-            // read-only because deadlock retries re-invoke it.
             $decision = $policy->decide($recipient->awardRecipient, $proposal);
 
             if (! $decision->authorized) {
@@ -319,8 +300,6 @@ final readonly class RecordAffiliateAward implements AwardPosting
                 'disposition' => AffiliateOutcomeDisposition::Created,
                 'conversion_id' => (string) $conversion->getKey(),
             ];
-            // Concurrent same-key inserts deadlock on gap locks under
-            // InnoDB; the retry replays the committed winner row.
         }, 3);
 
         if ($committed['conversion_id'] === null) {
@@ -333,8 +312,6 @@ final readonly class RecordAffiliateAward implements AwardPosting
             $stored->toData(),
         );
 
-        // Only creation announces: replays stay silent so a retried award
-        // can never double-advance projections or duplicate notifications.
         if ($dispatchEvent && $result->isCreated()) {
             $conversionData = $result->conversion;
             $connection->afterCommit(function () use ($conversionData): void {
@@ -487,8 +464,6 @@ final readonly class RecordAffiliateAward implements AwardPosting
         }
 
         if ($occurredAt instanceof CarbonInterface) {
-            // Normalize to UTC on write so session-timezone display on any
-            // engine round-trips the exact same instant.
             return CarbonImmutable::parse($occurredAt->toIso8601String())->utc();
         }
 

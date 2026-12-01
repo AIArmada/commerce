@@ -237,7 +237,6 @@ describe('InventoryReorderSuggestion', function (): void {
                 'expected_stockout_date' => now()->addDays(5),
             ]);
 
-            // Due to date boundary issues, the result may be 4 or 5 depending on time of day
             expect($suggestion->daysUntilStockout())->toBeGreaterThanOrEqual(4);
             expect($suggestion->daysUntilStockout())->toBeLessThanOrEqual(5);
         });

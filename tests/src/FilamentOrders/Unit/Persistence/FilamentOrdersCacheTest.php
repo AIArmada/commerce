@@ -76,7 +76,6 @@ it('excludes reversed and terminal non-revenue orders from revenue totals', func
 it('computes dashboard statistics with one cached aggregate query', function (): void {
     config()->set('orders.owner.enabled', false);
 
-    // Exclude initial tenant hydration from the aggregate query budget.
     OwnerContext::resolve();
 
     DB::enableQueryLog();

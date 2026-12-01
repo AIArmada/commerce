@@ -126,12 +126,10 @@ describe('CreateValuationSnapshotCommand', function (): void {
     });
 
     it('shows variance from previous snapshot when available', function (): void {
-        // Create first snapshot
         Artisan::call('inventory:create-valuation-snapshot', [
             '--date' => '2024-01-01',
         ]);
 
-        // Add more inventory to create variance
         InventoryBatch::factory()
             ->forInventoryable($this->item->getMorphClass(), $this->item->getKey())
             ->create([
@@ -140,7 +138,6 @@ describe('CreateValuationSnapshotCommand', function (): void {
                 'unit_cost_minor' => 1200,
             ]);
 
-        // Create second snapshot
         Artisan::call('inventory:create-valuation-snapshot', [
             '--date' => '2024-01-02',
         ]);

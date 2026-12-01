@@ -69,7 +69,7 @@ describe('AllowsCoupons', function (): void {
             'code' => 'COUPON_123',
             'name' => 'Test Coupon',
             'type' => VoucherType::Percentage->value,
-            'value' => 1000, // 10%
+            'value' => 1000,
             'currency' => 'MYR',
             'status' => 'active',
             'metadata' => ['duration' => 'once'],
@@ -172,7 +172,7 @@ describe('AllowsCoupons', function (): void {
             'code' => 'TENPCT',
             'name' => '10% Off',
             'type' => VoucherType::Percentage->value,
-            'value' => 1000, // 10%
+            'value' => 1000,
             'currency' => 'MYR',
             'status' => 'active',
             'metadata' => ['duration' => 'once'],

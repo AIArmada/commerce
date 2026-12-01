@@ -93,7 +93,6 @@ final class AttributeResource extends BaseAttributeResource
     public static function getRelations(): array
     {
         return [
-            //
         ];
     }
 

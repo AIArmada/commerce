@@ -18,7 +18,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Artisan;
 
 beforeEach(function (): void {
-    // Settings cache outlives RefreshDatabase rollbacks within a process.
     Artisan::call('settings:clear-cache');
 });
 
@@ -65,7 +64,6 @@ test('reconciliation report discloses conversion provenance and uses period-end 
 
     expect($report['by_currency'])->toHaveKeys(['USD', 'MYR'])
         ->and($report['summary']['converted'])->toBeTrue()
-        // 10,000 USD @ 4.0 = 40,000 MYR + 47,000 MYR leg (current 4.7 would give 94,000).
         ->and($report['summary']['total_amount_minor'])->toBe(87000)
         ->and($report['summary']['conversion'])->toBe([
             'currency' => 'MYR',
@@ -106,7 +104,6 @@ test('report summaries disclose conversion provenance', function (): void {
 
 test('top affiliates break ranking ties by affiliate id', function (): void {
     settlementRates();
-    // Created out of id order so insertion order cannot mask the tiebreak.
     $affiliates = [
         settlementAffiliate('SETTLE003A', 'aaaaaaaa-0000-0000-0000-000000000002'),
         settlementAffiliate('SETTLE003B', 'aaaaaaaa-0000-0000-0000-000000000001'),

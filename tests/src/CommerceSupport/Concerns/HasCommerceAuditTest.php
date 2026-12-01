@@ -9,7 +9,6 @@ use Illuminate\Support\Facades\Schema;
 use OwenIt\Auditing\Contracts\Auditable;
 
 beforeEach(function (): void {
-    // Create test table for the model
     Schema::dropIfExists('test_auditable_models');
     Schema::create('test_auditable_models', function (Blueprint $table): void {
         $table->id();
@@ -132,10 +131,8 @@ it('adds commerce tags to audit data', function (): void {
 it('uses non-sensitive attributes when no include list specified', function (): void {
     $model = createAuditableModel([]);
 
-    // When auditInclude is empty, isAuditableAttribute checks exclude list
     expect($model->isAuditableAttribute('status'))->toBeTrue();
 
-    // Credentials and PII are excluded by default
     expect($model->isAuditableAttribute('password'))->toBeFalse();
     expect($model->isAuditableAttribute('name'))->toBeFalse();
     expect($model->isAuditableAttribute('email'))->toBeFalse();

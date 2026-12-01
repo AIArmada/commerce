@@ -69,7 +69,6 @@ class NigerGeographyProvider implements CountryAddressAreaMetadataProvider, Coun
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // French administrative terms.
         return [
             'region' => 'Région',
             'urban_community' => 'Communauté Urbaine',

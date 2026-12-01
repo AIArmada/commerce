@@ -86,12 +86,10 @@ final readonly class StoreChipWebhookPayload implements PurchaseMirror
                 'id' => $payload['id'],
                 'metadata' => $this->mergeLedgerMetadata($purchase, $payload),
 
-                // Core fields
                 'type' => $payload['type'],
                 'created_on' => $payload['created_on'],
                 'updated_on' => $payload['updated_on'],
 
-                // JSON objects
                 'client' => $payload['client'] ?? [],
                 'purchase' => $payload['purchase'] ?? [],
                 'payment' => $payload['payment'] ?? null,
@@ -101,20 +99,17 @@ final readonly class StoreChipWebhookPayload implements PurchaseMirror
                 'currency_conversion' => $payload['currency_conversion'] ?? null,
                 'payment_method_whitelist' => $payload['payment_method_whitelist'] ?? null,
 
-                // UUID references
                 'brand_id' => $payload['brand_id'],
                 'company_id' => $payload['company_id'] ?? null,
                 'user_id' => $payload['user_id'] ?? null,
                 'billing_template_id' => $payload['billing_template_id'] ?? null,
                 'client_id' => $payload['client_id'] ?? null,
 
-                // Status
                 'status' => is_string($payload['status'] ?? null) ? $payload['status'] : $purchase->getAttribute('status'),
                 'total_minor' => $this->resolveTotalMinor($payload, $purchase),
                 'payment_method' => $this->resolvePaymentMethod($payload, $purchase),
                 'viewed_on' => $payload['viewed_on'] ?? null,
 
-                // Flags
                 'send_receipt' => $payload['send_receipt'] ?? false,
                 'is_test' => $payload['is_test'] ?? false,
                 'is_recurring_token' => $payload['is_recurring_token'] ?? false,
@@ -123,7 +118,6 @@ final readonly class StoreChipWebhookPayload implements PurchaseMirror
                 'force_recurring' => $payload['force_recurring'] ?? false,
                 'marked_as_paid' => $payload['marked_as_paid'] ?? false,
 
-                // References
                 'reference' => $payload['reference'] ?? null,
                 'reference_generated' => $payload['reference_generated'] ?? null,
                 'notes' => $payload['purchase']['notes'] ?? null,
@@ -131,11 +125,9 @@ final readonly class StoreChipWebhookPayload implements PurchaseMirror
                 'due' => $payload['due'] ?? null,
                 'order_id' => $payload['order_id'] ?? null,
 
-                // Refund
                 'refund_availability' => $payload['refund_availability'] ?? 'all',
                 'refundable_amount' => $payload['refundable_amount'] ?? 0,
 
-                // URLs
                 'success_redirect' => $payload['success_redirect'] ?? null,
                 'failure_redirect' => $payload['failure_redirect'] ?? null,
                 'cancel_redirect' => $payload['cancel_redirect'] ?? null,
@@ -144,7 +136,6 @@ final readonly class StoreChipWebhookPayload implements PurchaseMirror
                 'checkout_url' => $payload['checkout_url'] ?? null,
                 'direct_post_url' => $payload['direct_post_url'] ?? null,
 
-                // Platform
                 'creator_agent' => $payload['creator_agent'] ?? null,
                 'platform' => $payload['platform'] ?? null,
                 'product' => $payload['product'] ?? null,

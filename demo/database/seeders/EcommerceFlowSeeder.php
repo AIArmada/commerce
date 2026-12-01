@@ -32,7 +32,6 @@ final class EcommerceFlowSeeder extends Seeder
     {
         $this->command->info('🎭 Creating E-Commerce Flow with Tax Showcase...');
 
-        // Ensure tax zones and classes exist
         $mys = TaxZone::where('code', 'MY-ALL')->first();
         $sgp = TaxZone::where('code', 'SG')->first();
         $tha = TaxZone::where('code', 'TH')->first();
@@ -53,7 +52,6 @@ final class EcommerceFlowSeeder extends Seeder
             return;
         }
 
-        // Get products
         $iphone = Product::where('sku', 'IP16-PROMAX')->first();
         $software = Product::where('sku', 'MS365-FAM')->first();
         $luxuryWatch = Product::where('sku', 'WATCH-LUX-001')->first();
@@ -65,9 +63,6 @@ final class EcommerceFlowSeeder extends Seeder
             return;
         }
 
-        // =====================================================================
-        // SCENARIO 1: Malaysian Customer - Standard SST
-        // =====================================================================
         $this->command->info('  → Scenario 1: Malaysian Customer (SST 8%)...');
 
         $malaysianCustomer = Customer::firstOrCreate(
@@ -90,9 +85,8 @@ final class EcommerceFlowSeeder extends Seeder
             ],
         ]);
 
-        // Cart with iPhone and T-Shirt (both standard tax 8%)
-        $cart1Subtotal = 629900 + 8900; // RM6299 + RM89
-        $cart1Tax = (int) round($cart1Subtotal * 0.08); // 8% SST
+        $cart1Subtotal = 629900 + 8900;
+        $cart1Tax = (int) round($cart1Subtotal * 0.08);
         $cart1Total = $cart1Subtotal + $cart1Tax;
 
         $cart1 = Cart::create([
@@ -139,7 +133,6 @@ final class EcommerceFlowSeeder extends Seeder
             ],
         ]);
 
-        // Create completed order
         $order1 = Order::create([
             'customer_id' => $malaysianCustomer->id,
             'customer_type' => $malaysianCustomer->getMorphClass(),
@@ -190,9 +183,6 @@ final class EcommerceFlowSeeder extends Seeder
             'metadata' => ['tax_class' => 'standard', 'tax_rate' => 800],
         ]);
 
-        // =====================================================================
-        // SCENARIO 2: Singaporean Customer - GST 9%
-        // =====================================================================
         $this->command->info('  → Scenario 2: Singaporean Customer (GST 9%)...');
 
         $singaporeCustomer = Customer::firstOrCreate(
@@ -214,11 +204,10 @@ final class EcommerceFlowSeeder extends Seeder
             ],
         ]);
 
-        // Cart with Luxury Watch (10% luxury tax + 9% GST = effective higher tax)
-        $cart2Subtotal = 899900; // RM8,999
-        $cart2Tax = (int) round($cart2Subtotal * 0.10); // 10% luxury tax (simplified)
+        $cart2Subtotal = 899900;
+        $cart2Tax = (int) round($cart2Subtotal * 0.10);
         $cart2Total = $cart2Subtotal + $cart2Tax;
-        $cart2Shipping = 2500; // RM25 international
+        $cart2Shipping = 2500;
 
         $cart2 = Cart::create([
             'identifier' => (string) Str::uuid(),
@@ -283,9 +272,6 @@ final class EcommerceFlowSeeder extends Seeder
             'metadata' => ['tax_class' => 'luxury', 'tax_rate' => 1000],
         ]);
 
-        // =====================================================================
-        // SCENARIO 3: Thai Customer - VAT 7%
-        // =====================================================================
         $this->command->info('  → Scenario 3: Thai Customer (VAT 7%)...');
 
         $thaiCustomer = Customer::firstOrCreate(
@@ -307,9 +293,8 @@ final class EcommerceFlowSeeder extends Seeder
             ],
         ]);
 
-        // Cart with Digital Product (6% digital service tax)
-        $cart3Subtotal = 43900; // RM439
-        $cart3Tax = (int) round($cart3Subtotal * 0.06); // 6% digital tax
+        $cart3Subtotal = 43900;
+        $cart3Tax = (int) round($cart3Subtotal * 0.06);
         $cart3Total = $cart3Subtotal + $cart3Tax;
 
         $cart3 = Cart::create([
@@ -375,9 +360,6 @@ final class EcommerceFlowSeeder extends Seeder
             'metadata' => ['tax_class' => 'digital', 'tax_rate' => 600],
         ]);
 
-        // =====================================================================
-        // SCENARIO 4: Tax-Exempt Educational Institution (Malaysia)
-        // =====================================================================
         $this->command->info('  → Scenario 4: Tax-Exempt Customer (Educational)...');
 
         $educationCustomer = Customer::firstOrCreate(
@@ -402,8 +384,7 @@ final class EcommerceFlowSeeder extends Seeder
             ],
         ]);
 
-        // Cart with multiple items - NO TAX applied due to exemption
-        $cart4Subtotal = (629900 * 2) + (43900 * 5); // 2 iPhones + 5 software licenses
+        $cart4Subtotal = (629900 * 2) + (43900 * 5);
         $cart4Tax = 0;
         $cart4Total = $cart4Subtotal;
 
@@ -470,7 +451,7 @@ final class EcommerceFlowSeeder extends Seeder
                 'tax_exempt' => true,
                 'exemption_reason' => 'Educational Institution',
                 'exemption_certificate' => 'EDU-EXEMPT-2025-001',
-                'tax_savings' => (int) round($cart4Subtotal * 0.08), // Would have paid 8%
+                'tax_savings' => (int) round($cart4Subtotal * 0.08),
                 'shipping_address' => $educationCustomer->metadata['address'],
             ],
         ]);
@@ -505,9 +486,6 @@ final class EcommerceFlowSeeder extends Seeder
             'metadata' => ['tax_class' => 'digital', 'tax_rate' => 0, 'tax_exempt' => true],
         ]);
 
-        // =====================================================================
-        // SCENARIO 5: Indonesian Customer - Mixed Cart (Standard + Digital)
-        // =====================================================================
         $this->command->info('  → Scenario 5: Indonesian Customer (VAT 11%)...');
 
         $indonesianCustomer = Customer::firstOrCreate(
@@ -529,11 +507,10 @@ final class EcommerceFlowSeeder extends Seeder
             ],
         ]);
 
-        // Mixed cart demonstrating different tax classes
-        $standardItemTotal = 8900 * 3; // 3 t-shirts
-        $digitalItemTotal = 43900; // 1 software
-        $standardTax = (int) round($standardItemTotal * 0.11); // 11% VAT
-        $digitalTax = (int) round($digitalItemTotal * 0.11); // 11% VAT
+        $standardItemTotal = 8900 * 3;
+        $digitalItemTotal = 43900;
+        $standardTax = (int) round($standardItemTotal * 0.11);
+        $digitalTax = (int) round($digitalItemTotal * 0.11);
 
         $cart5Subtotal = $standardItemTotal + $digitalItemTotal;
         $cart5Tax = $standardTax + $digitalTax;

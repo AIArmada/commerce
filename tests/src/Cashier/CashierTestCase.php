@@ -66,22 +66,18 @@ abstract class CashierTestCase extends Orchestra
             'prefix' => '',
         ]);
 
-        // Configure session
         $app['config']->set('session.driver', 'array');
 
-        // Configure cache
         $app['config']->set('cache.default', 'array');
         $app['config']->set('cache.stores.array', [
             'driver' => 'array',
             'serialize' => false,
         ]);
 
-        // Configure Cashier settings for testing
         $app['config']->set('cashier.default', 'stripe');
         $app['config']->set('cashier.currency', 'USD');
         $app['config']->set('cashier.locale', 'en_US');
 
-        // Configure gateway settings
         $app['config']->set('cashier.gateways', [
             'stripe' => [
                 'driver' => 'stripe',
@@ -98,13 +94,11 @@ abstract class CashierTestCase extends Orchestra
             ],
         ]);
 
-        // Configure customer model
         $app['config']->set('cashier.customer_model', User::class);
     }
 
     protected function setUpDatabase(): void
     {
-        // Users table - for testing billable functionality
         Schema::create('users', function (Blueprint $table): void {
             $table->id();
             $table->string('name');
@@ -123,12 +117,6 @@ abstract class CashierTestCase extends Orchestra
             $table->id();
             $table->string('name');
         });
-
-        // Note: Subscription tables are NOT created here.
-        // In production, they come from laravel/cashier (subscriptions)
-        // and aiarmada/cashier-chip (chip_subscriptions).
-        // For unit tests that need to test adapters/wrappers, mock the
-        // underlying packages instead.
     }
 
     protected function createUser(array $attributes = []): User

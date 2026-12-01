@@ -69,7 +69,6 @@ class IvoryCoastGeographyProvider implements CountryAddressAreaMetadataProvider,
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // French administrative terms.
         return [
             'autonomous_district' => 'District Autonome',
             'district' => 'District',

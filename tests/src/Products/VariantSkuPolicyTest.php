@@ -123,9 +123,6 @@ it('keeps opinionated default disambiguation when a manual record occupies the g
 
     $occupiedSku = (string) $first->first()->sku;
 
-    // Turn the generated row into an unrelated manual record: no canonical
-    // membership and no combination key. The generated candidate is now
-    // taken by a different record on the same product.
     $occupant = $first->first();
     $occupant->update(['combination_key' => null]);
     $occupant->optionValues()->sync([]);
@@ -174,9 +171,6 @@ it('fails atomically when a later batch combination collides with a sibling prod
     seedSkuPolicyOptions($product, 'Cut', ['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'A9'], 1);
     seedSkuPolicyOptions($product, 'Finish', ['B1', 'B2', 'B3', 'B4', 'B5', 'B6'], 2);
 
-    // The final combination of the batch is (A9, B6) => CHUNK-A9-B6-v. An
-    // unrelated record on a sibling product already holds that sku: the
-    // whole 54-combination batch must fail before anything is written.
     $sibling = Product::create(['name' => 'Sibling Holder', 'sku' => 'HOLDER', 'price' => 1000]);
 
     Variant::create([

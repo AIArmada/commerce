@@ -140,7 +140,6 @@ describe('BundleVoucherCondition', function (): void {
             $cart = createBundleTestCart([
                 ['sku' => 'LAPTOP-001', 'price' => 100000, 'quantity' => 1],
                 ['sku' => 'MOUSE-001', 'price' => 5000, 'quantity' => 1],
-                // Missing KEYBOARD-001
             ]);
 
             expect($condition->countCompleteBundles($cart))->toBe(0);
@@ -191,7 +190,7 @@ describe('BundleVoucherCondition', function (): void {
 
             $cart = createBundleTestCart([
                 ['sku' => 'LAPTOP-001', 'price' => 100000, 'quantity' => 5],
-                ['sku' => 'MOUSE-001', 'price' => 5000, 'quantity' => 2], // Limiting factor
+                ['sku' => 'MOUSE-001', 'price' => 5000, 'quantity' => 2],
                 ['sku' => 'KEYBOARD-001', 'price' => 8000, 'quantity' => 4],
             ]);
 
@@ -236,12 +235,11 @@ describe('BundleVoucherCondition', function (): void {
             $condition = new BundleVoucherCondition($voucher, $voucher->valueConfig);
 
             $cart = createBundleTestCart([
-                ['sku' => 'LAPTOP-001', 'price' => 100000, 'quantity' => 1], // $1000
-                ['sku' => 'MOUSE-001', 'price' => 5000, 'quantity' => 1],   // $50
-                ['sku' => 'KEYBOARD-001', 'price' => 8000, 'quantity' => 1], // $80
+                ['sku' => 'LAPTOP-001', 'price' => 100000, 'quantity' => 1],
+                ['sku' => 'MOUSE-001', 'price' => 5000, 'quantity' => 1],
+                ['sku' => 'KEYBOARD-001', 'price' => 8000, 'quantity' => 1],
             ]);
 
-            // Bundle value: $1000 + $50 + $80 = $1130 = 113000 cents
             expect($condition->getBundleValue($cart))->toBe(113000);
         });
     });
@@ -279,17 +277,16 @@ describe('BundleVoucherCondition', function (): void {
             $condition = new BundleVoucherCondition($voucher, $voucher->valueConfig);
 
             $cart = createBundleTestCart([
-                ['sku' => 'LAPTOP-001', 'price' => 100000, 'quantity' => 1], // $1000
-                ['sku' => 'MOUSE-001', 'price' => 5000, 'quantity' => 1],   // $50
-                ['sku' => 'KEYBOARD-001', 'price' => 8000, 'quantity' => 1], // $80
+                ['sku' => 'LAPTOP-001', 'price' => 100000, 'quantity' => 1],
+                ['sku' => 'MOUSE-001', 'price' => 5000, 'quantity' => 1],
+                ['sku' => 'KEYBOARD-001', 'price' => 8000, 'quantity' => 1],
             ]);
 
-            // 20% off $1130 = $226 = 22600 cents
             expect($condition->calculateDiscount($cart))->toBe(22600);
         });
 
         it('calculates fixed discount on bundle', function (): void {
-            $voucher = createBundleVoucherDataFor(discount: '-5000'); // $50 off
+            $voucher = createBundleVoucherDataFor(discount: '-5000');
             $condition = new BundleVoucherCondition($voucher, $voucher->valueConfig);
 
             $cart = createBundleTestCart([
@@ -311,7 +308,6 @@ describe('BundleVoucherCondition', function (): void {
                 ['sku' => 'KEYBOARD-001', 'price' => 8000, 'quantity' => 2],
             ]);
 
-            // 2 bundles × $1130 × 20% = $452 = 45200 cents
             expect($condition->calculateDiscount($cart))->toBe(45200);
         });
 

@@ -61,7 +61,7 @@ describe('FefoStrategy', function (): void {
         $order = $this->strategy->getRecommendedOrder($this->item);
 
         expect($order)->toHaveCount(2);
-        expect($order->first()->id)->toBe($batch2->id); // Expires sooner
+        expect($order->first()->id)->toBe($batch2->id);
     });
 
     it('uses the same expiry and available quantity constraints for allocation and fulfillment', function (): void {

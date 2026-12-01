@@ -18,7 +18,6 @@ it('pins the verified Yemen tree of 21 governorates, 1 municipality, and 333 dis
         ->and($areas->where('parentSourceId', 'ye:governorate:socotra'))->toHaveCount(2)
         ->and($areas->where('parentSourceId', 'ye:municipality:amanat-al-asimah'))->toHaveCount(10);
 
-    // ISO 3166-2:YE codes; SA is the Sanaa municipality, SU Socotra.
     expect($byId->get('ye:municipality:amanat-al-asimah')->code)->toBe('SA')
         ->and($byId->get('ye:governorate:socotra')->code)->toBe('SU')
         ->and($byId->get('ye:governorate:hadhramaut')->code)->toBe('HD')

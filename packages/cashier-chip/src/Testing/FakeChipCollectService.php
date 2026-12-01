@@ -280,7 +280,6 @@ class FakeChipCollectService extends ChipCollectService
 
     public function partialUpdateWebhook(string $webhookId, array $data): array
     {
-        // PATCH collapses onto the fake's PUT path; partiality is unobservable here.
         return $this->fakeClient->updateWebhook($webhookId, $data) ?? [];
     }
 

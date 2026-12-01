@@ -87,7 +87,6 @@ it('scopes the special page queries to the current owner', function (): void {
 
     $previewPage = new EventPublicPreview;
 
-    // A cross-owner event id must not leak into the preview: mount aborts 404.
     try {
         OwnerContext::withOwner($ownerA, fn () => $previewPage->mount($ownerBGraph['event']->id));
         $previewAborted = null;

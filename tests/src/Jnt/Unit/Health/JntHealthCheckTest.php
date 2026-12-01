@@ -8,7 +8,6 @@ use Spatie\Health\Enums\Status;
 
 describe('JntHealthCheck', function (): void {
     beforeEach(function (): void {
-        // Clear any existing config
         config([
             'jnt.api_account' => null,
             'jnt.private_key' => null,
@@ -30,11 +29,10 @@ describe('JntHealthCheck', function (): void {
         $result = $check->timeout(30);
 
         expect($result)->toBeInstanceOf(JntHealthCheck::class);
-        expect($result)->toBe($check); // Should return self for fluent interface
+        expect($result)->toBe($check);
     });
 
     it('returns warning when credentials missing', function (): void {
-        // Ensure credentials are empty
         config(['jnt.api_account' => '', 'jnt.private_key' => '']);
 
         $check = new JntHealthCheck;

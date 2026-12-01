@@ -77,7 +77,7 @@ describe('StackingPolicy', function (): void {
 
             $policy = StackingPolicy::fromConfig($config);
 
-            expect($policy->getMode())->toBe(StackingMode::Sequential); // Default
+            expect($policy->getMode())->toBe(StackingMode::Sequential);
         });
 
         it('handles empty config', function (): void {
@@ -292,7 +292,6 @@ describe('StackingPolicy', function (): void {
 
             $result = $policy->getApplicationOrder($vouchers, StackingContext::fromCart($cart));
 
-            // DEFAULT (100) should come before LOW (150)
             expect($result->first()->getVoucherCode())->toBe('DEFAULT');
         });
     });

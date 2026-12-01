@@ -28,7 +28,6 @@ final class PricingShowcaseSeeder extends Seeder
 
         $owner = User::where('email', 'admin@commerce.demo')->first();
 
-        // Get some products for pricing demonstration
         $iphone = Product::where('sku', 'IP16-PROMAX')->first();
         $tshirt = Product::where('sku', 'TSHIRT-PREM')->first();
 
@@ -37,9 +36,6 @@ final class PricingShowcaseSeeder extends Seeder
             return;
         }
 
-        // =====================================================================
-        // 1. VIP PRICE LIST (Exclusive discounts for top members)
-        // =====================================================================
         $this->command->info('  💎 Creating VIP Price List...');
 
         $vipList = PriceList::updateOrCreate(
@@ -55,7 +51,6 @@ final class PricingShowcaseSeeder extends Seeder
             ]
         );
 
-        // Specific price for iPhone 16 Pro Max for VIPs: RM5,999 (instead of RM6,299)
         Price::updateOrCreate(
             [
                 'price_list_id' => $vipList->id,
@@ -71,9 +66,6 @@ final class PricingShowcaseSeeder extends Seeder
             ]
         );
 
-        // =====================================================================
-        // 2. WHOLESALE PRICE LIST (Bulk buy incentives)
-        // =====================================================================
         $this->command->info('  📦 Creating Wholesale Tiered Pricing...');
 
         $wholesaleList = PriceList::updateOrCreate(
@@ -89,10 +81,6 @@ final class PricingShowcaseSeeder extends Seeder
             ]
         );
 
-        // Tiered pricing for Premium T-Shirt
-        // 1-9 units: RM89 (standard)
-        // 10-49 units: RM69
-        // 50+ units: RM49
         PriceTier::updateOrCreate(
             [
                 'price_list_id' => $wholesaleList->id,
@@ -124,9 +112,6 @@ final class PricingShowcaseSeeder extends Seeder
             ]
         );
 
-        // =====================================================================
-        // 3. FLASH SALE OVERRIDE (Temporary price list)
-        // =====================================================================
         $this->command->info('  🔥 Creating Limited Time Flash Sale Prices...');
 
         $flashSaleList = PriceList::updateOrCreate(
@@ -135,7 +120,7 @@ final class PricingShowcaseSeeder extends Seeder
                 'name' => '🔥 Midnight Flash Sale',
                 'description' => 'Price levels active only during scheduled flash sales.',
                 'currency' => 'MYR',
-                'priority' => 100, // Very high priority overrides everything else
+                'priority' => 100,
                 'is_active' => true,
                 'starts_at' => now(),
                 'ends_at' => now()->addHours(24),
@@ -144,7 +129,6 @@ final class PricingShowcaseSeeder extends Seeder
             ]
         );
 
-        // T-Shirt goes to RM39 during Flash Sale
         Price::updateOrCreate(
             [
                 'price_list_id' => $flashSaleList->id,

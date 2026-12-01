@@ -39,8 +39,6 @@ it('lists only the four mapped nations for GB after a full seed', function (): v
     expect($options)->toHaveCount(4)
         ->and(array_values($options))->toEqualCanonicalizing(['ENG', 'NIR', 'SCT', 'WLS']);
 
-    // Every filtered option resolves to an area parent; an unmapped county
-    // row stays in the database for City references but offers no parent.
     foreach (array_keys($options) as $name) {
         $stateId = $resolver->stateOptionsQuery('GB')?->where('name', $name)->value('id');
 
@@ -79,7 +77,6 @@ it('lists only the ten mapped counties for LT after a full seed', function (): v
         expect(AddressAreaStateBridge::areaIdForState((string) $stateId, 'administrative'))->not->toBeNull();
     }
 
-    // A lower-tier municipality row remains for City references.
     expect(State::query()->where('country_id', $country->getKey())->where('code', '01')->exists())->toBeTrue();
 });
 
@@ -91,7 +88,6 @@ it('falls back to all states for provider-less countries', function (): void {
 
     $resolver = app(CountryAddressProfileResolver::class);
 
-    // Macao has no bundled provider; no filtering applies.
     expect($resolver->stateSelectionCodes('MO'))->toBeNull()
         ->and($resolver->stateOptionsQuery('MO')?->pluck('code')->all())->toEqualCanonicalizing(['MO-A', 'MO-B'])
         ->and($resolver->stateOptionsQuery('XX'))->toBeNull();
@@ -166,9 +162,6 @@ it('excludes mapping area codes and stringifies numeric state keys', function ()
 
     $resolver = app(CountryAddressProfileResolver::class);
 
-    // Area codes are a different namespace: a lower-tier LOWER row must not
-    // become selectable just because ROOT maps to it. Numeric int keys
-    // stringify to their state codes.
     expect($resolver->stateSelectionCodes('MY'))->toEqualCanonicalizing(['ROOT', '13'])
         ->and($resolver->stateOptionsQuery('MY')?->pluck('code')->all())->toEqualCanonicalizing(['ROOT', '13']);
 });

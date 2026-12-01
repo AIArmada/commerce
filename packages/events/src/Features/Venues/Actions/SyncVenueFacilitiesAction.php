@@ -20,8 +20,6 @@ final class SyncVenueFacilitiesAction
      */
     public function handle(Venue $venue, array $facilities): int
     {
-        // Venue facilities are global catalog rows shared across owners, so
-        // the sync runs in explicit global context.
         return OwnerContext::withOwner(null, fn (): int => $this->sync($venue, $facilities));
     }
 
@@ -30,8 +28,6 @@ final class SyncVenueFacilitiesAction
      */
     private function sync(Venue $venue, array $facilities): int
     {
-        // An empty payload never reaches the model guards, so validate the
-        // target explicitly before mutating anything.
         if ($venue->getKey() === null || ! Venue::query()->whereKey($venue->getKey())->exists()) {
             throw new InvalidArgumentException('A persisted venue is required to sync venue facilities.');
         }
@@ -92,8 +88,6 @@ final class SyncVenueFacilitiesAction
             $toRemove = $existing->keys()->diff($incomingIds);
 
             if ($toRemove->isNotEmpty()) {
-                // Delete through the model so model hooks run; only venue-wide
-                // rows of this venue are candidates, space rows survive.
                 VenueFacility::query()
                     ->where('venue_id', $venue->getKey())
                     ->whereNull('venue_space_id')

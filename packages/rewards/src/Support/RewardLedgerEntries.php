@@ -75,9 +75,6 @@ final class RewardLedgerEntries
      */
     public static function assertOutsideTransaction(string $operation): void
     {
-        // Test harnesses wrap each case in one database transaction. Treat
-        // that harness baseline as the process boundary so a nested caller
-        // inside the case (level 2) still fails the guard.
         $baseline = app()->runningUnitTests() ? 1 : 0;
 
         if (DB::transactionLevel() > $baseline) {

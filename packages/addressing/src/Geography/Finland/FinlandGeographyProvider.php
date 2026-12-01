@@ -69,7 +69,6 @@ class FinlandGeographyProvider implements CountryAddressAreaMetadataProvider, Co
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Finnish administrative terms.
         return [
             'region' => 'Maakunta',
             'city' => 'Kaupunki',

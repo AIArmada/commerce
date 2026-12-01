@@ -129,8 +129,6 @@ it('persists exactly one event under genuine duplicate concurrent ingestion', fu
         $sessions = SignalSession::query()->withoutOwnerScope()->where('tracked_property_id', $propertyId)->get();
         $identities = SignalIdentity::query()->withoutOwnerScope()->where('tracked_property_id', $propertyId)->get();
 
-        // The loser's whole transaction rolled back: only the winner's
-        // session and identity side effects survive.
         expect($sessions)->toHaveCount(1)
             ->and($identities)->toHaveCount(1);
 

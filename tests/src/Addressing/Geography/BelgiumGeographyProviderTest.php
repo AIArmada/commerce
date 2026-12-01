@@ -17,8 +17,6 @@ it('pins the verified Belgium tree of 3 regions and 10 provinces', function (): 
         ->and($areas->where('parentSourceId', 'be:region:wallonia'))->toHaveCount(5)
         ->and($areas->where('parentSourceId', 'be:region:brussels-capital'))->toHaveCount(0);
 
-    // ISO 3166-2:BE codes, exact set (Brussels-Capital is the
-    // conventional English name; Liège keeps its accent).
     expect($byId->get('be:region:brussels-capital')->code)->toBe('BRU')
         ->and($byId->get('be:region:flanders')->code)->toBe('VLG')
         ->and($byId->get('be:region:wallonia')->code)->toBe('WAL')
@@ -49,7 +47,6 @@ it('bundles the 1146 Belgian postcodes as single primaries', function (): void {
 
     $byCode = $postcodes->keyBy->code;
 
-    // B4 seat anchors (all Nominatim-corroborated).
     expect((string) $byCode->get('1000')->areaSourceId)->toBe('be:region:brussels-capital')
         ->and((string) $byCode->get('2000')->areaSourceId)->toBe('be:province:antwerp')
         ->and((string) $byCode->get('3000')->areaSourceId)->toBe('be:province:flemish-brabant')
@@ -63,8 +60,6 @@ it('bundles the 1146 Belgian postcodes as single primaries', function (): void {
         ->and((string) $byCode->get('3500')->areaSourceId)->toBe('be:province:limburg')
         ->and((string) $byCode->get('6700')->areaSourceId)->toBe('be:province:luxembourg');
 
-    // Exclave keeps: Voeren/Fourons Limburg, Comines-Warneton and
-    // Mouscron Hainaut (GeoNames admin2 + Nominatim agree).
     expect((string) $byCode->get('3790')->areaSourceId)->toBe('be:province:limburg')
         ->and((string) $byCode->get('3793')->areaSourceId)->toBe('be:province:limburg')
         ->and((string) $byCode->get('3798')->areaSourceId)->toBe('be:province:limburg')
@@ -73,8 +68,6 @@ it('bundles the 1146 Belgian postcodes as single primaries', function (): void {
         ->and((string) $byCode->get('7700')->areaSourceId)->toBe('be:province:hainaut')
         ->and((string) $byCode->get('7712')->areaSourceId)->toBe('be:province:hainaut');
 
-    // Brussels-periphery and language-border keeps: the 1xxx range is
-    // genuinely split across three areas, never cross-linked per code.
     expect((string) $byCode->get('1640')->areaSourceId)->toBe('be:province:flemish-brabant')
         ->and((string) $byCode->get('3080')->areaSourceId)->toBe('be:province:flemish-brabant')
         ->and((string) $byCode->get('1420')->areaSourceId)->toBe('be:province:walloon-brabant')
@@ -82,8 +75,6 @@ it('bundles the 1146 Belgian postcodes as single primaries', function (): void {
         ->and((string) $byCode->get('9600')->areaSourceId)->toBe('be:province:east-flanders')
         ->and((string) $byCode->get('7750')->areaSourceId)->toBe('be:province:hainaut');
 
-    // Held out: institutional specials (EU/NATO/broadcasters/parliaments
-    // reserved numbers; GN omits and Nominatim has no areas for them).
     expect($byCode->has('1005'))->toBeFalse()
         ->and($byCode->has('1010'))->toBeFalse()
         ->and($byCode->has('1044'))->toBeFalse()

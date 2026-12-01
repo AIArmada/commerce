@@ -42,7 +42,6 @@ final class VoucherCartStatsWidget extends BaseWidget
 
         $stats = [];
 
-        // Active carts count (if filament-cart is available)
         if (class_exists(Cart::class)) {
             $activeCarts = $this->getActiveCartsCount();
 
@@ -52,14 +51,12 @@ final class VoucherCartStatsWidget extends BaseWidget
                 ->color($activeCarts > 0 ? 'success' : 'gray');
         }
 
-        // Total redemptions
         $totalRedemptions = $this->record->usages()->count();
         $stats[] = Stat::make('Total Redemptions', $totalRedemptions)
             ->description('Number of times this voucher has been used')
             ->descriptionIcon(Heroicon::OutlinedCheckCircle)
             ->color($totalRedemptions > 0 ? 'info' : 'gray');
 
-        // Remaining uses (if usage limit is set)
         if ($this->record->usage_limit !== null) {
             $remaining = max(0, $this->record->usage_limit - $totalRedemptions);
             $stats[] = Stat::make('Remaining Uses', $remaining)

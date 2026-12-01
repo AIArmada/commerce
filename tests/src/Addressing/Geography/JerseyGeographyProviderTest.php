@@ -32,10 +32,6 @@ it('bundles the JE2/JE3 districts with exact parish legs', function (): void {
 
     $byCode = $postcodes->groupBy->code;
 
-    // JE postcode-area table, exact. JE1 large-users + JE4
-    // PO-boxes + JE5 bespoke are non-geographic and excluded.
-    // JE3 primary Grouville = lowest parish code among the 9
-    // single-sector legs (stability keep).
     expect($byCode->get('JE2'))->toHaveCount(3)
         ->and($byCode->get('JE3'))->toHaveCount(9);
 

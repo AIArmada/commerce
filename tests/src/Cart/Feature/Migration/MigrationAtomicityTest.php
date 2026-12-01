@@ -45,11 +45,9 @@ it('rolls back every merge write when a later write fails', function (): void {
     $this->storage->putItems('atomic-guest', 'default', $guestItems, CartRevision::none());
     $this->storage->putMetadataBatch('atomic-guest', 'default', ['guest_note' => str_repeat('g', 150)]);
 
-    // Merged metadata exceeds the cap, so the batch write fails AFTER items merged.
     expect(fn (): bool => $this->action->execute('atomic-user', 'default', 'atomic-guest'))
         ->toThrow(InvalidArgumentException::class);
 
-    // The whole merge rolled back: user items hold no guest rows, guest intact.
     expect($this->storage->getItems('atomic-user', 'default'))->toEqual($userItems)
         ->and($this->storage->getItems('atomic-guest', 'default'))->toEqual($guestItems);
 });

@@ -73,10 +73,6 @@ final class FundedRewardFinancialReadinessChecker implements RewardFinancialRead
 
         $balances = RewardBudgetLedger::balances((string) $award->programId, $currency);
 
-        // Own-obligation aware: the held award already reserves its value
-        // inside `reserved`, so the gate credits the live obligation back
-        // and prices only the uncovered remainder. A retired obligation
-        // (rejection/request conversion) credits nothing.
         $ownReserved = 0;
         $epoch = $award->obligationEpoch;
         $obligated = $award->obligatedMinor;

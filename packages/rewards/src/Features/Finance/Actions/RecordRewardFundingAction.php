@@ -90,12 +90,6 @@ final readonly class RecordRewardFundingAction
                 throw new InvalidArgumentException('Unknown confirmed funding source; record the source before allocating from it.');
             }
 
-            // Ambiguous operator retry first: the same (program, ref)
-            // allocation may already have landed, and its own amount is
-            // inside the allocated total — gating before replaying would
-            // misreport a retry as overallocation. Replay only on full
-            // matching terms; a ref bound to different terms is
-            // corruption, never a silent merge.
             $replay = RewardFundingEntry::query()
                 ->where('program_id', $programId)
                 ->where('source_ref', $sourceRef)
@@ -148,7 +142,6 @@ final readonly class RecordRewardFundingAction
                     throw $exception;
                 }
 
-                // Lost the insert race: whoever won holds the ref now.
                 $winner = RewardFundingEntry::query()
                     ->where('program_id', $programId)
                     ->where('source_ref', $sourceRef)

@@ -42,7 +42,7 @@ describe('PurchaseDetails data object with Money', function (): void {
         $subtotal = $details->getSubtotal();
 
         expect($subtotal)->toBeInstanceOf(Money::class)
-            ->and($subtotal->getAmount())->toBe(20000) // 10000 + (5000 * 2)
+            ->and($subtotal->getAmount())->toBe(20000)
             ->and($details->getSubtotalInCents())->toBe(20000);
     });
 

@@ -8,7 +8,6 @@ use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\States\Disabled;
 use AIArmada\Affiliates\States\Paused;
 
-// Affiliate status enum edge cases
 test('AffiliateStatus disabled status works correctly', function (): void {
     $affiliate = new Affiliate(['status' => Disabled::class]);
 
@@ -23,7 +22,6 @@ test('AffiliateStatus paused status works correctly', function (): void {
     expect($affiliate->status->equals(Paused::class))->toBeTrue();
 });
 
-// Program status edge cases
 test('ProgramStatus paused works correctly', function (): void {
     $program = new AffiliateProgram(['status' => ProgramStatus::Paused]);
 

@@ -87,8 +87,6 @@ it('links deep areas to their province ancestor', function (): void {
 it('uses the official Kepmendagri 2025 names for the corrected regencies', function (): void {
     $byId = app(IndonesiaGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
 
-    // Upstream region-id mangled these with neighbour/province tokens or
-    // truncations; verified against Kepmendagri 300.2.2-2138/2025.
     expect($byId->get('id:regency:1172')->name)->toBe('Kota Sabang')
         ->and($byId->get('id:regency:1217')->name)->toBe('Kabupaten Samosir')
         ->and($byId->get('id:regency:1218')->name)->toBe('Kabupaten Serdang Bedagai')
@@ -118,8 +116,6 @@ it('links postcodes to the re-verified regencies', function (): void {
 
     $byCode = $postcodes->keyBy->code;
 
-    // Corrected systematic rotations: Jakarta prefixes, Medan/Binjai,
-    // Bukittinggi, OKU Timur, Wondama, Nabire, Merauke, Tual.
     expect((string) $byCode->get('10110')->areaSourceId)->toBe('id:regency:3171')
         ->and((string) $byCode->get('11110')->areaSourceId)->toBe('id:regency:3173')
         ->and((string) $byCode->get('12110')->areaSourceId)->toBe('id:regency:3174')
@@ -144,8 +140,6 @@ it('links postcodes to the re-verified regencies', function (): void {
         ->and((string) $byCode->get('75111')->areaSourceId)->toBe('id:regency:6472')
         ->and((string) $byCode->get('78611')->areaSourceId)->toBe('id:regency:6105');
 
-    // Oct-2026 open-log #1 retry: official Pos Indonesia directory +
-    // second signals. Six relinks off stale GN-family vintage, two drops.
     expect((string) $byCode->get('99674')->areaSourceId)->toBe('id:regency:9302')
         ->and((string) $byCode->get('20524')->areaSourceId)->toBe('id:regency:1271')
         ->and((string) $byCode->get('20525')->areaSourceId)->toBe('id:regency:1271')

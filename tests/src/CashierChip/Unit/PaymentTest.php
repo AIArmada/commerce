@@ -173,7 +173,6 @@ describe('Payment', function (): void {
         ]);
         $payment = new Payment($purchase);
 
-        // rawAmount should return an integer - exact value depends on how PurchaseData handles payment
         $this->assertIsInt($payment->rawAmount());
     });
 
@@ -248,7 +247,6 @@ describe('Payment', function (): void {
         $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid']);
         $payment = new Payment($purchase);
 
-        // Should not throw
         $payment->validate();
         $this->assertTrue(true);
     });

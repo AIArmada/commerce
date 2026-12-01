@@ -40,7 +40,6 @@ final class TotalSubscribersWidget extends StatsOverviewWidget
 
             $total = $counts['count'];
 
-            // Build description showing breakdown
             $breakdown = collect($totals)
                 ->filter()
                 ->map(fn ($count, $gateway) => $detector->getLabel($gateway) . ': ' . $count)

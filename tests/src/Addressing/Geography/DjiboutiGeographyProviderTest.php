@@ -30,8 +30,6 @@ it('ships 20 sub-prefectures under regions with parent links', function (): void
 it('uses the verified town-article spellings', function (): void {
     $byId = app(DjiboutiGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
 
-    // Flat lists print Adaylou/Adayllou; the town article is Adailou.
-    // Lac Assal follows the French local name (district map + UPU profile).
     expect($byId->get('dj:subprefecture:adailou')->name)->toBe('Adailou')
         ->and($byId->get('dj:subprefecture:lac-assal')->name)->toBe('Lac Assal')
         ->and($byId->get('dj:subprefecture:tadjoura')->name)->toBe('Tadjoura')

@@ -69,7 +69,6 @@ class AlbaniaGeographyProvider implements CountryAddressAreaMetadataProvider, Co
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Area names use Albanian official forms; qarqe and bashki are the administrative terms.
         return [
             'county' => 'Qark',
             'municipality' => 'Bashki',

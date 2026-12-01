@@ -267,7 +267,7 @@ describe('ShippingZone Model', function (): void {
             'name' => 'Downtown Zone',
             'code' => 'DOWNTOWN',
             'type' => 'radius',
-            'center_lat' => 40.7128, // NYC coordinates
+            'center_lat' => 40.7128,
             'center_lng' => -74.0060,
             'radius_km' => 10,
         ]);
@@ -280,7 +280,7 @@ describe('ShippingZone Model', function (): void {
             country: 'US',
             city: 'New York',
             state: 'NY',
-            latitude: 40.7505, // ~4km from center
+            latitude: 40.7505,
             longitude: -73.9934
         );
 
@@ -292,7 +292,7 @@ describe('ShippingZone Model', function (): void {
             country: 'US',
             city: 'Philadelphia',
             state: 'PA',
-            latitude: 39.9526, // ~150km from NYC
+            latitude: 39.9526,
             longitude: -75.1652
         );
 
@@ -308,7 +308,7 @@ describe('ShippingZone Model', function (): void {
             'code' => 'US_ALL',
             'type' => 'state',
             'countries' => ['US'],
-            'states' => [], // No states specified
+            'states' => [],
         ]);
 
         $anyUsAddress = new AddressData(
@@ -342,7 +342,7 @@ describe('ShippingZone Model', function (): void {
             postcode: '90210',
             country: 'US',
             city: 'Los Angeles',
-            state: null // No state provided
+            state: null
         );
 
         expect($zone->matchesAddress($noStateAddress))->toBeFalse();
@@ -364,7 +364,7 @@ describe('ShippingZone Model', function (): void {
             name: 'John Doe',
             phone: '123-456-7890',
             line1: '123 Main St',
-            postcode: '', // Empty postcode
+            postcode: '',
             country: 'US',
             city: 'New York',
             state: 'NY'
@@ -393,7 +393,7 @@ describe('ShippingZone Model', function (): void {
             country: 'US',
             city: 'New York',
             state: 'NY',
-            latitude: null, // No coordinates
+            latitude: null,
             longitude: null
         );
 
@@ -407,7 +407,7 @@ describe('ShippingZone Model', function (): void {
             'name' => 'Incomplete Zone',
             'code' => 'INCOMPLETE',
             'type' => 'radius',
-            'center_lat' => null, // Missing center coordinates
+            'center_lat' => null,
             'center_lng' => null,
             'radius_km' => 10,
         ]);

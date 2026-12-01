@@ -30,14 +30,12 @@ it('links 4096 postcodes with the B16 Zanzibar rebuild and council remaps', func
 
     $byCode = $postcodes->groupBy->code;
 
-    // Phantom sequential extensions + mainland phantoms + swapped-off code excluded.
     foreach (['57231', '54118', '53733', '71125', '71224', '71314', '72113', '72215', '73117', '73216', '74123', '74221', '75121', '75213'] as $bad) {
         expect($byCode->has($bad))->toBeFalse();
     }
 
     $primary = fn (string $code): string => $byCode->get($code)->where('isPrimary', true)->first()->areaSourceId;
 
-    // Katavi 502 block, Kibiti block, Lituta fill, Njisi swap, Mpimbwe fixes.
     expect($primary('50201'))->toBe('tz:district:tanganyika')
         ->and($primary('61801'))->toBe('tz:district:kibiti')
         ->and($primary('61617'))->toBe('tz:district:kibiti')

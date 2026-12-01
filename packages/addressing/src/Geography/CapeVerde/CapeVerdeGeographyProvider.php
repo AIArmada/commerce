@@ -69,7 +69,6 @@ class CapeVerdeGeographyProvider implements CountryAddressAreaMetadataProvider, 
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Portuguese administrative terms (concelhos, not municípios).
         return [
             'municipality' => 'Concelho',
             'geographical_region' => 'Região Geográfica',

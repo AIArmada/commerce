@@ -220,7 +220,6 @@ describe('CartManagerWithVouchers', function (): void {
                 conditionResolver: new CartConditionResolver
             );
 
-            // Pre-set the factory
             $factory = new VoucherRulesFactory;
             $cart->withRulesFactory($factory);
 

@@ -69,7 +69,6 @@ class EcuadorGeographyProvider implements CountryAddressAreaMetadataProvider, Co
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Spanish administrative terms.
         return [
             'province' => 'Provincia',
             'canton' => 'Cantón',

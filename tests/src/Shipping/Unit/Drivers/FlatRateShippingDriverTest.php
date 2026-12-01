@@ -9,10 +9,6 @@ use AIArmada\Shipping\Data\ShipmentData;
 use AIArmada\Shipping\Data\TrackingStatus;
 use AIArmada\Shipping\Drivers\FlatRateShippingDriver;
 
-// ============================================
-// FlatRateShippingDriver Tests
-// ============================================
-
 beforeEach(function (): void {
     $this->driver = new FlatRateShippingDriver;
 });
@@ -58,7 +54,7 @@ it('applies custom flat rate from configuration', function (): void {
         'rates' => [
             'budget' => [
                 'name' => 'Budget Shipping',
-                'rate' => 1500, // RM15.00
+                'rate' => 1500,
                 'estimated_days' => 7,
             ],
         ],

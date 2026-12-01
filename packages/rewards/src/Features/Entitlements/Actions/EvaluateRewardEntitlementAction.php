@@ -880,10 +880,6 @@ final readonly class EvaluateRewardEntitlementAction
                 'eligibility' => $rules['eligibility'] ?? [],
                 'windows' => $rules['windows'] ?? [],
                 'stacking' => $rules['stacking'] ?? [],
-                // Approval re-evaluates against the immutable configuration
-                // selected for this source fact, not the program's raw variant
-                // catalogue. A held or rejected award must carry the same
-                // decision basis as an approved one.
                 'components' => [$componentConfig],
             ],
             'consent' => $acceptance instanceof RewardEnrollmentConsent
@@ -959,15 +955,10 @@ final readonly class EvaluateRewardEntitlementAction
             $decision,
         );
 
-        // Awards born approved plan the recipient's delayed digest in
-        // the same atomic unit; held/rejected records thank nothing.
-        // Planning is preference-gated — opted-out or non-user
-        // recipients simply yield no slot, never a failed evaluation.
         if ($status === RewardAwardStatus::Approved) {
             try {
                 app(RewardGratitudePlanner::class)->planFor($recipientType, $recipientId, ['awards'], $decision);
             } catch (InvalidArgumentException) {
-                // No slot for this recipient; the award stands.
             }
         }
 

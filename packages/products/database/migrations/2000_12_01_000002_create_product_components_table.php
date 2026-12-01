@@ -17,17 +17,16 @@ return new class extends Migration
 
             $table->nullableUuidMorphs('owner');
 
-            // The composite parent and each exact sellable component.
             $table->foreignUuid('product_id');
-            $table->foreignUuid('parent_variant_id')->nullable(); // null = product-level composition
+            $table->foreignUuid('parent_variant_id')->nullable();
             $table->foreignUuid('component_product_id')->nullable();
-            $table->string('buyable_type')->nullable(); // registered Eloquent Buyable morph alias
+            $table->string('buyable_type')->nullable();
             $table->string('buyable_id')->nullable();
             $table->foreignUuid('variant_id')->nullable();
 
             $table->unsignedInteger('quantity');
             $table->unsignedInteger('position')->default(0);
-            $table->unsignedBigInteger('unit_price')->nullable(); // sum-mode per-unit override, minor units
+            $table->unsignedBigInteger('unit_price')->nullable();
             $jsonColumnType = commerce_json_column_type('products', 'jsonb');
             $table->{$jsonColumnType}('metadata')->nullable();
 

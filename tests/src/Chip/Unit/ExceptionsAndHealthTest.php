@@ -11,14 +11,14 @@ describe('ChipGatewayCheck', function (): void {
         $check = new ChipGatewayCheck;
         $result = $check->endpoint('https://custom-endpoint.com/');
 
-        expect($result)->toBe($check); // Returns self for chaining
+        expect($result)->toBe($check);
     });
 
     it('can set timeout', function (): void {
         $check = new ChipGatewayCheck;
         $result = $check->timeout(30);
 
-        expect($result)->toBe($check); // Returns self for chaining
+        expect($result)->toBe($check);
     });
 
     it('returns warning when credentials not configured', function (): void {

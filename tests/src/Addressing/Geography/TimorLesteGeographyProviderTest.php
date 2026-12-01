@@ -37,7 +37,6 @@ it('pins the verified TL tree of 4/4/8/6/7/5/5/5/4/6/4/5/4 posts', function (): 
         ->and($areas->where('parentSourceId', 'tl:special_administrative_region:oecusse'))->toHaveCount(4)
         ->and($areas->where('parentSourceId', 'tl:municipality:atauro'))->toHaveCount(0);
 
-    // The 3 posts created 2024-01-01 (Diploma Ministerial 40/2023).
     expect($byId->get('tl:administrative_post:loes')->parentSourceId)->toBe('tl:municipality:liquica')
         ->and($byId->get('tl:administrative_post:matebian')->parentSourceId)->toBe('tl:municipality:baucau')
         ->and($byId->get('tl:administrative_post:quelicai-antiga')->parentSourceId)->toBe('tl:municipality:baucau');

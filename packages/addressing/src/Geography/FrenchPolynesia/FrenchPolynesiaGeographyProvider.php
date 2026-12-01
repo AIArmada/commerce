@@ -69,7 +69,6 @@ class FrenchPolynesiaGeographyProvider implements CountryAddressAreaMetadataProv
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // French administrative terms.
         return [
             'division' => 'Subdivision',
             'commune' => 'Commune',

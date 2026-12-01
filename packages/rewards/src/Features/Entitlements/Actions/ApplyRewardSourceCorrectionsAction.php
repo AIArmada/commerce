@@ -111,12 +111,7 @@ final readonly class ApplyRewardSourceCorrectionsAction
                 };
 
                 try {
-                    // Sweeps run without an ambient owner: each award's work
-                    // runs under the owning program's own owner.
                     app(RewardProgramLockApi::class)->withProgramOwner((string) $award->program_id, function () use ($awardId, $award, $to, $cause, $actorType, $actorId, $actorRole, $decided, &$report): void {
-                        // Same routing as the queued recheck: unapproved work
-                        // rejects, approved work reverses, fulfilled work goes
-                        // through recovery.
                         if ($award->status === RewardAwardStatus::Fulfilled) {
                             $outcome = ReverseRewardFulfillmentAction::run(
                                 $awardId,
@@ -148,9 +143,6 @@ final readonly class ApplyRewardSourceCorrectionsAction
                         $report[$to === RewardAwardStatus::Reversed ? 'reversed' : 'rejected'][] = $awardId;
                     });
                 } catch (InvalidArgumentException | AuthorizationException $exception) {
-                    // Per-award failures (unknown program, orphaned owner,
-                    // refused authorization, concurrent transition) record a
-                    // per-award error and let the sweep continue.
                     $report['errors'][$awardId] = $exception->getMessage();
                 }
             }
@@ -187,8 +179,6 @@ final readonly class ApplyRewardSourceCorrectionsAction
 
         foreach ($contributions as $contribution) {
             try {
-                // Sweeps run without an ambient owner: run the invalidation
-                // under the cycle's program owner.
                 $programId = $contribution->cycle?->program_id;
 
                 if ($programId === null) {
@@ -212,11 +202,6 @@ final readonly class ApplyRewardSourceCorrectionsAction
                 );
                 $count++;
             } catch (InvalidArgumentException | AuthorizationException $exception) {
-                // A per-contribution failure — an orphaned owner tuple, a
-                // refused authorization, or a concurrent invalidation — is
-                // recorded rather than swallowed: the sweep must report every
-                // unit it could not settle, or a live milestone contribution
-                // would go unnoticed.
                 $errors['contribution:' . (string) $contribution->getKey()] = $exception->getMessage();
             }
         }

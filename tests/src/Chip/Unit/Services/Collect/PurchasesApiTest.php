@@ -289,7 +289,6 @@ it('accepts a per-line discount above the unit price', function (): void {
         ->once()
         ->andReturn(chipPurchaseResponse());
 
-    // The server bound is discount <= price x quantity (201, total 150).
     $purchase = $this->apiWithoutCache->create(chipValidCreatePayload([
         'purchase' => [
             'products' => [['name' => 'Item', 'price' => 100, 'discount' => 150, 'quantity' => 3]],
@@ -304,7 +303,6 @@ it('accepts a discount equal to a fractional line gross', function (): void {
         ->once()
         ->andReturn(chipPurchaseResponse());
 
-    // 200 x "1.005" is exactly 201; float64 lands just below and would reject.
     $purchase = $this->apiWithoutCache->create(chipValidCreatePayload([
         'purchase' => [
             'products' => [['name' => 'Item', 'price' => 200, 'discount' => 201, 'quantity' => '1.005']],
@@ -542,7 +540,6 @@ describe('Collect Purchases API', function (): void {
             'brand_id' => 'brand_123',
         ];
 
-        // Two-arg expectation: any header would fail the arity match.
         $this->client->shouldReceive('post')
             ->once()
             ->with('purchases/', $requestData)

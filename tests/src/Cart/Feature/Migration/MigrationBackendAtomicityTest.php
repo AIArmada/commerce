@@ -44,8 +44,6 @@ it('preserves a source item added concurrently and merges it exactly once', func
     $store = $factory();
     $store->putItems('cart07-add-guest', 'default', ['a' => cart07BackendItem('a')], CartRevision::none());
 
-    // The competing source write commits after the merge read the source
-    // snapshot, so the first transfer attempt loses its source revision.
     $interleaved = new InterleavingStorage($store);
     $interleaved->interleaveAfter('commitMergeTransfer', function () use ($store): void {
         $snapshot = $store->getSnapshot('cart07-add-guest', 'default');
@@ -61,14 +59,11 @@ it('preserves a source item added concurrently and merges it exactly once', func
 
     $targetItems = $store->getItems('cart07-add-user', 'default');
 
-    // The winner's B is merged exactly once: the stale attempt must not have
-    // written A into the target, or the retry would double A to quantity 2.
     expect(array_keys($targetItems))->toEqualCanonicalizing(['a', 'b'])
         ->and($targetItems['a']['quantity'])->toBe(1)
         ->and($targetItems['b']['quantity'])->toBe(1)
         ->and($store->getItems('cart07-add-guest', 'default'))->toBe([])
         ->and($store->isExpired('cart07-add-guest', 'default'))->toBeTrue()
-        // v1 seed -> v2 competing add -> v3 guarded consumption.
         ->and($store->getVersion('cart07-add-guest', 'default'))->toBe(3);
 })->with('cart07 in-memory storages');
 
@@ -115,7 +110,6 @@ it('keeps a losing consumer from leaving any target cart behind', function (call
         ->and($store->getItems('cart07-winner', 'default')['a']['quantity'])->toBe(1)
         ->and($store->has('cart07-loser', 'default'))->toBeFalse()
         ->and($store->getItems('cart07-loser-guest', 'default'))->toBe([])
-        // v1 seed -> v2 the single committed consumption.
         ->and($store->getVersion('cart07-loser-guest', 'default'))->toBe(2);
 })->with('cart07 in-memory storages');
 

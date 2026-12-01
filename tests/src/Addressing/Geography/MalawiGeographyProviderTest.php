@@ -30,7 +30,6 @@ it('bundles the gazetted 491-code 6-digit overlay with single district primaries
     $byCode = $postcodes->groupBy->code;
     $primary = static fn (string $code): string => (string) $byCode->get($code)->firstWhere('isPrimary', true)->areaSourceId;
 
-    // Urban cluster anchors from the gazetted Malawi Postcodes 2019 blocks.
     expect($primary('206101'))->toBe('mw:district:lilongwe')
         ->and($primary('207201'))->toBe('mw:district:lilongwe')
         ->and($primary('207258'))->toBe('mw:district:lilongwe')
@@ -44,9 +43,6 @@ it('bundles the gazetted 491-code 6-digit overlay with single district primaries
         ->and($primary('305200'))->toBe('mw:district:zomba')
         ->and($primary('305219'))->toBe('mw:district:zomba');
 
-    // Adjudicated anomalies: Lumbadzi gazetted Dowa, Luchenza maps to Thyolo,
-    // Ngabu twins in Chikwawa + Nsanje, Lulanga gazette-typo row, Mavwere
-    // MACRA-web-typo row, Kasungu municipality tail, Salima TA names.
     expect($primary('204108'))->toBe('mw:district:dowa')
         ->and($primary('309300'))->toBe('mw:district:thyolo')
         ->and($primary('315110'))->toBe('mw:district:chikwawa')
@@ -58,11 +54,9 @@ it('bundles the gazetted 491-code 6-digit overlay with single district primaries
         ->and($primary('208103'))->toBe('mw:district:salima')
         ->and($primary('208105'))->toBe('mw:district:salima');
 
-    // No code straddles districts: every gazetted block sits in one district.
     $multi = $byCode->filter(static fn ($rows): bool => $rows->count() > 1)->keys()->sort()->values()->all();
     expect($multi)->toBe([]);
 
-    // Every district holds at least one code; city districts hold the most.
     $counts = $postcodes->where('isPrimary', true)->countBy('areaSourceId');
     expect($counts)->toHaveCount(28)
         ->and($counts->get('mw:district:lilongwe'))->toBe(76)

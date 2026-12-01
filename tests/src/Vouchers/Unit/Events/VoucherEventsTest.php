@@ -52,7 +52,6 @@ describe('VoucherApplied event', function (): void {
     it('uses HasVoucherEventData trait', function (): void {
         $event = new VoucherApplied($this->cart, $this->voucherData);
 
-        // Trait should initialize event data
         expect(method_exists($event, 'getVoucherCode'))->toBeTrue()
             ->and(method_exists($event, 'getVoucherId'))->toBeTrue()
             ->and(method_exists($event, 'getCartIdentifier'))->toBeTrue();

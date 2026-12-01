@@ -40,16 +40,12 @@ class EventsRelationManager extends RelationManager
                     ->formatStateUsing(fn ($record) => $record->getFormattedLocation()),
             ])
             ->filters([
-                //
             ])
             ->headerActions([
-                //
             ])
             ->actions([
-                //
             ])
             ->bulkActions([
-                //
             ])
             ->defaultSort('occurred_at', 'desc');
     }

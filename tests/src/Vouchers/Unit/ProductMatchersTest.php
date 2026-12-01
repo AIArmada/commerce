@@ -168,10 +168,10 @@ describe('Product Matchers', function (): void {
         it('uses line total when useUnitPrice is false', function (): void {
             $matcher = new PriceMatcher(minPrice: 5000, useUnitPrice: false);
 
-            $item = createCartItem('SKU-001', 2000, 3); // 6000 total
+            $item = createCartItem('SKU-001', 2000, 3);
             expect($matcher->matches($item))->toBeTrue();
 
-            $item2 = createCartItem('SKU-002', 2000, 1); // 2000 total
+            $item2 = createCartItem('SKU-002', 2000, 1);
             expect($matcher->matches($item2))->toBeFalse();
         });
 
@@ -190,9 +190,6 @@ describe('Product Matchers', function (): void {
             expect($array['use_unit_price'])->toBeFalse();
         });
     });
-
-    /* Attribute/composite/factory sections removed; superseded by Compound/Matchers dedicated files. */
-
 });
 
 /**

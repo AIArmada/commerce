@@ -24,14 +24,11 @@ it('pins the verified Albania tree of 12 counties and 61 municipalities', functi
         ->and($areas->where('parentSourceId', 'al:county:tirana'))->toHaveCount(5)
         ->and($areas->where('parentSourceId', 'al:county:vlore'))->toHaveCount(7);
 
-    // ISO 3166-2:AL oracle: Dibër is 09 (capital Peshkopi), Tirana 11, Vlorë 12.
     expect($byId->get('al:county:diber')->code)->toBe('09')
         ->and($byId->get('al:county:tirana')->code)->toBe('11')
         ->and($byId->get('al:county:vlore')->code)->toBe('12')
         ->and($byId->get('al:county:shkoder')->code)->toBe('10');
 
-    // Municipalities-of-Albania oracle: Dimal is the current (2021) name of
-    // Ura Vajgurore under Berat; Himarë display spelling; Klos under Dibër.
     expect($byId->get('al:municipality:dimal')->parentSourceId)->toBe('al:county:berat')
         ->and($byId->get('al:municipality:himare')->parentSourceId)->toBe('al:county:vlore')
         ->and($byId->get('al:municipality:klos')->parentSourceId)->toBe('al:county:diber')
@@ -53,8 +50,6 @@ it('bundles the verified 524-code overlay with exact primaries and the 1029 dual
     $byCode = $postcodes->groupBy->code;
     $primary = static fn (string $code): string => (string) $byCode->get($code)->firstWhere('isPrimary', true)->areaSourceId;
 
-    // Fills: the four district blocks missing from the GeoNames dump, linked
-    // per the official Posta Shqiptare branch list + postzipcode village tables.
     expect($primary('3301'))->toBe('al:municipality:gramsh')
         ->and($primary('3310'))->toBe('al:municipality:gramsh')
         ->and($primary('3501'))->toBe('al:municipality:peqin')
@@ -67,8 +62,6 @@ it('bundles the verified 524-code overlay with exact primaries and the 1029 dual
         ->and($primary('6402'))->toBe('al:municipality:kelcyre')
         ->and($primary('6409'))->toBe('al:municipality:permet');
 
-    // Retargets: block-capital links moved to the office's own municipality
-    // (official office name + Law 115/2014 roster + directory/gazetteer).
     expect($primary('5007'))->toBe('al:municipality:dimal')
         ->and($primary('2013'))->toBe('al:municipality:shijak')
         ->and($primary('3007'))->toBe('al:municipality:cerrik')
@@ -97,8 +90,6 @@ it('bundles the verified 524-code overlay with exact primaries and the 1029 dual
         ->and($primary('2503'))->toBe('al:municipality:rrogozhine')
         ->and($primary('9022'))->toBe('al:municipality:divjake');
 
-    // Homonym keeps: the Elbasan/Kavaje/Tirana-side twin wins on branch +
-    // coords (Mollas, Shushice, Golem, Selite, Sukth, Kolsh, Dajc, Dishnice).
     expect($primary('3019'))->toBe('al:municipality:elbasan')
         ->and($primary('3025'))->toBe('al:municipality:elbasan')
         ->and($primary('2504'))->toBe('al:municipality:kavaje')
@@ -110,25 +101,18 @@ it('bundles the verified 524-code overlay with exact primaries and the 1029 dual
         ->and($primary('9335'))->toBe('al:municipality:mallakaster')
         ->and($primary('4604'))->toBe('al:municipality:mirdite');
 
-    // 1029 dual: Kamëz primary (2017 official coverage doc + addressed
-    // usage at Kthesa e Kamzës), Tirana secondary (GeoNames row retained).
     $legs = $byCode->get('1029')
         ->mapWithKeys(static fn ($row): array => [(string) $row->areaSourceId => $row->isPrimary])
         ->all();
     expect($legs)->toBe(['al:municipality:kamez' => true, 'al:municipality:tirana' => false]);
 
-    // 8707 dropped (GeoNames-only franken-row; Tropojë caps at 8706 in the
-    // official branch list, postzipcode, and the Bajram Curri infobox).
     expect($byCode->has('8707'))->toBeFalse();
 
-    // Extras kept: 4511 Shenkoll, 8408 Trebisht, 8409 Fushe-Bulqize
-    // (postzipcode village tables); 8520 Morine customs (weak, GN-only).
     expect($primary('4511'))->toBe('al:municipality:lezhe')
         ->and($primary('8408'))->toBe('al:municipality:bulqize')
         ->and($primary('8409'))->toBe('al:municipality:bulqize')
         ->and($primary('8520'))->toBe('al:municipality:kukes');
 
-    // Specials stay on Tirana (Tranzit 1700, EMS 1800 per official lists).
     expect($primary('1700'))->toBe('al:municipality:tirana')
         ->and($primary('1800'))->toBe('al:municipality:tirana');
 });

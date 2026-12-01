@@ -126,10 +126,6 @@ class ProductComponent extends Model implements Auditable
         return $scoped;
     }
 
-    // =========================================================================
-    // RELATIONSHIPS
-    // =========================================================================
-
     /**
      * @return BelongsTo<Product, $this>
      */
@@ -166,18 +162,10 @@ class ProductComponent extends Model implements Auditable
         return $this->morphTo(__FUNCTION__, 'buyable_type', 'buyable_id');
     }
 
-    // =========================================================================
-    // SCOPES
-    // =========================================================================
-
     public function scopeOrdered(Builder $query): Builder
     {
         return $query->orderBy('position')->orderBy('id');
     }
-
-    // =========================================================================
-    // BOOT
-    // =========================================================================
 
     protected static function booted(): void
     {
@@ -269,8 +257,6 @@ class ProductComponent extends Model implements Auditable
                     ->first();
 
                 if ($parentVariant instanceof Variant && ! $parentVariant->is_enabled) {
-                    // A retired tier may be emptied so its owning Variant can
-                    // be deleted without affecting active purchasable tiers.
                     return;
                 }
             }

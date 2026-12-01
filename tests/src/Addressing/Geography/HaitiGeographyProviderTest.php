@@ -17,7 +17,6 @@ it('ships 10 ISO departments with 42 arrondissements under parent links', functi
         ->and($l2->pluck('parentSourceId')->every(fn ($p) => $byId->has($p)))->toBeTrue()
         ->and($l1->pluck('parentSourceId')->filter()->isEmpty())->toBeTrue();
 
-    // Per-department arrondissement counts (WP/IHSI roster exact).
     $counts = $l2->countBy('parentSourceId');
 
     expect($counts->get('ht:department:artibonite'))->toBe(5)
@@ -65,8 +64,6 @@ it('links the 240 HT postcodes to arrondissements with exactly one primary each'
 
     $primary = $postcodes->where('isPrimary', true)->keyBy->code;
 
-    // B8 fill: 11 UPU-listed codes the GeoNames build missed (Parcelforce
-    // Sep19 + Mapanet + postcode.info; HT6112 also Krezicart).
     expect((string) $primary->get('HT1131')->areaSourceId)->toBe('ht:arrondissement:cap-haitien')
         ->and((string) $primary->get('HT1212')->areaSourceId)->toBe('ht:arrondissement:acul-du-nord')
         ->and((string) $primary->get('HT2333')->areaSourceId)->toBe('ht:arrondissement:trou-du-nord')
@@ -79,7 +76,6 @@ it('links the 240 HT postcodes to arrondissements with exactly one primary each'
         ->and((string) $primary->get('HT6350')->areaSourceId)->toBe('ht:arrondissement:croix-des-bouquets')
         ->and((string) $primary->get('HT8316')->areaSourceId)->toBe('ht:arrondissement:aquin');
 
-    // Cap-Haitien cluster (8) and Port-au-Prince cluster (33).
     expect($primary->where('areaSourceId', 'ht:arrondissement:cap-haitien')->keys()->sort()->values()->all())
         ->toBe(['HT1110', 'HT1111', 'HT1112', 'HT1113', 'HT1114', 'HT1120', 'HT1130', 'HT1131'])
         ->and($primary->where('areaSourceId', 'ht:arrondissement:port-au-prince')->keys()->sort()->values()->all())
@@ -104,7 +100,6 @@ it('links the 240 HT postcodes to arrondissements with exactly one primary each'
     expect((string) $primary->get('HT7520')->areaSourceId)->toBe('ht:arrondissement:baraderes')
         ->and((string) $primary->get('HT7521')->areaSourceId)->toBe('ht:arrondissement:baraderes');
 
-    // Per-arrondissement primary counts (full table, 240 total).
     $counts = $primary->countBy(static fn ($row): string => (string) $row->areaSourceId);
 
     expect($counts->get('ht:arrondissement:acul-du-nord'))->toBe(7)

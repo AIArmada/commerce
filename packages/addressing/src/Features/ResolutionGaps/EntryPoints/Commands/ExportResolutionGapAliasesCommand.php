@@ -28,7 +28,6 @@ class ExportResolutionGapAliasesCommand extends Command
             return self::FAILURE;
         }
 
-        // Privileged developer curation: consolidate matched gaps across every owner.
         $result = OwnerContext::withOwner(null, fn (): ExportResolutionGapAliasesResultData => $export->execute(
             $country,
             prune: (bool) $this->option('prune'),

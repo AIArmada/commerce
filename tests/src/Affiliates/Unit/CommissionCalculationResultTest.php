@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionCalculationResult;
 
-// CommissionCalculationResult Tests
 test('CommissionCalculationResult can be created', function (): void {
     $result = new CommissionCalculationResult(
         baseCommissionMinor: 1000,

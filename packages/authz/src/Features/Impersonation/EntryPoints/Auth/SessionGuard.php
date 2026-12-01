@@ -24,7 +24,6 @@ class SessionGuard extends BaseSessionGuard
     {
         $this->updateSession($user->getAuthIdentifier());
 
-        // Assign directly: setUser() fires the Authenticated event.
         $this->user = $user;
         $this->loggedOut = false;
     }

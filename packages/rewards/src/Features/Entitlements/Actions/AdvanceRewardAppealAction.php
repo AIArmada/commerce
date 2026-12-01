@@ -167,8 +167,6 @@ final readonly class AdvanceRewardAppealAction
             );
 
             if ($toEnum === RewardAppealStatus::Overturned && $award->status === RewardAwardStatus::Rejected) {
-                // The overturned award faces the REAL financial gates: a
-                // null checker would refuse every cash/benefit overturn.
                 (new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader))->handle(
                     (string) $award->getKey(),
                     RewardAwardStatus::Approved,

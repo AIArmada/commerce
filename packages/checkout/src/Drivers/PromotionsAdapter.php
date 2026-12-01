@@ -191,6 +191,5 @@ final class PromotionsAdapter implements DiscountProvider
 
     public function release(CheckoutSession $session, array $commitments): void
     {
-        // Promotions have no reservation to release.
     }
 }

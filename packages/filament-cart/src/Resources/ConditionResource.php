@@ -85,7 +85,6 @@ final class ConditionResource extends Resource
     public static function getRelations(): array
     {
         return [
-            //
         ];
     }
 

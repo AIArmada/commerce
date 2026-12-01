@@ -178,13 +178,12 @@ describe('AffiliateCommissionPromotion Model', function (): void {
         $promo = AffiliateCommissionPromotion::create([
             'name' => 'Percentage Bonus',
             'bonus_type' => 'percentage',
-            'bonus_value' => 2500, // 25%
+            'bonus_value' => 2500,
             'starts_at' => now()->subDay(),
             'ends_at' => now()->addDay(),
             'current_uses' => 0,
         ]);
 
-        // 25% of 10000 = 2500
         expect($promo->calculateBonus(10000))->toBe(2500);
     });
 
@@ -205,13 +204,12 @@ describe('AffiliateCommissionPromotion Model', function (): void {
         $promo = AffiliateCommissionPromotion::create([
             'name' => 'Multiplier Bonus',
             'bonus_type' => 'multiplier',
-            'bonus_value' => 200, // 2x multiplier
+            'bonus_value' => 200,
             'starts_at' => now()->subDay(),
             'ends_at' => now()->addDay(),
             'current_uses' => 0,
         ]);
 
-        // (2.0 - 1) * 10000 = 10000
         expect($promo->calculateBonus(10000))->toBe(10000);
     });
 

@@ -18,8 +18,6 @@ it('pins the verified Saint-Pierre and Miquelon single collectivity and code 975
 
     $postcodes = $source->postalCodes()->collect();
 
-    // UPU spmEn: single code 97500 shared by both communes (the
-    // worked example is a Miquelon address).
     expect($postcodes)->toHaveCount(1)
         ->and((string) $postcodes->first()->code)->toBe('97500')
         ->and((string) $postcodes->first()->areaSourceId)->toBe('pm:overseas_collectivity:saint-pierre-and-miquelon')

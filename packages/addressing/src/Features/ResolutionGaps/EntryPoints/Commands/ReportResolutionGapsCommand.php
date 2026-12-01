@@ -55,7 +55,6 @@ class ReportResolutionGapsCommand extends Command
 
         $limit = max(1, (int) $this->option('limit'));
 
-        // Privileged ops curation: one consolidated cross-tenant report.
         return OwnerContext::withOwner(null, function () use ($export, $country, $reason, $status, $days, $limit): int {
             $gaps = ResolutionGap::configuredClass()::query()
                 ->withoutOwnerScope()

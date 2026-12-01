@@ -60,11 +60,6 @@ final class RewardsPointsFulfillment implements ReferralRewardFulfillment
             return ReferralFulfillmentResult::failed('The host rewards source fact does not match the frozen referral beneficiary and outcome.');
         }
 
-        // Side-scoped evaluation: the referrer is the attributed sharer, the
-        // referee the acting participant. Dispatching with only that (role,
-        // recipient, family) tuple evaluates one candidate instead of the
-        // whole fact's every-side fan-out, so each side's fulfilment creates
-        // exactly one award instead of leaving orphaned cross-side rows.
         $roleValue = $reward->side === 'referrer' ? 'sharer' : 'participant';
         $spec = $reward->spec;
         $familyKey = $spec['family_key'] ?? null;

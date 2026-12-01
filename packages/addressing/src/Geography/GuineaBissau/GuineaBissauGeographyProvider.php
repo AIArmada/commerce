@@ -69,7 +69,6 @@ class GuineaBissauGeographyProvider implements CountryAddressAreaMetadataProvide
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Portuguese administrative terms.
         return [
             'region' => 'Região',
             'autonomous_sector' => 'Sector Autónomo',

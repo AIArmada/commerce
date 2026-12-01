@@ -118,7 +118,6 @@ final class AffiliateOffersTable
                 SelectFilter::make('visibility')
                     ->options(self::visibilityOptions()),
 
-                // Admin filter: cross-tenant — show all sites for filtering.
                 SelectFilter::make('site_id')
                     ->label('Site')
                     ->relationship('site', 'name', modifyQueryUsing: fn (Builder $query): Builder => $query->withoutGlobalScope(OwnerScope::class)),

@@ -101,8 +101,6 @@ final class MerchantAffiliateQuery implements MerchantIdentity
 
     public function findIdForEmail(string $email): ?string
     {
-        // contact_email is a virtual attribute stored in contact_methods,
-        // not a DB column — match on the email contact method instead.
         $query = Affiliate::query()
             ->withoutOwnerScope()
             ->whereHas('contactMethods', function (Builder $query) use ($email): void {

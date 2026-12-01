@@ -77,9 +77,6 @@ describe('Growth owner batch commands', function (): void {
         config()->set('growth.owner.enabled', true);
         config()->set('signals.owner.enabled', true);
 
-        // Console has no ambient web owner; without this the fixed test
-        // resolver short-circuits discovery and the commands silently
-        // process nothing.
         app()->instance(OwnerResolverInterface::class, new NullOwnerResolver);
     });
 
@@ -143,9 +140,6 @@ describe('Growth owner batch commands', function (): void {
         $owner = batchKeyOwner();
         $experiment = batchKeyExperiment($owner, ExperimentStatus::Concluded);
 
-        // A negative window means "newer than now plus five days" unclamped,
-        // which would archive every concluded experiment; clamped to zero it
-        // archives nothing updated at or after the frozen now.
         try {
             $this->artisan('growth:archive-experiments', ['--older-than' => '-5'])
                 ->assertSuccessful();

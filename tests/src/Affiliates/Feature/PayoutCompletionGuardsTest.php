@@ -63,8 +63,6 @@ function recordCompletionGuardConversion(Affiliate $affiliate, int $commissionMi
     return $conversion;
 }
 
-// Blocker 1: conversions reserved by an open payout cannot leave Approved.
-
 test('reversing a conversion reserved by an open payout throws and moves no money', function (): void {
     $affiliate = createCompletionGuardAffiliate();
     $conversion = recordCompletionGuardConversion($affiliate);
@@ -177,8 +175,6 @@ test('completion refuses when a linked conversion left Approved out of band', fu
     expect($payout->fresh()->status->equals(CompletedPayout::class))->toBeFalse();
 });
 
-// Blocker 2: the provider-reconciliation path enforces the same gate.
-
 test('reconcilePayout refuses completion for a disabled affiliate', function (): void {
     $affiliate = createCompletionGuardAffiliate();
     $conversion = recordCompletionGuardConversion($affiliate);
@@ -202,8 +198,6 @@ test('reconcilePayout refuses completion for a paused affiliate', function (): v
     expect(fn (): bool => app(PayoutReconciliation::class)->reconcile((string) $payout->getKey(), 'completed', ['reference' => 'ext-1']))
         ->toThrow(InvalidArgumentException::class, 'can no longer receive payouts');
 });
-
-// Blocker 3: audited disabled-override payouts complete on both paths.
 
 test('an override payout completes through the manual path and stamps the override', function (): void {
     $affiliate = createCompletionGuardAffiliate();
@@ -405,7 +399,6 @@ test('completing a payout linked across affiliates throws', function (): void {
     $other = createCompletionGuardAffiliate();
     $foreign = recordCompletionGuardConversion($other);
 
-    // Simulate legacy corruption that bypassed model events.
     DB::table((new AffiliateConversion)->getTable())
         ->where('id', $foreign->getKey())
         ->update(['affiliate_payout_id' => $payout->getKey()]);
@@ -456,9 +449,6 @@ test('the gate resolves eligibility in the payout owner scope', function (): voi
         return app(CreatePayout::class)->handle([$conversion->id]);
     });
 
-    // Evaluated under a mismatched ambient owner (cross-owner console
-    // work): eligibility still resolves, instead of failing on an
-    // ambient-scoped miss.
     $reason = OwnerContext::withOwner($ownerA, fn (): ?string => app(AssertPayoutCompletable::class)->handle($payout));
 
     expect($reason)->toBeNull();
@@ -491,9 +481,6 @@ test('completion sync reads conversions in the payout owner scope', function ():
     $sync = new ReflectionMethod(UpdatePayoutStatus::class, 'syncConversions');
     $sync->setAccessible(true);
 
-    // Evaluated under a mismatched ambient owner: the Approved→Paid
-    // flip and the operation sync must still land on the payout's own
-    // rows instead of silently matching zero rows (0 === 0 pass).
     $payout->getConnection()->transaction(function () use ($ownerA, $ownerB, $payout, $sync, $action): void {
         OwnerContext::withOwner($ownerB, fn () => $payout->status->transitionTo(CompletedPayout::class));
         OwnerContext::withOwner($ownerA, fn (): mixed => $sync->invoke($action, $payout, new CompletedPayout($payout)));
@@ -521,9 +508,6 @@ test('manual completion refuses mixed-currency linked conversions', function ():
 
     app(ApplyConversionAccounting::class)->handle($eur);
 
-    // Raw linking bypasses CreatePayout's single-currency guard and
-    // the conversion model's saving link guard, the way corrupt data
-    // would arrive.
     DB::table((new AffiliateConversion)->getTable())
         ->where('id', $eur->getKey())
         ->update(['affiliate_payout_id' => $payout->getKey()]);

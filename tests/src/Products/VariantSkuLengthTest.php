@@ -62,8 +62,6 @@ it('keeps a default sku that exactly fills the readable budget untrimmed', funct
 });
 
 it('bounds the complete default sku when the readable prefix exceeds its budget', function (): void {
-    // Pre-fix reproduction: a 244-character parent sku plus '-RE' plus the
-    // 8-character identity suffix is 256 characters, one over the column.
     $parentSku = str_repeat('P', 244);
     $product = Product::create(['name' => 'Oversized Parent Shirt', 'sku' => $parentSku, 'price' => 1000]);
     $option = seedSkuLengthOptions($product, 'Color', ['Red']);
@@ -157,8 +155,6 @@ it('reserves room for the longest collision suffix at the boundary', function ()
 
     expect($base)->toHaveLength(PRODUCT_SKU_BOUNDED_LENGTH);
 
-    // Turn the generated row into an unrelated manual record and occupy
-    // every shorter collision candidate so the longest hash tail is used.
     $occupant->update(['combination_key' => null]);
     $occupant->optionValues()->sync([]);
 
@@ -176,9 +172,6 @@ it('reserves room for the longest collision suffix at the boundary', function ()
     $second = app(GenerateVariants::class)->execute($product->fresh());
     $sku = (string) $second->first()?->sku;
 
-    // availableSku() checks each candidate before extending the hash one
-    // step further, so the last reachable candidate carries the 30-character
-    // tail; the reserved budget still keeps the complete sku under 255.
     expect($second)->toHaveCount(1)
         ->and($sku)->toBe($base . '-' . mb_substr($hash, 0, 30))
         ->and(mb_strlen($sku))->toBe(PRODUCT_SKU_BOUNDED_LENGTH + 31)

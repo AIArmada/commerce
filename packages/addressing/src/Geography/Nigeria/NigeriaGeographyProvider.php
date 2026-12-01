@@ -69,7 +69,6 @@ class NigeriaGeographyProvider implements CountryAddressAreaMetadataProvider, Co
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // LGAs keep their acronym (the headline would render `Lga`).
         return [
             'lga' => 'LGA',
             'state' => 'State',

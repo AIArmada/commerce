@@ -37,12 +37,10 @@ final class CalculateShippingStep extends AbstractCheckoutStep
 
     public function canSkip(CheckoutSession $session): bool
     {
-        // Skip if shipping integration is disabled
         if (! config('checkout.integrations.shipping.enabled', true)) {
             return true;
         }
 
-        // Skip when no standalone item or package component requires shipping
         return $this->isShippingNotRequired($session);
     }
 
@@ -81,8 +79,6 @@ final class CalculateShippingStep extends AbstractCheckoutStep
             return $this->success('Shipping not required for this order');
         }
 
-        // Cart conditions are the source of truth for shipping.
-        // Check if a shipping condition was already calculated by ShippingConditionProvider.
         $cartShipping = $this->getShippingFromCartSnapshot($session);
 
         if ($cartShipping !== null) {
@@ -119,7 +115,6 @@ final class CalculateShippingStep extends AbstractCheckoutStep
             ]);
         }
 
-        // Fallback: calculate shipping via ShippingAdapter when no cart condition exists
         $rates = $this->shippingAdapter->getRates($session);
 
         if (empty($rates)) {
@@ -226,8 +221,6 @@ final class CalculateShippingStep extends AbstractCheckoutStep
         $cartSnapshot = $session->cart_snapshot ?? [];
         $items = $cartSnapshot['items'] ?? [];
 
-        // Check if all items are digital/non-physical. Composite lines are
-        // judged by their actual components, not by the parent package flag.
         foreach ($items as $item) {
             if (! is_array($item)) {
                 continue;

@@ -511,7 +511,6 @@ final readonly class RecordRewardMilestoneContributionAction
             try {
                 app(RewardGratitudePlanner::class)->planFor($recipientType, $recipientId, ['milestones'], $at);
             } catch (InvalidArgumentException) {
-                // No slot for this recipient; the achievement stands.
             }
 
             return ['cycle' => $cycle->refresh(), 'contribution' => $contribution, 'achieved' => true];
@@ -578,7 +577,6 @@ final readonly class RecordRewardMilestoneContributionAction
         try {
             app(RewardGratitudePlanner::class)->planFor($recipientType, $recipientId, ['milestones'], $at);
         } catch (InvalidArgumentException) {
-            // No slot for this recipient; the achievement stands.
         }
 
         return ['cycle' => $cycle->refresh(), 'contribution' => $contribution, 'achieved' => true];

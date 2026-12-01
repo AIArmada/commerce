@@ -13,26 +13,22 @@ return new class extends Migration
         $tablePrefix = config('chip.database.table_prefix', 'chip_');
 
         Schema::create($tablePrefix . 'send_instructions', function (Blueprint $table): void {
-            // Core API fields - Send Instruction structure from CHIP Send API
             $table->integer('id')->primary(); // API uses integer IDs, not UUIDs
             $table->integer('bank_account_id');
 
-            $table->string('amount'); // Floating point string with max 2 decimals
+            $table->string('amount');
             $table->string('email');
             $table->text('description');
             $table->string('reference');
             $table->boolean('send_recipient_receipt')->default(false);
 
-            // Status tracking - exact states from API
             $table->string('state', 24)
                 ->default('received')
                 ->comment('Backed by AIArmada\\Chip\\Contracts\\SendInstructionState enum.');
 
-            // Generated fields from API response
             $table->string('receipt_url')->nullable();
             $table->string('slug')->nullable();
 
-            // API timestamps (DateTime strings)
             $table->timestampTz('created_at');
             $table->timestampTz('updated_at');
 

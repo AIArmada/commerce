@@ -24,7 +24,7 @@ class TaxRateFactory extends Factory
             'zone_id' => TaxZone::factory(),
             'tax_class' => 'standard',
             'name' => $this->faker->randomElement(['SST', 'GST', 'VAT', 'Sales Tax']),
-            'rate' => $this->faker->randomElement([500, 600, 700, 800, 1000]), // 5%, 6%, 7%, 8%, 10%
+            'rate' => $this->faker->randomElement([500, 600, 700, 800, 1000]),
             'is_compound' => false,
             'is_shipping' => true,
             'priority' => 0,
@@ -87,7 +87,7 @@ class TaxRateFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'name' => 'SST',
-            'rate' => 600, // 6%
+            'rate' => 600,
         ]);
     }
 
@@ -95,7 +95,7 @@ class TaxRateFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'name' => 'GST',
-            'rate' => 900, // 9%
+            'rate' => 900,
         ]);
     }
 
@@ -103,7 +103,7 @@ class TaxRateFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'name' => 'VAT',
-            'rate' => 2000, // 20%
+            'rate' => 2000,
         ]);
     }
 

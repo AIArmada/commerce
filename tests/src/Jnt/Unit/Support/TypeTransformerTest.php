@@ -198,5 +198,3 @@ describe('TypeTransformer - Boolean Methods', function (): void {
         expect(TypeTransformer::fromBooleanString(false))->toBeFalse();
     });
 });
-
-/* Real-world scenario values folded into the granular tests above. */

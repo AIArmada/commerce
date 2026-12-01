@@ -104,8 +104,6 @@ describe('PriceTier Model - Extended Tests', function (): void {
     });
 
     describe('getDiscountDescription', function (): void {
-        // Note: These tests use model attributes directly without DB
-        // The test database schema doesn't include discount_type/discount_value columns
         it('returns percentage discount description', function (): void {
             $tier = new PriceTier;
             $tier->min_quantity = 10;
@@ -197,7 +195,6 @@ describe('PriceTier Model - Extended Tests', function (): void {
                 'currency' => 'MYR',
             ]);
 
-            // Quantity 25 should match tiers with min_quantity <= 25 and max_quantity >= 25 or null
             $tiers = PriceTier::where('tierable_id', "tier-test-{$prefix}")
                 ->forQuantity(25)
                 ->get();

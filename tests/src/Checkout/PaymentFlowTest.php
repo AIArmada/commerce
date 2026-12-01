@@ -192,7 +192,6 @@ describe('PaymentCallbackController', function (): void {
 
         $response = app(PaymentCallbackController::class)->cancel($request);
 
-        // Should find session and redirect to cancel (not failure)
         expect($response->getTargetUrl())->toContain('/checkout/cancelled');
     });
 
@@ -396,15 +395,12 @@ describe('PaymentCallbackController', function (): void {
 
     it('does not verify payment via user-controlled query params (prevents forged status=paid)', function () use ($setConfig): void {
         $setConfig();
-        // The callback controller must NOT pass $request->query() to
-        // verifyAndCompletePayment, as attacker could append &status=paid to the success URL
-        // (the callback_token is visible in their browser bar after the gateway redirect).
         $session = CheckoutSession::forceCreate([
             'cart_id' => 'test-cart-forged-payment',
             'selected_payment_gateway' => 'chip',
             'grand_total' => 5000,
             'currency' => 'MYR',
-            'payment_id' => null, // payment not actually made
+            'payment_id' => null,
             'payment_data' => [
                 'callback_token' => 'legit-token',
                 'callback_token_created_at' => now()->toIso8601String(),
@@ -414,13 +410,12 @@ describe('PaymentCallbackController', function (): void {
         $request = Request::create('/checkout/payment/success', 'GET', [
             'session' => $session->id,
             'checkout_callback_token' => 'legit-token',
-            'status' => 'paid',       // attacker-controlled forged param
-            'id' => 'fake-payment-id', // attacker-controlled forged param
+            'status' => 'paid',
+            'id' => 'fake-payment-id',
         ]);
 
         $response = app(PaymentCallbackController::class)->success($request);
 
-        // Must NOT redirect to success — payment should not be verifiable without gateway API
         expect($session->fresh()->status instanceof Completed)->toBeFalse();
     });
 });
@@ -467,9 +462,6 @@ describe('ProcessPaymentStep', function (): void {
     });
 
     it('preserves callback_token in payment_data after payment initiation', function (): void {
-        // ProcessPaymentStep was replacing the entire payment_data
-        // JSON, silently wiping the callback_token that ensureCallbackToken() had just stored.
-        // Without the token, every redirect-based callback would be rejected by resolveSession().
         $mockProcessor = mock(PaymentProcessorInterface::class);
         $mockProcessor->shouldReceive('getIdentifier')->andReturn('chip');
         $mockProcessor->shouldReceive('isAvailable')->andReturn(true);
@@ -612,7 +604,6 @@ describe('CreateOrderStep', function (): void {
     it('responds with the stored order on retry after a failed confirmation', function (): void {
         config()->set('checkout.create_order.confirm_payment', true);
 
-        // Persist a real order so the session relationship resolves on retry
         $order = Order::create([
             'order_number' => 'ORD-RETRY-' . Str::random(6),
             'currency' => 'USD',
@@ -664,16 +655,13 @@ describe('CreateOrderStep', function (): void {
         ]);
         $session = CheckoutSessionStore::transitionStatus($session, Processing::class);
 
-        // First attempt — payment fails
         $firstResult = app(CreateOrderStep::class)->handle($session);
 
         expect($firstResult->isSuccessful())->toBeFalse();
 
-        // Reload session — order_id was persisted despite payment failure
         $session = $session->fresh();
         expect($session->order_id)->not->toBeNull();
 
-        // Second attempt — payment succeeds, order reused
         $secondResult = app(CreateOrderStep::class)->handle($session);
 
         expect($secondResult->isSuccessful())->toBeTrue()

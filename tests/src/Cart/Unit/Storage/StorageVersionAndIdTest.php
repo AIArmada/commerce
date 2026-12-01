@@ -18,7 +18,6 @@ it('exposes version and id via cart facade for database storage', function (): v
     expect($id)->not->toBeNull();
     expect($id)->toBeString();
 
-    // Updating the cart should bump the version
     $oldVersion = $version;
     Cart::update('versioned-item', ['quantity' => 2]);
 

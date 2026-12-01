@@ -69,7 +69,6 @@ class KazakhstanGeographyProvider implements CountryAddressAreaMetadataProvider,
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Kazakh administrative terms.
         return [
             'region' => 'Oblys',
             'city' => 'Qala',

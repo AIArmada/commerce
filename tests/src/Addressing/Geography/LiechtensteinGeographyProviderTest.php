@@ -12,7 +12,6 @@ it('pins the verified Liechtenstein tree of 11 communes', function (): void {
     expect($areas->where('type', 'commune'))->toHaveCount(11)
         ->and($areas->where('level', 1))->toHaveCount(11);
 
-    // ISO 3166-2:LI codes, exact set.
     expect($byId->get('li:commune:balzers')->code)->toBe('01')
         ->and($byId->get('li:commune:eschen')->code)->toBe('02')
         ->and($byId->get('li:commune:gamprin')->code)->toBe('03')
@@ -37,8 +36,6 @@ it('bundles the 13 Liechtenstein postcodes as single commune primaries', functio
 
     $byCode = $postcodes->keyBy->code;
 
-    // GeoNames LI dump, exact: Nendeln 9485 -> Eschen, Schaanwald
-    // 9486 -> Mauren; 9489 unassigned (no GN row, no swisstopo hit).
     expect((string) $byCode->get('9485')->areaSourceId)->toBe('li:commune:eschen')
         ->and((string) $byCode->get('9492')->areaSourceId)->toBe('li:commune:eschen')
         ->and((string) $byCode->get('9486')->areaSourceId)->toBe('li:commune:mauren')

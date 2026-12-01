@@ -191,17 +191,14 @@ describe('voucher expiry is derived from the date', function (): void {
         $pastDue = scopeVoucher(['expires_at' => now()->subMinute()]);
         $upcoming = scopeVoucher(['expires_at' => now()->addDay()]);
 
-        // The stored status is untouched …
         expect($pastDue->fresh()->status)->toBeInstanceOf(Active::class)
             ->and($pastDue->isExpired())->toBeTrue()
-            // … but every reader sees Expired, and redemption already refused it.
             ->and($pastDue->fresh()->effective_status)->toBeInstanceOf(Expired::class)
             // Filament reads column state via data_get, so the badge needs the
             // attribute to resolve that way and not only as a direct read.
             ->and(data_get($pastDue->fresh(), 'effective_status'))->toBeInstanceOf(Expired::class)
             ->and($pastDue->fresh()->isActive())->toBeTrue()
             ->and($pastDue->fresh()->canBeRedeemed())->toBeFalse()
-            // A live voucher is unaffected.
             ->and($upcoming->fresh()->isExpired())->toBeFalse()
             ->and($upcoming->fresh()->effective_status)->toBeInstanceOf(Active::class)
             ->and($upcoming->fresh()->canBeRedeemed())->toBeTrue();
@@ -240,8 +237,6 @@ describe('voucher code uniqueness', function (): void {
         config()->set('vouchers.owner.enabled', true);
         config()->set('vouchers.owner.include_global', false);
 
-        // Owner scoping snapshots at model boot; reboot models so the
-        // enabled flag takes effect, then restore boot state afterwards.
         Voucher::clearBootedModels();
 
         try {

@@ -106,7 +106,6 @@ trait ManagesDynamicConditions
         string | array | null $ruleFactoryKey = null,
         array $metadata = []
     ): static {
-        // Handle smart condition creation
         if (is_array($condition)) {
             $condition = $this->createConditionFromArray($condition, $rules, $ruleFactoryKey, $metadata);
         }
@@ -118,12 +117,10 @@ trait ManagesDynamicConditions
         $this->initializeDynamicConditions();
         $this->dynamicConditions->put($condition->getName(), $condition);
 
-        // Persist metadata if rule factory key provided
         if ($ruleFactoryKey !== null) {
             $this->persistDynamicConditionMetadata($condition, $ruleFactoryKey, $metadata);
         }
 
-        // Mark as dirty instead of evaluating immediately
         $this->markDynamicConditionsDirty();
 
         return $this;
@@ -206,8 +203,6 @@ trait ManagesDynamicConditions
      */
     public function evaluateDynamicConditions(): void
     {
-        // Clear the dirty flag BEFORE evaluation to prevent infinite recursion
-        // when evaluation calls methods that trigger getItems() (e.g., addItemCondition)
         $this->dynamicConditionsDirty = false;
 
         $this->initializeDynamicConditions();
@@ -269,7 +264,7 @@ trait ManagesDynamicConditions
     public function restoreDynamicConditions(): static
     {
         if ($this->rulesFactory === null) {
-            return $this; // No factory, can't restore
+            return $this;
         }
 
         if ($this->dynamicConditionsRestored) {
@@ -294,18 +289,17 @@ trait ManagesDynamicConditions
         }
 
         if (empty($metadata) || ! is_array($metadata)) {
-            return $this; // No conditions to restore
+            return $this;
         }
 
         foreach ($metadata as $name => $conditionData) {
             if (! isset($conditionData['rule_factory_key'])) {
-                continue; // Skip conditions without factory keys
+                continue;
             }
 
             $ruleFactoryKey = $conditionData['rule_factory_key'];
 
             try {
-                // Handle both single key and array of keys
                 $rules = $this->restoreRulesFromFactoryKey($ruleFactoryKey, $conditionData);
 
                 $targetPayload = $this->resolveDynamicConditionTarget($conditionData);
@@ -321,7 +315,6 @@ trait ManagesDynamicConditions
                     maxDiscount: is_int($conditionData['max_discount'] ?? null) ? $conditionData['max_discount'] : null
                 );
 
-                // Register without persistence to avoid recursive metadata updates
                 $this->initializeDynamicConditions();
                 $this->dynamicConditions->put($condition->getName(), $condition);
             } catch (Exception $e) {
@@ -334,7 +327,6 @@ trait ManagesDynamicConditions
             }
         }
 
-        // Mark as dirty - evaluation will happen when totals are requested
         $this->markDynamicConditionsDirty();
 
         return $this;
@@ -345,12 +337,10 @@ trait ManagesDynamicConditions
      */
     public function clearDynamicConditions(): static
     {
-        // Clear in-memory collection
         if (isset($this->dynamicConditions)) {
             $this->dynamicConditions = new CartConditionCollection;
         }
 
-        // Clear metadata storage
         $this->storage->putMetadata(
             $this->getIdentifier(),
             $this->instance(),
@@ -401,23 +391,20 @@ trait ManagesDynamicConditions
 
         foreach ($rules as $rule) {
             if (is_string($rule)) {
-                // Factory key → evaluate through factory
                 if (! $this->rulesFactory->canCreateRules($rule)) {
                     throw new InvalidArgumentException("Unknown factory key: {$rule}");
                 }
 
                 $factoryRules = $this->rulesFactory->createRules($rule, $metadata);
                 $evaluatedRules = array_merge($evaluatedRules, $factoryRules);
-                $factoryKeys[] = $rule; // Track for persistence
+                $factoryKeys[] = $rule;
             } elseif (is_callable($rule)) {
-                // Direct closure → use as-is
                 $evaluatedRules[] = $rule;
             } else {
                 throw new InvalidArgumentException('Mixed rules must be strings (factory keys) or callables');
             }
         }
 
-        // Store only the factory keys for persistence (closures are lost on restoration)
         $ruleFactoryKey = ! empty($factoryKeys) ? $factoryKeys : null;
 
         return $evaluatedRules;
@@ -434,7 +421,6 @@ trait ManagesDynamicConditions
     {
         $factory = $this->rulesFactory ?? throw new InvalidArgumentException('Cannot restore rules without a rules factory.');
 
-        // Single factory key
         if (is_string($ruleFactoryKey)) {
             if (! $factory->canCreateRules($ruleFactoryKey)) {
                 throw new InvalidArgumentException("Cannot restore: Unknown factory key '{$ruleFactoryKey}'");
@@ -443,7 +429,6 @@ trait ManagesDynamicConditions
             return $factory->createRules($ruleFactoryKey, $metadata);
         }
 
-        // Array of factory keys
         $combinedRules = [];
         foreach ($ruleFactoryKey as $key) {
             if (! $factory->canCreateRules($key)) {
@@ -474,7 +459,6 @@ trait ManagesDynamicConditions
         string | array | null &$ruleFactoryKey,
         array $metadata = []
     ): CartCondition {
-        // Smart rule evaluation (Filament-style)
         $evaluatedRules = $this->evaluateRules($rules, $ruleFactoryKey, $metadata);
 
         $target = isset($data['target_definition'])
@@ -516,7 +500,6 @@ trait ManagesDynamicConditions
         $factoryMetadata = array_key_exists('context', $metadata)
             ? $metadata
             : ['context' => $metadata];
-        // Case 1: Already an array → check contents
         if (is_array($rules)) {
             $factoryKeys = [];
             $directRules = [];
@@ -542,16 +525,13 @@ trait ManagesDynamicConditions
             return $this->evaluateMixedRules($rules, $ruleFactoryKey, $factoryMetadata);
         }
 
-        // Case 2: String → treat as factory key
         if (is_string($rules)) {
             return $this->evaluateFactoryKey($rules, $ruleFactoryKey, $factoryMetadata);
         }
 
-        // Case 3: Closure → evaluate it (might return rules or need serialization)
         if ($rules instanceof Closure) {
             $result = $rules();
 
-            // If closure returns an array, treat as rules
             if (is_array($result)) {
                 $evaluated = [];
 
@@ -566,7 +546,6 @@ trait ManagesDynamicConditions
                 return $evaluated;
             }
 
-            // Otherwise, wrap the closure itself as a rule
             return [static fn (Cart $cart, ?CartItem $item): bool => (bool) $rules($cart, $item)];
         }
 
@@ -596,7 +575,7 @@ trait ManagesDynamicConditions
             throw new InvalidArgumentException("Unknown factory key: {$factoryKey}");
         }
 
-        $ruleFactoryKey = $factoryKey; // Set for persistence
+        $ruleFactoryKey = $factoryKey;
 
         return $this->rulesFactory->createRules($factoryKey, $metadata);
     }
@@ -627,12 +606,11 @@ trait ManagesDynamicConditions
                 throw new InvalidArgumentException("Unknown factory key: {$key}");
             }
 
-            // Merge rules from this factory key
             $rules = $this->rulesFactory->createRules($key, $metadata);
             $combinedRules = array_merge($combinedRules, $rules);
         }
 
-        $ruleFactoryKey = $factoryKeys; // Store array for persistence
+        $ruleFactoryKey = $factoryKeys;
 
         return $combinedRules;
     }
@@ -664,7 +642,7 @@ trait ManagesDynamicConditions
             'max_discount' => $condition->getMaxDiscount(),
             'attributes' => $condition->getAttributes(),
             'order' => $condition->getOrder(),
-            'rule_factory_key' => $ruleFactoryKey, // Can be string or array
+            'rule_factory_key' => $ruleFactoryKey,
             'created_at' => time(),
             'context' => $context,
         ];
@@ -743,7 +721,6 @@ trait ManagesDynamicConditions
         }
 
         if ($shouldApply) {
-            // Use getConditionsFromStorage() to avoid recursion - getConditions() triggers evaluation
             if (! $this->getConditionsFromStorage()->has($condition->getName())) {
                 $staticCondition = $condition->withoutRules();
                 $this->addCondition($staticCondition);
@@ -812,8 +789,6 @@ trait ManagesDynamicConditions
             $this->removeCondition($condition->getName());
         }
 
-        // Use getItemsFromStorage() to avoid infinite recursion since getItems()
-        // triggers evaluateDynamicConditionsIfDirty() which calls this method
         foreach ($this->getItemsFromStorage() as $item) {
             try {
                 $shouldApply = $condition->shouldApply($this, $item);

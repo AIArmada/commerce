@@ -154,10 +154,6 @@ class PriceTier extends Model implements Auditable
         });
     }
 
-    // =========================================================================
-    // RELATIONSHIPS
-    // =========================================================================
-
     /**
      * The tierable item (Product, Variant, etc.).
      *
@@ -177,10 +173,6 @@ class PriceTier extends Model implements Auditable
     {
         return $this->belongsTo(PriceList::class);
     }
-
-    // =========================================================================
-    // SCOPES
-    // =========================================================================
 
     /**
      * @param  Builder<self>  $query
@@ -204,10 +196,6 @@ class PriceTier extends Model implements Auditable
     {
         return $query->orderBy('min_quantity', 'asc');
     }
-
-    // =========================================================================
-    // HELPERS
-    // =========================================================================
 
     /**
      * Check if quantity falls within this tier.
@@ -271,10 +259,6 @@ class PriceTier extends Model implements Auditable
             default => null,
         };
     }
-
-    // =========================================================================
-    // ACTIVITY LOG
-    // =========================================================================
 
     public function getActivitylogOptions(): LogOptions
     {

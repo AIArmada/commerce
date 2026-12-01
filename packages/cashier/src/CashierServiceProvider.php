@@ -53,12 +53,10 @@ final class CashierServiceProvider extends PackageServiceProvider
         $this->app->bind('cashier.gateway.stripe', static fn ($app): StripeGateway => new StripeGateway($app['config']->get('cashier.gateways.stripe', [])));
         $this->app->bind('cashier.gateway.chip', static fn ($app): ChipGateway => new ChipGateway($app['config']->get('cashier.gateways.chip', [])));
 
-        // Register gateway detector and owner-scoped query
         $this->app->singleton(GatewayDetector::class);
         $this->app->singleton(OwnerScopedQuery::class);
         $this->app->scoped(BillingAnalyticsQuery::class);
 
-        // Register cart integration
         $this->app->singleton(CartIntegrationRegistrar::class);
     }
 
@@ -81,7 +79,6 @@ final class CashierServiceProvider extends PackageServiceProvider
             Cashier::rememberOctaneDefaults();
         });
 
-        // Register cart integration if cart package is installed
         $this->app->make(CartIntegrationRegistrar::class)->register();
     }
 

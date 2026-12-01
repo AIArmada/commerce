@@ -355,7 +355,6 @@ describe('InventorySerial', function (): void {
             'status' => SerialStatus::normalize(Available::class),
         ]);
 
-        // Available can transition to Reserved
         expect($serial->canTransitionTo(Reserved::class))->toBeTrue();
     });
 

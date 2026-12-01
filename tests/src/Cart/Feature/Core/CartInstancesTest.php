@@ -7,21 +7,17 @@ use AIArmada\Cart\Models\CartItem;
 
 describe('Cart Instance Management', function (): void {
     beforeEach(function (): void {
-        // Use destroy() to completely remove carts, not clear() which preserves them
         Cart::setInstance('default')->destroy();
         Cart::setInstance('wishlist')->destroy();
         Cart::setInstance('comparison')->destroy();
-        Cart::setInstance('default'); // Reset to default
+        Cart::setInstance('default');
     });
 
     it('can switch between cart instances', function (): void {
-        // Add items to default instance
         Cart::setInstance('default')->add('item-1', 'Item 1', 10.00, 1);
 
-        // Switch to wishlist and add items
         Cart::setInstance('wishlist')->add('item-2', 'Item 2', 20.00, 1);
 
-        // Verify isolation
         expect(Cart::setInstance('default')->count())->toBe(1);
         expect(Cart::setInstance('wishlist')->count())->toBe(1);
         expect(Cart::setInstance('default')->get('item-2'))->toBeNull();
@@ -84,9 +80,9 @@ describe('Instance Isolation', function (): void {
         $otherItem = Cart::setInstance('other')->get('shared-id');
 
         expect($defaultItem->quantity)->toBe(5);
-        expect($defaultItem->price)->toBe(1000);  // 10.00 as cents
+        expect($defaultItem->price)->toBe(1000);
         expect($otherItem->quantity)->toBe(3);
-        expect($otherItem->price)->toBe(2000);  // 20.00 as cents
+        expect($otherItem->price)->toBe(2000);
     });
 
     it('isolates metadata between instances', function (): void {
@@ -116,18 +112,14 @@ describe('Cart Identifier Management', function (): void {
     });
 
     it('can set custom identifier for current cart', function (): void {
-        // Add item with default identifier
         Cart::add('item-1', 'Item 1', 10.00, 1);
         $originalIdentifier = Cart::getIdentifier();
 
-        // Set custom identifier
         Cart::setIdentifier('custom-cart-id');
 
-        // Verify identifier changed
         expect(Cart::getIdentifier())->toBe('custom-cart-id');
         expect(Cart::getIdentifier())->not()->toBe($originalIdentifier);
 
-        // Verify cart is now empty (different identifier = different storage)
         expect(Cart::isEmpty())->toBeTrue();
     });
 
@@ -157,11 +149,9 @@ describe('Cart Identifier Management', function (): void {
     it('can reset identifier to default with forgetIdentifier', function (): void {
         $originalIdentifier = Cart::getIdentifier();
 
-        // Set custom identifier
         Cart::setIdentifier('custom-cart-id');
         expect(Cart::getIdentifier())->toBe('custom-cart-id');
 
-        // Reset to default
         Cart::forgetIdentifier();
         expect(Cart::getIdentifier())->toBe($originalIdentifier);
         expect(Cart::getIdentifier())->not()->toBe('custom-cart-id');
@@ -170,15 +160,12 @@ describe('Cart Identifier Management', function (): void {
     it('forgetIdentifier restores session/user identifier', function (): void {
         $defaultIdentifier = Cart::getIdentifier();
 
-        // Add item to default cart
         Cart::add('item-1', 'Item 1', 10.00, 1);
         expect(Cart::count())->toBe(1);
 
-        // Switch to custom identifier (empty cart)
         Cart::setIdentifier('temporary-cart');
         expect(Cart::isEmpty())->toBeTrue();
 
-        // Reset back to default - should see the original item
         Cart::forgetIdentifier();
         expect(Cart::getIdentifier())->toBe($defaultIdentifier);
         expect(Cart::count())->toBe(1);
@@ -211,33 +198,26 @@ describe('Cart Identifier Management', function (): void {
 
 describe('Cart Storage Operations', function (): void {
     beforeEach(function (): void {
-        // Use destroy() to ensure no cart exists at the start of each test
         Cart::setInstance('default')->destroy();
     });
 
     it('can check if cart exists', function (): void {
-        // Initially no cart exists (empty)
         expect(Cart::exists())->toBeFalse();
 
-        // Add item to create cart
         Cart::add('item-1', 'Item 1', 10.00, 1);
 
-        // Now cart exists
         expect(Cart::exists())->toBeTrue();
     });
 
     it('can check if cart exists for specific identifier and instance', function (): void {
-        // Add items to different instances
         Cart::setInstance('default')->add('item-1', 'Item 1', 10.00, 1);
         Cart::setInstance('wishlist')->add('item-2', 'Item 2', 20.00, 1);
 
         $identifier = Cart::getIdentifier();
 
-        // Both instances should exist
         expect(Cart::exists($identifier, 'default'))->toBeTrue();
         expect(Cart::exists($identifier, 'wishlist'))->toBeTrue();
 
-        // Non-existent instance should not exist
         expect(Cart::exists($identifier, 'nonexistent'))->toBeFalse();
     });
 
@@ -245,7 +225,6 @@ describe('Cart Storage Operations', function (): void {
         Cart::add('item-1', 'Item 1', 10.00, 1);
         expect(Cart::exists())->toBeTrue();
 
-        // Destroy removes cart completely
         Cart::destroy();
 
         expect(Cart::exists())->toBeFalse();
@@ -258,7 +237,6 @@ describe('Cart Storage Operations', function (): void {
         Cart::setInstance('default')->add('item-1', 'Item 1', 10.00, 1);
         Cart::setInstance('wishlist')->add('item-2', 'Item 2', 20.00, 1);
 
-        // Destroy only default instance
         Cart::destroy($identifier, 'default');
 
         expect(Cart::exists($identifier, 'default'))->toBeFalse();
@@ -288,22 +266,16 @@ describe('Cart Storage Operations', function (): void {
     it('distinguishes between clear and destroy', function (): void {
         Cart::add('item-1', 'Item 1', 10.00, 1);
 
-        // Verify cart has content
         expect(Cart::isEmpty())->toBeFalse();
         expect(Cart::exists())->toBeTrue();
 
-        // Clear empties the cart (items, conditions, metadata) but preserves the cart structure
-        // Note: With SessionStorage, the cart won't "exist" after clear because it tracks
-        // presence by content. With DatabaseStorage, the cart record remains but is empty.
         Cart::clear();
         expect(Cart::isEmpty())->toBeTrue();
 
-        // Add item again - cart can be refilled after clear
         Cart::add('item-2', 'Item 2', 20.00, 1);
         expect(Cart::isEmpty())->toBeFalse();
         expect(Cart::exists())->toBeTrue();
 
-        // Destroy removes the cart completely from storage
         Cart::destroy();
         expect(Cart::exists())->toBeFalse();
         expect(Cart::isEmpty())->toBeTrue();

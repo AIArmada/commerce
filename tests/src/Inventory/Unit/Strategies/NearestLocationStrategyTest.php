@@ -249,7 +249,7 @@ describe('NearestLocationStrategy', function (): void {
         $order = $this->strategy->getRecommendedOrder($this->item, $context);
 
         expect($order)->toHaveCount(2);
-        expect($order->first()->id)->toBe($location2->id); // Nearest first
+        expect($order->first()->id)->toBe($location2->id);
     });
 
     it('gets locations by distance', function (): void {
@@ -325,8 +325,6 @@ describe('NearestLocationStrategy', function (): void {
 
         $allocations = $this->strategy->allocate($this->item, 30, $context);
 
-        // Distance to location1: sqrt(3^2 + 0^2 + 4^2) = 5
-        // Distance to location2: sqrt(10^2 + 0^2 + 0^2) = 10
         expect($allocations[0]['location_id'])->toBe($location1->id);
         expect($allocations[0]['distance'])->toBe(5.0);
     });
@@ -353,7 +351,7 @@ describe('NearestLocationStrategy', function (): void {
         $allocations = $this->strategy->allocate($this->item, 30, $context);
 
         expect($allocations[0])->toHaveKey('distance');
-        expect($allocations[0]['distance'])->toBe(5.0); // sqrt(3^2 + 4^2) = 5
+        expect($allocations[0]['distance'])->toBe(5.0);
     });
 
     it('falls back to pick sequence when no origin coordinates', function (): void {
@@ -420,7 +418,6 @@ describe('NearestLocationStrategy', function (): void {
 
         $allocations = $this->strategy->allocate($this->item, 30, $context);
 
-        // Location with coordinates should come first
         expect($allocations[0]['location_id'])->toBe($locationWithCoords->id);
     });
 

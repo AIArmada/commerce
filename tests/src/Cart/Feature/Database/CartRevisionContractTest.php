@@ -207,7 +207,6 @@ describe('cart revision write contract', function (): void {
         expect($this->storage->getVersion('rev-blind', 'default'))->toBe($beforeClear + 2)
             ->and($this->storage->getItems('rev-blind', 'default'))->toBeEmpty();
 
-        // A missing cart is inserted in its cleared state.
         $this->storage->clearAll('rev-blind-missing', 'default');
 
         expect($this->storage->getVersion('rev-blind-missing', 'default'))->toBe(1);

@@ -36,7 +36,6 @@ it('rejects same-owner reparenting of options and values without side effects', 
     expect(fn () => $value->update(['option_id' => $otherOption->id]))
         ->toThrow(InvalidArgumentException::class, 'immutable');
 
-    // Direct attribute assignment must not bypass the guard either.
     $option->product_id = $otherProduct->id;
     expect(fn () => $option->save())->toThrow(InvalidArgumentException::class, 'immutable');
 
@@ -121,7 +120,6 @@ it('rejects options and values with missing parents or broken lineage', function
     expect(Option::query()->count())->toBe(0)
         ->and(OptionValue::query()->count())->toBe(0);
 
-    // Lineage: a value cannot attach to an option whose product is gone.
     config()->set('products.owner.include_global', true);
 
     $legacyOption = OwnerContext::withOwner(null, fn (): Option => Option::withoutEvents(
@@ -192,7 +190,6 @@ it('requires explicit global context for children of a global aggregate', functi
 
     $owner = User::query()->create(['name' => 'Context Owner', 'email' => 'option-context@example.com', 'password' => 'secret']);
 
-    // include_global off: the global product is not reachable at all.
     config()->set('products.owner.include_global', false);
 
     OwnerContext::withOwner($owner, function () use ($globalProduct): void {
@@ -200,8 +197,6 @@ it('requires explicit global context for children of a global aggregate', functi
             ->toThrow(AuthorizationException::class);
     });
 
-    // include_global on: global records are readable, but the tenant cannot
-    // attach its own option/value lineage to the global aggregate.
     config()->set('products.owner.include_global', true);
 
     OwnerContext::withOwner($owner, function () use ($globalProduct, $owner): void {
@@ -218,8 +213,6 @@ it('requires explicit global context for children of a global aggregate', functi
 
     expect(OwnerContext::withOwner($owner, fn (): int => Option::query()->withoutOwnerScope()->count()))->toBe(0);
 
-    // Children of a global aggregate are created from explicit-global context
-    // and share the global tuple, so the parent cascade can always see them.
     [$option, $value, $variant] = OwnerContext::withOwner(null, function () use ($globalProduct): array {
         $option = Option::create(['product_id' => $globalProduct->id, 'name' => 'Global Option']);
         $value = OptionValue::create(['option_id' => $option->id, 'name' => 'Global Value']);
@@ -233,7 +226,6 @@ it('requires explicit global context for children of a global aggregate', functi
         ->and([$value->owner_type, $value->owner_id])->toBe([null, null])
         ->and([$variant->owner_type, $variant->owner_id])->toBe([null, null]);
 
-    // Global records can only be written from an explicit global context.
     OwnerContext::withOwner($owner, function () use ($globalProduct): void {
         expect(fn () => $globalProduct->update(['name' => 'Hijacked']))
             ->toThrow(AuthorizationException::class);
@@ -245,8 +237,6 @@ it('requires explicit global context for children of a global aggregate', functi
 
     expect($globalProduct->fresh()?->name)->toBe('Global Renamed');
 
-    // Deleting the global aggregate in explicit-global context leaves no
-    // descendant rows, including variant pivots.
     OwnerContext::withOwner(null, function () use ($globalProduct): void {
         $globalProduct->delete();
     });
@@ -288,8 +278,6 @@ it('requires explicit child ownership when auto assignment is disabled', functio
     ]));
 
     OwnerContext::withOwner($owner, function () use ($product, $owner): void {
-        // Omitting the owner tuple would create a global child that the
-        // tenant-owned parent cascade can never see.
         expect(fn () => Option::create(['product_id' => $product->id, 'name' => 'Implicit Option']))
             ->toThrow(InvalidArgumentException::class, 'Supply the parent owner tuple');
 
@@ -330,7 +318,6 @@ it('rejects owner-protected creates without a resolvable owner context', functio
 
     expect($globalOption->owner_type)->toBeNull();
 
-    // Without a resolvable owner context, owner-protected creates fail fast.
     app()->instance(OwnerResolverInterface::class, new class implements OwnerResolverInterface
     {
         public function resolve(): ?RecordReference

@@ -40,8 +40,6 @@ class WebhookController extends Controller
             throw InvalidConfig::couldNotFindConfig($routeName);
         }
 
-        // Verify the signature before touching owner resolution so unknown
-        // brand ids cannot be probed: unauthenticated callers always see 401.
         $verifiedSignature = VerifiedChipWebhookSignature::verify($request, $config);
 
         if ($verifiedSignature === null) {

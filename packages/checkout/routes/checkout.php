@@ -8,18 +8,6 @@ use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Support\Facades\Route;
 
-/*
-|--------------------------------------------------------------------------
-| Checkout Routes
-|--------------------------------------------------------------------------
-|
-| These routes handle payment callbacks and webhooks for the checkout flow.
-| Explicit gateway paths from checkout.routes config are registered first,
-| followed by dynamic fallback routes so third-party gateways work natively
-| without editing config/checkout.php.
-|
-*/
-
 Route::prefix(config('checkout.routes.prefix', 'checkout'))
     ->middleware(config('checkout.routes.middleware', ['web']))
     ->group(function (): void {
@@ -39,7 +27,6 @@ Route::prefix(config('checkout.routes.prefix', 'checkout'))
             }
         }
 
-        // Dynamic callback routes for any registered third-party gateway.
         Route::match(['GET', 'POST'], 'payment/{gateway}/success', [PaymentCallbackController::class, 'success'])
             ->withoutMiddleware([VerifyCsrfToken::class, ValidateCsrfToken::class])
             ->where('gateway', '[A-Za-z0-9_-]+')

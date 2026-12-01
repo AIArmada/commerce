@@ -239,7 +239,6 @@ it('covers the filament-cashier public surface', function (): void {
         'password' => bcrypt('secret'),
     ]);
 
-    // Align owner context with the current customer/billable.
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($dbUser));
 
     Auth::guard()->setUser($dbUser);
@@ -248,7 +247,6 @@ it('covers the filament-cashier public surface', function (): void {
     Cashier::useSubscriptionModel(Subscription::class);
     Cashier::useSubscriptionItemModel(SubscriptionItem::class);
 
-    // Seed one CHIP subscription + item to exercise CHIP branches (no external API calls).
     $chipSubscriptionId = (string) Str::uuid();
     tap(new Subscription, fn (Subscription $s) => $s->forceFill([
         'id' => $chipSubscriptionId,

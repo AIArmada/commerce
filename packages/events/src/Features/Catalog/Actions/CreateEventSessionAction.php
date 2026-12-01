@@ -152,9 +152,6 @@ final class CreateEventSessionAction
             // still decided by exact in-memory comparison below.
             $existing = $query->pluck('slug')->all();
         } else {
-            // Portable superset in one scoped query: exact equality can never
-            // miss the base, and the unescaped LIKE prefix can only overfetch
-            // within the same event when the base holds LIKE wildcards.
             $existing = $query->where(function ($nested) use ($base): void {
                 $nested->where('slug', $base)
                     ->orWhere('slug', 'like', $base . '-%');

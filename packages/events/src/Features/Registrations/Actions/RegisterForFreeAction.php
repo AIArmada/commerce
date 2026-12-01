@@ -61,9 +61,6 @@ final class RegisterForFreeAction
             $this->throwOpenDoorException();
         }
 
-        // A free ticket purchased through checkout is confirmed now, while
-        // pass issuance is deferred to the checkout fulfillment step. This
-        // prevents the same admission pass from being issued twice.
         $deferPassIssuance = (bool) ($options['defer_pass_issuance'] ?? false);
         $withPass = $deferPassIssuance
             ? false

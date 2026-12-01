@@ -238,7 +238,7 @@ describe('BackorderService', function (): void {
             'inventoryable_id' => $this->item->getKey(),
             'location_id' => $this->location->id,
             'quantity_on_hand' => 60,
-            'quantity_reserved' => 10, // available = 50
+            'quantity_reserved' => 10,
         ]);
 
         InventoryBackorder::factory()->create([
@@ -318,7 +318,6 @@ describe('BackorderService', function (): void {
 
         $total = $this->service->getTotalBackorderedQuantity($this->item);
 
-        // (10-2-0) + (20-5-3) = 8 + 12 = 20
         expect($total)->toBe(20);
     });
 });

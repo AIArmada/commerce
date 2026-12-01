@@ -132,7 +132,6 @@ it('lists subscriptions across billables and applies tabs and filters', function
         'name' => 'Team A',
     ]);
 
-    // Align owner context with the shared team so both billables are in scope.
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($team));
 
     Auth::guard()->setUser($user);

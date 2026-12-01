@@ -83,9 +83,6 @@ final class PaymentAttemptManager
             }
 
             if ($classification === PaymentAttemptOutcome::Reconcile) {
-                // An explicit retry reconciles the frozen identity of a
-                // crashed or uncertain attempt. Any other caller only
-                // observes; it never releases a second charge.
                 $claim = data_get($session->payment_data ?? [], 'payment_attempt');
 
                 if ($this->retryRequestedFor($session) === (int) $session->payment_attempts
@@ -244,13 +241,10 @@ final class PaymentAttemptManager
         $outcomeNumber = is_array($outcome) ? (int) ($outcome['number'] ?? 0) : 0;
 
         if ($claimNumber !== $attempts) {
-            // No frozen identity exists for the current generation; treat it
-            // as unclaimed so the caller claims a fresh one.
             return PaymentAttemptOutcome::NewGeneration;
         }
 
         if ($outcomeNumber !== $attempts) {
-            // A claim without an authoritative outcome: crashed or abandoned.
             return PaymentAttemptOutcome::Reconcile;
         }
 
@@ -290,9 +284,6 @@ final class PaymentAttemptManager
         $attempts = (int) $session->payment_attempts;
 
         if ($attempts === 0) {
-            // No attempt generation was ever claimed; keep the legacy
-            // identity comparison so a different known payment still cannot
-            // replace the session's payment.
             $currentPaymentId = $session->payment_id;
 
             if (is_string($currentPaymentId) && $currentPaymentId !== ''
@@ -315,8 +306,6 @@ final class PaymentAttemptManager
         }
 
         if ($attempt !== null && $attempt !== $attempts) {
-            // The receipt belongs to an older (or impossible future)
-            // generation and has no authority over the active attempt.
             return PaymentCallbackOwnership::superseded(
                 'Payment belongs to a superseded payment attempt',
                 $attempt,
@@ -329,14 +318,7 @@ final class PaymentAttemptManager
 
         if ($currentPaymentId !== null) {
             if (is_string($paymentId) && $paymentId !== '' && $paymentId === $currentPaymentId) {
-                // Identity proves the current receipt; provider and gateway
-                // evidence is still checked below before it may act.
             } elseif (is_string($paymentId) && $paymentId !== '') {
-                // The current generation already has a recorded identity; a
-                // different provider payment id is an obsolete receipt. Check
-                // this before provider/gateway evidence: an old receipt from
-                // another provider is still stale, not an unverifiable
-                // callback for the active attempt.
                 return PaymentCallbackOwnership::superseded(
                     'Payment identity mismatch',
                     $attempt,
@@ -358,8 +340,6 @@ final class PaymentAttemptManager
         }
 
         if ($currentPaymentId !== null) {
-            // Failure/cancel browser callbacks carry no payload; the rotated
-            // per-attempt callback token has already bound them upstream.
             return PaymentCallbackOwnership::owned($attempts, $currentPaymentId);
         }
 
@@ -371,9 +351,6 @@ final class PaymentAttemptManager
             );
         }
 
-        // Before the create response, only provider generation metadata can
-        // prove ownership. The caller resolves the processor from the frozen
-        // gateway, so the gateway is bound as well.
         return PaymentCallbackOwnership::owned($attempts, $paymentId);
     }
 
@@ -516,8 +493,6 @@ final class PaymentAttemptManager
             $outcome = data_get($paymentData, 'payment_attempt_outcome');
             $outcomeNumber = is_array($outcome) ? (int) ($outcome['number'] ?? 0) : 0;
 
-            // Never rewrite a newer generation's outcome from an older
-            // receipt; callers fence the generation, this is defense in depth.
             if ($outcomeNumber > $attempts) {
                 return null;
             }
@@ -559,10 +534,6 @@ final class PaymentAttemptManager
     public function beginFailureOperation(CheckoutSession $session, PaymentFailureOrigin $origin): ?PaymentFailureOperation
     {
         return $this->transactionally(function () use ($session, $origin): ?PaymentFailureOperation {
-            // Read the locked row into its own instance instead of refreshing
-            // the caller. A non-payment failure may arrive after a rolled-back
-            // transaction dropped its step writes, and the run's in-memory
-            // step map is the only record of what it actually completed.
             $locked = CheckoutSession::whereKey($session->getKey())->lockForUpdate()->first();
 
             if ($locked === null) {
@@ -571,10 +542,6 @@ final class PaymentAttemptManager
 
             $attempts = (int) $locked->payment_attempts;
 
-            // The origin is the execution's observation, not a hint. A
-            // replacement claim, an adoption, or an authoritative result on
-            // the same generation advances the revision and revokes any
-            // failure authority the older execution thought it had.
             if ($attempts !== $origin->attempts
                 || $this->attemptRevision($locked) !== $origin->revision
                 || $origin->claimed !== ($origin->attempts > 0)
@@ -586,11 +553,6 @@ final class PaymentAttemptManager
                 return null;
             }
 
-            // A verified failure callback can legitimately fail an attempt
-            // whose pending redirect put the session in AwaitingPayment.
-            // Only a durable definitive failure for that same generation
-            // authorizes the transition; a success redirect from this or a
-            // newer generation must be observed instead.
             if ($locked->status->is(AwaitingPayment::class)
                 && $attempts > 0
                 && $this->outcomeClassification($locked) !== PaymentAttemptOutcome::DefinitiveFailure
@@ -611,9 +573,6 @@ final class PaymentAttemptManager
             $paymentData = $locked->payment_data ?? [];
             $existing = data_get($paymentData, 'payment_failure_operation');
 
-            // One owner per generation: a second failure path for the same
-            // attempt observes the operation instead of duplicating gateway
-            // compensation or failure notifications.
             if (is_array($existing) && (int) ($existing['attempts'] ?? -1) === $attempts) {
                 return null;
             }
@@ -649,10 +608,6 @@ final class PaymentAttemptManager
             $paymentData['payment_failure_operation'] = $operation->toRecord();
             CheckoutSessionStore::persist($locked, ['payment_data' => $paymentData]);
 
-            // A claimed-attempt failure has no rolled-back step writes to
-            // preserve, so hand the caller the locked row for reporting. A
-            // non-attempt failure keeps its in-memory step map for
-            // compensation and only receives the durable operation token.
             if ($origin->claimed) {
                 CheckoutSessionStore::syncFromLocked($session, $locked);
             } else {
@@ -783,8 +738,6 @@ final class PaymentAttemptManager
                 'error_message' => $message,
             ]);
 
-            // Hand the caller the committed failure snapshot for its event
-            // without refreshing away the attempt identity it observed.
             CheckoutSessionStore::syncFromLocked($session, $locked);
 
             return true;
@@ -811,9 +764,6 @@ final class PaymentAttemptManager
             return false;
         }
 
-        // A claim, adoption, recorded result, verified outcome, or definitive
-        // failure on this generation supersedes the observation that
-        // authorized the operation. The token alone is not enough.
         if ($this->attemptRevision($session) !== $operation->revision) {
             return false;
         }
@@ -822,9 +772,6 @@ final class PaymentAttemptManager
             return false;
         }
 
-        // The callback-failure path begins the operation while the session
-        // is still AwaitingPayment; it is authorized only by the durable
-        // definitive-failure outcome for this same generation.
         if ($session->status->is(AwaitingPayment::class)
             && $operation->attempts > 0
             && $this->outcomeClassification($session) !== PaymentAttemptOutcome::DefinitiveFailure
@@ -933,11 +880,6 @@ final class PaymentAttemptManager
                 CheckoutSessionStore::persist($session, $attributes);
             }
 
-            // Unknown or known non-terminal outcomes (an uncertain creation
-            // response, a processing charge, or a pending result without a
-            // redirect) stay in PaymentProcessing: the attempt remains
-            // recoverable and no definitive-failure compensation may run
-            // before payment truth is known.
             return $origin;
         });
     }
@@ -1104,9 +1046,6 @@ final class PaymentAttemptManager
             'revision' => $revision,
         ];
 
-        // The prior outcome remains available as generation-specific evidence,
-        // but its mutable settlement fields must never drive compensation or
-        // fulfillment for the new attempt before its provider responds.
         unset(
             $paymentData['payment_id'],
             $paymentData['transaction_id'],
@@ -1127,23 +1066,15 @@ final class PaymentAttemptManager
         $paymentData['gateway'] = $gateway;
         $paymentData['provider'] = $identity['provider'];
         $paymentData['payment_attempt'] = $identity;
-        // Rotate the callback token for every new attempt generation so a
-        // prior attempt's token cannot authorize a newer attempt's transition.
         $paymentData['callback_token'] = Str::random(40);
         $paymentData['callback_token_created_at'] = CarbonImmutable::now()->toIso8601String();
         unset($paymentData['callback_token_consumed_at']);
 
-        // The request snapshot is built under the row lock with the rotated
-        // token visible to the builder, so the callback URLs frozen with the
-        // attempt are exactly the ones the provider receives.
         $session->setAttribute('payment_data', $paymentData);
         $claim = PaymentAttemptClaim::claimed($identity);
         $identity['request'] = $this->requestBuilder()->build($session, $claim)->toSnapshot();
         $paymentData['payment_attempt'] = $identity;
 
-        // The previous generation's payment identity is evidence for that
-        // attempt, not authorization for this one. Clear it so the pre-response
-        // window cannot accept an obsolete receipt by id alone.
         CheckoutSessionStore::persist($session, [
             'payment_data' => $paymentData,
             'payment_id' => null,

@@ -122,7 +122,6 @@ it('exercises variant relation manager actions and bulk actions', function (): v
     $edit->mutateFormDataUsing(fn (array $data): array => $data);
     $edit->data(['price' => 10.0]);
 
-    // Re-run the configured mutator from the relation manager.
     $edit = $manager->table(Table::make($livewire))->getAction('edit');
     $edit->data(['price' => 10.0]);
 

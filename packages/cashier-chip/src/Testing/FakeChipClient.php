@@ -611,8 +611,6 @@ class FakeChipClient
         foreach ($products as $product) {
             [$price, $quantity, $discount, $taxPercent, $totalPriceOverride] = self::validatedLine($product);
 
-            // Over-gross discounts throw from the primitive, mirroring
-            // the server's 400 product_subtotal_negative.
             try {
                 $total += ProductData::lineTotalMinorUnits($price, $quantity, $discount, $taxPercent, $totalPriceOverride);
             } catch (InvalidArgumentException $exception) {

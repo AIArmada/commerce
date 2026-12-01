@@ -69,7 +69,6 @@ class SerbiaGeographyProvider implements CountryAddressAreaMetadataProvider, Cou
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Serbian administrative terms in Latin script (`city` spans Belgrade at L1 and county cities at L2).
         return [
             'district' => 'Okrug',
             'province' => 'Pokrajina',
@@ -91,7 +90,6 @@ class SerbiaGeographyProvider implements CountryAddressAreaMetadataProvider, Cou
         $roles = [];
 
         foreach ($this->addressAreaSource()->areas() as $area) {
-            // `city` spans two levels: Belgrade (L1) vs county cities (L2).
             $areaRoles = match (true) {
                 $area->type === 'district' => ['district'],
                 $area->type === 'province' => ['province'],

@@ -10,7 +10,6 @@ use AIArmada\FilamentAffiliates\Features\Portal\EntryPoints\Filament\Pages\Porta
 use AIArmada\FilamentAffiliates\Features\Portal\EntryPoints\Filament\Pages\PortalPrograms;
 use AIArmada\FilamentAffiliates\Features\Portal\EntryPoints\Filament\Pages\PortalSupport;
 
-// PortalDashboard Tests
 it('PortalDashboard returns view data with hasAffiliate', function (): void {
     $page = new PortalDashboard;
     $viewData = $page->getViewData();
@@ -26,7 +25,6 @@ it('PortalDashboard returns view data with hasAffiliate', function (): void {
         ->toHaveKey('conversionRate');
 });
 
-// PortalLinks Tests
 it('PortalLinks mount initializes targetUrl', function (): void {
     $page = new PortalLinks;
     $page->mount();
@@ -44,7 +42,6 @@ it('PortalLinks returns view data', function (): void {
         ->toHaveKey('defaultLink');
 });
 
-// PortalConversions Tests
 it('PortalConversions returns view data', function (): void {
     $page = new PortalConversions;
     $viewData = $page->getViewData();
@@ -57,7 +54,6 @@ it('PortalConversions returns view data', function (): void {
         ->toHaveKey('pendingEarnings');
 });
 
-// PortalPayouts Tests
 it('PortalPayouts returns view data', function (): void {
     $page = new PortalPayouts;
     $viewData = $page->getViewData();
@@ -70,7 +66,6 @@ it('PortalPayouts returns view data', function (): void {
         ->toHaveKey('pendingEarnings');
 });
 
-// PortalProfile Tests
 it('PortalProfile returns view data', function (): void {
     $page = new PortalProfile;
     $viewData = $page->getViewData();
@@ -82,7 +77,6 @@ it('PortalProfile returns view data', function (): void {
         ->and($viewData['payoutMethodOptions'])->toBeArray()->not->toBeEmpty();
 });
 
-// PortalPrograms Tests
 it('PortalPrograms returns view data', function (): void {
     $page = new PortalPrograms;
     $viewData = $page->getViewData();
@@ -94,7 +88,6 @@ it('PortalPrograms returns view data', function (): void {
         ->toHaveKey('creativeCount');
 });
 
-// PortalSupport Tests
 it('PortalSupport returns view data', function (): void {
     $page = new PortalSupport;
     $viewData = $page->getViewData();

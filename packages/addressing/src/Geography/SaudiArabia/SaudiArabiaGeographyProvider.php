@@ -84,7 +84,6 @@ class SaudiArabiaGeographyProvider implements CountryAddressAreaMetadataProvider
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Arabic administrative terms.
         return [
             'region' => 'Region',
             'governorate' => 'Muhafaza',

@@ -102,8 +102,6 @@ final class ReferralProgramAttributeNormalizer
             'metadata' => is_array($attributes['metadata'] ?? null) ? $attributes['metadata'] : null,
         ];
 
-        // Status moves only through the matrix-checked status actions, so an
-        // update payload may never name it. Creation still accepts it.
         if (! $forUpdate) {
             $normalized['status'] = $this->status($attributes['status'] ?? ReferralProgramStatus::Draft);
         }

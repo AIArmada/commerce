@@ -75,11 +75,8 @@ it('applies suggestions by record key, resolving the code server-side', function
     $widget->record = $cart;
     $widget->applySuggestion((string) $voucher->getKey());
 
-    // A hostile code string can no longer ride the action argument: unknown
-    // keys resolve to nothing and apply nothing.
     $widget->applySuggestion("x'); DROP TABLE vouchers; --");
 
-    // The typed applicator expectation also verifies that the hostile key caused no write.
     expect($widget->record->getKey())->toBe($cart->getKey());
 });
 

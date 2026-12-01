@@ -208,8 +208,6 @@ class AttributeValue extends Model implements Auditable
             /** @var Model|null $attributableOwner */
             $attributableOwner = $attributable->getAttribute('owner');
 
-            // The definition must resolve for the owner that will hold the
-            // value, so the owner-scoped attribute relation never resolves null.
             OwnerWriteGuard::findOrFailForOwner(
                 Attribute::class,
                 $attributeValue->attribute_id,
@@ -222,7 +220,6 @@ class AttributeValue extends Model implements Auditable
         });
 
         static::updating(function (AttributeValue $attributeValue): void {
-            // Definition, target, and tenancy are immutable after creation.
             if (
                 $attributeValue->isDirty('attribute_id')
                 || $attributeValue->isDirty('attributable_type')

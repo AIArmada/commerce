@@ -89,15 +89,12 @@ class Cashier
     {
         static::$deactivatePastDue = $deactivate;
 
-        // Sync to underlying packages if available
-        // @codeCoverageIgnoreStart
         if (class_exists(\Laravel\Cashier\Cashier::class)) {
             \Laravel\Cashier\Cashier::$deactivatePastDue = $deactivate;
         }
         if (class_exists(\AIArmada\CashierChip\Billing\Cashier::class)) {
             \AIArmada\CashierChip\Billing\Cashier::$deactivatePastDue = $deactivate;
         }
-        // @codeCoverageIgnoreEnd
     }
 
     /**
@@ -107,15 +104,12 @@ class Cashier
     {
         static::$deactivateIncomplete = $deactivate;
 
-        // Sync to underlying packages if available
-        // @codeCoverageIgnoreStart
         if (class_exists(\Laravel\Cashier\Cashier::class)) {
             \Laravel\Cashier\Cashier::$deactivateIncomplete = $deactivate;
         }
         if (class_exists(\AIArmada\CashierChip\Billing\Cashier::class)) {
             \AIArmada\CashierChip\Billing\Cashier::$deactivateIncomplete = $deactivate;
         }
-        // @codeCoverageIgnoreEnd
     }
 
     /**
@@ -167,9 +161,6 @@ class Cashier
         $currency = mb_strtoupper($currency ?? config('cashier.currency', 'USD'));
         $locale = $locale ?? config('cashier.locale', config('app.locale', 'en'));
 
-        // Default formatting is currency-driven, so the locale is threaded
-        // into Money's ambient locale (honored by its locale-aware APIs)
-        // instead of changing the pinned default output shape.
         Money::setLocale($locale);
 
         return (new Money($amount, new Currency($currency), false))->format();

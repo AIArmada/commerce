@@ -127,7 +127,6 @@ it('resolves offset reminders to an absolute remind_at', function (): void {
             'anchor_type' => 'start',
         ]);
 
-        // Fixture anchor is now + 1 hour; remind_at = anchor - 30 minutes.
         expect($reminder->remind_at)->not->toBeNull()
             ->and($reminder->remind_at->equalTo($now->addMinutes(30)))->toBeTrue()
             ->and($reminder->offset_minutes)->toBe(30)

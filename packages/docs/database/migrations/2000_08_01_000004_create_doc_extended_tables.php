@@ -43,7 +43,7 @@ return new class extends Migration
             $table->string('name');
             $table->string('slug');
             $table->string('doc_type');
-            $table->string('trigger'); // created, sent, paid, overdue, reminder
+            $table->string('trigger');
             $table->string('subject');
             $table->text('body');
             $table->boolean('is_active')->default(true);
@@ -65,7 +65,7 @@ return new class extends Migration
             $table->string('recipient_name')->nullable();
             $table->string('subject');
             $table->text('body');
-            $table->string('status')->default('queued'); // queued, sent, failed, bounced
+            $table->string('status')->default('queued');
             $table->timestampTz('sent_at')->nullable();
             $table->timestampTz('delivered_at')->nullable();
             $table->timestampTz('failed_at')->nullable();
@@ -107,7 +107,7 @@ return new class extends Migration
             $table->foreignUuid('doc_id');
             $table->foreignUuid('requested_by');
             $table->foreignUuid('assigned_to')->nullable();
-            $table->string('status')->default('pending'); // pending, approved, rejected
+            $table->string('status')->default('pending');
             $table->text('comments')->nullable();
             $table->timestampTz('approved_at')->nullable();
             $table->timestampTz('rejected_at')->nullable();
@@ -129,8 +129,8 @@ return new class extends Migration
             $table->string('submission_uid');
             $table->string('document_uuid')->nullable();
             $table->string('long_id')->nullable();
-            $table->string('status')->default('pending'); // pending, submitted, processing, completed, failed
-            $table->string('validation_status')->nullable(); // valid, invalid, pending
+            $table->string('status')->default('pending');
+            $table->string('validation_status')->nullable();
             $table->{$jsonType}('errors')->nullable();
             $table->{$jsonType}('warnings')->nullable();
             $table->longText('ubl_xml')->nullable();

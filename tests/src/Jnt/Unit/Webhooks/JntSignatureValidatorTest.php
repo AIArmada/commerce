@@ -20,14 +20,11 @@ it('validates a correct signature', function (): void {
 
     expect($bizContent)->not->toBeFalse();
 
-    // Compute expected signature
     $expectedSignature = base64_encode(md5($bizContent . $secret, true));
 
-    // Create mock request with signature
     $request = Request::create('/webhook/jnt', 'POST', ['bizContent' => $bizContent]);
     $request->headers->set('digest', $expectedSignature);
 
-    // Create mock webhook config
     $config = new WebhookConfig([
         'name' => 'jnt.webhooks.status',
         'signing_secret' => $secret,
@@ -52,11 +49,9 @@ it('rejects an incorrect signature', function (): void {
 
     expect($bizContent)->not->toBeFalse();
 
-    // Create mock request with wrong signature
     $request = Request::create('/webhook/jnt', 'POST', ['bizContent' => $bizContent]);
     $request->headers->set('digest', 'invalid-signature');
 
-    // Create mock webhook config
     $config = new WebhookConfig([
         'name' => 'jnt.webhooks.status',
         'signing_secret' => (string) config('jnt.private_key'),
@@ -108,10 +103,8 @@ it('rejects request without signature header', function (): void {
 
     expect($bizContent)->not->toBeFalse();
 
-    // Create mock request without signature
     $request = Request::create('/webhook/jnt', 'POST', ['bizContent' => $bizContent]);
 
-    // Create mock webhook config
     $config = new WebhookConfig([
         'name' => 'jnt.webhooks.status',
         'signing_secret' => (string) config('jnt.private_key'),

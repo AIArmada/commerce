@@ -73,7 +73,6 @@ final class AffiliateOfferCategoryResource extends Resource
      */
     public static function getEloquentQuery(): Builder
     {
-        // Admin resource: bypass owner scope to show all categories network-wide.
         /** @var Builder<AffiliateOfferCategory> $query */
         $query = parent::getEloquentQuery();
 

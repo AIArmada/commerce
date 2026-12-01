@@ -128,7 +128,6 @@ it('keeps an item added concurrently between the commit and a destroy cleanup', 
             ->and($items['b']['quantity'])->toBe(1)
             ->and($storage->has($identifier, 'default'))->toBeTrue()
             ->and($storage->getId($identifier, 'default'))->toBe($seedRevision->cartId)
-            // v1 seed -> v2 emptying commit -> v3 concurrent add.
             ->and($storage->getVersion($identifier, 'default'))->toBe(3);
     }
 });
@@ -160,7 +159,6 @@ it('keeps an item added concurrently between the commit and a clear cleanup', fu
             ->and($items['b']['quantity'])->toBe(1)
             ->and($storage->has($identifier, 'default'))->toBeTrue()
             ->and($storage->getId($identifier, 'default'))->toBe($seedRevision->cartId)
-            // v1 seed -> v2 emptying commit -> v3 concurrent add.
             ->and($storage->getVersion($identifier, 'default'))->toBe(3);
     }
 });

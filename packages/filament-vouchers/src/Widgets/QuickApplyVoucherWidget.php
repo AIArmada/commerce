@@ -121,11 +121,9 @@ final class QuickApplyVoucherWidget extends Widget implements HasForms
                 ->duration(3000)
                 ->send();
 
-            // Clear the input
             $this->voucherCode = '';
             $this->form->fill(['voucherCode' => '']);
 
-            // Refresh the page
             $this->dispatch('$refresh');
 
         } catch (VoucherException $exception) {

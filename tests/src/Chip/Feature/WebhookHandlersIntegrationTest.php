@@ -214,9 +214,6 @@ describe('Webhook Handlers Integration', function (): void {
         it('stores the live failed-attempt message shape', function (): void {
             Event::fake();
 
-            // Live sandbox shape (failed card pay): attempts carry an
-            // error object with code + message, and no top-level
-            // error_code is present.
             $purchase = createTestPurchase(['status' => 'pending_execute']);
             $payload = createPayloadWithPurchase('purchase.payment_failure', $purchase, [
                 'status' => 'error',

@@ -332,10 +332,6 @@ test('a deadlock after saving the outcome retries with a fresh conversion', func
     $attemptIds = [];
     $thrown = false;
 
-    // First-attempt-only deadlock after the conversion row is saved.
-    // Fraud signals are written after save, so throwing in the signal's
-    // creating hook simulates a post-save concurrency error on attempt 1.
-    // Production AnalyzeFraud stays final; no mocking.
     AffiliateFraudSignal::creating(function (AffiliateFraudSignal $signal) use (&$attemptIds, &$thrown): void {
         $attemptIds[] = (string) $signal->conversion_id;
 
@@ -374,12 +370,8 @@ test('a deadlock after saving the outcome retries with a fresh conversion', func
         expect($balance?->holding_minor ?? 0)->toBe($disposition === AffiliateOutcomeDisposition::Created ? 1000 : 0);
         Event::assertDispatchedTimes(AffiliateConversionRecorded::class, 1);
     } finally {
-        // Prevent the scoped hook from firing after this test.
         $thrown = true;
 
-        // DB::commit() above broke RefreshDatabase isolation; remove
-        // committed fixtures (including the setUp owner) so the sibling
-        // dataset stays clean regardless of worker reuse.
         AffiliateFraudSignal::query()->whereIn('conversion_id', $attemptIds)->delete();
         AffiliateConversion::query()->where('idempotency_key', hash('sha256', $businessKey))->delete();
         AffiliateBalance::query()->where('affiliate_id', $affiliate->id)->delete();
@@ -395,8 +387,6 @@ test('a deadlock after saving the outcome retries with a fresh conversion', func
 test('provenance-only keys never read missing attribution attributes', function (): void {
     Event::fake([AffiliateConversionRecorded::class]);
 
-    // affiliate_attributions has no actor_user_id column; resolving it
-    // through provenance must not touch the attribution row at all.
     $affiliate = createRedispatchAffiliate('REDISPATCHNOPROV');
     $attribution = createRedispatchAttribution($affiliate, 'cookie-redispatch-noprov');
     $actor = (string) Str::uuid();

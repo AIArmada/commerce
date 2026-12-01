@@ -419,7 +419,6 @@ it('protects conversion history that is not visible to the affiliate owner', fun
             'owner_id' => $ownerA->getKey(),
         ])->save();
 
-        // Simulate a mismatched owner on historical data, without changing its affiliate reference.
         $conversion->getConnection()->table($conversion->getTable())
             ->where('id', $conversion->getKey())
             ->update(['owner_type' => $ownerB->getMorphClass(), 'owner_id' => $ownerB->getKey()]);

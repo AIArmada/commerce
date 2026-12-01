@@ -35,7 +35,6 @@ describe('SyncNormalizedCartJob', function (): void {
     });
 
     it('defaults queue when config is not set', function (): void {
-        // offsetUnset() only nulls the key; rebuild the array to truly remove it.
         $sync = config('cart.snapshots.synchronization', []);
         unset($sync['queue_name'], $sync['queue_connection']);
         config(['cart.snapshots.synchronization' => $sync]);

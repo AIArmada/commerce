@@ -205,7 +205,6 @@ it('scopes VariantResource queries and experiment helpers by accessible tracked 
     [$experimentB, $variantB] = filamentGrowth_createExperimentForOwner($ownerB, 'Signals Scoped Variant Experiment B', 'B');
 
     $codes = VariantResource::getEloquentQuery()->pluck('code')->all();
-    // selectedExperimentModuleType is now public on VariantForm
 
     expect($codes)->toContain($variantB->code)
         ->not->toContain($variantA->code)
@@ -605,7 +604,6 @@ it('memoizes the selected experiment module type for repeated variant form visib
     });
 
     [$experiment] = filamentGrowth_createExperimentForOwner($owner, 'Memoized Module Experiment', 'M');
-    // selectedExperimentModuleType is now public on VariantForm
 
     DB::flushQueryLog();
     DB::enableQueryLog();
@@ -632,7 +630,6 @@ it('does not reuse cached experiment module types across owner scope changes in 
     $ownerB = filamentGrowth_makeOwner('00000000-0000-0000-0000-00000000008b');
 
     [$experimentA] = filamentGrowth_createExperimentForOwner($ownerA, 'Scoped Cache Experiment A', 'A');
-    // selectedExperimentModuleType is now public on VariantForm
 
     $moduleTypeForOwnerA = OwnerContext::withOwner($ownerA, fn (): mixed => VariantForm::selectedExperimentModuleType((string) $experimentA->getKey()));
     $moduleTypeForOwnerB = OwnerContext::withOwner($ownerB, fn (): mixed => VariantForm::selectedExperimentModuleType((string) $experimentA->getKey()));
@@ -841,7 +838,6 @@ it('gates experiment and variant mutations with no SQL on records hydrated from 
         ->and($ownedVariant?->relationLoaded('experiment'))->toBeTrue()
         ->and($ownedVariant?->getRelation('experiment')?->relationLoaded('trackedProperty'))->toBeTrue();
 
-    // Warm the owner lookup and gate verdict caches so the measured calls exercise only gate logic.
     ExperimentResource::canEdit($ownedExperiment);
     ExperimentResource::canDelete($ownedExperiment);
     VariantResource::canEdit($ownedVariant);

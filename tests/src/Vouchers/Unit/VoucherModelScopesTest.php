@@ -84,8 +84,6 @@ describe('Voucher Model Scopes', function (): void {
 });
 
 describe('Voucher Model Methods', function (): void {
-    /* isActive/hasStarted/isExpired/hasUsageLimitRemaining removed; fuller matrices in Models/VoucherModelTest. */
-
     it('transitions to depleted through the state machine after usage reaches the limit', function (): void {
         $voucher = createVoucherForScopesTest(['usage_limit' => 1]);
 
@@ -106,7 +104,6 @@ describe('Voucher Model Methods', function (): void {
         $unlimited = createVoucherForScopesTest(['usage_limit' => null]);
         $limited = createVoucherForScopesTest(['usage_limit' => 10]);
 
-        // Add some usages
         VoucherUsage::create([
             'voucher_id' => $limited->id,
             'discount_amount' => 100,
@@ -178,7 +175,6 @@ describe('Voucher Model Methods', function (): void {
         $unlimited = createVoucherForScopesTest(['usage_limit' => null]);
         $limited = createVoucherForScopesTest(['usage_limit' => 10]);
 
-        // Add 3 usages to limited voucher
         for ($i = 0; $i < 3; $i++) {
             VoucherUsage::create([
                 'voucher_id' => $limited->id,
@@ -257,7 +253,6 @@ describe('Voucher Stacking Methods', function (): void {
     });
 
     it('returns stacking priority', function (): void {
-        // Test default priority when not explicitly set
         $defaultPriority = createVoucherForScopesTest();
         $customPriority = createVoucherForScopesTest(['stacking_priority' => 50]);
 

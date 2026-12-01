@@ -114,9 +114,6 @@ class ManageCommerceNavigation extends Page
     {
         $sections = [];
 
-        // Bucket overrides by their stored group value so each group resolves
-        // its items with a single lookup instead of scanning every override.
-        // The order index keeps key/label matches in the original global order.
         $buckets = [];
         $order = [];
         $position = 0;
@@ -145,9 +142,6 @@ class ManageCommerceNavigation extends Page
             $groupLabel = $config['label'] ?? $key;
             $groupLabel = is_string($groupLabel) ? $groupLabel : $key;
 
-            // Saved items carry the group *label* after a rename, so match by
-            // key or label — otherwise renamed groups mis-bucket into Ungrouped
-            // and a resave silently detaches them.
             $groupOverrides = $this->groupOverridesFor($buckets, $order, $key, $groupLabel);
 
             $groupItems = [];
@@ -169,8 +163,6 @@ class ManageCommerceNavigation extends Page
             ];
         }
 
-        // Add ungrouped items at the front — they appear first in the sidebar.
-        // Anything not bucketed above (no group, unknown group) lands here.
         $ungroupedItems = [];
         $sortIndex = 0;
         foreach ($mergedOverrides as $class => $override) {
@@ -410,9 +402,6 @@ class ManageCommerceNavigation extends Page
 
         $settings = $this->resolveSettings();
 
-        // Denormalize the nested sidebar structure back into flat groups + overrides.
-        // getState() runs the form validation rules; without it every rule
-        // above (required, allowlists, lengths, ranges) would be skipped.
         $state = $this->getSchema('form')?->getState() ?? $this->data ?? [];
         $sidebar = $state['sidebar'] ?? [];
 
@@ -420,8 +409,6 @@ class ManageCommerceNavigation extends Page
         $submittedOverrides = [];
         $duplicateComponents = [];
 
-        // Mounted sort values, used to tell typed sorts apart from untouched
-        // inputs (which follow drag position). Unavailable without a panel.
         [$mountedGroupSorts, $mountedItemSorts] = $this->mountedSortMaps($settings);
 
         $groupSortIndex = 0;
@@ -435,7 +422,6 @@ class ManageCommerceNavigation extends Page
             }
 
             if ($groupKey === '' || $groupKey === self::UNGROUPED_KEY) {
-                // Items in the ungrouped section: save with empty group.
                 $itemIndex = 0;
                 foreach ($section['items'] ?? [] as $item) {
                     if (! is_array($item)) {
@@ -456,7 +442,6 @@ class ManageCommerceNavigation extends Page
                 continue;
             }
 
-            // Save group config
             $groupConfig = [];
             $label = $section['label'] ?? $groupKey;
             if (! is_string($label)) {
@@ -482,7 +467,6 @@ class ManageCommerceNavigation extends Page
             $submittedGroups[$groupKey] = $groupConfig;
             $groupSortIndex++;
 
-            // Save items in this group
             $itemIndex = 0;
             foreach ($section['items'] ?? [] as $item) {
                 if (! is_array($item)) {
@@ -509,18 +493,14 @@ class ManageCommerceNavigation extends Page
                 ->send();
         }
 
-        // Build group rename map
         $groupRenames = [];
         foreach ($submittedGroups as $key => $config) {
-            // Labels are stored only when non-empty and differ from the key,
-            // so a label present here always renames.
             $newLabel = $config['label'] ?? $key;
             if ($newLabel !== $key) {
                 $groupRenames[$key] = $newLabel;
             }
         }
 
-        // Apply group renames to item overrides
         if ($groupRenames !== []) {
             foreach ($submittedOverrides as &$config) {
                 $currentGroup = $config['group'];
@@ -531,7 +511,6 @@ class ManageCommerceNavigation extends Page
             unset($config);
         }
 
-        // True (untainted) defaults for diff baseline
         $trueDefaultGroups = $this->getTrueDefaultGroups();
         $trueDefaultOverrides = $this->getTrueDefaultOverrides();
 
@@ -545,8 +524,6 @@ class ManageCommerceNavigation extends Page
             unset($config);
         }
 
-        // For the unified sidebar form, always save the complete submitted
-        // state — the form represents the exact desired sidebar structure.
         $groupsToSave = [];
         foreach ($submittedGroups as $key => $config) {
             if ($this->hasDifferences($trueDefaultGroups[$key] ?? [], $config)) {
@@ -600,8 +577,6 @@ class ManageCommerceNavigation extends Page
             $config['parent_item'] = $item['parent_item'];
         }
 
-        // Always include group when it differs from the item's component default.
-        // When not set here, it's added by the caller for grouped items.
         return $config;
     }
 
@@ -696,10 +671,6 @@ class ManageCommerceNavigation extends Page
                 'parent_item' => (string) (method_exists($class, 'getNavigationParentItem') ? ($class::getNavigationParentItem() ?? '') : ''),
             ];
 
-            // Layer file-based (pre-settings) config overrides on top so the
-            // true default reflects package-level overrides, not just component
-            // declarations. This prevents config-level overrides from being
-            // duplicated into settings on the first save.
             $classConfig = $originalItems[$class] ?? $originalItems[mb_ltrim($class, '\\')] ?? [];
             if ($classConfig === []) {
                 return;
@@ -763,9 +734,6 @@ class ManageCommerceNavigation extends Page
             return $settings;
         }
 
-        // Settings storage is unavailable (missing table or rows): degrade to
-        // an empty in-memory instance instead of 500ing, and never write
-        // during reads. A later save() upserts the rows when the table exists.
         if (! $this->settingsFallbackWarned) {
             $this->settingsFallbackWarned = true;
 
@@ -838,9 +806,6 @@ class ManageCommerceNavigation extends Page
             $options[$class] = "{$groupPrefix}[{$type}] {$label} — {$class}";
         }
 
-        // Keep previously stored (now unregistered) components selectable so
-        // their entries keep round-tripping instead of failing validation and
-        // blocking every save. Their labels never invoke methods on them.
         foreach (array_keys($this->resolveSettings()->overrides) as $class) {
             if (! is_string($class) || $class === '' || isset($options[$class])) {
                 continue;
@@ -1010,7 +975,6 @@ class ManageCommerceNavigation extends Page
             $extract($class);
         }
 
-        // Extract Panel's explicit group registration order
         $panelGroups = $panel?->getNavigationGroups() ?? [];
         $panelGroupSorts = [];
         foreach ($panelGroups as $index => $groupObj) {
@@ -1029,7 +993,6 @@ class ManageCommerceNavigation extends Page
             $groupKey = $config['group'];
             $config['__group_sort'] = 9999;
             if ($groupKey !== '') {
-                // If user explicitly saved a sort order, use it. Otherwise rely on panel registration order.
                 if (isset($userGroups[$groupKey]['sort'])) {
                     $config['__group_sort'] = (int) $userGroups[$groupKey]['sort'];
                 } elseif (isset($panelGroupSorts[$groupKey])) {
@@ -1043,12 +1006,10 @@ class ManageCommerceNavigation extends Page
 
         /** @var array<string, array<string, mixed>> $defaults */
         uasort($defaults, function (array $a, array $b): int {
-            // 1. Group Sort
             if ($a['__group_sort'] !== $b['__group_sort']) {
                 return $a['__group_sort'] <=> $b['__group_sort'];
             }
 
-            // 2. Group Label (Alphabetical)
             $groupA = $a['group'] ?? '';
             $groupB = $b['group'] ?? '';
             $groupCmp = strcasecmp($groupA, $groupB);
@@ -1056,14 +1017,12 @@ class ManageCommerceNavigation extends Page
                 return $groupCmp;
             }
 
-            // 3. Item Sort
             $sortA = (int) ($a['sort'] ?? 0);
             $sortB = (int) ($b['sort'] ?? 0);
             if ($sortA !== $sortB) {
                 return $sortA <=> $sortB;
             }
 
-            // 4. Panel Registration Order
             return $a['__item_index'] <=> $b['__item_index'];
         });
 

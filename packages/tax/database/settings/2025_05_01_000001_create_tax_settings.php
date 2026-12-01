@@ -9,7 +9,7 @@ return new class extends SettingsMigration
     public function up(): void
     {
         $this->migrator->add('tax.enabled', true);
-        $this->migrator->add('tax.defaultTaxRate', 6.0); // Malaysia SST
+        $this->migrator->add('tax.defaultTaxRate', 6.0);
         $this->migrator->add('tax.defaultTaxName', 'SST');
         $this->migrator->add('tax.pricesIncludeTax', false);
         $this->migrator->add('tax.taxBasedOnShippingAddress', true);

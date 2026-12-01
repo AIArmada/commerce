@@ -53,18 +53,6 @@ final class UserRoleChecker
 
         $registrar = app(PermissionRegistrar::class);
 
-        // Drop team scoping entirely for the check: a global assignment may
-        // itself carry a team id (single-tenant seeders scope everything to
-        // the owner), so filtering by "team null" would miss it. This mirrors
-        // FilamentPermission::isSuperAdmin, keeping Gate and UI verdicts
-        // coherent.
-        //
-        // A loaded roles relation can predate a grant, revocation, or sync
-        // performed through another instance, so the relation is refreshed
-        // for the first check in this request. The verdict is then reused
-        // until a role assignment mutation invalidates the request cache;
-        // otherwise every Filament navigation item would issue the same
-        // count query (100+ per admin page).
         $teams = $registrar->teams;
         $registrar->teams = false;
 

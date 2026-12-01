@@ -162,13 +162,10 @@ trait ManagesInvoices
             $builder->failureUrl($options['failure_url']);
         }
 
-        // Caller-supplied key only; no-op when omitted. The key is never
-        // derived, so intentionally-duplicate invoices cannot collapse.
         $builder = IdempotencyKey::apply($builder, $options);
 
         $purchase = $builder->create();
 
-        // Clear tabs
         $this->tabs = [];
 
         return new Invoice($this, $purchase);

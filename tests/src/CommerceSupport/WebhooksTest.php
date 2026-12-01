@@ -123,7 +123,6 @@ it('does not deduplicate rows that share an event_id but have different event ty
     (new SupportWebhookProcessor($first))->handle();
     (new SupportWebhookProcessor($second))->handle();
 
-    // Both must be processed: same ID but different event types are distinct events.
     expect(SupportWebhookProcessor::$processed)->toBe([
         ['payment.completed', ['event_type' => 'payment.completed', 'id' => 'evt_shared_id']],
         ['payment.refunded', ['event_type' => 'payment.refunded', 'id' => 'evt_shared_id']],
@@ -151,8 +150,6 @@ it('deduplicates identical events without a provider id by payload hash', functi
     (new SupportWebhookProcessor($first))->handle();
     (new SupportWebhookProcessor($second))->handle();
 
-    // Without a provider id the claim falls back to a payload hash, so an
-    // identical redelivery deduplicates instead of double-processing.
     expect(SupportWebhookProcessor::$processed)->toHaveCount(1)
         ->and($first->fresh()?->processed_at)->not->toBeNull()
         ->and($second->fresh()?->processed_at)->not->toBeNull();
@@ -178,8 +175,6 @@ it('processes distinct events without a provider id independently', function ():
     (new SupportWebhookProcessor($first))->handle();
     (new SupportWebhookProcessor($second))->handle();
 
-    // Distinct payloads hash differently, so payload-hash dedup never
-    // suppresses genuinely different deliveries.
     expect(SupportWebhookProcessor::$processed)->toHaveCount(2)
         ->and($first->fresh()?->processed_at)->not->toBeNull()
         ->and($second->fresh()?->processed_at)->not->toBeNull();

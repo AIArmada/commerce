@@ -54,7 +54,6 @@ final class AffiliateOfferCategoriesTable
                 TernaryFilter::make('is_active')
                     ->label('Active'),
 
-                // Admin filter: cross-tenant — show all categories for parent filtering.
                 SelectFilter::make('parent_id')
                     ->label('Parent')
                     ->relationship('parent', 'name', modifyQueryUsing: fn (Builder $query): Builder => $query->withoutGlobalScope(OwnerScope::class)),

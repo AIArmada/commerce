@@ -108,9 +108,6 @@ class AffiliateConversion extends Model
         'subtotal_minor',
         'value_minor',
         'commission_minor',
-        // held_minor is deliberately absent: it is an internal
-        // accounting counter written only via forceFill by
-        // ApplyConversionAccounting, never from input.
         'commission_currency',
         'commission_rate_to_base',
         'commission_rate_base',

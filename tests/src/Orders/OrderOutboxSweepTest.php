@@ -133,8 +133,6 @@ it('runs as an artisan command', function (): void {
         'claimed_at' => CarbonImmutable::now()->subMinutes(20),
     ]);
 
-    // ActionServiceProvider is discovery-registered in host apps; the
-    // suite TestCase only loads explicit providers.
     app()->register(ActionServiceProvider::class);
     app()->register(OrdersServiceProvider::class);
 

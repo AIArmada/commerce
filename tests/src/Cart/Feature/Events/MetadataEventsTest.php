@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Event;
 
 describe('Metadata Events Dispatch', function (): void {
     beforeEach(function (): void {
-        Event::fake(); // Fake events BEFORE any cart operations
+        Event::fake();
         Cart::clear();
     });
 
@@ -75,14 +75,12 @@ describe('Metadata Events Dispatch', function (): void {
     it('dispatches MetadataRemoved when removing non-existent metadata', function (): void {
         Cart::removeMetadata('non_existent_key');
 
-        // Should still dispatch the event
         Event::assertDispatched(MetadataRemoved::class);
     });
 
     it('dispatches events when metadata is updated', function (): void {
         Cart::setMetadata('counter', 1);
 
-        // Updating metadata is essentially adding with same key
         Cart::setMetadata('counter', 2);
 
         Event::assertDispatched(MetadataAdded::class, function (MetadataAdded $event) {

@@ -20,9 +20,6 @@ final class ReferralRewardSpecValidator
 
         $driver = $spec['driver'] ?? config('referrals.fulfillment.default_driver', 'manual');
 
-        // `family_key` binds a points promise to the rewards program family
-        // that may fulfil it (mirror of the rewards 1..64 slug rule). Only
-        // the points rail may name one — no other driver consumes a family.
         $allowed = ['driver', 'amount_minor', 'points', 'currency', 'voucher'];
 
         if ($driver === 'reward_points') {
@@ -94,9 +91,6 @@ final class ReferralRewardSpecValidator
                 throw new InvalidArgumentException('Voucher rewards require a voucher type.');
             }
 
-            // Single use is a rail guarantee, not a preference: the adapter
-            // forces 1/1 at issuance, and a spec asking for anything else is
-            // a promise the rail will not keep.
             foreach (['max_uses', 'max_uses_per_user', 'min_order_value', 'max_discount_value'] as $key) {
                 if (array_key_exists($key, $voucher)) {
                     throw new InvalidArgumentException("Referral voucher rewards require canonical single-use voucher fields; {$key} is unsupported.");
@@ -142,8 +136,6 @@ final class ReferralRewardSpecValidator
             $currency = $voucherCurrency;
             $voucher['currency'] = $currency;
 
-            // The assignee marker is the adapter's beneficiary binding, not a
-            // spec knob; a spec must never name its own recipient.
             if (is_array($voucher['metadata'] ?? null) && array_key_exists('assignee', $voucher['metadata'])) {
                 throw new InvalidArgumentException('Voucher metadata assignee is adapter-owned and cannot be set on a referral spec.');
             }

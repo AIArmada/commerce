@@ -62,8 +62,6 @@ final class ManualRedeemVoucherAction extends Action
                 $record = OwnerWriteGuard::findOrFailForOwner(Voucher::class, $record->getKey());
             }
 
-            // Revalidate the visibility preconditions server-side: the form
-            // state may be stale or forged by the time the action runs.
             if (! $record->allows_manual_redemption || ! $record->hasUsageLimitRemaining()) {
                 throw ValidationException::withMessages([
                     'discount_amount' => 'This voucher can no longer be redeemed manually.',

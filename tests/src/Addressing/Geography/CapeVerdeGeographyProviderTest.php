@@ -39,7 +39,6 @@ it('pins the verified CV tree of 32 parishes under 22 concelhos', function (): v
         ->and($areas->where('parentSourceId', 'cv:municipality:sal'))->toHaveCount(1)
         ->and($areas->where('parentSourceId', 'cv:municipality:paul'))->toHaveCount(1);
 
-    // Same-name parishes in different concelhos carry prefixed ids.
     expect($byId->get('cv:parish:brava:sao-joao-baptista')->parentSourceId)->toBe('cv:municipality:brava')
         ->and($byId->get('cv:parish:maio:nossa-senhora-da-luz')->parentSourceId)->toBe('cv:municipality:maio')
         ->and($byId->get('cv:parish:ribeira-grande:nossa-senhora-do-rosario')->parentSourceId)->toBe('cv:municipality:ribeira-grande');

@@ -167,7 +167,6 @@ it('does not return a stale area mapping after the state is deleted in the same 
     ]);
     $stateId = (string) $state->getKey();
 
-    // Prime both hierarchy variants of the forward lookup.
     expect(AddressAreaStateBridge::areaIdForState($stateId))->toBe($area->id)
         ->and(AddressAreaStateBridge::areaIdForState($stateId, 'administrative'))->toBe($area->id);
 
@@ -213,7 +212,6 @@ it('does not return a deleted state through the reverse lookup after the state i
         'hierarchy_type' => 'administrative',
     ]);
 
-    // Prime only the reverse lookup.
     expect(AddressAreaStateBridge::stateIdForArea($child))->toBe($state->id);
 
     $state->delete();

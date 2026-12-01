@@ -171,10 +171,6 @@ it('forbids a non-staff user from creating a program', function (): void {
     expect(RewardProgram::query()->count())->toBe(0);
 });
 
-// Contract guard: the create form's owner Select already rejects values it
-// cannot resolve against `filament-rewards.owners.types`, so this passes before
-// the handler hardening too. It locks the outcome (owner-field error, no row)
-// that the server-side resolution must preserve.
 it('rejects an owner alias that is not configured for the panel', function (): void {
     Livewire::actingAs($this->staff)
         ->test(CreateRewardProgram::class)
@@ -192,9 +188,6 @@ it('rejects an owner alias that is not configured for the panel', function (): v
     expect(RewardProgram::query()->count())->toBe(0);
 });
 
-// Contract guard: like the unconfigured-alias case, the owner Select resolves
-// the record for its label lookup, so a missing record is already refused by
-// the form. The handler check is the fail-closed backstop for crafted payloads.
 it('rejects a configured owner alias that points at a missing record', function (): void {
     config()->set('filament-rewards.owners.types', [
         User::class => ['model' => User::class, 'label' => 'User', 'name_column' => 'name'],
@@ -221,9 +214,6 @@ it('creates a program owned by the resolved owner record, not the configured ali
         'member' => ['model' => User::class, 'label' => 'Member', 'name_column' => 'name'],
     ]);
 
-    // The program's owner tuple must match the active owner context
-    // (HasOwner::assertOwnerMatchesCurrentContext), and the Spatie team
-    // resolver reads the same context, so reuse the harness default owner.
     $owner = OwnerContext::resolve();
 
     expect($owner)->toBeInstanceOf(Model::class);
@@ -290,7 +280,6 @@ it('refuses an award decision the Gate denies, even when the action is invoked d
     'approve' => ['approve', 'approve', false],
     'reject' => ['reject', 'review', false],
     'reverse' => ['reverse', 'reverse', false],
-    // A suspect source, so the dismissal itself would otherwise succeed.
     'dismiss_fraud' => ['dismiss_fraud', 'dismissFraud', true],
 ]);
 
@@ -327,9 +316,6 @@ it('refuses a fraud dismissal without the steward ability, even when the action 
     $award = rewardAuthzHeldAward(true);
     expect($award->status)->toBe(RewardAwardStatus::Held);
 
-    // The fraud page itself is gated on the steward ability, so grant it for
-    // the mount and revoke it before the handler runs: the staff role alone
-    // must not be enough to dismiss a fraud signal.
     Gate::define('reward-fraud-steward', static fn (): bool => true);
 
     $status = rewardAuthzInvokeAction(

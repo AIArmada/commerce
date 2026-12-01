@@ -309,7 +309,6 @@ describe('AffiliateCommissionTemplate Model', function (): void {
 
         $template1->refresh();
 
-        // First template should no longer be default
         expect($template1->is_default)->toBeFalse()
             ->and($template2->is_default)->toBeTrue();
     });

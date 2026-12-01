@@ -37,10 +37,8 @@ describe('RebuildSegmentsCommand', function (): void {
 
     describe('Handle Method via Artisan', function (): void {
         it('handles empty segments', function (): void {
-            // Ensure no automatic active segments exist
             Segment::query()->where('is_automatic', true)->whereNull('deactivated_at')->delete();
 
-            // Register command
             $this->app->make(Kernel::class)
                 ->registerCommand(new RebuildSegmentsCommand);
 
@@ -83,7 +81,7 @@ describe('RebuildSegmentsCommand', function (): void {
                 ->registerCommand(new RebuildSegmentsCommand);
 
             $this->artisan('customers:rebuild-segments', ['--segment' => 'non-existent'])
-                ->assertExitCode(1); // FAILURE
+                ->assertExitCode(1);
         });
 
         it('handles manual segment', function (): void {

@@ -21,7 +21,6 @@ describe('Cart Events', function (): void {
         $this->events = new Dispatcher;
         $this->dispatchedEvents = [];
 
-        // Set up event listeners to capture all dispatched events
         $this->events->listen('*', function ($eventName, $payload): void {
             $event = $payload[0] ?? null;
             if ($event) {
@@ -39,7 +38,6 @@ describe('Cart Events', function (): void {
     });
 
     it('dispatches cart created event', function (): void {
-        // CartCreated fires when first item is added
         $this->cart->add('product-1', 'Test Product', 10.00, 1);
 
         $cartCreatedEvents = array_filter($this->dispatchedEvents, fn ($event) => $event instanceof CartCreated);
@@ -60,7 +58,7 @@ describe('Cart Events', function (): void {
         $event = reset($itemAddedEvents);
         expect($event->item->id)->toBe('product-1');
         expect($event->item->name)->toBe('Test Product');
-        expect($event->item->price)->toBe(1000);  // 10.00 as cents
+        expect($event->item->price)->toBe(1000);
         expect($event->item->quantity)->toBe(2);
     });
 
@@ -79,7 +77,6 @@ describe('Cart Events', function (): void {
     it('dispatches condition removed event for cart level conditions', function (): void {
         $this->cart->addDiscount('summer_sale', '-20%');
 
-        // Clear events from add
         $this->dispatchedEvents = [];
 
         $this->cart->removeCondition('summer_sale');
@@ -95,7 +92,6 @@ describe('Cart Events', function (): void {
     it('calculates correct impact for condition added event', function (): void {
         $this->cart->add('product-1', 'Test Product', 100.00, 1);
 
-        // Clear events from add
         $this->dispatchedEvents = [];
 
         $this->cart->addDiscount('big_discount', '-30%');
@@ -103,8 +99,6 @@ describe('Cart Events', function (): void {
         $conditionAddedEvents = array_filter($this->dispatchedEvents, fn ($event) => $event instanceof CartConditionAdded);
         $event = reset($conditionAddedEvents);
 
-        // Impact is calculated on current subtotal which includes the discount
-        // Subtotal after discount: 70.00 = 7000 cents, so impact = -30% of 7000 = -2100
         expect($event->getConditionImpact())->toBe(-2100.0);
     });
 
@@ -112,7 +106,6 @@ describe('Cart Events', function (): void {
         $this->cart->add('product-1', 'Test Product', 100.00, 1);
         $this->cart->addDiscount('savings_discount', '-25%');
 
-        // Clear events from setup
         $this->dispatchedEvents = [];
 
         $this->cart->removeCondition('savings_discount');
@@ -120,7 +113,7 @@ describe('Cart Events', function (): void {
         $conditionRemovedEvents = array_filter($this->dispatchedEvents, fn ($event) => $event instanceof CartConditionRemoved);
         $event = reset($conditionRemovedEvents);
 
-        expect($event->getLostSavings())->toBe(2500.0);  // 25% of 10000 cents = 2500 (positive)
+        expect($event->getLostSavings())->toBe(2500.0);
     });
 
     it('does not dispatch condition events when events are disabled', function (): void {
@@ -138,17 +131,14 @@ describe('Cart Events', function (): void {
         $cartWithoutEvents->addDiscount('test_discount', '-10%');
         $cartWithoutEvents->removeCondition('test_discount');
 
-        // Should not have dispatched any new events
         expect($this->dispatchedEvents)->toHaveCount($eventsCount);
     });
 });
 
-// Additional standalone tests
 beforeEach(function (): void {
     $this->events = new Dispatcher;
     $this->dispatchedEvents = [];
 
-    // Set up event listeners to capture all dispatched events
     $this->events->listen('*', function ($eventName, $payload): void {
         $event = $payload[0] ?? null;
         if ($event) {
@@ -168,7 +158,6 @@ beforeEach(function (): void {
 it('provides comprehensive data in condition added event', function (): void {
     $this->cart->add('product-1', 'Test Product', 100.00, 1);
 
-    // Clear events from add
     $this->dispatchedEvents = [];
 
     $this->cart->addDiscount('test_discount', '-15%');
@@ -187,8 +176,6 @@ it('provides comprehensive data in condition added event', function (): void {
 
     expect($data['condition']['name'])->toBe('test_discount');
     expect($data['condition']['type'])->toBe('discount');
-    // Impact is calculated on current subtotal which includes this discount
-    // Subtotal after -15%: 8500 cents (85.00), so impact = -15% of 8500 = -1275
     expect($data['impact'])->toBe(-1275.0);
 });
 
@@ -196,7 +183,6 @@ it('provides comprehensive data in condition removed event', function (): void {
     $this->cart->add('product-1', 'Test Product', 100.00, 1);
     $this->cart->addDiscount('removal_test', '-20%');
 
-    // Clear events from setup
     $this->dispatchedEvents = [];
 
     $this->cart->removeCondition('removal_test');
@@ -216,7 +202,7 @@ it('provides comprehensive data in condition removed event', function (): void {
     ]);
 
     expect($data['condition']['name'])->toBe('removal_test');
-    expect($data['lost_savings'])->toBe(2000.0);  // 20% of 10000 cents (positive)
+    expect($data['lost_savings'])->toBe(2000.0);
     expect($data['reason'])->toBeNull();
 });
 
@@ -224,7 +210,6 @@ it('shows zero lost savings for non-discount removals', function (): void {
     $this->cart->add('product-1', 'Test Product', 100.00, 1);
     $this->cart->addShipping('sales_tax', 8.5);
 
-    // Clear events from setup
     $this->dispatchedEvents = [];
 
     $this->cart->removeCondition('sales_tax');
@@ -238,7 +223,6 @@ it('shows zero lost savings for non-discount removals', function (): void {
 it('does not dispatch event when removing non-existent condition', function (): void {
     $this->cart->add('product-1', 'Test Product', 100.00, 1);
 
-    // Clear events from setup
     $this->dispatchedEvents = [];
 
     $this->cart->removeCondition('non_existent_condition');
@@ -251,7 +235,6 @@ it('does not dispatch event when removing non-existent condition', function (): 
 it('works with helper methods for condition events', function (): void {
     $this->cart->add('product-1', 'Test Product', 100.00, 1);
 
-    // Clear events from setup
     $this->dispatchedEvents = [];
 
     $this->cart->addTax('sales_tax', '8.25');

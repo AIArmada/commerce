@@ -44,7 +44,7 @@ describe('Cart Persistence', function (): void {
         Cart::remove('item-2');
 
         expect(Cart::getItems())->toHaveCount(1);
-        expect(Cart::get('item-1')->quantity)->toBe(4); // 1 + 3
+        expect(Cart::get('item-1')->quantity)->toBe(4);
         expect(Cart::getConditions())->toHaveCount(1);
         expect(Cart::getMetadata('coupon'))->toBe('SAVE10');
     });
@@ -84,7 +84,7 @@ describe('Storage Drivers', function (): void {
         Cart::add('session-item', 'Session Item', 25.00, 1);
 
         expect(Cart::get('session-item'))->not->toBeNull();
-        expect(Cart::total()->getAmount())->toBe(2500);  // 25.00 as cents
+        expect(Cart::total()->getAmount())->toBe(2500);
     });
 
     it('works with cache storage', function (): void {
@@ -94,7 +94,7 @@ describe('Storage Drivers', function (): void {
         Cart::add('cache-item', 'Cache Item', 35.00, 1);
 
         expect(Cart::get('cache-item'))->not->toBeNull();
-        expect(Cart::total()->getAmount())->toBe(3500);  // 35.00 as cents
+        expect(Cart::total()->getAmount())->toBe(3500);
     });
 
     it('works with database storage', function (): void {
@@ -104,7 +104,7 @@ describe('Storage Drivers', function (): void {
         Cart::add('db-item', 'Database Item', 45.00, 1);
 
         expect(Cart::get('db-item'))->not->toBeNull();
-        expect(Cart::total()->getAmount())->toBe(4500);  // 45.00 as cents
+        expect(Cart::total()->getAmount())->toBe(4500);
     });
 });
 
@@ -115,8 +115,6 @@ describe('Data Integrity', function (): void {
 
     it('maintains item properties after save', function (): void {
         $item = Cart::add('test-item', 'Test Item', 50.00, 2, ['color' => 'red']);
-
-        // Cart auto-persists, no need to call save()
 
         $retrieved = Cart::get('test-item');
         expect($retrieved->id)->toBe('test-item');

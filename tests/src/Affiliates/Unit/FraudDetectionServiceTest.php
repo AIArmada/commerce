@@ -61,7 +61,6 @@ describe('AnalyzeFraud', function (): void {
                 'HTTP_USER_AGENT' => 'Mozilla/5.0 Velocity Test',
             ]);
 
-            // Set cache to simulate previous clicks
             $cacheKey = "fraud:clicks:{$this->affiliate->id}:" . IpHasher::hash('192.168.1.100');
             Cache::put($cacheKey, 5, now()->addHour());
 
@@ -103,11 +102,10 @@ describe('AnalyzeFraud', function (): void {
             ]);
 
             $cacheKey = "fraud:clicks:{$this->affiliate->id}:192.168.1.1";
-            Cache::put($cacheKey, 1000, now()->addHour()); // Way over limit
+            Cache::put($cacheKey, 1000, now()->addHour());
 
             $result = $this->service->analyzeClick((string) $this->affiliate->getKey(), $request->ip(), $request->userAgent());
 
-            // Should not flag because velocity check is disabled
             $velocitySignal = collect($result->signals)->firstWhere('ruleCode', 'CLICK_VELOCITY');
             expect($velocitySignal)->toBeNull();
         });
@@ -149,7 +147,7 @@ describe('AnalyzeFraud', function (): void {
                 'commission_minor' => 1000,
                 'status' => PendingConversion::class,
                 'occurred_at' => now(),
-                'actor_user_id' => 'user-123', // Same user as the affiliate owner
+                'actor_user_id' => 'user-123',
             ]);
 
             Event::fake([FraudSignalDetected::class]);
@@ -164,7 +162,6 @@ describe('AnalyzeFraud', function (): void {
         test('detects conversion velocity violation', function (): void {
             config(['affiliates.fraud.velocity.max_conversions_per_day' => 2]);
 
-            // Create existing conversions for today
             for ($i = 0; $i < 3; $i++) {
                 AffiliateConversion::create([
                     'commission_currency' => 'USD',
@@ -206,7 +203,7 @@ describe('AnalyzeFraud', function (): void {
                 'affiliate_id' => $this->affiliate->id,
                 'affiliate_code' => $this->affiliate->code,
                 'session_id' => 'FAST-SESSION',
-                'first_seen_at' => now()->subSeconds(3), // Only 3 seconds ago
+                'first_seen_at' => now()->subSeconds(3),
                 'last_seen_at' => now(),
             ]);
 
@@ -233,7 +230,7 @@ describe('AnalyzeFraud', function (): void {
         });
 
         test('dispatches FraudSignalDetected event', function (): void {
-            config(['affiliates.fraud.velocity.max_conversions_per_day' => 0]); // Force flag
+            config(['affiliates.fraud.velocity.max_conversions_per_day' => 0]);
 
             $conversion = AffiliateConversion::create([
                 'commission_currency' => 'USD',
@@ -369,7 +366,6 @@ describe('AnalyzeFraud', function (): void {
         });
 
         test('determines severity based on total score', function (): void {
-            // Create signals to reach critical severity
             AffiliateFraudSignal::create([
                 'affiliate_id' => $this->affiliate->id,
                 'rule_code' => 'CRITICAL_SIGNAL',
@@ -404,7 +400,7 @@ test('directly created fraud signals dispatch the detected event', function (): 
 });
 
 test('service analysis dispatches exactly once per created signal', function (): void {
-    config(['affiliates.fraud.velocity.max_conversions_per_day' => 0]); // Force flag
+    config(['affiliates.fraud.velocity.max_conversions_per_day' => 0]);
 
     $conversion = AffiliateConversion::create([
         'commission_currency' => 'USD',

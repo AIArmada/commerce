@@ -118,12 +118,10 @@ abstract class TestCase extends Orchestra
             'expiration_time' => DateInterval::createFromDateString('24 hours'),
         ]);
 
-        // Configure CHIP settings for testing
         $app['config']->set('chip.collect.api_key', 'test_secret_key');
         $app['config']->set('chip.collect.brand_id', 'test_brand_id');
         $app['config']->set('chip.environment', 'sandbox');
 
-        // Configure Cashier CHIP settings
         $app['config']->set('cashier-chip.currency', 'MYR');
         $app['config']->set('cashier-chip.currency_locale', 'ms_MY');
         $app['config']->set('cashier-chip.webhooks.secret', 'test_webhook_secret');
@@ -133,7 +131,6 @@ abstract class TestCase extends Orchestra
         $app['config']->set('cashier-chip.owner.auto_assign_on_create', true);
         $app['config']->set('cashier-chip.owner.validate_billable_owner', false);
 
-        // Configure filament-cashier-chip settings
         $app['config']->set('filament-cashier-chip.navigation.group', 'Billing');
         $app['config']->set('filament-cashier-chip.navigation.badge_color', 'success');
         $app['config']->set('filament-cashier-chip.tables.polling_interval', '45s');

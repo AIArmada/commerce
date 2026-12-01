@@ -193,7 +193,6 @@ class MalaysiaGeographyProvider implements CountryAddressAreaMetadataProvider, C
                 ['name' => 'Hulu Kelang', 'name_type' => 'alternative'],
                 ['name' => 'Ulu Kelang', 'name_type' => 'alternative'],
             ],
-            // Common form for the WPKL book-to-row row.
             'my:subdistrict:state:wilayah-persekutuan-kuala-lumpur:bandar-bandar-baharu-sungai-besi' => [
                 ['name' => 'Bandar Bandar Baru Sungai Besi', 'name_type' => 'alternative'],
             ],
@@ -326,7 +325,6 @@ class MalaysiaGeographyProvider implements CountryAddressAreaMetadataProvider, C
             'my:subdistrict:district:johor:pontian:pontian-kechil' => [
                 ['name' => 'Bandar Pontian', 'name_type' => 'alternative'],
             ],
-            // Common town spellings for the Johor book-to-row bandar/pekan rows.
             'my:subdistrict:district:johor:kluang:bandar-rengam' => [
                 ['name' => 'Renggam', 'name_type' => 'alternative'],
             ],
@@ -398,7 +396,6 @@ class MalaysiaGeographyProvider implements CountryAddressAreaMetadataProvider, C
             'my:subdistrict:district:terengganu:kemaman:cukai' => [
                 ['name' => 'Chukai', 'name_type' => 'alternative'],
             ],
-            // Postal spellings for Terengganu book-to-row rows.
             'my:subdistrict:district:terengganu:kemaman:pekan-air-putih' => [
                 ['name' => 'Ayer Puteh', 'name_type' => 'alternative'],
             ],

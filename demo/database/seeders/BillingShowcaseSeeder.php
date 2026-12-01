@@ -44,7 +44,6 @@ final class BillingShowcaseSeeder extends Seeder
 
         $admin = $owner;
 
-        // Setup admin with CHIP customer ID and payment method
         $this->setupBillableUser($admin, [
             'chip_id' => 'cli_demo_admin_'.Str::random(16),
             'default_pm_id' => 'tok_'.Str::random(32),
@@ -52,7 +51,6 @@ final class BillingShowcaseSeeder extends Seeder
             'pm_last_four' => '4242',
         ]);
 
-        // Create subscriptions for admin - demonstrating different states
         $this->createSubscription($admin, [
             'type' => 'Pro Monthly',
             'chip_status' => SubscriptionStatus::Active,
@@ -69,9 +67,6 @@ final class BillingShowcaseSeeder extends Seeder
             'trial_ends_at' => Carbon::now()->addDays(7),
             'next_billing_at' => Carbon::now()->addDays(7),
         ]);
-
-        // Note: we intentionally only seed subscriptions for the current tenant owner.
-        // Creating subscriptions for other (global) users would violate owner scoping.
     }
 
     /**

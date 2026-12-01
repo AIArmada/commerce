@@ -53,7 +53,7 @@ test('applied_count is incremented when voucher is applied to cart', function ()
         'expires_at' => now()->addMonth(),
     ]);
 
-    $voucher = $voucher->fresh(); // Refresh to get database defaults
+    $voucher = $voucher->fresh();
 
     expect($voucher->applied_count)->toBe(0);
 
@@ -78,18 +78,16 @@ test('applied_count increments multiple times for different sessions', function 
         'expires_at' => now()->addMonth(),
     ]);
 
-    $voucher = $voucher->fresh(); // Refresh to get database defaults
+    $voucher = $voucher->fresh();
 
     expect($voucher->applied_count)->toBe(0);
 
-    // First application
     Cart::add('sku-1', 'Product 1', 100);
     Cart::applyVoucher('MULTI10');
 
     $voucher->refresh();
     expect($voucher->applied_count)->toBe(1);
 
-    // Clear cart and apply again (simulating different session)
     Cart::clear();
     Cart::clearVouchers();
 
@@ -163,11 +161,9 @@ test('getConversionRate calculates correct percentage', function (): void {
         'status' => 'active',
     ]);
 
-    // Apply 5 times
     $voucher->applied_count = 5;
     $voucher->save();
 
-    // Create 2 actual usages
     $voucher->usages()->create([
         'discount_amount' => 1000,
         'currency' => 'MYR',
@@ -184,7 +180,6 @@ test('getConversionRate calculates correct percentage', function (): void {
 
     $voucher->refresh();
 
-    // 2 out of 5 = 40%
     expect($voucher->getConversionRate())->toBe(40.0);
 });
 
@@ -198,11 +193,9 @@ test('getAbandonedCount returns correct count', function (): void {
         'status' => 'active',
     ]);
 
-    // Apply 10 times
     $voucher->applied_count = 10;
     $voucher->save();
 
-    // Create 3 actual usages
     $voucher->usages()->create([
         'discount_amount' => 1000,
         'currency' => 'MYR',
@@ -226,7 +219,6 @@ test('getAbandonedCount returns correct count', function (): void {
 
     $voucher->refresh();
 
-    // 10 applied - 3 redeemed = 7 abandoned
     expect($voucher->getAbandonedCount())->toBe(7);
 });
 
@@ -241,11 +233,9 @@ test('getStatistics returns comprehensive stats', function (): void {
         'usage_limit' => 100,
     ]);
 
-    // Apply 20 times
     $voucher->applied_count = 20;
     $voucher->save();
 
-    // Create 15 actual usages
     for ($i = 0; $i < 15; $i++) {
         $voucher->usages()->create([
             'discount_amount' => 1000,
@@ -292,6 +282,5 @@ test('applied_count is not incremented when tracking is disabled', function (): 
 
     $voucher->refresh();
 
-    // Should still be 0 because tracking is disabled
     expect($voucher->applied_count)->toBe(0);
 });

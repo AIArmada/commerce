@@ -12,10 +12,6 @@ use AIArmada\Shipping\Features\Shipments\States\Delivered;
 use AIArmada\Shipping\Features\Shipments\States\InTransit;
 use AIArmada\Shipping\Features\Shipments\States\Pending;
 
-// ============================================
-// InvalidStatusTransitionException Tests
-// ============================================
-
 describe('InvalidStatusTransitionException', function (): void {
     it('contains from and to statuses', function (): void {
         $shipment = Mockery::mock(Shipment::class);
@@ -41,10 +37,6 @@ describe('InvalidStatusTransitionException', function (): void {
     });
 });
 
-// ============================================
-// ShipmentAlreadyShippedException Tests
-// ============================================
-
 describe('ShipmentAlreadyShippedException', function (): void {
     it('contains shipment reference in message', function (): void {
         $exception = new ShipmentAlreadyShippedException('TEST-001');
@@ -55,10 +47,6 @@ describe('ShipmentAlreadyShippedException', function (): void {
     });
 });
 
-// ============================================
-// ShipmentCreationFailedException Tests
-// ============================================
-
 describe('ShipmentCreationFailedException', function (): void {
     it('contains reason in message', function (): void {
         $exception = new ShipmentCreationFailedException('Invalid address format');
@@ -67,10 +55,6 @@ describe('ShipmentCreationFailedException', function (): void {
         expect($exception->getMessage())->toContain('Failed to create shipment');
     });
 });
-
-// ============================================
-// ShipmentNotCancellableException Tests
-// ============================================
 
 describe('ShipmentNotCancellableException', function (): void {
     it('contains shipment and status in message', function (): void {

@@ -59,7 +59,6 @@ it('PerformanceOverviewWidget builds stats and computes changes', function (): v
         'currency' => 'USD',
     ]);
 
-    // This month
     AffiliateConversion::create([
         'affiliate_id' => $affiliate->getKey(),
         'affiliate_code' => $affiliate->code,
@@ -71,7 +70,6 @@ it('PerformanceOverviewWidget builds stats and computes changes', function (): v
         'occurred_at' => now()->startOfMonth()->addDay(),
     ]);
 
-    // Last month
     AffiliateConversion::create([
         'affiliate_id' => $affiliate->getKey(),
         'affiliate_code' => $affiliate->code,

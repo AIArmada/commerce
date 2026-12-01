@@ -171,7 +171,7 @@ describe('CompositeMatcher', function (): void {
         it('returns true when any matcher matches', function (): void {
             $matcher = CompositeMatcher::any([
                 new SkuMatcher(['SKU001']),
-                new PriceMatcher(minPrice: 5000), // Won't match
+                new PriceMatcher(minPrice: 5000),
             ]);
 
             $item = makeCompositeTestCartItem('1', 'Product', 1000, 1, ['sku' => 'SKU001']);
@@ -181,7 +181,7 @@ describe('CompositeMatcher', function (): void {
 
         it('returns true when second matcher matches', function (): void {
             $matcher = CompositeMatcher::any([
-                new SkuMatcher(['SKU999']), // Won't match
+                new SkuMatcher(['SKU999']),
                 new PriceMatcher(minPrice: 500, maxPrice: 2000),
             ]);
 
@@ -206,8 +206,6 @@ describe('CompositeMatcher', function (): void {
 
             $item = makeCompositeTestCartItem('1', 'Product', 1000);
 
-            // Empty OR returns false (nothing matched)
-            // Actually, based on the code, empty matchers returns true
             expect($matcher->matches($item))->toBeTrue();
         });
     });
@@ -314,7 +312,6 @@ describe('CompositeMatcher', function (): void {
 
     describe('nested composite matchers', function (): void {
         it('supports nested AND within OR', function (): void {
-            // Match: (SKU001 AND price 1000-2000) OR (SKU002)
             $matcher = CompositeMatcher::any([
                 CompositeMatcher::all([
                     new SkuMatcher(['SKU001']),
@@ -327,9 +324,9 @@ describe('CompositeMatcher', function (): void {
             $item2 = makeCompositeTestCartItem('2', 'Product', 500, 1, ['sku' => 'SKU002']);
             $item3 = makeCompositeTestCartItem('3', 'Product', 3000, 1, ['sku' => 'SKU001']);
 
-            expect($matcher->matches($item1))->toBeTrue()  // Matches AND condition
-                ->and($matcher->matches($item2))->toBeTrue() // Matches OR SKU002
-                ->and($matcher->matches($item3))->toBeFalse(); // SKU001 but price too high
+            expect($matcher->matches($item1))->toBeTrue()
+                ->and($matcher->matches($item2))->toBeTrue()
+                ->and($matcher->matches($item3))->toBeFalse();
         });
     });
 });

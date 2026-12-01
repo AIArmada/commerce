@@ -104,13 +104,11 @@ it('prevents cross-tenant metric leakage in Filament Docs widgets', function ():
         return OwnerContext::withOwner($owner, static fn (): Doc => Doc::factory()->create($overrides));
     };
 
-    // Owner A data
     $createDocForOwner($ownerA, ['status' => Draft::class]);
     $createDocForOwner($ownerA, ['status' => Draft::class]);
     $createDocForOwner($ownerA, ['status' => Paid::class, 'paid_at' => now(), 'total_minor' => 100]);
     $createDocForOwner($ownerA, ['status' => Overdue::class, 'total_minor' => 50]);
 
-    // Owner B data (must never be included when scoped to Owner A)
     $createDocForOwner($ownerB, ['status' => Draft::class]);
     $createDocForOwner($ownerB, ['status' => Paid::class, 'paid_at' => now(), 'total_minor' => 999]);
     $createDocForOwner($ownerB, ['status' => Cancelled::class]);
@@ -126,7 +124,6 @@ it('prevents cross-tenant metric leakage in Filament Docs widgets', function ():
         expect($stats[3]->getValue())->toBe(1);
         expect($stats[4]->getValue())->toBe(1);
 
-        // Revenue must be owner-scoped (paid total = 100; overdue outstanding = 50)
         expect($stats[3]->getDescription())->toBe('RM1.00');
         expect($stats[4]->getDescription())->toBe('RM0.50 outstanding');
 

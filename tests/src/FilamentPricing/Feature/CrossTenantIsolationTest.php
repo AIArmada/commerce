@@ -54,7 +54,6 @@ it('scopes filament-pricing dashboard stats to the current owner (optionally inc
         'password' => 'secret',
     ]);
 
-    // Global rows are created with no owner context.
     bindFilamentPricingOwner(null);
 
     OwnerContext::withOwner(null, static function (): void {

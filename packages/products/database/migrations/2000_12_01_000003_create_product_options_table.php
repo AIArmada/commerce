@@ -17,8 +17,8 @@ return new class extends Migration
 
             $table->foreignUuid('product_id');
 
-            $table->string('name'); // e.g., Size, Color, Material
-            $table->string('display_name')->nullable(); // e.g., "Select your size"
+            $table->string('name');
+            $table->string('display_name')->nullable();
             $table->unsignedInteger('position')->default(0);
             $table->string('visibility')->default('visible');
             $table->timestampTz('hidden_at')->nullable();

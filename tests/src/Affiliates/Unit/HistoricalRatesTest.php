@@ -13,7 +13,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Artisan;
 
 beforeEach(function (): void {
-    // Settings cache outlives RefreshDatabase rollbacks within a process.
     Artisan::call('settings:clear-cache');
 });
 
@@ -53,7 +52,6 @@ test('recorded conversions stamp the rate effective at occurred_at', function ()
         'occurred_at' => CarbonImmutable::parse('2026-02-01 12:00:00'),
     ]);
 
-    // Historic MYR->USD rate is 1/4.0, not the current 1/5.0.
     expect($conversion->commission_rate_base)->toBe('USD')
         ->and((float) $conversion->commission_rate_to_base)->toBe(0.25);
 });
@@ -75,7 +73,6 @@ test('baseCommissionMinor prefers the stored rate over live rates', function ():
         'occurred_at' => CarbonImmutable::parse('2026-02-01 12:00:00'),
     ]);
 
-    // 400 * 0.25 = 100; live rate would give 80.
     expect($conversion->fresh()?->baseCommissionMinor())->toBe(100);
 });
 
@@ -110,7 +107,6 @@ test('aggregated period stats use period-end rates, not current rates', function
 
     $stats = app(DailyStatsReader::class)->getAggregatedStats((string) $affiliate->getKey(), $day, $day);
 
-    // Historic: 4000 MYR @ 4.0 = 1000 USD, 800 EUR @ 0.8 = 1000 USD.
     expect($stats['converted'])->toBeTrue()
         ->and($stats['revenue_cents'])->toBe(2000)
         ->and($stats['commission_cents'])->toBe(200);

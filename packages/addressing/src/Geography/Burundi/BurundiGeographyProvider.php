@@ -69,7 +69,6 @@ class BurundiGeographyProvider implements CountryAddressAreaMetadataProvider, Co
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // French is the administrative language.
         return [
             'province' => 'Province',
             'commune' => 'Commune',

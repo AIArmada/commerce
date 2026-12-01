@@ -85,7 +85,7 @@ describe('InventoryBatch', function (): void {
             'expires_at' => now()->addDays(5),
         ]);
 
-        expect($batch->days_until_expiry)->toBe(4); // diffInDays might be off by 1
+        expect($batch->days_until_expiry)->toBe(4);
     });
 
     it('is expired method', function (): void {
@@ -107,7 +107,7 @@ describe('InventoryBatch', function (): void {
             'expires_at' => now()->addDays(10),
         ]);
 
-        expect($batch->daysUntilExpiry())->toBe(9); // diffInDays might be off by 1
+        expect($batch->daysUntilExpiry())->toBe(9);
     });
 
     it('get status enum', function (): void {

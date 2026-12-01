@@ -201,10 +201,6 @@ final class PromotionService implements PromotionServiceInterface
 
         $applicable = collect();
 
-        // Scan the customer's order history at most once per evaluation and
-        // share the resulting per-promotion usage map across every candidate,
-        // instead of re-reading the full history inside the promotion loop.
-        // The scan stays lazy so limit-free evaluations issue no order query.
         $usageCounts = null;
         $usageCountsLoaded = false;
 
@@ -242,9 +238,6 @@ final class PromotionService implements PromotionServiceInterface
             ? $usageCountsLoader()
             : $this->customerPromotionUsageCounts($context, $asOf);
 
-        // Fail closed: when a limit is configured but usage cannot be
-        // determined (guest, missing history, read error), the promotion
-        // does not apply.
         if ($usageCounts === null) {
             return false;
         }

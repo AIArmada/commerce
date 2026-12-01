@@ -138,7 +138,6 @@ final readonly class ProductData
         [$quantityNum, $quantityDen] = self::decimalParts($quantity, 'Product quantity must be numeric.');
         [$taxNum, $taxDen] = self::decimalParts($taxPercent, 'Product tax percent must be numeric.');
 
-        // net = price × quantity − discount, as netNum/netDen.
         $netNum = bcsub(bcmul((string) $priceMinor, $quantityNum), bcmul((string) $discountMinor, $quantityDen));
 
         if (bccomp($netNum, '0') < 0) {
@@ -149,7 +148,6 @@ final readonly class ProductData
             return $totalPriceOverride;
         }
 
-        // total = net × (100 × taxDen + taxNum) / (taxDen × 100).
         $num = bcmul($netNum, bcadd(bcmul('100', $taxDen), $taxNum));
         $den = bcmul($quantityDen, bcmul($taxDen, '100'));
 
@@ -182,7 +180,6 @@ final readonly class ProductData
 
         $rounded = bcdiv(bcadd(bcmul($abs, '2'), $den), bcmul($den, '2'));
 
-        // PHP_INT_MIN has magnitude PHP_INT_MAX + 1 and stays valid.
         if ($negative && $rounded === bcsub('0', (string) PHP_INT_MIN)) {
             return PHP_INT_MIN;
         }
@@ -237,7 +234,6 @@ final readonly class ProductData
 
         $digits = mb_ltrim($text, '0');
 
-        // value = digits × 10^(exponent − decimals).
         $shift = $exponent - $decimals;
 
         if (mb_strlen($digits) > 1024 || abs($shift) > 1024) {

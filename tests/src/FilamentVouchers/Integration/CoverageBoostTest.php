@@ -61,7 +61,6 @@ function makeVouchersTable(): Table
 }
 
 it('builds resources, schemas, tables, relation managers, pages, widgets, and actions', function (): void {
-    // Resources
     foreach ([
         VoucherResource::class,
         VoucherUsageResource::class,
@@ -73,7 +72,6 @@ it('builds resources, schemas, tables, relation managers, pages, widgets, and ac
         expect($resource::getPages())->toBeArray();
     }
 
-    // Schema/table builders
     expect(VoucherForm::configure(Schema::make()))->toBeInstanceOf(Schema::class);
     expect(VoucherInfolist::configure(Schema::make()))->toBeInstanceOf(Schema::class);
     expect(VouchersTable::configure(makeVouchersTable()))->toBeInstanceOf(Table::class);
@@ -82,7 +80,6 @@ it('builds resources, schemas, tables, relation managers, pages, widgets, and ac
     expect(VoucherUsagesTable::configure(makeVouchersTable()))->toBeInstanceOf(Table::class);
     expect(VoucherWalletsTable::configure(makeVouchersTable()))->toBeInstanceOf(Table::class);
 
-    // Relation managers
     foreach ([
         VoucherUsagesRelationManager::class,
         WalletEntriesRelationManager::class,
@@ -91,7 +88,6 @@ it('builds resources, schemas, tables, relation managers, pages, widgets, and ac
         expect($instance->table(makeVouchersTable()))->toBeInstanceOf(Table::class);
     }
 
-    // Resource pages: invoke protected action builders via reflection.
     foreach ([
         EditVoucher::class,
         ListVouchers::class,
@@ -113,7 +109,6 @@ it('builds resources, schemas, tables, relation managers, pages, widgets, and ac
         expect($method->invoke($page))->toBeArray();
     }
 
-    // Standalone pages
     foreach ([
         StackingConfigurationPage::class,
         TargetingConfigurationPage::class,
@@ -121,7 +116,6 @@ it('builds resources, schemas, tables, relation managers, pages, widgets, and ac
         expect(app($page))->toBeInstanceOf($page);
     }
 
-    // Widgets
     foreach ([
         VoucherStatsWidget::class,
         RedemptionTrendChart::class,
@@ -135,7 +129,6 @@ it('builds resources, schemas, tables, relation managers, pages, widgets, and ac
         expect(app($widget))->toBeInstanceOf($widget);
     }
 
-    // Actions
     foreach ([
         ActivateVoucherAction::class,
         PauseVoucherAction::class,
@@ -147,12 +140,10 @@ it('builds resources, schemas, tables, relation managers, pages, widgets, and ac
         expect($action::make())->toBeObject();
     }
 
-    // Extensions
     expect(CartVoucherActions::applyVoucher())->toBeInstanceOf(Action::class);
     expect(CartVoucherActions::showAppliedVouchers())->toBeInstanceOf(Action::class);
     expect(CartVoucherActions::removeVoucher('TEST'))->toBeInstanceOf(Action::class);
 
-    // Plugin
     $panel = Panel::make()->id('admin');
     (new FilamentVouchersPlugin)->register($panel);
 });

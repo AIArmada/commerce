@@ -156,8 +156,6 @@ it('fails closed when billable supports owner scoping but no owner context exist
         'name' => 'Record A3',
     ]);
 
-    // No OwnerResolver binding here: OwnerContext::resolve() returns null.
-    // Since the billable model supports owner scoping, this must fail closed.
     $records = OwnerScopedQuery::apply(TenantRecord::query())
         ->pluck('name')
         ->all();

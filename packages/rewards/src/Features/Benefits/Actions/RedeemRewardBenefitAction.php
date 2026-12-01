@@ -200,10 +200,6 @@ final readonly class RedeemRewardBenefitAction
             return $replay;
         }
 
-        // Item first, then stock, then lots: the canonical benefit order
-        // (grant → item → stock → lots → movements → submission).
-        // Fulfillment takes grant → item → lots, so both converge through
-        // item → lots and no path ever inverts.
         $itemRow = RewardBenefitItem::query()->whereKey($itemId)->lockForUpdate()->first();
 
         if (! $itemRow instanceof RewardBenefitItem) {
@@ -281,8 +277,6 @@ final readonly class RedeemRewardBenefitAction
             $decided,
         );
 
-        // Lots are held by this transaction; pending pieces exist, so
-        // the handoff mark commits atomically with the reservation.
         app(RewardPointsApi::class)->markSubmission(
             $reservationKey,
             RewardReservationSubmissionStatus::Sending->value,

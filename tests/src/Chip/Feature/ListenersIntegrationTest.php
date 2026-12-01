@@ -30,7 +30,6 @@ describe('StoreWebhookData Listener', function (): void {
 
             $this->listener->handle($event);
 
-            // No purchase should be created for payout type
             expect(Purchase::count())->toBe($initialPurchaseCount);
             expect(Purchase::find('payout-123'))->toBeNull();
         });
@@ -40,7 +39,6 @@ describe('StoreWebhookData Listener', function (): void {
                 ->once()
                 ->with('CHIP: Purchase resource must contain a type and ID');
 
-            // Use eventType directly in constructor to bypass PurchaseData validation
             $event = new WebhookReceived(
                 eventType: 'purchase.paid',
                 payload: [

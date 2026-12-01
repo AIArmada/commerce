@@ -96,7 +96,6 @@ final class PostalCsvSamples
 
     public static function assertStructurallyValid(string $countryCode, string $codesPath, string $linksPath): void
     {
-        // --- Codes pass: streamed, no DB. ---
         $codes = [];
         $codeCount = 0;
         $dupeCount = 0;
@@ -109,7 +108,6 @@ final class PostalCsvSamples
             $code = mb_strtoupper(mb_trim((string) ($row[1] ?? '')));
 
             if ($code === '') {
-                // Blank rows are skipped, mirroring CsvPostalCodeSource.
                 continue;
             }
 
@@ -139,7 +137,6 @@ final class PostalCsvSamples
         expect($mismatchCount)->toBe(0, "{$mismatchCount} rows with wrong country: " . implode(', ', $mismatchSample));
         expect($dupeCount)->toBe(0, "{$dupeCount} duplicate codes, e.g. " . implode(', ', $dupeSample));
 
-        // --- Areas set: small file, loaded once. ---
         $slug = basename($codesPath, '-postal-codes.csv');
         $areasPath = dirname($codesPath) . '/' . $slug . '-address-areas.csv';
 
@@ -161,7 +158,6 @@ final class PostalCsvSamples
 
         expect($areaCount)->toBeGreaterThan(0, "Areas file for {$slug} must not be empty.");
 
-        // --- Links pass: streamed, referential + primary checks. ---
         $unknownCodeCount = 0;
         $unknownCodeSample = [];
         $unknownAreaCount = 0;
@@ -174,7 +170,6 @@ final class PostalCsvSamples
             $areaSourceId = mb_trim((string) ($row[1] ?? ''));
 
             if ($code === '' || $areaSourceId === '') {
-                // Blank rows are skipped, mirroring CsvPostalCodeSource.
                 continue;
             }
 
@@ -201,8 +196,6 @@ final class PostalCsvSamples
             }
         }
 
-        // A header-only links file is valid: codes-only overlays import the
-        // codes with no area links (CsvPostalCodeSource covers this).
         expect($unknownCodeCount)->toBe(0, "{$unknownCodeCount} links to unknown postcodes, e.g. " . implode(', ', $unknownCodeSample));
         expect($unknownAreaCount)->toBe(0, "{$unknownAreaCount} links to unknown areas, e.g. " . implode(', ', $unknownAreaSample));
 
@@ -235,8 +228,6 @@ final class PostalCsvSamples
 
     public static function importSample(AddressCountry $country, string $countryCode, string $codesPath, string $linksPath): void
     {
-        // Deterministic stride over the codes file so the DB import stays
-        // bounded while still covering head, tail, and unlinked codes.
         $ordered = [];
 
         foreach (self::streamRows($codesPath) as $row) {
@@ -380,8 +371,6 @@ final class PostalCsvSamples
             }
         }
 
-        // The structural test proves every link resolves; a leftover here
-        // means the fixture is broken, not the import.
         expect($wanted)->toBe([], 'Sampled links reference areas missing from the areas file, e.g. ' . implode(', ', array_slice(array_keys($wanted), 0, self::VIOLATION_SAMPLE)));
 
         AddressArea::query()->insert($stubs);

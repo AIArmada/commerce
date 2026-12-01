@@ -58,7 +58,6 @@ class ChipPayment implements PaymentContract
             return ! $this->payment->isPaid();
         }
 
-        // CHIP pending statuses
         return in_array(PurchaseStatus::from($this->payment->status), [
             PurchaseStatus::CREATED,
             PurchaseStatus::SENT,
@@ -82,7 +81,6 @@ class ChipPayment implements PaymentContract
             return $this->payment->isPaid();
         }
 
-        // CHIP paid statuses
         return PurchaseStatus::from($this->payment->status)->isSuccessful();
     }
 
@@ -96,7 +94,6 @@ class ChipPayment implements PaymentContract
             return false;
         }
 
-        // CHIP failure statuses
         return in_array(PurchaseStatus::from($this->payment->status), [PurchaseStatus::ERROR, PurchaseStatus::BLOCKED], true);
     }
 

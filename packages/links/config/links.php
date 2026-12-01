@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 return [
-    /* Database */
     'database' => [
         'table_prefix' => '',
         'json_column_type' => env('LINKS_JSON_COLUMN_TYPE', 'jsonb'),
@@ -13,21 +12,18 @@ return [
         ],
     ],
 
-    /* Defaults */
     'defaults' => [
         'slug_length' => 7,
         'slug_alphabet' => 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789',
         'redirect_status' => 302,
     ],
 
-    /* Owner */
     'owner' => [
         'enabled' => env('LINKS_OWNER_ENABLED'),
         'include_global' => env('LINKS_OWNER_INCLUDE_GLOBAL'),
         'auto_assign_on_create' => env('LINKS_OWNER_AUTO_ASSIGN_ON_CREATE'),
     ],
 
-    /* Features / Behavior */
     'features' => [
         'tracking' => [
             'ip' => [
@@ -63,7 +59,6 @@ return [
         ],
     ],
 
-    /* HTTP */
     'routing' => [
         'prefix' => 'go',
         'domain' => null,

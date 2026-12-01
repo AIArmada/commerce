@@ -20,8 +20,6 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 
 beforeEach(function (): void {
-    // Gate treats zero-arg callbacks as guest-disallowed; the nullable
-    // $user parameter is what lets this before-hook run unauthenticated.
     Gate::before(fn (?object $user): bool => true);
 });
 
@@ -54,9 +52,6 @@ function createShortfallHeldConversion(string $code, int $commissionMinor = 5000
 
 function drainShortfallHolding(AffiliateBalance $balance, int $holdingMinor): void
 {
-    // Legacy divergence: the shared pool holds less than the sum of
-    // recorded per-conversion holds (pre-held_minor over-release).
-    // Lifetime is untouched — creation already recognized the money.
     DB::table($balance->getTable())->where('id', $balance->getKey())->update([
         'holding_minor' => $holdingMinor,
     ]);
@@ -167,7 +162,6 @@ test('reversing a held conversion zeroed after recording releases its hold', fun
     $conversion = createShortfallHeldConversion('SHORT006');
     $affiliate = Affiliate::query()->findOrFail($conversion->affiliate_id);
 
-    // Downward adjustment to zero after the hold was recorded.
     $conversion->forceFill(['commission_minor' => 0])->save();
 
     app(ReverseAffiliateConversion::class)->handle($conversion->fresh(), 'chargeback');

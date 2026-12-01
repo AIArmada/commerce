@@ -24,7 +24,6 @@ return new class extends Migration
             $table->string('status', 24);
             $table->string('download_url', 500)->nullable();
 
-            // Lifecycle timestamps from API (unix seconds)
             $table->bigInteger('began_on')->nullable();
             $table->bigInteger('finished_on')->nullable();
             $table->bigInteger('created_on');

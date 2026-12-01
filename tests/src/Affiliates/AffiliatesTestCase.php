@@ -46,8 +46,6 @@ abstract class AffiliatesTestCase extends Orchestra
     {
         parent::setUp();
 
-        // Reset any leaked static unguarded state from a previous test so every
-        // test starts at the framework default (guarded). Mirrors the base case.
         Model::reguard();
 
         Schema::dropIfExists('users');

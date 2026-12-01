@@ -99,7 +99,6 @@ describe('StandardCostService', function (): void {
     it('calculate variance favorable', function (): void {
         $this->service->setStandardCost($this->item, 1000, CarbonImmutable::now());
 
-        // Actual cost is lower than standard = favorable
         $variance = $this->service->calculateVariance($this->item, 800);
 
         expect($variance['variance'])->toBe(-200);
@@ -109,7 +108,6 @@ describe('StandardCostService', function (): void {
     it('calculate variance unfavorable', function (): void {
         $this->service->setStandardCost($this->item, 1000, CarbonImmutable::now());
 
-        // Actual cost is higher than standard = unfavorable
         $variance = $this->service->calculateVariance($this->item, 1200);
 
         expect($variance['variance'])->toBe(200);

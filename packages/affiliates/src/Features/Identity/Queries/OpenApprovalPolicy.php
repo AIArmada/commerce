@@ -60,11 +60,6 @@ final readonly class OpenApprovalPolicy implements QualifiesForOpenApproval
             return false;
         }
 
-        // Unresolved signals block regardless of age: the risk profile's
-        // 30-day window would let a stale Detected signal through. Never
-        // re-run analyzeConversion here; it persists new signals on every
-        // call, while record-time screening already ran (its rejections
-        // arrive as Rejected conversions, excluded above).
         return ! $this->fraud->hasUnresolvedSignals((string) $affiliate->getKey());
     }
 }

@@ -2,10 +2,6 @@
 
 declare(strict_types=1);
 
-// Permanent race worker for RewardLedgerRaceTest. Executed only as a standalone
-// OS process (`php RewardLedgerRaceWorker.php --database=... ...`); returns
-// immediately when merely included, so test runners never execute it.
-
 use AIArmada\Rewards\Data\RewardBeneficiaryRole;
 use AIArmada\Rewards\Data\RewardComponent;
 use AIArmada\Rewards\Data\RewardSourceCorrectionStatus;
@@ -97,7 +93,6 @@ config(['database.connections.rewards_ledger_race' => $workerConfig]);
 DB::purge('rewards_ledger_race');
 DB::setDefaultConnection('rewards_ledger_race');
 
-// File barrier: both slots start the critical section together.
 file_put_contents($readyDir . '/ready-' . $slot, (string) $slot);
 
 $deadline = microtime(true) + 25.0;
@@ -136,9 +131,6 @@ $buildFact = static function (array $raw): RewardSourceFact {
 };
 
 try {
-    // Mixed-mode races nest each mode's keys under its mode name so shared
-    // key names (points, occurred_at) never clash; single-mode races keep
-    // the historical flat payload.
     $scoped = static function (string $mode, array $payload): array {
         return isset($payload[$mode]) && is_array($payload[$mode]) ? $payload[$mode] : $payload;
     };
@@ -496,8 +488,6 @@ try {
         'reverse' => (function () use ($payload, $scoped): array {
             $p = $scoped('reverse', $payload);
 
-            // FIXTURE attestation only: scripted voidable keys exercise the
-            // real reversal transaction — never host provider integration.
             $resolver = new FakeRewardReservationResolver(array_values((array) ($p['voidable'] ?? [])));
 
             $award = (new TransitionRewardAwardAction(null, null, $resolver))->handle(

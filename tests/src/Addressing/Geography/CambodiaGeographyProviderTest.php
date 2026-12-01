@@ -38,12 +38,10 @@ it('links 1633 commune postcodes with the B16 Samraong remap and remap blocks', 
 
     $byCode = $postcodes->groupBy->code;
 
-    // 240401-05 are Oddar Meanchey district-04 communes (NIS 220401-05), not Takeo's.
     foreach (['240401', '240402', '240403', '240404', '240405'] as $code) {
         expect($byCode->get($code)->first()->areaSourceId)->toBe('kh:municipality:samraong');
     }
 
-    // Stale NIS-2009 code, Ou Krasar gap, and district-base codes excluded.
     foreach (['141006', '220102', '120100', '070900', '230200'] as $bad) {
         expect($byCode->has($bad))->toBeFalse();
     }

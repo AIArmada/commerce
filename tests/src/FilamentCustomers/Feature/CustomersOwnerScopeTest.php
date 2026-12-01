@@ -87,7 +87,6 @@ it('apply returns only owner rows when owner is resolved and model has no scopeF
 
     $tableName = (new Customer)->getTable();
 
-    // Bypass model events (which may auto-assign owner columns) to create a truly-global row.
     DB::table($tableName)->insert([
         'id' => (string) Str::uuid(),
         'first_name' => 'Global',

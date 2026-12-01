@@ -12,8 +12,6 @@ it('pins the verified Barbados tree of 11 parishes', function (): void {
     expect($areas->where('type', 'parish'))->toHaveCount(11)
         ->and($areas->where('level', 1))->toHaveCount(11);
 
-    // ISO 3166-2:BB codes, exact set (Christ Church first, then
-    // Saints alphabetical).
     expect($byId->get('bb:parish:christ-church')->code)->toBe('01')
         ->and($byId->get('bb:parish:saint-andrew')->code)->toBe('02')
         ->and($byId->get('bb:parish:saint-george')->code)->toBe('03')
@@ -33,7 +31,6 @@ it('bundles the 1176 Barbadian postcodes with 9 BB23 dual splits', function (): 
 
     $postcodes = $source->postalCodes()->collect();
 
-    // 1176 codes / 1185 links: the 9 BB23 duals.
     expect($postcodes)->toHaveCount(1185)
         ->and($postcodes->pluck('code')->unique())->toHaveCount(1176)
         ->and($postcodes->every(static fn ($row): bool => (bool) preg_match('/^BB\\d{5}$/', (string) $row->code)))->toBeTrue()
@@ -43,10 +40,6 @@ it('bundles the 1176 Barbadian postcodes with 9 BB23 dual splits', function (): 
 
     $primary = $postcodes->where('isPrimary', true)->keyBy->code;
 
-    // Office base anchors (18 district post offices share 16 x00
-    // codes): GPO Cheapside BB11000, Welches BB13000, Worthing
-    // BB15000, Airport/Seawell BB16000, Oistins BB17000, Speightstown
-    // BB26000 (also a finder row: "St. Peter Post Office").
     expect((string) $primary->get('BB11000')->areaSourceId)->toBe('bb:parish:saint-michael')
         ->and((string) $primary->get('BB13000')->areaSourceId)->toBe('bb:parish:saint-michael')
         ->and((string) $primary->get('BB15000')->areaSourceId)->toBe('bb:parish:christ-church')
@@ -54,7 +47,6 @@ it('bundles the 1176 Barbadian postcodes with 9 BB23 dual splits', function (): 
         ->and((string) $primary->get('BB17000')->areaSourceId)->toBe('bb:parish:christ-church')
         ->and((string) $primary->get('BB26000')->areaSourceId)->toBe('bb:parish:saint-peter');
 
-    // Block-purity anchors: every block is single-parish except BB23.
     expect((string) $primary->get('BB14001')->areaSourceId)->toBe('bb:parish:saint-michael')
         ->and((string) $primary->get('BB18034')->areaSourceId)->toBe('bb:parish:saint-philip')
         ->and((string) $primary->get('BB19001')->areaSourceId)->toBe('bb:parish:saint-george')
@@ -65,15 +57,12 @@ it('bundles the 1176 Barbadian postcodes with 9 BB23 dual splits', function (): 
         ->and((string) $primary->get('BB25001')->areaSourceId)->toBe('bb:parish:saint-andrew')
         ->and((string) $primary->get('BB27193')->areaSourceId)->toBe('bb:parish:saint-lucy');
 
-    // BB23 single-parish legs: the St Thomas pair and St Michael run.
     expect((string) $primary->get('BB23025')->areaSourceId)->toBe('bb:parish:saint-thomas')
         ->and((string) $primary->get('BB23026')->areaSourceId)->toBe('bb:parish:saint-thomas')
         ->and((string) $primary->get('BB23028')->areaSourceId)->toBe('bb:parish:saint-michael')
         ->and((string) $primary->get('BB23034')->areaSourceId)->toBe('bb:parish:saint-michael')
         ->and((string) $primary->get('BB23001')->areaSourceId)->toBe('bb:parish:saint-james');
 
-    // Dual primaries follow the finder district majority (BB23027 is
-    // a 1v1 tie broken by block context: BB23 is a St James series).
     expect((string) $primary->get('BB23006')->areaSourceId)->toBe('bb:parish:saint-james')
         ->and((string) $primary->get('BB23027')->areaSourceId)->toBe('bb:parish:saint-james')
         ->and((string) $primary->get('BB23037')->areaSourceId)->toBe('bb:parish:saint-michael');
@@ -91,7 +80,6 @@ it('bundles the 1176 Barbadian postcodes with 9 BB23 dual splits', function (): 
         ->and((string) $secondaries->where('code', 'BB23037')->first()->areaSourceId)->toBe('bb:parish:saint-james')
         ->and((string) $secondaries->where('code', 'BB23040')->first()->areaSourceId)->toBe('bb:parish:saint-michael');
 
-    // Held out: BB190215 (6-digit Todds Land typo; no safe retarget).
     expect($primary->has('BB190215'))->toBeFalse();
 
     $counts = $primary->countBy(static fn ($row): string => (string) $row->areaSourceId);

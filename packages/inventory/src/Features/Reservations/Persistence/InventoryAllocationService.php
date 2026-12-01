@@ -165,7 +165,6 @@ final class InventoryAllocationService implements CartStockReservations
             }
 
             if ($remaining > 0) {
-                // The enclosing transaction rolls back every allocation and stock update.
                 $allocatedQuantity = $quantity - $remaining;
 
                 throw new InsufficientInventoryException(

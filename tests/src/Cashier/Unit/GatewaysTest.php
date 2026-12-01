@@ -22,8 +22,6 @@ use Laravel\Cashier\Http\Controllers\WebhookController;
 uses(CashierTestCase::class);
 
 describe('Gateways', function (): void {
-    /* AbstractGateway structure + stripe name/currency/contract removed; covered by AbstractGatewayTest + GatewayManagerTest. */
-
     describe('StripeGateway', function (): void {
         it('extends AbstractGateway', function (): void {
             $gateway = $this->gatewayManager->gateway('stripe');
@@ -75,8 +73,6 @@ describe('Gateways', function (): void {
     });
 
     describe('ChipGateway', function (): void {
-        /* Chip name/currency removed; covered by GatewayManagerTest + AbstractGatewayTest. */
-
         it('extends AbstractGateway', function (): void {
             $gateway = $this->gatewayManager->gateway('chip');
 

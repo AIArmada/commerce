@@ -43,7 +43,6 @@ final readonly class SeedAddressCountriesAction implements CountryDatasetSeeder
         $skipped = 0;
         $total = count($raw);
 
-        // One query replaces a SELECT per row.
         $countryClass = ModelResolver::countryClass();
         $existingByIso2 = $countryClass::query()->lockForUpdate()->get()->keyBy('iso2');
 

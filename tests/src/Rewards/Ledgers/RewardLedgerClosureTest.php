@@ -99,8 +99,6 @@ it('A binds refund identity to its linked debit and rolls back failed claims', f
     expect(fn () => RefundRewardPointsAction::run('refund:cl-a3', 'spend:cl-a3-2', 10, 'relink', CarbonImmutable::parse('2026-06-06T00:00:00Z')))
         ->toThrow(InvalidArgumentException::class, 'different debit aggregate');
 
-    // A failed allocation (over the unrefunded remainder) rolls its claim
-    // back with everything else: no orphan operation row survives.
     expect(fn () => RefundRewardPointsAction::run('refund:cl-a3-fail', 'spend:cl-a3-1', 99, 'over', CarbonImmutable::parse('2026-06-07T00:00:00Z')))
         ->toThrow(InvalidArgumentException::class, 'unrefunded debited amount');
 
@@ -224,8 +222,6 @@ it('B refuses milestone fulfillment after a contributor correction until the hoo
 
     expect($award->status)->toBe(RewardAwardStatus::Approved);
 
-    // A contributor cancels after achievement but before fulfillment: the
-    // fulfillment refuses even though the hook has not run yet.
     $reader->seed(RewardLedgerFixtures::fact('src-cl-b3-1', $memberId, '2026-06-10T00:00:00Z', 'attendance', ['isCancelled' => true]));
 
     expect(fn () => (new TransitionRewardAwardAction(null, $reader))->handle($award, RewardAwardStatus::Fulfilled, 'user', $staff, 'staff', 'fulfill', null, null, CarbonImmutable::parse('2026-06-18T00:00:00Z')))
@@ -233,8 +229,6 @@ it('B refuses milestone fulfillment after a contributor correction until the hoo
 
     expect($award->refresh()->status)->toBe(RewardAwardStatus::Approved);
 
-    // The hook revokes the corrected contribution; the above-target cycle
-    // stays achieved and fulfillment succeeds on the remaining evidence.
     $bad = RewardMilestoneContribution::query()->where('source_business_key', 'src-cl-b3-1')->firstOrFail();
     InvalidateRewardMilestoneContributionAction::run($bad, 'user', $staff, 'staff', 'source-cancelled', CarbonImmutable::parse('2026-06-18T00:00:00Z'));
 
@@ -305,7 +299,6 @@ it('B clears only targeted merit gates on overturn and never published rules', f
 
     expect($result->outcome)->toBe(RewardEvaluationOutcome::Rejected);
 
-    // Verified but fraud-suspect: overturn without the targeted gate refuses.
     $reader->seed(RewardLedgerFixtures::fact('src-cl-b5', $memberId, '2026-06-12T00:00:00Z', 'attendance', ['fraudStatus' => RewardSourceFraudStatus::Suspect]));
 
     $opened = OpenRewardAppealAction::run($result->award, 'user', $memberId, 'member', 'please', null, CarbonImmutable::parse('2026-06-20T00:00:00Z'));
@@ -325,7 +318,6 @@ it('B clears only targeted merit gates on overturn and never published rules', f
         ->and($result->award->refresh()->status)->toBe(RewardAwardStatus::Approved)
         ->and(RewardSourceComponentClaim::query()->count())->toBe(1);
 
-    // Merit evidence on a non-overturn path is refused, never silently kept.
     [$program2, , , $member2] = RewardLedgerFixtures::seedActiveEnrolled('closure-b5b');
     $reader2 = new FakeRewardSourceFactReader;
     $reader2->seed(RewardLedgerFixtures::fact('src-cl-b5b', $member2, '2026-06-12T00:00:00Z', 'attendance', ['isAmbiguousDevice' => true]));

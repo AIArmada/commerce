@@ -69,7 +69,6 @@ class AustriaGeographyProvider implements CountryAddressAreaMetadataProvider, Co
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Austrian administrative terms (Bundesland, unlike Germany's Land).
         return [
             'state' => 'Bundesland',
             'district' => 'Bezirk',

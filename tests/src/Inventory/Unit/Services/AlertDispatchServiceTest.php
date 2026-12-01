@@ -62,7 +62,6 @@ describe('AlertDispatchService', function (): void {
             'alert_status' => AlertStatus::LowStock->value,
         ]);
 
-        // No notification class registered
         $this->service->dispatchAlert($level, AlertStatus::LowStock);
 
         Notification::assertNothingSent();
@@ -132,7 +131,6 @@ describe('AlertDispatchService', function (): void {
     });
 
     it('get critical alerts', function (): void {
-        // Create critical alert
         InventoryLevel::factory()->create([
             'inventoryable_type' => $this->item->getMorphClass(),
             'inventoryable_id' => $this->item->getKey(),
@@ -141,7 +139,6 @@ describe('AlertDispatchService', function (): void {
             'last_alert_at' => now(),
         ]);
 
-        // Create non-critical alert
         $location2 = InventoryLocation::factory()->create();
         InventoryLevel::factory()->create([
             'inventoryable_type' => $this->item->getMorphClass(),

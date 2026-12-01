@@ -20,11 +20,11 @@ return new class extends Migration
             $table->foreignUuid('cart_id');
             $table->foreignUuid('cart_item_id')->nullable()->index();
             $table->string('name');
-            $table->string('type'); // discount, tax, fee, shipping, etc.
-            $table->string('target'); // subtotal, total, price, etc.
-            $table->{$jsonType}('target_definition'); // structured scope/phase/application
-            $table->string('value'); // percentage or fixed amount
-            $table->string('operator')->nullable(); // +, -, *, /, %
+            $table->string('type');
+            $table->string('target');
+            $table->{$jsonType}('target_definition');
+            $table->string('value');
+            $table->string('operator')->nullable();
             $table->boolean('is_charge')->default(false);
             $table->boolean('is_dynamic')->default(false);
             $table->boolean('is_discount')->default(false);
@@ -34,7 +34,7 @@ return new class extends Migration
             $table->{$jsonType}('rules')->nullable();
             $table->integer('order')->default(0);
             $table->{$jsonType}('attributes')->nullable();
-            $table->string('item_id')->nullable()->index(); // Cart item ID this applies to (if item-level)
+            $table->string('item_id')->nullable()->index();
             $table->timestampsTz();
 
             $table->index(['cart_id', 'name']);

@@ -319,8 +319,6 @@ it('restores scope state onto the request captured at entry when the request is 
             app()->instance('request', $requestB);
         });
 
-        // The callback left the swapped-in request active; the finally must
-        // still have restored state onto the captured request only.
         expect($requestB->attributes->has(OwnerContext::REQUEST_KEY))->toBeFalse()
             ->and($requestA->attributes->get(OwnerContext::REQUEST_KEY))->toBe([
                 'hasOverride' => false,
@@ -362,8 +360,6 @@ it('applies non-HTTP team id changes to the active scoped override only', functi
     try {
         $resolver = new OwnerContextTeamResolver;
 
-        // No active scope: the call is ignored instead of crashing or
-        // persisting process-wide owner state.
         $resolver->setPermissionsTeamId($ownerA->getKey());
 
         expect($resolver->getPermissionsTeamId())->toBeNull()

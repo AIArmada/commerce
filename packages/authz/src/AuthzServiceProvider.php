@@ -316,7 +316,6 @@ final class AuthzServiceProvider extends PackageServiceProvider
 
     private function registerBladeDirectives(): void
     {
-        // callAfterResolving also fires when blade.compiler resolved before boot.
         $this->callAfterResolving('blade.compiler', function (BladeCompiler $blade): void {
             $blade->directive('impersonating', function (): string {
                 return '<?php if (\\AIArmada\\Authz\\is_impersonating()) : ?>';

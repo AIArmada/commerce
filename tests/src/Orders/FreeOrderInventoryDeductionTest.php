@@ -277,10 +277,6 @@ it('deducts stock exactly once for a free order end to end', function (): void {
 
     (new FreeOrderConfirmed($order))->handle();
 
-    // Drive the queued deduction chain directly: the suite does not load
-    // the provider registrations, and the seam-to-event link is proven by
-    // the scheduling test above. Deliver twice: duplicate events must not
-    // double-deduct.
     Event::listen(InventoryDeductionRequired::class, DeductInventoryFromOrder::class);
     $listener = app(DeductInventoryOnPaymentConfirmed::class);
     $listener->handle(new OrderProcessingStarted($order, (string) $order->getKey(), 'free'));

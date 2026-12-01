@@ -18,7 +18,6 @@ it('names the Morobe district Bulolo without the article suffix', function (): v
     $areas = app(PapuaNewGuineaGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
 
-    // WP canonical title is "Bulolo District"; Bulolo_District was an artifact.
     expect($byId->get('pg:district:bulolo')->name)->toBe('Bulolo')
         ->and($byId->has('pg:district:bulolo-district'))->toBeFalse();
 });
@@ -30,8 +29,6 @@ it('pins the five Post PNG office fills', function (): void {
     $postcodes = $source->postalCodes()->collect();
     $single = static fn (string $code): string => $postcodes->where('code', $code)->sole()->areaSourceId;
 
-    // Gordons (PNGEC 2022 schedule: under NORTH-EAST header), Tabubil (North
-    // Fly LLG table), DWU (Madang seat town), Kokopo + Lihir (seat / island).
     expect($single('135'))->toBe('pg:district:port-moresby-north-east')
         ->and($single('332'))->toBe('pg:district:north-fly')
         ->and($single('512'))->toBe('pg:district:madang')

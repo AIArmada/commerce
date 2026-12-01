@@ -48,21 +48,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Event;
 
-/*
-|--------------------------------------------------------------------------
-| CHK-08: attempt outcomes and recovery are authoritative
-|--------------------------------------------------------------------------
-|
-| An uncertain creation response (gateway I/O failed after the provider may
-| have accepted the charge) must stay recoverable: the same generation,
-| provider, request identity, and idempotency key reconcile it, even at the
-| new-charge retry limit, and no failure compensation runs before payment
-| truth is known. A verified callback failure must become the attempt's
-| durable outcome so a retry can release a new generation when budget
-| permits. Known non-terminal outcomes must not be mistaken for failures.
-|
-*/
-
 beforeEach(function (): void {
     Model::clearBootedModels();
 });
@@ -530,8 +515,6 @@ describe('uncertain attempt outcomes', function (): void {
         Event::assertNotDispatched(CheckoutFailed::class);
         Event::assertNotDispatched(CheckoutStepFailed::class);
 
-        // An ordinary duplicate caller observes the uncertain attempt instead
-        // of driving a second gateway call.
         $duplicate = $service->processCheckout($pending->fresh());
 
         expect($duplicate->success)->toBeFalse()
@@ -539,7 +522,6 @@ describe('uncertain attempt outcomes', function (): void {
             ->and($duplicate->metadata['reconciliation'] ?? null)->toBeTrue()
             ->and($tracker->creates)->toBe(1);
 
-        // The public recovery reconciles the same frozen attempt identity.
         $recovered = $service->retryPayment(chk08KeepPrepStepsValid($session->fresh()));
 
         expect($recovered->requiresRedirect())->toBeTrue()
@@ -581,8 +563,6 @@ describe('uncertain attempt outcomes', function (): void {
         expect($session->fresh()->status)->toBeInstanceOf(PaymentProcessing::class)
             ->and($session->fresh()->payment_attempts)->toBe(1);
 
-        // Budget is exhausted for new charges, but reconciling the uncertain
-        // attempt is not a new charge and must still run.
         $reconciled = $service->retryPayment(chk08KeepPrepStepsValid($session->fresh()));
 
         expect($reconciled->success)->toBeFalse()
@@ -597,8 +577,6 @@ describe('uncertain attempt outcomes', function (): void {
             ->and(data_get($failed->payment_data, 'payment_attempt_outcome.status'))->toBe(PaymentStatus::Failed->value)
             ->and(data_get($failed->payment_data, 'payment_attempt_outcome.definitive'))->toBeTrue();
 
-        // Now the attempt is definitively failed on an exhausted budget: no
-        // new generation may be released.
         expect(fn (): CheckoutResult => $service->retryPayment($failed->fresh()))
             ->toThrow(PaymentException::class);
 
@@ -742,8 +720,6 @@ describe('uncertain attempt outcomes', function (): void {
         Event::assertNotDispatched(CheckoutFailed::class);
         Event::assertNotDispatched(CheckoutStepFailed::class);
 
-        // A duplicate caller observes; the in-flight charge is never re-posted
-        // and never mistaken for a failure.
         $duplicate = $service->processCheckout($pending->fresh());
 
         expect($duplicate->success)->toBeFalse()
@@ -776,9 +752,6 @@ describe('uncertain attempt outcomes', function (): void {
         };
 
         $processor = chk08Processor(function (CheckoutSession $session, PaymentRequest $request) use ($tracker, $holder): PaymentResult {
-            // While the first recovery is still in its gateway call, a second
-            // worker attempts the same recovery. The row lock cannot span the
-            // gateway I/O, so both must reconcile the same frozen attempt.
             if (! $holder->competed && $tracker->creates === 2) {
                 $holder->competed = true;
                 $tracker->competed = $holder->service?->retryPayment(CheckoutSession::find($session->getKey()));
@@ -813,7 +786,6 @@ describe('uncertain attempt outcomes', function (): void {
             ->and($stillPending->payment_attempts)->toBe(1)
             ->and($stillPending->getCompensationLog())->toBe([]);
 
-        // A later repeat recovery still reconciles the same generation.
         $service->retryPayment($stillPending->fresh());
 
         expect($tracker->creates)->toBe(4)

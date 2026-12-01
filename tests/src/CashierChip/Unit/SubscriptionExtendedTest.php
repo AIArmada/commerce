@@ -306,7 +306,6 @@ describe('SubscriptionExtended', function (): void {
         $user = $this->createUser(['chip_id' => 'cli_123']);
         $subscription = Subscription::factory()->for($user, 'owner')->create();
 
-        // Add an item
         SubscriptionItem::factory()->for($subscription)->create([
             'chip_price' => 'price_123',
             'unit_amount' => 1000,

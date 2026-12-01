@@ -349,8 +349,6 @@ final class DefaultEventCheckInService implements EventCheckInService
             throw new InvalidArgumentException('The performed_by type and id must both be present or both be null.');
         }
 
-        // Performer types stay opaque strings: hosts record staff actors under
-        // short morph aliases that this package cannot resolve.
         if ($performerType !== null && (! is_string($performerType) || mb_trim($performerType) === '' || mb_strlen($performerType) > 255)) {
             throw new InvalidArgumentException('The performed_by type must be a non-empty string.');
         }

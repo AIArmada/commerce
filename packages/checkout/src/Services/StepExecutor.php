@@ -159,10 +159,6 @@ final readonly class StepExecutor
                 ->withExecutionOrigin($origin);
         }
 
-        // Guard the initial beginStep() write: an observing process must not
-        // rewrite the winner's step map/current-step pointer before it
-        // discovers it lacks ownership. The ownership read and the write
-        // share the session row lock so a winner cannot arrive between them.
         if (! $this->attemptManager()->beginStepIfOwned($session, $identifier, $origin)) {
             return StepResult::observed($identifier, 'Payment result was superseded by a concurrent update', [
                 'payment_claim' => 'observed',
@@ -176,9 +172,6 @@ final readonly class StepExecutor
         }
 
         if ($result->isObserved()) {
-            // Another flow owns this step's outcome; keep the previous state
-            // and stay quiet so a concurrent observer cannot mark the step
-            // completed or failed on the winner's behalf.
             return $result;
         }
 
@@ -301,9 +294,6 @@ final readonly class StepExecutor
                 continue;
             }
 
-            // Recheck before invoking the side effect, not only when the
-            // result is recorded. A recovery that lands before this point
-            // must leave no refund, void, or shared-resource release behind.
             if ($operation !== null && ! $this->attemptManager()->failureOperationStillAuthorized($session, $operation)) {
                 return $results;
             }

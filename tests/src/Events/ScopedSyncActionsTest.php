@@ -54,7 +54,6 @@ function seedScopeInvolvement(Event $event, ?string $occurrenceId, ?string $sess
     ]);
 }
 
-// Owner isolation: a child scope owned by another owner cannot be synced.
 it('rejects involvement syncs for session scopes outside the owner boundary', function (): void {
     $other = User::factory()->create();
 
@@ -90,7 +89,6 @@ it('rejects classification syncs for session scopes outside the owner boundary',
     });
 })->throws(AuthorizationException::class);
 
-// Forged persisted child: dirty in-memory attributes must not redirect writes.
 it('writes involvement rows to the stored event when the session model is forged in memory', function (): void {
     OwnerContext::withOwner($this->owner, function (): void {
         $otherEvent = Event::factory()->create();
@@ -136,7 +134,6 @@ it('writes classification rows to the stored event when the session model is for
     });
 });
 
-// Null occurrence: each canonical scope only replaces its own rows.
 it('keeps occurrence and session involvement rows when syncing the null-occurrence event scope', function (): void {
     OwnerContext::withOwner($this->owner, function (): void {
         seedScopeInvolvement($this->event, null, null, 'speaker', 'Event Speaker');
@@ -206,7 +203,6 @@ it('keeps event classification rows when syncing the session scope', function ()
     });
 });
 
-// Managed roles: empty filters reject, rows must stay inside the filter.
 it('rejects an explicit empty managed role filter without deleting anything', function (): void {
     OwnerContext::withOwner($this->owner, function (): void {
         seedScopeInvolvement($this->event, null, null, 'speaker');
@@ -257,7 +253,6 @@ it('rejects unknown and inactive role codes without deleting anything', function
     });
 });
 
-// Organizer preservation requires an explicit opt-in.
 it('preserves organizer rows by default and rejects organizer input without the opt-in', function (): void {
     OwnerContext::withOwner($this->owner, function (): void {
         $organizer = seedScopeInvolvement($this->event, null, null, 'organizer', 'Kept Organizer');
@@ -291,7 +286,6 @@ it('replaces organizer rows when the organizer opt-in is explicit', function ():
     });
 });
 
-// Duplicate identities collapse per scope and role; visibility is preserved as given.
 it('deduplicates repeated identities per scope and role', function (): void {
     OwnerContext::withOwner($this->owner, function (): void {
         $personId = (string) Str::uuid();

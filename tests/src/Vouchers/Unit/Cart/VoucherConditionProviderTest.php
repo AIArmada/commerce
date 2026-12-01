@@ -146,7 +146,7 @@ describe('VoucherConditionProvider getConditionsFor', function (): void {
         $voucher = createVoucherData(
             code: 'SAVE10',
             type: VoucherType::Percentage,
-            value: 1000, // 10% = 1000 basis points
+            value: 1000,
         );
 
         $this->validator->shouldReceive('validate')
@@ -168,7 +168,7 @@ describe('VoucherConditionProvider getConditionsFor', function (): void {
         $voucher = createVoucherData(
             code: 'FIXED20',
             type: VoucherType::Fixed,
-            value: 2000, // $20.00 = 2000 cents
+            value: 2000,
         );
 
         $this->validator->shouldReceive('validate')
@@ -213,8 +213,8 @@ describe('VoucherConditionProvider getConditionsFor', function (): void {
         ]);
 
         $cart = createCartForVoucherConditionTest(['voucher_codes' => ['SAVE10', 'FIXED5']]);
-        $voucher1 = createVoucherData(code: 'SAVE10', type: VoucherType::Percentage, value: 1000); // 10%
-        $voucher2 = createVoucherData(code: 'FIXED5', type: VoucherType::Fixed, value: 500); // $5.00
+        $voucher1 = createVoucherData(code: 'SAVE10', type: VoucherType::Percentage, value: 1000);
+        $voucher2 = createVoucherData(code: 'FIXED5', type: VoucherType::Fixed, value: 500);
 
         $this->validator->shouldReceive('validate')
             ->with('SAVE10', $cart)
@@ -237,10 +237,10 @@ describe('VoucherConditionProvider getConditionsFor', function (): void {
             id: 'voucher-abc',
             code: 'TEST',
             type: VoucherType::Percentage,
-            value: 1500, // 15% = 1500 basis points
+            value: 1500,
             description: 'Test discount',
-            minCartValue: 5000, // $50.00 = 5000 cents
-            maxDiscount: 10000, // $100.00 = 10000 cents
+            minCartValue: 5000,
+            maxDiscount: 10000,
             currency: 'EUR'
         );
 
@@ -264,7 +264,7 @@ describe('VoucherConditionProvider getConditionsFor', function (): void {
 
     it('sets correct target for percentage voucher', function (): void {
         $cart = createCartForVoucherConditionTest(['voucher_codes' => ['PERCENT']]);
-        $voucher = createVoucherData(code: 'PERCENT', type: VoucherType::Percentage, value: 1000); // 10%
+        $voucher = createVoucherData(code: 'PERCENT', type: VoucherType::Percentage, value: 1000);
 
         $this->validator->shouldReceive('validate')
             ->with('PERCENT', $cart)
@@ -438,7 +438,7 @@ describe('VoucherConditionProvider edge cases', function (): void {
     it('processes mixed valid and invalid vouchers', function (): void {
         $cart = createCartForVoucherConditionTest(['voucher_codes' => ['VALID', 'INVALID', 'NOTFOUND']]);
 
-        $validVoucher = createVoucherData(code: 'VALID', type: VoucherType::Percentage, value: 1000); // 10%
+        $validVoucher = createVoucherData(code: 'VALID', type: VoucherType::Percentage, value: 1000);
 
         $this->validator->shouldReceive('validate')
             ->with('NOTFOUND', $cart)
@@ -457,7 +457,6 @@ describe('VoucherConditionProvider edge cases', function (): void {
 
         $conditions = $this->provider->getConditionsFor($cart);
 
-        // Only the valid voucher should create a condition
         expect($conditions)->toHaveCount(1);
         expect($conditions[0]->getName())->toBe('voucher_VALID');
     });
@@ -467,7 +466,7 @@ describe('VoucherConditionProvider edge cases', function (): void {
         $voucher = createVoucherData(
             code: 'DECIMAL',
             type: VoucherType::Fixed,
-            value: 2550, // $25.50 = 2550 cents
+            value: 2550,
         );
 
         $this->validator->shouldReceive('validate')
@@ -478,7 +477,6 @@ describe('VoucherConditionProvider edge cases', function (): void {
         $conditions = $this->provider->getConditionsFor($cart);
 
         expect($conditions)->toHaveCount(1);
-        // Fixed values are stored as cents, output as raw integer
         expect($conditions[0]->getValue())->toBe('-2550');
     });
 
@@ -487,7 +485,7 @@ describe('VoucherConditionProvider edge cases', function (): void {
         $voucher = createVoucherData(
             code: 'PERCENT',
             type: VoucherType::Percentage,
-            value: 1250, // 12.5% = 1250 basis points
+            value: 1250,
         );
 
         $this->validator->shouldReceive('validate')

@@ -19,7 +19,7 @@ final class CartSnapshotItemFactory extends Factory
     public function definition(): array
     {
         $quantity = $this->faker->numberBetween(1, 5);
-        $price = $this->faker->numberBetween(500, 5000); // cents
+        $price = $this->faker->numberBetween(500, 5000);
 
         return [
             'cart_id' => CartSnapshot::factory(),

@@ -116,7 +116,6 @@ describe('RenewalAmountMismatch', function (): void {
         expect($claimed)->not->toBeNull()
             ->and($claimed?->amount_minor)->toBe(1000);
 
-        // The active claim freezes the amount that the renewal worker charges.
         $subscription->items()->update(['unit_amount' => 1500]);
 
         $payload = f04Payload('pur_f04_stale', 1500, 'MYR');
@@ -297,15 +296,12 @@ describe('RenewalAmountMismatch', function (): void {
         $payload = f04Payload('pur_f04_unrelated', 100, 'MYR');
         SyncChipPurchaseStatus::run($user, PurchaseData::from($payload), $payload);
 
-        // Pending claim untouched and still owns the period; billing held.
         expect($pending->fresh()?->status)->toBe('claimed')
             ->and($pending->fresh()?->purchase_id)->toBeNull()
             ->and($pending->fresh()?->period_key)->toBe($periodKey)
             ->and($subscription->fresh()?->next_billing_at?->toIso8601String())->toBe($before)
             ->and($subscription->fresh()?->chip_status)->toBe(SubscriptionStatus::Active);
 
-        // One terminal mismatch receipt with the actual charge; null period
-        // key avoids stealing the occupied period unique.
         $mismatch = RenewalAttempt::query()->where('purchase_id', 'pur_f04_unrelated')->first();
 
         expect($mismatch?->status)->toBe('mismatch')
@@ -497,8 +493,6 @@ describe('RenewalAmountMismatch', function (): void {
 
         expect($mismatch?->status)->toBe('mismatch');
 
-        // The mismatch occupies the period unique, so no fresh claim can
-        // silently restart the period; the host must reconcile first.
         expect(app(ClaimRenewalAttempt::class)->handle($subscription->id))->toBeNull()
             ->and($mismatch->fresh()?->status)->toBe('mismatch')
             ->and(RenewalAttempt::query()->where('subscription_id', $subscription->id)->count())->toBe(1);

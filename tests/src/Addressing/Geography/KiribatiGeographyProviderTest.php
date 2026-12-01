@@ -22,11 +22,6 @@ it('pins the MICTTD/census Kanton spelling with a stable source id', function ()
     $areas = app(KiribatiGeographyProvider::class)->addressAreaSource()->areas()->collect();
     $byId = $areas->keyBy->sourceId;
 
-    // B6 fix: MICTTD table + 2020 census (pop 41) + CLGF/MISA +
-    // Factbook council lists all spell Kanton; the tree already prefers
-    // I-Kiribati forms (Kiritimati over Christmas). Source id stays
-    // ki:council:canton (BM saint-georges precedent); en-wiki article
-    // title + airport keep Canton as the recognized alternate.
     expect($byId->get('ki:council:canton')->name)->toBe('Kanton')
         ->and($areas->where('name', 'Canton'))->toHaveCount(0);
 
@@ -57,10 +52,6 @@ it('bundles the 25 MICTTD inhabited-island postcodes across 25 council links', f
 
     $primary = static fn (string $code): string => (string) $byCode->get($code)->firstWhere('isPrimary', true)->areaSourceId;
 
-    // MICTTD island labels map 1:1 to councils: South Tarawa holds
-    // both zone codes (Tangintebu-Tanaea KI0106 + Bairiki-Taborio
-    // KI0107, GPO Bairiki), the Betio zone is the Betio council,
-    // Tabnorth/Tabsouth are the Tabiteueas, Christmas is Kiritimati.
     expect($primary('KI0106'))->toBe('ki:council:south-tarawa')
         ->and($primary('KI0107'))->toBe('ki:council:south-tarawa')
         ->and($primary('KI0108'))->toBe('ki:council:betio')
@@ -73,11 +64,6 @@ it('bundles the 25 MICTTD inhabited-island postcodes across 25 council links', f
         ->and($primary('KI0302'))->toBe('ki:council:tabuaeran')
         ->and($primary('KI0303'))->toBe('ki:council:kiritimati');
 
-    // The 12 held-out codes are all uninhabited islands (en-wiki
-    // explicit + absent from census Table G-1): KI0202-0208 Birnie,
-    // Enderbury, Manra, McKean, Nikumaroro, Orona, Rawaki and
-    // KI0304-0308 Malden, Starbuck, Millennium, Vostok, Flint. No
-    // fill case; GeoNames has no KI postal export (KI.zip 404).
     foreach (['KI0202', 'KI0203', 'KI0204', 'KI0205', 'KI0206', 'KI0207', 'KI0208', 'KI0304', 'KI0305', 'KI0306', 'KI0307', 'KI0308'] as $heldOut) {
         expect($byCode->has($heldOut))->toBeFalse();
     }

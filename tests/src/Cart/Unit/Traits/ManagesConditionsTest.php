@@ -14,7 +14,6 @@ beforeEach(function (): void {
 
 describe('ManagesConditions Trait', function (): void {
     it('removes conditions by type successfully', function (): void {
-        // Add multiple conditions of different types
         $this->cart->addCondition(new CartCondition(
             name: 'tax1',
             type: 'tax',
@@ -38,7 +37,6 @@ describe('ManagesConditions Trait', function (): void {
 
         expect($this->cart->getConditions())->toHaveCount(3);
 
-        // Remove all tax conditions
         $result = $this->cart->removeConditionsByType('tax');
 
         expect($result)->toBeTrue();
@@ -192,7 +190,7 @@ describe('ManagesConditions Trait', function (): void {
 
         $value = $this->cart->getShippingValue();
 
-        expect($value)->toBe(2000.0);  // Returns as float
+        expect($value)->toBe(2000.0);
     });
 
     it('returns null for shipping value when no shipping condition exists', function (): void {
@@ -211,7 +209,6 @@ describe('ManagesConditions Trait', function (): void {
 
         $value = $this->cart->getShippingValue();
 
-        // Multiplication operator returns positive value
         expect($value)->toBe(1.5);
     });
 

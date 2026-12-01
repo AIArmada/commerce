@@ -42,8 +42,6 @@ it('requires an owner context for owner-scoped reads when the resolver returns n
         'customer_code' => 'CUST',
     ]));
 
-    // Corrupt record (owner_type set but owner_id null) cannot be created via Eloquent
-    // as the guard rejects mismatched nulls; insert raw to test scope exclusion logic.
     $corruptId = (string) str()->uuid();
     DB::table((new JntOrder)->getTable())->insert([
         'id' => $corruptId,

@@ -34,7 +34,6 @@ it('pins the verified NP tree of 14/8/13/11/12/10/9 districts', function (): voi
         ->and($areas->where('parentSourceId', 'np:province:karnali'))->toHaveCount(10)
         ->and($areas->where('parentSourceId', 'np:province:sudurpashchim'))->toHaveCount(9);
 
-    // Federal splits: Nawalparasi West (Parasi) + Nawalpur, Rukum E/W.
     expect($byId->get('np:district:nawalpur')->parentSourceId)->toBe('np:province:gandaki')
         ->and($byId->get('np:district:nawalparasi-west-of-bardaghat-susta')->parentSourceId)->toBe('np:province:lumbini')
         ->and($byId->get('np:district:eastern-rukum')->parentSourceId)->toBe('np:province:lumbini')
@@ -55,7 +54,6 @@ it('bundles the B11-verified 753-code GPO palika overlay with zero duals', funct
     $byCode = $postcodes->groupBy->code;
     $primary = static fn (string $code): string => (string) $byCode->get($code)->firstWhere('isPrimary', true)->areaSourceId;
 
-    // Block-edge anchors across all 7 provinces (GPO official table).
     expect($primary('10101'))->toBe('np:district:taplejung')
         ->and($primary('10109'))->toBe('np:district:taplejung')
         ->and($primary('11408'))->toBe('np:district:udayapur')
@@ -71,16 +69,13 @@ it('bundles the B11-verified 753-code GPO palika overlay with zero duals', funct
         ->and($primary('61009'))->toBe('np:district:surkhet')
         ->and($primary('70909'))->toBe('np:district:kanchanpur');
 
-    // Old 1991-system codes correctly absent (Kathmandu 44600 etc.).
     expect($byCode->has('44600'))->toBeFalse()
         ->and($byCode->has('33700'))->toBeFalse()
         ->and($byCode->has('10100'))->toBeFalse();
 
-    // Zero duals: every code links exactly once, all primary.
     $multi = $byCode->filter(static fn ($rows): bool => $rows->count() > 1)->keys()->all();
     expect($multi)->toBe([]);
 
-    // Per-district primary counts pin the GPO blocks.
     $counts = $postcodes->where('isPrimary', true)->countBy('areaSourceId');
     expect($counts->get('np:district:taplejung'))->toBe(9)
         ->and($counts->get('np:district:morang'))->toBe(17)

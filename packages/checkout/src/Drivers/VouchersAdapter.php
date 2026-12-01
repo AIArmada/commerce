@@ -126,13 +126,10 @@ final class VouchersAdapter implements DiscountProvider
                 continue;
             }
 
-            // Reserve the voucher
             if ($reserve) {
                 $voucherService->reserve($code, $session->id, (string) $voucher['id']);
             }
 
-            // Dispatch only for an actual cart application. Discount evaluation must stay
-            // side-effect free because it can run repeatedly during checkout retries.
             if ($reserve && $liveCart !== null && class_exists(VoucherApplied::class)) {
                 Event::dispatch(new VoucherApplied($liveCart, $voucherData));
             }
@@ -151,7 +148,6 @@ final class VouchersAdapter implements DiscountProvider
             $this->reduceAmounts($amounts, $target, $discount);
             $acceptedConditions = $acceptedConditions->push($voucherCondition);
 
-            // Stop if multiple vouchers not allowed
             if (! $allowMultiple) {
                 break;
             }
@@ -436,8 +432,6 @@ final class VouchersAdapter implements DiscountProvider
 
     public function release(CheckoutSession $session, array $commitments): void
     {
-        // Redemption happens from CheckoutCompleted, after an order exists.
-        // Rollback therefore only clears the temporary reservation.
         $sessionId = (string) $session->getKey();
 
         foreach ($commitments as $commitment) {

@@ -84,7 +84,6 @@ describe('AffiliateProgramTier Model', function (): void {
             'currency' => 'USD',
         ]);
 
-        // Affiliate has no conversions
         expect(app(TierQualificationReader::class)->qualifies($affiliate->id, $this->program->id, $tier->id))->toBeFalse();
     });
 
@@ -115,13 +114,11 @@ describe('AffiliateProgramTier Model', function (): void {
             'tracking_url' => 'https://example.com/revenue?aff=' . $affiliate->code,
         ]);
 
-        // Create attribution for program
-        // Create conversion with low total
         AffiliateConversion::create([
             'affiliate_id' => $affiliate->id,
             'affiliate_code' => $affiliate->code,
             'external_reference' => 'ORD-REV-001',
-            'value_minor' => 50000, // Only 500 in minor units, below 100000 minimum
+            'value_minor' => 50000,
             'commission_minor' => 5000,
             'commission_currency' => 'USD',
             'affiliate_link_id' => $link->id,
@@ -129,7 +126,6 @@ describe('AffiliateProgramTier Model', function (): void {
             'occurred_at' => now(),
         ]);
 
-        // Revenue is below minimum
         expect(app(TierQualificationReader::class)->qualifies($affiliate->id, $this->program->id, $tier->id))->toBeFalse();
     });
 
@@ -195,7 +191,6 @@ describe('AffiliateProgramTier Model', function (): void {
             'currency' => 'USD',
         ]);
 
-        // Tier with 0 min requirements should pass
         expect(app(TierQualificationReader::class)->qualifies($affiliate->id, $this->program->id, $tier->id))->toBeTrue();
     });
 

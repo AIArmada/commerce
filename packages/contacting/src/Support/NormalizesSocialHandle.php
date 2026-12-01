@@ -18,7 +18,6 @@ final class NormalizesSocialHandle
             return null;
         }
 
-        // Remove leading @
         if (str_starts_with($handle, '@')) {
             $handle = mb_substr($handle, 1);
         }

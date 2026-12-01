@@ -52,9 +52,6 @@ describe('Authenticated identity matching', function (): void {
             return $experiment->fresh(['trackedProperty']) ?? $experiment;
         });
 
-        // Same external identifier as the request user, but stamped for a
-        // different user type: attributing it would merge assignments across
-        // user types.
         OwnerContext::withOwner($owner, fn (): SignalIdentity => SignalIdentity::query()->create([
             'tracked_property_id' => $experiment->tracked_property_id,
             'external_id' => (string) $owner->getKey(),

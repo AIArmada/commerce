@@ -94,7 +94,7 @@ describe('Attribute Model', function (): void {
 
             $result = $attribute->castValue('42');
 
-            expect($result)->toBe(42.0); // Numbers are cast to float
+            expect($result)->toBe(42.0);
         });
 
         it('can cast boolean value', function (): void {

@@ -32,6 +32,5 @@ it('caches navigation badges instead of counting on every render', function (): 
         'currency' => 'MYR',
     ]);
 
-    // Still cached within the short badge TTL.
     expect(VoucherResource::getNavigationBadge())->toBe('1');
 });

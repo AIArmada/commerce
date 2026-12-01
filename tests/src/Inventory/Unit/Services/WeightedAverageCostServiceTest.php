@@ -68,11 +68,8 @@ describe('WeightedAverageCostService', function (): void {
     });
 
     it('record purchase calculates weighted average', function (): void {
-        // First purchase: 100 @ 500 = 50000
         $this->service->recordPurchase($this->item, 100, 500, $this->location->id);
 
-        // Second purchase: 100 @ 600 = 60000
-        // Total: 200 units, 110000 value => 550 average
         $result = $this->service->recordPurchase($this->item, 100, 600, $this->location->id);
 
         expect($result['new_average_cost'])->toBe(550);
@@ -116,7 +113,6 @@ describe('WeightedAverageCostService', function (): void {
     });
 
     it('recalculate', function (): void {
-        // Add layers manually with different costs
         InventoryCostLayer::factory()->create([
             'inventoryable_type' => $this->item->getMorphClass(),
             'inventoryable_id' => $this->item->getKey(),
@@ -138,7 +134,6 @@ describe('WeightedAverageCostService', function (): void {
 
         $newAvg = $this->service->recalculate($this->item, $this->location->id);
 
-        // (100*500 + 100*700) / 200 = 600
         expect($newAvg)->toBe(600);
     });
 
@@ -164,7 +159,6 @@ describe('WeightedAverageCostService', function (): void {
 
         $result2 = $this->service->recordPurchase($this->item, 100, 600, $this->location->id);
 
-        // The first layer should now have the new weighted average cost
         $layer1 = InventoryCostLayer::find($layer1Id);
         expect($layer1->unit_cost_minor)->toBe($result2['new_average_cost']);
     });

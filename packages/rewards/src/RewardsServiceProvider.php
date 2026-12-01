@@ -53,8 +53,6 @@ final class RewardsServiceProvider extends PackageServiceProvider
 
     public function registeringPackage(): void
     {
-        // Fail-closed defaults; host overrides win. AsAction classes are
-        // container-resolved per ::run() and need no registration.
         $this->app->bind(RewardSourceFactReader::class, NullRewardSourceFactReader::class);
         $this->app->bind(RewardReservationResolver::class, NullRewardReservationResolver::class);
         $this->app->bind(RewardReadinessChecker::class, NullRewardReadinessChecker::class);

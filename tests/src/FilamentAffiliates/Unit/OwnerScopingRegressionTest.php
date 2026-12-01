@@ -183,7 +183,6 @@ it('prevents cross-tenant reads and writes on admin payout and fraud pages', fun
         expect(fn () => $approve?->call(['record' => $signalB]))
             ->toThrow(ModelNotFoundException::class);
 
-        // Sanity: same-tenant writes still possible.
         $reject?->call([
             'record' => $payoutA,
             'data' => ['reason' => 'Legitimate reject'],

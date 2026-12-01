@@ -69,7 +69,6 @@ class FrenchGuianaGeographyProvider implements CountryAddressAreaMetadataProvide
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // French administrative terms.
         return [
             'overseas_region' => 'Région',
             'commune' => 'Commune',

@@ -4,10 +4,6 @@ declare(strict_types=1);
 
 use AIArmada\Shipping\Data\PackageData;
 
-// ============================================
-// PackageData DTO Tests
-// ============================================
-
 it('creates package data with required weight', function (): void {
     $package = new PackageData(weight: 1000);
 
@@ -44,17 +40,15 @@ it('calculates volumetric weight correctly', function (): void {
         height: 10,
     );
 
-    // Volumetric weight = (L x W x H) / 5000 in kg, converted to grams
-    // (30 x 20 x 10) / 5000 = 1.2 kg = 1200 grams
     expect($package->getVolumetricWeight())->toBe(1200);
 });
 
 it('returns actual weight when greater than volumetric', function (): void {
     $package = new PackageData(
-        weight: 5000, // 5kg actual
+        weight: 5000,
         length: 30,
         width: 20,
-        height: 10, // ~1.2kg volumetric
+        height: 10,
     );
 
     expect($package->getVolumetricWeight())->toBe(5000);
@@ -62,10 +56,10 @@ it('returns actual weight when greater than volumetric', function (): void {
 
 it('returns volumetric weight when greater than actual', function (): void {
     $package = new PackageData(
-        weight: 500, // 0.5kg actual
+        weight: 500,
         length: 50,
         width: 40,
-        height: 30, // ~12kg volumetric
+        height: 30,
     );
 
     expect($package->getVolumetricWeight())->toBe(12000);
@@ -73,7 +67,7 @@ it('returns volumetric weight when greater than actual', function (): void {
 
 it('converts weight to kg', function (): void {
     $package = new PackageData(
-        weight: 2500, // 2500 grams
+        weight: 2500,
     );
 
     expect($package->getWeightKg())->toBe(2.5);
@@ -136,7 +130,6 @@ it('calculates volumetric weight with custom divisor', function (): void {
         height: 20,
     );
 
-    // With divisor 6000: (40 x 30 x 20) / 6000 = 4 kg = 4000 grams
     $volumetric = $package->getVolumetricWeight(6000);
 
     expect($volumetric)->toBe(4000);

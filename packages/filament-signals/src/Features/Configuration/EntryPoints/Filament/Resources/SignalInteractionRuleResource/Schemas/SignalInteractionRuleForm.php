@@ -37,9 +37,6 @@ final class SignalInteractionRuleForm
                         ->required()
                         ->maxLength(255)
                         ->alphaDash()
-                        // The database unique is (owner_scope, slug): scope the
-                        // rule the same way so slugs are reusable across owners
-                        // without false collisions.
                         ->unique(ignoreRecord: true, modifyRuleUsing: static function (Unique $rule, Forms\Components\TextInput $field): Unique {
                             $record = $field->getRecord();
                             $scopeKey = $record instanceof Model ? $record->getAttribute('owner_scope') : ($record['owner_scope'] ?? null);

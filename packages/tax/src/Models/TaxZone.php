@@ -111,10 +111,6 @@ class TaxZone extends Model implements Auditable
         ];
     }
 
-    // =========================================================================
-    // STATIC HELPERS
-    // =========================================================================
-
     /**
      * Create a new factory instance for the model.
      */
@@ -127,10 +123,6 @@ class TaxZone extends Model implements Auditable
     {
         return (string) config('tax.database.tables.tax_zones', 'tax_zones');
     }
-
-    // =========================================================================
-    // RELATIONSHIPS
-    // =========================================================================
 
     /**
      * @return HasMany<TaxRate, $this>
@@ -157,10 +149,6 @@ class TaxZone extends Model implements Auditable
     {
         return $this->belongsToMany(ModelResolver::areaClass(), (string) config('tax.database.tables.tax_zone_areas', 'tax_zone_areas'), 'tax_zone_id', 'address_area_id');
     }
-
-    // =========================================================================
-    // SCOPES
-    // =========================================================================
 
     /**
      * @param  Builder<static>  $query
@@ -210,10 +198,6 @@ class TaxZone extends Model implements Auditable
             ->orderByDesc('priority');
     }
 
-    // =========================================================================
-    // ACTIVITY LOG
-    // =========================================================================
-
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
@@ -221,10 +205,6 @@ class TaxZone extends Model implements Auditable
             ->logOnlyDirty()
             ->useLogName('tax');
     }
-
-    // =========================================================================
-    // BOOT
-    // =========================================================================
 
     protected static function booted(): void
     {

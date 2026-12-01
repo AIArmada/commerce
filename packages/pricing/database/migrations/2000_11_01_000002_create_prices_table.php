@@ -16,8 +16,8 @@ return new class extends Migration
 
             $table->uuidMorphs('priceable');
 
-            $table->unsignedBigInteger('amount'); // In cents
-            $table->unsignedBigInteger('compare_amount')->nullable(); // Original/strike-through price
+            $table->unsignedBigInteger('amount');
+            $table->unsignedBigInteger('compare_amount')->nullable();
             $table->string('currency', 3)->default('MYR');
 
             $table->unsignedInteger('min_quantity')->default(1);

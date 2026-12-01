@@ -69,7 +69,6 @@ class DemocraticRepublicOfCongoGeographyProvider implements CountryAddressAreaMe
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // French administrative terms.
         return [
             'province' => 'Province',
             'territory' => 'Territoire',

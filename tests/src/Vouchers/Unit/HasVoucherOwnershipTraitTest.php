@@ -24,11 +24,9 @@ class VoucherOwnerModel extends Model
 
 describe('HasVoucherOwnership Trait', function (): void {
     it('returns vouchers owned by the model', function (): void {
-        // Create owner first - we need a real user
         $ownerId = 'test-owner-' . uniqid();
         $ownerType = VoucherOwnerModel::class;
 
-        // Create vouchers with this owner
         $voucher1 = Voucher::create([
             'code' => 'OWNED-1-' . uniqid(),
             'name' => 'First Owned Voucher',
@@ -47,7 +45,6 @@ describe('HasVoucherOwnership Trait', function (): void {
             'owner_type' => $ownerType,
         ]);
 
-        // Create a voucher owned by someone else
         $otherVoucher = Voucher::create([
             'code' => 'OTHER-' . uniqid(),
             'name' => 'Other Voucher',
@@ -57,7 +54,6 @@ describe('HasVoucherOwnership Trait', function (): void {
             'owner_type' => 'OtherModel',
         ]);
 
-        // Query vouchers for the owner
         $ownedVouchers = Voucher::where('owner_id', $ownerId)
             ->where('owner_type', $ownerType)
             ->get();

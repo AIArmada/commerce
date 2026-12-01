@@ -85,7 +85,6 @@ class HaitiGeographyProvider implements CountryAddressAreaMetadataProvider, Coun
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // French administrative terms.
         return [
             'department' => 'Département',
             'arrondissement' => 'Arrondissement',

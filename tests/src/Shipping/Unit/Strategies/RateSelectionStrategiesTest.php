@@ -8,10 +8,6 @@ use AIArmada\Shipping\Features\Rates\Strategies\CheapestRateStrategy;
 use AIArmada\Shipping\Features\Rates\Strategies\FastestRateStrategy;
 use AIArmada\Shipping\Features\Rates\Strategies\PreferredCarrierStrategy;
 
-// ============================================
-// CheapestRateStrategy Tests
-// ============================================
-
 describe('CheapestRateStrategy', function (): void {
     it('selects the cheapest rate from list', function (): void {
         $strategy = new CheapestRateStrategy;
@@ -37,10 +33,6 @@ describe('CheapestRateStrategy', function (): void {
     });
 
 });
-
-// ============================================
-// FastestRateStrategy Tests
-// ============================================
 
 describe('FastestRateStrategy', function (): void {
     it('selects the fastest rate from list', function (): void {
@@ -68,14 +60,10 @@ describe('FastestRateStrategy', function (): void {
 
 });
 
-// ============================================
-// PreferredCarrierStrategy Tests
-// ============================================
-
 describe('PreferredCarrierStrategy', function (): void {
     it('selects preferred carrier when available', function (): void {
         $strategy = new PreferredCarrierStrategy([
-            'carrier_b' => 1, // Highest priority
+            'carrier_b' => 1,
             'carrier_a' => 2,
             'carrier_c' => 3,
         ]);
@@ -93,7 +81,7 @@ describe('PreferredCarrierStrategy', function (): void {
 
     it('falls back to second priority if first unavailable', function (): void {
         $strategy = new PreferredCarrierStrategy([
-            'carrier_x' => 1, // Not available
+            'carrier_x' => 1,
             'carrier_a' => 2,
         ]);
 
@@ -120,7 +108,7 @@ describe('PreferredCarrierStrategy', function (): void {
 
         $selected = $strategy->select($rates);
 
-        expect($selected->carrier)->toBe('carrier_b'); // Cheapest fallback
+        expect($selected->carrier)->toBe('carrier_b');
     });
 
     it('falls back to cheapest when no priorities configured', function (): void {
@@ -138,10 +126,6 @@ describe('PreferredCarrierStrategy', function (): void {
 
 });
 
-// ============================================
-// BalancedRateStrategy Tests
-// ============================================
-
 describe('BalancedRateStrategy', function (): void {
     it('balances between speed and cost', function (): void {
         $strategy = new BalancedRateStrategy(speedWeight: 0.5, costWeight: 0.5);
@@ -154,7 +138,6 @@ describe('BalancedRateStrategy', function (): void {
 
         $selected = $strategy->select($rates);
 
-        // With 50/50 weight, the balanced option should win
         expect($selected->carrier)->toBe('balanced');
     });
 
@@ -202,7 +185,6 @@ describe('BalancedRateStrategy', function (): void {
             new RateQuoteData(carrier: 'slow', service: 'economy', rate: 500, currency: 'MYR', estimatedDays: 7),
         ];
 
-        // Override via options to prefer speed
         $selected = $strategy->select($rates, ['speed_weight' => 0.9, 'cost_weight' => 0.1]);
 
         expect($selected->carrier)->toBe('fast');

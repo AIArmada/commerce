@@ -24,11 +24,9 @@ beforeEach(function (): void {
     DocEmail::query()->delete();
     DocEmailTemplate::query()->delete();
 
-    // Disable email queueing for tests
     config()->set('docs.email.queue_enabled', false);
     config()->set('docs.email.attach_pdf', false);
 
-    // Register tracking routes for tests
     Route::get('/docs/track/open/{token}', fn () => response()->noContent())->name('docs.track.open');
     Route::get('/docs/track/click/{token}', fn () => response()->noContent())->name('docs.track.click');
 });

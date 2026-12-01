@@ -340,13 +340,12 @@ describe('getLocationsAtDepth', function (): void {
 
 describe('getMaxDepth', function (): void {
     it('returns maximum depth in hierarchy', function (): void {
-        // Create actual hierarchy - depth is computed from parent-child relationships
-        $root = InventoryLocation::factory()->create(['parent_id' => null]); // depth 0
-        $level1 = InventoryLocation::factory()->create(['parent_id' => $root->id]); // depth 1
-        $level2 = InventoryLocation::factory()->create(['parent_id' => $level1->id]); // depth 2
-        $level3 = InventoryLocation::factory()->create(['parent_id' => $level2->id]); // depth 3
-        $level4 = InventoryLocation::factory()->create(['parent_id' => $level3->id]); // depth 4
-        InventoryLocation::factory()->create(['parent_id' => $level4->id]); // depth 5
+        $root = InventoryLocation::factory()->create(['parent_id' => null]);
+        $level1 = InventoryLocation::factory()->create(['parent_id' => $root->id]);
+        $level2 = InventoryLocation::factory()->create(['parent_id' => $level1->id]);
+        $level3 = InventoryLocation::factory()->create(['parent_id' => $level2->id]);
+        $level4 = InventoryLocation::factory()->create(['parent_id' => $level3->id]);
+        InventoryLocation::factory()->create(['parent_id' => $level4->id]);
 
         expect($this->service->getMaxDepth())->toBe(5);
     });

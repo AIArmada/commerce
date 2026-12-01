@@ -102,7 +102,6 @@ it('builds Filament JNT resources, schemas, tables, pages, widgets, and actions'
         expect($resource::getNavigationBadge())->toBeNull();
     }
 
-    // Resource builders
     expect(JntOrderTable::configure(makeFilamentJntTable()))->toBeInstanceOf(Table::class);
     expect(JntOrderInfolist::configure(Schema::make($schemaLivewire)))->toBeInstanceOf(Schema::class);
     expect(JntTrackingEventTable::configure(makeFilamentJntTable()))->toBeInstanceOf(Table::class);
@@ -110,7 +109,6 @@ it('builds Filament JNT resources, schemas, tables, pages, widgets, and actions'
     expect(JntWebhookLogTable::configure(makeFilamentJntTable()))->toBeInstanceOf(Table::class);
     expect(JntWebhookLogInfolist::configure(Schema::make($schemaLivewire)))->toBeInstanceOf(Schema::class);
 
-    // List pages: titles & read-only header actions.
     foreach ([ListJntOrders::class, ListJntTrackingEvents::class, ListJntWebhookLogs::class] as $pageClass) {
         $page = app($pageClass);
 
@@ -122,7 +120,6 @@ it('builds Filament JNT resources, schemas, tables, pages, widgets, and actions'
         expect($method->invoke($page))->toBe([]);
     }
 
-    // View pages: header actions via reflection.
     foreach ([ViewJntOrder::class, ViewJntTrackingEvent::class, ViewJntWebhookLog::class] as $pageClass) {
         $page = app($pageClass);
 
@@ -131,13 +128,10 @@ it('builds Filament JNT resources, schemas, tables, pages, widgets, and actions'
         expect($method->invoke($page))->toBeArray();
     }
 
-    // Widget
     expect(app(JntStatsWidget::class))->toBeInstanceOf(JntStatsWidget::class);
 
-    // Actions
     expect(SyncTrackingAction::make())->toBeInstanceOf(Action::class);
     expect(CancelOrderAction::make())->toBeInstanceOf(Action::class);
 
-    // Base resource helpers
     expect(is_a(BaseJntResource::class, Filament\Resources\Resource::class, true))->toBeTrue();
 });

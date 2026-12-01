@@ -38,8 +38,6 @@ describe('PriceList Model', function (): void {
         });
     });
 
-    /* PriceList scheduling removed; covered by Pricing/PriceListModelExtendedTest. */
-
     describe('PriceList Priority', function (): void {
         it('can set and use priority for ordering', function (): void {
             $prefix = uniqid();

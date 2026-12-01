@@ -224,7 +224,6 @@ final readonly class BatchService
                 ]);
             }
 
-            // Get representative inventoryable for event
             $firstBatch = $batches->first();
 
             if ($firstBatch?->inventoryable !== null) {
@@ -293,7 +292,6 @@ final readonly class BatchService
                 throw new InvalidArgumentException('Invalid quantity to split');
             }
 
-            // Create new batch
             $newBatch = InventoryBatch::create([
                 'inventoryable_type' => $batch->inventoryable_type,
                 'inventoryable_id' => $batch->inventoryable_id,
@@ -317,7 +315,6 @@ final readonly class BatchService
                 ],
             ]);
 
-            // Reduce original batch
             $batch->decrement('quantity_on_hand', $quantityToSplit);
 
             return $newBatch;
@@ -371,7 +368,6 @@ final readonly class BatchService
             $totalQuantity = $batches->sum('quantity_on_hand');
             $earliestExpiry = $batches->whereNotNull('expires_at')->min('expires_at');
 
-            // Create merged batch
             $mergedBatch = InventoryBatch::create([
                 'inventoryable_type' => $firstBatch->inventoryable_type,
                 'inventoryable_id' => $firstBatch->inventoryable_id,
@@ -389,7 +385,6 @@ final readonly class BatchService
                 ],
             ]);
 
-            // Only unused source identities may be removed. A veto must roll back the merge.
             foreach ($batches as $batch) {
                 if (! $batch->delete()) {
                     throw new InvalidArgumentException('Cannot remove a referenced source batch');

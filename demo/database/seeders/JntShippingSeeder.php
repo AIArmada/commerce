@@ -61,7 +61,6 @@ final class JntShippingSeeder extends Seeder
 
     private function createDeliveredShipments(): void
     {
-        // Create 15 delivered shipments with full tracking history
         for ($i = 0; $i < 15; $i++) {
             $order = $this->createShipment(
                 status: 'DELIVERED',
@@ -75,7 +74,6 @@ final class JntShippingSeeder extends Seeder
 
     private function createInTransitShipments(): void
     {
-        // Create 8 in-transit shipments at various stages
         $stages = ['PICKUP', 'DEPARTED', 'ARRIVED', 'ON_DELIVERY'];
 
         for ($i = 0; $i < 8; $i++) {
@@ -92,7 +90,6 @@ final class JntShippingSeeder extends Seeder
 
     private function createPendingShipments(): void
     {
-        // Create 5 pending shipments (awaiting pickup)
         for ($i = 0; $i < 5; $i++) {
             $this->createShipment(
                 status: 'PENDING',
@@ -103,7 +100,6 @@ final class JntShippingSeeder extends Seeder
 
     private function createProblemShipments(): void
     {
-        // Create 3 problem shipments for demo
         $problems = [
             'Recipient not available - 3 delivery attempts failed',
             'Address incomplete - Unable to locate recipient',
@@ -139,8 +135,8 @@ final class JntShippingSeeder extends Seeder
             'order_id' => $orderId,
             'tracking_number' => $trackingNumber,
             'customer_code' => config('jnt.customer_code') ?? 'DEMO123',
-            'action_type' => '2', // Door-to-door
-            'service_type' => '1', // Standard
+            'action_type' => '2',
+            'service_type' => '1',
             'payment_type' => fake()->randomElement(['PP_PM', 'CC']),
             'express_type' => $expressType,
             'status' => $status,
@@ -181,7 +177,6 @@ final class JntShippingSeeder extends Seeder
             ],
         ]);
 
-        // Create order items
         $itemCount = rand(1, 3);
         for ($i = 0; $i < $itemCount; $i++) {
             JntOrderItem::create([
@@ -270,7 +265,6 @@ final class JntShippingSeeder extends Seeder
     {
         $time = $order->ordered_at ?? now()->subDays(3);
 
-        // Normal flow until ON_DELIVERY
         $stages = ['PICKUP', 'DEPARTED', 'ARRIVED', 'ON_DELIVERY'];
 
         foreach ($stages as $stage) {
@@ -291,7 +285,6 @@ final class JntShippingSeeder extends Seeder
             ]);
         }
 
-        // Add problem event
         $time = $time->copy()->addHours(rand(2, 6));
 
         JntTrackingEvent::create([

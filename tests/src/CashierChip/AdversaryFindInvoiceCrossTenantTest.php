@@ -63,7 +63,6 @@ it('refuses to resolve a foreign purchase as the billable invoice', function ():
         'chip_id' => 'chip_cus_adv_owner',
     ]);
 
-    // The purchase belongs to chip_cus_foreign_tenant, not to this billable.
     $invoice = $billable->findInvoice('purchase-foreign-adv');
 
     expect($invoice)->toBeNull('findInvoice() returned another tenant purchase as our invoice.');

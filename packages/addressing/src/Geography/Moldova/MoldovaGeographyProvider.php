@@ -85,7 +85,6 @@ class MoldovaGeographyProvider implements CountryAddressAreaMetadataProvider, Co
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Romanian administrative terms (`city` labels the L2 orașe; the L1 municipii share the type).
         return [
             'district' => 'Raion',
             'commune' => 'Comună',
@@ -107,7 +106,6 @@ class MoldovaGeographyProvider implements CountryAddressAreaMetadataProvider, Co
         $roles = [];
 
         foreach ($this->addressAreaSource()->areas() as $area) {
-            // `city` spans two levels: municipalities (L1) vs district cities/towns (L2).
             $areaRoles = match (true) {
                 $area->type === 'district' => ['district'],
                 $area->type === 'city' && $area->level === 1 => ['city'],

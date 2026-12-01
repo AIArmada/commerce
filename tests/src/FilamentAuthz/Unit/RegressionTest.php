@@ -678,7 +678,6 @@ describe('permission state hydration', function (): void {
 
 describe('unknown panel handling', function (): void {
     it('fails gracefully for unknown panels', function (): void {
-        // Would previously throw a TypeError passing null to getTargetResources().
         $this->artisan('authz:policies', ['--panel' => 'missing-panel'])
             ->assertFailed();
     });
@@ -886,8 +885,6 @@ describe('policy escaping', function (): void {
     it('escapes hostile permission names and stays valid PHP', function (): void {
         $command = app(GeneratePoliciesCommand::class);
 
-        // Quote in the subject segment; discovery-derived actions are fixed
-        // identifiers, while subject names can contain quotes.
         $evil = "o'brien.view";
 
         $method = new ReflectionMethod($command, 'generatePolicyMethods');
@@ -925,8 +922,6 @@ describe('AUD#B2 config-only navigation', function (): void {
         $panel->plugin(FilamentAuthzPlugin::make()->navigationBadge('X'));
         Filament::setCurrentPanel($panel);
 
-        // applyConfigOverrides writes fluent navigation to config; reset it to
-        // prove the resource never consults the plugin instance.
         config()->set('filament-authz.navigation.badge', null);
 
         expect(RoleResource::getNavigationBadge())->toBeNull();

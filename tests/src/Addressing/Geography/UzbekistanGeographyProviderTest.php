@@ -24,7 +24,6 @@ it('pins the verified Uzbekistan tree of 14 regions, 175 tumans and 31 cities', 
 
     $byId = $areas->keyBy->sourceId;
 
-    // ISO 3166-2:UZ codes.
     expect($byId->get('uz:region:andijan')->code)->toBe('AN')
         ->and($byId->get('uz:region:bukhara')->code)->toBe('BU')
         ->and($byId->get('uz:region:fergana')->code)->toBe('FA')
@@ -40,7 +39,6 @@ it('pins the verified Uzbekistan tree of 14 regions, 175 tumans and 31 cities', 
         ->and($byId->get('uz:region:tashkent-region')->code)->toBe('TO')
         ->and($byId->get('uz:region:xorazm')->code)->toBe('XO');
 
-    // Per-region L2 counts (tumans + regional cities).
     $counts = $areas->where('level', 2)->countBy('parentSourceId');
 
     expect($counts->get('uz:region:andijan'))->toBe(16)
@@ -72,7 +70,6 @@ it('bundles the 2140 Uzbek postcodes with the Oqoltin retarget', function (): vo
 
     $byCode = $postcodes->keyBy->code;
 
-    // UPU anchors: Tashkent HQ + Qo'shko'pir + city mains.
     expect((string) $byCode->get('100000')->areaSourceId)->toBe('uz:city:tashkent-city')
         ->and((string) $byCode->get('100123')->areaSourceId)->toBe('uz:city:tashkent-city')
         ->and((string) $byCode->get('220605')->areaSourceId)->toBe('uz:tuman:xorazm:qoshkopir')
@@ -80,8 +77,6 @@ it('bundles the 2140 Uzbek postcodes with the Oqoltin retarget', function (): vo
         ->and((string) $byCode->get('190100')->areaSourceId)->toBe('uz:city:surxondaryo:termiz')
         ->and((string) $byCode->get('230100')->areaSourceId)->toBe('uz:city:karakalpakstan:nukus');
 
-    // M6 fix: the Sardoba PAB serves Oqoltin-t (decree scope + OSM), not
-    // Sardoba-t; the 1208xx Paxtaobod block stays on Sardoba-t.
     expect((string) $byCode->get('120501')->areaSourceId)->toBe('uz:tuman:sirdaryo:oqoltin')
         ->and((string) $byCode->get('120502')->areaSourceId)->toBe('uz:tuman:sirdaryo:oqoltin')
         ->and((string) $byCode->get('120503')->areaSourceId)->toBe('uz:tuman:sirdaryo:oqoltin')
@@ -89,7 +84,6 @@ it('bundles the 2140 Uzbek postcodes with the Oqoltin retarget', function (): vo
         ->and((string) $byCode->get('120505')->areaSourceId)->toBe('uz:tuman:sirdaryo:oqoltin')
         ->and((string) $byCode->get('120801')->areaSourceId)->toBe('uz:tuman:sirdaryo:sardoba');
 
-    // Tricky zone mappings (district-center tables, transliteration).
     expect((string) $byCode->get('170401')->areaSourceId)->toBe('uz:tuman:andijan:boston')
         ->and((string) $byCode->get('120301')->areaSourceId)->toBe('uz:tuman:sirdaryo:guliston')
         ->and((string) $byCode->get('170614')->areaSourceId)->toBe('uz:tuman:andijan:andijon')
@@ -98,11 +92,8 @@ it('bundles the 2140 Uzbek postcodes with the Oqoltin retarget', function (): vo
         ->and((string) $byCode->get('220901')->areaSourceId)->toBe('uz:city:xorazm:xiva')
         ->and((string) $byCode->get('220902')->areaSourceId)->toBe('uz:tuman:xorazm:xiva');
 
-    // Tashkent city carries its 162 codes at L1 by design.
     expect($postcodes->where('areaSourceId', 'uz:city:tashkent-city'))->toHaveCount(162);
 
-    // Gap pins: Shahrisabz city, Urgut, Qibray and the Tashkent tumans
-    // stay codeless (follow-up fill inventory, not this pass).
     expect($postcodes->where('areaSourceId', 'uz:city:qashqadaryo:shahrisabz'))->toHaveCount(0)
         ->and($postcodes->where('areaSourceId', 'uz:tuman:samarqand:urgut'))->toHaveCount(0)
         ->and($postcodes->where('areaSourceId', 'uz:tuman:tashkent-region:qibray'))->toHaveCount(0)

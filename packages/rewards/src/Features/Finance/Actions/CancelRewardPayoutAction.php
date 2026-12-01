@@ -125,9 +125,6 @@ final readonly class CancelRewardPayoutAction
                     throw new InvalidArgumentException('Payout cancellation is no longer in flight.');
                 }
 
-                // Provider settlement outside every transaction; the durable
-                // CancelConfirmed phase keeps the reservation until the local
-                // release commits exactly once.
                 app(RewardPayoutExecutor::class)->settle(
                     RewardPayoutInstructionMapper::fromRequest($row),
                     'cancelled',
@@ -204,7 +201,6 @@ final readonly class CancelRewardPayoutAction
 
     private function confirmProviderCancel(RewardPayoutRequest $row): bool
     {
-        // Provider call outside every transaction, under the send mutex.
         try {
             return app(RewardPayoutExecutor::class)->cancel(RewardPayoutInstructionMapper::fromRequest($row)) === true;
         } catch (Throwable) {

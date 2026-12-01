@@ -40,8 +40,6 @@ final class TaxPercent
             throw new ChipValidationException('Product tax percent must have at most 5 digits with no more than 2 decimal places.');
         }
 
-        // Denominator is 10^decimals; the numerator keeps as-given
-        // digits, matching how max_digits counts them.
         if (mb_strlen(mb_ltrim($digits, '-')) > 5 || mb_strlen($denominator) - 1 > 2) {
             throw new ChipValidationException('Product tax percent must have at most 5 digits with no more than 2 decimal places.');
         }

@@ -117,12 +117,6 @@ it('never drops a concurrent target write during guest cart migration', function
             'seed' => cartEngineItem('seed', 500, 1),
         ], CartRevision::none());
 
-        // Deterministic overlap: the merge blocks right after it reads the
-        // target snapshot (armed on the owner-scoped storage; the guest read
-        // goes through an unarmed global clone) until the competing add has
-        // committed on its own connection. The merge then must lose its
-        // revision check and retry against fresh content rather than
-        // overwriting the add.
         $results = EngineRace::run([
             'merge' => function (string $workdir) use ($guestIdentifier, $targetIdentifier, $owner): array {
                 $interleaved = new InterleavingStorage($this->engineStorage($owner));
@@ -190,7 +184,6 @@ it('never drops a concurrent target write during guest cart migration', function
             ->and($targetRow)->not->toBeNull()
             ->and($guestRow->expired_at)->not->toBeNull()
             ->and($guestRow->merged_into_id)->toBe($targetRow->id)
-            // v1 target seed -> v2 competing add -> v3 retried merge commit.
             ->and($targetRow->version)->toBe(3);
     }
 });

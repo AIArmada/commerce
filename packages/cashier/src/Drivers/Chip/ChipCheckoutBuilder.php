@@ -163,7 +163,6 @@ class ChipCheckoutBuilder implements DynamicCheckoutBuilderContract
      */
     public function collectTaxIds(bool $collect = true): static
     {
-        // CHIP handles tax collection differently
         return $this;
     }
 
@@ -244,7 +243,6 @@ class ChipCheckoutBuilder implements DynamicCheckoutBuilderContract
             $options['skip_capture'] = true;
         }
 
-        // For trial/setup mode, use zero amount with skip_capture
         if ($this->checkoutMode === 'setup' || ($this->trial && $this->checkoutMode === 'subscription')) {
             $options['purchase']['products'] = [
                 [
@@ -257,17 +255,6 @@ class ChipCheckoutBuilder implements DynamicCheckoutBuilderContract
             $options['force_recurring'] = true;
         }
 
-        // Keyless-path invariant: this path stays keyless — there is no stable
-        // operation identity, and fingerprinting here would collapse
-        // buy-twice-identical. The fingerprinted checkout route is the
-        // separate PurchasesApi::createCheckoutPurchase, which emits the
-        // header for its resolved key.
-        //
-        // AGENTS: keyless means ZERO duplicate protection — a double-click
-        // or retried request here creates a second CHIP purchase (CHIP
-        // ignores Idempotency-Key on creates; see PurchasesApi). UI callers
-        // MUST add their own double-submit guard (disable the button,
-        // redirect-after-POST). Do NOT "fix" this by adding a key here.
         $purchase = $this->gateway->client()->createPurchase($options);
 
         return new ChipCheckout($purchase);

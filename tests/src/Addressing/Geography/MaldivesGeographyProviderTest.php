@@ -16,8 +16,6 @@ it('pins the verified Maldives tree of 18 atolls, 5 cities and 192 islands', fun
 
     $byId = $areas->keyBy->sourceId;
 
-    // ISO 3166-2:MV codes (Gnaviyani 29 absorbed by Fuvahmulah city;
-    // FVM/KUH/THD are provider city codes beyond ISO).
     expect($byId->get('mv:city:addu')->code)->toBe('01')
         ->and($byId->get('mv:atoll:alif-dhaal')->code)->toBe('00')
         ->and($byId->get('mv:atoll:alif-alif')->code)->toBe('02')
@@ -44,8 +42,6 @@ it('pins the verified Maldives tree of 18 atolls, 5 cities and 192 islands', fun
         ->and($byId->has('mv:atoll:male'))->toBeFalse()
         ->and($byId->has('mv:atoll:gnaviyani'))->toBeFalse();
 
-    // Per-atoll island counts (Addu + Fuvahmulah parent their own islands;
-    // Kulhudhuffushi/Thinadhoo/Malé islands stay under their atolls).
     $counts = $areas->where('level', 2)->countBy('parentSourceId');
 
     expect($counts->get('mv:atoll:raa'))->toBe(15)
@@ -83,7 +79,6 @@ it('bundles the 199 island postcodes with 3 shared-code multis', function (): vo
     $byCode = $postcodes->groupBy(static fn ($row): string => (string) $row->code);
     $primary = static fn (string $code): string => (string) $byCode->get($code)->firstWhere('isPrimary', true)->areaSourceId;
 
-    // Live-scheme anchors (Postcodebase-verified; UPU 2004 table is stale).
     expect($primary('00040'))->toBe('mv:island:mahibadhoo')
         ->and($primary('10010'))->toBe('mv:island:fulidhoo')
         ->and($primary('10030'))->toBe('mv:island:felidhoo')
@@ -99,7 +94,6 @@ it('bundles the 199 island postcodes with 3 shared-code multis', function (): vo
         ->and($primary('06060'))->toBe('mv:island:dharavandhoo')
         ->and($primary('09040'))->toBe('mv:island:mathiveri');
 
-    // Multi-code islands carry every ward/village code.
     expect($byCode->get('18011')->firstWhere('isPrimary', true)->areaSourceId)->toBe('mv:island:fuvahmulah')
         ->and($byCode->get('18018')->firstWhere('isPrimary', true)->areaSourceId)->toBe('mv:island:fuvahmulah')
         ->and($postcodes->where('areaSourceId', 'mv:island:fuvahmulah'))->toHaveCount(8)
@@ -109,7 +103,6 @@ it('bundles the 199 island postcodes with 3 shared-code multis', function (): vo
         ->and($primary('17080'))->toBe('mv:island:fares-maathodaa')
         ->and($primary('17090'))->toBe('mv:island:fares-maathodaa');
 
-    // The three multis: 05020 dual-island, 02110 + 17100 city secondaries.
     $legs = static fn (string $code): array => $byCode->get($code)
         ->mapWithKeys(static fn ($row): array => [(string) $row->areaSourceId => $row->isPrimary])
         ->sortKeys()
@@ -119,8 +112,6 @@ it('bundles the 199 island postcodes with 3 shared-code multis', function (): vo
         ->and($legs('02110'))->toBe(['mv:city:kulhudhuffushi' => false, 'mv:island:kulhudhuffushi' => true])
         ->and($legs('17100'))->toBe(['mv:city:thinadhoo' => false, 'mv:island:gaafu-dhaalu:thinadhoo' => true]);
 
-    // Four islands stay codeless: Malé + Villimalé street ranges and the
-    // Ookolhufinolhu resort by design; Dhuvaafaru absent in every source.
     expect($postcodes->where('areaSourceId', 'mv:island:male'))->toHaveCount(0)
         ->and($postcodes->where('areaSourceId', 'mv:island:villimale'))->toHaveCount(0)
         ->and($postcodes->where('areaSourceId', 'mv:island:ookolhufinolhu'))->toHaveCount(0)

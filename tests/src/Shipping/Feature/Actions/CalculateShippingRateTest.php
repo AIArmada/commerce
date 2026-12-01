@@ -48,10 +48,8 @@ describe('CalculateShippingRate Action', function (): void {
     });
 
     it('can calculate rates from all carriers when no carrier specified', function (): void {
-        // Isolate from any custom drivers registered by other packages.
         app()->instance(ShippingManager::class, new ShippingManager(app()));
 
-        // Ensure the expected built-in drivers are configured for this test.
         config([
             'shipping.drivers' => [
                 'manual' => [
@@ -109,7 +107,7 @@ describe('CalculateShippingRate Action', function (): void {
         $rates = $action->handle($origin, $destination, $packages);
 
         expect($rates)->toBeArray();
-        expect($rates)->toHaveCount(3); // manual (1) + flat_rate (2)
+        expect($rates)->toHaveCount(3);
     });
 
     it('handles multiple packages correctly', function (): void {
@@ -144,7 +142,7 @@ describe('CalculateShippingRate Action', function (): void {
 
         expect($rates)->toHaveCount(2);
         $rate = ($rates[0] ?? null);
-        expect($rate->rate)->toBe(0); // Null driver returns 0
+        expect($rate->rate)->toBe(0);
     });
 
     it('passes options to the driver', function (): void {
@@ -182,13 +180,11 @@ describe('CalculateShippingRate Action', function (): void {
     });
 
     it('skips carriers that throw exceptions', function (): void {
-        // Isolate from any custom drivers registered by other packages.
         app()->instance(ShippingManager::class, new ShippingManager(app()));
 
-        // Configure drivers including one that will fail
         config(['shipping.drivers' => [
             'manual' => [],
-            'failing_carrier' => [], // No creator method exists -> driver() throws
+            'failing_carrier' => [],
         ]]);
 
         $action = app(CalculateRates::class);
@@ -213,11 +209,9 @@ describe('CalculateShippingRate Action', function (): void {
             new PackageData(1000),
         ];
 
-        // Should not throw, just skip failing carrier
         $rates = $action->handle($origin, $destination, $packages);
 
         expect($rates)->toBeArray();
-        // Only manual driver rates should be included
         expect($rates)->toHaveCount(1);
         expect(($rates[0] ?? null)?->carrier)->toBe('manual');
     });

@@ -17,7 +17,6 @@ it('ships 16 regions and 261 assemblies with the verified category split', funct
 it('holds the uncompleted November 2024 elevations out of the tree', function (): void {
     $areas = app(GhanaGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
 
-    // Still districts/municipalities per 2025-2026 official docs, not elevated.
     foreach (['gh:district:south-tongu', 'gh:district:bole', 'gh:district:anloga', 'gh:municipality:techiman', 'gh:municipality:kpone-katamanso', 'gh:district:gomoa-east'] as $slug) {
         expect($areas->has($slug))->toBeTrue();
     }

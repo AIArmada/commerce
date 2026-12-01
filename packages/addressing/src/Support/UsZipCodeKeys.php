@@ -11,7 +11,6 @@ final class UsZipCodeKeys
     {
         $code = mb_strtoupper(mb_trim($code));
 
-        // Bundled codes are 5-digit ZIPs; ZIP+4 suffixes strip to base.
         if (preg_match('/^(\d{5})-?(\d{4})$/', $code, $matches) === 1) {
             return [$code, $matches[1]];
         }

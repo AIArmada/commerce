@@ -84,5 +84,3 @@ it('adds owner-aware customer email indexes to canonical contact methods', funct
         config()->set('contacting.database.tables.contact_methods', 'contact_methods');
     }
 });
-
-/* Single-owner duplicate-insert subset removed; covered by the owner-aware index test above. */

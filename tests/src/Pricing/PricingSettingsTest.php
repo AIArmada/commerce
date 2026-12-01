@@ -21,49 +21,37 @@ describe('PricingSettings', function (): void {
                 ->and($properties)->toContain('tieredPricingEnabled')
                 ->and($properties)->toContain('customerGroupPricingEnabled');
         });
-
-        /* getCurrencySymbol/formatAmount method_exists removed; implied by reflection siblings. */
     });
 
     describe('getCurrencySymbol static mapping', function (): void {
-        // Test the currency symbol mapping directly via reflection
         it('has correct currency symbol mappings', function (): void {
             $reflection = new ReflectionClass(PricingSettings::class);
             $method = $reflection->getMethod('getCurrencySymbol');
 
-            // Create a mock instance using reflection to bypass constructor
             $instance = $reflection->newInstanceWithoutConstructor();
             $defaultCurrencyProp = $reflection->getProperty('defaultCurrency');
 
-            // Test MYR
             $defaultCurrencyProp->setValue($instance, 'MYR');
             expect($method->invoke($instance))->toBe('RM');
 
-            // Test USD
             $defaultCurrencyProp->setValue($instance, 'USD');
             expect($method->invoke($instance))->toBe('$');
 
-            // Test EUR
             $defaultCurrencyProp->setValue($instance, 'EUR');
             expect($method->invoke($instance))->toBe('€');
 
-            // Test GBP
             $defaultCurrencyProp->setValue($instance, 'GBP');
             expect($method->invoke($instance))->toBe('£');
 
-            // Test SGD
             $defaultCurrencyProp->setValue($instance, 'SGD');
             expect($method->invoke($instance))->toBe('S$');
 
-            // Test AUD
             $defaultCurrencyProp->setValue($instance, 'AUD');
             expect($method->invoke($instance))->toBe('A$');
 
-            // Test CAD
             $defaultCurrencyProp->setValue($instance, 'CAD');
             expect($method->invoke($instance))->toBe('C$');
 
-            // Test THB (known to Akaunting Money)
             $defaultCurrencyProp->setValue($instance, 'THB');
             expect($method->invoke($instance))->toBe('฿');
         });
@@ -74,7 +62,6 @@ describe('PricingSettings', function (): void {
             $reflection = new ReflectionClass(PricingSettings::class);
             $method = $reflection->getMethod('formatAmount');
 
-            // Create instance without constructor
             $instance = $reflection->newInstanceWithoutConstructor();
 
             $defaultCurrencyProp = $reflection->getProperty('defaultCurrency');
@@ -83,7 +70,6 @@ describe('PricingSettings', function (): void {
             $decimalPlacesProp = $reflection->getProperty('decimalPlaces');
             $decimalPlacesProp->setValue($instance, 2);
 
-            // Test formatting
             expect($method->invoke($instance, 10000))->toBe('RM100.00');
             expect($method->invoke($instance, 9999))->toBe('RM99.99');
             expect($method->invoke($instance, 1))->toBe('RM0.01');

@@ -22,10 +22,8 @@ return new class extends Migration
 
             $table->uuidMorphs('attributable');
 
-            // The actual value (stored as text, cast by attribute type)
             $table->text('value')->nullable();
 
-            // For translatable attributes
             $table->string('locale', 10)->nullable();
 
             $table->timestampsTz();

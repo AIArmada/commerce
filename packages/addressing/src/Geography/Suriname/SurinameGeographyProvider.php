@@ -69,7 +69,6 @@ class SurinameGeographyProvider implements CountryAddressAreaMetadataProvider, C
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Dutch administrative terms.
         return [
             'district' => 'District',
             'resort' => 'Ressort',

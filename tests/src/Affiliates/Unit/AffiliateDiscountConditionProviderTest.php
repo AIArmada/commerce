@@ -78,7 +78,6 @@ describe('AffiliateDiscountConditionProvider', function (): void {
 
         $cart = createAffiliateTestCart('no-discount-test');
 
-        // Attach affiliate to cart
         app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart);
 
         $provider = app(AffiliateDiscountConditionProvider::class);
@@ -98,7 +97,7 @@ describe('AffiliateDiscountConditionProvider', function (): void {
             'metadata' => [
                 'customer_discount' => [
                     'type' => 'percentage',
-                    'value' => 500, // 5% in basis points
+                    'value' => 500,
                 ],
             ],
         ]);
@@ -127,7 +126,7 @@ describe('AffiliateDiscountConditionProvider', function (): void {
             'metadata' => [
                 'customer_discount' => [
                     'type' => 'fixed',
-                    'value' => 500, // RM5.00 in cents
+                    'value' => 500,
                 ],
             ],
         ]);
@@ -267,7 +266,7 @@ describe('AffiliateDiscountConditionProvider', function (): void {
             'metadata' => [
                 'customer_discount' => [
                     'type' => 'percentage',
-                    'value' => 1000, // 10%
+                    'value' => 1000,
                 ],
             ],
         ]);

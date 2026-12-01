@@ -440,7 +440,6 @@ it('evaluates queued business keys through the entitlement job', function (): vo
 it('fans serialized evaluation out to each program owner without an ambient owner', function (): void {
     [$owned, $global, $memberId] = RewardLedgerFixtures::seedOwnedAndGlobalEnrolled('fin-sys');
 
-    // Queue/console reality: the resolver returns no owner and no override exists.
     app()->instance(OwnerResolverInterface::class, new NullOwnerResolver);
 
     $reader = new FakeRewardSourceFactReader;
@@ -466,9 +465,6 @@ it('fans serialized evaluation out to each program owner without an ambient owne
 it('restores a serialized dispatch owner instead of fanning out to other tenants', function (): void {
     [$owned, , $memberId] = RewardLedgerFixtures::seedOwnedAndGlobalEnrolled('fin-scope');
 
-    // An owner IS resolved (the synchronous in-tenant shape): the scan must
-    // stay scoped to it, so another tenant's active program is never
-    // enumerated and cannot be awarded from this dispatch.
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver(User::factory()->create()));
 
     $reader = new FakeRewardSourceFactReader;

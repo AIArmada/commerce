@@ -23,7 +23,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
-// Test implementation of Priceable interface
 class TestPriceableItem implements Priceable
 {
     public function __construct(
@@ -142,7 +141,6 @@ describe('PriceCalculator Service', function (): void {
             $itemId = 'cust-item-' . uniqid();
             $customerId = 'cust-' . uniqid();
 
-            // Create customer-specific price list
             $priceList = PriceList::create([
                 'name' => 'Customer Price List',
                 'slug' => 'cust-pl-' . uniqid(),
@@ -151,12 +149,11 @@ describe('PriceCalculator Service', function (): void {
                 'customer_id' => $customerId,
             ]);
 
-            // Create price for item in customer price list
             Price::create([
                 'price_list_id' => $priceList->id,
                 'priceable_type' => TestPriceableItem::class,
                 'priceable_id' => $itemId,
-                'amount' => 8000, // Discounted price
+                'amount' => 8000,
                 'currency' => 'MYR',
             ]);
 
@@ -184,7 +181,6 @@ describe('PriceCalculator Service', function (): void {
             $itemId = 'seg-item-' . uniqid();
             $segmentId = 'vip-segment-' . uniqid();
 
-            // Create segment price list
             $priceList = PriceList::create([
                 'name' => 'VIP Segment Price List',
                 'slug' => 'vip-pl-' . uniqid(),
@@ -193,12 +189,11 @@ describe('PriceCalculator Service', function (): void {
                 'segment_id' => $segmentId,
             ]);
 
-            // Create price for item in segment price list
             Price::create([
                 'price_list_id' => $priceList->id,
                 'priceable_type' => TestPriceableItem::class,
                 'priceable_id' => $itemId,
-                'amount' => 7500, // VIP price
+                'amount' => 7500,
                 'currency' => 'MYR',
             ]);
 
@@ -215,7 +210,6 @@ describe('PriceCalculator Service', function (): void {
             $segment1 = 'segment1-' . uniqid();
             $segment2 = 'segment2-' . uniqid();
 
-            // Create first segment price list
             $priceList1 = PriceList::create([
                 'name' => 'Segment 1 List',
                 'slug' => 'seg1-pl-' . uniqid(),
@@ -232,7 +226,6 @@ describe('PriceCalculator Service', function (): void {
                 'currency' => 'MYR',
             ]);
 
-            // Create second segment price list with better price
             $priceList2 = PriceList::create([
                 'name' => 'Segment 2 List',
                 'slug' => 'seg2-pl-' . uniqid(),
@@ -245,14 +238,13 @@ describe('PriceCalculator Service', function (): void {
                 'price_list_id' => $priceList2->id,
                 'priceable_type' => TestPriceableItem::class,
                 'priceable_id' => $itemId,
-                'amount' => 7000, // Better price
+                'amount' => 7000,
                 'currency' => 'MYR',
             ]);
 
             $item = new TestPriceableItem($itemId, 10000);
             $result = $this->calculator->calculate($item, 1, ['segment_ids' => [$segment1, $segment2]]);
 
-            // Should return the lowest (best) price
             expect($result->finalPrice)->toBe(7000);
         });
     });
@@ -261,13 +253,12 @@ describe('PriceCalculator Service', function (): void {
         it('returns tier price for qualifying quantity', function (): void {
             $itemId = 'tier-item-' . uniqid();
 
-            // Create tier pricing
             PriceTier::create([
                 'tierable_type' => TestPriceableItem::class,
                 'tierable_id' => $itemId,
                 'min_quantity' => 10,
                 'max_quantity' => 49,
-                'amount' => 900, // Per unit price
+                'amount' => 900,
                 'currency' => 'MYR',
             ]);
 
@@ -283,7 +274,6 @@ describe('PriceCalculator Service', function (): void {
         it('returns highest matching tier for quantity', function (): void {
             $itemId = 'multi-tier-item-' . uniqid();
 
-            // Create multiple tiers
             PriceTier::create([
                 'tierable_type' => TestPriceableItem::class,
                 'tierable_id' => $itemId,
@@ -324,7 +314,6 @@ describe('PriceCalculator Service', function (): void {
             $item = new TestPriceableItem($itemId, 1000);
             $result = $this->calculator->calculate($item, 1);
 
-            // Tier pricing skipped for quantity <= 1
             expect($result->finalPrice)->toBe(1000)
                 ->and($result->tierDescription)->toBeNull();
         });
@@ -345,7 +334,7 @@ describe('PriceCalculator Service', function (): void {
             $promotion = Promotion::create([
                 'name' => 'Summer Sale',
                 'type' => PromotionType::Percentage,
-                'discount_value' => 20, // 20%
+                'discount_value' => 20,
                 'is_active' => true,
                 'conditions' => [
                     'mode' => 'all',
@@ -627,7 +616,6 @@ describe('PriceCalculator Service', function (): void {
             $customerId = 'cust-' . uniqid();
             $segmentId = 'seg-' . uniqid();
 
-            // Customer price list
             $custList = PriceList::create([
                 'name' => 'Customer List',
                 'slug' => 'cust-' . uniqid(),
@@ -640,11 +628,10 @@ describe('PriceCalculator Service', function (): void {
                 'price_list_id' => $custList->id,
                 'priceable_type' => TestPriceableItem::class,
                 'priceable_id' => $itemId,
-                'amount' => 6000, // Customer price
+                'amount' => 6000,
                 'currency' => 'MYR',
             ]);
 
-            // Segment price list
             $segList = PriceList::create([
                 'name' => 'Segment List',
                 'slug' => 'seg-' . uniqid(),
@@ -657,7 +644,7 @@ describe('PriceCalculator Service', function (): void {
                 'price_list_id' => $segList->id,
                 'priceable_type' => TestPriceableItem::class,
                 'priceable_id' => $itemId,
-                'amount' => 7000, // Segment price (worse)
+                'amount' => 7000,
                 'currency' => 'MYR',
             ]);
 
@@ -667,7 +654,6 @@ describe('PriceCalculator Service', function (): void {
                 'segment_ids' => [$segmentId],
             ]);
 
-            // Customer price should win
             expect($result->finalPrice)->toBe(6000)
                 ->and($result->discountSource)->toBe('Customer Specific Price');
         });

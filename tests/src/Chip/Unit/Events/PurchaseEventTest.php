@@ -283,7 +283,6 @@ describe('PurchaseEvent edge cases', function (): void {
         ];
 
         $event = PurchasePaid::fromPayload($payload);
-        // Empty client details return null when not provided
         expect($event->getCustomerEmail())->toBeNull()
             ->and($event->getCustomerName())->toBeNull();
     });
@@ -304,7 +303,6 @@ describe('PurchaseEvent edge cases', function (): void {
         ];
 
         $event = PurchasePaid::fromPayload($payload);
-        // Empty transaction_data returns empty string, not null
         expect($event->getPaymentMethod())->toBe('');
     });
 

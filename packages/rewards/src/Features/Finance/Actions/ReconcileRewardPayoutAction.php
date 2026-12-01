@@ -102,8 +102,6 @@ final readonly class ReconcileRewardPayoutAction
                 $claim = $this->claimReconciliation($requestId, $decided);
                 $token = (string) data_get($claim->evidence, 'reconciliation.token', '');
 
-                // Provider query and provider-ledger settlement run outside
-                // every transaction under the durable Reconciling claim.
                 $status = app(RewardPayoutExecutor::class)->status(RewardPayoutInstructionMapper::fromRequest($claim));
                 $status = mb_strtolower(mb_trim($status));
 

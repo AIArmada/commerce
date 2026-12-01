@@ -298,7 +298,6 @@ final class PricesRelationManager extends RelationManager
 
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
-        // Only show this relation manager if the pricing package is installed
         return class_exists(Price::class) && class_exists(PriceList::class);
     }
 }

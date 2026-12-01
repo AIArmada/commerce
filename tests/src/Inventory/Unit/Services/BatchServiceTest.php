@@ -171,7 +171,6 @@ describe('BatchService', function (): void {
 
         $total = app(BatchLookupService::class)->getTotalAvailable($this->item);
 
-        // (100-20) + (50-10) = 80 + 40 = 120
         expect($total)->toBe(120);
     });
 

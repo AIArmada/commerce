@@ -34,7 +34,7 @@ test('voucher service can find voucher', function (): void {
 
     $service = app(VoucherService::class);
 
-    $found = $service->find('findme'); // normalized
+    $found = $service->find('findme');
 
     expect($found)->toBeInstanceOf(VoucherData::class)
         ->and($found->code)->toBe('FINDME');
@@ -503,7 +503,6 @@ test('voucher service normalize code with uppercase', function (): void {
 
     $service = app(VoucherService::class);
 
-    // Access private method via reflection
     $reflection = new ReflectionClass($service);
     $method = $reflection->getMethod('normalizeCode');
 
@@ -515,7 +514,6 @@ test('voucher service normalize code without uppercase', function (): void {
 
     $service = app(VoucherService::class);
 
-    // Access private method via reflection
     $reflection = new ReflectionClass($service);
     $method = $reflection->getMethod('normalizeCode');
 
@@ -603,7 +601,6 @@ test('it creates only one usage on duplicate commit', function (): void {
     try {
         $service->redeem('dupredeem', (string) $order->id);
     } catch (VoucherUsageLimitException) {
-        // ponytail: usage_limit blocks duplicate commit
     }
 
     expect(VoucherUsage::where('voucher_id', $voucher->id)->count())->toBe(1);

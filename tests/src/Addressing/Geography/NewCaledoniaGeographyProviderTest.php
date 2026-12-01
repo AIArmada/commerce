@@ -32,9 +32,6 @@ it('bundles the 50 New Caledonia postcodes as single commune primaries', functio
 
     $byCode = $postcodes->keyBy->code;
 
-    // OPT-NC Feb-2025 table + GeoNames NC.txt 50/50, exact.
-    // 98880 LA FOA vs 98881 FARINO (the GeoNames "Farino 98880"
-    // row is a locality artefact, not a second leg).
     expect((string) $byCode->get('98800')->areaSourceId)->toBe('nc:commune:noumea')
         ->and((string) $byCode->get('98880')->areaSourceId)->toBe('nc:commune:la-foa')
         ->and((string) $byCode->get('98881')->areaSourceId)->toBe('nc:commune:farino')

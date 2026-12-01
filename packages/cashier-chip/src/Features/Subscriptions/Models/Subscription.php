@@ -751,7 +751,6 @@ class Subscription extends Model implements SubscriptionRecord
 
     public function applyPromotionCode(string $promotionCodeId): void
     {
-        // For CHIP/Vouchers, promotion codes are the same as coupon codes
         $this->applyCoupon($promotionCodeId);
     }
 

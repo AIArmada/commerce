@@ -20,7 +20,6 @@ function currencyConverter(array $rates = [], string $base = 'USD', array $histo
 
 describe('CurrencyConverter', function (): void {
     beforeEach(function (): void {
-        // Settings cache outlives RefreshDatabase rollbacks within a process.
         Artisan::call('settings:clear-cache');
     });
 
@@ -51,7 +50,6 @@ describe('CurrencyConverter', function (): void {
     it('totals into an explicit target currency', function (): void {
         $converter = currencyConverter(['MYR' => 4.0, 'EUR' => 2.0]);
 
-        // 100 USD = 200 EUR, plus 400 MYR = 200 EUR.
         expect($converter->totalMinor(['USD' => 100, 'MYR' => 400], 'EUR'))->toBe(400);
     });
 

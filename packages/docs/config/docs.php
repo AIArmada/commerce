@@ -7,7 +7,6 @@ use AIArmada\Docs\Numbering\Strategies\DefaultNumberStrategy;
 $tablePrefix = env('DOCS_TABLE_PREFIX', 'docs_');
 
 return [
-    /* Database */
     'database' => [
         'table_prefix' => $tablePrefix,
         'json_column_type' => env('DOCS_JSON_COLUMN_TYPE', 'jsonb'),
@@ -29,14 +28,12 @@ return [
         ],
     ],
 
-    /* Defaults */
     'defaults' => [
         'currency' => env('DOCS_CURRENCY', 'MYR'),
         'tax_rate' => env('DOCS_TAX_RATE', 0),
         'due_days' => env('DOCS_DUE_DAYS', 30),
     ],
 
-    /* Payment Methods */
     'payment_methods' => [
         'bank_transfer' => 'Bank Transfer',
         'cash' => 'Cash',
@@ -46,14 +43,12 @@ return [
         'other' => 'Other',
     ],
 
-    /* Features */
     'owner' => [
         'enabled' => env('DOCS_OWNER_ENABLED'),
         'include_global' => env('DOCS_OWNER_INCLUDE_GLOBAL'),
         'auto_assign_on_create' => env('DOCS_OWNER_AUTO_ASSIGN_ON_CREATE'),
     ],
 
-    /* Email */
     'email' => [
         'queue_enabled' => env('DOCS_EMAIL_QUEUE_ENABLED', true),
         'queue' => env('DOCS_EMAIL_QUEUE', 'default'),
@@ -66,12 +61,10 @@ return [
         ],
     ],
 
-    /* Integrations */
     'einvoice' => [
         'sandbox' => env('DOCS_EINVOICE_SANDBOX', true),
     ],
 
-    /* Document Types */
     'types' => [
         'invoice' => [
             'numbering' => [
@@ -111,7 +104,6 @@ return [
         ],
     ],
 
-    /* Numbering */
     'numbering' => [
         'format' => [
             'default' => env('DOCS_NUMBER_DEFAULT_FORMAT', '{PREFIX}-{YYMM}-{NUMBER}'),
@@ -121,7 +113,6 @@ return [
         ],
     ],
 
-    /* Storage */
     'storage' => [
         'disk' => env('DOCS_STORAGE_DISK', 'local'),
         'path' => env('DOCS_STORAGE_PATH', 'docs'),
@@ -129,12 +120,10 @@ return [
         'rich_content_visibility' => env('DOCS_RICH_CONTENT_VISIBILITY', 'private'),
     ],
 
-    /* Sharing */
     'sharing' => [
         'default_expiry_days' => 30,
     ],
 
-    /* PDF */
     'pdf' => [
         'format' => 'a4',
         'orientation' => 'portrait',
@@ -148,7 +137,6 @@ return [
         'print_background' => true,
     ],
 
-    /* Company */
     'company' => [
         'name' => env('DOCS_COMPANY_NAME', config('app.name')),
         'address' => env('DOCS_COMPANY_ADDRESS'),

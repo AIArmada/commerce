@@ -10,7 +10,6 @@ use Illuminate\Database\Eloquent\Model;
 uses(MembershipTestCase::class);
 
 it('does not invoke the owner guard for an explicitly unscoped subject', function (): void {
-    // Explicit try/catch: not->toThrow(Throwable::class) is vacuous on interfaces.
     $thrown = null;
 
     try {

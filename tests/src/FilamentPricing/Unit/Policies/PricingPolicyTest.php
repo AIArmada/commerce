@@ -17,8 +17,6 @@ use Illuminate\Support\Facades\Gate;
 uses(TestCase::class);
 
 beforeEach(function (): void {
-    // The base test app does not boot every adapter provider; boot this one
-    // so policy registration runs as it does in a host application.
     $provider = new FilamentPricingServiceProvider(app());
     $provider->register();
     $provider->boot();

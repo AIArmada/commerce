@@ -17,7 +17,6 @@ it('pins the verified Pakistan tree of 4 provinces, 3 territories, 178 districts
 
     $byId = $areas->keyBy->sourceId;
 
-    // ISO 3166-2:PK codes.
     expect($byId->get('pk:province:balochistan')->code)->toBe('BA')
         ->and($byId->get('pk:territory:gilgit-baltistan')->code)->toBe('GB')
         ->and($byId->get('pk:territory:islamabad')->code)->toBe('IS')
@@ -26,8 +25,6 @@ it('pins the verified Pakistan tree of 4 provinces, 3 territories, 178 districts
         ->and($byId->get('pk:province:punjab')->code)->toBe('PB')
         ->and($byId->get('pk:province:sindh')->code)->toBe('SD');
 
-    // Per-parent district counts incl the May 2026 Balochistan batch and
-    // the 2022 Punjab/KP/GB splits.
     $l2 = $areas->where('level', 2);
     $expected = [
         'pk:province:balochistan' => 42,
@@ -58,17 +55,15 @@ it('bundles the 3114 Pakistan Post codes as 3121 district links', function (): v
     $byCode = $postcodes->groupBy->code;
     $primary = static fn (string $code): string => (string) $byCode->get($code)->firstWhere('isPrimary', true)->areaSourceId;
 
-    // UPU PAK profile + GPO-headquarter anchors.
-    expect($primary('44000'))->toBe('pk:district:islamabad') // ISLAMABAD GPO
-        ->and($primary('54000'))->toBe('pk:district:lahore') // LAHORE GPO
-        ->and($primary('25000'))->toBe('pk:district:peshawar') // PESHAWAR GPO
-        ->and($primary('87300'))->toBe('pk:district:quetta-east') // QUETTA GPO
-        ->and($primary('75600'))->toBe('pk:district:karachi-south') // KARACHI CLIFTON
-        ->and($primary('03816'))->toBe('pk:district:faisalabad') // PARTAB NAGAR SO (NPO series)
-        ->and($primary('80510'))->toBe('pk:district:jafarabad') // Goth Jia Khan (Circular 4/2022)
-        ->and($primary('16810'))->toBe('pk:district:shigar'); // PION (Skardu GPO account)
+    expect($primary('44000'))->toBe('pk:district:islamabad')
+        ->and($primary('54000'))->toBe('pk:district:lahore')
+        ->and($primary('25000'))->toBe('pk:district:peshawar')
+        ->and($primary('87300'))->toBe('pk:district:quetta-east')
+        ->and($primary('75600'))->toBe('pk:district:karachi-south')
+        ->and($primary('03816'))->toBe('pk:district:faisalabad')
+        ->and($primary('80510'))->toBe('pk:district:jafarabad')
+        ->and($primary('16810'))->toBe('pk:district:shigar');
 
-    // The 7 directory-attested dual links, primaries kept as verified.
     $secondary = static fn (string $code): string => (string) $byCode->get($code)->firstWhere('isPrimary', false)->areaSourceId;
 
     expect($byCode->get('02502'))->toHaveCount(2)
@@ -87,8 +82,6 @@ it('bundles the 3114 Pakistan Post codes as 3121 district links', function (): v
         ->and($primary('24302'))->toBe('pk:district:nowshera')
         ->and($secondary('24302'))->toBe('pk:district:peshawar');
 
-    // 167 districts covered; the 11 codeless districts have no delivery
-    // or NPO office in any Pakistan Post source.
     $counts = $postcodes->where('isPrimary', true)->countBy(static fn ($row): string => (string) $row->areaSourceId);
 
     expect($counts)->toHaveCount(167)

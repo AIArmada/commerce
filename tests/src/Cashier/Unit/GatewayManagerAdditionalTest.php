@@ -12,14 +12,11 @@ describe('GatewayManager - Additional Coverage', function (): void {
         it('proxies method calls to default driver', function (): void {
             $manager = app(GatewayManager::class);
 
-            // name() should be proxied to the default driver
             $name = $manager->name();
 
             expect($name)->toBe('stripe');
         });
     });
-
-    /* getDefaultDriver/gateway(list)/supportedGateways/supports-true removed; covered by GatewayManagerTest. */
 
     describe('supportsGateway', function (): void {
         it('returns false for unconfigured gateways', function (): void {
@@ -71,7 +68,4 @@ describe('GatewayManager - Additional Coverage', function (): void {
             expect($manager->getDrivers())->toBeEmpty();
         });
     });
-
-    /* extend method_exists removed; GatewayManagerTest extends + resolves a custom gateway. */
-
 });

@@ -27,7 +27,6 @@ it('returns named instance when name is given', function (): void {
 
     $wishlist->add('wishlist-item', 'Wishlist Item', 5.00, 2);
 
-    // Ensure facade can access items in the same named instance
     Cart::setInstance('wishlist');
     expect(Cart::get('wishlist-item'))->not->toBeNull();
     expect(Cart::get('wishlist-item')->quantity)->toBe(2);

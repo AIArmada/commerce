@@ -58,15 +58,8 @@ final readonly class ImportAddressAreasAction implements AddressAreaImporter
             $total = count($rows);
             $done = 0;
 
-            // One preload replaces a SELECT per row. Rows staged by this run
-            // join the map as they are prepped; the payload is
-            // dependency-ordered first, so in-file parents always stage
-            // before their children regardless of file order.
             $areasByKey = $this->preloadAreas($rows);
 
-            // Id-keyed parent map for cycle validation across the stored and
-            // staged graphs. Staged rows overlay their prepped links as the
-            // run advances, so a cycle routed through this file is caught.
             $parentById = [];
 
             foreach ($areasByKey as $preloaded) {
@@ -141,10 +134,6 @@ final readonly class ImportAddressAreasAction implements AddressAreaImporter
                         continue;
                     }
 
-                    // Parent checks apply to new and existing rows alike: the
-                    // parent must belong to the same country, must not close
-                    // a cycle through stored or staged rows, and must sit at
-                    // a lower level than the child.
                     $parentCountryCode = isset($parent['country_code'])
                         ? mb_strtoupper((string) $parent['country_code'])
                         : null;
@@ -193,9 +182,6 @@ final readonly class ImportAddressAreasAction implements AddressAreaImporter
                 }
 
                 if ($dryRun) {
-                    // Dry-run stages the same graph without writing or firing
-                    // model events, so later rows validate exactly as they
-                    // would on a real import.
                     $this->simulateStaged(
                         $areaData,
                         $key,
@@ -396,8 +382,6 @@ final readonly class ImportAddressAreasAction implements AddressAreaImporter
             $pending[$key] = count($parents[$key]);
         }
 
-        // First-seen indexes are unique per group, so the negated priority
-        // keeps every extraction deterministic.
         $ready = new SplPriorityQueue;
         $ready->setExtractFlags(SplPriorityQueue::EXTR_DATA);
 
@@ -429,8 +413,6 @@ final readonly class ImportAddressAreasAction implements AddressAreaImporter
         }
 
         if (count($sorted) < count($rows)) {
-            // File-internal cycle: emit the leftover rows in raw file order
-            // so the existing per-row checks report them exactly as before.
             $leftover = [];
 
             foreach ($groups as $key => $indexes) {
@@ -562,8 +544,6 @@ final readonly class ImportAddressAreasAction implements AddressAreaImporter
             return;
         }
 
-        // A repeated source id later in the file updates the staged row,
-        // mirroring the last-duplicate-wins real path.
         $areasByKey[$key] = array_merge($existing, $data);
     }
 
@@ -634,8 +614,6 @@ final readonly class ImportAddressAreasAction implements AddressAreaImporter
         $model->synced_at = $now;
 
         if (isset($staged[$key])) {
-            // A repeated source id later in the file updates the staged row;
-            // it is not in the database yet, so there is nothing to save.
             $attributes = $model->getAttributes();
             $attributes['synced_at'] = $now;
             $inserts[$key] = array_merge($inserts[$key], $attributes);

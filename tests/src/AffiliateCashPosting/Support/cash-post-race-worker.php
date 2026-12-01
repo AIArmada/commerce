@@ -2,13 +2,6 @@
 
 declare(strict_types=1);
 
-/*
- * Standalone cash-post race worker. Boots the real harness against the
- * parent test's worker database in an independent OS process, waits on a
- * start gate alongside its siblings, then attempts one award with the
- * given identity. Writes a JSON result file. Not a Pest test file.
- */
-
 use AIArmada\Affiliates\Contracts\AffiliateAwardPolicy;
 use AIArmada\Affiliates\Features\Conversions\Actions\RecordAffiliateAward;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;

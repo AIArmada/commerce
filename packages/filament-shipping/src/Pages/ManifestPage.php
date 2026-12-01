@@ -140,7 +140,6 @@ class ManifestPage extends Page implements HasTable
                     ->sortable(),
             ])
             ->filters([
-                //
             ])
             ->actions([
                 Action::make('mark_picked_up')

@@ -36,9 +36,6 @@ final class ConsoleSeedProgress
 
             $current = $key;
 
-            // Indeterminate totals (streamed phases with unknown size): grow a
-            // single bar instead of finishing a fresh 1-step bar per chunk.
-            // A (0, 0) call finishes the bar via the normal path below.
             if ($total === 0 && $done > 0) {
                 if (! isset($bars[$key])) {
                     $bars[$key] = $output->createProgressBar($done + 1);

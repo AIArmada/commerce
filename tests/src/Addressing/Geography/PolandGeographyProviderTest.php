@@ -35,7 +35,6 @@ it('pins the B19 rounds 1+2 pass: twin flips, swaps, artifact drops, stale-code 
 
     $primary = fn (string $code) => $byCode->get($code)->where('isPrimary', true)->first()->areaSourceId;
 
-    // Same-name-twin flips (bundle joined the wrong voivodeship twin).
     expect($primary('55-300'))->toBe('pl:land_county:powiat-sredzki')
         ->and($primary('58-100'))->toBe('pl:land_county:powiat-swidnicki')
         ->and($primary('22-600'))->toBe('pl:land_county:powiat-tomaszowski')
@@ -47,13 +46,11 @@ it('pins the B19 rounds 1+2 pass: twin flips, swaps, artifact drops, stale-code 
         ->and($primary('07-300'))->toBe('pl:land_county:powiat-ostrowski')
         ->and($primary('17-100'))->toBe('pl:land_county:powiat-bielski');
 
-    // Swaps + artifact drops + tie keep.
     expect($primary('15-521'))->toBe('pl:land_county:powiat-bialostocki')
         ->and($primary('82-300'))->toBe('pl:land_county:powiat-elblaski')
         ->and($byCode->get('50-003')->pluck('areaSourceId')->contains('pl:land_county:powiat-wroclawski'))->toBeFalse()
         ->and($primary('89-525'))->toBe('pl:land_county:powiat-tucholski');
 
-    // Round 2: one pin per fix class.
     expect($primary('07-304'))->toBe('pl:land_county:powiat-ostrowski')
         ->and($primary('05-101'))->toBe('pl:land_county:powiat-nowodworski')
         ->and($byCode->get('05-101')->pluck('areaSourceId')->contains('pl:land_county:powiat-legionowski'))->toBeTrue()

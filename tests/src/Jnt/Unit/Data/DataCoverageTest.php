@@ -46,8 +46,6 @@ describe('PackageInfoData', function (): void {
 
         expect($apiArray)->toBeArray();
         expect($apiArray['packageQuantity'])->toBe('2');
-        // TypeTransformer uses specific formatting, verify it matches expectation
-        // Assuming TypeTransformer::forPackageWeight returns formatted string
         expect($apiArray['weight'])->toBe('3.50');
         expect($apiArray['goodsType'])->toBe('ITN2');
     });
@@ -60,10 +58,9 @@ describe('PackageInfoData', function (): void {
             goodsType: 'ITN8',
             length: 10.0,
             width: 10.0,
-            height: 10.0, // 1000 cm3
+            height: 10.0,
         );
 
-        // 1000 / 5000 = 0.2
         expect($packageInfo->getVolumetricWeight())->toBe(0.2);
     });
 
@@ -81,7 +78,7 @@ describe('PackageInfoData', function (): void {
     it('calculates chargeable weight using actual weight', function (): void {
         $packageInfo = new PackageInfoData(
             quantity: 1,
-            weight: 2.0, // Existing weight > Volumetric (0.2)
+            weight: 2.0,
             valueMinor: 1000,
             goodsType: 'ITN8',
             length: 10.0,
@@ -95,7 +92,7 @@ describe('PackageInfoData', function (): void {
     it('calculates chargeable weight using volumetric weight', function (): void {
         $packageInfo = new PackageInfoData(
             quantity: 1,
-            weight: 0.1, // Existing weight < Volumetric (0.2)
+            weight: 0.1,
             valueMinor: 1000,
             goodsType: 'ITN8',
             length: 10.0,

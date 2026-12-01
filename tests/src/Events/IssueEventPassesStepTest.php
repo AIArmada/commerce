@@ -21,8 +21,6 @@ use function Pest\Laravel\mock;
 if (! function_exists('createEventsCheckoutSession')) {
     function createEventsCheckoutSession(array $attributes): CheckoutSession
     {
-        // Fixtures bypass mass assignment: CheckoutSession guards every
-        // server-computed field, so tests plant session state unguarded.
         return CheckoutSession::unguarded(fn (): CheckoutSession => CheckoutSession::query()->create($attributes));
     }
 }

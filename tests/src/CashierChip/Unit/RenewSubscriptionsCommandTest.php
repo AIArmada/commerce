@@ -40,14 +40,12 @@ describe('RenewSubscriptionsCommand', function (): void {
     });
 
     it('command handles subscription without owner', function (): void {
-        // Subscription with null owner should be skipped
         $user = $this->createUser(['chip_id' => 'cli_123']);
         Subscription::factory()->for($user, 'billable')->create([
             'chip_status' => SubscriptionStatus::Active,
             'next_billing_at' => Carbon::now()->subDay(),
         ]);
 
-        // Delete the user to simulate orphan subscription
         $user->delete();
 
         $this->artisan('cashier-chip:renew-subscriptions')

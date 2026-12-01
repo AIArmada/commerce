@@ -21,8 +21,6 @@ it('pins the verified Lebanon tree of 9 governorates and 25 cazas', function ():
         ->and($areas->where('parentSourceId', 'lb:governorate:north'))->toHaveCount(6)
         ->and($areas->where('parentSourceId', 'lb:governorate:south'))->toHaveCount(3);
 
-    // Districts-of-Lebanon oracle: Beirut is childless, Keserwan-Jbeil
-    // holds Byblos + Keserwan, Miniyeh-Danniyeh sits under North.
     expect($byId->get('lb:caza:byblos')->parentSourceId)->toBe('lb:governorate:keserwan-jbeil')
         ->and($byId->get('lb:caza:keserwan')->parentSourceId)->toBe('lb:governorate:keserwan-jbeil')
         ->and($byId->get('lb:caza:miniyeh-danniyeh')->parentSourceId)->toBe('lb:governorate:north')
@@ -44,8 +42,6 @@ it('bundles the verified 688-code overlay with exact primaries and duals', funct
     $byCode = $postcodes->groupBy->code;
     $primary = static fn (string $code): string => (string) $byCode->get($code)->firstWhere('isPrimary', true)->areaSourceId;
 
-    // Retargeted primaries: 56ok directory + fresh Photon + wiki oracle +
-    // GeoNames governorate splits all agree against the old single-point vote.
     expect($primary('1835'))->toBe('lb:caza:zahle')
         ->and($primary('1855'))->toBe('lb:caza:rashaya')
         ->and($primary('3018'))->toBe('lb:caza:miniyeh-danniyeh')
@@ -64,15 +60,12 @@ it('bundles the verified 688-code overlay with exact primaries and duals', funct
         ->and($primary('7150'))->toBe('lb:caza:jezzine')
         ->and($primary('7192'))->toBe('lb:caza:nabatieh');
 
-    // Hermel fill: the caza capital plus four hamlet codes, all four
-    // signals unanimous (Mapanet + Photon + 56ok + GeoNames adm1=11).
     expect($primary('8123'))->toBe('lb:caza:hermel')
         ->and($primary('8128'))->toBe('lb:caza:hermel')
         ->and($primary('8151'))->toBe('lb:caza:hermel')
         ->and($primary('8173'))->toBe('lb:caza:hermel')
         ->and($primary('8242'))->toBe('lb:caza:hermel');
 
-    // Dual links: exact primary + secondaries for shared codes.
     $legs = static fn (string $code): array => $byCode->get($code)
         ->mapWithKeys(static fn ($row): array => [(string) $row->areaSourceId => $row->isPrimary])
         ->all();
@@ -81,10 +74,8 @@ it('bundles the verified 688-code overlay with exact primaries and duals', funct
         ->and($legs('8119'))->toBe(['lb:caza:baalbek' => true, 'lb:caza:hermel' => false])
         ->and($legs('8226'))->toBe(['lb:caza:baalbek' => true, 'lb:caza:western-beqaa' => false, 'lb:caza:zahle' => false]);
 
-    // Hyphen keep: Mapanet-published Hazmiyeh code, wiki Baabda.
     expect($primary('1107-2090'))->toBe('lb:caza:baabda');
 
-    // Beirut links at L1 (no caza); Tripoli city is codeless in every source.
     expect($primary('1107'))->toBe('lb:governorate:beirut')
         ->and($primary('2050'))->toBe('lb:governorate:beirut')
         ->and($postcodes->where('areaSourceId', 'lb:caza:tripoli'))->toHaveCount(0);

@@ -81,7 +81,6 @@ final class VoucherSuggestionsWidget extends Widget
             $cartTotal = $this->record->subtotal;
             $cartCurrency = $this->record->currency;
 
-            // Get active vouchers
             $voucherQuery = $this->suggestionQuery();
 
             /** @var Builder<Voucher> $voucherQuery */
@@ -93,8 +92,6 @@ final class VoucherSuggestionsWidget extends Widget
                 ->limit(50)
                 ->get();
 
-            // Resolve the cart and its applied codes once instead of once
-            // per candidate voucher.
             $appliedCodes = $this->appliedVoucherCodes();
             $snapshots = $vouchers->mapWithKeys(static fn (Voucher $voucher): array => [
                 $voucher->id => new WalletVoucherState(
@@ -104,15 +101,12 @@ final class VoucherSuggestionsWidget extends Widget
                 ),
             ]);
 
-            // Filter and calculate potential savings
             $suggestions = $vouchers
                 ->filter(function (Voucher $voucher) use ($cartTotal, $appliedCodes) {
-                    // Check minimum cart value
                     if ($voucher->min_cart_value && $cartTotal < $voucher->min_cart_value) {
                         return false;
                     }
 
-                    // Check if already applied
                     if (in_array($voucher->code, $appliedCodes, true)) {
                         return false;
                     }
@@ -137,7 +131,7 @@ final class VoucherSuggestionsWidget extends Widget
                 })
                 ->filter(fn (array $suggestion) => $suggestion['potential_savings'] > 0)
                 ->sortByDesc('potential_savings')
-                ->take(5); // Show top 5 suggestions
+                ->take(5);
 
             return $suggestions;
         } catch (Throwable $exception) {
@@ -196,7 +190,6 @@ final class VoucherSuggestionsWidget extends Widget
                 ->icon(Heroicon::OutlinedCheckCircle)
                 ->send();
 
-            // Refresh the page
             $this->dispatch('$refresh');
 
         } catch (VoucherException $exception) {
@@ -234,7 +227,6 @@ final class VoucherSuggestionsWidget extends Widget
 
             return array_values(array_filter(collect($appliedVouchers)->pluck('code')->all(), static fn (mixed $code): bool => is_string($code) && $code !== ''));
         } catch (Throwable) {
-            // If we can't check, assume nothing is applied.
             return [];
         }
     }
@@ -281,7 +273,6 @@ final class VoucherSuggestionsWidget extends Widget
             $savings = $this->simpleTypeEstimate($voucher, $cartTotal);
         }
 
-        // Apply max discount cap if set
         if ($voucher->max_discount && $savings > $voucher->max_discount) {
             $savings = $voucher->max_discount;
         }
@@ -292,8 +283,8 @@ final class VoucherSuggestionsWidget extends Widget
     private function simpleTypeEstimate(Voucher $voucher, int $cartTotal): int
     {
         return match ($voucher->type) {
-            VoucherType::Percentage => intdiv(($cartTotal * $voucher->value) + 5000, 10000), // value is in basis points (1000 = 10%)
-            VoucherType::Fixed => $voucher->value, // value is in cents
+            VoucherType::Percentage => intdiv(($cartTotal * $voucher->value) + 5000, 10000),
+            VoucherType::Fixed => $voucher->value,
             default => 0,
         };
     }

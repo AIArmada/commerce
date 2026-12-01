@@ -14,7 +14,6 @@ final class ListCartItems extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            // No create action - read-only resource
         ];
     }
 }

@@ -32,9 +32,6 @@ final readonly class AssertPayoutCompletable
      */
     public function handle(AffiliatePayout $payout, bool $recordCompletion = true): ?string
     {
-        // Eligibility evaluates in the payout's own owner scope, never
-        // the ambient one: cross-owner console work must resolve the
-        // payout's affiliate instead of failing on a scoped miss.
         $owner = $payout->owner;
         $connection = $payout->getConnection();
 
@@ -73,9 +70,6 @@ final readonly class AssertPayoutCompletable
         $affiliateId = $summary->affiliateIds[0] ?? null;
 
         if ($affiliateId === null) {
-            // Manual-record payouts link no conversions: eligibility
-            // still resolves through the payee so bare payouts cannot
-            // skip the gate.
             $affiliateId = $this->resolvePayeeAffiliateId($payout);
 
             if ($affiliateId === null) {
@@ -100,7 +94,6 @@ final readonly class AssertPayoutCompletable
             throw new LogicException('Payout hold verification requires a shared database connection.');
         }
 
-        // The affiliate has already been resolved and locked in the payout's owner scope.
         if (AffiliatePayoutHold::query()
             ->withoutGlobalScope('affiliate_owner')
             ->where('affiliate_id', $affiliate->reference->id)

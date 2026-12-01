@@ -16,7 +16,6 @@ final class ProductSeeder extends Seeder
     public function run(): void
     {
         $products = [
-            // Electronics - Smartphones
             [
                 'category' => 'smartphones',
                 'name' => 'iPhone 15 Pro',
@@ -42,7 +41,6 @@ final class ProductSeeder extends Seeder
                     ['size' => '512GB', 'color' => 'Titanium Gray', 'sku' => 'SG-S24U-512-TG', 'price' => 559900],
                 ],
             ],
-            // Electronics - Laptops
             [
                 'category' => 'laptops',
                 'name' => 'MacBook Pro 14"',
@@ -55,7 +53,6 @@ final class ProductSeeder extends Seeder
                     ['size' => '1TB', 'color' => 'Space Black', 'sku' => 'MBP14-M3-1TB-SB', 'price' => 1099900],
                 ],
             ],
-            // Electronics - Audio
             [
                 'category' => 'audio',
                 'name' => 'AirPods Pro',
@@ -77,7 +74,6 @@ final class ProductSeeder extends Seeder
                     ['size' => null, 'color' => 'Silver', 'sku' => 'SONY-WH5-SLV', 'price' => 169900],
                 ],
             ],
-            // Fashion - Men's Clothing
             [
                 'category' => 'mens-clothing',
                 'name' => 'Classic Polo Shirt',
@@ -93,7 +89,6 @@ final class ProductSeeder extends Seeder
                     ['size' => 'M', 'color' => 'White', 'sku' => 'POLO-M-M-WHT', 'price' => 12900],
                 ],
             ],
-            // Fashion - Women's Clothing
             [
                 'category' => 'womens-clothing',
                 'name' => 'Floral Summer Dress',
@@ -107,7 +102,6 @@ final class ProductSeeder extends Seeder
                     ['size' => 'M', 'color' => 'Blue Floral', 'sku' => 'DRESS-W-M-BF', 'price' => 18900],
                 ],
             ],
-            // Fashion - Shoes
             [
                 'category' => 'shoes',
                 'name' => 'Running Sneakers',
@@ -122,7 +116,6 @@ final class ProductSeeder extends Seeder
                     ['size' => '43', 'color' => 'Black/Red', 'sku' => 'SNKR-R-43-BR', 'price' => 45900],
                 ],
             ],
-            // Home & Living - Furniture
             [
                 'category' => 'furniture',
                 'name' => 'Ergonomic Office Chair',
@@ -135,7 +128,6 @@ final class ProductSeeder extends Seeder
                     ['size' => null, 'color' => 'Gray', 'sku' => 'CHAIR-ERG-GRY', 'price' => 79900],
                 ],
             ],
-            // Home & Living - Kitchen
             [
                 'category' => 'kitchen',
                 'name' => 'Smart Air Fryer',

@@ -29,7 +29,6 @@ beforeEach(function (): void {
     config()->set('orders.owner.include_global', true);
     config()->set('orders.owner.auto_assign_on_create', false);
 
-    // Default to no ambient owner context so seeding explicit-owner rows is deterministic.
     app()->instance(OwnerResolverInterface::class, new class implements OwnerResolverInterface
     {
         public function resolve(): ?RecordReference
@@ -96,7 +95,6 @@ it('scopes child reads to current owner plus global (items/payments/notes)', fun
         'grand_total' => 10000,
     ]);
 
-    // Global children are allowed and should be visible when include_global=true
     $itemGlobal = $orderGlobal->items()->create([
         'name' => 'Global Item',
         'quantity' => 1,
@@ -119,7 +117,6 @@ it('scopes child reads to current owner plus global (items/payments/notes)', fun
         'visibility' => 'internal',
     ]);
 
-    // Create owner B records under ownerB resolver so model hooks allow it.
     app()->instance(OwnerResolverInterface::class, new class($ownerB) implements OwnerResolverInterface
     {
         public function __construct(
@@ -164,7 +161,6 @@ it('scopes child reads to current owner plus global (items/payments/notes)', fun
         'visibility' => 'internal',
     ]);
 
-    // Switch back to owner A context for assertions.
     app()->instance(OwnerResolverInterface::class, new class($ownerA) implements OwnerResolverInterface
     {
         public function __construct(

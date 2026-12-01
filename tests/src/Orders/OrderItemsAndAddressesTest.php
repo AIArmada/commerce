@@ -213,12 +213,12 @@ describe('OrderItem Model', function (): void {
                 'order_id' => $order->id,
                 'name' => 'Calc Product',
                 'quantity' => 2,
-                'unit_price' => 5000, // 10000 subtotal
-                'discount_amount' => 1000, // 9000 after discount
-                'tax_amount' => 1000, // 10000 final total
+                'unit_price' => 5000,
+                'discount_amount' => 1000,
+                'tax_amount' => 1000,
             ]);
 
-            expect($item->calculateTotal())->toBe(10000); // (2*5000) - 1000 + 1000
+            expect($item->calculateTotal())->toBe(10000);
         });
     });
 });

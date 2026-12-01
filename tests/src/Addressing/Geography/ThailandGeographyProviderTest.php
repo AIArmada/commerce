@@ -47,10 +47,8 @@ it('pins the B20 postal fixes: remaps, Surin cluster, Bangkok legs, wrong-code m
 
     $primary = fn (string $code) => $byCode->get($code)->where('isPrimary', true)->first()->areaSourceId;
 
-    // Misassigned-leg remaps.
     expect($primary('67000'))->toBe('th:amphoe:mueang-phetchabun')
         ->and($primary('43170'))->toBe('th:amphoe:so-phisai')
-        // Surin cluster + Bangkok fills.
         ->and($primary('32000'))->toBe('th:amphoe:mueang-surin')
         ->and($byCode->get('32000')->pluck('areaSourceId')->contains('th:amphoe:khwao-sinarin'))->toBeTrue()
         ->and($primary('32230'))->toBe('th:amphoe:buachet')
@@ -58,7 +56,6 @@ it('pins the B20 postal fixes: remaps, Surin cluster, Bangkok legs, wrong-code m
         ->and($byCode->get('10110')->pluck('areaSourceId')->contains('th:khet:khlong-toei'))->toBeTrue()
         ->and($byCode->get('50270')->pluck('areaSourceId')->contains('th:amphoe:galyani-vadhana'))->toBeTrue()
         ->and($primary('42190'))->toBe('th:amphoe:nong-hin')
-        // Wrong-code moves with singles left behind.
         ->and($primary('23170'))->toBe('th:amphoe:ko-chang')
         ->and($byCode->get('23120'))->toHaveCount(1)
         ->and($primary('42220'))->toBe('th:amphoe:erawan')

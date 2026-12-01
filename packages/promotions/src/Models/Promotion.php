@@ -125,10 +125,6 @@ class Promotion extends Model implements Auditable
         return (string) config('promotions.database.tables.promotions', 'promotions');
     }
 
-    // =========================================================================
-    // RELATIONSHIPS
-    // =========================================================================
-
     /**
      * Products included in this promotion.
      */
@@ -230,10 +226,6 @@ class Promotion extends Model implements Auditable
         return class_exists(Voucher::class) ? Voucher::class : null;
     }
 
-    // =========================================================================
-    // SCOPES
-    // =========================================================================
-
     /**
      * Scope to active promotions.
      *
@@ -334,10 +326,6 @@ class Promotion extends Model implements Auditable
         return $scoped;
     }
 
-    // =========================================================================
-    // HELPERS
-    // =========================================================================
-
     public function isActive(): bool
     {
         return $this->isActiveAt(CarbonImmutable::now());
@@ -433,10 +421,6 @@ class Promotion extends Model implements Auditable
         return $this->usage_count < $this->usage_limit;
     }
 
-    // =========================================================================
-    // ACTIVITY LOG
-    // =========================================================================
-
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
@@ -471,10 +455,6 @@ class Promotion extends Model implements Auditable
             'ends_at',
         ];
     }
-
-    // =========================================================================
-    // BOOT
-    // =========================================================================
 
     protected static function booted(): void
     {

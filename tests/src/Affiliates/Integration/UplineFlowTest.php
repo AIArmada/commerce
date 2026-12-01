@@ -16,7 +16,6 @@ use Illuminate\Support\Facades\Event;
 beforeEach(function (): void {
     config(['affiliates.upline.enabled' => true]);
 
-    // Create rank hierarchy with proper schema fields
     $this->bronzeRank = AffiliateRank::create([
         'name' => 'Bronze',
         'slug' => 'bronze',
@@ -64,7 +63,6 @@ test('affiliate can be added to network without a sponsor', function (): void {
     $uplineService = app(UplineApi::class);
     $uplineService->add((string) $affiliate->getKey());
 
-    // Should have self-referencing entry
     expect(
         AffiliateUpline::query()
             ->where('ancestor_id', $affiliate->id)
@@ -98,7 +96,6 @@ test('affiliate can be added to network with a sponsor', function (): void {
 
     $uplineService->add((string) $recruit->getKey(), (string) $sponsor->getKey());
 
-    // Recruit should have sponsor as ancestor at depth 1
     expect(
         AffiliateUpline::query()
             ->where('ancestor_id', $sponsor->id)
@@ -107,7 +104,6 @@ test('affiliate can be added to network with a sponsor', function (): void {
             ->exists()
     )->toBeTrue();
 
-    // Sponsor's direct count should be updated
     $sponsor->refresh();
     expect($sponsor->direct_downline_count)->toBe(1);
 });
@@ -115,7 +111,6 @@ test('affiliate can be added to network with a sponsor', function (): void {
 test('multi-level network is correctly created', function (): void {
     $uplineService = app(UplineApi::class);
 
-    // Create 3-level network: Root -> Level1 -> Level2
     $root = Affiliate::create([
         'code' => 'ROOT',
         'name' => 'Root',
@@ -146,20 +141,16 @@ test('multi-level network is correctly created', function (): void {
     ]);
     $uplineService->add((string) $level2->getKey(), (string) $level1->getKey());
 
-    // Get upline for level2
     $upline = $uplineService->ancestors((string) $level2->getKey());
     expect($upline)->toHaveCount(2);
     expect(array_column($upline, 'id'))->toEqual([$level1->id, $root->id]);
 
-    // Get downline for root (via closure table traversal)
     $downline = $uplineService->descendants((string) $root->getKey());
     expect($downline)->toHaveCount(2);
 
-    // Root has one direct recruit and two total descendants.
     $root->refresh();
     expect($root->direct_downline_count)->toBe(1)
         ->and($root->total_downline_count)->toBe(2);
-    // Network count reflects direct children only since we don't have recursive count update
 });
 
 test('team sales are correctly calculated across network', function (): void {
@@ -195,7 +186,6 @@ test('team sales are correctly calculated across network', function (): void {
     ]);
     $uplineService->add((string) $member2->getKey(), (string) $root->getKey());
 
-    // Create conversions for team members
     AffiliateConversion::create([
         'commission_currency' => 'USD',
         'affiliate_id' => $member1->id,
@@ -275,7 +265,6 @@ test('rank qualification evaluates correctly', function (): void {
     ]);
     $uplineService->add((string) $affiliate->getKey());
 
-    // Add recruits to meet silver requirements
     for ($i = 1; $i <= 3; $i++) {
         $recruit = Affiliate::create([
             'code' => "RECRUIT-{$i}",
@@ -287,7 +276,6 @@ test('rank qualification evaluates correctly', function (): void {
         ]);
         $uplineService->add((string) $recruit->getKey(), (string) $affiliate->getKey());
 
-        // Add team volume via conversions
         AffiliateConversion::create([
             'commission_currency' => 'USD',
             'affiliate_id' => $recruit->id,
@@ -301,7 +289,6 @@ test('rank qualification evaluates correctly', function (): void {
         ]);
     }
 
-    // Add personal sales
     AffiliateConversion::create([
         'commission_currency' => 'USD',
         'affiliate_id' => $affiliate->id,
@@ -314,7 +301,6 @@ test('rank qualification evaluates correctly', function (): void {
         'occurred_at' => now(),
     ]);
 
-    // Test calculateMetrics returns proper values
     $metrics = $rankService->calculateMetrics((string) $affiliate->getKey());
 
     expect($metrics['active_downlines'])->toBe(3);
@@ -339,7 +325,6 @@ test('rank upgrades are processed correctly', function (): void {
     ]);
     $uplineService->add((string) $affiliate->getKey());
 
-    // Add enough recruits and volume to qualify for Silver
     for ($i = 1; $i <= 2; $i++) {
         $recruit = Affiliate::create([
             'code' => "UPGRADE-RECRUIT-{$i}",
@@ -364,7 +349,6 @@ test('rank upgrades are processed correctly', function (): void {
         ]);
     }
 
-    // Personal sales to meet requirement
     AffiliateConversion::create([
         'commission_currency' => 'USD',
         'affiliate_id' => $affiliate->id,
@@ -404,7 +388,6 @@ test('active downline count is correctly calculated', function (): void {
     ]);
     $uplineService->add((string) $root->getKey());
 
-    // Add mix of active and inactive downlines
     $active1 = Affiliate::create([
         'code' => 'ACTIVE-1',
         'name' => 'Active 1',

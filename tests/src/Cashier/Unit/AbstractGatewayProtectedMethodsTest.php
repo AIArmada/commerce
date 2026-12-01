@@ -147,7 +147,6 @@ class TestableGateway extends AbstractGateway
         return 'https://portal.test.com/' . $billable->customerEmail();
     }
 
-    // Expose protected methods for testing
     public function testGetConfig(string $key, mixed $default = null): mixed
     {
         return $this->getConfig($key, $default);
@@ -334,7 +333,7 @@ describe('AbstractGateway Protected Methods', function (): void {
 
             $result = $gateway->findPayment('pi_xxx');
 
-            expect($result)->toBeNull(); // Our test implementation returns null
+            expect($result)->toBeNull();
         });
     });
 
@@ -346,7 +345,7 @@ describe('AbstractGateway Protected Methods', function (): void {
 
             $result = $gateway->findInvoice($billable, 'in_xxx');
 
-            expect($result)->toBeNull(); // Our test implementation returns null
+            expect($result)->toBeNull();
         });
     });
 

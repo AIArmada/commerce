@@ -64,7 +64,6 @@ final class ManualRewardPayoutMethodCatalog implements RewardPayoutMethodCatalog
 
     public function missingCredentials(string $method): array
     {
-        // Operator rails carry no provider credentials.
         return $this->isRegistered($method) ? [] : ["rewards.payouts.methods (unknown method [{$method}])"];
     }
 

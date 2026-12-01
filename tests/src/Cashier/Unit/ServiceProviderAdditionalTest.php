@@ -10,8 +10,6 @@ use AIArmada\Commerce\Tests\Cashier\CashierTestCase;
 uses(CashierTestCase::class);
 
 describe('CashierServiceProvider - Additional Coverage', function (): void {
-    /* Config-merge/singleton/alias removed; covered by Feature/ServiceProviderTest. */
-
     it('registers CartIntegrationRegistrar as singleton', function (): void {
         $registrar1 = app(CartIntegrationRegistrar::class);
         $registrar2 = app(CartIntegrationRegistrar::class);

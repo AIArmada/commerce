@@ -136,7 +136,6 @@ final readonly class RecordPromotionFulfillmentUsage
                 $promotionIds[$promotionId] = true;
             }
 
-            // Acquire promotion write locks in a stable order across concurrent orders.
             $promotionIds = array_keys($promotionIds);
             sort($promotionIds, SORT_STRING);
 

@@ -2,9 +2,6 @@
 
 declare(strict_types=1);
 
-// Race worker for payout cancel/confirm. Executed only as a standalone OS
-// process; returns immediately when merely included.
-
 use AIArmada\Rewards\Features\Finance\Actions\CancelRewardPayoutAction;
 use AIArmada\Rewards\Features\Finance\Actions\ConfirmRewardPayoutAction;
 use AIArmada\Rewards\Features\Finance\Actions\RequestRewardPayoutAction;

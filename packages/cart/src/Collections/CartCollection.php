@@ -56,8 +56,6 @@ final class CartCollection extends Collection
      */
     public function subtotal(): mixed
     {
-        // For collection, we don't have formatting config, so just return the raw value
-        // Individual Cart instances would handle formatting
         return $this->getSubtotal();
     }
 
@@ -287,7 +285,7 @@ final class CartCollection extends Collection
             'highest_price' => (int) ($this->max('price') ?? 0),
             'lowest_price' => (int) ($this->min('price') ?? 0),
             'total_value' => $this->getSubtotal(),
-            'total_with_conditions' => $this->getSubtotal(), // Same as total_value since subtotal now includes conditions
+            'total_with_conditions' => $this->getSubtotal(),
             'items_with_conditions' => $this->filter(fn (CartItem $item) => $item->hasConditions())->count(),
         ];
     }

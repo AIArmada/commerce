@@ -54,7 +54,6 @@ trait CalculatesTotals
 
         $savings = $withoutConditions->subtract($withConditions);
 
-        // Return zero if savings would be negative
         return $savings->isNegative() || $savings->isZero() ? $this->moneyFromMinor(0) : $savings;
     }
 
@@ -150,7 +149,6 @@ trait CalculatesTotals
      */
     protected function getTotalWithoutConditions(): Money
     {
-        // Same as subtotal without conditions since we're not applying any conditions
         $totalAmount = (int) $this->getItems()->sum(fn (CartItem $item) => $item->getRawSubtotalWithoutConditions());
 
         return $this->moneyFromMinor($totalAmount);

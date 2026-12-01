@@ -55,8 +55,6 @@ final class WebhookFactory
         return new self;
     }
 
-    // Static factory methods for common events
-
     /**
      * Create a purchase.paid payload.
      *
@@ -390,8 +388,6 @@ final class WebhookFactory
         return $factory->with($payload);
     }
 
-    // Fluent builder methods
-
     public function paid(): self
     {
         $this->eventType = 'purchase.paid';
@@ -614,8 +610,6 @@ final class WebhookFactory
             ];
         }
 
-        // Product overrides merge before the total is computed, so the
-        // total always matches the products in the final payload.
         $overrideProducts = $this->overrides['purchase']['products'] ?? null;
         $mergedProducts = is_array($overrideProducts)
             ? array_replace_recursive($products, $overrideProducts)

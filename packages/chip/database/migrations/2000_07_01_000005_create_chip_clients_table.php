@@ -13,15 +13,14 @@ return new class extends Migration
         $tablePrefix = config('chip.database.table_prefix', 'chip_');
 
         Schema::create($tablePrefix . 'clients', function (Blueprint $table): void {
-            // Core API fields - Client structure from CHIP Collect API
             $table->uuid('id')->primary();
             $table->string('type')->default('client');
-            $table->bigInteger('created_on'); // Unix timestamp as per API
-            $table->bigInteger('updated_on'); // Unix timestamp as per API
+            $table->bigInteger('created_on');
+            $table->bigInteger('updated_on');
 
             $table->string('email', 254);
 
-            $table->string('phone', 32)->nullable(); // Format: +<country_code> <number>
+            $table->string('phone', 32)->nullable();
             $table->string('full_name', 128)->nullable();
             $table->string('personal_code', 32)->nullable();
 
@@ -46,8 +45,8 @@ return new class extends Migration
             $table->string('registration_number', 32)->nullable();
             $table->string('tax_number', 32)->nullable();
 
-            $table->string('bank_account', 34)->nullable(); // Bank account (e.g. IBAN)
-            $table->string('bank_code', 11)->nullable(); // SWIFT/BIC code
+            $table->string('bank_account', 34)->nullable();
+            $table->string('bank_code', 11)->nullable();
 
             $table->nullableMorphs('owner');
 

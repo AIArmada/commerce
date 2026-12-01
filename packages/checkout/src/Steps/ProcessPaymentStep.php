@@ -82,12 +82,9 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
         }
 
         if ($session->grand_total <= 0) {
-            // Free order - no payment needed
             return $errors;
         }
 
-        // An attempt that must be reconciled is validated against its frozen
-        // gateway, never against a newly selected one that does not own it.
         $gatewayToValidate = $this->attemptManager()->reconcilableGateway($session)
             ?? $session->selected_payment_gateway;
 
@@ -114,7 +111,6 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
             return $this->failed('Checkout tax snapshot is invalid', ['tax' => $e->getMessage()]);
         }
 
-        // Handle free orders (e.g., 100% discount)
         if ($session->grand_total <= 0) {
             $paymentData = array_merge($session->payment_data ?? [], [
                 'type' => 'free_order',
@@ -134,10 +130,6 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
         $selectedGateway = $session->selected_payment_gateway ?? $this->paymentResolver->getDefaultGateway();
         $providerHint = $this->providerHint($session);
 
-        // The frozen identity of a reconcilable attempt decides which
-        // processor is checked and driven. A newly selected gateway only
-        // shapes a genuinely new generation and must not make recovery of
-        // the owning attempt depend on a processor it never used.
         $reconcilableGateway = $this->attemptManager()->reconcilableGateway($session);
 
         if ($reconcilableGateway !== null) {
@@ -161,17 +153,11 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
                 ]);
             }
 
-            // Resolve the concrete provider before the claim is persisted so
-            // an unresolved default is never frozen into the attempt identity.
             $newClaimProvider = $candidateProcessor instanceof ProviderAwarePaymentProcessorInterface
                 ? $candidateProcessor->resolveProvider($providerHint)
                 : $providerHint;
         }
 
-        // Claim one immutable attempt generation under the session row lock.
-        // Concurrent callers and stale replays observe the authoritative
-        // state instead of creating a second charge. Adoption keeps the
-        // frozen identity and ignores the current selection/provider.
         $claim = $this->attemptManager()->claim($session, $selectedGateway, $newClaimProvider);
 
         if (! $claim->proceeds()) {
@@ -187,9 +173,6 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
 
         try {
             if ($claim->gateway !== $candidateGateway) {
-                // The authoritative claim does not match the read-only recovery
-                // hint (a race with a concurrent outcome). Re-resolve from the
-                // claim and verify the frozen processor is usable before I/O.
                 $processor = $this->paymentResolver->resolve($claim->gateway);
 
                 if (! $processor->isAvailable($session)) {
@@ -202,29 +185,16 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
                 }
             }
 
-            // Replay the exact request frozen when the attempt was claimed.
-            // A claim without its snapshot is incomplete: reconstructing any
-            // field from mutable session state would send different inputs
-            // under the same idempotency key.
             if ($claim->request === null) {
                 throw PaymentException::incompleteAttemptIdentity((string) $session->getKey(), $claim->number);
             }
 
             $paymentRequest = PaymentRequest::fromSnapshot($claim->request);
 
-            // Gateway I/O happens outside any transaction; the claim already
-            // fenced ownership of this attempt.
             $result = $processor->createPayment($session, $paymentRequest);
 
-            // Record the result under the row lock, but only while this attempt
-            // still owns the session. A callback winner, a cancel, or a later
-            // attempt rejects the write and this run stays quiet.
             $recorded = $this->attemptManager()->record($session, $claim, $result);
         } catch (Throwable $e) {
-            // Carry this execution's claimed generation out of the step so the
-            // pipeline can fence step, compensation, lifecycle, error, and
-            // event writes by attempt identity under the row lock instead of
-            // deciding ownership from the persisted status alone.
             throw PaymentAttemptExecutionException::during($claim, $e);
         }
 
@@ -236,7 +206,6 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
             ]);
         }
 
-        // Handle redirect-based payments
         if ($result->requiresRedirect()) {
             return $this->success('Payment initiated - redirect required', [
                 'redirect_url' => $result->redirectUrl,
@@ -244,7 +213,6 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
             ])->withExecutionOrigin($recorded);
         }
 
-        // Handle immediate success
         if ($result->isSuccessful()) {
             event(new CheckoutPaymentCompleted(
                 session: $session,
@@ -257,10 +225,6 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
             ])->withExecutionOrigin($recorded);
         }
 
-        // Unknown or non-terminal outcomes (an uncertain creation response,
-        // a processing charge, or a pending result without a redirect) stay
-        // recoverable: the outcome is recorded and the pipeline observes
-        // instead of failing and compensating before payment truth is known.
         if (! $result->status->isFinal()) {
             return $this->observed($result->message ?? 'Payment outcome is not final', [
                 'payment_claim' => PaymentClaimStatus::Observed->value,
@@ -403,8 +367,6 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
                 ]);
             }
 
-            // A transport error does not establish whether the provider accepted
-            // the refund or void. Block a replacement charge until reconciled.
             return $this->observed('Payment compensation requires reconciliation', [
                 'operation' => $operation,
                 'payment_id' => $paymentId,
@@ -524,8 +486,6 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
                 return;
             }
         } elseif ($session->status->is(Completed::class) || $session->status->is(AwaitingPayment::class)) {
-            // The winning flow may yet settle on this very purchase; do not
-            // void what might be the session's payment.
             return;
         }
 

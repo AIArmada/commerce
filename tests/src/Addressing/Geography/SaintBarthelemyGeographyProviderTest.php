@@ -18,7 +18,6 @@ it('pins the verified Saint-Barthélemy single collectivity and code 97133', fun
 
     $postcodes = $source->postalCodes()->collect();
 
-    // UPU blmEn: single code 97133 left of the locality.
     expect($postcodes)->toHaveCount(1)
         ->and((string) $postcodes->first()->code)->toBe('97133')
         ->and((string) $postcodes->first()->areaSourceId)->toBe('bl:overseas_collectivity:saint-barthelemy')

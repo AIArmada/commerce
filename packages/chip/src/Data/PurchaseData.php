@@ -12,35 +12,35 @@ use InvalidArgumentException;
 final readonly class PurchaseData
 {
     public function __construct(
-        public string $id, // UUID as string
+        public string $id,
         public string $type,
-        public int $created_on, // Unix timestamp from API
-        public int $updated_on, // Unix timestamp from API
+        public int $created_on,
+        public int $updated_on,
         public ClientDetailsData $client,
         public PurchaseDetailsData $purchase,
-        public string $brand_id, // UUID as string
+        public string $brand_id,
         public ?PaymentData $payment,
         public IssuerDetailsData $issuer_details,
         public TransactionData $transaction_data,
         public string $status,
         /** @var array<string, mixed> */
         public array $status_history,
-        public ?int $viewed_on, // Unix timestamp or null
-        public ?string $company_id, // UUID as string or null
+        public ?int $viewed_on,
+        public ?string $company_id,
         public bool $is_test,
-        public ?string $user_id, // UUID as string or null
-        public ?string $billing_template_id, // UUID as string or null
-        public ?string $client_id, // UUID as string or null
+        public ?string $user_id,
+        public ?string $billing_template_id,
+        public ?string $client_id,
         public bool $send_receipt,
         public bool $is_recurring_token,
-        public ?string $recurring_token, // UUID as string or null
+        public ?string $recurring_token,
         public bool $skip_capture,
         public bool $force_recurring,
         public string $reference_generated,
         public ?string $reference,
         public ?string $notes,
-        public ?string $issued, // ISO 8601 date string
-        public ?int $due, // Unix timestamp or null
+        public ?string $issued,
+        public ?int $due,
         public string $refund_availability,
         public Money $refundable_amount,
         public ?CurrencyConversionData $currency_conversion,
@@ -63,9 +63,9 @@ final readonly class PurchaseData
         public array $upsell_campaigns,
         public ?string $referral_campaign_id,
         public ?string $referral_code,
-        public mixed $referral_code_details, // Can be null or object
+        public mixed $referral_code_details,
         public ?string $referral_code_generated,
-        public mixed $retain_level_details, // Can be null or object
+        public mixed $retain_level_details,
         public bool $can_retrieve,
         public bool $can_chargeback,
         public bool $can_reverse_chargeback,

@@ -66,7 +66,6 @@ final class ReferenceResource extends Resource
         return ! self::isReadOnly() && parent::canDelete($record);
     }
 
-    // Bulk deletion, replication and soft-delete operations are not supported by this adapter.
     public static function canDeleteAny(): bool
     {
         return false;

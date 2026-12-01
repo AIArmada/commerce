@@ -568,7 +568,6 @@ it('refuses credit bound to a foreign award or program but allows dangling refer
         ),
     ))->toThrow(AuthorizationException::class);
 
-    // A dangling (nonexistent) award reference stays allowed for append-only annotations.
     OwnerContext::withOwner(
         $ownerB,
         static fn () => CreditRewardPointsAction::run(

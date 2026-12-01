@@ -96,16 +96,10 @@ final readonly class DebitRewardPointsAction
                     $actorId,
                 ));
             } catch (QueryException $exception) {
-                // Deadlock victims retry with the same key: the claim is
-                // idempotent, so the retry preserves a single immutable
-                // operation (every catch sits outside the transaction).
                 if (RewardDeadlock::matches($exception) && $attempt < 3) {
                     continue;
                 }
 
-                // A concurrent same-key debit won the operation claim;
-                // collapse onto it only when its bound ownership and terms
-                // match. Mismatched contenders fail with no partial effect.
                 if (! RewardUniqueViolation::matches($exception)) {
                     throw $exception;
                 }
@@ -194,9 +188,6 @@ final readonly class DebitRewardPointsAction
             );
         }
 
-        // Operation identity first, locks second: the unique claim binds the
-        // logical debit before any lot is touched, so contenders with
-        // disjoint lots still serialize on the same row.
         $operation = RewardPointOperationAuthority::claim(
             RewardPointOperationAuthority::KIND_DEBIT,
             $operationKey,
@@ -296,8 +287,6 @@ final readonly class DebitRewardPointsAction
             throw new InvalidArgumentException('Capture requires the exact reserved amount; reservations are atomic.');
         }
 
-        // Operation identity before locks: concurrent captures of any
-        // reservation under the same debit key serialize here.
         $operation = RewardPointOperationAuthority::claim(
             RewardPointOperationAuthority::KIND_DEBIT,
             $operationKey,

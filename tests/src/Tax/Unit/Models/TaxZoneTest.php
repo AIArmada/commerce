@@ -150,7 +150,7 @@ describe('TaxZone', function () use ($bindTaxOwnerForScoping): void {
         $rate = TaxRate::create([
             'zone_id' => $zone->id,
             'name' => 'Standard Rate',
-            'rate' => 600, // 6%
+            'rate' => 600,
             'tax_class' => 'standard',
             'is_active' => true,
         ]);
@@ -185,7 +185,6 @@ describe('TaxZone', function () use ($bindTaxOwnerForScoping): void {
 
         $zone->update(['name' => 'Updated Name']);
 
-        // No audits table in the test DB, so assert the audit contract holds and updates persist.
         $this->assertInstanceOf(Auditable::class, $zone);
         $this->assertEquals('Updated Name', $zone->refresh()->name);
     });
@@ -227,7 +226,6 @@ describe('TaxZone', function () use ($bindTaxOwnerForScoping): void {
             'is_active' => true,
         ]);
 
-        // When owner is null and includeGlobal=true (default), returns records where owner_id is null
         $zones = TaxZone::forOwner(null)->get();
 
         $this->assertCount(1, $zones);
@@ -247,7 +245,6 @@ describe('TaxZone', function () use ($bindTaxOwnerForScoping): void {
             'is_active' => true,
         ]));
 
-        // When owner is null and includeGlobal=false, returns records where both owner_type and owner_id are null
         $zones = TaxZone::forOwner(null, includeGlobal: false)->get();
 
         $this->assertCount(1, $zones);

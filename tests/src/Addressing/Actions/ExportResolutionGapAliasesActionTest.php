@@ -101,7 +101,6 @@ function matchGapForExport(string $value, AddressArea $area): void
 }
 
 it('exports matched aliases grouped and sorted by source id then name', function (): void {
-    // Real MY provider defines the role, so match before swapping providers.
     config()->set('addressing.geography.providers', $this->realProviders);
     matchGapForExport('B Area Common', $this->areas['b-area']);
     matchGapForExport('A Area Zed', $this->areas['a-area']);

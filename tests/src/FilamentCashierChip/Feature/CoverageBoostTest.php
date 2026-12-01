@@ -124,7 +124,6 @@ it('registers resources, widgets, and pages based on feature flags', function ()
 it('builds resources, schemas, tables, pages, and relation managers', function (): void {
     $schemaLivewire = filamentCashierChip_makeSchemaLivewire();
 
-    // Resource classes
     foreach ([CustomerResource::class, SubscriptionResource::class, InvoiceResource::class] as $resource) {
         expect($resource::table(makeCashierChipTable()))->toBeInstanceOf(Table::class);
         expect($resource::infolist(Schema::make($schemaLivewire)))->toBeInstanceOf(Schema::class);
@@ -132,7 +131,6 @@ it('builds resources, schemas, tables, pages, and relation managers', function (
         expect($resource::getGloballySearchableAttributes())->toBeArray();
     }
 
-    // Builder classes
     expect(CustomerTable::configure(makeCashierChipTable()))->toBeInstanceOf(Table::class);
     expect(CustomerInfolist::configure(Schema::make($schemaLivewire)))->toBeInstanceOf(Schema::class);
 
@@ -142,7 +140,6 @@ it('builds resources, schemas, tables, pages, and relation managers', function (
     expect(InvoiceTable::configure(makeCashierChipTable()))->toBeInstanceOf(Table::class);
     expect(InvoiceInfolist::configure(Schema::make($schemaLivewire)))->toBeInstanceOf(Schema::class);
 
-    // Base resource helpers
     expect(CustomerResource::getNavigationBadge())->toBeNull();
     expect(CustomerResource::getNavigationBadgeColor())->toBeString();
     expect(CustomerResource::getNavigationGroup())->toBeString();
@@ -156,7 +153,6 @@ it('builds resources, schemas, tables, pages, and relation managers', function (
 
     expect($formatted)->toBe('123.45 MYR');
 
-    // Pages (header actions via reflection, without needing records)
     foreach ([ListCustomers::class, ListSubscriptions::class, ListInvoices::class] as $pageClass) {
         $page = app($pageClass);
         $method = new ReflectionMethod($pageClass, 'getHeaderActions');
@@ -169,12 +165,10 @@ it('builds resources, schemas, tables, pages, and relation managers', function (
         expect($method->invoke($page))->toBeArray();
     }
 
-    // Dashboard page
     $dashboard = app(BillingDashboard::class);
     expect($dashboard->getHeaderWidgets())->toBeArray();
     expect($dashboard->getFooterWidgets())->toBeArray();
 
-    // Relation managers
     foreach ([
         PaymentMethodsRelationManager::class,
         SubscriptionsRelationManager::class,

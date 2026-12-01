@@ -22,14 +22,11 @@ it('ships 145 territories with COD-AB counts and Kinshasa terminal', function ()
     $l2 = $areas->where('level', 2);
 
     expect($l2)->toHaveCount(145)
-        // Per-province COD-AB territory counts.
         ->and($l2->where('parentSourceId', 'cd:province:kongo-central'))->toHaveCount(10)
         ->and($l2->where('parentSourceId', 'cd:province:mongala'))->toHaveCount(3)
         ->and($l2->where('parentSourceId', 'cd:province:mai-ndombe'))->toHaveCount(8)
         ->and($l2->where('parentSourceId', 'cd:province:sud-kivu'))->toHaveCount(8)
-        // Kinshasa terminal: its only COD-AB admin2 is the Kinshasa ville.
         ->and($l2->where('parentSourceId', 'cd:province:kinshasa'))->toHaveCount(0)
-        // Deliberate spelling keeps: EN+FR wiki over COD-AB.
         ->and($byId->get('cd:territory:kanyama')->name)->toBe('Kanyama')
         ->and($byId->get('cd:territory:kanyama')->parentSourceId)->toBe('cd:province:haut-lomami')
         ->and($byId->get('cd:territory:gandajika')->name)->toBe('Gandajika')

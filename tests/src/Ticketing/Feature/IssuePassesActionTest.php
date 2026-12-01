@@ -66,7 +66,6 @@ it('rolls back all passes when issuance fails partway through the issuer loop', 
     try {
         app(IssuePassesAction::class)->handle($context);
     } catch (RuntimeException) {
-        // Expected
     }
 
     expect(Pass::count())->toBe($countBefore);

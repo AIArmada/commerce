@@ -473,9 +473,9 @@ describe('SerialLookupService', function (): void {
 
         $result = $this->service->validateSerialNumbers(['USED-001', 'FRESH-001', 'FRESH-002']);
 
-        expect($result['USED-001'])->toBeFalse(); // Not available
-        expect($result['FRESH-001'])->toBeTrue(); // Available
-        expect($result['FRESH-002'])->toBeTrue(); // Available
+        expect($result['USED-001'])->toBeFalse();
+        expect($result['FRESH-001'])->toBeTrue();
+        expect($result['FRESH-002'])->toBeTrue();
     });
 
     it('searches with array of statuses', function (): void {

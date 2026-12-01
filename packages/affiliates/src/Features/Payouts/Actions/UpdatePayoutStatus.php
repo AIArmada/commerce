@@ -68,8 +68,6 @@ final readonly class UpdatePayoutStatus
                 $overrideReason = null;
 
                 if ($newStatus->equals(CompletedPayout::class)) {
-                    // Mirror payout reconciliation: the gate checks WHO
-                    // may be paid, this checks the linked legs are sane.
                     $locked->assertHomogeneousConversions();
                     $overrideReason = $this->completionGate->handle($locked);
                 }
@@ -122,12 +120,6 @@ final readonly class UpdatePayoutStatus
 
     private function syncConversions(AffiliatePayout $payout, PayoutStatus $newStatus): void
     {
-        // Same contract as AssertPayoutCompletable: conversion and
-        // operation reads/writes evaluate in the payout's own owner
-        // scope, never the ambient one, so a mismatched ambient owner
-        // cannot turn the count check into a silent 0 === 0 pass — and
-        // the operation save (model write, owner-guarded) cannot trip
-        // a cross-owner refusal for the payout's own rows.
         $owner = $payout->owner;
 
         if ($newStatus->equals(CompletedPayout::class)) {

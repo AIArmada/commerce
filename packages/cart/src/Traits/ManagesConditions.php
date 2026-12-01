@@ -74,7 +74,6 @@ trait ManagesConditions
     {
         $this->syncConditionProviders();
 
-        // Ensure dynamic conditions are evaluated before returning
         $this->evaluateDynamicConditionsIfDirty();
 
         return $this->getConditionsFromStorage();
@@ -90,7 +89,6 @@ trait ManagesConditions
     {
         $conditions = $this->storage->getConditions($this->getIdentifier(), $this->instance());
 
-        // Convert array back to CartConditionCollection
         $collection = new CartConditionCollection;
         foreach ($conditions as $conditionData) {
             if (isset($conditionData['name'])) {
@@ -122,7 +120,6 @@ trait ManagesConditions
                 return null;
             }
 
-            // Get the condition before removing it for the event
             $removedCondition = $conditions->get($name);
 
             $conditions->forget($name);
@@ -134,10 +131,8 @@ trait ManagesConditions
             return false;
         }
 
-        // Invalidate pipeline cache after condition modification
         $this->invalidatePipelineCache();
 
-        // Dispatch cart-level condition removed event
         if ($removedCondition) {
             $this->dispatchEvent(new CartConditionRemoved($removedCondition, $this));
         }
@@ -152,7 +147,6 @@ trait ManagesConditions
     {
         $this->mutateConditions(static fn (): CartConditionCollection => new CartConditionCollection);
 
-        // Invalidate pipeline cache after condition modification
         $this->invalidatePipelineCache();
 
         return true;
@@ -189,7 +183,6 @@ trait ManagesConditions
             return false;
         }
 
-        // Invalidate pipeline cache after condition modification
         $this->invalidatePipelineCache();
 
         return true;
@@ -225,10 +218,8 @@ trait ManagesConditions
             return false;
         }
 
-        // Invalidate pipeline cache after condition modification
         $this->invalidatePipelineCache();
 
-        // Dispatch item-level condition added event
         $this->dispatchEvent(new ItemConditionAdded($condition, $this, $itemId));
 
         return true;
@@ -249,12 +240,10 @@ trait ManagesConditions
             $item = $cartItems->get($itemId);
             assert($item !== null, 'Item should exist since we checked has()');
 
-            // Check if the condition exists before removing
             if (! $item->conditions->has($conditionName)) {
                 return null;
             }
 
-            // Get the condition before removing it for the event
             $removedCondition = $item->conditions->get($conditionName);
             $cartItems->put($itemId, $item->removeCondition($conditionName));
 
@@ -265,10 +254,8 @@ trait ManagesConditions
             return false;
         }
 
-        // Invalidate pipeline cache after condition modification
         $this->invalidatePipelineCache();
 
-        // Dispatch item-level condition removed event
         if ($removedCondition) {
             $this->dispatchEvent(new ItemConditionRemoved($removedCondition, $this, $itemId));
         }
@@ -366,7 +353,6 @@ trait ManagesConditions
             return false;
         }
 
-        // Invalidate pipeline cache after condition modification
         $this->invalidatePipelineCache();
 
         return true;
@@ -380,7 +366,6 @@ trait ManagesConditions
      */
     public function addDiscount(string $name, string $value, ConditionTarget | string | array | null $target = null): static
     {
-        // Ensure discount values are negative
         if (! str_starts_with($value, '-')) {
             $value = '-' . $value;
         }
@@ -535,7 +520,6 @@ trait ManagesConditions
         if ($shipping) {
             $value = $shipping->getValue();
 
-            // Parse the value to remove operator and convert to float
             if (is_string($value) && preg_match('/^([+\-*\/%])(.+)$/', $value, $matches)) {
                 $operator = $matches[1];
                 $numericValue = (float) $matches[2];
@@ -571,10 +555,8 @@ trait ManagesConditions
             return $conditions;
         });
 
-        // Invalidate pipeline cache after condition modification
         $this->invalidatePipelineCache();
 
-        // Dispatch cart-level condition added event
         $this->dispatchEvent(new CartConditionAdded($condition, $this));
     }
 

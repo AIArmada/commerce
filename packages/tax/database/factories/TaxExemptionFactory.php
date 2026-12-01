@@ -24,7 +24,7 @@ class TaxExemptionFactory extends Factory
         return [
             'exemptable_id' => $this->faker->uuid(),
             'exemptable_type' => 'App\\Models\\Customer',
-            'tax_zone_id' => null, // Applies to all zones by default
+            'tax_zone_id' => null,
             'reason' => $this->faker->randomElement([
                 'Non-profit organization',
                 'Government entity',

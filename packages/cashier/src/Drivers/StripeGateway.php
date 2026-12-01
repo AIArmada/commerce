@@ -144,9 +144,6 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
             : null;
         unset($options['idempotency_key']);
 
-        // A frozen checkout request carries the provider customer identity
-        // observed at claim time. It must win over the billable's mutable
-        // stripe_id on every replay, including an explicit frozen null.
         $providerCustomerFrozen = ($options['provider_customer_frozen'] ?? false) === true;
         $providerCustomerId = $options['provider_customer_id'] ?? null;
         $providerCustomerId = is_string($providerCustomerId) && mb_trim($providerCustomerId) !== ''
@@ -220,9 +217,6 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
                     return $payment;
                 }
 
-                // Preserve Cashier's `pay()` semantics for the no-explicit-method
-                // path: enable automatic payment methods, drop payment_method_types,
-                // and do not validate an unconfirmed intent.
                 $params['automatic_payment_methods'] = ['enabled' => true];
                 unset($params['payment_method_types']);
 

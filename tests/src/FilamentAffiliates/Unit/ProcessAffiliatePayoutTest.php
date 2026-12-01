@@ -167,8 +167,6 @@ test('a gate-blocked completion parks as unknown with the gate reason', function
     expect($result->isUnknown())->toBeTrue();
 
     $operation = AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id)->fresh();
-    // Same-second events tie on created_at: select the blocked outcome
-    // by its notes prefix instead of relying on latest() order.
     $blockedEvent = AffiliatePayoutEvent::query()->where('affiliate_payout_id', $payout->getKey())->where('notes', 'like', 'Completion blocked:%')->first();
 
     expect($payout->fresh()->status->equals(ProcessingPayout::class))->toBeTrue()

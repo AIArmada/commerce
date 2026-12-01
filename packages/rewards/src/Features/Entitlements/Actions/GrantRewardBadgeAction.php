@@ -168,13 +168,9 @@ final readonly class GrantRewardBadgeAction
             'revoked_at' => null,
         ]);
 
-        // A fresh badge grant plans the recipient's delayed digest in
-        // the same atomic unit; replays return the stored grant above
-        // without replanning. Opted-out recipients yield no slot.
         try {
             app(RewardGratitudePlanner::class)->planFor($recipientType, $recipientId, ['badges'], $at);
         } catch (InvalidArgumentException) {
-            // No slot for this recipient; the grant stands.
         }
 
         return $grant;

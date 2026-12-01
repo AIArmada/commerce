@@ -385,7 +385,6 @@ it('keeps the review when the linked conversion is reserved by an open payout', 
     OwnerContext::withOwner($owner, function () use ($signal, $conversion, $payoutId): void {
         UpdateAffiliateFraudSignalStatus::run($signal, FraudSignalStatus::Confirmed, 'Analyst notes kept', true);
 
-        // The review commits; only the linked rejection is refused.
         expect($signal->fresh()->status)->toBe(FraudSignalStatus::Confirmed)
             ->and($signal->fresh()->evidence['review_notes'])->toBe('Analyst notes kept')
             ->and($conversion->fresh()->status->equals(ApprovedConversion::class))->toBeTrue();

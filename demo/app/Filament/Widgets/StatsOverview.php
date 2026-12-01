@@ -64,7 +64,6 @@ final class StatsOverview extends BaseWidget
             ];
         }
 
-        // Calculate revenue
         $totalRevenue = Order::query()->forOwner($owner)->whereNotNull('paid_at')->sum('grand_total');
         $pendingOrders = Order::query()->forOwner($owner)->whereNull('paid_at')->count();
 
@@ -74,13 +73,11 @@ final class StatsOverview extends BaseWidget
             ->distinct('customer_id')
             ->count('customer_id');
 
-        // Voucher stats
         $activeVouchers = Voucher::query()->forOwner($owner)->where('status', VoucherStatus::normalize(Active::class))->count();
         $voucherRedemptions = VoucherUsage::query()
             ->whereIn('voucher_id', Voucher::query()->forOwner($owner)->select('id'))
             ->count();
 
-        // Affiliate stats
         $activeAffiliates = Affiliate::query()->forOwner($owner)->where('status', ActiveAffiliate::class)->count();
         $pendingCommissions = AffiliateConversion::query()
             ->whereIn('affiliate_id', Affiliate::query()->forOwner($owner)->select('id'))

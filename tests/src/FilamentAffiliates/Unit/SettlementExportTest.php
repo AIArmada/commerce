@@ -20,7 +20,6 @@ beforeEach(function (): void {
     AffiliatePayout::query()->delete();
     Affiliate::query()->delete();
 
-    // Settings cache outlives RefreshDatabase rollbacks within a process.
     Artisan::call('settings:clear-cache');
     (new ExchangeRateSettings(['base' => 'USD', 'rates' => ['MYR' => 4.0], 'history' => []]))->save();
 });
@@ -60,12 +59,10 @@ it('downloads a settlement csv with per-currency legs and a labeled converted to
     $response->sendContent();
     $content = (string) ob_get_clean();
 
-    // Per-currency legs.
     expect($content)->toContain('USD')
         ->and($content)->toContain('MYR')
         ->and($content)->toContain('SETEXP-USD')
         ->and($content)->toContain('SETEXP-MYR')
-        // Labeled converted total: 10,000 USD @ 4.0 = 40,000 MYR + 40,000 MYR leg.
         ->and($content)->toContain('800.00')
         ->and($content)->toContain('2026-12-31');
 });

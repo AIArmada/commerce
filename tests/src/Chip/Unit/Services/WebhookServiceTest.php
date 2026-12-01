@@ -214,7 +214,6 @@ describe('WebhookService', function (): void {
     it('retrieves and caches public keys from the collect service', function (): void {
         Cache::forget(config('chip.cache.prefix') . 'public_key');
 
-        // Clear the public_key to force API fetch
         config(['chip.collect.public_key' => null]);
 
         $originalClient = app(ChipCollectClient::class);
@@ -227,10 +226,9 @@ describe('WebhookService', function (): void {
         app()->instance(ChipCollectClient::class, $collectClient);
 
         try {
-            // Create a new WebhookService instance after installing the mock
             $webhookService = new WebhookService;
             expect($webhookService->getPublicKey())->toBe('-----BEGIN PUBLIC KEY-----\ntest-cached-public-key\n-----END PUBLIC KEY-----');
-            expect($webhookService->getPublicKey())->toBe('-----BEGIN PUBLIC KEY-----\ntest-cached-public-key\n-----END PUBLIC KEY-----'); // Second call uses cache
+            expect($webhookService->getPublicKey())->toBe('-----BEGIN PUBLIC KEY-----\ntest-cached-public-key\n-----END PUBLIC KEY-----');
         } finally {
             app()->instance(ChipCollectClient::class, $originalClient);
         }
@@ -326,24 +324,18 @@ describe('WebhookService', function (): void {
     });
 
     it('prevents disabling signature verification in production', function (): void {
-        // Temporarily set the app environment to production
         $originalEnv = app()->environment();
 
-        // Force the environment to production for this test
         app()->bind('env', fn () => 'production');
 
         try {
-            // Verify we're actually in production
             expect(app()->environment())->toBe('production');
 
-            // Try to disable signature verification
             config()->set('chip.webhooks.verify_signature', false);
 
-            // Should throw an exception
             expect(fn () => $this->webhookService->verifySignature('payload'))
                 ->toThrow(WebhookVerificationException::class, 'Signature verification cannot be disabled in production environment');
         } finally {
-            // Restore original environment
             app()->bind('env', fn () => $originalEnv);
         }
     });

@@ -23,12 +23,12 @@ return new class extends Migration
             $table->string('display_name')->nullable();
             $table->text('description')->nullable();
 
-            $table->string('type'); // discount, tax, fee, shipping, etc.
-            $table->string('target'); // cart@cart_subtotal/aggregate, etc. (DSL string for UI/filtering)
-            $table->{$jsonType}('target_definition'); // structured scope/phase/application payload
-            $table->string('value'); // e.g., "-10%", "+5", "15"
+            $table->string('type');
+            $table->string('target');
+            $table->{$jsonType}('target_definition');
+            $table->string('value');
 
-            $table->string('operator')->nullable(); // +, -, *, /, %
+            $table->string('operator')->nullable();
             $table->boolean('is_charge')->default(false);
             $table->boolean('is_dynamic')->default(false);
             $table->boolean('is_discount')->default(false);

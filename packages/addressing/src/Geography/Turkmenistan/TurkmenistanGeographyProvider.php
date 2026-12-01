@@ -69,7 +69,6 @@ class TurkmenistanGeographyProvider implements CountryAddressAreaMetadataProvide
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Turkmen administrative terms.
         return [
             'region' => 'Welaýat',
             'city' => 'Şäher',

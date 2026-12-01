@@ -188,8 +188,6 @@ final class SyncEventClassificationsAction
      */
     private function firstOrCreateTaxonomy(string $code, array $definition): EventTaxonomy
     {
-        // Taxonomies are intentional global vocabularies shared across
-        // owners, so creation runs in explicit global context.
         return OwnerContext::withOwner(null, function () use ($code, $definition): EventTaxonomy {
             try {
                 // The savepoint keeps a lost unique race from aborting the
@@ -215,8 +213,6 @@ final class SyncEventClassificationsAction
 
     private function firstOrCreateTerm(EventTaxonomy $taxonomy, string $name): EventTerm
     {
-        // Terms are intentional global vocabularies shared across owners,
-        // so creation runs in explicit global context.
         return OwnerContext::withOwner(null, function () use ($taxonomy, $name): EventTerm {
             EventTaxonomy::query()->whereKey($taxonomy->getKey())->lockForUpdate()->firstOrFail();
 

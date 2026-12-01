@@ -33,8 +33,6 @@ it('refuses to resolve a foreign billable without an owner context', function ()
         'chip_id' => 'chip_cus_adv_victim',
     ]);
 
-    // Attacker context: no owner can be resolved (e.g. system/webhook path
-    // outside a session owner scope).
     OwnerContext::flushState();
     app()->instance(OwnerResolverInterface::class, new class implements OwnerResolverInterface
     {
@@ -44,10 +42,8 @@ it('refuses to resolve a foreign billable without an owner context', function ()
         }
     });
 
-    // Control: the hardened twin fails closed here.
     expect(Cashier::findBillableForWebhook('chip_cus_adv_victim'))->toBeNull();
 
-    // Break: the plain resolver hands back the victim's billable anyway.
     $resolved = Cashier::findBillable('chip_cus_adv_victim');
 
     expect($resolved)->toBeNull('findBillable() resolved a foreign billable with no owner context.');

@@ -31,7 +31,7 @@ describe('FreeShippingResult', function (): void {
     it('formats remaining amount correctly', function (): void {
         $result = new FreeShippingResult(
             applies: false,
-            remainingAmount: 2500, // RM25.00 — default currency from config
+            remainingAmount: 2500,
         );
 
         expect($result->getFormattedRemaining())->toBe('RM25.00');

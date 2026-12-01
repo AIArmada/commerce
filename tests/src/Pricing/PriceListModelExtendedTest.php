@@ -283,7 +283,6 @@ describe('PriceList Model - Extended Tests', function (): void {
 
             $prefix = uniqid();
 
-            // Global record (no owner)
             OwnerContext::withOwner(null, static fn () => PriceList::query()->create([
                 'name' => 'Global List',
                 'slug' => "global-{$prefix}",
@@ -291,7 +290,6 @@ describe('PriceList Model - Extended Tests', function (): void {
                 'is_active' => true,
             ]));
 
-            // Owned record
             $otherOwner = new class extends Model
             {
                 public $incrementing = false;
@@ -321,7 +319,6 @@ describe('PriceList Model - Extended Tests', function (): void {
             $prefix = uniqid();
             $ownerId = 'owner-' . uniqid();
 
-            // Create a mock owner model
             $owner = new class extends Model
             {
                 public $incrementing = false;
@@ -331,7 +328,6 @@ describe('PriceList Model - Extended Tests', function (): void {
             $owner->id = $ownerId;
             $owner->setTable('stores');
 
-            // Global record
             OwnerContext::withOwner(null, static fn () => PriceList::query()->create([
                 'name' => 'Global List',
                 'slug' => "global-{$prefix}",
@@ -339,7 +335,6 @@ describe('PriceList Model - Extended Tests', function (): void {
                 'is_active' => true,
             ]));
 
-            // Owned record matching owner
             OwnerContext::withOwner($owner, static fn () => PriceList::query()->create([
                 'name' => 'Owned List',
                 'slug' => "owned-{$prefix}",
@@ -347,7 +342,6 @@ describe('PriceList Model - Extended Tests', function (): void {
                 'is_active' => true,
             ]));
 
-            // Different owner
             $otherOwner = new class extends Model
             {
                 public $incrementing = false;
@@ -375,7 +369,6 @@ describe('PriceList Model - Extended Tests', function (): void {
             $prefix = uniqid();
             $ownerId = 'owner-' . uniqid();
 
-            // Create a mock owner model
             $owner = new class extends Model
             {
                 public $incrementing = false;
@@ -385,7 +378,6 @@ describe('PriceList Model - Extended Tests', function (): void {
             $owner->id = $ownerId;
             $owner->setTable('stores');
 
-            // Global record
             OwnerContext::withOwner(null, static fn () => PriceList::query()->create([
                 'name' => 'Global List',
                 'slug' => "global-{$prefix}",
@@ -393,7 +385,6 @@ describe('PriceList Model - Extended Tests', function (): void {
                 'is_active' => true,
             ]));
 
-            // Owned record matching owner
             OwnerContext::withOwner($owner, static fn () => PriceList::query()->create([
                 'name' => 'Owned List',
                 'slug' => "owned-{$prefix}",
@@ -412,7 +403,6 @@ describe('PriceList Model - Extended Tests', function (): void {
 
             $prefix = uniqid();
 
-            // Global record
             OwnerContext::withOwner(null, static fn () => PriceList::query()->create([
                 'name' => 'Global List',
                 'slug' => "global-{$prefix}",
@@ -420,7 +410,6 @@ describe('PriceList Model - Extended Tests', function (): void {
                 'is_active' => true,
             ]));
 
-            // Owned record
             $otherOwner = new class extends Model
             {
                 public $incrementing = false;

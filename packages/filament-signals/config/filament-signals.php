@@ -3,12 +3,10 @@
 declare(strict_types=1);
 
 return [
-    /* Navigation */
     'navigation' => [
         'group' => 'Insights',
     ],
 
-    /* Features */
     'features' => [
         'dashboard' => true,
         'page_views' => true,
@@ -32,7 +30,6 @@ return [
         'pending_alerts_widget' => true,
     ],
 
-    /* Resources */
     'resources' => [
         'labels' => [
             'outcomes' => 'Outcomes',

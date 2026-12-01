@@ -69,7 +69,6 @@ it('bundles the B10-verified 346-code 7-digit overlay with zero duals', function
     $byCode = $postcodes->groupBy->code;
     $primary = static fn (string $code): string => (string) $byCode->get($code)->firstWhere('isPrimary', true)->areaSourceId;
 
-    // Region anchors incl. the 65-prefix Villa Alemana outlier and the far south.
     expect($primary('1000000'))->toBe('cl:province:arica')
         ->and($primary('1100000'))->toBe('cl:province:iquique')
         ->and($primary('1240000'))->toBe('cl:province:antofagasta')
@@ -83,7 +82,6 @@ it('bundles the B10-verified 346-code 7-digit overlay with zero duals', function
         ->and($primary('6350000'))->toBe('cl:province:antartica-chilena')
         ->and($primary('7500000'))->toBe('cl:province:santiago');
 
-    // Full 21-code Ñuble split (Law 21.033): Diguillín 9 / Punilla 5 / Itata 7.
     expect($primary('3780000'))->toBe('cl:province:diguillin')
         ->and($primary('3820000'))->toBe('cl:province:diguillin')
         ->and($primary('3880000'))->toBe('cl:province:diguillin')
@@ -106,18 +104,14 @@ it('bundles the B10-verified 346-code 7-digit overlay with zero duals', function
         ->and($primary('4000000'))->toBe('cl:province:itata')
         ->and($primary('4010000'))->toBe('cl:province:itata');
 
-    // es-annex gaps correctly included: Torres del Paine + San Pedro (Melipilla).
     expect($primary('6170000'))->toBe('cl:province:ultima-esperanza')
         ->and($primary('9660000'))->toBe('cl:province:melipilla');
 
-    // Labranza 4810000 is a Temuco locality, not a commune: correctly absent.
     expect($byCode->has('4810000'))->toBeFalse();
 
-    // Zero duals: every code links exactly once, all primary.
     $multi = $byCode->filter(static fn ($rows): bool => $rows->count() > 1)->keys()->all();
     expect($multi)->toBe([]);
 
-    // Per-province primary counts pin the Ñuble split + the WP-typo province.
     $counts = $postcodes->where('isPrimary', true)->countBy('areaSourceId');
     expect($counts->get('cl:province:diguillin'))->toBe(9)
         ->and($counts->get('cl:province:punilla'))->toBe(5)

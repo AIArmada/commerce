@@ -22,10 +22,6 @@ use Closure;
  */
 trait MoneyTrait
 {
-    // =========================================================================
-    // LineItemInterface Implementation
-    // =========================================================================
-
     /**
      * Get line item unique identifier.
      */
@@ -88,18 +84,15 @@ trait MoneyTrait
      */
     public function getLineItemTaxPercent(): float
     {
-        // Check conditions for tax percentage
         foreach ($this->conditions as $condition) {
             if ($condition->getType() === 'tax') {
                 $value = $condition->getValue();
-                // Parse percentage value (e.g., "6%", "+6%")
                 if (is_string($value) && str_contains($value, '%')) {
                     return (float) preg_replace('/[^0-9.\-]/', '', $value);
                 }
             }
         }
 
-        // Check attributes for tax_percent
         $taxPercent = $this->attributes->get('tax_percent') ?? $this->attributes->get('taxPercent');
 
         return $taxPercent !== null ? (float) $taxPercent : 0.0;
@@ -149,10 +142,6 @@ trait MoneyTrait
             'attributes' => $this->attributes->toArray(),
         ];
     }
-
-    // =========================================================================
-    // Raw Price Methods (internal use - all values in cents)
-    // =========================================================================
 
     /**
      * Get the rounded-down effective unit price in minor units.

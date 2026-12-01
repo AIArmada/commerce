@@ -139,7 +139,6 @@ describe('InvoicePayment', function (): void {
         $purchase = PurchaseData::from(['id' => 'pur_123', 'status' => 'paid', 'reference' => 'ref_123']);
         $invoicePayment = new InvoicePayment($purchase);
 
-        // Dynamic __get should retrieve from purchase
         $this->assertEquals('pur_123', $invoicePayment->id);
         $this->assertEquals('paid', $invoicePayment->status);
     });

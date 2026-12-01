@@ -69,7 +69,6 @@ class IraqGeographyProvider implements CountryAddressAreaMetadataProvider, Count
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Arabic administrative terms.
         return [
             'governorate' => 'Muhafaza',
             'district' => 'Qadaa',

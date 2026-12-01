@@ -6,7 +6,6 @@ use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramMembershipReader;
 use AIArmada\Affiliates\States\Active;
 
-// Affiliate Model Tests - Full Coverage
 test('Affiliate can be created with required fields', function (): void {
     $affiliate = Affiliate::create([
         'code' => 'AFFTEST001',

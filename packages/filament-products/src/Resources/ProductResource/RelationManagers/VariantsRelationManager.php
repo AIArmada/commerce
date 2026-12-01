@@ -185,7 +185,6 @@ final class VariantsRelationManager extends RelationManager
                     }),
                 CreateAction::make()
                     ->mutateFormDataUsing(function (array $data): array {
-                        // Convert prices to cents
                         if (isset($data['price']) && is_numeric($data['price'])) {
                             $data['price'] = MoneyNormalizer::fromDecimal((string) $data['price']);
                         }
@@ -203,7 +202,6 @@ final class VariantsRelationManager extends RelationManager
             ->actions([
                 EditAction::make()
                     ->mutateRecordDataUsing(function (array $data): array {
-                        // Convert cents to display values
                         if (isset($data['price'])) {
                             $data['price'] = MoneyNormalizer::toDecimalString((int) $data['price']);
                         }
@@ -217,7 +215,6 @@ final class VariantsRelationManager extends RelationManager
                         return $data;
                     })
                     ->mutateFormDataUsing(function (array $data): array {
-                        // Convert to cents before save
                         if (isset($data['price']) && is_numeric($data['price'])) {
                             $data['price'] = MoneyNormalizer::fromDecimal((string) $data['price']);
                         }

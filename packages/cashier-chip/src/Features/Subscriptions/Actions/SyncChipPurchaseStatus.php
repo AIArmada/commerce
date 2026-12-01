@@ -209,10 +209,6 @@ final class SyncChipPurchaseStatus
                 throw $exception;
             }
 
-            // Distinct-purchase period collision: the settle rolled back and
-            // the pending claim is preserved. Defer the hook past commit so
-            // an outer rollback suppresses it; with no outer transaction this
-            // runs immediately, preserving existing behavior.
             DB::afterCommit(function () use ($subscription, $purchaseId, $settledPeriodKey): void {
                 Log::warning('CHIP settled-period purchase rolled back; host reconciliation required.', [
                     'subscription_id' => $subscription->id,
@@ -230,9 +226,6 @@ final class SyncChipPurchaseStatus
             return;
         }
 
-        // Amount/currency mismatch: the period stays unsettled and the
-        // attempt is terminally recorded. Publish after commit so a retry
-        // or outer rollback cannot duplicate listener side effects.
         $settledPeriodKey = $outcome['period_key'] ?? $settledPeriodKey;
 
         DB::afterCommit(function () use ($subscription, $purchaseId, $settledPeriodKey, $outcome): void {
@@ -309,9 +302,6 @@ final class SyncChipPurchaseStatus
             return;
         }
 
-        // The gateway's actual charge is ledger truth for the settled
-        // period, even when the claim predates a price change. A query
-        // update bypasses the frozen-amount model guard by design here.
         RenewalAttempt::query()
             ->whereKey($attempt->id)
             ->whereIn('status', ['claimed', 'unknown'])
@@ -381,9 +371,6 @@ final class SyncChipPurchaseStatus
     ): void {
         $code = $actualCurrency !== $expectedCurrency ? 'CURRENCY_MISMATCH' : 'AMOUNT_MISMATCH';
 
-        // Exact purchase match only: a mismatched webhook must never steal
-        // an unrelated pending (null purchase) claim. The pending claim stays
-        // for the correct purchase.
         $matched = RenewalAttempt::query()
             ->where('subscription_id', $subscription->id)
             ->whereIn('status', ['claimed', 'unknown'])
@@ -407,20 +394,10 @@ final class SyncChipPurchaseStatus
             return;
         }
 
-        // Only terminal completed/mismatch evidence suppresses a new receipt.
-        // A pre-existing failed/skipped (or pending for another subscription)
-        // row must not swallow the paid mismatch; the actual charge still
-        // needs its own terminal ledger row for idempotency and reconciliation.
         if (RenewalAttempt::query()->where('purchase_id', $purchaseId)->whereIn('status', ['completed', 'mismatch'])->exists()) {
             return;
         }
 
-        // Pending-period collision: when the billing period is already
-        // occupied by an unrelated attempt, the mismatch receipt uses a null
-        // period_key (the unique allows multiple nulls) so it cannot steal
-        // or overwrite the occupant. The caller still carries the known
-        // billing-period key in the event/log. With no occupant, keep the
-        // period_key so the mismatch blocks fresh claims until reconciled.
         $effectivePeriodKey = $periodKey;
 
         if ($periodKey !== null) {

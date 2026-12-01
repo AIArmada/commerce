@@ -69,7 +69,6 @@ class BosniaAndHerzegovinaGeographyProvider implements CountryAddressAreaMetadat
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Local administrative terms; the Federation uses općina for municipalities.
         return [
             'entity' => 'Entitet',
             'district' => 'Distrikt',
@@ -80,7 +79,6 @@ class BosniaAndHerzegovinaGeographyProvider implements CountryAddressAreaMetadat
     /** @return list<array{state_code: string, type_labels: array<string, string>}> */
     public function stateAreaTypeLabels(): array
     {
-        // Republika Srpska uses the ekavian form opština.
         return [
             ['state_code' => 'SRP', 'type_labels' => ['municipality' => 'Opština']],
         ];

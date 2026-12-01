@@ -18,7 +18,6 @@ describe('Product data object', function (): void {
 
         expect($product->getPriceInCents())->toBe(19900);
         expect($product->getDiscountInCents())->toBe(990);
-        // Server formula: (39800 - 990) x 1.06 = 41138.6, half-up.
         expect($product->getTotalPrice()->getAmount())->toEqual(41139);
         expect($product->getTotalPriceInCents())->toBe(41139);
     });
@@ -54,8 +53,6 @@ describe('Product data object', function (): void {
         expect($made->toArray()['tax_percent'])->toBe('6')
             ->and($made->toRequestArray()['tax_percent'])->toBe('6');
 
-        // from() used to cast to float: '0.4999…(22dp)' became 0.5, rounding
-        // the line to 101 instead of 100.
         $parsed = ProductData::from(['name' => 'String Tax', 'price' => 100, 'tax_percent' => '0.4999999999999999999999']);
 
         expect($parsed->tax_percent)->toBe('0.4999999999999999999999')
@@ -91,7 +88,6 @@ describe('Product data object', function (): void {
     });
 
     it('mirrors the server line-total formula on probe cases', function (): void {
-        // (price x qty - discount) x (1 + tax/100), single half-up per line.
         $cases = [
             'fractional quantity with discount' => [100, '1.5', 1, 0.0, null, 149],
             'per-line discount' => [100, '3', 1, 0.0, null, 299],
@@ -122,13 +118,11 @@ describe('Product data object', function (): void {
     });
 
     it('validates the discount bound even when a total price override is set', function (): void {
-        // The server 400s product_subtotal_negative here (validation first).
         expect(fn () => ProductData::lineTotalMinorUnits(100, '3', 500, 0.0, 2500))
             ->toThrow(InvalidArgumentException::class, 'discount cannot be larger than price times quantity');
     });
 
     it('throws instead of saturating when a total exceeds the int range', function (): void {
-        // 1025 x (2^53 - 1) is exact but unrepresentable as int64.
         expect(fn () => ProductData::lineTotalMinorUnits(1025, '9007199254740991'))
             ->toThrow(InvalidArgumentException::class, 'exceeds the supported range')
             ->and(fn () => ProductData::multiplyMinorUnits(1025, '9007199254740991'))

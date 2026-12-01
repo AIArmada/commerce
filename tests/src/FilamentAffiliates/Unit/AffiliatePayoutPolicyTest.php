@@ -12,7 +12,6 @@ use AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Policies\A
 use Illuminate\Support\Str;
 
 beforeEach(function (): void {
-    // Clean up any previous data
     AffiliatePayout::query()->delete();
     Affiliate::query()->delete();
     User::query()->where('email', '!=', 'default-owner@example.com')->delete();

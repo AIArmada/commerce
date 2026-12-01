@@ -66,13 +66,11 @@ trait PerformsCharges
             ->currency($currency);
         $builder = IdempotencyKey::apply($builder, $options);
 
-        // Add the product
         $productName = $options['product_name'] ?? 'One-time charge';
         $builder->addProductCents($productName, $amount);
 
         $this->applyChargeCustomer($builder, $options);
 
-        // Add redirect URLs if provided
         if (isset($options['success_url'])) {
             $builder->successUrl($options['success_url']);
         }
@@ -93,10 +91,8 @@ trait PerformsCharges
             $builder->metadata($metadata);
         }
 
-        // Create the purchase
         $purchase = $builder->create();
 
-        // If we have a recurring token, charge it immediately
         if ($recurringToken) {
             $idempotencyKey = $options['idempotency_key'] ?? null;
             $purchase = Cashier::chip()->chargePurchase(
@@ -166,13 +162,11 @@ trait PerformsCharges
             ->currency($currency);
         $builder = IdempotencyKey::apply($builder, $options);
 
-        // Add the product
         $productName = $options['product_name'] ?? 'Payment';
         $builder->addProductCents($productName, $amount);
 
         $this->applyChargeCustomer($builder, $options);
 
-        // Add redirect URLs if provided
         if (isset($options['success_url'])) {
             $builder->successUrl($options['success_url']);
         }
@@ -189,12 +183,10 @@ trait PerformsCharges
             $builder->webhook($options['webhook_url']);
         }
 
-        // Handle pre-authorization
         if (isset($options['skip_capture']) && $options['skip_capture']) {
             $builder->preAuthorize(true);
         }
 
-        // Force recurring if needed
         if (isset($options['force_recurring']) && $options['force_recurring']) {
             $builder->forceRecurring(true);
         }
@@ -203,7 +195,6 @@ trait PerformsCharges
             $builder->metadata($metadata);
         }
 
-        // Create the purchase
         $purchase = $builder->create();
 
         return new Payment($purchase);
@@ -240,7 +231,6 @@ trait PerformsCharges
      */
     public function chargeWithRecurringToken(int $amount, #[SensitiveParameter] ?string $recurringToken = null, array $options = []): Payment
     {
-        // Use the charge method which already supports recurring tokens
         return $this->charge($amount, $recurringToken, $options);
     }
 

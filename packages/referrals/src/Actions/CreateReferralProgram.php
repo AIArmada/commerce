@@ -19,8 +19,6 @@ final class CreateReferralProgram
      */
     public function handle(array $attributes): ReferralProgram
     {
-        // Creation and update share one normalizer so the admin edit path can
-        // never store a value creation would have refused.
         $normalized = app(ReferralProgramAttributeNormalizer::class)->normalize($attributes);
 
         if (OwnerScopeConfigFactory::fromConfig('referrals.owner')->enabled) {

@@ -32,7 +32,6 @@ class PaymentFailedHandler implements WebhookHandler
             return WebhookResult::skipped('Purchase is not eligible for a failure update');
         }
 
-        // Dispatch Laravel event
         PurchasePaymentFailure::dispatch(
             PurchaseData::from($payload->rawPayload),
             $payload->rawPayload,
@@ -43,7 +42,6 @@ class PaymentFailedHandler implements WebhookHandler
 
     private function failureReason(mixed $attempts, mixed $errorCode): string
     {
-        // Attempts arrive newest-first; the first usable error wins.
         if (is_array($attempts)) {
             foreach ($attempts as $attempt) {
                 if (! is_array($attempt) || ! is_array($attempt['error'] ?? null)) {

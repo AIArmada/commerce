@@ -12,7 +12,6 @@ it('pins the verified Andorra tree of 7 parishes', function (): void {
     expect($areas->where('type', 'parish'))->toHaveCount(7)
         ->and($areas->where('level', 1))->toHaveCount(7);
 
-    // ISO 3166-2:AD codes, exact set.
     expect($byId->get('ad:parish:canillo')->code)->toBe('02')
         ->and($byId->get('ad:parish:encamp')->code)->toBe('03')
         ->and($byId->get('ad:parish:ordino')->code)->toBe('05')
@@ -28,7 +27,6 @@ it('bundles the 7 Andorran parish postcodes as single primaries', function (): v
 
     $postcodes = $source->postalCodes()->collect();
 
-    // GeoNames AD dump (7/7 with admin1) + UPU AD700 anchor.
     expect($postcodes)->toHaveCount(7)
         ->and($postcodes->every(static fn ($row): bool => $row->isPrimary))->toBeTrue();
 

@@ -105,9 +105,6 @@ final readonly class CompositePackageValidator
             throw new InvalidCompositePackageException('Composite Buyable identifier must be non-empty.');
         }
 
-        // No implicit generic shipping or stock adapter exists for a foreign
-        // domain record. The application must model physical merchandise as a
-        // Product, while non-product capacities can use scoped reservations.
         if ((bool) ($attributes['requires_shipping'] ?? false)) {
             throw new InvalidCompositePackageException('Non-Product composite Buyables must not require generic warehouse shipping.');
         }

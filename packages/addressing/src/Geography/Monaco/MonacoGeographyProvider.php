@@ -59,7 +59,6 @@ class MonacoGeographyProvider implements CountryAddressAreaMetadataProvider, Cou
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // French administrative term.
         return [
             'quarter' => 'Quartier',
         ];

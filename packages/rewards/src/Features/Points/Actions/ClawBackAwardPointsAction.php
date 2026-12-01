@@ -205,9 +205,6 @@ final readonly class ClawBackAwardPointsAction
                 }
             }
 
-            // Net confirmed consumption: every linked refund demonstrably
-            // returned value, so only the unrefunded remainder is outstanding
-            // recovery liability. Bounded below at zero against incoherence.
             $consumed = max(0, $grossSpent - $linkedRefunded);
 
             $disputeId = null;
@@ -307,14 +304,6 @@ final readonly class ClawBackAwardPointsAction
                 throw new InvalidArgumentException('Reservation lot is missing.');
             }
 
-            // Ordinary release semantics: an already-expired lot voids into an
-            // expiry movement (never spendable), otherwise into a release whose
-            // freed residual the settlement loop claws immediately below. The
-            // operation key matches an ordinary release exactly, so a later
-            // release replays onto these rows instead of resurrecting value,
-            // and a later capture finds its reservation resolved. The lot's
-            // expired stamp is left for the expiry job, which still owns any
-            // unmaterialized residual.
             $void = RewardPointMovement::query()->create([
                 'lot_id' => $lot->getKey(),
                 'kind' => RewardPointLedger::isExpired($lot, $decided)

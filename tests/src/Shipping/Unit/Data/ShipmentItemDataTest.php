@@ -28,8 +28,8 @@ describe('ShipmentItemData', function (): void {
             name: 'Premium Widget',
             quantity: 5,
             sku: 'WIDGET-001',
-            weight: 250, // 250g
-            declaredValue: 1500, // $15.00
+            weight: 250,
+            declaredValue: 1500,
             description: 'A premium widget for testing',
             hsCode: '1234.56.78',
             originCountry: 'US',

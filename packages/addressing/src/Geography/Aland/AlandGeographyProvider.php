@@ -75,7 +75,6 @@ class AlandGeographyProvider implements CountryAddressAreaMetadataProvider, Coun
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Åland is Swedish-speaking; municipalities are kommuner.
         return [
             'municipality' => 'Kommun',
         ];

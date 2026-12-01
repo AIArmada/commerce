@@ -30,10 +30,9 @@ describe('Shipping rate conditions and percentage rounding', function (): void {
     it('rounds percentage rates half-up instead of truncating', function (): void {
         $rate = conditionedRate([
             'calculation_type' => 'percentage',
-            'per_unit_rate' => 5, // 0.05%
+            'per_unit_rate' => 5,
         ]);
 
-        // 1500 * 5 / 10000 = 0.75 minor units -> rounds to 1, truncates to 0.
         expect($rate->calculateRate([new PackageData(weight: 1000)], 1500))->toBe(1);
     });
 });

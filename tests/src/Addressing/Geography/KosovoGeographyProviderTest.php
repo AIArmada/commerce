@@ -19,15 +19,11 @@ it('ships 38 municipalities under 7 districts with parent links', function (): v
         ->and($l2->where('parentSourceId', 'xk:district:peja'))->toHaveCount(3)
         ->and($l2->where('parentSourceId', 'xk:district:pristina'))->toHaveCount(8)
         ->and($l2->where('parentSourceId', 'xk:district:prizren'))->toHaveCount(5)
-        // Easily-misplaced municipalities (verified against the 7-district
-        // municipality table: Rahovec sits in Gjakova district, Malisheva
-        // in Prizren, Drenas and Novo Brdo in Pristina, Klina in Peja).
         ->and($byId->get('xk:municipality:rahovec')->parentSourceId)->toBe('xk:district:gjakova')
         ->and($byId->get('xk:municipality:malisheva')->parentSourceId)->toBe('xk:district:prizren')
         ->and($byId->get('xk:municipality:drenas')->parentSourceId)->toBe('xk:district:pristina')
         ->and($byId->get('xk:municipality:novo-brdo')->parentSourceId)->toBe('xk:district:pristina')
         ->and($byId->get('xk:municipality:klina')->parentSourceId)->toBe('xk:district:peja')
-        // Post-2013 set: North Mitrovica ships under Mitrovica district.
         ->and($byId->get('xk:municipality:north-mitrovica')->parentSourceId)->toBe('xk:district:mitrovica');
 });
 
@@ -82,7 +78,6 @@ it('links the 127 Posta e Kosoves office codes to municipalities', function (): 
 
     $byCode = $postcodes->keyBy->code;
 
-    // Region capitals (PK regional PDFs + postcodebase mirrors).
     expect((string) $byCode->get('10000')->areaSourceId)->toBe('xk:municipality:pristina')
         ->and((string) $byCode->get('20000')->areaSourceId)->toBe('xk:municipality:prizren')
         ->and((string) $byCode->get('30000')->areaSourceId)->toBe('xk:municipality:peja')
@@ -90,24 +85,14 @@ it('links the 127 Posta e Kosoves office codes to municipalities', function (): 
         ->and((string) $byCode->get('50000')->areaSourceId)->toBe('xk:municipality:gjakova')
         ->and((string) $byCode->get('60000')->areaSourceId)->toBe('xk:municipality:gjilan')
         ->and((string) $byCode->get('70000')->areaSourceId)->toBe('xk:municipality:ferizaj')
-        // Post-split remaps: the office town is now a municipality seat,
-        // though the PDFs file it under the pre-split parent.
         ->and((string) $byCode->get('10500')->areaSourceId)->toBe('xk:municipality:gracanica')
         ->and((string) $byCode->get('20540')->areaSourceId)->toBe('xk:municipality:mamusha')
         ->and((string) $byCode->get('51050')->areaSourceId)->toBe('xk:municipality:junik')
         ->and((string) $byCode->get('61050')->areaSourceId)->toBe('xk:municipality:klokot')
         ->and((string) $byCode->get('71510')->areaSourceId)->toBe('xk:municipality:hani-i-elezit')
         ->and((string) $byCode->get('40650')->areaSourceId)->toBe('xk:municipality:zubin-potok')
-        // 31030 Gorazhdevc sits on the 310xx Istog series but the office
-        // is in Peja municipality (PDF files it under PEJE too).
         ->and((string) $byCode->get('31030')->areaSourceId)->toBe('xk:municipality:peja')
-        // 60520 Zheger is official-list-only (directories are silent);
-        // the village is in Gjilan municipality.
         ->and((string) $byCode->get('60520')->areaSourceId)->toBe('xk:municipality:gjilan')
-        // M2 fix: 40700 Runike moved Mitrovica -> Skenderaj. The office
-        // is in Runik village, Skenderaj (addressed "Runik Skenderaj
-        // 40700" sighting, en/sq wiki, OSM); the PDF Mitrovica filing is
-        // a postal-hierarchy artefact like 40650.
         ->and((string) $byCode->get('40700')->areaSourceId)->toBe('xk:municipality:skenderaj');
 });
 
@@ -118,14 +103,9 @@ it('leaves the transit centre and codeless municipalities unlinked', function ()
     $byCode = $source->postalCodes()->collect()->keyBy->code;
     $linkedAreas = $source->postalCodes()->collect()->map->areaSourceId->all();
 
-    // 10020 QTP/TPC is the Transit Postal Centre (non-geographic), not a
-    // deliverable office; Mapanet phantoms 20070/20500 are not PK codes.
     expect($byCode->has('10020'))->toBeFalse()
         ->and($byCode->has('20070'))->toBeFalse()
         ->and($byCode->has('20500'))->toBeFalse()
-        // Parteš (Serbian 38251) and Ranilug (Serbian 38267) have Pošta
-        // Srbije offices, not Posta e Kosovës offices; North Mitrovica
-        // has no PK office (Serbian 38220 / PK-side 40000 reuse).
         ->and($linkedAreas)->not->toContain('xk:municipality:partes')
         ->and($linkedAreas)->not->toContain('xk:municipality:ranilug')
         ->and($linkedAreas)->not->toContain('xk:municipality:north-mitrovica');

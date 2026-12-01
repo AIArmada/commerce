@@ -15,7 +15,6 @@ it('pins the verified UAE tree of 7 emirates', function (): void {
 
     $byId = $areas->keyBy->sourceId;
 
-    // ISO 3166-2:AE codes.
     expect($byId->get('ae:emirate:ajman')->code)->toBe('AJ')
         ->and($byId->get('ae:emirate:abu-dhabi')->code)->toBe('AZ')
         ->and($byId->get('ae:emirate:dubai')->code)->toBe('DU')

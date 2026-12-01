@@ -34,8 +34,6 @@ it('bundles the 11 Mayotte postcodes across 18 commune links', function (): void
 
     $primary = static fn (string $code): string => (string) $byCode->get($code)->firstWhere('isPrimary', true)->areaSourceId;
 
-    // Hexasmal + GeoNames YT agree on both sides of all 7 duals;
-    // primaries keep bundled orientation (no contradicting signal).
     expect($primary('97600'))->toBe('yt:commune:mamoudzou')
         ->and($primary('97615'))->toBe('yt:commune:dzaoudzi')
         ->and($primary('97620'))->toBe('yt:commune:chirongui')

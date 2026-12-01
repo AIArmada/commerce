@@ -99,16 +99,10 @@ final readonly class RefundRewardPointsAction
                     $actorId,
                 ));
             } catch (QueryException $exception) {
-                // Deadlock victims retry with the same key: the claim is
-                // idempotent, so the retry preserves a single immutable
-                // operation and every loser effect was rolled back already.
                 if (RewardDeadlock::matches($exception) && $attempt < 3) {
                     continue;
                 }
 
-                // A concurrent same-key refund won the operation claim;
-                // collapse onto it only when its bound debit aggregate and
-                // amount match. Mismatched contenders fail with no effect.
                 if (! RewardUniqueViolation::matches($exception)) {
                     throw $exception;
                 }
@@ -160,8 +154,6 @@ final readonly class RefundRewardPointsAction
     ): array {
         [$previewLotIds, $previewLots, $scope] = $this->authorizedDebitLots($linkedAggregateKey);
 
-        // Operation identity before locks: concurrent refunds under the same
-        // key — even against different linked debits — serialize here.
         $operation = RewardPointOperationAuthority::claim(
             RewardPointOperationAuthority::KIND_REFUND,
             $refundOperationKey,
@@ -206,8 +198,6 @@ final readonly class RefundRewardPointsAction
 
         $reversedAwardIds = app(RewardAwardLockApi::class)->lockAndFindReversedAwards($previewAwardIds);
 
-        // The bucket is the serialization point for sequence allocation and
-        // credit totals; lock it before any lot row.
         $bucket = RewardPointBucketLock::lock(
             (string) $scope->recipient_type,
             (string) $scope->recipient_id,
@@ -219,9 +209,6 @@ final readonly class RefundRewardPointsAction
             throw new InvalidArgumentException('Refund would overflow the recipient balance; refused.');
         }
 
-        // Only the original debit lots are locked: the bucket now owns
-        // sequence allocation, so the full recipient history is never
-        // acquired or hydrated.
         $originalLots = RewardPointLot::query()
             ->whereIn('id', $previewLotIds)
             ->orderBy('id')
@@ -260,11 +247,6 @@ final readonly class RefundRewardPointsAction
             throw new InvalidArgumentException('Refund exceeds the unrefunded debited amount; no new value is minted.');
         }
 
-        // Reversed awards cannot source spendable refunds: their lots' debited
-        // value was clawed or disputed at reversal, so refunding it would
-        // resurrect corrected credit. Statuses come from the award rows locked
-        // above — a concurrent reversal either committed first (visible here)
-        // or observes this refund's lots afterwards.
         $liveLots = $originalLots->reject(
             static fn (RewardPointLot $lot): bool => $lot->award_id !== null
                 && in_array((string) $lot->award_id, $reversedAwardIds, true)
@@ -319,8 +301,6 @@ final readonly class RefundRewardPointsAction
 
         $created = [];
 
-        // The locked bucket assigns the refund lots' contiguous sequences;
-        // no lot-history scan is needed.
         $nextSeq = RewardPointBucketLock::allocateSequences($bucket, count($plan));
 
         foreach ($plan as $originalLotId => $take) {
@@ -388,9 +368,6 @@ final readonly class RefundRewardPointsAction
     /** @return array{list<string>, Collection<int, RewardPointLot>, RewardPointLot} */
     private function authorizedDebitLots(string $linkedAggregateKey): array
     {
-        // Preview the linked debit without locks: debits and lots are
-        // append-only/immutable, so the scope derivation is stable and every
-        // mutation below re-reads under lock.
         $preview = RewardPointMovement::query()
             ->where('aggregate_operation_key', $linkedAggregateKey)
             ->where('kind', RewardPointMovementKind::Debit)

@@ -53,16 +53,13 @@ class ItemsRelationManager extends RelationManager
                     ->money(fn (): string => $this->resolveCurrency(), divideBy: 100),
             ])
             ->filters([
-                //
             ])
             ->headerActions([
-                //
             ])
             ->actions([
                 ViewAction::make(),
             ])
             ->bulkActions([
-                //
             ]);
     }
 }

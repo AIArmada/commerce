@@ -62,12 +62,10 @@ describe('HasLazyPipeline trait', function (): void {
     });
 
     it('invalidates pipeline cache', function (): void {
-        // Force cache creation by getting totals
         Config::set('cart.performance.lazy_pipeline', true);
         $this->cart->withLazyPipeline(true);
         $this->cart->getRawTotal();
 
-        // Invalidate
         $this->cart->invalidatePipelineCache();
         $stats = $this->cart->getPipelineCacheStats();
 
@@ -81,7 +79,7 @@ describe('HasLazyPipeline trait', function (): void {
         $subtotal = $this->cart->getRawSubtotal();
         $total = $this->cart->getRawTotal();
 
-        expect($subtotal)->toBe(3500) // 1000*2 + 500*3
+        expect($subtotal)->toBe(3500)
             ->and($total)->toBe(3500);
     });
 
@@ -109,7 +107,7 @@ describe('HasLazyPipeline trait', function (): void {
         $subtotal = $this->cart->getRawSubtotal();
         $total = $this->cart->getRawTotal();
 
-        expect($subtotal)->toBe(3150) // 3500 - 10% = 3150
+        expect($subtotal)->toBe(3150)
             ->and($total)->toBe(3150);
     });
 
@@ -117,14 +115,11 @@ describe('HasLazyPipeline trait', function (): void {
         Config::set('cart.performance.lazy_pipeline', true);
         $this->cart->withLazyPipeline(true);
 
-        // Initial calculation
         $initialTotal = $this->cart->getRawTotal();
         expect($initialTotal)->toBe(3500);
 
-        // Add item (should invalidate cache)
         $this->cart->add('item-3', 'Product 3', 200, 1);
 
-        // Recalculate
         $newTotal = $this->cart->getRawTotal();
         expect($newTotal)->toBe(3700);
     });

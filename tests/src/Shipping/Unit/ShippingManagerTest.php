@@ -10,12 +10,7 @@ use AIArmada\Shipping\Drivers\NullShippingDriver;
 use AIArmada\Shipping\Facades\Shipping;
 use AIArmada\Shipping\ShippingManager;
 
-// ============================================
-// ShippingManager Tests (using Laravel framework)
-// ============================================
-
 beforeEach(function (): void {
-    // Configure shipping drivers
     config([
         'shipping.default' => 'manual',
         'shipping.drivers' => [
@@ -45,7 +40,6 @@ it('returns manual driver', function (): void {
 });
 
 it('allows extending with custom drivers', function (): void {
-    // Create a custom driver that extends the NullShippingDriver
     $customDriver = new class extends NullShippingDriver
     {
         public function getCarrierCode(): string
@@ -139,7 +133,6 @@ it('returns null for unregistered status mapper', function (): void {
 });
 
 it('supports dynamic method calls via facade', function (): void {
-    // Test that the facade routes calls to the manager
     $driver = Shipping::driver('null');
 
     expect($driver)->toBeInstanceOf(NullShippingDriver::class);

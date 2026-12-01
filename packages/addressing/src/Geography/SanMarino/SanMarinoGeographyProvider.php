@@ -59,7 +59,6 @@ class SanMarinoGeographyProvider implements CountryAddressAreaMetadataProvider, 
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // The nine municipalities are officially castelli.
         return [
             'municipality' => 'Castello',
         ];

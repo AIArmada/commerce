@@ -11,7 +11,6 @@ it('pins the verified Belize tree of 6 districts', function (): void {
     expect($areas->where('type', 'district'))->toHaveCount(6)
         ->and($areas->where('level', 1))->toHaveCount(6);
 
-    // ISO 3166-2:BZ codes, exact set.
     expect($byId->get('bz:district:belize')->code)->toBe('BZ')
         ->and($byId->get('bz:district:cayo')->code)->toBe('CY')
         ->and($byId->get('bz:district:corozal')->code)->toBe('CZL')

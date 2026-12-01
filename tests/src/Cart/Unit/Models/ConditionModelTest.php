@@ -12,7 +12,6 @@ use Illuminate\Support\Facades\Schema;
 uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
-    // Ensure conditions table exists for model tests
     if (! Schema::hasTable('conditions')) {
         Schema::create('conditions', function ($table): void {
             $table->uuid('id')->primary();
@@ -69,7 +68,7 @@ describe('Condition Model Instantiation', function (): void {
         ]);
 
         expect($condition->id)->toBeString();
-        expect(mb_strlen($condition->id))->toBe(36); // UUID format
+        expect(mb_strlen($condition->id))->toBe(36);
     });
 
     it('uses custom table name from config', function (): void {
@@ -561,7 +560,6 @@ describe('Formatted Value Attribute', function (): void {
 
         $formatted = $condition->formatted_value;
         expect($formatted)->toContain('+');
-        // Value is in cents, formatted as currency
         expect($formatted)->toContain('$');
     });
 
@@ -598,8 +596,6 @@ describe('To Condition Array', function (): void {
         expect($array['target'])->toBe('cart@cart_subtotal/aggregate');
         expect($array['value'])->toBe('-10%');
         expect($array['order'])->toBe(5);
-        // Note: The toConditionArray method merges internal attributes with condition metadata
-        // It includes condition_id, condition_name, and is_global from the model
         expect($array['attributes'])->toBeArray();
         expect($array['attributes']['condition_id'])->toBe($condition->id);
         expect($array['attributes']['condition_name'])->toBe('array_test');
@@ -679,7 +675,6 @@ describe('Create Cart Condition', function (): void {
 
 describe('Model Scopes', function (): void {
     beforeEach(function (): void {
-        // Create test conditions
         Condition::create([
             'name' => 'active_discount',
             'type' => 'discount',
@@ -842,7 +837,6 @@ describe('Build Rule Callables', function (): void {
             'value' => '-10%',
         ]);
 
-        // Use reflection to call protected method
         $reflection = new ReflectionClass($condition);
         $method = $reflection->getMethod('buildRuleCallables');
 
@@ -852,7 +846,6 @@ describe('Build Rule Callables', function (): void {
     });
 
     it('throws exception for unsupported factory key', function (): void {
-        // Mock the RulesFactoryInterface
         $mockFactory = Mockery::mock(RulesFactoryInterface::class);
         $mockFactory->shouldReceive('canCreateRules')
             ->with('unsupported_key')

@@ -26,14 +26,13 @@ return new class extends Migration
             $table->string('sku')->nullable();
             $table->string('barcode')->nullable();
 
-            $table->string('type')->default('simple'); // simple, configurable, composite, digital, service, subscription
-            $table->string('status')->default('draft'); // draft, active, disabled, archived
-            $table->string('visibility')->default('catalog_search'); // catalog, search, catalog_search, individual, hidden
+            $table->string('type')->default('simple');
+            $table->string('status')->default('draft');
+            $table->string('visibility')->default('catalog_search');
 
-            // Pricing (stored in cents)
             $table->unsignedBigInteger('price')->default(0);
-            $table->string('price_mode')->default('fixed'); // fixed, sum, percentage_discount
-            $table->unsignedInteger('discount_basis_points')->default(0); // 10000 = 100%, integer-safe
+            $table->string('price_mode')->default('fixed');
+            $table->unsignedInteger('discount_basis_points')->default(0);
             $table->unsignedBigInteger('compare_price')->nullable();
             $table->unsignedBigInteger('cost')->nullable();
             $table->string('currency', 3)->default('MYR');

@@ -69,7 +69,6 @@ final class CheckoutStepRegistry implements CheckoutStepRegistryInterface, Mutab
 
     public function get(string $identifier): ?CheckoutStepInterface
     {
-        // Resolve lazy factory if not yet resolved
         if (! isset($this->steps[$identifier]) && isset($this->lazyFactories[$identifier])) {
             $this->steps[$identifier] = ($this->lazyFactories[$identifier])();
             unset($this->lazyFactories[$identifier]);
@@ -88,7 +87,6 @@ final class CheckoutStepRegistry implements CheckoutStepRegistryInterface, Mutab
      */
     public function all(): array
     {
-        // Resolve all lazy factories
         foreach (array_keys($this->lazyFactories) as $identifier) {
             $this->get($identifier);
         }

@@ -316,7 +316,6 @@ class SubscriptionBuilder
     {
         $subscription = $this->create($recurringToken, $options);
 
-        // If not on trial, charge immediately
         if (! $subscription->onTrial() && $amount > 0) {
             $subscription->charge($amount);
         }
@@ -338,7 +337,6 @@ class SubscriptionBuilder
             throw new InvalidArgumentException('Cannot checkout a subscription with unknown item prices. Provide unit_amount for every item.');
         }
 
-        // Calculate the total amount from items
         $amount = $this->calculateTotalAmount();
 
         $couponId = $this->couponId ?? $this->promotionCodeId;
@@ -350,7 +348,6 @@ class SubscriptionBuilder
         $sessionMetadata = is_array($sessionOptions['metadata'] ?? null) ? $sessionOptions['metadata'] : [];
         unset($sessionOptions['metadata'], $sessionOptions['recurring'], $sessionOptions['products']);
 
-        // Build the checkout session
         $metadata = array_merge($this->metadata, $sessionMetadata, [
             'subscription_type' => $this->type,
             'billing_interval' => $this->billingInterval,
@@ -372,7 +369,6 @@ class SubscriptionBuilder
             ->recurring()
             ->withMetadata($metadata);
 
-        // Pass coupon settings to checkout
         if ($this->couponId) {
             $checkout->withCoupon($this->couponId);
         }

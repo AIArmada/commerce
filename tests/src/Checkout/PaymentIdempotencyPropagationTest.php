@@ -22,19 +22,6 @@ use AIArmada\Checkout\Support\CheckoutPaymentReference;
 use AIArmada\Commerce\Tests\FilamentCashier\Fixtures\ChipBillableUser;
 use Illuminate\Database\Eloquent\Model;
 
-/*
-|--------------------------------------------------------------------------
-| CHK-06: carry the frozen idempotency identity to the gateway options
-|--------------------------------------------------------------------------
-|
-| The attempt's frozen idempotency key must reach the gateway as the real
-| top-level `idempotency_key` charge option that the provider adapters
-| consume, not only as attribution metadata. These regressions drive the
-| real `CashierProcessor` through the real `ProcessPaymentStep` claim chain
-| and capture the options the concrete CHIP and Stripe gateways receive.
-|
-*/
-
 beforeEach(function (): void {
     Model::clearBootedModels();
 });

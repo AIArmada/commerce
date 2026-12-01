@@ -10,7 +10,5 @@ final class StockSeeder extends Seeder
 {
     public function run(): void
     {
-        // Skip stock seeding for now due to schema changes
-
     }
 }

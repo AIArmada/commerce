@@ -11,11 +11,6 @@ $stripeCurrencyLocale = env('CASHIER_STRIPE_CURRENCY_LOCALE', env('CASHIER_CURRE
 $chipCurrencyLocale = env('CASHIER_CHIP_CURRENCY_LOCALE', env('CASHIER_CURRENCY_LOCALE', 'ms_MY'));
 
 return [
-    /*
-    |--------------------------------------------------------------------------
-    | Defaults
-    |--------------------------------------------------------------------------
-    */
     'models' => [
         'billable' => env('CASHIER_MODEL'),
     ],
@@ -24,11 +19,6 @@ return [
     'currency' => $currency,
     'locale' => env('CASHIER_LOCALE', 'en'),
 
-    /*
-    |--------------------------------------------------------------------------
-    | Credentials / Gateways
-    |--------------------------------------------------------------------------
-    */
     'gateways' => [
         'stripe' => [
             'driver' => 'stripe',
@@ -57,20 +47,10 @@ return [
         'max_amount_minor' => env('CASHIER_MAX_AMOUNT_MINOR', 100_000_000),
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Customer Portal
-    |--------------------------------------------------------------------------
-    */
     'portal' => [
         'allowed_panels' => ['billing'],
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Payment Operations
-    |--------------------------------------------------------------------------
-    */
     'payment_operations' => [
         'rate_limiting' => [
             'enabled' => true,
@@ -79,14 +59,6 @@ return [
         ],
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Integrations
-    |--------------------------------------------------------------------------
-    |
-    | Configure tight integration with the Cart package when installed.
-    |
-    */
     'cart' => [
         // Enable cart integration
         'enabled' => env('CASHIER_CART_ENABLED', true),

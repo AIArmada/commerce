@@ -44,9 +44,6 @@ final class ReleaseOrderInventory
             return;
         }
 
-        // A half-null tuple is corrupt data, not a global order: the
-        // resolver maps any null field to global context, so reject the
-        // asymmetric shape before it can run as global work.
         if (($event->owner_type === null) !== ($event->owner_id === null)) {
             Log::warning('Inventory release skipped: order owner tuple is half-null.', [
                 'order_id' => $event->order->getKey(),
@@ -55,9 +52,6 @@ final class ReleaseOrderInventory
             return;
         }
 
-        // This chain runs on the queue worker, where no ambient owner
-        // survives serialization. Restore the order's owner from the
-        // event tuple so owner-scoped lookups resolve correctly.
         try {
             $owner = OwnerContext::fromTypeAndId($event->owner_type, $event->owner_id);
         } catch (InvalidArgumentException $exception) {

@@ -51,8 +51,6 @@ describe('Order Model', function (): void {
 
             expect($order1->order_number)->not->toBe($order2->order_number);
         });
-
-        /* Default-created-state assert removed; covered by OrderDefaultStateTest. */
     });
 
     describe('Order Totals', function (): void {
@@ -549,22 +547,18 @@ describe('Order Model', function (): void {
                 'grand_total' => 10000,
             ]);
 
-            // Test canBeCanceled - created orders can be canceled, completed/canceled cannot
             expect($createdOrder->canBeCanceled())->toBeTrue()
                 ->and($completedOrder->canBeCanceled())->toBeFalse()
                 ->and($canceledOrder->canBeCanceled())->toBeFalse();
 
-            // Test canBeRefunded - completed orders can be refunded, created/canceled cannot
             expect($createdOrder->canBeRefunded())->toBeFalse()
                 ->and($completedOrder->canBeRefunded())->toBeTrue()
                 ->and($canceledOrder->canBeRefunded())->toBeFalse();
 
-            // Test canBeModified - created orders can be modified, completed/canceled cannot
             expect($createdOrder->canBeModified())->toBeTrue()
                 ->and($completedOrder->canBeModified())->toBeFalse()
                 ->and($canceledOrder->canBeModified())->toBeFalse();
 
-            // Test isFinal - completed and canceled orders are final, created is not
             expect($createdOrder->isFinal())->toBeFalse()
                 ->and($completedOrder->isFinal())->toBeTrue()
                 ->and($canceledOrder->isFinal())->toBeTrue();
@@ -691,16 +685,10 @@ describe('Order Model', function (): void {
 
             $order->refresh();
 
-            // Check items were created correctly
             expect($order->items)->toHaveCount(2);
 
             app(OrderAdministration::class)->recalculateTotals((string) $order->getKey());
             $order->refresh();
-
-            // OrderItem automatically calculates total = (quantity * unit_price) + tax_amount
-            // Subtotal: (1 * 5000) + (1 * 3000) = 8000
-            // Tax total: 300 + 180 = 480
-            // Grand total: 8000 + 480 + 1000 - 500 = 8980
 
             expect($order->subtotal)->toBe(8000)
                 ->and($order->tax_total)->toBe(480)
@@ -739,7 +727,6 @@ describe('Order Model', function (): void {
                 'grand_total' => 10000,
             ]);
 
-            // JPY has no subunits, so 10000 minor units = ¥10,000
             expect($order->getFormattedGrandTotal())->toBe('¥10,000');
         });
     });

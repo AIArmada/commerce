@@ -118,8 +118,6 @@ it('overturns rejected awards by appending overrides while the original stands',
 
     expect($award->status)->toBe(RewardAwardStatus::Rejected);
 
-    // The source verifies after rejection, so the merit review overturns
-    // against now-qualified evidence; published rules are never overridden.
     $reader->seed(RewardLedgerFixtures::fact('src-appeal-over-1', $memberId));
 
     $opened = OpenRewardAppealAction::run($award, 'user', $memberId, 'member', 'verification-completed', null, CarbonImmutable::parse('2026-06-20T00:00:00Z'));

@@ -45,7 +45,6 @@ return new class extends Migration
             $table->string('selected_shipping_method')->nullable();
             $table->string('selected_payment_gateway')->nullable();
 
-            // Totals (stored in smallest currency unit, e.g., cents)
             $table->unsignedBigInteger('subtotal')->default(0);
             $table->unsignedBigInteger('discount_total')->default(0);
             $table->unsignedBigInteger('shipping_total')->default(0);

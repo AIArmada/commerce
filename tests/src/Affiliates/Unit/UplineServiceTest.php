@@ -44,7 +44,6 @@ describe('UplineApi', function (): void {
 
             $this->service->add((string) $affiliate->getKey());
 
-            // Self-referential entry created
             $entry = AffiliateUpline::where('descendant_id', $affiliate->id)
                 ->where('ancestor_id', $affiliate->id)
                 ->first();
@@ -64,13 +63,10 @@ describe('UplineApi', function (): void {
                 'currency' => 'USD',
             ]);
 
-            // Add root first
             $this->service->add((string) $this->rootAffiliate->getKey());
 
-            // Add child under root
             $this->service->add((string) $affiliate->getKey(), (string) $this->rootAffiliate->getKey());
 
-            // Verify relationship
             $entry = AffiliateUpline::where('descendant_id', $affiliate->id)
                 ->where('ancestor_id', $this->rootAffiliate->id)
                 ->first();
@@ -117,7 +113,6 @@ describe('UplineApi', function (): void {
 
             $this->service->remove((string) $affiliate->getKey());
 
-            // Check that affiliate's entries are removed
             $count = AffiliateUpline::where('descendant_id', $affiliate->id)->count();
             expect($count)->toBe(0);
         });
@@ -150,10 +145,8 @@ describe('UplineApi', function (): void {
 
             $this->service->add((string) $affiliate->getKey(), (string) $this->rootAffiliate->getKey());
 
-            // Move to new sponsor
             $this->service->move((string) $affiliate->getKey(), (string) $newSponsor->getKey());
 
-            // Verify new relationship exists
             $entry = AffiliateUpline::where('descendant_id', $affiliate->id)
                 ->where('ancestor_id', $newSponsor->id)
                 ->where('depth', 1)
@@ -191,7 +184,6 @@ describe('UplineApi', function (): void {
             $upline = $this->service->ancestors((string) $this->rootAffiliate->getKey());
 
             expect($upline)->toBeArray();
-            // Root only has itself as ancestor
         });
     });
 
@@ -241,7 +233,6 @@ describe('UplineApi', function (): void {
         test('returns direct children only', function (): void {
             $this->service->add((string) $this->rootAffiliate->getKey());
 
-            // Level 1 child
             $child = Affiliate::create([
                 'code' => 'L1-' . uniqid(),
                 'name' => 'Level 1 Child',
@@ -253,7 +244,6 @@ describe('UplineApi', function (): void {
             ]);
             $this->service->add((string) $child->getKey(), (string) $this->rootAffiliate->getKey());
 
-            // Level 2 child (grandchild)
             $grandchild = Affiliate::create([
                 'code' => 'L2-' . uniqid(),
                 'name' => 'Level 2 Grandchild',
@@ -289,7 +279,6 @@ describe('UplineApi', function (): void {
 
             $this->service->add((string) $affiliate->getKey(), (string) $this->rootAffiliate->getKey());
 
-            // Create conversion for the child
             AffiliateConversion::create([
                 'commission_currency' => 'USD',
                 'affiliate_id' => $affiliate->id,
@@ -340,7 +329,6 @@ describe('UplineApi', function (): void {
 
             $this->service->add((string) $affiliate->getKey(), (string) $this->rootAffiliate->getKey());
 
-            // In range
             AffiliateConversion::create([
                 'commission_currency' => 'USD',
                 'affiliate_id' => $affiliate->id,
@@ -354,7 +342,6 @@ describe('UplineApi', function (): void {
                 'occurred_at' => now(),
             ]);
 
-            // Out of range
             AffiliateConversion::create([
                 'commission_currency' => 'USD',
                 'affiliate_id' => $affiliate->id,
@@ -381,7 +368,6 @@ describe('UplineApi', function (): void {
         test('counts only active affiliates', function (): void {
             $this->service->add((string) $this->rootAffiliate->getKey());
 
-            // Active child
             $activeChild = Affiliate::create([
                 'code' => 'ACTIVE-' . uniqid(),
                 'name' => 'Active Child',
@@ -393,7 +379,6 @@ describe('UplineApi', function (): void {
             ]);
             $this->service->add((string) $activeChild->getKey(), (string) $this->rootAffiliate->getKey());
 
-            // Inactive child
             $inactiveChild = Affiliate::create([
                 'code' => 'INACTIVE-' . uniqid(),
                 'name' => 'Inactive Child',
@@ -488,7 +473,6 @@ describe('UplineApi', function (): void {
         test('respects max depth', function (): void {
             $this->service->add((string) $this->rootAffiliate->getKey());
 
-            // Create a deep chain
             $parent = $this->rootAffiliate;
             for ($i = 0; $i < 3; $i++) {
                 $child = Affiliate::create([
@@ -504,10 +488,8 @@ describe('UplineApi', function (): void {
                 $parent = $child;
             }
 
-            // With max depth of 1, should only show direct children
             $tree = $this->service->tree((string) $this->rootAffiliate->getKey(), 1);
 
-            // L1 children visible, their children should be empty
             expect($tree['children'])->toHaveCount(1);
             expect($tree['children'][0]['children'])->toBeEmpty();
         });

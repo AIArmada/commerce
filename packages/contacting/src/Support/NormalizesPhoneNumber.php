@@ -35,7 +35,6 @@ final class NormalizesPhoneNumber
                     'display' => $parsed->formatInternational(),
                 ];
             } catch (Throwable) {
-                // Fall through to the lightweight normalizer below.
             }
         }
 

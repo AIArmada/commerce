@@ -233,10 +233,8 @@ class Condition extends Model implements Auditable
      */
     public function computeDerivedFields(): void
     {
-        // Parse the value to extract operator and numeric value
         $value = (string) $this->value;
 
-        // Determine operator
         if (str_contains($value, '%')) {
             $this->operator = '%';
             $this->is_percentage = true;
@@ -258,13 +256,11 @@ class Condition extends Model implements Auditable
             $this->is_percentage = false;
             $this->parsed_value = mb_ltrim($value, '/');
         } else {
-            // No operator, assume addition
             $this->operator = '+';
             $this->is_percentage = false;
             $this->parsed_value = $value;
         }
 
-        // Determine if it's a discount or charge
         $numericValue = (float) $this->parsed_value;
         if ($this->operator === '%') {
             $this->is_discount = $numericValue < 0;
@@ -274,7 +270,6 @@ class Condition extends Model implements Auditable
             $this->is_charge = $this->operator === '+';
         }
 
-        // Check if dynamic (has rules)
         $factoryKeys = $this->getRuleFactoryKeys();
 
         $this->is_dynamic = ! empty($factoryKeys);

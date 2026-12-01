@@ -137,8 +137,6 @@ it('does not re-fire the recurring-token charge when a token charge is retried',
 
     $options = ['idempotency_key' => 'adversary-twostep-key-1', 'currency' => 'MYR'];
 
-    // First attempt: create + token charge both succeed; the outcome is then
-    // lost (timeout / crash), so the caller retries with identical arguments.
     $billable->charge(1000, 'recurring_token_twostep', $options);
     $billable->charge(1000, 'recurring_token_twostep', $options);
 

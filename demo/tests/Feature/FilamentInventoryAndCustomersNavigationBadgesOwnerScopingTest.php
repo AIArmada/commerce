@@ -40,7 +40,7 @@ test('inventory and customers filament navigation badges are owner-scoped (no cr
             'location_id' => $locationA->id,
             'quantity_on_hand' => 10,
             'quantity_reserved' => 2,
-            'reorder_point' => 15, // Low stock: 10 - 2 <= 15
+            'reorder_point' => 15,
             'owner_type' => $ownerA->getMorphClass(),
             'owner_id' => (string) $ownerA->getKey(),
         ]);
@@ -70,7 +70,7 @@ test('inventory and customers filament navigation badges are owner-scoped (no cr
             'location_id' => $locationB->id,
             'quantity_on_hand' => 20,
             'quantity_reserved' => 4,
-            'reorder_point' => 25, // Low stock: 20 - 4 <= 25
+            'reorder_point' => 25,
             'owner_type' => $ownerB->getMorphClass(),
             'owner_id' => (string) $ownerB->getKey(),
         ]);
@@ -81,7 +81,7 @@ test('inventory and customers filament navigation badges are owner-scoped (no cr
             'location_id' => $locationB->id,
             'quantity_on_hand' => 30,
             'quantity_reserved' => 6,
-            'reorder_point' => 35, // Low stock: 30 - 6 <= 35
+            'reorder_point' => 35,
             'owner_type' => $ownerB->getMorphClass(),
             'owner_id' => (string) $ownerB->getKey(),
         ]);

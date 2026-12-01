@@ -50,7 +50,6 @@ final readonly class DocumentPaymentTotals
                 ->where('status', DocPaymentStatus::Paid->value)
                 ->whereColumn($payments->qualifyColumn('currency'), $document->qualifyColumn('currency'));
 
-            // Correlate the payment owner to its parent, including global rows.
             foreach (['owner_type', 'owner_id'] as $column) {
                 $paymentColumn = $payments->qualifyColumn($column);
                 $documentColumn = $document->qualifyColumn($column);

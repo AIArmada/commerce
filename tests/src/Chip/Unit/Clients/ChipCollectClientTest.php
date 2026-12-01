@@ -15,8 +15,6 @@ function chipSkipWhenRfc850BoundaryUnreachable(): void
 {
     $nowYear = (int) (new DateTimeImmutable('now', new DateTimeZone('GMT')))->format('Y');
 
-    // The TRUE arm needs year(now+50y) below the next century; 2-digit
-    // years cannot express it otherwise (first window 2050–2099).
     if ($nowYear + 50 >= intdiv($nowYear, 100) * 100 + 100) {
         test()->markTestSkipped('RFC 850 fifty-year boundary unreachable from this decade.');
     }
@@ -292,8 +290,6 @@ describe('ChipCollectClient Error Handling', function (): void {
     it('maps an RFC 850 date a day past fifty years ahead to the past century', function (): void {
         config(['chip.http.rate_limit.enabled' => false]);
 
-        // Boundary-relative; skipped while 2-digit years cannot express
-        // the boundary (first window 2050–2099).
         chipSkipWhenRfc850BoundaryUnreachable();
 
         $over = new DateTimeImmutable('now', new DateTimeZone('GMT'));
@@ -316,8 +312,6 @@ describe('ChipCollectClient Error Handling', function (): void {
     it('keeps an RFC 850 date a day short of fifty years ahead in the current century', function (): void {
         config(['chip.http.rate_limit.enabled' => false]);
 
-        // Boundary-relative; skipped while 2-digit years cannot express
-        // the boundary (first window 2050–2099).
         chipSkipWhenRfc850BoundaryUnreachable();
 
         $under = new DateTimeImmutable('now', new DateTimeZone('GMT'));
@@ -345,7 +339,6 @@ describe('ChipCollectClient Error Handling', function (): void {
         Http::fake(['*' => Http::response(
             ['error' => 'Too Many Requests'],
             429,
-            // June 30 2075 is a Sunday; Monday must not shift the date.
             ['Retry-After' => 'Mon, 30 Jun 2075 12:00:00 GMT']
         )]);
 

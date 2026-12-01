@@ -69,11 +69,6 @@ class GermanyGeographyProvider implements CountryAddressAreaMetadataProvider, Co
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // State rows use German official names, so the type labels use
-        // the German administrative terms: Land for the 16 Länder,
-        // Landkreis and Kreisfreie Stadt for the two district forms.
-        // (Aachen, Hanover, and Saarbrücken ride with rural_district:
-        // Rural-form Kommunalverbände besonderer Art, district-level.)
         return [
             'state' => 'Land',
             'rural_district' => 'Landkreis',
@@ -84,8 +79,6 @@ class GermanyGeographyProvider implements CountryAddressAreaMetadataProvider, Co
     /** @return list<array{state_code: string, type_labels: array<string, string>}> */
     public function stateAreaTypeLabels(): array
     {
-        // Stadtstaaten (Berlin, Hamburg, Bremen) are still Länder;
-        // no per-state terminology override.
         return [];
     }
 
@@ -135,8 +128,6 @@ class GermanyGeographyProvider implements CountryAddressAreaMetadataProvider, Co
             'de:state:thuringen' => [
                 ['name' => 'Thuringia', 'name_type' => 'alternative'],
             ],
-            // B19: canonical district names are German endonyms; keep the
-            // English exonyms as alternatives.
             'de:district:cleves' => [
                 ['name' => 'Cleves', 'name_type' => 'alternative'],
             ],

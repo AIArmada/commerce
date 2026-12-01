@@ -46,8 +46,8 @@ describe('Cart Operations', function (): void {
 
         Cart::update('product-2', ['quantity' => 5]);
 
-        expect(Cart::getTotalQuantity())->toBe(8); // 1 + 2+5
-        expect(Cart::subtotal()->getAmount())->toBe(19000); // 15 + 175
+        expect(Cart::getTotalQuantity())->toBe(8);
+        expect(Cart::subtotal()->getAmount())->toBe(19000);
     });
 
     it('can remove items from cart', function (): void {
@@ -151,7 +151,7 @@ describe('Cart Operations', function (): void {
         expect($items)->toHaveCount(3);
         expect(Cart::getItems())->toHaveCount(3);
         expect(Cart::getTotalQuantity())->toBe(6);
-        expect(Cart::subtotal()->getAmount())->toBe(14000); // 10 + 40 + 90
+        expect(Cart::subtotal()->getAmount())->toBe(14000);
     });
 });
 
@@ -198,7 +198,7 @@ describe('Cart Conditions', function (): void {
 
         Cart::addDiscount('SAVE10', '10%');
 
-        expect(Cart::total()->getAmount())->toBe(9000);  // 100.00 - 10% = 90.00 as cents
+        expect(Cart::total()->getAmount())->toBe(9000);
     });
 
     it('can add fee conditions', function (): void {
@@ -207,7 +207,7 @@ describe('Cart Conditions', function (): void {
         Cart::addFee('Processing Fee', '10.00');
 
         $total = Cart::total()->getAmount();
-        expect($total)->toBeGreaterThan(10000);  // > 100.00 as cents
+        expect($total)->toBeGreaterThan(10000);
     });
 
     it('can add tax conditions', function (): void {

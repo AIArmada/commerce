@@ -28,9 +28,6 @@ it('ships 38 sectors under regions with parent links', function (): void {
 it('uses the verified region-article spellings', function (): void {
     $byId = app(GuineaBissauGeographyProvider::class)->addressAreaSource()->areas()->collect()->keyBy->sourceId;
 
-    // The en.wiki Sectors list pipes the Bafata sector display unaccented,
-    // but the Bafatá-region article infobox, the town article, pt.wiki,
-    // Mapanet, 56ok, and OSM all read Bafatá. Fixed in M2 verification.
     expect($byId->get('gw:sector:bafata')->name)->toBe('Bafatá')
         ->and($byId->get('gw:sector:gabu')->name)->toBe('Gabú')
         ->and($byId->get('gw:sector:bissora')->name)->toBe('Bissorã')
@@ -74,28 +71,22 @@ it('links the 52 Mapanet codes to sectors with exactly one primary each', functi
 
     $primary = $postcodes->where('isPrimary', true)->keyBy->code;
 
-    // Bissau autonomous sector holds its 12-code set (1160-1890).
     $bissau = ['1160', '1190', '1220', '1250', '1280', '1400', '1430', '1490', '1600', '1640', '1670', '1890'];
     foreach ($bissau as $code) {
         expect((string) $primary->get($code)->areaSourceId)->toBe('gw:autonomous_sector:bissau');
     }
 
-    // Bolama triple: Uno primary (6/10 OSM rows incl. Uno town).
     expect((string) $primary->get('9300')->areaSourceId)->toBe('gw:sector:uno')
         ->and($postcodes->where('code', '9300')->where('isPrimary', false)->pluck('areaSourceId')->sort()->values()->all())
         ->toBe(['gw:sector:bubaque', 'gw:sector:caravela']);
 
-    // 5000 triple: Bafatá primary (Bijine -> Galomaro, Geba -> Gã-Mamudo).
     expect((string) $primary->get('5000')->areaSourceId)->toBe('gw:sector:bafata')
         ->and($postcodes->where('code', '5000')->where('isPrimary', false)->pluck('areaSourceId')->sort()->values()->all())
         ->toBe(['gw:sector:galomaro', 'gw:sector:gamamundo']);
 
-    // Duals: seat holds primary throughout (OSM per-row votes).
     expect((string) $primary->get('1950')->areaSourceId)->toBe('gw:sector:nhacra')
         ->and((string) $primary->get('3200')->areaSourceId)->toBe('gw:sector:mansaba')
         ->and((string) $primary->get('3300')->areaSourceId)->toBe('gw:sector:bissora')
-        // 3600 judgment: OSM votes Nhacra 3-1, but the Mansoa row is
-        // Mansoa town itself, so the sector capital holds primary.
         ->and((string) $primary->get('3600')->areaSourceId)->toBe('gw:sector:mansoa')
         ->and((string) $primary->get('6400')->areaSourceId)->toBe('gw:sector:boe')
         ->and((string) $primary->get('8300')->areaSourceId)->toBe('gw:sector:cacine')
@@ -115,12 +106,9 @@ it('links the 52 Mapanet codes to sectors with exactly one primary each', functi
         '9300' => ['gw:sector:bubaque', 'gw:sector:caravela'],
     ]);
 
-    // 5300 stays Galomaro-only: the lone Xitole vote is a mislabeled
-    // 'Bafatá' centroid row, outvoted 3-1 by town rows.
     expect($postcodes->where('code', '5300'))->toHaveCount(1)
         ->and((string) $primary->get('5300')->areaSourceId)->toBe('gw:sector:galomaro');
 
-    // Codeless in source: zero of 150 Mapanet rows fall in these sectors.
     foreach (['gw:sector:bigene', 'gw:sector:catio', 'gw:sector:komo', 'gw:sector:bolama'] as $sid) {
         expect($postcodes->where('areaSourceId', $sid))->toBeEmpty();
     }

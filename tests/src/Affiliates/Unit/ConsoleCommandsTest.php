@@ -15,7 +15,6 @@ use AIArmada\Affiliates\States\Active;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 
-// AggregateDailyStatsCommand Tests
 test('AggregateDailyStatsCommand aggregates stats for yesterday by default', function (): void {
     Event::fake([DailyStatsAggregated::class]);
 
@@ -73,7 +72,6 @@ test('AggregateDailyStatsCommand handles backfill mode', function (): void {
         ->assertSuccessful();
 });
 
-// ExportAffiliatePayoutCommand Tests
 test('ExportAffiliatePayoutCommand fails when payout not found', function (): void {
     $this->artisan('affiliates:payout:export', ['payout' => 'nonexistent'])
         ->expectsOutputToContain('Payout not found')
@@ -148,7 +146,6 @@ test('ExportAffiliatePayoutCommand exports payout to CSV', function (): void {
     File::delete($path);
 });
 
-// ProcessRankUpgradesCommand Tests
 test('ProcessRankUpgradesCommand runs successfully', function (): void {
     $this->artisan('affiliates:process-ranks')
         ->expectsOutputToContain('Processing rank qualifications')
@@ -162,7 +159,6 @@ test('ProcessRankUpgradesCommand handles dry run mode', function (): void {
         ->assertSuccessful();
 });
 
-// ProcessCommissionMaturityCommand Tests
 test('ProcessCommissionMaturityCommand runs successfully', function (): void {
     $this->artisan('affiliates:process-maturity')
         ->expectsOutputToContain('Processing commission maturity')

@@ -74,8 +74,6 @@ it('archives per owner site when owner scoping is enabled', function (): void {
         'affiliate-network.owner.include_global' => false,
     ]);
 
-    // Production console has no ambient owner; drop the testbench default
-    // resolver so the command exercises owner discovery (the owner-discovery crash).
     app()->instance(OwnerResolverInterface::class, new NullOwnerResolver);
 
     $ownerA = User::factory()->create();
@@ -99,7 +97,6 @@ it('archives per owner site when owner scoping is enabled', function (): void {
     $this->artisan('affiliate-network:archive-expired')
         ->assertExitCode(Command::SUCCESS);
 
-    // No ambient owner remains, so assert through the unscoped table.
     foreach ($offers as $offer) {
         $row = DB::table($offer->getTable())->where('id', $offer->id)->first();
 

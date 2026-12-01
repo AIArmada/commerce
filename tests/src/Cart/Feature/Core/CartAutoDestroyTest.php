@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 
 beforeEach(function (): void {
-    Config::set('cart.empty_cart_behavior', 'destroy'); // Default behavior
+    Config::set('cart.empty_cart_behavior', 'destroy');
     Event::fake();
     app()->forgetInstance('cart');
 });
@@ -80,7 +80,6 @@ describe('Empty Cart Behavior: destroy', function (): void {
 describe('Empty Cart Behavior: clear', function (): void {
     beforeEach(function (): void {
         Config::set('cart.empty_cart_behavior', 'clear');
-        // Clear Cart singleton so it gets new config
         app()->forgetInstance('cart');
         Event::fake();
     });
@@ -92,11 +91,9 @@ describe('Empty Cart Behavior: clear', function (): void {
 
         Cart::remove('item1');
 
-        // Cart should exist but be empty
         expect(Cart::getItems()->isEmpty())->toBeTrue();
         expect(Cart::getConditions()->isEmpty())->toBeTrue();
         expect(Cart::getMetadata('affiliate_id'))->toBeNull();
-        // Cart structure should still exist
         expect(Cart::exists())->toBeTrue();
     });
 });
@@ -104,7 +101,6 @@ describe('Empty Cart Behavior: clear', function (): void {
 describe('Empty Cart Behavior: preserve', function (): void {
     beforeEach(function (): void {
         Config::set('cart.empty_cart_behavior', 'preserve');
-        // Clear Cart singleton so it gets new config
         app()->forgetInstance('cart');
         Event::fake();
     });
@@ -116,10 +112,8 @@ describe('Empty Cart Behavior: preserve', function (): void {
 
         Cart::remove('item1');
 
-        // Items should be empty
         expect(Cart::getItems()->isEmpty())->toBeTrue();
 
-        // Conditions and metadata should be preserved
         expect(Cart::getCondition('VOUCHER10'))->not->toBeNull();
         expect(Cart::getMetadata('affiliate_id'))->toBe('AFF123');
 
@@ -128,30 +122,24 @@ describe('Empty Cart Behavior: preserve', function (): void {
     });
 
     it('preserves voucher code when customer removes all items', function (): void {
-        // Customer applies voucher first
         Cart::addDiscount('SUMMER20', '-20%');
 
-        // Then adds items
         Cart::add('item1', 'Product 1', 100, 1);
         Cart::add('item2', 'Product 2', 200, 1);
 
-        // Customer removes all items
         Cart::remove('item1');
         Cart::remove('item2');
 
-        // Voucher should still be there when they add new items
         expect(Cart::getCondition('SUMMER20'))->not->toBeNull();
     });
 
     it('preserves affiliate tracking when cart is emptied', function (): void {
-        // Affiliate cookie sets metadata
         Cart::setMetadata('affiliate_id', 'partner-xyz');
         Cart::setMetadata('utm_source', 'instagram');
 
         Cart::add('item1', 'Product 1', 100, 1);
         Cart::remove('item1');
 
-        // Affiliate tracking should be preserved
         expect(Cart::getMetadata('affiliate_id'))->toBe('partner-xyz');
         expect(Cart::getMetadata('utm_source'))->toBe('instagram');
     });
@@ -237,7 +225,6 @@ describe('Auto-Destroy with Database Storage', function (): void {
         $items = json_decode($cart->items ?? '[]', true);
         expect($items)->toBe([]);
 
-        // Metadata should be preserved
         $metadata = json_decode($cart->metadata ?? '{}', true);
         expect($metadata['voucher'] ?? null)->toBe('SAVE10');
     });
@@ -257,13 +244,11 @@ describe('Auto-Destroy with Database Storage', function (): void {
             ->where('instance', 'default')
             ->first();
 
-        // Cart row should exist but be empty
         expect($cart)->not->toBeNull();
 
         $items = json_decode($cart->items ?? '[]', true);
         expect($items)->toBe([]);
 
-        // Metadata should be cleared
         $metadata = json_decode($cart->metadata ?? '{}', true);
         expect($metadata)->toBe([]);
     });

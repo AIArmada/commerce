@@ -90,11 +90,6 @@ class IndonesiaGeographyProvider implements CountryAddressAreaMetadataProvider, 
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Kota is the proper term; the bare headline City would collide
-        // with other countries' city translations downstream. Kecamatan,
-        // Desa, and Kelurahan are the national administrative terms (the
-        // formatter already addresses them by these names); states with
-        // special-autonomy terms override below.
         return [
             'city' => 'Kota',
             'district' => 'Kecamatan',
@@ -108,14 +103,8 @@ class IndonesiaGeographyProvider implements CountryAddressAreaMetadataProvider, 
     /** @return list<array{state_code: string, type_labels: array<string, string>}> */
     public function stateAreaTypeLabels(): array
     {
-        // State codes are the ISO-like State codes (AC, SB, ...), matching
-        // what CountryAddressProfileResolver::stateCode() resolves.
         return [
-            // Aceh: Law 11/2006 (UUPA) art. 115 — gampong in regencies
-            // and cities alike (BPS Kota Banda Aceh Dalam Angka).
             ['state_code' => 'AC', 'type_labels' => ['village' => 'Gampong', 'urban_village' => 'Gampong']],
-            // West Sumatra: nagari restored province-wide in 2001; only
-            // villages inside municipalities stay kelurahan.
             ['state_code' => 'SB', 'type_labels' => ['village' => 'Nagari']],
             // Yogyakarta: Perda DIY — kapanewon in regencies, kemantren
             // in the city (combined: the contract keys state+type only),
@@ -251,8 +240,6 @@ class IndonesiaGeographyProvider implements CountryAddressAreaMetadataProvider, 
             return $main;
         }
 
-        // Villages share the main source key because area parents resolve
-        // by (source, source_id) within a single import run.
         return new CompositeAddressAreaSource([
             $main,
             new CsvAddressAreaSource(

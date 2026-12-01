@@ -54,7 +54,6 @@ it('never leaks street, postcode, or country values into any summary', function 
         'postcode' => 'PC-999-zzz',
     ];
     $fieldNames = array_keys($fields);
-    // Case-insensitive match: an :upper leak must still trip the guard.
     $secrets = ['street-one-zzz', 'street-two-zzz', 'street-three-zzz', 'pc-999-zzz', 'country-zzz'];
 
     $failures = [];

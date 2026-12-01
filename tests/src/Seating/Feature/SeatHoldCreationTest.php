@@ -17,9 +17,6 @@ use AIArmada\Seating\Services\DefaultSeatAllocator;
 use Illuminate\Database\Eloquent\Model;
 
 beforeEach(function (): void {
-    // Owner-scope config snapshots at model boot and the boot registry is
-    // static per worker process, so clear it for deterministic per-test
-    // scoping regardless of which tests ran earlier in this process.
     Model::clearBootedModels();
 
     $this->map = SeatMap::factory()->create();

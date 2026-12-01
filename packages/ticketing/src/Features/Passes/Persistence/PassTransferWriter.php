@@ -80,17 +80,10 @@ final readonly class PassTransferWriter implements PassTransferServiceInterface
      */
     private function transferLocked(Pass $freshPass, PassHolder $newHolder, TransferInputData $input): PassHolder
     {
-        // The new holder arrives unsaved and non-current. Persist it as
-        // non-current first so the previous-holder lookup below can only
-        // match genuinely previous rows, then flip it after unsetting them.
         $newHolder->pass_id = $freshPass->getKey();
         $newHolder->is_current = false;
 
         if (! $newHolder->exists) {
-            // Child rows inherit the pass owner explicitly so the holder can
-            // never land in a different owner scope than its pass. (Existing
-            // holders were already equality-checked in
-            // assertHolderBelongsToPass and keep their immutable tuple.)
             $newHolder->owner_type = $freshPass->owner_type;
             $newHolder->owner_id = $freshPass->owner_id === null ? null : (string) $freshPass->owner_id;
         }

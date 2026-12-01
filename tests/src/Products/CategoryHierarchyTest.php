@@ -48,7 +48,6 @@ it('terminates ancestor and tree traversal on a legacy cycle', function (): void
     $first = Category::create(['name' => 'Legacy A']);
     $second = Category::create(['name' => 'Legacy B', 'parent_id' => $first->id]);
 
-    // Plant a cycle beneath the model events, as legacy data would present it.
     Category::withoutEvents(function () use ($first, $second): void {
         DB::table((new Category)->getTable())->where('id', $first->id)->update(['parent_id' => $second->id]);
     });

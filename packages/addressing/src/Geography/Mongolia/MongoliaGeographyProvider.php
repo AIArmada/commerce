@@ -69,7 +69,6 @@ class MongoliaGeographyProvider implements CountryAddressAreaMetadataProvider, C
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Mongolian administrative terms (sums in the aimags, düüregs in Ulaanbaatar).
         return [
             'province' => 'Aimag',
             'sum' => 'Sum',

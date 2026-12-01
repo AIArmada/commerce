@@ -45,19 +45,16 @@ it('links 469 postcodes with the B16 Grobelno dual and PO-box exclusions', funct
 
     $byCode = $postcodes->groupBy->code;
 
-    // Grobelno dual (sl.wiki lists both settlements; Šentjur primary).
     expect($byCode->get('3231')->map->areaSourceId->sort()->values()->all())
         ->toBe(['si:municipality:sentjur', 'si:municipality:smarje-pri-jelsah'])
         ->and($byCode->get('3231')->where('isPrimary', true)->first()->areaSourceId)->toBe('si:municipality:sentjur');
 
-    // PO-box / large-user / internal codes excluded.
     foreach (['1001', '1500', '2001', '2500', '3001', '4001', '5001', '6001', '8001', '9001', '1371', '6323'] as $bad) {
         expect($byCode->has($bad))->toBeFalse();
     }
 
     $primary = fn (string $code): string => $byCode->get($code)->where('isPrimary', true)->first()->areaSourceId;
 
-    // Keeps (operator list + GN + OSM sample).
     expect($primary('1000'))->toBe('si:urban_municipality:ljubljana')
         ->and($primary('9246'))->toBe('si:municipality:razkrizje')
         ->and($primary('9263'))->toBe('si:municipality:kuzma')

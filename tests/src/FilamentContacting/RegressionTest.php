@@ -347,8 +347,6 @@ it('rejects social imports with neither handle nor url mapped', function (): voi
 });
 
 it('reports invalid parent references with a descriptive reason', function (): void {
-    // Invalid reference shapes get a row message; missing/inaccessible records stay
-    // AuthorizationException so imports cannot probe record existence across owners.
     $owner = makeContactingTestOwner();
     $customer = makeContactingTestCustomer($owner, 'e');
 

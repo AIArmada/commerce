@@ -138,8 +138,6 @@ final class PaymentCallbackController extends Controller
 
         $route = $this->callbackRouteContext($request);
 
-        // A route that names a configured callback gateway is authoritative:
-        // the frozen active attempt controls it, not the mutable selection.
         if ($route['matched'] && ! $this->callbackRouteMatchesGateway($session, $route['gateway'])) {
             return null;
         }
@@ -152,9 +150,6 @@ final class PaymentCallbackController extends Controller
             return null;
         }
 
-        // Only failed token validations consume the budget. Counting every
-        // hit up front lets anyone holding a session id burn the budget and
-        // block legitimate gateway callbacks.
         $token = $request->query('checkout_callback_token')
             ?? $request->query('callback_token')
             ?? $request->query('token')

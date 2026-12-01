@@ -49,7 +49,6 @@ beforeEach(function (): void {
     config()->set('events.owner.enabled', true);
 });
 
-// Classification sync is owner-guarded.
 it('rejects classification syncs for events outside the owner scope', function (): void {
     $ownerA = User::factory()->create();
     $ownerB = User::factory()->create();
@@ -61,7 +60,6 @@ it('rejects classification syncs for events outside the owner scope', function (
     });
 })->throws(AuthorizationException::class);
 
-// Sync dedupes terms through the unique code and stays idempotent.
 it('syncs classifications idempotently without duplicating terms', function (): void {
     OwnerContext::withOwner(null, function (): void {
         $event = Event::factory()->create();
@@ -75,7 +73,6 @@ it('syncs classifications idempotently without duplicating terms', function (): 
     });
 });
 
-// Items must reference a ticket type from the same event.
 it('rejects registration items with a ticket type from another event', function (): void {
     OwnerContext::withOwner(null, function (): void {
         $event = Event::factory()->create();
@@ -95,7 +92,6 @@ it('rejects registration items with a ticket type from another event', function 
     });
 })->throws(InvalidArgumentException::class, 'same event');
 
-// Money stays non-negative integer minor units.
 it('rejects forged registration totals', function (): void {
     OwnerContext::withOwner(null, function (): void {
         $event = Event::factory()->create();
@@ -111,7 +107,6 @@ it('rejects forged registration totals', function (): void {
     });
 })->throws(InvalidArgumentException::class, 'non-negative integer');
 
-// Registrant morphs must resolve to real models.
 it('rejects registrations with an unresolvable registrant type', function (): void {
     OwnerContext::withOwner(null, function (): void {
         $event = Event::factory()->create();
@@ -128,7 +123,6 @@ it('rejects registrations with an unresolvable registrant type', function (): vo
     });
 })->throws(InvalidArgumentException::class, 'Eloquent model');
 
-// Participant emails must be valid.
 it('rejects participants with an invalid email address', function (): void {
     OwnerContext::withOwner(null, function (): void {
         $event = Event::factory()->create();
@@ -146,7 +140,6 @@ it('rejects participants with an invalid email address', function (): void {
     });
 })->throws(InvalidArgumentException::class, 'valid email address');
 
-// Forged item ids and scope columns cannot override the parent scope.
 it('ignores forged item ids and scope columns on registration items', function (): void {
     OwnerContext::withOwner(null, function (): void {
         $event = Event::factory()->create();
@@ -179,7 +172,6 @@ it('ignores forged item ids and scope columns on registration items', function (
     });
 });
 
-// Bundle parents must belong to the same event.
 it('rejects bundle parents from another event', function (): void {
     OwnerContext::withOwner(null, function (): void {
         $event = Event::factory()->create();
@@ -197,7 +189,6 @@ it('rejects bundle parents from another event', function (): void {
     });
 })->throws(InvalidArgumentException::class, 'parent registration');
 
-// Order-item registrations default to the configured currency.
 it('defaults order-item registration currency to the configured default', function (): void {
     config()->set('events.defaults.currency', 'MYR');
 
@@ -213,7 +204,6 @@ it('defaults order-item registration currency to the configured default', functi
     });
 });
 
-// Update actions route status through the state machine.
 it('rejects illegal session status jumps in the update action', function (): void {
     OwnerContext::withOwner(null, function (): void {
         $event = Event::factory()->create();
@@ -244,7 +234,6 @@ it('rejects unknown occurrence statuses in the update action', function (): void
     });
 })->throws(InvalidArgumentException::class, 'Unknown occurrence status');
 
-// Eligibility spans event, occurrence, and session.
 it('blocks registrations for cancelled sessions and cancelled events', function (): void {
     OwnerContext::withOwner(null, function (): void {
         $event = Event::factory()->published()->create();
@@ -291,7 +280,6 @@ it('keeps accepting registrations on draft events for staff flows', function ():
     });
 });
 
-// Check-in attendee morphs and fields are validated.
 it('rejects check-ins with an arbitrary attendee morph type', function (): void {
     OwnerContext::withOwner(null, function (): void {
         $event = Event::factory()->create();
@@ -332,7 +320,6 @@ it('rejects check-ins with oversized notes or non-array metadata', function (): 
     });
 });
 
-// Idempotency keys live in an indexed column.
 it('stores the idempotency key in its own column', function (): void {
     OwnerContext::withOwner(null, function (): void {
         $event = Event::factory()->free()->published()->create();
@@ -349,7 +336,6 @@ it('stores the idempotency key in its own column', function (): void {
     });
 });
 
-// Query and search result sets are bounded.
 it('bounds published listings and search results', function (): void {
     OwnerContext::withOwner(null, function (): void {
         Event::factory()->count(110)->published()->create();
@@ -360,7 +346,6 @@ it('bounds published listings and search results', function (): void {
     });
 });
 
-// Slug lookups resolve deterministically.
 it('resolves duplicate slugs to the earliest created event', function (): void {
     OwnerContext::withOwner(null, function (): void {
         $first = Event::factory()->create(['slug' => 'dupe-slug', 'created_at' => now()->subDay()]);
@@ -373,7 +358,6 @@ it('resolves duplicate slugs to the earliest created event', function (): void {
     });
 });
 
-// Child models carry owner-derived policies.
 it('authorizes child models through their event owner', function (): void {
     $owner = User::factory()->create();
     $other = User::factory()->create();
@@ -413,7 +397,6 @@ it('authorizes submissions through their event or target owner', function (): vo
     });
 });
 
-// Clones are guarded, atomic, and reject unknown relations.
 it('rejects clones with unknown relations', function (): void {
     OwnerContext::withOwner(null, function (): void {
         $event = Event::factory()->create();
@@ -434,7 +417,6 @@ it('rejects clones into events outside the owner scope', function (): void {
     });
 })->throws(AuthorizationException::class);
 
-// Owner tuples cannot be mass-assigned.
 it('drops forged owner tuples on event creation', function (): void {
     $owner = User::factory()->create();
     $other = User::factory()->create();
@@ -451,8 +433,6 @@ it('drops forged owner tuples on event creation', function (): void {
         ->and((string) $event->owner_id)->toBe((string) $owner->getKey());
 });
 
-// Capacity math is covered by composite indexes.
-// Missing authz roles warn loudly instead of vanishing.
 it('warns when the authz role for a management assignment is missing', function (): void {
     config()->set('authz.scopes.enabled', true);
     Log::spy();
@@ -479,7 +459,6 @@ it('warns when the authz role for a management assignment is missing', function 
     Log::shouldHaveReceived('warning')->once();
 });
 
-// Deleting an event cascades through the owned subtree.
 it('cascades event deletes through occurrences, sessions, and registrations', function (): void {
     OwnerContext::withOwner(null, function (): void {
         $event = Event::factory()->create();
@@ -515,7 +494,6 @@ it('cascades event deletes through occurrences, sessions, and registrations', fu
     });
 });
 
-// Null-event morph rows stay isolated by their morph target.
 it('isolates null-event morph rows by their owner-visible target', function (): void {
     $ownerA = User::factory()->create();
     $ownerB = User::factory()->create();
@@ -543,7 +521,6 @@ it('isolates null-event morph rows by their owner-visible target', function (): 
         ->and(OwnerContext::withOwner($ownerB, fn (): int => EventManagementAssignment::query()->count()))->toBe(0);
 });
 
-// Search document removal only touches the target event.
 it('removes search documents for one event without touching others', function (): void {
     OwnerContext::withOwner(null, function (): void {
         config()->set('events.sync.build_search_documents', true);
@@ -562,7 +539,6 @@ it('removes search documents for one event without touching others', function ()
     });
 });
 
-// Unbounded child payloads are rejected.
 it('rejects registrations with unbounded child payloads', function (): void {
     OwnerContext::withOwner(null, function (): void {
         $event = Event::factory()->create();
@@ -578,7 +554,6 @@ it('rejects registrations with unbounded child payloads', function (): void {
     });
 })->throws(InvalidArgumentException::class, 'more than');
 
-// Failed promotions leave the registration untouched.
 it('leaves interested registrations untouched when promotion hits capacity', function (): void {
     OwnerContext::withOwner(null, function (): void {
         $event = Event::factory()->free()->published()->create();

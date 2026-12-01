@@ -69,7 +69,6 @@ class IcelandGeographyProvider implements CountryAddressAreaMetadataProvider, Co
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Icelandic administrative terms.
         return [
             'region' => 'Landsvæði',
             'municipality' => 'Sveitarfélag',

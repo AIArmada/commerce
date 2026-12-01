@@ -201,7 +201,6 @@ describe('WebhookFactory', function (): void {
             ->products([['name' => 'Disc', 'price' => 100, 'quantity' => '1.5']])
             ->toArray();
 
-        // Fractional quantities must not truncate (150, not 100).
         expect($payload['purchase']['total'])->toBe(150);
     });
 

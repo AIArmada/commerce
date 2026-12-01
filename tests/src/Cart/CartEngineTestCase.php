@@ -61,8 +61,6 @@ abstract class CartEngineTestCase extends Orchestra
         $app['config']->set('cart.database.table', 'carts');
         $app['config']->set('cart.database.json_column_type', 'jsonb');
         $app['config']->set('cart.money.default_currency', 'USD');
-        // Workers construct owner-scoped storage explicitly; the CartMerged
-        // event path would otherwise resolve container storage mid-race.
         $app['config']->set('cart.events', false);
     }
 

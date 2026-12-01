@@ -53,7 +53,6 @@ it('pins 452 codes with the 5 reconfirmed shared codes plus 8 r2 adds', function
         ->and($primary('3158'))->toBe('ve:state:zulia')
         ->and($byCode->get('3101')->pluck('areaSourceId')->sort()->values()->all())->toBe(['ve:state:merida', 've:state:trujillo', 've:state:zulia']);
 
-    // B19 r2 adds: youbianku + postcode.info per code, state-only legs.
     foreach ([['2303', 've:state:guarico'], ['2304', 've:state:guarico'], ['3060', 've:state:lara'],
         ['3102', 've:state:trujillo'], ['3108', 've:state:trujillo'], ['3113', 've:state:trujillo'],
         ['3115', 've:state:trujillo'], ['3149', 've:state:trujillo']] as [$code, $state]) {

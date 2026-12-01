@@ -19,11 +19,10 @@ return new class extends Migration
             $table->unsignedInteger('min_quantity');
             $table->unsignedInteger('max_quantity')->nullable();
 
-            $table->unsignedBigInteger('amount'); // In cents
+            $table->unsignedBigInteger('amount');
             $table->string('currency', 3)->default('MYR');
 
-            // Alternative: Discount instead of fixed price
-            $table->string('discount_type')->nullable(); // 'percentage', 'fixed'
+            $table->string('discount_type')->nullable();
             $table->unsignedBigInteger('discount_value')->nullable();
             $table->boolean('is_active')->default(true);
 

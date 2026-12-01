@@ -4,10 +4,6 @@ declare(strict_types=1);
 
 use AIArmada\Shipping\Data\AddressData;
 
-// ============================================
-// AddressData DTO Tests
-// ============================================
-
 it('creates address data with required fields', function (): void {
     $address = new AddressData(
         name: 'John Doe',
@@ -20,7 +16,7 @@ it('creates address data with required fields', function (): void {
     expect($address->phone)->toBe('+60123456789');
     expect($address->line1)->toBe('123 Test Street');
     expect($address->postcode)->toBe('50000');
-    expect($address->country)->toBe('MY'); // default
+    expect($address->country)->toBe('MY');
 });
 
 it('creates address data with all fields', function (): void {

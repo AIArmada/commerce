@@ -24,7 +24,6 @@ it('ships 46 departments under 14 regions with the Keur Massar split', function 
     $byId = $areas->keyBy->sourceId;
     $l2 = $areas->where('level', 2);
 
-    // Region -> department counts per the Departments of Senegal oracle.
     $expected = [
         'sn:region:dakar' => 5, 'sn:region:diourbel' => 3, 'sn:region:fatick' => 3,
         'sn:region:kaffrine' => 4, 'sn:region:kaolack' => 3, 'sn:region:kedougou' => 3,
@@ -40,7 +39,6 @@ it('ships 46 departments under 14 regions with the Keur Massar split', function 
         expect($l2->where('parentSourceId', $region))->toHaveCount($count, $region);
     }
 
-    // Keur Massar, 46th department since 28 May 2021 (split from Pikine).
     expect($byId->get('sn:department:keur-massar')->parentSourceId)->toBe('sn:region:dakar')
         ->and($byId->get('sn:department:keur-massar')->name)->toBe('Keur Massar');
 });
@@ -59,13 +57,12 @@ it('links the official bureau anchors to their departments', function (): void {
     $byCode = $postcodes->groupBy->code;
     $primary = static fn (string $code): string => (string) $byCode->get($code)->firstWhere('isPrimary', true)->areaSourceId;
 
-    // La Poste official bureau rows (postal-data.js) + UPU SEN profile examples.
-    expect($primary('10200'))->toBe('sn:department:dakar') // Dakar RP
-        ->and($primary('16500'))->toBe('sn:department:pikine') // Thiaroye
+    expect($primary('10200'))->toBe('sn:department:dakar')
+        ->and($primary('16500'))->toBe('sn:department:pikine')
         ->and($primary('10000'))->toBe('sn:department:dakar')
         ->and($primary('27000'))->toBe('sn:department:ziguinchor')
-        ->and($primary('22300'))->toBe('sn:department:mbacke') // Touba
-        ->and($primary('24000'))->toBe('sn:department:kaolack') // Kaolack RP
+        ->and($primary('22300'))->toBe('sn:department:mbacke')
+        ->and($primary('24000'))->toBe('sn:department:kaolack')
         ->and($primary('27400'))->toBe('sn:department:kolda')
         ->and($primary('27022'))->toBe('sn:department:sedhiou');
 });
@@ -80,8 +77,6 @@ it('pins the corrected cross-department links', function (): void {
         $links[$code][] = $area;
     }
 
-    // Corrected secondaries (M2): 20600 gains Tivaouane (Mbayene CR);
-    // 24027 retargets to Fatick (Thiare Ndialgui CR).
     expect($links['20600'])->toEqualCanonicalizing(['sn:department:thies', 'sn:department:tivaouane'])
         ->and($links['24027'])->toBe(['sn:department:fatick'])
         ->and($links['27022'])->toEqualCanonicalizing(['sn:department:sedhiou', 'sn:department:goudomp'])
@@ -89,7 +84,6 @@ it('pins the corrected cross-department links', function (): void {
         ->and($links['17000'])->toEqualCanonicalizing(['sn:department:pikine', 'sn:department:keur-massar'])
         ->and($links['32800'])->toEqualCanonicalizing(['sn:department:dagana', 'sn:department:podor']);
 
-    // Dropped secondaries stay dropped (single-link after M2).
     foreach (['23200' => 'sn:department:m-bour', '24018' => 'sn:department:foundiougne',
         '24030' => 'sn:department:kaolack', '25400' => 'sn:department:koumpentoum',
         '26018' => 'sn:department:goudiry', '27009' => 'sn:department:oussouye',

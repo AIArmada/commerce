@@ -19,9 +19,6 @@ it('pins the verified Syria tree of 14 provinces and 66 districts', function ():
         ->and($areas->where('parentSourceId', 'sy:province:quneitra'))->toHaveCount(2)
         ->and($areas->where('parentSourceId', 'sy:province:damascus'))->toHaveCount(1);
 
-    // ISO 3166-2:SY codes; Districts-of-Syria oracle: Taldou (2010
-    // split) under Homs, Atarib under Aleppo, Damascus city as its
-    // own district.
     expect($byId->get('sy:province:damascus')->code)->toBe('DI')
         ->and($byId->get('sy:province:aleppo')->code)->toBe('HL')
         ->and($byId->get('sy:province:rif-dimashq')->code)->toBe('RD')

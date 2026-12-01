@@ -25,9 +25,7 @@ final readonly class CleanupCatalogRelationships
 {
     public function beforeAttributeDeletion(Attribute $attribute): void
     {
-        // Delete all attribute values
         $attribute->values()->delete();
-        // Detach from groups and sets
         $attribute->groups()->detach();
         $attribute->attributeSets()->detach();
     }
@@ -40,16 +38,13 @@ final readonly class CleanupCatalogRelationships
 
     public function beforeAttributeSetDeletion(AttributeSet $set): void
     {
-        // Detach from attributes and groups
         $set->setAttributes()->detach();
         $set->groups()->detach();
     }
 
     public function beforeCategoryDeletion(Category $category): void
     {
-        // Nullify parent_id for children
         $category->children()->update(['parent_id' => null]);
-        // Detach from products pivot
         $category->products()->detach();
     }
 
@@ -60,8 +55,6 @@ final readonly class CleanupCatalogRelationships
 
     public function beforeOptionDeletion(Option $option): void
     {
-        // Delete values individually so OptionValue::deleting detaches
-        // variant pivots instead of leaving orphaned pivot rows.
         $option->values()->reorder()->chunkById(100, function ($values): void {
             foreach ($values as $value) {
                 if (! $value->delete()) {
@@ -97,7 +90,6 @@ final readonly class CleanupCatalogRelationships
                     ->delete();
 
                 $operations->withoutShippingSync(function () use ($product): void {
-                    // Delete variants individually to trigger model events (for pivot cleanup)
                     $product->variants()->chunkById(100, function ($variants): void {
                         foreach ($variants as $variant) {
                             if (! $variant->delete()) {
@@ -106,8 +98,6 @@ final readonly class CleanupCatalogRelationships
                         }
                     });
 
-                    // Delete options individually so Option::deleting removes its
-                    // values (and their variant pivots) instead of orphaning them.
                     $product->options()->chunkById(100, function ($options): void {
                         foreach ($options as $option) {
                             if (! $option->delete()) {

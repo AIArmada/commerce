@@ -33,7 +33,6 @@ it('pins the verified 2022-delimitation LS tree of 11/5/13/22/7/6/4/3/4/5', func
         ->and($areas->where('parentSourceId', 'ls:district:quthing'))->toHaveCount(4)
         ->and($areas->where('parentSourceId', 'ls:district:thaba-tseka'))->toHaveCount(5);
 
-    // Mokhotlong #78 is Senqu per IEC (WP duplicates Malingoaneng in error).
     expect($byId->get('ls:constituency:senqu')->parentSourceId)->toBe('ls:district:mokhotlong')
         ->and($areas->where('name', 'Malingoaneng'))->toHaveCount(1)
         ->and($byId->has('ls:constituency:mokhotlong:malingoaneng'))->toBeFalse();
