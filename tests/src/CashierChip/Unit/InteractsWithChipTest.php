@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use AIArmada\CashierChip\Billing\Cashier;
 use AIArmada\CashierChip\Concerns\InteractsWithChip;
 use AIArmada\CashierChip\Testing\FakeChipCollectService;
 use AIArmada\Commerce\Tests\CashierChip\CashierChipTestCase;

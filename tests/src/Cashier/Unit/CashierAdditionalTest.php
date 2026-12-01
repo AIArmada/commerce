@@ -9,8 +9,7 @@ use AIArmada\Commerce\Tests\Cashier\CashierTestCase;
 uses(CashierTestCase::class);
 
 describe('Cashier Class - Additional Coverage', function (): void {
-    beforeEach(function (): void {
-    });
+    beforeEach(function (): void {});
 
     describe('gateway', function (): void {
         it('returns gateway via static method', function (): void {

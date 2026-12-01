@@ -230,9 +230,7 @@ class PostalCodeImporter extends Importer
             ->first() ?? $record;
     }
 
-    public function saveRecord(): void
-    {
-    }
+    public function saveRecord(): void {}
 
     private function buildPostalCodeData(): PostalCodeData
     {

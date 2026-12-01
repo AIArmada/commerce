@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\FilamentCart\Resources\CartResource\Schemas;
 
 use Filament\Infolists\Components\KeyValueEntry;
-use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;

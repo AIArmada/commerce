@@ -76,7 +76,6 @@ final class FilamentInventoryServiceProvider extends PackageServiceProvider
         Livewire::component('a-i-armada.filament-inventory.widgets.inventory-stats-widget', InventoryStatsWidget::class);
         Livewire::component('a-i-armada.filament-inventory.widgets.low-inventory-alerts-widget', LowInventoryAlertsWidget::class);
 
-        Filament::registerRenderHook('panels::body.start', static function (): void {
-        });
+        Filament::registerRenderHook('panels::body.start', static function (): void {});
     }
 }

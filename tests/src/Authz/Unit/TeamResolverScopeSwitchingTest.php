@@ -229,7 +229,5 @@ final class Az04ImmovableTeamResolver implements PermissionsTeamResolver
         return null;
     }
 
-    public function setPermissionsTeamId(int | string | Model | null $id): void
-    {
-    }
+    public function setPermissionsTeamId(int | string | Model | null $id): void {}
 }

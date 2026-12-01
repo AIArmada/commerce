@@ -189,7 +189,5 @@ final class PromotionsAdapter implements DiscountProvider
         return $commitments;
     }
 
-    public function release(CheckoutSession $session, array $commitments): void
-    {
-    }
+    public function release(CheckoutSession $session, array $commitments): void {}
 }

@@ -23,7 +23,5 @@ final class FilamentReferralsServiceProvider extends PackageServiceProvider
         $this->app->singleton(FilamentReferralsPlugin::class);
     }
 
-    public function packageBooted(): void
-    {
-    }
+    public function packageBooted(): void {}
 }

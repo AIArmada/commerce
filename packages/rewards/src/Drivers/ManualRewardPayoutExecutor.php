@@ -41,7 +41,5 @@ final class ManualRewardPayoutExecutor implements RewardPayoutExecutor
         return 'submitted';
     }
 
-    public function settle(RewardPayoutInstruction $request, string $externalStatus, array $context = []): void
-    {
-    }
+    public function settle(RewardPayoutInstruction $request, string $externalStatus, array $context = []): void {}
 }

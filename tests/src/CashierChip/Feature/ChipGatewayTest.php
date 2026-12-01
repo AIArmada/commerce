@@ -5,7 +5,6 @@ declare(strict_types=1);
 use AIArmada\Cashier\Contracts\BillableContract;
 use AIArmada\Cashier\Drivers\ChipGateway;
 use AIArmada\Commerce\Tests\CashierChip\CashierChipTestCase;
-use Illuminate\Support\Facades\Route;
 
 uses(CashierChipTestCase::class);
 

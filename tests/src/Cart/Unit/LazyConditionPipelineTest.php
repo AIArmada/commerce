@@ -141,8 +141,7 @@ it('can be created from context with configuration', function (): void {
     $cart->add('item1', 'Product 1', 1000, 2);
 
     $context = ConditionPipelineContext::fromCart($cart);
-    $pipeline = LazyConditionPipeline::fromContext($context, function ($p): void {
-    });
+    $pipeline = LazyConditionPipeline::fromContext($context, function ($p): void {});
 
     expect($pipeline->getTotal())->toBe(2000);
 });

@@ -69,9 +69,7 @@ class CheckoutSession extends Model
 
     protected static string $ownerScopeConfigKey = 'checkout.owner';
 
-    public function initializeHasStates(): void
-    {
-    }
+    public function initializeHasStates(): void {}
 
     /**
      * Host-supplied input only. Every server-computed field (owner tuple,

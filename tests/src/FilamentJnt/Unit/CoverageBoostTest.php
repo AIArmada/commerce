@@ -25,7 +25,6 @@ use AIArmada\FilamentJnt\Resources\JntWebhookLogResource\Tables\JntWebhookLogTab
 use AIArmada\FilamentJnt\Widgets\JntStatsWidget;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
-use Filament\Resources\Resource;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Schemas\Schema;

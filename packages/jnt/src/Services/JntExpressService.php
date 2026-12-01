@@ -39,8 +39,7 @@ class JntExpressService
         protected readonly ?string $password,
         protected readonly array $config = [],
         protected ?TrackingPollCache $pollCache = null,
-    ) {
-    }
+    ) {}
 
     /**
      * Option 1: Builder Pattern (for complex orders)

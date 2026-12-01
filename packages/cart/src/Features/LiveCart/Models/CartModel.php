@@ -200,9 +200,7 @@ class CartModel extends Model implements Auditable
     /**
      * Application-level cascade delete.
      */
-    protected static function booted(): void
-    {
-    }
+    protected static function booted(): void {}
 
     /**
      * Get the attributes that should be cast.

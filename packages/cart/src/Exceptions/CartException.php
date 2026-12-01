@@ -6,6 +6,4 @@ namespace AIArmada\Cart\Exceptions;
 
 use Exception;
 
-class CartException extends Exception
-{
-}
+class CartException extends Exception {}

@@ -12,8 +12,6 @@ use AIArmada\Cart\Exceptions\UnknownModelException;
 use AIArmada\Cart\Features\LiveCart\Persistence\DatabaseStorage;
 use AIArmada\Cart\Models\CartItem;
 use Illuminate\Events\Dispatcher;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Event;
 use Tests\Support\Cart\InMemoryStorage;
 
 beforeEach(function (): void {

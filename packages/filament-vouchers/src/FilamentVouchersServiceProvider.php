@@ -36,8 +36,7 @@ final class FilamentVouchersServiceProvider extends PackageServiceProvider
     {
         $this->registerLivewireComponents();
 
-        Filament::registerRenderHook('panels::body.start', static function (): void {
-        });
+        Filament::registerRenderHook('panels::body.start', static function (): void {});
 
         Filament::serving(static function (): void {
             app(FilamentCartBridge::class)->warm();

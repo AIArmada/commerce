@@ -182,9 +182,7 @@ class AddressAreaImporter extends Importer
             ->first() ?? $record;
     }
 
-    public function saveRecord(): void
-    {
-    }
+    public function saveRecord(): void {}
 
     private function buildAddressAreaData(): AddressAreaData
     {
