@@ -133,7 +133,7 @@ it('does not accept an invitation after its expiry deadline', function (): void 
         'expires_at' => now()->subDay(),
     ]);
 
-    expect(fn () => $invitation->transitionTo(InvitationStatus::Accepted, $this->inviter))
+    expect(fn () => $invitation->transitionStatusTo(InvitationStatus::Accepted, $this->inviter))
         ->toThrow(LogicException::class);
 
     expect($invitation->fresh())
@@ -168,7 +168,7 @@ it('is not valid when accepted', function (): void {
         'role' => 'admin',
         'invited_by' => $this->inviter->getKey(),
     ]);
-    $invitation->transitionTo(InvitationStatus::Accepted, $this->inviter)->save();
+    $invitation->transitionStatusTo(InvitationStatus::Accepted, $this->inviter)->save();
 
     expect($invitation->isValid())->toBeFalse();
 });
@@ -181,7 +181,7 @@ it('is not valid when revoked', function (): void {
         'role' => 'admin',
         'invited_by' => $this->inviter->getKey(),
     ]);
-    $invitation->transitionTo(InvitationStatus::Revoked, $this->inviter)->save();
+    $invitation->transitionStatusTo(InvitationStatus::Revoked, $this->inviter)->save();
 
     expect($invitation->isValid())->toBeFalse();
 });

@@ -78,7 +78,7 @@ final class InviteMemberAction
                 }
 
                 if ($candidate->isExpired()) {
-                    if (! $candidate->transitionTo(InvitationStatus::Expired)->save()) {
+                    if (! $candidate->transitionStatusTo(InvitationStatus::Expired)->save()) {
                         throw new RuntimeException('Membership invitation expiry was cancelled.');
                     }
 
