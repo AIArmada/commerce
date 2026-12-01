@@ -65,7 +65,6 @@ return [
     'features' => [
         'enabled' => env('TAX_ENABLED', true),
 
-
         'zone_resolution' => [
             'use_customer_address' => true,
             'address_priority' => 'shipping',

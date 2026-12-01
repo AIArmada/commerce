@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\Tax\Queries;
 
-use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScope;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\Tax\Models\TaxExemption;
 use Illuminate\Database\Eloquent\Builder;

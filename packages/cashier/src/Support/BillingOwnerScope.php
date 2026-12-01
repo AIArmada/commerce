@@ -98,7 +98,7 @@ final class BillingOwnerScope
         $configured = self::configuredBillableModel();
         $native = $configured === null ? null : self::modelOwnerConfig($configured);
 
-        return $native?->enabled ?? OwnerScopeConfigFactory::fromGlobal()->enabled;
+        return $native->enabled ?? OwnerScopeConfigFactory::fromGlobal()->enabled;
     }
 
     public static function resolveOwner(?OwnerScopeConfig $config = null): ?Model
