@@ -56,6 +56,14 @@ final class EventSeriesRule extends Model
         return $this->belongsTo(EventSeries::class, 'event_series_id');
     }
 
+    /**
+     * @return class-string<EventSeries>
+     */
+    protected static function eventOwnerRootClass(): string
+    {
+        return EventSeries::class;
+    }
+
     protected static function eventOwnerRelation(): string
     {
         return 'series';

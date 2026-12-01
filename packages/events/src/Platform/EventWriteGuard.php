@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Platform;
 
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
@@ -36,10 +37,6 @@ final class EventWriteGuard
      */
     private static function ownerScopeDisabled(string $eventClass): bool
     {
-        if (! method_exists($eventClass, 'ownerScopeConfig')) {
-            return false;
-        }
-
-        return ! $eventClass::ownerScopeConfig()->enabled;
+        return ! OwnerScopeConfigFactory::forModelClass($eventClass)->enabled;
     }
 }

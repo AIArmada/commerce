@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Events\Features\Catalog\Models;
 
 use AIArmada\Events\Database\Factories\EventSeriesItemFactory;
+use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Events\Platform\ScopesByEventOwner;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -66,6 +67,14 @@ final class EventSeriesItem extends Model
         return $this->belongsTo(EventSeries::class, 'event_series_id');
     }
 
+    /**
+     * @return class-string<EventSeries>
+     */
+    protected static function eventOwnerRootClass(): string
+    {
+        return EventSeries::class;
+    }
+
     protected static function eventOwnerRelation(): string
     {
         return 'series';
@@ -84,7 +93,10 @@ final class EventSeriesItem extends Model
      */
     public function event(): BelongsTo
     {
-        return $this->belongsTo(Event::class, 'event_id');
+        /** @var class-string<Event> $eventClass */
+        $eventClass = ModelResolver::eventClass();
+
+        return $this->belongsTo($eventClass, 'event_id');
     }
 
     /**

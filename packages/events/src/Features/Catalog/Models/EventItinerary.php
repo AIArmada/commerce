@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Events\Database\Factories\EventItineraryFactory;
 use AIArmada\Events\Features\Catalog\Actions\DeleteItineraryDependents;
+use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -68,7 +69,10 @@ final class EventItinerary extends Model
      */
     public function event(): BelongsTo
     {
-        return $this->belongsTo(Event::class);
+        /** @var class-string<Event> $eventClass */
+        $eventClass = ModelResolver::eventClass();
+
+        return $this->belongsTo($eventClass, 'event_id');
     }
 
     /**

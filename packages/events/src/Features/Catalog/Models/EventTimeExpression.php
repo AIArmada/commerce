@@ -7,6 +7,7 @@ namespace AIArmada\Events\Features\Catalog\Models;
 use AIArmada\Events\Contracts\ResolvesEventTimeExpression;
 use AIArmada\Events\Data\EventTimeExpressionData;
 use AIArmada\Events\Database\Factories\EventTimeExpressionFactory;
+use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Events\Platform\ScopesByEventOwner;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
@@ -72,7 +73,10 @@ final class EventTimeExpression extends Model
     /** @return BelongsTo<Event, $this> */
     public function event(): BelongsTo
     {
-        return $this->belongsTo(Event::class);
+        /** @var class-string<Event> $eventClass */
+        $eventClass = ModelResolver::eventClass();
+
+        return $this->belongsTo($eventClass, 'event_id');
     }
 
     /**

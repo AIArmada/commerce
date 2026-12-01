@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
+use AIArmada\CommerceSupport\Support\NullOwnerResolver;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Features\Attendance\Models\EventAttendance;
 use AIArmada\Events\Features\Catalog\Models\Event;
@@ -38,6 +40,7 @@ use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
 use Filament\Panel;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Concerns\InteractsWithSchemas;
@@ -46,6 +49,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Contracts\TranslatableContentDriver;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Illuminate\Validation\Rules\Unique;
 use Livewire\Component as LivewireComponent;
 
 if (! function_exists('filamentEvents_makeSchemaLivewire')) {
@@ -344,4 +348,72 @@ it('keeps the current event resources owner scoped', function (): void {
         ->and($ownerBIds['registrations'])->toBe([$ownerBGraph['registration']->id])
         ->and($ownerBIds['attendances'])->toBe([$ownerBGraph['attendance']->id])
         ->and($ownerBIds['changeLogs'])->toBe([$ownerBGraph['changeLog']->id]);
+});
+
+final class FilamentOwnerScopeDisabledEvent extends Event
+{
+    protected static bool $ownerScopeEnabled = false;
+}
+
+final class FilamentOwnerScopeCustomColumnsEvent extends Event
+{
+    protected static string $ownerScopeOwnerTypeColumn = 'host_owner_type';
+
+    protected static string $ownerScopeOwnerIdColumn = 'host_owner_id';
+}
+
+it('keeps event and occurrence resources unscoped with an explicitly unscoped event model', function (): void {
+    config()->set([
+        'commerce-support.owner.enabled' => true,
+        'events.owner.enabled' => true,
+        'events.models.event' => FilamentOwnerScopeDisabledEvent::class,
+    ]);
+    app()->instance(OwnerResolverInterface::class, new NullOwnerResolver);
+
+    $event = FilamentOwnerScopeDisabledEvent::query()->create(Event::factory()->raw());
+    $occurrence = EventOccurrence::factory()->create(['event_id' => $event->id]);
+
+    expect(EventResource::getEloquentQuery()->whereKey($event->id)->exists())->toBeTrue()
+        ->and(EventOccurrenceResource::getEloquentQuery()->whereKey($occurrence->id)->exists())->toBeTrue();
+});
+
+it('builds slug uniqueness rules from the configured event model owner columns', function (): void {
+    config()->set([
+        'commerce-support.owner.enabled' => true,
+        'events.owner.enabled' => true,
+        'events.models.event' => FilamentOwnerScopeCustomColumnsEvent::class,
+    ]);
+
+    $owner = User::factory()->create();
+
+    OwnerContext::withOwner($owner, function (): void {
+        $schema = EventResource::form(Schema::make(filamentEvents_makeSchemaLivewire())->model(FilamentOwnerScopeCustomColumnsEvent::class));
+        $slug = collect($schema->getFlatComponents())->first(fn (Component $component): bool => $component instanceof TextInput && $component->getName() === 'slug');
+
+        expect($slug)->toBeInstanceOf(TextInput::class);
+
+        $rule = collect($slug->getValidationRules())->first(fn (mixed $rule): bool => $rule instanceof Unique);
+
+        expect($rule)->toBeInstanceOf(Unique::class)
+            ->and((string) $rule)->toContain(',host_owner_type,', ',host_owner_id,');
+    });
+});
+
+it('builds an unscoped slug uniqueness rule when the configured event model disables owner scoping', function (): void {
+    config()->set([
+        'commerce-support.owner.enabled' => true,
+        'events.owner.enabled' => true,
+        'events.models.event' => FilamentOwnerScopeDisabledEvent::class,
+    ]);
+    app()->instance(OwnerResolverInterface::class, new NullOwnerResolver);
+
+    $schema = EventResource::form(Schema::make(filamentEvents_makeSchemaLivewire())->model(FilamentOwnerScopeDisabledEvent::class));
+    $slug = collect($schema->getFlatComponents())->first(fn (Component $component): bool => $component instanceof TextInput && $component->getName() === 'slug');
+
+    expect($slug)->toBeInstanceOf(TextInput::class);
+
+    $rule = collect($slug->getValidationRules())->first(fn (mixed $rule): bool => $rule instanceof Unique);
+
+    expect($rule)->toBeInstanceOf(Unique::class)
+        ->and((string) $rule)->not->toContain(',owner_type,', ',owner_id,');
 });

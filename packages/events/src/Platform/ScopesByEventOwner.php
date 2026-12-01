@@ -129,9 +129,17 @@ trait ScopesByEventOwner
         return null;
     }
 
-    private static function eventOwnerScopeEnabled(): bool
+    /**
+     * @return class-string<Model>
+     */
+    protected static function eventOwnerRootClass(): string
     {
-        return OwnerScopeConfigFactory::fromConfig('events.owner')->enabled;
+        return ModelResolver::eventClass();
+    }
+
+    public static function eventOwnerScopeEnabled(): bool
+    {
+        return OwnerScopeConfigFactory::forModelClass(static::eventOwnerRootClass())->enabled;
     }
 
     /**
@@ -140,14 +148,15 @@ trait ScopesByEventOwner
     private static function hasOwnerBoundary(string $modelClass): bool
     {
         if (method_exists($modelClass, 'ownerScopeConfig')) {
-            return $modelClass::ownerScopeConfig()->enabled;
+            return OwnerScopeConfigFactory::forModelClass($modelClass)->enabled;
         }
 
-        if (method_exists($modelClass, 'eventOwnerRelation')) {
-            return true;
+        if (method_exists($modelClass, 'eventOwnerScopeEnabled')) {
+            return $modelClass::eventOwnerScopeEnabled();
         }
 
-        return EventSubmissionOwnerScope::supports($modelClass);
+        return EventSubmissionOwnerScope::supports($modelClass)
+            && OwnerScopeConfigFactory::forModelClass(ModelResolver::eventClass())->enabled;
     }
 
     private static function guardEventOwnerWrite(Model $model): void
@@ -297,7 +306,7 @@ trait ScopesByEventOwner
         $modelClass = $model::class;
 
         if (method_exists($modelClass, 'ownerScopeConfig')) {
-            if (! $modelClass::ownerScopeConfig()->enabled) {
+            if (! OwnerScopeConfigFactory::forModelClass($modelClass)->enabled) {
                 throw new AuthorizationException(sprintf(
                     '%s does not expose an owner-safe boundary.',
                     $modelClass,
@@ -309,8 +318,7 @@ trait ScopesByEventOwner
             return;
         }
 
-        if (method_exists($modelClass, 'eventOwnerRelation')
-            || EventSubmissionOwnerScope::supports($modelClass)) {
+        if (self::hasOwnerBoundary($modelClass)) {
             if (! OwnerScopeOverride::withoutIncludeGlobal(
                 static fn (): bool => $modelClass::query()->whereKey($model->getKey())->exists(),
             )) {
