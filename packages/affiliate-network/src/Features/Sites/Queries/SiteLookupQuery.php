@@ -39,7 +39,7 @@ final class SiteLookupQuery
     }
 
     /** @return class-string<AffiliateSite> */
-    private function siteModel(): string
+    public function siteModel(): string
     {
         $model = RelatedModelResolver::resolve('site');
 
