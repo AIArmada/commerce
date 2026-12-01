@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace AIArmada\Commerce\Tests\Authz\Feature;
 
 use AIArmada\Authz\AuthzServiceProvider;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Orchestra\Testbench\TestCase;
 use PDO;
 use PDOException;
+use RuntimeException;
 use Spatie\Permission\PermissionServiceProvider;
 
 final class PermissionMigrationTest extends TestCase
@@ -53,7 +56,11 @@ final class PermissionMigrationTest extends TestCase
                     $password,
                     [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION],
                 );
-            } catch (PDOException) {
+            } catch (PDOException $exception) {
+                if (env('CI')) {
+                    throw $exception;
+                }
+
                 $this->postgres = null;
             }
 
@@ -137,5 +144,87 @@ final class PermissionMigrationTest extends TestCase
             '2000_02_01_000001_create_authz_scopes_table',
             '2000_02_01_000002_create_authz_permission_tables',
         ], DB::table('migrations')->orderBy('migration')->pluck('migration')->all());
+    }
+
+    public function test_rollback_before_cache_table_exists_preserves_original_exception(): void
+    {
+        $this->assertFalse(Schema::hasTable('cache'));
+        $failure = new RuntimeException('Original migration failure');
+
+        try {
+            DB::transaction(static function () use ($failure): never {
+                throw $failure;
+            });
+
+            $this->fail('Expected the transaction to fail.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame($failure, $exception);
+        }
+
+        $this->assertSame(0, DB::transactionLevel());
+        $this->assertFalse(Schema::hasTable('cache'));
+    }
+
+    public function test_nested_rollback_before_cache_table_exists_preserves_outer_transaction(): void
+    {
+        DB::transaction(function (): void {
+            $failure = new RuntimeException('Original nested failure');
+
+            try {
+                DB::transaction(static function () use ($failure): never {
+                    throw $failure;
+                });
+
+                $this->fail('Expected the nested transaction to fail.');
+            } catch (RuntimeException $exception) {
+                $this->assertSame($failure, $exception);
+            }
+
+            $this->assertSame(1, DB::transactionLevel());
+            $this->assertFalse(Schema::hasTable('cache'));
+        });
+    }
+
+    public function test_rollback_invalidates_existing_shared_permission_cache(): void
+    {
+        Schema::create('cache', static function (Blueprint $table): void {
+            $table->string('key')->primary();
+            $table->text('value');
+            $table->integer('expiration');
+        });
+
+        $key = config('permission.cache.key');
+        Cache::put($key, 'stale-permissions', 60);
+
+        $this->assertTrue(Cache::has($key));
+
+        DB::beginTransaction();
+        DB::rollBack();
+
+        $this->assertFalse(Cache::has($key));
+    }
+
+    public function test_nested_rollback_with_broken_cache_table_preserves_outer_transaction(): void
+    {
+        Schema::create('cache', static function (Blueprint $table): void {
+            $table->string('invalid_key')->primary();
+        });
+
+        DB::transaction(function (): void {
+            $failure = new RuntimeException('Original nested failure');
+
+            try {
+                DB::transaction(static function () use ($failure): never {
+                    throw $failure;
+                });
+
+                $this->fail('Expected the nested transaction to fail.');
+            } catch (RuntimeException $exception) {
+                $this->assertSame($failure, $exception);
+            }
+
+            $this->assertSame(1, DB::transactionLevel());
+            $this->assertTrue(Schema::hasTable('cache'));
+        });
     }
 }

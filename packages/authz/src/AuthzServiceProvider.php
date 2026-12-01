@@ -25,6 +25,8 @@ use AIArmada\CommerceSupport\Support\OwnerContextTeamResolver;
 use Illuminate\Auth\AuthManager;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
+use Illuminate\Cache\DatabaseStore;
+use Illuminate\Database\Connection;
 use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Foundation\Application;
 use Illuminate\Queue\Events\JobProcessing;
@@ -40,6 +42,7 @@ use Spatie\Permission\DefaultTeamResolver;
 use Spatie\Permission\Models\Permission as SpatiePermission;
 use Spatie\Permission\Models\Role as SpatieRole;
 use Spatie\Permission\PermissionRegistrar;
+use Throwable;
 
 final class AuthzServiceProvider extends PackageServiceProvider
 {
@@ -269,9 +272,54 @@ final class AuthzServiceProvider extends PackageServiceProvider
         $this->app->make('events')->listen(
             TransactionRolledBack::class,
             static function (): void {
-                app(PermissionRegistrar::class)->forgetCachedPermissions();
+                static $flushing = false;
+
+                if ($flushing) {
+                    return;
+                }
+
+                $flushing = true;
                 UserRoleChecker::flushGlobalRoleCache();
                 UserWildcardPermissions::flushCache();
+
+                try {
+                    $registrar = app(PermissionRegistrar::class);
+                    $registrar->clearPermissionsCollection();
+                    $store = $registrar->getCacheStore();
+
+                    if (! $store instanceof DatabaseStore) {
+                        $registrar->forgetCachedPermissions();
+
+                        return;
+                    }
+
+                    $connection = $store->getConnection();
+                    $flush = static function () use ($connection, $registrar): void {
+                        $storeName = config('permission.cache.store', 'default');
+
+                        if ($storeName === 'default') {
+                            $storeName = config('cache.default');
+                        }
+
+                        $table = is_string($storeName) ? config("cache.stores.{$storeName}.table") : null;
+
+                        if ($connection instanceof Connection && is_string($table) && ! $connection->getSchemaBuilder()->hasTable($table)) {
+                            return;
+                        }
+
+                        $registrar->forgetCachedPermissions();
+                    };
+
+                    if ($connection->transactionLevel() > 0) {
+                        $connection->transaction($flush);
+                    } else {
+                        $flush();
+                    }
+                } catch (Throwable $exception) {
+                    report($exception);
+                } finally {
+                    $flushing = false;
+                }
             }
         );
 
