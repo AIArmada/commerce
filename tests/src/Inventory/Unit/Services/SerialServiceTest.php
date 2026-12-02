@@ -343,7 +343,8 @@ it('rolls back serial registration when history creation is cancelled', function
     $service = app(SerialService::class);
 
     InventorySerialHistory::creating(static fn (): bool => false);
-     try {
+
+    try {
         expect(fn () => $service->register($item, 'CANCELLED-HISTORY', $location->id))
             ->toThrow(RuntimeException::class, 'Serial history creation was cancelled.')
             ->and(InventorySerial::query()->where('serial_number', 'CANCELLED-HISTORY')->exists())->toBeFalse();

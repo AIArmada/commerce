@@ -244,8 +244,10 @@ it('preserves the previous standard cost when replacement creation is cancelled'
     $item = InventoryItem::create(['name' => 'Cancelled standard cost']);
     $service = new StandardCostService;
     $cost = $service->setStandardCost($item, 500, CarbonImmutable::now()->subDay());
-     InventoryStandardCost::creating(static fn (): bool => false);
-     try {
+
+    InventoryStandardCost::creating(static fn (): bool => false);
+
+    try {
         expect(fn () => $service->setStandardCost($item, 600, CarbonImmutable::now()))
             ->toThrow(RuntimeException::class, 'Standard cost creation was cancelled.')
             ->and($cost->fresh()->effective_to)->toBeNull()
