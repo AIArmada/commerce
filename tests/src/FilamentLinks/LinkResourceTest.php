@@ -207,3 +207,10 @@ test('edit page strips protected link parameters, utm defaults, and signature ch
         ->and($updated->utm_defaults)->toBe(['utm_source' => 'frozen'])
         ->and($updated->require_signature)->toBeTrue();
 });
+
+test('denies link staff access without a signed-in panel user', function (): void {
+    config(['filament-links.staff_roles' => ['link-staff']]);
+
+    expect(LinkResource::canViewAny())->toBeFalse()
+        ->and(LinkResource::canCreate())->toBeFalse();
+});

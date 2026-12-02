@@ -33,7 +33,7 @@ class PrintLabelAction extends Action
             ->action(function (Shipment $record, Component $livewire): mixed {
                 try {
                     $user = Filament::auth()->user();
-                    abort_unless($user?->can('printLabel', $record), 403);
+                    abort_unless($user !== null && $user->can('printLabel', $record), 403);
                     $url = AbsoluteHttpUrl::normalize(app(PrintableLabel::class)->url((string) $record->getKey(), $user->getAuthIdentifier()));
 
                     if ($url !== null) {

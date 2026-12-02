@@ -27,13 +27,23 @@ final class ReferralProgramFormData
         foreach (['referrer_reward', 'referee_reward'] as $side) {
             $state = $data[$side] ?? null;
 
-            if (! is_array($state)) {
+            if ($state !== null && ! is_array($state)) {
+                throw ValidationException::withMessages([$side => 'The reward specification must be an array.']);
+            }
+
+            if ($state === null) {
                 $data[$side] = null;
 
                 continue;
             }
 
-            $driver = is_string($state['driver'] ?? null) ? mb_trim($state['driver']) : '';
+            $driverValue = $state['driver'] ?? null;
+
+            if ($driverValue !== null && ! is_string($driverValue)) {
+                throw ValidationException::withMessages([$side . '.driver' => 'The reward driver must be a string.']);
+            }
+
+            $driver = is_string($driverValue) ? mb_trim($driverValue) : '';
 
             if ($driver === '') {
                 $data[$side] = null;
@@ -123,12 +133,19 @@ final class ReferralProgramFormData
             && is_finite($value)
             && floor($value) === $value
             && $value >= PHP_INT_MIN
-            && $value <= PHP_INT_MAX) {
+            && $value < (float) PHP_INT_MAX) {
             return (int) $value;
         }
 
-        if (is_string($value) && preg_match('/^-?[0-9]+$/', $value) === 1) {
-            return (int) $value;
+        if (is_string($value) && preg_match('/^-?[0-9]+$/D', $value) === 1) {
+            $negative = str_starts_with($value, '-');
+            $digits = mb_ltrim($negative ? mb_substr($value, 1) : $value, '0');
+            $normalized = $digits === '' ? '0' : ($negative ? '-' : '') . $digits;
+            $integer = filter_var($normalized, FILTER_VALIDATE_INT);
+
+            if (is_int($integer)) {
+                return $integer;
+            }
         }
 
         throw ValidationException::withMessages([

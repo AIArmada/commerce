@@ -15,6 +15,7 @@ use AIArmada\FilamentReferrals\Resources\ReferralProgramResource\Pages\ListRefer
 use AIArmada\FilamentReferrals\Resources\ReferralProgramResource\ReferralProgramResource;
 use AIArmada\FilamentReferrals\Resources\ReferralRewardResource\Pages\ListReferralRewards;
 use AIArmada\FilamentReferrals\Resources\ReferralRewardResource\ReferralRewardResource;
+use AIArmada\FilamentReferrals\Support\ReferralProgramFormData;
 use AIArmada\FilamentReferrals\Widgets\ReferralStatsWidget;
 use AIArmada\Referrals\Actions\AcceptReferralInvite;
 use AIArmada\Referrals\Actions\CreateReferralInvite;
@@ -33,6 +34,7 @@ use Filament\Panel;
 use Filament\Tables\Filters\SelectFilter;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 
 uses(FilamentReferralsTestCase::class);
@@ -474,3 +476,17 @@ function filamentReferralsQualifyInvite(
         return QualifyReferral::run($acceptedInvite, 'business-' . Str::lower(Str::random(12)))->invite;
     });
 }
+
+it('rejects overflow and malformed referral form values', function (array $data): void {
+    expect(fn () => ReferralProgramFormData::toDomain($data))->toThrow(ValidationException::class);
+})->with([
+    [['invite_expiry_days' => (string) PHP_INT_MAX . '0']],
+    [['invite_expiry_days' => (float) PHP_INT_MAX]],
+    [['max_invites_per_referrer' => (string) PHP_INT_MIN . '0']],
+    [['referrer_reward' => true]],
+    [['referee_reward' => ['driver' => ['invalid']]]],
+]);
+
+it('preserves valid zero-padded referral limits', function (): void {
+    expect(ReferralProgramFormData::toDomain(['invite_expiry_days' => '0012'])['invite_expiry_days'])->toBe(12);
+});
