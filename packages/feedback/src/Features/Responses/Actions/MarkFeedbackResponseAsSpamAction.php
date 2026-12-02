@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Feedback\Events\FeedbackResponseMarkedSpam;
 use AIArmada\Feedback\Features\Responses\Models\FeedbackResponse;
 use Carbon\CarbonImmutable;
+use RuntimeException;
 
 final readonly class MarkFeedbackResponseAsSpamAction
 {
@@ -24,10 +25,12 @@ final readonly class MarkFeedbackResponseAsSpamAction
                 return $response;
             }
 
-            $response->forceFill([
+            if (! $response->forceFill([
                 'status' => 'spam',
                 'marked_spam_at' => CarbonImmutable::now(),
-            ])->save();
+            ])->save()) {
+                throw new RuntimeException('Feedback response spam transition was cancelled.');
+            }
 
             FeedbackResponseMarkedSpam::dispatch($response->id, $response->feedback_form_id, $response->owner_type, $response->owner_id);
 

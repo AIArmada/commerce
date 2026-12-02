@@ -14,6 +14,7 @@ use AIArmada\Feedback\Support\FeedbackModelReferenceGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
+use RuntimeException;
 
 final class SendFeedbackInvitationAction
 {
@@ -49,7 +50,7 @@ final class SendFeedbackInvitationAction
             $rawToken = bin2hex(random_bytes(32));
             $tokenHash = hash('sha256', $rawToken);
 
-            $invitation = FeedbackInvitation::create([
+            $invitation = new FeedbackInvitation([
                 'feedback_form_id' => $form->id,
                 'recipient_type' => $recipient?->getMorphClass(),
                 'recipient_id' => $recipient?->getKey(),
@@ -60,6 +61,10 @@ final class SendFeedbackInvitationAction
                 'sent_at' => CarbonImmutable::now(),
                 'expires_at' => CarbonImmutable::now()->addDays($days),
             ]);
+
+            if (! $invitation->save()) {
+                throw new RuntimeException('Feedback invitation creation was cancelled.');
+            }
 
             $url = $this->urlGenerator->generate($invitation->id, $rawToken);
 

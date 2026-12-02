@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Feedback\Events\FeedbackResponseRejected;
 use AIArmada\Feedback\Features\Responses\Models\FeedbackResponse;
 use Carbon\CarbonImmutable;
+use RuntimeException;
 
 final readonly class RejectFeedbackResponseAction
 {
@@ -24,10 +25,12 @@ final readonly class RejectFeedbackResponseAction
                 return $response;
             }
 
-            $response->forceFill([
+            if (! $response->forceFill([
                 'status' => 'rejected',
                 'rejected_at' => CarbonImmutable::now(),
-            ])->save();
+            ])->save()) {
+                throw new RuntimeException('Feedback response rejection was cancelled.');
+            }
 
             FeedbackResponseRejected::dispatch($response->id, $response->feedback_form_id, $response->owner_type, $response->owner_id);
 

@@ -98,10 +98,12 @@ final readonly class ManageInvitationLifecycleAction implements ManagesInvitatio
                 return;
             }
 
-            $invitation->forceFill([
+            if (! $invitation->forceFill([
                 'status' => $status,
                 $status === FeedbackInvitationStatus::Started ? 'started_at' : 'submitted_at' => CarbonImmutable::now(),
-            ])->save();
+            ])->save()) {
+                throw new RuntimeException('Feedback invitation transition was cancelled.');
+            }
         });
     }
 }

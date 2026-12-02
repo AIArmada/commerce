@@ -8,6 +8,7 @@ use AIArmada\Feedback\Data\CreateFeedbackFormData;
 use AIArmada\Feedback\Events\FeedbackFormCreated;
 use AIArmada\Feedback\Features\Forms\Models\FeedbackForm;
 use AIArmada\Feedback\Support\FeedbackModelReferenceGuard;
+use RuntimeException;
 
 final class CreateFeedbackFormAction
 {
@@ -19,7 +20,7 @@ final class CreateFeedbackFormAction
     {
         $subject = $this->referenceGuard->resolve($data->subjectType, $data->subjectId);
 
-        $form = FeedbackForm::create([
+        $form = new FeedbackForm([
             'name' => $data->name,
             'slug' => $data->slug,
             'purpose' => $data->purpose,
@@ -37,6 +38,10 @@ final class CreateFeedbackFormAction
             'settings' => $data->settings,
             'metadata' => $data->metadata,
         ]);
+
+        if (! $form->save()) {
+            throw new RuntimeException('Feedback form creation was cancelled.');
+        }
 
         FeedbackFormCreated::dispatch($form->id, $form->owner_type, $form->owner_id);
 

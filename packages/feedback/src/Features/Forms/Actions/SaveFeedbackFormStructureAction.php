@@ -12,6 +12,7 @@ use AIArmada\Feedback\Features\Forms\Models\FeedbackSection;
 use AIArmada\Feedback\Support\QuestionTypeRegistry;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
+use RuntimeException;
 
 final readonly class SaveFeedbackFormStructureAction
 {
@@ -32,7 +33,7 @@ final readonly class SaveFeedbackFormStructureAction
             }
 
             $section ??= new FeedbackSection;
-            $section->fill([
+            if (! $section->fill([
                 'feedback_form_id' => $formId,
                 'key' => (array_key_exists('key', $data) ? $data['key'] : ($section->key ?? null)),
                 'title' => $data['title'],
@@ -40,7 +41,9 @@ final readonly class SaveFeedbackFormStructureAction
                 'order_column' => (int) ((array_key_exists('order_column', $data) ? $data['order_column'] : ($section->order_column ?? 0))),
                 'settings' => (array_key_exists('settings', $data) ? $data['settings'] : ($section->settings ?? [])),
                 'metadata' => (array_key_exists('metadata', $data) ? $data['metadata'] : ($section->metadata ?? [])),
-            ])->save();
+            ])->save()) {
+                throw new RuntimeException('Feedback structure write was cancelled.');
+            }
 
             return $section;
         });
@@ -97,7 +100,7 @@ final readonly class SaveFeedbackFormStructureAction
             }
 
             $question ??= new FeedbackQuestion;
-            $question->fill([
+            if (! $question->fill([
                 'feedback_form_id' => $formId,
                 'feedback_section_id' => $sectionId,
                 'key' => $data['key'],
@@ -114,7 +117,9 @@ final readonly class SaveFeedbackFormStructureAction
                 'scoring_rules' => (array_key_exists('scoring_rules', $data) ? $data['scoring_rules'] : ($question->scoring_rules ?? [])),
                 'settings' => (array_key_exists('settings', $data) ? $data['settings'] : ($question->settings ?? [])),
                 'metadata' => (array_key_exists('metadata', $data) ? $data['metadata'] : ($question->metadata ?? [])),
-            ])->save();
+            ])->save()) {
+                throw new RuntimeException('Feedback structure write was cancelled.');
+            }
 
             return $question;
         });
@@ -142,14 +147,16 @@ final readonly class SaveFeedbackFormStructureAction
             }
 
             $option ??= new FeedbackQuestionOption;
-            $option->fill([
+            if (! $option->fill([
                 'feedback_question_id' => $questionId,
                 'label' => $data['label'],
                 'value' => $data['value'],
                 'score' => (array_key_exists('score', $data) ? $data['score'] : ($option->score ?? null)),
                 'order_column' => (int) ((array_key_exists('order_column', $data) ? $data['order_column'] : ($option->order_column ?? 0))),
                 'metadata' => (array_key_exists('metadata', $data) ? $data['metadata'] : ($option->metadata ?? [])),
-            ])->save();
+            ])->save()) {
+                throw new RuntimeException('Feedback structure write was cancelled.');
+            }
 
             return $option;
         });

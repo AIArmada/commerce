@@ -9,9 +9,12 @@ use AIArmada\Engagement\Enums\ReminderStatus;
 use AIArmada\Engagement\Enums\SubscriptionStatus;
 use AIArmada\Engagement\Events\FollowCreated;
 use AIArmada\Engagement\Events\FollowRemoved;
+use AIArmada\Engagement\Events\ShareCompleted;
+use AIArmada\Engagement\Events\ShareCreated;
 use AIArmada\Engagement\Features\Counters\Actions\UpdateEngagementCountersAction;
 use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use AIArmada\Engagement\Features\Interactions\Models\Follow;
+use AIArmada\Engagement\Features\Interactions\Models\Share;
 use AIArmada\Engagement\Features\Reminders\Actions\ManageRemindersAction;
 use AIArmada\Engagement\Features\Reminders\Models\Reminder;
 use AIArmada\Engagement\Features\Subscriptions\Actions\ManageSubscriptionsAction;
@@ -164,4 +167,19 @@ it('rejects cancelled reminder writes without changing the delivery state', func
 
     expect($reminder->fresh()->status)->toBe(ReminderStatus::Pending)
         ->and(Reminder::query()->count())->toBe(1);
+});
+
+it('does not emit share events when completion is cancelled', function (): void {
+    $actor = engagementActor();
+    $subject = engagementSubject();
+
+    Event::fake([ShareCreated::class, ShareCompleted::class]);
+    Share::updating(static fn (): bool => false);
+
+    expect(fn () => app(ManageInteractionsAction::class)->share($actor, $subject))
+        ->toThrow(RuntimeException::class, 'Share completion was cancelled.');
+
+    expect(Share::query()->count())->toBe(0);
+    Event::assertNotDispatched(ShareCreated::class);
+    Event::assertNotDispatched(ShareCompleted::class);
 });
