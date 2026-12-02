@@ -51,3 +51,12 @@ describe('Shipment weight recalculation', function (): void {
             ->and($hydratingSelects)->toBe(0);
     });
 });
+
+it('recalculates from persisted package metadata instead of a stale shipment instance', function (): void {
+    $shipment = weightedShipment();
+    $stale = $shipment->fresh();
+
+    $shipment->update(['metadata' => ['packages' => [['weight' => 200, 'quantity' => 3]]]]);
+
+    expect(RecalculateShipmentWeight::run($stale)->total_weight)->toBe(600);
+});

@@ -439,3 +439,30 @@ describe('InventorySupplierLeadtime', function (): void {
         });
     });
 });
+
+it('preserves the previous primary supplier when promotion of its replacement is cancelled', function (): void {
+    $attributes = [
+        'inventoryable_type' => $this->item->getMorphClass(),
+        'inventoryable_id' => $this->item->getKey(),
+        'lead_time_days' => 5,
+        'lead_time_variance_days' => 1,
+        'minimum_order_quantity' => 10,
+        'order_multiple' => 1,
+        'currency' => 'USD',
+        'is_active' => true,
+    ];
+    $primary = InventorySupplierLeadtime::create([...$attributes, 'supplier_id' => '11111111-1111-1111-1111-111111111111', 'is_primary' => true]);
+    $secondary = InventorySupplierLeadtime::create([...$attributes, 'supplier_id' => '22222222-2222-2222-2222-222222222222', 'is_primary' => false]);
+
+    InventorySupplierLeadtime::saving(static fn (InventorySupplierLeadtime $row): ?bool => $row->is($secondary) && $row->is_primary ? false : null);
+
+    try {
+        expect(fn () => app(UpdateSupplierLeadtime::class)->markAsPrimary($secondary))
+            ->toThrow(RuntimeException::class, 'Primary supplier update was cancelled.')
+            ->and($primary->fresh()->is_primary)->toBeTrue()
+            ->and($secondary->fresh()->is_primary)->toBeFalse();
+    } finally {
+        InventorySupplierLeadtime::flushEventListeners();
+        InventorySupplierLeadtime::clearBootedModels();
+    }
+});

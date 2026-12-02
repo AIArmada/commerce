@@ -147,3 +147,44 @@ describe('UpdateShipmentStatus', function (): void {
             ->toThrow(InvalidStatusTransitionException::class);
     });
 });
+
+it('rejects a stale shipment transition after the persisted state changed', function (): void {
+    $shipment = Shipment::query()->create([
+        'reference' => 'STALE-STATUS',
+        'carrier_code' => 'manual',
+        'status' => Pending::class,
+        'origin_address' => [],
+        'destination_address' => [],
+    ]);
+    $stale = $shipment->fresh();
+    $action = new UpdateShipmentStatus;
+    $action->handle($shipment, Shipped::class);
+    $action->handle($shipment, InTransit::class);
+    $action->handle($shipment, Delivered::class);
+
+    expect(fn () => $action->handle($stale, Shipped::class))->toThrow(InvalidStatusTransitionException::class)
+        ->and($shipment->fresh()->status)->toBeInstanceOf(Delivered::class)
+        ->and($shipment->events()->count())->toBe(3);
+});
+
+it('rolls back a shipment status change when its tracking event is cancelled', function (): void {
+    $shipment = Shipment::query()->create([
+        'reference' => 'CANCELLED-STATUS-EVENT',
+        'carrier_code' => 'manual',
+        'status' => Pending::class,
+        'origin_address' => [],
+        'destination_address' => [],
+    ]);
+
+    ShipmentEvent::creating(static fn (): bool => false);
+
+    try {
+        expect(fn () => (new UpdateShipmentStatus)->handle($shipment, Shipped::class))
+            ->toThrow(RuntimeException::class, 'Shipment status event creation was cancelled.')
+            ->and($shipment->fresh()->status)->toBeInstanceOf(Pending::class)
+            ->and($shipment->events()->count())->toBe(0);
+    } finally {
+        ShipmentEvent::flushEventListeners();
+        ShipmentEvent::clearBootedModels();
+    }
+});

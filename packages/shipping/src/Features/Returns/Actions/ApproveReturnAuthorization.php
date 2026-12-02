@@ -17,11 +17,9 @@ final class ApproveReturnAuthorization implements ApproveReturn
     public function execute(string $authorizationId, ?string $notes = null, ?string $actorId = null): string
     {
         return (new ReturnAuthorization)->getConnection()->transaction(function () use ($authorizationId, $notes, $actorId): string {
-            if (OwnerScopeConfigFactory::fromConfig('shipping.owner')->enabled) {
-                OwnerWriteGuard::findOrFailForOwner(ReturnAuthorization::class, $authorizationId);
-            }
-
-            $rma = ReturnAuthorization::query()->lockForUpdate()->findOrFail($authorizationId);
+            $rma = OwnerScopeConfigFactory::forModelClass(ReturnAuthorization::class)->enabled
+                ? OwnerWriteGuard::findOrFailForOwner(ReturnAuthorization::class, $authorizationId, lockForUpdate: true)
+                : ReturnAuthorization::query()->lockForUpdate()->findOrFail($authorizationId);
             if (! $rma->isPending()) {
                 throw new RuntimeException("Return authorization {$rma->rma_number} is not pending.");
             }

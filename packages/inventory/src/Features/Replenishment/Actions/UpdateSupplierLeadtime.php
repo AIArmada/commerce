@@ -7,13 +7,13 @@ namespace AIArmada\Inventory\Features\Replenishment\Actions;
 use AIArmada\Inventory\Features\Replenishment\Models\InventorySupplierLeadtime;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 final readonly class UpdateSupplierLeadtime
 {
     public function markAsPrimary(InventorySupplierLeadtime $leadtime): bool
     {
-        return DB::transaction(function () use ($leadtime): bool {
+        return (new InventorySupplierLeadtime)->getConnection()->transaction(function () use ($leadtime): bool {
             $target = InventoryOwnerScope::forMutation(InventorySupplierLeadtime::query())
                 ->whereKey($leadtime->getKey())
                 ->firstOrFail();
@@ -35,20 +35,24 @@ final readonly class UpdateSupplierLeadtime
                 ->where('is_primary', true)
                 ->update(['is_primary' => false]);
 
-            return $locked->update(['is_primary' => true]);
+            if (! $locked->update(['is_primary' => true])) {
+                throw new RuntimeException('Primary supplier update was cancelled.');
+            }
+
+            return true;
         }, 3);
     }
 
     public function recordOrder(InventorySupplierLeadtime $leadtime): bool
     {
-        return DB::transaction(fn (): bool => $this->lock($leadtime)->update([
+        return (new InventorySupplierLeadtime)->getConnection()->transaction(fn (): bool => $this->lock($leadtime)->update([
             'last_order_at' => CarbonImmutable::now(),
         ]), 3);
     }
 
     public function recordReceipt(InventorySupplierLeadtime $leadtime): bool
     {
-        return DB::transaction(fn (): bool => $this->lock($leadtime)->update([
+        return (new InventorySupplierLeadtime)->getConnection()->transaction(fn (): bool => $this->lock($leadtime)->update([
             'last_received_at' => CarbonImmutable::now(),
         ]), 3);
     }
