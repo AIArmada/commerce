@@ -221,7 +221,7 @@ final class RewardBudgetLedger
 
         try {
             $movement = DB::transaction(static function () use ($movementKey, $programId, $currency, $kind, $awardId, $amountMinor, $actorType, $actorId, $actorRole, $decided): RewardBudgetMovement {
-                    $record = new RewardBudgetMovement([
+                $record = new RewardBudgetMovement([
                     'movement_key' => $movementKey,
                     'program_id' => $programId,
                     'currency' => self::normalizeCurrency($currency),
@@ -234,12 +234,12 @@ final class RewardBudgetLedger
                     'decided_at' => $decided,
                 ]);
 
-                    if (! $record->save()) {
-                        throw new RuntimeException('Budget movement creation was cancelled.');
-                    }
+                if (! $record->save()) {
+                    throw new RuntimeException('Budget movement creation was cancelled.');
+                }
 
-                    return $record;
-                }, 1);
+                return $record;
+            }, 1);
         } catch (QueryException $exception) {
             if (! RewardUniqueViolation::matches($exception)) {
                 throw $exception;
