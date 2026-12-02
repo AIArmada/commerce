@@ -59,7 +59,7 @@ final class FeedbackAnswersExport extends Exporter
             ->select(['id as export_question_id', 'feedback_form_id as question_form_id', 'key', 'label']);
 
         return $query
-            ->leftJoinSub(
+            ->joinSub(
                 $responses->toBase(),
                 'export_responses',
                 fn ($join) => $join->on(
@@ -68,12 +68,12 @@ final class FeedbackAnswersExport extends Exporter
                     $query->getModel()->qualifyColumn('feedback_response_id'),
                 ),
             )
-            ->leftJoinSub(
+            ->joinSub(
                 $forms->toBase(),
                 'export_forms',
                 fn ($join) => $join->on('export_forms.export_form_id', '=', 'export_responses.response_form_id'),
             )
-            ->leftJoinSub(
+            ->joinSub(
                 $questions->toBase(),
                 'export_questions',
                 function ($join) use ($query): void {

@@ -116,14 +116,14 @@ it('authorizes form and response transition actions with their record abilities'
     expect($publish->record($foreignForm)->getAuthorizationResponse()->allowed())->toBeFalse();
 });
 
-it('projects export labels with owner-scoped joins instead of correlated subqueries', function (): void {
+it('projects export labels with required owner-scoped joins instead of correlated subqueries', function (): void {
     $responsesSql = FeedbackResponsesExport::modifyQuery(FeedbackResponse::query())->toSql();
     $answersSql = FeedbackAnswersExport::modifyQuery(FeedbackAnswer::query())->toSql();
 
-    expect($responsesSql)->toContain('left join (select "id" as "export_form_id", "name" from "feedback_forms"')
-        ->and($answersSql)->toContain('left join (select "id" as "export_response_id", "feedback_form_id" as "response_form_id" from "feedback_responses"')
-        ->and($answersSql)->toContain('left join (select "id" as "export_form_id", "name" from "feedback_forms"')
-        ->and($answersSql)->toContain('left join (select "id" as "export_question_id", "feedback_form_id" as "question_form_id", "key", "label" from "feedback_questions"');
+    expect($responsesSql)->toContain('inner join (select "id" as "export_form_id", "name" from "feedback_forms"')
+        ->and($answersSql)->toContain('inner join (select "id" as "export_response_id", "feedback_form_id" as "response_form_id" from "feedback_responses"')
+        ->and($answersSql)->toContain('inner join (select "id" as "export_form_id", "name" from "feedback_forms"')
+        ->and($answersSql)->toContain('inner join (select "id" as "export_question_id", "feedback_form_id" as "question_form_id", "key", "label" from "feedback_questions"');
 });
 
 it('retains record IDs and values when joining export labels', function (): void {
@@ -181,4 +181,25 @@ it('authorizes response and testimonial exports for the active owner only', func
 
     expect($exportAction(FeedbackResponseResource::class)->isAuthorized())->toBeFalse()
         ->and($exportAction(FeedbackTestimonialResource::class)->isAuthorized())->toBeFalse();
+});
+
+it('excludes answers whose question belongs to a different form', function (): void {
+    $form = app(CreateFeedbackFormAction::class)->execute(new CreateFeedbackFormData(name: 'Answer form'));
+    $other = app(CreateFeedbackFormAction::class)->execute(new CreateFeedbackFormData(name: 'Unrelated form'));
+    $question = app(SaveFeedbackFormStructureAction::class)->saveQuestion($other->id, [
+        'key' => 'unrelated',
+        'type' => 'short_text',
+        'label' => 'Unrelated',
+    ]);
+    $response = FeedbackResponse::query()->create([
+        'feedback_form_id' => $form->id,
+        'status' => 'submitted',
+    ]);
+    $answer = FeedbackAnswer::query()->create([
+        'feedback_response_id' => $response->id,
+        'feedback_question_id' => $question->id,
+        'text_value' => 'Invalid association',
+    ]);
+
+    expect(FeedbackAnswersExport::modifyQuery(FeedbackAnswer::query())->whereKey($answer->id)->exists())->toBeFalse();
 });

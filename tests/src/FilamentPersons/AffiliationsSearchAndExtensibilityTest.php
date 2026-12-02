@@ -238,3 +238,16 @@ it('rejects non-column institution label and search configuration', function ():
     expect(fn (): array => AffiliationsRelationManager::getInstitutionOptions())
         ->toThrow(InvalidArgumentException::class);
 });
+
+it('returns no institution label for a malformed UUID without querying the database', function (): void {
+    config()->set('persons.models.institution', User::class);
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    try {
+        expect(AffiliationsRelationManager::getInstitutionLabel('invalid-uuid'))->toBeNull()
+            ->and(DB::getQueryLog())->toBe([]);
+    } finally {
+        DB::disableQueryLog();
+    }
+});

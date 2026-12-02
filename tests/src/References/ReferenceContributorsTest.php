@@ -28,6 +28,8 @@ final class ReferenceConstructorTrap extends Model
     }
 }
 
+final class IntegerKeyReferenceContributor extends Model {}
+
 final class SecondaryConnectionContributor extends Model
 {
     protected $connection = 'references_secondary';
@@ -543,4 +545,11 @@ test('chunks large contributor validation, inserts, and deletes', function (): v
 
     expect($deletes)->toHaveCount(2)
         ->and($work->contributorsForRole(ReferenceContributorRole::Editor)->count())->toBe(0);
+});
+
+test('rejects UUID contributor references to integer-keyed models before querying', function (): void {
+    expect(fn () => (new ValidateContributorIdentity)->canonicalizeTargets(
+        IntegerKeyReferenceContributor::class,
+        [(string) Str::uuid()],
+    ))->toThrow(InvalidArgumentException::class, 'Reference contributor targets must use string UUID keys.');
 });

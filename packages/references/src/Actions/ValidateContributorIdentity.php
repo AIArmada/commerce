@@ -91,6 +91,10 @@ final readonly class ValidateContributorIdentity
             throw new InvalidArgumentException('Reference contributor type must identify a constructible Eloquent model.', previous: $exception);
         }
 
+        if ($model->getKeyType() !== 'string') {
+            throw new InvalidArgumentException('Reference contributor targets must use string UUID keys.');
+        }
+
         if ($model->getConnectionName() === null && $connection !== null) {
             $model->setConnection($connection);
         }

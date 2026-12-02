@@ -60,7 +60,7 @@ final class FeedbackResponsesExport extends Exporter
             ->select(['id as export_form_id', 'name']);
 
         return $query
-            ->leftJoinSub(
+            ->joinSub(
                 $forms->toBase(),
                 'export_forms',
                 fn ($join) => $join->on(

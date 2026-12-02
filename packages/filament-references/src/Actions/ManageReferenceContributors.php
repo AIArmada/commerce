@@ -76,10 +76,10 @@ final class ManageReferenceContributors
         }
 
         $data = Validator::make($data, [
-            'role' => ['required', Rule::in(array_keys(self::roles($record)))],
-            'type' => ['required', Rule::in(array_keys(self::types()))],
+            'role' => ['bail', 'required', 'string', Rule::in(array_keys(self::roles($record)))],
+            'type' => ['bail', 'required', 'string', Rule::in(array_keys(self::types()))],
             'ids' => ['present', 'array', 'max:500'],
-            'ids.*' => ['required', 'uuid', 'distinct:ignore_case'],
+            'ids.*' => ['bail', 'required', 'string', 'uuid', 'distinct:ignore_case'],
         ])->validate();
 
         try {

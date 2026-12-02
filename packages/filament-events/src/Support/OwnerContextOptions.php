@@ -39,17 +39,17 @@ final class OwnerContextOptions
     /** @param array<string, mixed> $options */
     public static function fromOptions(array $options): OwnerJobContext
     {
-        $value = $options[self::KEY] ?? null;
-
-        if ($value === null) {
+        if (! array_key_exists(self::KEY, $options)) {
             return new OwnerJobContext(ownerType: null, ownerId: null);
         }
 
-        if (! is_array($value)) {
+        $value = $options[self::KEY];
+
+        if (! is_array($value) || ! array_key_exists('type', $value) || ! array_key_exists('id', $value) || ! array_key_exists('global', $value)) {
             throw new InvalidArgumentException('The captured owner context is invalid.');
         }
 
-        $ownerIsGlobal = $value['global'] ?? false;
+        $ownerIsGlobal = $value['global'];
 
         if (! is_bool($ownerIsGlobal)) {
             throw new InvalidArgumentException('The captured owner context is invalid.');
