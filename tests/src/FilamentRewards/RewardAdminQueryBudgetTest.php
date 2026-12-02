@@ -314,6 +314,7 @@ it('renders an appeal recipient from its eager-loaded award in strict mode', fun
 
 it('does not query UUID-backed recipients for malformed identities or numeric strings', function (): void {
     $cache = app(RewardAdminLookupCache::class);
+    OwnerContext::resolve();
     DB::flushQueryLog();
     DB::enableQueryLog();
 
@@ -331,6 +332,7 @@ it('does not repeat missing award lookups and preserves caller-specific fallback
     $awardId = (string) Str::uuid();
     $record = (new RewardAppeal)->forceFill(['award_id' => $awardId]);
 
+    OwnerContext::resolve();
     DB::flushQueryLog();
     DB::enableQueryLog();
 

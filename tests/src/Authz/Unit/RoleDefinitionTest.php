@@ -216,13 +216,20 @@ it('normalizes equivalent uuid selections without duplicating role or permission
     $api = app(RoleAdministrationApi::class);
     $record = new RecordReference($user->getMorphClass(), (string) $user->getKey());
 
-    $api->syncUserRoles($record, [$role->id, mb_strtoupper($role->id)], 'web', false, 'all', null, true);
-    $api->syncUserPermissions($record, [$permission->id, mb_strtoupper($permission->id)], 'web');
-    $api->syncUserRoles($record, [mb_strtoupper($role->id)], 'web', false, 'all', null, true);
-    $api->syncUserPermissions($record, [mb_strtoupper($permission->id)], 'web');
+    $previous = getPermissionsTeamId();
+    setPermissionsTeamId(null);
 
-    expect($user->fresh()->roles()->whereKey($role->id)->count())->toBe(1)
-        ->and($user->fresh()->permissions()->whereKey($permission->id)->count())->toBe(1);
+    try {
+        $api->syncUserRoles($record, [$role->id, mb_strtoupper($role->id)], 'web', false, 'all', null, true);
+        $api->syncUserPermissions($record, [$permission->id, mb_strtoupper($permission->id)], 'web');
+        $api->syncUserRoles($record, [mb_strtoupper($role->id)], 'web', false, 'all', null, true);
+        $api->syncUserPermissions($record, [mb_strtoupper($permission->id)], 'web');
+
+        expect(DB::table('model_has_roles')->where('model_id', $user->id)->where('model_type', $user->getMorphClass())->where('role_id', $role->id)->whereNull('team_id')->count())->toBe(1)
+            ->and(DB::table('model_has_permissions')->where('model_id', $user->id)->where('model_type', $user->getMorphClass())->where('permission_id', $permission->id)->whereNull('team_id')->count())->toBe(1);
+    } finally {
+        setPermissionsTeamId($previous);
+    }
 });
 
 it('refuses role mutations on a different database connection', function (): void {

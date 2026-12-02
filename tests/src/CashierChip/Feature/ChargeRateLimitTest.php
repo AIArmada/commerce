@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 use AIArmada\CashierChip\Exceptions\IncompletePayment;
 use AIArmada\CashierChip\Support\ChargeRateLimit;
+use AIArmada\Commerce\Tests\CashierChip\CashierChipTestCase;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\RateLimiter;
+
+uses(CashierChipTestCase::class);
 
 it('separates billable identity namespaces while sharing a provider client limit', function (): void {
     $one = new class extends Model

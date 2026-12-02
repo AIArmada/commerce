@@ -160,7 +160,7 @@ test('rejects fulfillment for a leg whose creator owner was deleted', function (
     [$merchant, $creator, $site, $affiliate] = writeOwnerFixtures('orphan-fulfill');
     $offer = writeOwnerOffer($merchant, $site);
     $leg = OwnerContext::withOwner($creator, fn () => writeOwnerLeg($offer, $affiliate, 'WH-ORPHAN'));
-    $creator->delete();
+    User::query()->whereKey($creator->getKey())->delete();
 
     expect(fn () => app(FulfillConversionLeg::class)->execute((string) $leg->getKey(), 'REF-ORPHAN'))
         ->toThrow(ModelNotFoundException::class)

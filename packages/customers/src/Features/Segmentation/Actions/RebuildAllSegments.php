@@ -80,6 +80,8 @@ final class RebuildAllSegments
     {
         if (Segment::ownerScopeConfig()->enabled) {
             $segment = OwnerWriteGuard::findOrFailForOwner(Segment::class, $segment->getKey());
+        } else {
+            $segment = $segment->newQuery()->whereKey($segment->getKey())->firstOrFail();
         }
 
         $segmentOwner = OwnerTupleParser::fromRow($segment, OwnerTupleColumns::forModelClass(Segment::class))->toOwnerModelOrFail();

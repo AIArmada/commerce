@@ -7,6 +7,7 @@ use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
 use AIArmada\CommerceSupport\Support\NullOwnerResolver;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\Links\Actions\CreateLink;
 use AIArmada\Links\Actions\DeactivateLink;
 use AIArmada\Links\Actions\DeleteLink;
@@ -228,11 +229,11 @@ test('public redirect policy and fallback execute under the link owner', functio
     });
     app()->instance(LinkGateInterface::class, $gate);
 
-    OwnerContext::withOwner($visitor, function () use ($link, $visitor): void {
-        $this->get('/go/' . $link->slug)->assertRedirect('https://merchant.example/fallback');
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($visitor));
 
-        expect(OwnerContext::resolve()?->getKey())->toBe($visitor->getKey());
-    });
+    $this->get('/go/' . $link->slug)->assertRedirect('https://merchant.example/fallback');
+
+    expect(OwnerContext::resolve()?->getKey())->toBe($visitor->getKey());
 
     expect(LinkClick::query()->withoutOwnerScope()->where('link_id', $link->id)->count())->toBe(0);
 });

@@ -360,8 +360,8 @@ it('fails closed for experiment mutations when the tracked property drifts out o
 it('removes experiments and variants from readable queries when the tracked property drifts out of the experiment owner tuple', function (): void {
     config()->set('signals.owner.enabled', true);
 
-    $ownerA = filamentGrowth_makeOwner('00000000-0000-0000-0000-00000000003g');
-    $ownerB = filamentGrowth_makeOwner('00000000-0000-0000-0000-00000000003h');
+    $ownerA = filamentGrowth_makeOwner('00000000-0000-4000-8000-00000000003a');
+    $ownerB = filamentGrowth_makeOwner('00000000-0000-4000-8000-00000000003b');
 
     app()->bind(OwnerResolverInterface::class, fn (): OwnerResolverInterface => new class($ownerA) implements OwnerResolverInterface
     {

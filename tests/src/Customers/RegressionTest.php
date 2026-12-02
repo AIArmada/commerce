@@ -964,7 +964,7 @@ it('rolls back customer deletion when a dependent deletion is vetoed', function 
     ContactMethod::deleting(static fn (ContactMethod $record): bool => $record->getKey() !== $contact->getKey());
 
     expect(fn () => app(DeleteCustomer::class)->execute($customer))
-        ->toThrow(RuntimeException::class, 'Customer dependent deletion was cancelled.');
+        ->toThrow(RuntimeException::class, 'Contact cascade deletion was cancelled.');
 
     expect(Customer::query()->whereKey($customer->getKey())->exists())->toBeTrue()
         ->and(ContactMethod::query()->whereKey($contact->getKey())->exists())->toBeTrue();

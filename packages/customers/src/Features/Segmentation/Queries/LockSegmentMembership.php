@@ -74,6 +74,10 @@ final class LockSegmentMembership
             );
         }
 
+        if (! $config->enabled) {
+            return $query->whereKey($key)->lockForUpdate()->firstOrFail();
+        }
+
         $locked = $query->whereKey($key)->lockForUpdate()->first();
 
         if ($locked === null) {
