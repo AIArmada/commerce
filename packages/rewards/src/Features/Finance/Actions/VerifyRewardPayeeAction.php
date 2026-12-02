@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Rewards\Features\Finance\Actions;
 
+use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\Rewards\Contracts\RewardPayoutMethodCatalog;
 use AIArmada\Rewards\Enums\RewardPayeeStatus;
 use AIArmada\Rewards\Features\Finance\Models\RewardPayee;
@@ -11,9 +12,9 @@ use AIArmada\Rewards\Support\RewardLedgerEntries;
 use AIArmada\Rewards\Support\RewardPayoutTerms;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
-use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 /**
  * Register and verify a recipient payout destination.
@@ -95,7 +96,7 @@ final readonly class VerifyRewardPayeeAction
             ? CarbonImmutable::now('UTC')
             : CarbonImmutable::parse($decidedAt)->setTimezone('UTC');
 
-        return DB::transaction(function () use (
+        return (new RewardPayee)->getConnection()->transaction(function () use (
             $recipientType,
             $recipientId,
             $method,
@@ -105,14 +106,14 @@ final readonly class VerifyRewardPayeeAction
             $evidence,
             $decided,
         ): RewardPayee {
-            $prior = RewardPayee::query()
+            $prior = OwnerScopeOverride::withoutIncludeGlobal(fn () => RewardPayee::query()
                 ->where('recipient_type', $recipientType)
                 ->where('recipient_id', $recipientId)
                 ->where('method', $method)
                 ->whereIn('status', [RewardPayeeStatus::Pending->value, RewardPayeeStatus::Verified->value])
                 ->orderBy('id')
                 ->lockForUpdate()
-                ->get();
+                ->get());
 
             if (array_key_exists('verified_from_registration_id', $evidence ?? [])) {
                 $registrationId = $evidence['verified_from_registration_id'];
@@ -130,13 +131,15 @@ final readonly class VerifyRewardPayeeAction
             }
 
             foreach ($prior as $row) {
-                $row->forceFill([
+                if (! $row->forceFill([
                     'status' => RewardPayeeStatus::Superseded,
                     'superseded_at' => $decided,
-                ])->save();
+                ])->save()) {
+                    throw new RuntimeException('Payee supersession was cancelled.');
+                }
             }
 
-            return RewardPayee::query()->create([
+            $payee = new RewardPayee([
                 'recipient_type' => $recipientType,
                 'recipient_id' => $recipientId,
                 'method' => $method,
@@ -147,6 +150,12 @@ final readonly class VerifyRewardPayeeAction
                 'verified_by' => $verifierId,
                 'verified_at' => $decided,
             ]);
+
+            if (! $payee->save()) {
+                throw new RuntimeException('Payee verification was cancelled.');
+            }
+
+            return $payee;
         });
     }
 }

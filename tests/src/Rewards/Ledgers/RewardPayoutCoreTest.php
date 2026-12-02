@@ -22,6 +22,7 @@ use AIArmada\Rewards\Features\Finance\Actions\ReconcileRewardPayoutAction;
 use AIArmada\Rewards\Features\Finance\Actions\RecordRewardFundingAction;
 use AIArmada\Rewards\Features\Finance\Actions\RecordRewardFundingSourceAction;
 use AIArmada\Rewards\Features\Finance\Actions\RegisterRewardPayeeAction;
+use AIArmada\Rewards\Features\Finance\Actions\RejectRewardPayeeAction;
 use AIArmada\Rewards\Features\Finance\Actions\RequestRewardPayoutAction;
 use AIArmada\Rewards\Features\Finance\Actions\SubmitRewardPayoutAction;
 use AIArmada\Rewards\Features\Finance\Actions\VerifyRewardPayeeAction;
@@ -562,4 +563,27 @@ it('never submits a payout without persisting its durable submission attempt', f
         ->toThrow(RuntimeException::class, 'Reward payout persistence was cancelled.')
         ->and($request->fresh()->status)->toBe(RewardPayoutRequestStatus::Approved)
         ->and(RewardBudgetLedger::balances((string) $program->getKey(), 'MYR')['reserved'])->toBe((int) $request->amount_minor);
+});
+
+it('rolls back payee replacement and rejects cancelled lifecycle writes', function (): void {
+    $member = (string) Str::uuid();
+    $staff = RewardLedgerFixtures::staffId();
+    $pending = RegisterRewardPayeeAction::run('user', $member, 'manual', 'original', 'Original account', 'user', $member, 'member');
+
+    RewardPayee::saving(static fn (RewardPayee $row): ?bool => $row->account_ref === 'cancelled' || $row->status === RewardPayeeStatus::Rejected ? false : null);
+
+    try {
+        expect(fn () => RegisterRewardPayeeAction::run('user', $member, 'manual', 'cancelled', 'Cancelled account', 'user', $member, 'member'))
+            ->toThrow(RuntimeException::class, 'Payee registration was cancelled.')
+            ->and(fn () => VerifyRewardPayeeAction::run('user', $member, 'manual', 'cancelled', 'Cancelled account', 'user', $staff, 'staff'))
+            ->toThrow(RuntimeException::class, 'Payee verification was cancelled.')
+            ->and(fn () => RejectRewardPayeeAction::run($pending, 'user', $staff, 'staff', 'Rejected'))
+            ->toThrow(RuntimeException::class, 'Payee rejection was cancelled.');
+
+        expect($pending->fresh()->status)->toBe(RewardPayeeStatus::Pending)
+            ->and(RewardPayee::query()->where('recipient_id', $member)->count())->toBe(1);
+    } finally {
+        RewardPayee::flushEventListeners();
+        RewardPayee::clearBootedModels();
+    }
 });

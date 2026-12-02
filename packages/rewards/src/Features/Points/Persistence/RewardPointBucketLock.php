@@ -9,6 +9,7 @@ use AIArmada\Rewards\Features\Points\Models\RewardPointLot;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use RuntimeException;
 
 /**
  * Serialization for one recipient + family + unit point bucket.
@@ -34,10 +35,11 @@ final class RewardPointBucketLock
             ->where('recipient_id', $recipientId)
             ->where('family_key', $familyKey)
             ->where('unit', $unit)
+            ->lockForUpdate()
             ->first();
 
         if ($existing instanceof RewardPointBucket) {
-            return RewardPointBucket::query()->where('owner_scope', $ownerScope)->whereKey($existing->getKey())->lockForUpdate()->firstOrFail();
+            return $existing;
         }
 
         $credited = (int) RewardPointLot::query()
@@ -92,14 +94,14 @@ final class RewardPointBucketLock
         $sorted = $keys;
 
         usort($sorted, static fn (array $left, array $right): int => strcmp(
-            implode('|', [$left['recipient_type'], $left['recipient_id'], $left['family_key'], $left['unit']]),
-            implode('|', [$right['recipient_type'], $right['recipient_id'], $right['family_key'], $right['unit']]),
+            serialize([$left['recipient_type'], $left['recipient_id'], $left['family_key'], $left['unit']]),
+            serialize([$right['recipient_type'], $right['recipient_id'], $right['family_key'], $right['unit']]),
         ));
 
         $seen = [];
 
         foreach ($sorted as $key) {
-            $signature = implode('|', [$key['recipient_type'], $key['recipient_id'], $key['family_key'], $key['unit']]);
+            $signature = serialize([$key['recipient_type'], $key['recipient_id'], $key['family_key'], $key['unit']]);
 
             if (isset($seen[$signature])) {
                 continue;
@@ -117,15 +119,27 @@ final class RewardPointBucketLock
             throw new InvalidArgumentException('Bucket sequence allocation requires a positive count.');
         }
 
-        $first = (int) $bucket->seq + 1;
+        if ($bucket->seq > PHP_INT_MAX - $count) {
+            throw new InvalidArgumentException('Bucket sequence allocation would overflow.');
+        }
 
-        $bucket->forceFill(['seq' => (int) $bucket->seq + $count])->save();
+        $first = $bucket->seq + 1;
+
+        if (! $bucket->forceFill(['seq' => $bucket->seq + $count])->save()) {
+            throw new RuntimeException('Point bucket sequence allocation was cancelled.');
+        }
 
         return $first;
     }
 
     public static function addCredited(RewardPointBucket $bucket, int $points): void
     {
-        $bucket->forceFill(['credited_points' => (int) $bucket->credited_points + $points])->save();
+        if ($points < 1 || $bucket->credited_points > PHP_INT_MAX - $points) {
+            throw new InvalidArgumentException('Bucket credited points must be positive and within the integer range.');
+        }
+
+        if (! $bucket->forceFill(['credited_points' => $bucket->credited_points + $points])->save()) {
+            throw new RuntimeException('Point bucket credit update was cancelled.');
+        }
     }
 }

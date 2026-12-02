@@ -20,12 +20,14 @@ final readonly class ExpireReferralInvites
 {
     public function handle(CarbonImmutable $now): int
     {
-        if (! OwnerScopeConfigFactory::fromConfig('referrals.owner')->enabled) {
+        $config = OwnerScopeConfigFactory::forModelClass(ReferralProgram::class);
+
+        if (! $config->enabled) {
             return $this->expireCurrentOwner($now);
         }
 
-        $typeColumn = OwnerScopeConfigFactory::fromConfig('referrals.owner')->ownerTypeColumn;
-        $idColumn = OwnerScopeConfigFactory::fromConfig('referrals.owner')->ownerIdColumn;
+        $typeColumn = $config->ownerTypeColumn;
+        $idColumn = $config->ownerIdColumn;
         $pageSize = 500;
         $offset = 0;
         $expiredCount = 0;
@@ -115,7 +117,9 @@ final readonly class ExpireReferralInvites
                 }
 
                 $invite->status = ReferralInviteStatus::Expired;
-                $invite->save();
+                if (! $invite->save()) {
+                    throw new RuntimeException('Referral invite expiry was cancelled.');
+                }
 
                 return 1;
             });

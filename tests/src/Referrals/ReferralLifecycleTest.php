@@ -15,6 +15,7 @@ use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\Referrals\Actions\AcceptReferralInvite;
 use AIArmada\Referrals\Actions\CreateReferralInvite;
 use AIArmada\Referrals\Actions\CreateReferralProgram;
+use AIArmada\Referrals\Actions\ExpireReferralInvites;
 use AIArmada\Referrals\Actions\FulfillReferralReward;
 use AIArmada\Referrals\Actions\QualifyReferral;
 use AIArmada\Referrals\Actions\Results\ReferralInviteCreationResult;
@@ -1678,4 +1679,25 @@ it('rolls back all qualification rewards when an invite update is vetoed', funct
         expect($accepted->fresh()->status)->toBe(ReferralInviteStatus::Accepted)
             ->and($accepted->rewards()->count())->toBe(0);
     });
+});
+
+it('does not count an invite expiry when persistence is cancelled', function (): void {
+    $start = CarbonImmutable::parse('2026-03-01 12:00:00 UTC');
+    CarbonImmutable::setTestNow($start);
+    $owner = $this->newOwner();
+    $referrer = User::factory()->create();
+    $program = $this->newProgram($owner, ['invite_expiry_days' => 1]);
+    $invite = $this->newInvite($owner, $program, $referrer, 'expiry-cancelled@example.com')->invite;
+
+    ReferralInvite::saving(static fn (ReferralInvite $record): ?bool => $record->status === ReferralInviteStatus::Expired ? false : null);
+
+    try {
+        expect(fn () => app(ExpireReferralInvites::class)->handle($start->addDays(2)))
+            ->toThrow(RuntimeException::class, 'Referral invite expiry was cancelled.');
+
+        expect($invite->fresh()->status)->toBe(ReferralInviteStatus::Pending);
+    } finally {
+        ReferralInvite::flushEventListeners();
+        ReferralInvite::clearBootedModels();
+    }
 });
