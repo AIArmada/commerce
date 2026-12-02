@@ -8,7 +8,6 @@ use AIArmada\CommerceSupport\Data\OwnerScopeConfig;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScope;
-use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -64,8 +63,6 @@ final class ResolveOwnedModelOrFailAction
         if (is_string($owner)) {
             throw new InvalidArgumentException('Owner must be an Eloquent model, null, or omitted.');
         }
-
-        $includeGlobal = OwnerScopeOverride::suppressIncludeGlobal() ? false : $includeGlobal;
 
         if ($config !== null) {
             $query = OwnerQuery::applyToEloquentBuilder(
