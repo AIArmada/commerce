@@ -11,6 +11,7 @@ use AIArmada\Ticketing\Features\Passes\Models\Pass;
 use AIArmada\Ticketing\Features\Passes\Queries\MapPassData;
 use AIArmada\Ticketing\States\Expired;
 use Carbon\CarbonImmutable;
+use RuntimeException;
 
 final readonly class ExpirePassAction
 {
@@ -32,6 +33,10 @@ final readonly class ExpirePassAction
 
             $locked->expired_at ??= CarbonImmutable::now();
             $locked->requireState()->transitionTo(Expired::class);
+
+            if ($locked->isDirty('status')) {
+                throw new RuntimeException('Pass state transition was cancelled.');
+            }
 
             $this->reservations->releaseAllocations(
                 allocToType: $locked->getMorphClass(),

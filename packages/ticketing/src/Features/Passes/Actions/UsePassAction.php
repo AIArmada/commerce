@@ -10,6 +10,7 @@ use AIArmada\Ticketing\States\Activated;
 use AIArmada\Ticketing\States\Used;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
+use RuntimeException;
 
 final readonly class UsePassAction
 {
@@ -30,6 +31,10 @@ final readonly class UsePassAction
 
             $locked->used_at ??= CarbonImmutable::now();
             $locked->requireState()->transitionTo(Used::class);
+
+            if ($locked->isDirty('status')) {
+                throw new RuntimeException('Pass state transition was cancelled.');
+            }
 
             return $locked;
         });

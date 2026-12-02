@@ -11,6 +11,7 @@ use AIArmada\Ticketing\Features\Passes\Models\Pass;
 use AIArmada\Ticketing\Features\Passes\Queries\MapPassData;
 use AIArmada\Ticketing\States\Revoked;
 use Carbon\CarbonImmutable;
+use RuntimeException;
 
 final readonly class RevokePassAction
 {
@@ -33,6 +34,10 @@ final readonly class RevokePassAction
             $locked->revoked_at ??= CarbonImmutable::now();
             $locked->status_reason = $reason;
             $locked->requireState()->transitionTo(Revoked::class);
+
+            if ($locked->isDirty('status')) {
+                throw new RuntimeException('Pass state transition was cancelled.');
+            }
 
             $this->reservations->releaseAllocations(
                 allocToType: $locked->getMorphClass(),

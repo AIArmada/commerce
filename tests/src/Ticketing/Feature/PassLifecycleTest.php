@@ -163,3 +163,13 @@ it('rejects half-specified registration morph references', function (): void {
         'registration_id' => null,
     ]))->toThrow(InvalidArgumentException::class, 'type and id must both be present');
 });
+
+it('does not acknowledge a vetoed pass transition', function (): void {
+    $pass = Pass::factory()->forHost(ticketingHost())->create(['status' => 'issued']);
+    Pass::saving(static fn (): bool => false);
+
+    expect(fn () => app(CancelPassAction::class)->handle($pass, 'Vetoed'))
+        ->toThrow(RuntimeException::class, 'Pass state transition was cancelled.')
+        ->and((string) $pass->fresh()->status)->toBe('issued')
+        ->and($pass->fresh()->cancelled_at)->toBeNull();
+});

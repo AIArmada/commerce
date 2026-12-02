@@ -40,7 +40,8 @@ final class DownloadTaxExemptionCertificateAction
 
         if (
             (! Str::startsWith($path, $allowedPrefix))
-            || Str::contains($path, ['..', "\0"])
+            || Str::contains($path, ['..', '\\'])
+            || preg_match('/[\x00-\x1f\x7f]/', $path) === 1
         ) {
             throw new NotFoundHttpException('Invalid certificate path.');
         }

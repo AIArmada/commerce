@@ -215,3 +215,27 @@ it('counts a converted seat against subsequent general admission allocation', fu
     expect(SeatAllocation::query()->where('seat_id', $this->hold->seat_id)->count())->toBe(1)
         ->and($this->hold->fresh()->isConverted())->toBeTrue();
 });
+
+it('does not consume holds when allocation persistence is vetoed', function (): void {
+    SeatAllocation::saving(static fn (): bool => false);
+
+    expect(fn () => app(ConvertHoldsToAllocationsAction::class)->handle(
+        holds: [$this->hold],
+        allocToType: 'pass',
+        allocToId: (string) Str::orderedUuid(),
+    ))->toThrow(RuntimeException::class, 'Seat allocation persistence was cancelled.')
+        ->and($this->hold->fresh()->isConverted())->toBeFalse()
+        ->and(SeatAllocation::query()->count())->toBe(0);
+});
+
+it('does not acknowledge a vetoed general admission allocation', function (): void {
+    $section = $this->hold->seat->section;
+    SeatAllocation::saving(static fn (): bool => false);
+
+    expect(fn () => app(EnsureSectionAllocationAction::class)->handle(
+        sectionId: $section->id,
+        allocToType: 'pass',
+        allocToId: (string) Str::orderedUuid(),
+    ))->toThrow(RuntimeException::class, 'Seat allocation persistence was cancelled.')
+        ->and(SeatAllocation::query()->count())->toBe(0);
+});
