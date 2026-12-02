@@ -993,3 +993,20 @@ it('rejects merging customers with an orphaned owner instead of switching to glo
         ->toThrow(ModelNotFoundException::class)
         ->and($source->fresh())->not->toBeNull();
 });
+
+it('rejects a segment selected from a different database connection before attaching a member', function (): void {
+    config()->set('customers.owner.enabled', false);
+    $customer = createRegressionTestCustomer(['first_name' => 'Connection', 'last_name' => 'Guard']);
+    $segment = Segment::query()->create([
+        'name' => 'Separate connection',
+        'slug' => 'separate-connection',
+        'is_automatic' => false,
+    ]);
+    config()->set('database.connections.segment_other', config('database.connections.' . config('database.default')));
+    $foreign = clone $segment;
+    $foreign->setConnection('segment_other');
+
+    expect(fn () => app(AssignCustomerToSegment::class)->execute($customer, $foreign))
+        ->toThrow(InvalidArgumentException::class, 'Customer and segment must be persisted on the same database connection.')
+        ->and($customer->segments()->count())->toBe(0);
+});

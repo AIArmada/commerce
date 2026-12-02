@@ -160,11 +160,12 @@ it('rejects malformed captured owner contexts rather than treating them as uncap
     expect(fn () => OwnerContextOptions::fromOptions([OwnerContextOptions::KEY => $context]))
         ->toThrow(InvalidArgumentException::class);
 })->with([
-    null,
+    [null],
     [[]],
     [['global' => true]],
     [['type' => null, 'id' => null]],
     [['type' => null, 'id' => null, 'global' => 'true']],
+    [['type' => null, 'id' => null, 'global' => false]],
 ]);
 
 it('preserves explicitly captured global event job scope', function (): void {

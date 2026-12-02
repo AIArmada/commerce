@@ -66,6 +66,10 @@ final class OwnerContextOptions
             throw new InvalidArgumentException('The captured owner context is invalid.');
         }
 
+        if (! $ownerIsGlobal && $ownerType === null && $ownerId === null) {
+            throw new InvalidArgumentException('The captured owner context is invalid.');
+        }
+
         return new OwnerJobContext(
             ownerType: $ownerType,
             ownerId: $ownerId,
