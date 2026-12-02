@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentChip\Actions;
 
 use AIArmada\Chip\Features\Collect\Models\Purchase;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
 use Filament\Actions\Exports\Models\Export;
@@ -67,10 +68,10 @@ class PurchaseExporter extends Exporter
         $model = $query->getModel();
 
         if (method_exists($model, 'scopeForOwner')) {
-            return $model->scopeForOwner($query);
+            return $model->scopeForOwner($query, OwnerContext::CURRENT, false);
         }
 
-        return $query;
+        return $query->whereRaw('1 = 0');
     }
 
     public static function getCompletedNotificationBody(Export $export): string

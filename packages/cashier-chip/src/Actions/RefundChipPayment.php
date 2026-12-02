@@ -24,17 +24,7 @@ final class RefundChipPayment
             Cashier::assertAmountWithinBounds($amount);
         }
 
-        $purchase = Cashier::chip()->getPurchase($purchaseId);
-
-        if (! $purchase->isPaid() || ! $purchase->canBeRefunded()) {
-            throw new InvalidArgumentException('The purchase is not in a refundable state.');
-        }
-
-        if ($amount !== null && $amount > $purchase->getAmountInCents()) {
-            throw new InvalidArgumentException('Refund amount cannot exceed the purchase total.');
-        }
-
-        if (OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled) {
+        if (OwnerScopeConfigFactory::forModelClass(Purchase::class)->enabled) {
             $owned = Purchase::query()
                 ->forOwner(OwnerContext::CURRENT, false)
                 ->whereKey($purchaseId)
@@ -43,6 +33,16 @@ final class RefundChipPayment
             if (! $owned) {
                 throw new AuthorizationException('Purchase is not accessible in the current owner scope.');
             }
+        }
+
+        $purchase = Cashier::chip()->getPurchase($purchaseId);
+
+        if (! $purchase->isPaid() || ! $purchase->canBeRefunded()) {
+            throw new InvalidArgumentException('The purchase is not in a refundable state.');
+        }
+
+        if ($amount !== null && $amount > $purchase->getAmountInCents()) {
+            throw new InvalidArgumentException('Refund amount cannot exceed the purchase total.');
         }
 
         return Cashier::chip()->refundPurchase($purchaseId, $amount);

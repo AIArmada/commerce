@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentChip\Actions;
 
 use AIArmada\Chip\Features\Payouts\Models\SendInstruction;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
 use Filament\Actions\Exports\Models\Export;
@@ -68,7 +69,7 @@ class SendInstructionExporter extends Exporter
         $model = $query->getModel();
 
         if (method_exists($model, 'scopeForOwner')) {
-            return $model->scopeForOwner($query);
+            return $model->scopeForOwner($query, OwnerContext::CURRENT, false);
         }
 
         return $query->whereRaw('1 = 0');

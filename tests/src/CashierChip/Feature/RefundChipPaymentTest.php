@@ -10,6 +10,8 @@ use AIArmada\CashierChip\Concerns\PerformsCharges;
 use AIArmada\CashierChip\Testing\FakeChipClient;
 use AIArmada\Chip\Data\PaymentData;
 use AIArmada\Commerce\Tests\TestCase;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use Illuminate\Support\Str;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 
@@ -94,4 +96,14 @@ it('rejects refunds for a purchase owned by another billable customer', function
 
     expect(fn () => $billable->refund($purchase['id']))
         ->toThrow(AuthorizationException::class);
+});
+
+it('authorizes purchase ownership before contacting the refund provider', function (): void {
+    config()->set('chip.owner.enabled', true);
+    Cashier::fake(new FakeChipClient);
+
+    OwnerContext::withOwner(null, function (): void {
+        expect(fn () => RefundChipPayment::run((string) Str::uuid()))
+            ->toThrow(AuthorizationException::class, 'Purchase is not accessible in the current owner scope.');
+    });
 });

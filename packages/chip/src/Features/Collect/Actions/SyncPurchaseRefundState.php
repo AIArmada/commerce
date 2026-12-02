@@ -13,7 +13,7 @@ use AIArmada\Chip\Features\Collect\Models\Purchase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 /**
  * Synchronize local purchase refund state from a CHIP refund payment payload.
@@ -44,7 +44,7 @@ final readonly class SyncPurchaseRefundState implements RefundStateSynchronizer
             return;
         }
 
-        DB::transaction(function () use ($purchaseId, $paymentId, $refundPayment, $refundAmount): void {
+        (new Purchase)->getConnection()->transaction(function () use ($purchaseId, $paymentId, $refundPayment, $refundAmount): void {
             $locked = Purchase::query()->forOwner(OwnerContext::CURRENT, false)->whereKey($purchaseId)->lockForUpdate()->first();
 
             if (! $locked instanceof Purchase) {
@@ -81,14 +81,16 @@ final readonly class SyncPurchaseRefundState implements RefundStateSynchronizer
                 return;
             }
 
-            $locked->forceFill([
+            if (! $locked->forceFill([
                 // CHIP uses refunded for both full and partial refunds. The
                 // local refund amount fields preserve the distinction.
                 'status' => PurchaseStatus::REFUNDED->value,
                 'refund_amount_minor' => $cumulativeRefundAmount,
                 'refundable_amount' => $purchaseTotal > 0 ? max(0, $purchaseTotal - $cumulativeRefundAmount) : 0,
                 'refunded_at' => CarbonImmutable::now(),
-            ])->save();
+            ])->save()) {
+                throw new RuntimeException('Unable to persist purchase refund state.');
+            }
         });
     }
 
@@ -102,7 +104,7 @@ final readonly class SyncPurchaseRefundState implements RefundStateSynchronizer
     private function persistRefund(Purchase $purchase, PaymentData $refund, string $paymentId): void
     {
         $payment = new Payment;
-        $payment->forceFill([
+        if (! $payment->forceFill([
             'id' => $paymentId,
             'purchase_id' => $purchase->getKey(),
             'payment_type' => 'refund',
@@ -120,6 +122,8 @@ final readonly class SyncPurchaseRefundState implements RefundStateSynchronizer
             'updated_on' => $refund->updated_on ?? $refund->created_on ?? time(),
             'owner_type' => $purchase->owner_type,
             'owner_id' => $purchase->owner_id,
-        ])->save();
+        ])->save()) {
+            throw new RuntimeException('Unable to persist refund payment.');
+        }
     }
 }

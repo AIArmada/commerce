@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCashierChip\CustomerPortal\Pages;
 
+use AIArmada\CommerceSupport\Support\AbsoluteHttpUrl;
 use AIArmada\FilamentCashierChip\Concerns\HasSetupPaymentMethodIdempotencyKey;
 use AIArmada\FilamentCashierChip\Concerns\InteractsWithBillable;
 use BackedEnum;
@@ -12,6 +13,7 @@ use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
+use Livewire\Attributes\Locked;
 use UnitEnum;
 
 class PaymentMethods extends Page
@@ -19,6 +21,7 @@ class PaymentMethods extends Page
     use HasSetupPaymentMethodIdempotencyKey;
     use InteractsWithBillable;
 
+    #[Locked]
     public ?string $addPaymentMethodUrl = null;
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedCreditCard;
@@ -65,7 +68,7 @@ class PaymentMethods extends Page
     public function getAddPaymentMethodUrl(): string
     {
         if ($this->addPaymentMethodUrl !== null) {
-            return $this->addPaymentMethodUrl;
+            return AbsoluteHttpUrl::normalize($this->addPaymentMethodUrl) ?? '#';
         }
 
         $billable = $this->getBillable();
@@ -83,11 +86,13 @@ class PaymentMethods extends Page
                 'cancel_url' => $this->billingRoute('pages.billing.payment-methods'),
             ]));
 
-            if ($url !== '') {
-                $this->addPaymentMethodUrl = $url;
+            $url = AbsoluteHttpUrl::normalize($url);
+
+            if ($url === null) {
+                return '#';
             }
 
-            return $url;
+            return $this->addPaymentMethodUrl = $url;
         } catch (Exception $exception) {
             report($exception);
 
