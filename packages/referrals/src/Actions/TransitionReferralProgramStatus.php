@@ -31,7 +31,9 @@ final readonly class TransitionReferralProgramStatus
             }
 
             $program->status = $target;
-            $program->save();
+            if (! $program->save()) {
+                throw new LogicException('Referral program transition was cancelled.');
+            }
 
             return $program;
         });

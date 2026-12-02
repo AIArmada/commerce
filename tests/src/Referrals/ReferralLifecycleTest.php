@@ -1709,3 +1709,31 @@ it('rejects malformed referral identifiers before querying UUID columns', functi
         ->and(fn () => $guard->invite('invalid-uuid'))->toThrow(ModelNotFoundException::class)
         ->and(fn () => $guard->reward('invalid-uuid'))->toThrow(ModelNotFoundException::class);
 });
+
+it('rejects cancelled referral program writes without returning unpersisted state', function (): void {
+    $owner = $this->newOwner();
+    $program = $this->newProgram($owner);
+    $originalName = $program->name;
+
+    ReferralProgram::saving(static fn (): bool => false);
+
+    try {
+        expect(fn () => $this->newProgram($owner, ['slug' => 'cancelled-program']))
+            ->toThrow(LogicException::class, 'Referral program creation was cancelled.');
+
+        OwnerContext::withOwner($owner, function () use ($program, $originalName): void {
+            expect(fn () => UpdateReferralProgram::run($program, ['name' => 'Cancelled update']))
+                ->toThrow(LogicException::class, 'Referral program update was cancelled.');
+
+            expect(fn () => app(TransitionReferralProgramStatus::class)->handle($program->id, ReferralProgramStatus::Paused, ReferralProgramStatus::Active))
+                ->toThrow(LogicException::class, 'Referral program transition was cancelled.');
+
+            expect($program->fresh()->name)->toBe($originalName)
+                ->and($program->fresh()->status)->toBe(ReferralProgramStatus::Active)
+                ->and(ReferralProgram::query()->where('slug', 'cancelled-program')->exists())->toBeFalse();
+        });
+    } finally {
+        ReferralProgram::flushEventListeners();
+        ReferralProgram::clearBootedModels();
+    }
+});
