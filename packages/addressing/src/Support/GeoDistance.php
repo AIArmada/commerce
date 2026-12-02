@@ -21,13 +21,14 @@ final class GeoDistance
     public static function boundingBox(float $latitude, float $longitude, float $radiusKm): array
     {
         $radiusKm = max(0.0, $radiusKm);
-        $deltaLat = rad2deg($radiusKm / self::EARTH_RADIUS_KM);
+        $angularRadius = $radiusKm / self::EARTH_RADIUS_KM;
+        $deltaLat = rad2deg($angularRadius);
         $minLat = max(-90.0, $latitude - $deltaLat);
         $maxLat = min(90.0, $latitude + $deltaLat);
 
         $cosLat = abs(cos(deg2rad($latitude)));
 
-        if ($cosLat < 0.01) {
+        if ($minLat <= -90.0 || $maxLat >= 90.0) {
             return [
                 'min_lat' => $minLat,
                 'max_lat' => $maxLat,
@@ -36,7 +37,7 @@ final class GeoDistance
             ];
         }
 
-        $deltaLng = rad2deg($radiusKm / self::EARTH_RADIUS_KM / $cosLat);
+        $deltaLng = rad2deg(asin(min(1.0, sin($angularRadius) / $cosLat)));
         $rawMinLng = $longitude - $deltaLng;
         $rawMaxLng = $longitude + $deltaLng;
 
