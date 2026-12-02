@@ -179,3 +179,15 @@ describe('block helper', function (): void {
         ))->toThrow(AuthorizationException::class);
     });
 });
+
+test('cancelled blockable deletion preserves active moderation blocks', function (): void {
+    $entityId = $this->blockedEntity->getKey();
+    $blockId = $this->blockedEntity->blocks()->firstOrFail()->getKey();
+
+    BlockableTestModel::deleting(static fn (BlockableTestModel $model): ?bool => $model->getKey() === $entityId ? false : null);
+
+    expect($this->blockedEntity->delete())->toBeFalse()
+        ->and(BlockableTestModel::query()->whereKey($entityId)->exists())->toBeTrue()
+        ->and(Block::findOrFail($blockId)->status)->toBe(BlockStatus::Active)
+        ->and($this->blockedEntity->isBlocked())->toBeTrue();
+});

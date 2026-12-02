@@ -256,3 +256,28 @@ test('detaches only the expected subject without changing a published redirect',
         ->and($click->subject_id)->toBeNull()
         ->and($click->utm_source)->toBeNull();
 });
+
+test('cancelled link writes do not report success or dispatch lifecycle events', function (): void {
+    $active = CreateLink::run(['name' => 'Active', 'slug' => 'veto-active', 'destination_url' => 'https://merchant.example/active']);
+    $inactive = CreateLink::run(['name' => 'Inactive', 'slug' => 'veto-inactive', 'destination_url' => 'https://merchant.example/inactive']);
+    DeactivateLink::run($inactive);
+
+    Event::fake([LinkCreated::class, LinkUpdated::class, LinkDeactivated::class, LinkReactivated::class]);
+    Link::saving(static fn (Link $link): ?bool => in_array($link->slug, ['veto-active', 'veto-inactive', 'veto-create'], true) ? false : null);
+
+    expect(fn () => CreateLink::run(['name' => 'Cancelled', 'slug' => 'veto-create', 'destination_url' => 'https://merchant.example/cancelled']))
+        ->toThrow(RuntimeException::class, 'creation was cancelled')
+        ->and(fn () => UpdateLink::run($active, ['name' => 'Changed']))->toThrow(RuntimeException::class, 'update was cancelled')
+        ->and(fn () => DeactivateLink::run($active))->toThrow(RuntimeException::class, 'deactivation was cancelled')
+        ->and(fn () => ReactivateLink::run($inactive))->toThrow(RuntimeException::class, 'reactivation was cancelled');
+
+    expect(Link::query()->where('slug', 'veto-create')->exists())->toBeFalse()
+        ->and($active->fresh()->name)->toBe('Active')
+        ->and($active->fresh()->deactivated_at)->toBeNull()
+        ->and($inactive->fresh()->deactivated_at)->not->toBeNull();
+
+    Event::assertNotDispatched(LinkCreated::class);
+    Event::assertNotDispatched(LinkUpdated::class);
+    Event::assertNotDispatched(LinkDeactivated::class);
+    Event::assertNotDispatched(LinkReactivated::class);
+});

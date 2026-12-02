@@ -8,6 +8,7 @@ use AIArmada\Links\Events\LinkReactivated;
 use AIArmada\Links\Models\Link;
 use AIArmada\Links\Persistence\LockOwnedLink;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 final class ReactivateLink
 {
@@ -22,7 +23,9 @@ final class ReactivateLink
                 return [$resolved, false];
             }
 
-            $resolved->update(['deactivated_at' => null]);
+            if (! $resolved->update(['deactivated_at' => null])) {
+                throw new RuntimeException('The tracked link reactivation was cancelled.');
+            }
 
             return [$resolved, true];
         });

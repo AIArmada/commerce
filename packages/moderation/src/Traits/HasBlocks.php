@@ -21,7 +21,7 @@ trait HasBlocks
 {
     public static function bootHasBlocks(): void
     {
-        static::deleting(function (Model $model): void {
+        static::deleted(function (Model $model): void {
             app(ExpireDeletedEntityBlocksAction::class)->execute($model);
         });
     }

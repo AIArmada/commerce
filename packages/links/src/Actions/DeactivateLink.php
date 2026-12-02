@@ -9,6 +9,7 @@ use AIArmada\Links\Models\Link;
 use AIArmada\Links\Persistence\LockOwnedLink;
 use Carbon\CarbonImmutable;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 final class DeactivateLink
 {
@@ -23,7 +24,9 @@ final class DeactivateLink
                 return [$resolved, false];
             }
 
-            $resolved->update(['deactivated_at' => CarbonImmutable::now()]);
+            if (! $resolved->update(['deactivated_at' => CarbonImmutable::now()])) {
+                throw new RuntimeException('The tracked link deactivation was cancelled.');
+            }
 
             return [$resolved, true];
         });

@@ -9,6 +9,7 @@ use AIArmada\Links\Models\Link;
 use AIArmada\Links\Support\LinkAttributes;
 use Illuminate\Support\Facades\Validator;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 final class CreateLink
 {
@@ -22,7 +23,11 @@ final class CreateLink
     {
         $validated = Validator::make($attributes, LinkAttributes::creationRules($requireHttps, $allowedHosts))->validate();
 
-        $link = Link::query()->create($validated);
+        $link = new Link($validated);
+
+        if (! $link->save()) {
+            throw new RuntimeException('The tracked link creation was cancelled.');
+        }
 
         event(new LinkCreated($link));
 
