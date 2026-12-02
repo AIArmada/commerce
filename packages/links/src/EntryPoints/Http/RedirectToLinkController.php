@@ -118,7 +118,13 @@ final class RedirectToLinkController
         $gate = app(LinkGateInterface::class);
 
         if (! in_array($reason, ['owner_changed', 'owner_unknown', 'link_changed', 'link_unknown'], true) && $gate instanceof FallbackRedirectGateInterface) {
-            $fallback = $gate->fallbackUrl(new LinkGateContext((string) $link->getKey(), $link->slug, $link->subject_type, $link->subject_id), $reason);
+            try {
+                $owner = OwnerContext::fromTypeAndIdOrFail($link->owner_type, $link->owner_id);
+            } catch (ModelNotFoundException | InvalidArgumentException) {
+                abort(410, 'Link is no longer available.');
+            }
+
+            $fallback = OwnerContext::withOwner($owner, fn (): ?string => $gate->fallbackUrl(new LinkGateContext((string) $link->getKey(), $link->slug, $link->subject_type, $link->subject_id), $reason));
 
             if (is_string($fallback) && $this->isSafeFallback($fallback)) {
                 return redirect()->to($fallback, (int) config('links.defaults.redirect_status', 302));
