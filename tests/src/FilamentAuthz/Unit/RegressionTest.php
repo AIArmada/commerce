@@ -319,6 +319,34 @@ describe('tenant sync middleware', function (): void {
             ->and($user->relationLoaded('permissions'))->toBeFalse();
     });
 
+    it('clears authorization relations on a separate panel guard before and after tenant execution', function (): void {
+        config()->set('auth.guards.panel-admin', ['driver' => 'session', 'provider' => 'users']);
+
+        $tenant = User::factory()->create();
+        $user = User::factory()->create();
+
+        Filament::setCurrentPanel(Panel::make()->id('tenant-panel-guard')->authGuard('panel-admin')->tenant(User::class));
+        Filament::setTenant($tenant, true);
+
+        auth()->guard('panel-admin')->setUser($user);
+        $user->setRelation('roles', collect());
+        $user->setRelation('permissions', collect());
+
+        $response = (new SyncAuthzTenant)->handle(Request::create('/'), function () use ($user) {
+            expect($user->relationLoaded('roles'))->toBeFalse()
+                ->and($user->relationLoaded('permissions'))->toBeFalse();
+
+            $user->setRelation('roles', collect());
+            $user->setRelation('permissions', collect());
+
+            return response('ok');
+        });
+
+        expect($response->getContent())->toBe('ok')
+            ->and($user->relationLoaded('roles'))->toBeFalse()
+            ->and($user->relationLoaded('permissions'))->toBeFalse();
+    });
+
     it('tolerates a non-Eloquent authenticated user', function (): void {
         $tenant = User::query()->create([
             'name' => 'Tenant Plain Owner',
