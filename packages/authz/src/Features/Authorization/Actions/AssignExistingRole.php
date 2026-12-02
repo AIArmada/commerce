@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Spatie\Permission\Events\RoleAttachedEvent;
+use Spatie\Permission\Guard;
 use Spatie\Permission\PermissionRegistrar;
 
 final readonly class AssignExistingRole
@@ -39,7 +40,7 @@ final readonly class AssignExistingRole
             return false;
         }
 
-        if ($model === null) {
+        if ($model === null || ! method_exists($model, 'assignRole') || ! Guard::getNames($model)->contains($guard)) {
             return false;
         }
 

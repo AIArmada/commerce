@@ -135,3 +135,24 @@ it('assigns and revokes roles through the administration api', function (): void
 
     expect($user->fresh()->hasRole('api-assignable-role'))->toBeFalse();
 });
+
+it('rejects existing role assignments for a guard unsupported by the target model', function (): void {
+    $user = User::factory()->create();
+    $record = new RecordReference($user->getMorphClass(), (string) $user->getKey());
+    $role = Role::findOrCreate('unsupported-guard-role', 'unsupported-guard');
+    $api = app(RoleAdministrationApi::class);
+
+    expect($api->assignExistingRole($record, $role->name, 'unsupported-guard', null))->toBeFalse()
+        ->and($user->roles()->whereKey($role->getKey())->exists())->toBeFalse();
+});
+
+it('assigns an existing role for a supported guard idempotently', function (): void {
+    $user = User::factory()->create();
+    $record = new RecordReference($user->getMorphClass(), (string) $user->getKey());
+    $role = Role::findOrCreate('existing-valid-role', 'web');
+    $api = app(RoleAdministrationApi::class);
+
+    expect($api->assignExistingRole($record, $role->name, 'web', null))->toBeTrue()
+        ->and($api->assignExistingRole($record, $role->name, 'web', null))->toBeTrue()
+        ->and($user->roles()->whereKey($role->getKey())->count())->toBe(1);
+});
