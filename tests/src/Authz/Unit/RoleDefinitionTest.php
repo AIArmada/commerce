@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use AIArmada\Authz\Features\Authorization\Actions\AssignUserRole;
 use AIArmada\Authz\Features\Authorization\Actions\EnsurePermissions;
+use AIArmada\Authz\Features\Authorization\Actions\RevokeUserRole;
 use AIArmada\Authz\Features\Authorization\Api\RoleAdministrationApi;
 use AIArmada\Authz\Features\Authorization\Models\Permission;
 use AIArmada\Authz\Features\Authorization\Models\Role;
@@ -221,4 +223,18 @@ it('normalizes equivalent uuid selections without duplicating role or permission
 
     expect($user->fresh()->roles()->whereKey($role->id)->count())->toBe(1)
         ->and($user->fresh()->permissions()->whereKey($permission->id)->count())->toBe(1);
+});
+
+it('refuses role mutations on a different database connection', function (): void {
+    $user = User::factory()->create();
+    $role = Role::findOrCreate('connection-bound-role', 'web');
+    config()->set('database.connections.authz_other', config('database.connections.' . config('database.default')));
+    $user->setConnection('authz_other');
+
+    expect(fn () => app(AssignUserRole::class)->execute($user, (string) $role->getKey()))
+        ->toThrow(AuthorizationException::class, 'Authorization mutations require a shared database connection.')
+        ->and(fn () => app(RevokeUserRole::class)->execute($user, 'connection-bound-role'))
+        ->toThrow(AuthorizationException::class, 'Authorization mutations require a shared database connection.');
+
+    expect(DB::table('model_has_roles')->where('role_id', $role->getKey())->exists())->toBeFalse();
 });

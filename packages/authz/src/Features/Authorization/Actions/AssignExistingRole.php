@@ -68,7 +68,16 @@ final readonly class AssignExistingRole
         }
 
         $connection = $role->getConnection();
-        $inserted = $connection->transaction(function () use ($connection, $query, $role, $attributes): ?bool {
+
+        if ($model->getConnection() !== $connection) {
+            return false;
+        }
+
+        $inserted = $connection->transaction(function () use ($connection, $query, $role, $attributes, $model): ?bool {
+            if ($model->newQuery()->whereKey($model->getKey())->lockForUpdate()->first() === null) {
+                return null;
+            }
+
             if ((clone $query)->whereKey($role->getKey())->lockForUpdate()->first() === null) {
                 return null;
             }

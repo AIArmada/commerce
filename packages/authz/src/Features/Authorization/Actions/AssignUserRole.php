@@ -24,7 +24,14 @@ final readonly class AssignUserRole
         }
 
         $registrar = app(PermissionRegistrar::class);
-        (new Role)->getConnection()->transaction(function () use ($user, $roleId, $registrar): void {
+        $connection = (new Role)->getConnection();
+
+        if ($user->getConnection() !== $connection) {
+            throw new AuthorizationException('Authorization mutations require a shared database connection.');
+        }
+
+        $connection->transaction(function () use ($user, $roleId, $registrar): void {
+            $user->newQuery()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
             $role = Role::query()->whereKey($roleId)->lockForUpdate()->firstOrFail();
 
             if ($registrar->teams) {

@@ -52,10 +52,12 @@ final readonly class SyncUserPermissions
 
         $connection = $permissionModel->getConnection();
 
+        if ($user->getConnection() !== $connection) {
+            throw new AuthorizationException('Authorization mutations require a shared database connection.');
+        }
+
         [$added, $removed] = $connection->transaction(function () use ($user, $permissionIds, $guard, $permissionModel, $connection): array {
-            if ($user->getConnection() === $connection) {
-                $user->newQuery()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
-            }
+            $user->newQuery()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
 
             $eligible = $permissionModel->newQuery()->where('guard_name', $guard);
             if ($permissionIds !== []) {

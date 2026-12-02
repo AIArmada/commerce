@@ -58,14 +58,16 @@ final readonly class SyncUserRoles
         }
 
         $connection = $roleModel->getConnection();
+
+        if ($user->getConnection() !== $connection) {
+            throw new AuthorizationException('Authorization mutations require a shared database connection.');
+        }
         $teams = $this->registrar->teams;
         $teamsKey = $this->registrar->teamsKey;
         $teamId = $this->registrar->getPermissionsTeamId();
 
         [$added, $removed] = $connection->transaction(function () use ($user, $roleIds, $guard, $restrictToCurrentTeam, $scopeMode, $roleModel, $connection, $teams, $teamsKey, $teamId, $allowedScopeIds, $includeSuperAdmin): array {
-            if ($user->getConnection() === $connection) {
-                $user->newQuery()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
-            }
+            $user->newQuery()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
 
             $eligible = $roleModel->newQuery()->where('guard_name', $guard);
 
