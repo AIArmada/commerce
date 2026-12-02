@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Links\EntryPoints\Http;
 
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Links\Actions\BuildLinkDestination;
 use AIArmada\Links\Actions\RecordLinkClick;
 use AIArmada\Links\Actions\ResolveLink;
@@ -15,9 +16,11 @@ use AIArmada\Links\Events\LinkClickLimitReached;
 use AIArmada\Links\Events\LinkExpired;
 use AIArmada\Links\Exceptions\LinkUnavailableException;
 use AIArmada\Links\Models\Link;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\URL;
+use InvalidArgumentException;
 use Throwable;
 
 final class RedirectToLinkController
@@ -53,15 +56,59 @@ final class RedirectToLinkController
         } catch (Throwable $exception) {
             report($exception);
 
-            if ($link->max_clicks !== null) {
+            $fresh = $this->refreshAfterTrackingFailure($link);
+
+            if ($fresh->max_clicks !== null) {
                 abort(503, 'Unable to verify link availability.');
             }
+
+            $reason = app(ResolveLink::class)->blockedReasonFor($fresh);
+
+            if ($reason !== null) {
+                return $this->blockedResponse($fresh, $reason);
+            }
+
+            $link = $fresh;
+        }
+
+        if (! $this->isSafeFallback($link->destination_url)) {
+            return $this->blockedResponse($link, 'link_changed');
         }
 
         return redirect()->to(
             app(BuildLinkDestination::class)->handle($link, $request->query()),
             (int) config('links.defaults.redirect_status', 302),
         );
+    }
+
+    private function refreshAfterTrackingFailure(Link $link): Link
+    {
+        try {
+            $fresh = $link->newQuery()->withoutOwnerScope()->whereKey($link->getKey())->first();
+        } catch (Throwable $exception) {
+            report($exception);
+
+            abort(503, 'Unable to verify link availability.');
+        }
+
+        if (! $fresh instanceof Link
+            || $fresh->owner_type !== $link->owner_type
+            || $fresh->owner_id !== $link->owner_id
+            || $fresh->slug !== $link->slug
+            || $fresh->slug_prefix !== $link->slug_prefix
+            || $fresh->require_signature !== $link->require_signature
+            || $fresh->subject_type !== $link->subject_type
+            || $fresh->subject_id !== $link->subject_id) {
+            abort(410, 'Link is no longer available.');
+        }
+
+        try {
+            OwnerContext::fromTypeAndIdOrFail($fresh->owner_type, $fresh->owner_id);
+        } catch (ModelNotFoundException | InvalidArgumentException) {
+            abort(410, 'Link is no longer available.');
+        }
+
+        return $fresh;
     }
 
     private function blockedResponse(Link $link, string $reason): RedirectResponse

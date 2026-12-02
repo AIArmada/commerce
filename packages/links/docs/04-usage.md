@@ -49,7 +49,7 @@ Deactivation uses a `deactivated_at` toggle timestamp; expiry uses `expires_at`;
 - The link's `parameters` always win, so request query strings can never spoof them.
 - Incoming `?utm_*` query parameters override the destination’s matching parameters and defaults. The `utm_` prefix is matched case-insensitively; the remaining key must contain only ASCII letters, digits, or underscores. Keys retain their spelling, are at most 100 characters long, and values must be non-empty strings of at most 500 characters. Arrays and malformed keys or values are ignored.
 - Incoming ad click IDs (`gclid`, `fbclid`, `msclkid`, `ttclid`, and friends) pass through untouched.
-- The destination's own query parameters are preserved.
+- The destination's own query parameters are preserved byte-for-byte unless an incoming or baked parameter overrides that key. Repeated keys and encoded characters in untouched parameters remain intact.
 - The link's `utm_defaults` fill any remaining gaps.
 
 For example, `/go/camera-deal?utm_creative=hero-video&utm_audience=lookalike` forwards both custom UTMs to the merchant. Baked `parameters` still override incoming values for the same key. The `utm_defaults` field and click-record UTM columns continue to use the five standard UTMs.
@@ -58,7 +58,7 @@ Precedence is baked parameters, then incoming UTMs, then the destination’s exi
 
 Any other incoming query parameter is dropped: it is neither forwarded nor stored.
 
-Unknown slugs return `404`. Deactivated, expired, limit-reached, or gate-blocked links return `410`. If click recording fails, the failure is reported and the visitor is still redirected.
+Unknown slugs return `404`. Deactivated, expired, limit-reached, or gate-blocked links return `410`. If click recording fails, the failure is reported and the link is reloaded before redirecting. A changed identity or signature requirement prevents redirecting; deactivated or expired links and consumer gates are rechecked. Links with click limits, or links whose availability cannot be checked, fail closed with `503`.
 
 Add rate limiting through `routing.middleware` when the redirect route is public (for example `['web', 'throttle:120,1']`).
 

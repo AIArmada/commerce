@@ -3,8 +3,10 @@
 declare(strict_types=1);
 
 use AIArmada\Links\Actions\CreateLink;
+use AIArmada\Links\Contracts\UserAgentParserInterface;
 use AIArmada\Links\EntryPoints\Http\RedirectToLinkController;
 use AIArmada\Links\Events\LinkClicked;
+use AIArmada\Links\Models\Link;
 use AIArmada\Links\Models\LinkClick;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
@@ -177,3 +179,54 @@ test('disabled user agent tracking does not store the raw header or device infor
     $click = LinkClick::query()->sole();
     expect($click->user_agent)->toBeNull()->and($click->browser)->toBeNull()->and($click->device_type)->toBeNull();
 });
+
+test('preserves the exact destination query when no parameters are added', function (): void {
+    $destination = 'https://merchant.example/offer?tag=a&tag=b&merchant.key=a%20b&encoded=%2f&empty=#details';
+    CreateLink::run([
+        'name' => 'Exact query',
+        'slug' => 'exact-query',
+        'destination_url' => $destination,
+    ]);
+
+    $this->get('/go/exact-query?ignored=yes')->assertRedirect($destination);
+});
+
+test('preserves unrelated query bytes while replacing only overridden keys', function (): void {
+    CreateLink::run([
+        'name' => 'Query merge',
+        'slug' => 'query-merge',
+        'destination_url' => 'https://merchant.example/offer?tag=a&tag=b&merchant.key=a%20b&sub1=old&sub1%5B%5D=spoof&encoded=%2f#details',
+        'parameters' => ['sub1' => 'fixed'],
+    ]);
+
+    $this->get('/go/query-merge?sub1=incoming&utm_source=email')
+        ->assertRedirect('https://merchant.example/offer?tag=a&tag=b&merchant.key=a%20b&sub1=fixed&encoded=%2f&utm_source=email#details');
+});
+
+test('rechecks public link eligibility after a tracking failure', function (array $changes, int $status): void {
+    $link = CreateLink::run([
+        'name' => 'Tracking failure',
+        'slug' => 'tracking-failure',
+        'destination_url' => 'https://merchant.example/offer',
+    ]);
+
+    $parser = Mockery::mock(UserAgentParserInterface::class);
+    $parser->shouldReceive('parse')->once()->andReturnUsing(function () use ($link, $changes): never {
+        if ($changes !== []) {
+            Link::query()->withoutOwnerScope()->whereKey($link->id)->update($changes);
+        }
+
+        throw new RuntimeException('Tracking failed.');
+    });
+    app()->instance(UserAgentParserInterface::class, $parser);
+
+    $this->get('/go/tracking-failure')->assertStatus($status);
+
+    expect(LinkClick::query()->count())->toBe(0);
+})->with([
+    'uncapped' => [[], 302],
+    'new click cap' => [['max_clicks' => 1], 503],
+    'new signature requirement' => [['require_signature' => true], 410],
+    'deactivated' => [['deactivated_at' => '2020-01-01 00:00:00'], 410],
+    'expired' => [['expires_at' => '2020-01-01 00:00:00'], 410],
+]);

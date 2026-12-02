@@ -7,7 +7,7 @@ namespace AIArmada\Links\Actions;
 use AIArmada\CommerceSupport\Support\PublicHandle;
 use AIArmada\Links\Contracts\SlugGeneratorInterface;
 use AIArmada\Links\Models\Link;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -28,6 +28,7 @@ final class CreatePublicLink
     public function handle(array $attributes, string $style = 'short', ?string $handle = null, ?string $label = null, ?bool $requireHttps = null, ?array $allowedHosts = null, array $slugParameters = []): Link
     {
         Validator::make(['link_style' => $style], ['link_style' => ['required', 'in:short,branded']])->validate();
+        Validator::make($attributes, ['name' => ['required', 'string', 'max:255']])->validate();
         $prefix = null;
         $base = '';
 
@@ -68,9 +69,8 @@ final class CreatePublicLink
                 if (! isset($exception->errors()['slug'])) {
                     throw $exception;
                 }
-            } catch (QueryException $exception) {
-                if (! in_array((string) ($exception->errorInfo[0] ?? ''), ['23000', '23505'], true)
-                    || ! Link::query()->withoutOwnerScope()->where('slug', $slug)->exists()) {
+            } catch (UniqueConstraintViolationException $exception) {
+                if (! Link::query()->withoutOwnerScope()->where('slug', $slug)->exists()) {
                     throw $exception;
                 }
             }
