@@ -14,6 +14,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use RuntimeException;
 
 /**
  * Per-program, per-currency budget ledger.
@@ -219,18 +220,26 @@ final class RewardBudgetLedger
         $bucket = RewardBudgetBucketLedger::lock($programId, self::normalizeCurrency($currency));
 
         try {
-            $movement = DB::transaction(static fn (): RewardBudgetMovement => RewardBudgetMovement::query()->create([
-                'movement_key' => $movementKey,
-                'program_id' => $programId,
-                'currency' => self::normalizeCurrency($currency),
-                'kind' => $kind,
-                'award_id' => $awardId,
-                'amount_minor' => $amountMinor,
-                'actor_type' => $actorType,
-                'actor_id' => $actorId,
-                'actor_role' => $actorRole,
-                'decided_at' => $decided,
-            ]), 1);
+            $movement = DB::transaction(static function () use ($movementKey, $programId, $currency, $kind, $awardId, $amountMinor, $actorType, $actorId, $actorRole, $decided): RewardBudgetMovement {
+                    $record = new RewardBudgetMovement([
+                    'movement_key' => $movementKey,
+                    'program_id' => $programId,
+                    'currency' => self::normalizeCurrency($currency),
+                    'kind' => $kind,
+                    'award_id' => $awardId,
+                    'amount_minor' => $amountMinor,
+                    'actor_type' => $actorType,
+                    'actor_id' => $actorId,
+                    'actor_role' => $actorRole,
+                    'decided_at' => $decided,
+                ]);
+
+                    if (! $record->save()) {
+                        throw new RuntimeException('Budget movement creation was cancelled.');
+                    }
+
+                    return $record;
+                }, 1);
         } catch (QueryException $exception) {
             if (! RewardUniqueViolation::matches($exception)) {
                 throw $exception;

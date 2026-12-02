@@ -40,6 +40,10 @@ use AIArmada\Rewards\Features\Finance\Actions\RejectRewardPayeeAction;
 use AIArmada\Rewards\Features\Finance\Actions\RequestRewardPayoutAction;
 use AIArmada\Rewards\Features\Finance\Actions\SubmitRewardPayoutAction;
 use AIArmada\Rewards\Features\Finance\Actions\VerifyRewardPayeeAction;
+use AIArmada\Rewards\Features\Finance\Models\RewardBudgetBucket;
+use AIArmada\Rewards\Features\Finance\Models\RewardBudgetMovement;
+use AIArmada\Rewards\Features\Finance\Models\RewardFundingEntry;
+use AIArmada\Rewards\Features\Finance\Models\RewardFundingSource;
 use AIArmada\Rewards\Features\Finance\Persistence\RewardBudgetLedger;
 use AIArmada\Rewards\Features\Finance\Queries\FundedRewardFinancialReadinessChecker;
 use AIArmada\Rewards\Features\Finance\Queries\FundedRewardReadinessChecker;
@@ -650,4 +654,45 @@ it('keeps the budget bucket counters equal to the append-only ledger sums', func
         'net_spent' => 0,
         'available' => 4000,
     ]);
+});
+
+it('rolls back funding and budget movements when persistence is cancelled', function (): void {
+    [$program] = RewardLedgerFixtures::seedVersionedProgram('cancelled-finance', RewardProgramMode::Cash);
+    $id = (string) $program->getKey();
+    $staff = RewardLedgerFixtures::staffId();
+
+    RewardFundingSource::creating(static fn (RewardFundingSource $source): ?bool => $source->source_ref === 'cancelled-source' ? false : null);
+
+    try {
+        expect(fn () => RecordRewardFundingSourceAction::run('cancelled-source', 'MYR', 100, 'user', $staff, 'staff'))
+            ->toThrow(RuntimeException::class, 'Funding source creation was cancelled.');
+
+        expect(RewardFundingSource::query()->where('source_ref', 'cancelled-source')->exists())->toBeFalse();
+
+        RecordRewardFundingSourceAction::run('valid-source', 'MYR', 100, 'user', $staff, 'staff');
+        RewardFundingEntry::creating(static fn (): bool => false);
+
+        expect(fn () => RecordRewardFundingAction::run($id, 'MYR', 100, 'valid-source', 'user', $staff, 'staff'))
+            ->toThrow(RuntimeException::class, 'Funding allocation creation was cancelled.');
+
+        expect(RewardFundingEntry::query()->where('program_id', $id)->count())->toBe(0)
+            ->and(RewardBudgetBucket::query()->where('program_id', $id)->count())->toBe(0);
+    } finally {
+        RewardFundingSource::flushEventListeners();
+        RewardFundingEntry::flushEventListeners();
+        RewardFundingSource::clearBootedModels();
+    }
+
+    RewardBudgetBucket::updating(static fn (): bool => false);
+
+    try {
+        expect(fn () => DB::transaction(fn () => RewardBudgetLedger::append(
+            RewardBudgetMovementKind::Reserve, 'cancelled-budget-movement', $id, 'MYR', 20, null, 'user', $staff, 'staff', CarbonImmutable::now(),
+        )))->toThrow(RuntimeException::class, 'Budget movement counter update was cancelled.');
+
+        expect(RewardBudgetMovement::query()->where('program_id', $id)->count())->toBe(0);
+    } finally {
+        RewardBudgetBucket::flushEventListeners();
+        RewardBudgetBucket::clearBootedModels();
+    }
 });

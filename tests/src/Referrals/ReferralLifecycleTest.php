@@ -1701,3 +1701,11 @@ it('does not count an invite expiry when persistence is cancelled', function ():
         ReferralInvite::clearBootedModels();
     }
 });
+
+it('rejects malformed referral identifiers before querying UUID columns', function (): void {
+    $guard = app(ReferralProgramGuard::class);
+
+    expect(fn () => $guard->program('invalid-uuid'))->toThrow(ModelNotFoundException::class)
+        ->and(fn () => $guard->invite('invalid-uuid'))->toThrow(ModelNotFoundException::class)
+        ->and(fn () => $guard->reward('invalid-uuid'))->toThrow(ModelNotFoundException::class);
+});
