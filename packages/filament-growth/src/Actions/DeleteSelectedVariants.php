@@ -9,6 +9,7 @@ use AIArmada\Growth\Actions\SaveVariant;
 use AIArmada\Growth\Models\Variant;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 final readonly class DeleteSelectedVariants
 {
@@ -20,7 +21,7 @@ final readonly class DeleteSelectedVariants
         ExperimentAccess::authorize('deleteAny', Variant::class);
 
         foreach ($records as $record) {
-            if (! $record instanceof Variant) {
+            if (! $record instanceof Variant || ! $record->exists || ! Str::isUuid((string) $record->getKey())) {
                 throw new AuthorizationException('The growth variant selection contains an invalid record.');
             }
 

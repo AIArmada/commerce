@@ -52,7 +52,7 @@ final class SeatMapResource extends Resource
 
     public static function canView(Model $record): bool
     {
-        return FilamentPermission::hasAbility('seat-map.view') && OwnerUiScope::canAccessRecord($record);
+        return $record instanceof SeatMapModel && FilamentPermission::hasAbility('seat-map.view') && OwnerUiScope::canAccessRecord($record, includeGlobal: false);
     }
 
     public static function canCreate(): bool
@@ -62,12 +62,12 @@ final class SeatMapResource extends Resource
 
     public static function canEdit(Model $record): bool
     {
-        return FilamentPermission::hasAbility('seat-map.update') && OwnerUiScope::canMutateRecord($record);
+        return $record instanceof SeatMapModel && FilamentPermission::hasAbility('seat-map.update') && OwnerUiScope::canMutateRecord($record);
     }
 
     public static function canDelete(Model $record): bool
     {
-        return FilamentPermission::hasAbility('seat-map.delete') && OwnerUiScope::canMutateRecord($record);
+        return $record instanceof SeatMapModel && FilamentPermission::hasAbility('seat-map.delete') && OwnerUiScope::canMutateRecord($record);
     }
 
     public static function shouldRegisterNavigation(): bool

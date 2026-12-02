@@ -211,3 +211,22 @@ it('authorizes inherited event hosts for seat-map writes', function (): void {
         'status' => 'active',
     ], host: $event)))->toThrow(AuthorizationException::class);
 });
+
+it('does not grant direct access to global seat maps excluded by the resource query', function (): void {
+    config()->set('seating.owner.include_global', true);
+    $owner = TestOwner::query()->create(['name' => 'Tenant']);
+    $map = OwnerContext::withOwner(null, fn (): SeatMapModel => SeatMapModel::query()->create([
+        'name' => 'Global map',
+        'slug' => 'global-map-policy',
+    ]));
+
+    $this->actingAs(User::factory()->create());
+    Gate::define('seat-map.view', static fn (): bool => true);
+
+    OwnerContext::withOwner($owner, function () use ($map): void {
+        expect(SeatMapResource::getEloquentQuery()->whereKey($map->getKey())->exists())->toBeFalse()
+            ->and(SeatMapResource::canView($map))->toBeFalse();
+    });
+
+    expect(OwnerContext::withOwner(null, fn (): bool => SeatMapResource::canView($map)))->toBeTrue();
+});

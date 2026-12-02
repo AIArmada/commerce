@@ -288,3 +288,7 @@ describe('resource registry sanity', function (): void {
         );
     });
 });
+
+test('channel filters include the Laravel mail notification channel', function (): void {
+    expect(CommunicationFilterOptions::channels())->toHaveKey('mail');
+});

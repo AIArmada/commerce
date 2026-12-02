@@ -9,8 +9,10 @@ use AIArmada\FilamentRewards\Support\RewardAdminPresenter;
 use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
 use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 
 final readonly class RewardProgramOwnerQuery
 {
@@ -76,14 +78,27 @@ final readonly class RewardProgramOwnerQuery
             return null;
         }
 
-        $name = $this->query($ownerType)?->whereKey($value)->value($this->labelColumn($ownerType));
+        $query = $this->query($ownerType);
+
+        if ($query === null || ! $this->validId($query->getModel(), $value)) {
+            return null;
+        }
+
+        $name = $query->whereKey($value)->value($this->labelColumn($ownerType));
 
         return is_string($name) ? $name : null;
     }
 
     public function find(string $ownerType, string $id): ?Model
     {
-        return $id === '' ? null : $this->query($ownerType)?->whereKey($id)->first();
+        $query = $this->query($ownerType);
+
+        return $query !== null && $this->validId($query->getModel(), $id) ? $query->whereKey($id)->first() : null;
+    }
+
+    private function validId(Model $model, string $id): bool
+    {
+        return $id !== '' && (! in_array(HasUuids::class, class_uses_recursive($model), true) || Str::isUuid($id));
     }
 
     /**

@@ -451,6 +451,8 @@ it('rejects mixed experiment bulk deletes before deleting any selected records',
     [$globalExperiment] = filamentGrowth_createGlobalExperiment('Global Bulk Delete Experiment', 'G');
     expect(fn () => app(DeleteSelectedExperiments::class)->handle(collect([$ownedExperiment, $globalExperiment])))
         ->toThrow(AuthorizationException::class);
+    expect(fn () => app(DeleteSelectedExperiments::class)->handle(collect([$ownedExperiment, new Experiment])))
+        ->toThrow(AuthorizationException::class);
 
     expect(Experiment::query()->withoutOwnerScope()->whereKey($ownedExperiment->getKey())->exists())->toBeTrue()
         ->and(Experiment::query()->withoutOwnerScope()->whereKey($globalExperiment->getKey())->exists())->toBeTrue();
@@ -474,6 +476,8 @@ it('rejects mixed variant bulk deletes before deleting any selected records', fu
     [, $ownedVariant] = filamentGrowth_createExperimentForOwner($owner, 'Owned Bulk Delete Variant', 'O');
     [, $globalVariant] = filamentGrowth_createGlobalExperiment('Global Bulk Delete Variant', 'G');
     expect(fn () => app(DeleteSelectedVariants::class)->handle(collect([$ownedVariant, $globalVariant])))
+        ->toThrow(AuthorizationException::class);
+    expect(fn () => app(DeleteSelectedVariants::class)->handle(collect([$ownedVariant, new Variant])))
         ->toThrow(AuthorizationException::class);
 
     expect(Variant::query()->withoutOwnerScope()->whereKey($ownedVariant->getKey())->exists())->toBeTrue()
