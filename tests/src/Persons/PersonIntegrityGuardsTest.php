@@ -13,6 +13,7 @@ use AIArmada\Persons\Features\Credentials\Models\CredentialAssignment;
 use AIArmada\Persons\Features\Credentials\Models\CredentialDefinition;
 use AIArmada\Persons\Features\Identity\Actions\CreatePersonAction;
 use AIArmada\Persons\Features\Identity\Actions\DeletePersonAction;
+use AIArmada\Persons\Features\Identity\Actions\ReorderFeaturedPersonsAction;
 use AIArmada\Persons\Features\Identity\Actions\SavePersonName;
 use AIArmada\Persons\Features\Identity\Models\PersonName;
 use AIArmada\Persons\Features\Titles\Actions\AssignTitleAction;
@@ -398,4 +399,16 @@ it('rejects malformed title categories without querying UUID columns', function 
         'usage_position' => TitleUsagePosition::BeforeName,
         'sort_order' => 1,
     ]))->toThrow(ValidationException::class);
+});
+
+it('rejects non-string title categories and malformed featured order payloads', function (): void {
+    expect(fn () => app(ReorderTitleAction::class)->create([
+        'category_id' => ['invalid'],
+        'name' => 'Invalid category shape',
+        'usage_position' => TitleUsagePosition::BeforeName,
+    ]))->toThrow(ValidationException::class)
+        ->and(fn () => app(ReorderFeaturedPersonsAction::class)->handle(Person::class, [['invalid']]))
+        ->toThrow(ValidationException::class)
+        ->and(fn () => app(ReorderFeaturedPersonsAction::class)->handle(Person::class, ['invalid-uuid']))
+        ->toThrow(ValidationException::class);
 });

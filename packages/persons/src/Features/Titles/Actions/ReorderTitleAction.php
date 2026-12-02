@@ -22,9 +22,11 @@ final class ReorderTitleAction
     public function create(array $attributes): Title
     {
         return (new Title)->getConnection()->transaction(function () use ($attributes): Title {
+            $categoryId = $this->categoryId($attributes['category_id'] ?? null);
+            $attributes['category_id'] = $categoryId;
             $title = new Title;
             $title->fill($attributes);
-            $this->lockCategories([(string) $title->category_id]);
+            $this->lockCategories([$categoryId]);
 
             $titles = $this->scope($title)->lockForUpdate()->get();
             $ordered = $this->insertAt($titles, $title, (int) ($attributes['sort_order'] ?? 1));
@@ -47,10 +49,11 @@ final class ReorderTitleAction
     public function update(Title $title, array $attributes): Title
     {
         return $title->getConnection()->transaction(function () use ($title, $attributes): Title {
-            $originalCategory = (string) $title->getRawOriginal('category_id');
+            $originalCategory = $this->categoryId($title->getRawOriginal('category_id'));
             $requestedCategory = array_key_exists('category_id', $attributes)
-                ? (string) $attributes['category_id']
+                ? $this->categoryId($attributes['category_id'])
                 : $originalCategory;
+            $attributes['category_id'] = $requestedCategory;
 
             $this->lockCategories([$originalCategory, $requestedCategory]);
 
@@ -108,15 +111,18 @@ final class ReorderTitleAction
         });
     }
 
+    private function categoryId(mixed $value): string
+    {
+        if (! is_string($value) || ! Str::isUuid($value)) {
+            throw ValidationException::withMessages(['category_id' => 'The selected title category does not exist.']);
+        }
+
+        return mb_strtolower($value);
+    }
+
     /** @param list<string> $categoryIds */
     private function lockCategories(array $categoryIds): void
     {
-        foreach ($categoryIds as $categoryId) {
-            if (! Str::isUuid($categoryId)) {
-                throw ValidationException::withMessages(['category_id' => 'The selected title category does not exist.']);
-            }
-        }
-
         $categoryIds = array_values(array_unique($categoryIds));
         $categories = TitleCategory::query()
             ->whereKey($categoryIds)

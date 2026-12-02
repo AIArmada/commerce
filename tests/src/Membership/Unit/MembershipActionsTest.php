@@ -242,3 +242,22 @@ it('refuses to silently downgrade an existing member through add-member', functi
     expect($pivot)->not->toBeNull()
         ->role->toBe(MemberRole::Admin->spatieRoleName());
 });
+
+it('rejects an unsaved subject with an existing subject key', function (): void {
+    $subject = new TestSubject;
+    $subject->setAttribute($subject->getKeyName(), $this->subject->getKey());
+
+    expect(fn () => AddMemberAction::make()->handle($subject, $this->user, MemberRole::Viewer))
+        ->toThrow(InvalidArgumentException::class, 'A persisted membership subject is required.')
+        ->and($this->subject->members()->count())->toBe(0);
+});
+
+it('rejects a member from another database connection before mutating memberships', function (): void {
+    config()->set('database.connections.membership_other', config('database.connections.' . config('database.default')));
+    $user = clone $this->user;
+    $user->setConnection('membership_other');
+
+    expect(fn () => AddMemberAction::make()->handle($this->subject, $user, MemberRole::Viewer))
+        ->toThrow(InvalidArgumentException::class, 'Membership writes require the member and subject to share a database connection.')
+        ->and($this->subject->members()->count())->toBe(0);
+});

@@ -6,6 +6,7 @@ namespace AIArmada\Membership\Support;
 
 use Closure;
 use Illuminate\Database\Eloquent\Model;
+use InvalidArgumentException;
 use LogicException;
 
 final class LockedMembershipSubject
@@ -39,6 +40,10 @@ final class LockedMembershipSubject
             $subject->subject();
 
             return $operation($subject);
+        }
+
+        if (! $subject->exists || $subject->getKey() === null || $subject->getKey() === '') {
+            throw new InvalidArgumentException('A persisted membership subject is required.');
         }
 
         return $subject->getConnection()->transaction(static function () use ($subject, $operation): mixed {

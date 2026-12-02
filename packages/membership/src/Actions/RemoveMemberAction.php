@@ -14,6 +14,7 @@ use AIArmada\Membership\Support\MembershipSubjectGuard;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 final class RemoveMemberAction
 {
@@ -50,7 +51,9 @@ final class RemoveMemberAction
                 $subject->assertMemberCanBeRemoved(MembershipIdentityMapper::fromModel($member), $role?->value);
             }
 
-            $this->members->relationForMember($subject, $user)->detach($user->getKey());
+            if ($this->members->relationForMember($subject, $user)->detach($user->getKey()) !== 1) {
+                throw new RuntimeException('Membership removal was cancelled.');
+            }
 
             if ($role !== null) {
                 $this->roleSync->revokeFromUser($subject, $user, $role);

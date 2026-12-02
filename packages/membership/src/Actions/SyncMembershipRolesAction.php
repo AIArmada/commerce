@@ -142,6 +142,10 @@ final readonly class SyncMembershipRolesAction
 
     private function subjectTeamId(Model $subject): int | string | null
     {
+        if (! $subject->exists || $subject->getKey() === null || $subject->getKey() === '') {
+            throw new LogicException('A persisted membership subject is required.');
+        }
+
         if (! config('membership.features.team_scoped_roles', true)) {
             return null;
         }

@@ -8,7 +8,6 @@ use AIArmada\Organizations\Authorization\OrganizationAuthorization;
 use AIArmada\Organizations\Models\Organization;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
@@ -23,7 +22,7 @@ final readonly class UpdateOrganizationAction
      */
     public function handle(Organization $organization, Model $actor, array $attributes): Organization
     {
-        return DB::transaction(function () use ($organization, $actor, $attributes): Organization {
+        return $organization->getConnection()->transaction(function () use ($organization, $actor, $attributes): Organization {
             $locked = $organization->newQuery()->whereKey($organization->getKey())->lockForUpdate()->firstOrFail();
             $this->authorization->authorize($actor, $locked, 'organization.update');
 
@@ -47,7 +46,7 @@ final readonly class UpdateOrganizationAction
                     throw new InvalidArgumentException('An organization slug of at most 255 characters is required.');
                 }
 
-                if (Organization::query()
+                if ($locked->newQuery()
                     ->where('slug', $canonical)
                     ->whereKeyNot($locked->getKey())
                     ->exists()) {

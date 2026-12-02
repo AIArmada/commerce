@@ -10,7 +10,6 @@ use AIArmada\Organizations\Extensions\OrganizationLifecycleHook;
 use AIArmada\Organizations\Models\Organization;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
@@ -25,7 +24,7 @@ final class MakeOrganizationPrivateAction
 
     public function handle(Organization $organization, Model $actor): Organization
     {
-        return DB::transaction(function () use ($actor, $organization): Organization {
+        return $organization->getConnection()->transaction(function () use ($actor, $organization): Organization {
             $locked = $organization->newQuery()->whereKey($organization->getKey())->lockForUpdate()->firstOrFail();
             $organization->setRawAttributes($locked->getAttributes(), true)->unsetRelations();
             $this->authorization->authorize($actor, $organization, OrganizationVisibility::Private);
@@ -40,7 +39,7 @@ final class MakeOrganizationPrivateAction
                 if (! $organization->save()) {
                     throw new RuntimeException('Organization save was cancelled.');
                 }
-                DB::afterCommit(fn () => $this->lifecycleHook->visibilityChanged($organization, $from, OrganizationVisibility::Private, $actor));
+                $organization->getConnection()->afterCommit(fn () => $this->lifecycleHook->visibilityChanged($organization, $from, OrganizationVisibility::Private, $actor));
             }
 
             return $organization;
