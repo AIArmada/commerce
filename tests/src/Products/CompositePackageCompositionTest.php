@@ -693,3 +693,13 @@ it('rejects changes to published package currency or tax treatment that invalida
         ->toThrow(InvalidCompositePackageException::class, 'tax treatment')
         ->and($parent->refresh()->is_taxable)->toBeTrue();
 });
+
+it('rejects malformed composite component identifiers before database lookup', function (): void {
+    $parent = makeCompositeParent();
+    $component = makeComponentProduct();
+
+    expect(fn () => app(ReplaceProductComponents::class)->handle($parent, [['component_product_id' => 'invalid']]))
+        ->toThrow(InvalidCompositePackageException::class, 'Component product ID must be a UUID.')
+        ->and(fn () => app(ReplaceProductComponents::class)->handle($parent, [['component_product_id' => $component->id, 'variant_id' => 'invalid']]))
+        ->toThrow(InvalidCompositePackageException::class, 'Component variant ID must be a UUID.');
+});

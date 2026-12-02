@@ -16,6 +16,7 @@ use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
+use RuntimeException;
 
 function lifecycleOwner(): User
 {
@@ -183,5 +184,24 @@ describe('Growth lifecycle rules', function (): void {
             'position' => 1,
             'status' => 'invalid',
         ])))->toThrow(ValidationException::class);
+    });
+});
+
+it('does not report cancelled growth writes as successful', function (): void {
+    config()->set('growth.owner.enabled', true);
+    config()->set('signals.owner.enabled', true);
+    $owner = lifecycleOwner();
+    $property = lifecycleProperty($owner);
+    $experiment = lifecycleExperiment($owner, $property);
+    $variant = lifecycleVariant($owner, $experiment);
+
+    Experiment::saving(static fn (): bool => false);
+    Variant::saving(static fn (): bool => false);
+
+    OwnerContext::withOwner($owner, function () use ($owner, $property, $experiment, $variant): void {
+        expect(fn () => lifecycleExperiment($owner, $property))->toThrow(RuntimeException::class, 'Experiment persistence was cancelled.')
+            ->and(fn () => app(SaveExperiment::class)->setRunning((string) $experiment->getKey(), false))->toThrow(RuntimeException::class, 'Experiment persistence was cancelled.')
+            ->and(fn () => app(SaveVariant::class)->update((string) $variant->getKey(), ['name' => 'Vetoed']))->toThrow(RuntimeException::class, 'Variant persistence was cancelled.')
+            ->and($experiment->fresh()->status)->toBe(ExperimentStatus::Active);
     });
 });

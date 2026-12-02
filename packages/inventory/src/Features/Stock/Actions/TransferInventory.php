@@ -16,8 +16,8 @@ use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
@@ -44,11 +44,18 @@ final class TransferInventory
             throw new InvalidArgumentException('Quantity must be positive');
         }
 
+        if (! Str::isUuid($fromLocationId) || ! Str::isUuid($toLocationId)) {
+            throw new InvalidArgumentException('Location IDs must be UUIDs');
+        }
+
+        $fromLocationId = mb_strtolower($fromLocationId);
+        $toLocationId = mb_strtolower($toLocationId);
+
         if ($fromLocationId === $toLocationId) {
             throw new InvalidArgumentException('Source and destination locations must be different');
         }
 
-        return DB::transaction(function () use ($model, $fromLocationId, $toLocationId, $quantity, $note, $userId, $occurredAt): InventoryMovement {
+        return (new InventoryLevel)->getConnection()->transaction(function () use ($model, $fromLocationId, $toLocationId, $quantity, $note, $userId, $occurredAt): InventoryMovement {
             if (InventoryOwnerScope::isEnabled()
                 && InventoryOwnerScope::forMutation(InventoryLocation::query())->whereIn('id', [$fromLocationId, $toLocationId])->count() !== 2) {
                 throw new AuthorizationException('Cross-owner inventory movements are not allowed.');

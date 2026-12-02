@@ -152,3 +152,16 @@ it('rolls back cancelled pricing writes including default list demotion', functi
         ->and($list->fresh()->is_default)->toBeTrue()
         ->and($price->fresh()->amount)->toBe(900);
 });
+
+it('rolls back price list children when deletion of their parent is vetoed', function (): void {
+    config()->set('pricing.owner.enabled', false);
+    $list = app(CreatePriceList::class)->execute(['name' => 'Vetoed deletion', 'slug' => 'vetoed-deletion', 'currency' => 'MYR']);
+    $product = Product::query()->create(['name' => 'Vetoed priceable', 'price' => 1000]);
+    $price = app(EnsureListPrice::class)->execute($list, $product->getMorphClass(), $product->id, 1000, null, 'MYR');
+
+    PriceList::deleting(static fn (PriceList $record): bool => $record->getKey() !== $list->getKey());
+
+    expect(fn () => app(DeletePriceList::class)->execute($list))->toThrow(RuntimeException::class, 'Pricing record deletion was cancelled.')
+        ->and(PriceList::query()->whereKey($list->id)->exists())->toBeTrue()
+        ->and(Price::query()->whereKey($price->id)->exists())->toBeTrue();
+});

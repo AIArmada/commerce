@@ -26,6 +26,13 @@ describe('TransferInventory', function (): void {
         ]);
     });
 
+    it('rejects malformed and case-equivalent location identifiers', function (): void {
+        expect(fn () => $this->action->handle($this->item, 'invalid', $this->toLocation->id, 1))
+            ->toThrow(InvalidArgumentException::class, 'Location IDs must be UUIDs')
+            ->and(fn () => $this->action->handle($this->item, $this->fromLocation->id, mb_strtoupper($this->fromLocation->id), 1))
+            ->toThrow(InvalidArgumentException::class, 'Source and destination locations must be different');
+    });
+
     it('transfers inventory between locations', function (): void {
         Event::fake();
 
