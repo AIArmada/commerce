@@ -74,3 +74,35 @@ it('does not delete other collections items when one collection is deleted', fun
 
     expect(BookmarkCollectionItem::query()->count())->toBe(1);
 });
+
+it('preserves a collection and its items if either deletion is cancelled', function (string $target): void {
+    $bookmark = Bookmark::query()->create([
+        'bookmarker_type' => $this->owner->getMorphClass(),
+        'bookmarker_id' => $this->owner->getKey(),
+        'bookmarkable_type' => $this->owner->getMorphClass(),
+        'bookmarkable_id' => $this->owner->getKey(),
+        'status' => BookmarkStatus::Active,
+    ]);
+    $collection = BookmarkCollection::query()->create([
+        'name' => 'Cancelled Cascade',
+        'visibility' => BookmarkCollection::VISIBILITY_PRIVATE,
+        'status' => BookmarkCollectionStatus::Active,
+    ]);
+    $item = BookmarkCollectionItem::query()->create([
+        'bookmark_collection_id' => $collection->id,
+        'bookmark_id' => $bookmark->id,
+    ]);
+
+    if ($target === 'item') {
+        BookmarkCollectionItem::deleting(static fn (): bool => false);
+
+        expect(fn () => $collection->delete())->toThrow(RuntimeException::class, 'Bookmark collection item deletion was cancelled.');
+    } else {
+        BookmarkCollection::deleting(static fn (): bool => false);
+
+        expect($collection->delete())->toBeFalse();
+    }
+
+    expect($collection->fresh())->not->toBeNull()
+        ->and($item->fresh())->not->toBeNull();
+})->with(['item', 'collection']);

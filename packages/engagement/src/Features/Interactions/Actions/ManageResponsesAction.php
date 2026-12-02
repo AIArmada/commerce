@@ -15,7 +15,7 @@ use AIArmada\Engagement\Features\Interactions\Models\Response;
 use AIArmada\Engagement\Support\EngagementModelGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use RuntimeException;
 
 final readonly class ManageResponsesAction
@@ -156,11 +156,7 @@ final readonly class ManageResponsesAction
 
                 return $response;
             });
-        } catch (QueryException $exception) {
-            if (! $this->isUniqueConstraintViolation($exception)) {
-                throw $exception;
-            }
-
+        } catch (UniqueConstraintViolationException $exception) {
             $existing = Response::query()->forOwner()
                 ->where('responder_type', $actorIdentity['type'])
                 ->where('responder_id', $actorIdentity['id'])
@@ -225,10 +221,5 @@ final readonly class ManageResponsesAction
         if (! $allowed) {
             throw new AuthorizationException($message);
         }
-    }
-
-    private function isUniqueConstraintViolation(QueryException $exception): bool
-    {
-        return in_array((string) ($exception->errorInfo[0] ?? $exception->getCode()), ['23000', '23505'], true);
     }
 }

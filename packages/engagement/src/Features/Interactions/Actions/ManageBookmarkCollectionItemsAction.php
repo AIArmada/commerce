@@ -123,7 +123,7 @@ final readonly class ManageBookmarkCollectionItemsAction
     private function lockCollection(string $id): BookmarkCollection
     {
         if (BookmarkCollection::ownerScopeConfig()->enabled) {
-            OwnerWriteGuard::findOrFailForOwner(BookmarkCollection::class, $id);
+            return OwnerWriteGuard::findOrFailForOwner(BookmarkCollection::class, $id, lockForUpdate: true);
         }
 
         return BookmarkCollection::query()->forOwner()->whereKey($id)->lockForUpdate()->firstOrFail();
@@ -132,11 +132,9 @@ final readonly class ManageBookmarkCollectionItemsAction
     /** @param array{type: string, id: string} $identity */
     private function lockBookmark(string $id, array $identity): Bookmark
     {
-        if (Bookmark::ownerScopeConfig()->enabled) {
-            OwnerWriteGuard::findOrFailForOwner(Bookmark::class, $id);
-        }
-
-        $bookmark = Bookmark::query()->forOwner()->whereKey($id)->lockForUpdate()->firstOrFail();
+        $bookmark = Bookmark::ownerScopeConfig()->enabled
+            ? OwnerWriteGuard::findOrFailForOwner(Bookmark::class, $id, lockForUpdate: true)
+            : Bookmark::query()->whereKey($id)->lockForUpdate()->firstOrFail();
         $this->assertBookmarker($bookmark, $identity);
 
         return $bookmark;

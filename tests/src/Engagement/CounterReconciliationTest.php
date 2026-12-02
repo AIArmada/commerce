@@ -48,3 +48,26 @@ it('reconciles keyed response and reaction counters after direct writes', functi
         ->and($counters->value($subject, 'reactions'))->toBe(1)
         ->and($counters->value($subject, 'reactions', 'love'))->toBe(1);
 });
+
+it('rolls back recalculation when a keyed counter write is cancelled', function (): void {
+    $actor = engagementActor();
+    $subject = engagementSubject();
+
+    Response::query()->create([
+        'responder_type' => $actor->getMorphClass(),
+        'responder_id' => $actor->getKey(),
+        'respondable_type' => $subject->getMorphClass(),
+        'respondable_id' => $subject->getKey(),
+        'response_type' => 'interested',
+        'status' => ResponseStatus::Active,
+        'visibility' => 'public',
+    ]);
+
+    $counters = app(UpdateEngagementCountersAction::class);
+    EngagementCounter::saving(static fn (EngagementCounter $counter): ?bool => $counter->counter_key === 'interested' ? false : null);
+
+    expect(fn () => $counters->recalculateResponses($subject))
+        ->toThrow(RuntimeException::class, 'Engagement counter write was cancelled.');
+
+    expect(EngagementCounter::query()->count())->toBe(0);
+});

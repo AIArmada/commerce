@@ -15,7 +15,7 @@ use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
 use AIArmada\Engagement\Support\EngagementModelGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use RuntimeException;
 
 final readonly class ManageBookmarksAction
@@ -106,11 +106,7 @@ final readonly class ManageBookmarksAction
 
                 return $bookmark;
             });
-        } catch (QueryException $exception) {
-            if (! $this->isUniqueConstraintViolation($exception)) {
-                throw $exception;
-            }
-
+        } catch (UniqueConstraintViolationException $exception) {
             $existing = Bookmark::query()->forOwner()
                 ->where('bookmarker_type', $actorIdentity['type'])
                 ->where('bookmarker_id', $actorIdentity['id'])
@@ -209,10 +205,5 @@ final readonly class ManageBookmarksAction
         if (! $allowed) {
             throw new AuthorizationException($message);
         }
-    }
-
-    private function isUniqueConstraintViolation(QueryException $exception): bool
-    {
-        return in_array((string) ($exception->errorInfo[0] ?? $exception->getCode()), ['23000', '23505'], true);
     }
 }

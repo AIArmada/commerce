@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use AIArmada\Engagement\Features\Counters\Actions\UpdateEngagementCountersAction;
+use AIArmada\Engagement\Features\Counters\Models\EngagementCounter;
 use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
+use AIArmada\Engagement\Features\Interactions\Models\Follow;
 use AIArmada\Engagement\Features\Interactions\Models\Reaction;
 
 beforeEach(function (): void {
@@ -57,4 +59,24 @@ it('keeps reaction counters unchanged when removal is vetoed', function (): void
         ->toThrow(RuntimeException::class, 'Reaction removal was cancelled.');
 
     expect($this->counters->value($this->subject, 'reactions'))->toBe(1);
+});
+
+it('rolls back follow creation when counter persistence is cancelled', function (): void {
+    EngagementCounter::saving(static fn (): bool => false);
+
+    expect(fn () => $this->manager->follow($this->actor, $this->subject))
+        ->toThrow(RuntimeException::class, 'Engagement counter write was cancelled.');
+
+    expect(Follow::query()->count())->toBe(0)
+        ->and(EngagementCounter::query()->count())->toBe(0);
+});
+
+it('rolls back aggregate and keyed counters when a keyed reaction counter is cancelled', function (): void {
+    EngagementCounter::saving(static fn (EngagementCounter $counter): ?bool => $counter->counter_key === 'like' ? false : null);
+
+    expect(fn () => $this->manager->react($this->actor, $this->subject, 'like'))
+        ->toThrow(RuntimeException::class, 'Engagement counter write was cancelled.');
+
+    expect(Reaction::query()->count())->toBe(0)
+        ->and(EngagementCounter::query()->count())->toBe(0);
 });

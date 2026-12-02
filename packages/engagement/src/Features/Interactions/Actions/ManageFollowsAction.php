@@ -16,7 +16,7 @@ use AIArmada\Engagement\Features\Interactions\Models\Follow;
 use AIArmada\Engagement\Support\EngagementModelGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use RuntimeException;
 
 final readonly class ManageFollowsAction
@@ -114,11 +114,7 @@ final readonly class ManageFollowsAction
 
                 return $follow;
             });
-        } catch (QueryException $exception) {
-            if (! $this->isUniqueConstraintViolation($exception)) {
-                throw $exception;
-            }
-
+        } catch (UniqueConstraintViolationException $exception) {
             $existing = Follow::query()->forOwner()
                 ->where('follower_type', $actorIdentity['type'])
                 ->where('follower_id', $actorIdentity['id'])
@@ -263,10 +259,5 @@ final readonly class ManageFollowsAction
         if (! $allowed) {
             throw new AuthorizationException($message);
         }
-    }
-
-    private function isUniqueConstraintViolation(QueryException $exception): bool
-    {
-        return in_array((string) ($exception->errorInfo[0] ?? $exception->getCode()), ['23000', '23505'], true);
     }
 }

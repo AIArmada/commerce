@@ -22,7 +22,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use RuntimeException;
 
 final readonly class ManageSubscriptionsAction implements WritesSubscriptionRecords
@@ -127,14 +127,11 @@ final readonly class ManageSubscriptionsAction implements WritesSubscriptionReco
 
                 return $subscription;
             });
-        } catch (QueryException $exception) {
-            if (! $this->isUniqueConstraintViolation($exception)) {
-                throw $exception;
-            }
-
+        } catch (UniqueConstraintViolationException $exception) {
             $existing = $this->findMatchingSubscription($subscriber, $subject, $subscriptionType, $criteria);
 
-            if ($existing instanceof Subscription) {
+            if ($existing instanceof Subscription && $existing->status === SubscriptionStatus::Active
+                && ($existing->expires_at === null || $existing->expires_at->isFuture())) {
                 return $existing;
             }
 
@@ -197,11 +194,9 @@ final readonly class ManageSubscriptionsAction implements WritesSubscriptionReco
     private function transition(Subscription $subscription, SubscriptionStatus $from, SubscriptionStatus $to): Subscription
     {
         return $subscription->getConnection()->transaction(function () use ($subscription, $from, $to): Subscription {
-            if (Subscription::ownerScopeConfig()->enabled) {
-                OwnerWriteGuard::findOrFailForOwner(Subscription::class, $subscription->getKey());
-            }
-
-            $locked = Subscription::query()->whereKey($subscription->getKey())->lockForUpdate()->firstOrFail();
+            $locked = Subscription::ownerScopeConfig()->enabled
+                ? OwnerWriteGuard::findOrFailForOwner(Subscription::class, $subscription->getKey(), lockForUpdate: true)
+                : Subscription::query()->whereKey($subscription->getKey())->lockForUpdate()->firstOrFail();
 
             if ($locked->status !== $from || ($locked->expires_at !== null && ! $locked->expires_at->isFuture())) {
                 return $locked;
@@ -378,11 +373,6 @@ final readonly class ManageSubscriptionsAction implements WritesSubscriptionReco
         }
 
         return true;
-    }
-
-    private function isUniqueConstraintViolation(QueryException $exception): bool
-    {
-        return in_array((string) ($exception->errorInfo[0] ?? $exception->getCode()), ['23000', '23505'], true);
     }
 
     /**
