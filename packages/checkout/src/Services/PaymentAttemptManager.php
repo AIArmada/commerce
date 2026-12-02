@@ -247,11 +247,15 @@ final class PaymentAttemptManager
             return PaymentAttemptOutcome::Reconcile;
         }
 
-        if (($outcome['uncertain'] ?? false) === true) {
+        if (($outcome['uncertain'] ?? false) !== false) {
             return PaymentAttemptOutcome::Reconcile;
         }
 
-        $status = PaymentStatus::tryFrom((string) ($outcome['status'] ?? '')) ?? PaymentStatus::Failed;
+        $status = is_string($outcome['status'] ?? null) ? PaymentStatus::tryFrom($outcome['status']) : null;
+
+        if ($status === null) {
+            return PaymentAttemptOutcome::Reconcile;
+        }
 
         if (in_array($status, [PaymentStatus::Failed, PaymentStatus::Cancelled], true)) {
             return PaymentAttemptOutcome::DefinitiveFailure;

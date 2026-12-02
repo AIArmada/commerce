@@ -3,10 +3,12 @@
 declare(strict_types=1);
 
 use AIArmada\Checkout\Data\PaymentResult;
+use AIArmada\Checkout\Enums\PaymentAttemptOutcome;
 use AIArmada\Checkout\Exceptions\PaymentException;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
 use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
+use AIArmada\Checkout\Services\PaymentAttemptManager;
 use AIArmada\Checkout\States\PaymentFailed;
 use AIArmada\Checkout\States\Processing;
 use AIArmada\Checkout\Steps\ProcessPaymentStep;
@@ -47,3 +49,30 @@ it('claims each attempt once and enforces the retry limit', function (): void {
 
     expect($session->fresh()->payment_attempts)->toBe(1);
 });
+
+it('does not authorize a replacement charge from an unrecognized attempt outcome', function (array $outcome): void {
+    $session = CheckoutSession::forceCreate([
+        'cart_id' => 'invalid-payment-outcome',
+        'status' => Processing::class,
+        'selected_payment_gateway' => 'chip',
+        'payment_attempts' => 1,
+        'payment_data' => [
+            'payment_attempt' => ['number' => 1, 'gateway' => 'chip'],
+            'payment_attempt_outcome' => ['number' => 1, ...$outcome],
+        ],
+    ]);
+
+    $manager = app(PaymentAttemptManager::class);
+
+    expect($manager->outcomeClassification($session))->toBe(PaymentAttemptOutcome::Reconcile)
+        ->and($manager->outcomeClassification($session)->requiresNewAttemptBudget())->toBeFalse();
+
+    $manager->claim($session, 'chip');
+
+    expect($session->fresh()->payment_attempts)->toBe(1);
+})->with([
+    'missing status' => [[]],
+    'unknown status' => [['status' => 'unrecognized']],
+    'non-string status' => [['status' => ['failed']]],
+    'invalid uncertainty flag' => [['status' => 'failed', 'uncertain' => 'true']],
+]);
