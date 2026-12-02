@@ -10,6 +10,7 @@ use AIArmada\Jnt\Enums\CancellationReason;
 use AIArmada\Jnt\Features\Orders\Api\CancelStoredOrder;
 use AIArmada\Jnt\Features\Orders\Models\JntOrder;
 use AIArmada\Jnt\Services\JntExpressService;
+use Illuminate\Support\Facades\Gate;
 
 uses(FilamentJntTestCase::class);
 
@@ -58,6 +59,7 @@ it('cancels an order and updates the record when authenticated', function (): vo
     ]);
 
     $this->actingAs($user);
+    Gate::before(static fn (mixed $actor, string $ability): ?bool => $ability === 'update' ? true : null);
 
     $captured = [];
 
@@ -113,6 +115,7 @@ it('does not cancel when a cancellation reason is missing', function (): void {
     ]);
 
     $this->actingAs($user);
+    Gate::before(static fn (mixed $actor, string $ability): ?bool => $ability === 'update' ? true : null);
 
     $order = JntOrder::query()->create([
         'order_id' => 'ORD-5',
@@ -141,6 +144,7 @@ it('does not cancel when Other is selected without details', function (): void {
     ]);
 
     $this->actingAs($user);
+    Gate::before(static fn (mixed $actor, string $ability): ?bool => $ability === 'update' ? true : null);
 
     $order = JntOrder::query()->create([
         'order_id' => 'ORD-6',
@@ -169,6 +173,7 @@ it('rejects tampered cancellation reasons that are not in the supported enum lis
     ]);
 
     $this->actingAs($user);
+    Gate::before(static fn (mixed $actor, string $ability): ?bool => $ability === 'update' ? true : null);
 
     $called = false;
 
@@ -210,6 +215,7 @@ it('rejects oversized custom cancellation details', function (): void {
     ]);
 
     $this->actingAs($user);
+    Gate::before(static fn (mixed $actor, string $ability): ?bool => $ability === 'update' ? true : null);
 
     $called = false;
 
@@ -254,6 +260,7 @@ it('handles service exceptions and shows a failure notification', function (): v
     ]);
 
     $this->actingAs($user);
+    Gate::before(static fn (mixed $actor, string $ability): ?bool => $ability === 'update' ? true : null);
 
     app()->bind(JntExpressService::class, fn () => new class
     {
@@ -296,6 +303,7 @@ it('blocks cancelling global rows without explicit global context', function ():
     ]);
 
     $this->actingAs($user);
+    Gate::before(static fn (mixed $actor, string $ability): ?bool => $ability === 'update' ? true : null);
 
     $called = false;
 
@@ -352,4 +360,23 @@ it('rejects non-string cancellation reason payloads', function (): void {
 
     expect($method->invoke(null, ['reason' => ['forged']]))->toBeNull()
         ->and($method->invoke(null, ['reason' => CancellationReason::OTHER->value, 'custom_reason' => ['forged']]))->toBeNull();
+});
+
+it('denies direct cancellation execution to a panel user without update permission', function (): void {
+    $this->actingAs(User::factory()->create());
+    Gate::before(static fn (): bool => false);
+    $order = JntOrder::query()->create([
+        'order_id' => 'ORD-CANCEL-DENIED',
+        'customer_code' => 'CUST',
+        'status' => 'in_transit',
+    ]);
+    $service = Mockery::mock(CancelStoredOrder::class);
+    $service->shouldNotReceive('execute');
+    app()->instance(CancelStoredOrder::class, $service);
+
+    (CancelOrderAction::make()->record($order)->getActionFunction())($order, [
+        'reason' => CancellationReason::SYSTEM_ERROR->value,
+    ]);
+
+    expect(collect(sent_filament_notifications())->last()['title'])->toBe('Not Authorized');
 });

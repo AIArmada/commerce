@@ -7,6 +7,7 @@ namespace AIArmada\FilamentShipping\Actions;
 use AIArmada\Shipping\Features\Returns\Api\RejectReturn;
 use AIArmada\Shipping\Features\Returns\Models\ReturnAuthorization;
 use Filament\Actions\Action;
+use Filament\Facades\Filament;
 use Filament\Forms;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
@@ -33,9 +34,12 @@ class RejectReturnAction extends Action
                     ->rows(3),
             ])
             ->visible(fn (ReturnAuthorization $record): bool => $record->isPending())
-            ->authorize(fn (ReturnAuthorization $record): bool => auth()->user()?->can('reject', $record) ?? false)
+            ->authorize(fn (ReturnAuthorization $record): bool => Filament::auth()->user()?->can('reject', $record) ?? false)
             ->action(function (ReturnAuthorization $record, array $data): void {
-                app(RejectReturn::class)->execute((string) $record->getKey(), $data['rejection_reason'], auth()->id() !== null ? (string) auth()->id() : null);
+                $user = Filament::auth()->user();
+                abort_unless($user !== null && $record->exists && $user->can('reject', $record), 403);
+
+                app(RejectReturn::class)->execute((string) $record->getKey(), $data['rejection_reason'], (string) $user->getAuthIdentifier());
 
                 Notification::make()
                     ->title('Return Rejected')

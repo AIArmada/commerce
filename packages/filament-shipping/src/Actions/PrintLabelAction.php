@@ -31,9 +31,10 @@ class PrintLabelAction extends Action
             ->visible(fn (Shipment $record): bool => $record->tracking_number !== null)
             ->authorize(fn (Shipment $record): bool => Filament::auth()->user()?->can('printLabel', $record) ?? false)
             ->action(function (Shipment $record, Component $livewire): mixed {
+                $user = Filament::auth()->user();
+                abort_unless($user !== null && $record->exists && $user->can('printLabel', $record), 403);
+
                 try {
-                    $user = Filament::auth()->user();
-                    abort_unless($user !== null && $user->can('printLabel', $record), 403);
                     $url = AbsoluteHttpUrl::normalize(app(PrintableLabel::class)->url((string) $record->getKey(), $user->getAuthIdentifier()));
 
                     if ($url !== null) {
@@ -93,12 +94,14 @@ class PrintLabelAction extends Action
                     return;
                 }
 
+                abort_unless($user->can('shipping.shipments.print-label'), 403);
+
                 $labelApi = app(PrintableLabel::class);
                 $labels = [];
                 $errors = [];
 
                 foreach ($records as $record) {
-                    if (! $record instanceof Shipment || $record->tracking_number === null) {
+                    if (! $record instanceof Shipment || ! $record->exists || $record->tracking_number === null) {
                         continue;
                     }
 

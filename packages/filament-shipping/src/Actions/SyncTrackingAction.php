@@ -9,6 +9,7 @@ use AIArmada\Shipping\Features\Shipments\Api\ShipmentOperations;
 use AIArmada\Shipping\Features\Shipments\Models\Shipment;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
+use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Collection;
@@ -26,8 +27,11 @@ class SyncTrackingAction extends Action
             ->icon(Heroicon::OutlinedArrowPath)
             ->color('info')
             ->visible(fn (Shipment $record): bool => $record->tracking_number !== null)
-            ->authorize(fn (Shipment $record): bool => auth()->user()?->can('syncTracking', $record) ?? false)
+            ->authorize(fn (Shipment $record): bool => Filament::auth()->user()?->can('syncTracking', $record) ?? false)
             ->action(function (Shipment $record): void {
+                $user = Filament::auth()->user();
+                abort_unless($user !== null && $record->exists && $user->can('syncTracking', $record), 403);
+
                 try {
                     $operations = app(ShipmentOperations::class);
                     $operations->syncTracking((string) $record->getKey());
@@ -62,9 +66,9 @@ class SyncTrackingAction extends Action
             ->icon(Heroicon::OutlinedArrowPath)
             ->color('info')
             ->deselectRecordsAfterCompletion()
-            ->authorize(fn (): bool => auth()->user()?->can('shipping.shipments.sync-tracking') ?? false)
+            ->authorize(fn (): bool => Filament::auth()->user()?->can('shipping.shipments.sync-tracking') ?? false)
             ->action(function (Collection $records): void {
-                $user = auth()->user();
+                $user = Filament::auth()->user();
 
                 if ($user === null) {
                     Notification::make()
@@ -76,8 +80,11 @@ class SyncTrackingAction extends Action
                     return;
                 }
 
+                abort_unless($user->can('shipping.shipments.sync-tracking'), 403);
+
                 $trackableShipments = $records->filter(
                     fn ($record) => $record instanceof Shipment
+                        && $record->exists
                         && $record->tracking_number !== null
                         && $user->can('syncTracking', $record)
                 );
@@ -93,7 +100,7 @@ class SyncTrackingAction extends Action
                 }
 
                 $result = app(BulkShipmentOperations::class)->syncTracking(
-                    array_values($trackableShipments->map(fn (Shipment $shipment): string => (string) $shipment->getKey())->all()),
+                    array_values($trackableShipments->map(fn (Shipment $shipment): string => (string) $shipment->getKey())->unique()->all()),
                 );
                 $successCount = $result->succeeded;
                 $failCount = $result->failed;
