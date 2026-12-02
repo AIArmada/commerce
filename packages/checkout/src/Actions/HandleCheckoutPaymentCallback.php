@@ -12,7 +12,7 @@ use AIArmada\Checkout\Support\CheckoutCallbackStatePolicy;
 use AIArmada\Checkout\Support\CheckoutCallbackTokenPolicy;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 final readonly class HandleCheckoutPaymentCallback
 {
@@ -33,7 +33,11 @@ final readonly class HandleCheckoutPaymentCallback
         ?array $expectedGateways = null,
         ?string $callbackToken = null,
     ): CheckoutCallbackResult {
-        $authorized = DB::transaction(function () use ($sessionId, $callbackType, $payload, $expectedGateways, $callbackToken): CheckoutCallbackResult | CheckoutSession {
+        if (! Str::isUuid($sessionId)) {
+            return CheckoutCallbackResult::notFound();
+        }
+
+        $authorized = (new CheckoutSession)->getConnection()->transaction(function () use ($sessionId, $callbackType, $payload, $expectedGateways, $callbackToken): CheckoutCallbackResult | CheckoutSession {
             $session = CheckoutSession::withoutOwnerScope()
                 ->whereKey($sessionId)
                 ->lockForUpdate()

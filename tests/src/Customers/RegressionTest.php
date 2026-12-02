@@ -968,3 +968,28 @@ it('rolls back customer deletion when a dependent deletion is vetoed', function 
     expect(Customer::query()->whereKey($customer->getKey())->exists())->toBeTrue()
         ->and(ContactMethod::query()->whereKey($contact->getKey())->exists())->toBeTrue();
 });
+
+it('rejects merging customers with an orphaned owner instead of switching to global scope', function (): void {
+    config()->set('customers.owner.enabled', false);
+    $ownerId = (string) Str::uuid();
+    $source = Customer::forceCreate([
+        'first_name' => 'Orphaned',
+        'last_name' => 'Source',
+        'owner_type' => (new User)->getMorphClass(),
+        'owner_id' => $ownerId,
+        'status' => CustomerStatus::Active,
+        'is_guest' => true,
+    ]);
+    $target = Customer::forceCreate([
+        'first_name' => 'Orphaned',
+        'last_name' => 'Target',
+        'owner_type' => (new User)->getMorphClass(),
+        'owner_id' => $ownerId,
+        'status' => CustomerStatus::Active,
+        'is_guest' => true,
+    ]);
+
+    expect(fn () => app(MergeCustomers::class)->execute($target, $source))
+        ->toThrow(ModelNotFoundException::class)
+        ->and($source->fresh())->not->toBeNull();
+});

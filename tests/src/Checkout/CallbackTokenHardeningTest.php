@@ -343,3 +343,11 @@ it('rejects calendar-overflow issuance timestamps even within the token lifetime
         CarbonImmutable::setTestNow();
     }
 });
+
+it('rejects malformed checkout session identifiers without querying the database', function (): void {
+    expect(app(HandleCheckoutPaymentCallback::class)->handle(
+        sessionId: 'invalid-uuid',
+        callbackType: 'success',
+        callbackToken: 'forged',
+    )->sessionNotFound)->toBeTrue();
+});
