@@ -566,3 +566,29 @@ test('rejects malformed contributor payloads without removing existing links', f
         ->toThrow(InvalidArgumentException::class, 'Reference contributor IDs must be UUID strings.')
         ->and($work->contributorsForRole(ReferenceContributorRole::Author)->count())->toBe(1);
 });
+
+test('rejects forged retained contributor identities even when the supplied reference is accessible', function (): void {
+    $owner = makeContributorUser('forged-link-owner@example.test');
+    $other = makeContributorUser('forged-link-other@example.test');
+
+    $foreign = OwnerContext::withOwner($owner, function () use ($owner): ReferenceContributor {
+        $work = makeWork('Foreign contributor link');
+        (new SyncReferenceContributors)->handle($work, ReferenceContributorRole::Author, User::class, [(string) $owner->getKey()]);
+
+        return $work->contributors()->firstOrFail();
+    });
+    $local = OwnerContext::withOwner($other, fn (): Reference => makeWork('Accessible reference'));
+
+    $forged = clone $foreign;
+    $forged->setRawAttributes([
+        ...$foreign->getAttributes(),
+        'reference_id' => $local->getKey(),
+    ], true);
+
+    OwnerContext::withOwner($other, function () use ($forged): void {
+        expect(fn () => $forged->delete())->toThrow(AuthorizationException::class)
+            ->and(fn () => $forged->save())->toThrow(AuthorizationException::class);
+    });
+
+    expect(OwnerContext::withOwner($owner, fn (): bool => ReferenceContributor::query()->whereKey($foreign->getKey())->exists()))->toBeTrue();
+});
