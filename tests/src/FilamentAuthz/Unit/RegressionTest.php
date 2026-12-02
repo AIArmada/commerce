@@ -1008,11 +1008,20 @@ describe('role resource scope checks', function (): void {
         config()->set('authz.scopes.enabled', true);
         config()->set('filament-authz.central_app', true);
 
-        $allowed = (string) Str::uuid();
-        config()->set('filament-authz.role_resource.scope_options', [$allowed => 'Allowed']);
+        $allowed = AuthzScope::query()->create([
+            'scopeable_type' => User::class,
+            'scopeable_id' => User::factory()->create()->getKey(),
+            'label' => 'Allowed',
+        ]);
+        $other = AuthzScope::query()->create([
+            'scopeable_type' => User::class,
+            'scopeable_id' => User::factory()->create()->getKey(),
+            'label' => 'Other',
+        ]);
+        config()->set('filament-authz.role_resource.scope_options', [$allowed->getKey() => 'Allowed']);
 
-        $inScope = Role::create(['name' => 'central-in-scope', 'guard_name' => 'web', $teamsKey => $allowed]);
-        $outOfScope = Role::create(['name' => 'central-cross', 'guard_name' => 'web', $teamsKey => (string) Str::uuid()]);
+        $inScope = Role::create(['name' => 'central-in-scope', 'guard_name' => 'web', $teamsKey => $allowed->getKey()]);
+        $outOfScope = Role::create(['name' => 'central-cross', 'guard_name' => 'web', $teamsKey => $other->getKey()]);
         $global = Role::create(['name' => 'central-global', 'guard_name' => 'web', $teamsKey => null]);
 
         $user = User::query()->create([
