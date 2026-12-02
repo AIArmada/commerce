@@ -14,6 +14,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
+use RuntimeException;
 
 final readonly class ReconcileMergedCartSnapshot
 {
@@ -81,7 +82,9 @@ final readonly class ReconcileMergedCartSnapshot
 
             if ($sourceOwner === $owner) {
                 $source->identifier = $targetIdentifier;
-                $this->withOwnerContext($sourceOwner, fn (): bool => $source->save());
+                if (! $this->withOwnerContext($sourceOwner, fn (): bool => $source->save())) {
+                    throw new RuntimeException('Cart snapshot rename was cancelled.');
+                }
 
                 return;
             }
@@ -107,7 +110,9 @@ final readonly class ReconcileMergedCartSnapshot
         $this->withOwnerContext($sourceOwner, function () use ($source): void {
             CartSnapshotCondition::query()->where('cart_id', $source->id)->delete();
             CartSnapshotItem::query()->where('cart_id', $source->id)->delete();
-            $source->delete();
+            if (! $source->delete()) {
+                throw new RuntimeException('Source cart snapshot deletion was cancelled.');
+            }
         });
     }
 
@@ -118,18 +123,24 @@ final readonly class ReconcileMergedCartSnapshot
         $targetItemIds = CartSnapshotItem::query()
             ->where('cart_id', $targetId)
             ->pluck('item_id')
-            ->all();
+            ->flip();
 
         foreach (CartSnapshotItem::query()->where('cart_id', $source->id)->get() as $sourceItem) {
-            if (in_array($sourceItem->item_id, $targetItemIds, true)) {
+            if ($targetItemIds->has($sourceItem->item_id)) {
                 CartSnapshotCondition::query()->where('cart_item_id', $sourceItem->id)->delete();
-                $sourceItem->delete();
+                if (! $sourceItem->delete()) {
+                    throw new RuntimeException('Duplicate cart item deletion was cancelled.');
+                }
 
                 continue;
             }
 
             $sourceItem->cart_id = $targetId;
-            $sourceItem->save();
+            if (! $sourceItem->save()) {
+                throw new RuntimeException('Cart item transfer was cancelled.');
+            }
+
+            $targetItemIds->put($sourceItem->item_id, true);
         }
 
         $targetConditionKeys = CartSnapshotCondition::query()
@@ -143,13 +154,19 @@ final readonly class ReconcileMergedCartSnapshot
             $key = $this->conditionKey($sourceCondition);
 
             if ($targetConditionKeys->has($key)) {
-                $sourceCondition->delete();
+                if (! $sourceCondition->delete()) {
+                    throw new RuntimeException('Duplicate cart condition deletion was cancelled.');
+                }
 
                 continue;
             }
 
             $sourceCondition->cart_id = $targetId;
-            $sourceCondition->save();
+            if (! $sourceCondition->save()) {
+                throw new RuntimeException('Cart condition transfer was cancelled.');
+            }
+
+            $targetConditionKeys->put($key, true);
         }
     }
 
@@ -175,7 +192,9 @@ final readonly class ReconcileMergedCartSnapshot
                 $target->assignOwner($owner);
             }
 
-            $target->save();
+            if (! $target->save()) {
+                throw new RuntimeException('Merged cart snapshot creation was cancelled.');
+            }
 
             return $target;
         });

@@ -10,7 +10,6 @@ use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\Runtime\ScopedCapacityCheckoutProviderInterface;
 use AIArmada\Inventory\Contracts\ScopedCapacityReservationServiceInterface;
 use Illuminate\Support\Str;
-use RuntimeException;
 use Throwable;
 
 final class ReserveScopedCapacityStep extends AbstractCheckoutStep
@@ -59,9 +58,7 @@ final class ReserveScopedCapacityStep extends AbstractCheckoutStep
             ];
 
             try {
-                if (! CheckoutSessionStore::persist($session, ['pricing_data' => $pricingData])) {
-                    throw new RuntimeException('Checkout session could not persist the capacity reservation intent.');
-                }
+                CheckoutSessionStore::persist($session, ['pricing_data' => $pricingData]);
             } catch (Throwable $exception) {
                 return $this->failed('Failed to persist capacity reservation intent', [
                     'capacity' => $exception->getMessage(),
@@ -86,9 +83,7 @@ final class ReserveScopedCapacityStep extends AbstractCheckoutStep
                 'expires_at' => $outcome->expiresAt,
             ];
 
-            if (! CheckoutSessionStore::persist($session, ['pricing_data' => $pricingData])) {
-                throw new RuntimeException('Checkout session could not persist the confirmed capacity hold.');
-            }
+            CheckoutSessionStore::persist($session, ['pricing_data' => $pricingData]);
         } catch (Throwable $exception) {
             try {
                 app(ScopedCapacityReservationServiceInterface::class)->release($reference);
@@ -137,9 +132,7 @@ final class ReserveScopedCapacityStep extends AbstractCheckoutStep
         unset($pricingData['scoped_capacity_reservation']);
 
         try {
-            if (! CheckoutSessionStore::persist($session, ['pricing_data' => $pricingData])) {
-                throw new RuntimeException('Checkout session could not clear the released capacity reference.');
-            }
+            CheckoutSessionStore::persist($session, ['pricing_data' => $pricingData]);
         } catch (Throwable $exception) {
             return $this->failed('Scoped capacity released but reference could not be cleared', [
                 'capacity' => $exception->getMessage(),

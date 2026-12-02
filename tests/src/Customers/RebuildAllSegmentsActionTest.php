@@ -257,3 +257,16 @@ describe('RebuildAllSegments', function (): void {
     });
 
 });
+
+it('rejects rebuilding a segment with a missing owner instead of using an orphaned owner context', function (): void {
+    $owner = CustomersTestOwner::query()->create(['name' => 'Deleted segment owner']);
+    $segment = OwnerContext::withOwner($owner, fn (): Segment => Segment::query()->create([
+        'name' => 'Orphan segment',
+        'is_automatic' => true,
+    ]));
+
+    $owner->delete();
+
+    expect(fn () => OwnerContext::withOwner($owner, fn () => app(RebuildAllSegments::class)->rebuildSegment($segment)))
+        ->toThrow(\Illuminate\Database\Eloquent\ModelNotFoundException::class);
+});

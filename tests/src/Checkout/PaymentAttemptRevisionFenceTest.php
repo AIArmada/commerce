@@ -316,3 +316,18 @@ function revisionFenceProcessor(
         }
     };
 }
+
+it('rejects a payment claim when the durable session write is vetoed', function (): void {
+    $session = CheckoutSession::forceCreate([
+        'cart_id' => 'vetoed-payment-claim',
+        'status' => Processing::class,
+        'selected_payment_gateway' => 'chip',
+        'grand_total' => 1000,
+        'currency' => 'MYR',
+    ]);
+    CheckoutSession::saving(static fn (): bool => false);
+
+    expect(fn () => app(PaymentAttemptManager::class)->claim($session, 'chip'))
+        ->toThrow(RuntimeException::class, 'Checkout session persistence was cancelled.')
+        ->and($session->fresh()->payment_attempts)->toBe(0);
+});

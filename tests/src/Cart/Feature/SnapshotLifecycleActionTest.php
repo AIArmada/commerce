@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 use AIArmada\Cart\Events\CartAbandoned;
 use AIArmada\Cart\Events\CartCheckoutStarted;
+use AIArmada\Cart\Features\Snapshots\Actions\ReconcileMergedCartSnapshot;
 use AIArmada\Cart\Features\Snapshots\Actions\StartCartCheckout;
 use AIArmada\Cart\Features\Snapshots\Api\CartAbandonmentMarker;
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot;
+use AIArmada\Cart\Features\Snapshots\Models\CartSnapshotItem;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
@@ -82,4 +84,25 @@ it('does not emit lifecycle events when snapshot persistence is cancelled', func
     } finally {
         CartSnapshot::setEventDispatcher($fakeDispatcher);
     }
+});
+
+it('rolls back snapshot item transfers when a later transfer is vetoed', function (): void {
+    config(['cart.owner.enabled' => false]);
+    $source = CartSnapshot::factory()->create();
+    $target = CartSnapshot::factory()->create();
+    $first = CartSnapshotItem::query()->create([
+        'cart_id' => $source->id, 'item_id' => 'first', 'name' => 'First', 'price' => 100, 'quantity' => 1,
+    ]);
+    $second = CartSnapshotItem::query()->create([
+        'cart_id' => $source->id, 'item_id' => 'second', 'name' => 'Second', 'price' => 100, 'quantity' => 1,
+    ]);
+    CartSnapshotItem::saving(static fn (CartSnapshotItem $item): bool => ! $item->is($second));
+
+    $action = app(ReconcileMergedCartSnapshot::class);
+    $method = new ReflectionMethod($action, 'transferChildren');
+
+    expect(fn () => $source->getConnection()->transaction(fn () => $method->invoke($action, $source, $target)))
+        ->toThrow(RuntimeException::class, 'Cart item transfer was cancelled.')
+        ->and($first->fresh()->cart_id)->toBe($source->id)
+        ->and($second->fresh()->cart_id)->toBe($source->id);
 });

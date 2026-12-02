@@ -548,3 +548,13 @@ it('does not retain a stale social URL when both identity fields are explicitly 
         ->and($updated->url)->toBeNull()
         ->and($updated->normalized_url)->toBeNull();
 });
+
+it('encodes mailto local parts without creating header or fragment delimiters', function (): void {
+    $method = new ContactMethod;
+    $method->type = 'email';
+    $method->value = 'person?subject=test@example.com';
+    $method->normalized_value = $method->value;
+
+    expect((new BuildContactLinksAction)->execute([$method])->mailtoUrl)
+        ->toBe('mailto:person%3Fsubject%3Dtest@example.com');
+});
