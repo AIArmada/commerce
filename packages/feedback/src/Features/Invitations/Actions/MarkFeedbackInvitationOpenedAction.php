@@ -9,6 +9,7 @@ use AIArmada\Feedback\Enums\FeedbackInvitationStatus;
 use AIArmada\Feedback\Events\FeedbackInvitationOpened;
 use AIArmada\Feedback\Features\Invitations\Models\FeedbackInvitation;
 use Carbon\CarbonImmutable;
+use RuntimeException;
 
 final readonly class MarkFeedbackInvitationOpenedAction
 {
@@ -31,10 +32,12 @@ final readonly class MarkFeedbackInvitationOpenedAction
                 return $invitation;
             }
 
-            $invitation->forceFill([
+            if (! $invitation->forceFill([
                 'status' => FeedbackInvitationStatus::Opened,
                 'opened_at' => CarbonImmutable::now(),
-            ])->save();
+            ])->save()) {
+                throw new RuntimeException('Feedback invitation opening was cancelled.');
+            }
 
             FeedbackInvitationOpened::dispatch($invitation->id, $invitation->owner_type, $invitation->owner_id);
 

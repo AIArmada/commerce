@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Engagement\Features\Counters\Actions\UpdateEngagementCountersAction;
 use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
+use AIArmada\Engagement\Features\Interactions\Models\Reaction;
 
 beforeEach(function (): void {
     $this->manager = app(ManageInteractionsAction::class);
@@ -46,4 +47,14 @@ it('updates bookmark, response, and reaction counters after writes', function ()
     $this->manager->removeReaction($this->actor, $this->subject, 'like');
     expect($this->counters->value($this->subject, 'reactions'))->toBe(0)
         ->and($this->counters->value($this->subject, 'reactions', 'like'))->toBe(0);
+});
+
+it('keeps reaction counters unchanged when removal is vetoed', function (): void {
+    $this->manager->react($this->actor, $this->subject, 'like');
+    Reaction::saving(static fn (): bool => false);
+
+    expect(fn () => $this->manager->removeReaction($this->actor, $this->subject, 'like'))
+        ->toThrow(RuntimeException::class, 'Reaction removal was cancelled.');
+
+    expect($this->counters->value($this->subject, 'reactions'))->toBe(1);
 });

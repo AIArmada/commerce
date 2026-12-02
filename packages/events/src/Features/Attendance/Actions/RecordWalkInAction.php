@@ -14,7 +14,7 @@ use AIArmada\Events\Features\Attendance\Models\EventWalkIn;
 use AIArmada\Events\Platform\EventWriteGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 final class RecordWalkInAction
 {
@@ -32,13 +32,13 @@ final class RecordWalkInAction
     ): string {
         $scope = $this->scopeResolver->resolve($scopeType, $scopeId);
 
-        return DB::transaction(function () use ($scope, $count, $recordedBy, $notes): string {
+        return (new EventWalkIn)->getConnection()->transaction(function () use ($scope, $count, $recordedBy, $notes): string {
             EventWriteGuard::findOrFail($scope->eventId);
 
             $this->lifecycle->handle($scope);
             $this->validateOpenDoorMode($scope);
 
-            $walkIn = EventWalkIn::query()->create([
+            $walkIn = EventWalkIn::query()->make([
                 'event_id' => $scope->eventId,
                 'event_occurrence_id' => $scope->occurrenceId,
                 'event_session_id' => $scope->sessionId,
@@ -48,6 +48,10 @@ final class RecordWalkInAction
                 'recorded_by_id' => $recordedBy?->getKey(),
                 'notes' => $notes,
             ]);
+
+            if (! $walkIn->save()) {
+                throw new RuntimeException('Event walk-in recording was cancelled.');
+            }
 
             event(new WalkInRecorded(
                 (string) $walkIn->getKey(),

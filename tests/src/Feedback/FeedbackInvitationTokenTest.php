@@ -216,3 +216,21 @@ it('rolls back opening an invitation when an opened listener fails', function ()
         ->and($invitation->fresh()->status)->toBe(FeedbackInvitationStatus::Sent)
         ->and($invitation->fresh()->opened_at)->toBeNull();
 });
+
+it('does not announce invitation opening when persistence is cancelled', function (): void {
+    $form = app(CreateFeedbackFormAction::class)->execute(new CreateFeedbackFormData(name: 'Vetoed opening'));
+    $invitation = FeedbackInvitation::query()->create([
+        'feedback_form_id' => $form->id,
+        'token_hash' => hash('sha256', bin2hex(random_bytes(32))),
+        'status' => FeedbackInvitationStatus::Sent,
+    ]);
+
+    Event::fake([FeedbackInvitationOpened::class]);
+    FeedbackInvitation::saving(static fn (): bool => false);
+
+    expect(fn () => app(MarkFeedbackInvitationOpenedAction::class)->execute($invitation))
+        ->toThrow(RuntimeException::class, 'Feedback invitation opening was cancelled.');
+
+    expect($invitation->fresh()->status)->toBe(FeedbackInvitationStatus::Sent);
+    Event::assertNotDispatched(FeedbackInvitationOpened::class);
+});
