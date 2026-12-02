@@ -104,7 +104,9 @@ final class FulfillReferralReward
                 throw new ReferralFulfillmentException('The fulfilment adapter returned a different external reference on replay.');
             }
 
-            $lockedReward->save();
+            if (! $lockedReward->save()) {
+                throw new LogicException('Referral reward persistence was cancelled.');
+            }
 
             $pendingRewards = ReferralReward::query()
                 ->where('invite_id', $invite->getKey())
@@ -114,7 +116,9 @@ final class FulfillReferralReward
             if (! $pendingRewards && $invite->status === ReferralInviteStatus::Qualified) {
                 $invite->status = ReferralInviteStatus::Rewarded;
                 $invite->rewarded_at ??= CarbonImmutable::now();
-                $invite->save();
+                if (! $invite->save()) {
+                    throw new LogicException('Referral invite persistence was cancelled.');
+                }
             }
 
             return ['reward' => $lockedReward, 'fulfilled' => true];
@@ -139,6 +143,8 @@ final class FulfillReferralReward
         $metadata['fulfillment_failure'] = $reason;
         $reward->metadata = $metadata;
         $reward->status = ReferralRewardStatus::Failed;
-        $reward->save();
+        if (! $reward->save()) {
+            throw new LogicException('Referral reward persistence was cancelled.');
+        }
     }
 }

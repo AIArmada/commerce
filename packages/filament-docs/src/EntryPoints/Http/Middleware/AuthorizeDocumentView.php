@@ -15,6 +15,7 @@ use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -25,12 +26,14 @@ final class AuthorizeDocumentView
         $value = $request->route('doc');
 
         if ($value instanceof Doc) {
-            $doc = $value;
-        } elseif (is_string($value) && $value !== '') {
-            $doc = $this->resolveDocument($request, $value);
-        } else {
+            $value = $value->exists ? $value->getKey() : null;
+        }
+
+        if (! is_string($value) || ! Str::isUuid($value)) {
             throw new NotFoundHttpException('Document not found.');
         }
+
+        $doc = $this->resolveDocument($request, $value);
 
         $request->route()?->setParameter('doc', $doc);
 
@@ -51,7 +54,9 @@ final class AuthorizeDocumentView
 
     private function resolveDocument(Request $request, string $value): Doc
     {
-        if (! OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {
+        $config = OwnerScopeConfigFactory::forModelClass(Doc::class);
+
+        if (! $config->enabled) {
             $doc = Doc::query()->find($value);
 
             if (! $doc instanceof Doc) {
@@ -61,7 +66,7 @@ final class AuthorizeDocumentView
             return $doc;
         }
 
-        if (OwnerContext::resolve() === null && ! OwnerContext::isExplicitGlobal()) {
+        if (OwnerContext::resolveConfigured($config) === null && ! OwnerContext::isExplicitGlobal()) {
             event(new OwnerNotResolvedForRequestEvent($request));
 
             throw NoCurrentOwnerException::forRequest($request);
@@ -71,7 +76,7 @@ final class AuthorizeDocumentView
             $doc = OwnerRouteBinding::resolve(
                 modelClass: Doc::class,
                 value: $value,
-                includeGlobal: OwnerScopeConfigFactory::fromConfig('docs.owner')->includeGlobal,
+                includeGlobal: $config->includeGlobal,
             );
         } catch (AuthorizationException) {
             throw new NotFoundHttpException('Document not found.');

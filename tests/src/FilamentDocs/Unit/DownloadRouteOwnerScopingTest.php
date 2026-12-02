@@ -15,12 +15,15 @@ use AIArmada\Docs\Contracts\RichContentRendererInterface;
 use AIArmada\Docs\Features\Lifecycle\Actions\RenderDocument;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\Runtime\DocumentRendering;
+use AIArmada\FilamentDocs\EntryPoints\Http\Middleware\AuthorizeDocumentView;
 use AIArmada\FilamentDocs\FilamentDocsServiceProvider;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 uses(TestCase::class);
 
@@ -153,4 +156,26 @@ it('fails closed when owner context is missing', function (): void {
 
     expect(fn (): mixed => $this->get(route('filament-docs.download', ['doc' => (string) $doc->getKey()])))
         ->toThrow(NoCurrentOwnerException::class);
+});
+
+it('revalidates prebound documents against the active tenant', function (): void {
+    $owner = User::factory()->create();
+    $other = User::factory()->create();
+    $doc = OwnerContext::withOwner($other, fn (): Doc => Doc::factory()->create());
+    $this->actingAs($owner);
+    $request = Request::create('/prebound');
+    $route = new \Illuminate\Routing\Route('GET', '/prebound', static fn () => response('ok'));
+    $route->bind($request);
+    $route->setParameter('doc', $doc);
+    $request->setRouteResolver(static fn () => $route);
+    $middleware = app(AuthorizeDocumentView::class);
+
+    expect(fn () => OwnerContext::withOwner($owner, fn () => $middleware->handle($request, fn () => response('unexpected'))))
+        ->toThrow(NotFoundHttpException::class);
+});
+
+it('returns not found for malformed document ids', function (): void {
+    $this->actingAs(User::factory()->create())
+        ->get(route('filament-docs.documents.view', ['doc' => 'not-a-uuid']))
+        ->assertNotFound();
 });

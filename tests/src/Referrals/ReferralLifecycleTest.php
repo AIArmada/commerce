@@ -1660,3 +1660,22 @@ it('does not issue or accept referral invitations when persistence is vetoed', f
         ->toThrow(LogicException::class, 'Referral invite acceptance was cancelled.')
         ->and($created->invite->fresh()->status)->toBe(ReferralInviteStatus::Pending);
 });
+
+it('rolls back all qualification rewards when an invite update is vetoed', function (): void {
+    $owner = $this->newOwner();
+    $referrer = User::factory()->create();
+    $invitee = User::factory()->create();
+    $program = $this->newProgram($owner);
+    $created = $this->newInvite($owner, $program, $referrer, $invitee->email);
+    $accepted = $this->acceptInvite($owner, (string) $created->token, $invitee, $invitee->email);
+
+    ReferralInvite::saving(static fn (): bool => false);
+
+    expect(fn () => OwnerContext::withOwner($owner, fn () => QualifyReferral::run($accepted, 'veto-qualification')))
+        ->toThrow(LogicException::class, 'Referral invite persistence was cancelled.');
+
+    OwnerContext::withOwner($owner, function () use ($accepted): void {
+        expect($accepted->fresh()->status)->toBe(ReferralInviteStatus::Accepted)
+            ->and($accepted->rewards()->count())->toBe(0);
+    });
+});
