@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Spatie\Permission\Events\RoleAttachedEvent;
 use Spatie\Permission\Guard;
@@ -20,7 +21,7 @@ final readonly class AssignExistingRole
 
     public function execute(RecordReference $record, string $name, string $guard, string | int | null $scope): bool
     {
-        if (! $this->registrar->teams && $scope !== null) {
+        if ($scope !== null && (! $this->registrar->teams || ! is_string($scope) || ! Str::isUuid($scope))) {
             return false;
         }
 
@@ -67,8 +68,11 @@ final readonly class AssignExistingRole
         }
 
         $connection = $role->getConnection();
-        $inserted = $connection->transaction(function () use ($connection, $role, $attributes): bool {
-            $role->newQuery()->whereKey($role->getKey())->lockForUpdate()->firstOrFail();
+        $inserted = $connection->transaction(function () use ($connection, $query, $role, $attributes): ?bool {
+            if ((clone $query)->whereKey($role->getKey())->lockForUpdate()->first() === null) {
+                return null;
+            }
+
             $pivot = $connection->table((string) config('permission.table_names.model_has_roles', 'model_has_roles'));
 
             if ((clone $pivot)->where($attributes)->exists()) {
@@ -77,6 +81,10 @@ final readonly class AssignExistingRole
 
             return $pivot->insert($attributes);
         });
+
+        if ($inserted === null) {
+            return false;
+        }
 
         if ($inserted) {
             $model->unsetRelation('roles')->unsetRelation('permissions');

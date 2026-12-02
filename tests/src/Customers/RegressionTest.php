@@ -21,6 +21,7 @@ use AIArmada\Customers\Features\Identity\Models\CustomerNote;
 use AIArmada\Customers\Features\Identity\Services\CustomerResolver;
 use AIArmada\Customers\Features\Identity\Traits\HasCustomerProfile;
 use AIArmada\Customers\Features\Segmentation\Actions\AssignCustomerToSegment;
+use AIArmada\Customers\Features\Segmentation\Actions\RemoveCustomerFromSegment;
 use AIArmada\Customers\Features\Segmentation\Actions\SaveSegment;
 use AIArmada\Customers\Features\Segmentation\Models\CustomerGroup;
 use AIArmada\Customers\Features\Segmentation\Models\Segment;
@@ -1008,5 +1009,29 @@ it('rejects a segment selected from a different database connection before attac
 
     expect(fn () => app(AssignCustomerToSegment::class)->execute($customer, $foreign))
         ->toThrow(InvalidArgumentException::class, 'Customer and segment must be persisted on the same database connection.')
+        ->and(fn () => app(RemoveCustomerFromSegment::class)->execute($customer, $foreign))
+        ->toThrow(InvalidArgumentException::class, 'Customer and segment must be persisted on the same database connection.')
         ->and($customer->segments()->count())->toBe(0);
+});
+
+it('assigns and removes members using persisted owner tuples rather than partial model attributes', function (): void {
+    config()->set('customers.owner.enabled', false);
+
+    $customer = createRegressionTestCustomer(['first_name' => 'Partial', 'last_name' => 'Owner']);
+    $segment = Segment::query()->create([
+        'name' => 'Partial owner segment',
+        'slug' => 'partial-owner-segment',
+        'is_automatic' => false,
+    ]);
+
+    $customer = Customer::query()->select('id')->findOrFail($customer->getKey());
+    $segment = Segment::query()->select('id')->findOrFail($segment->getKey());
+
+    app(AssignCustomerToSegment::class)->execute($customer, $segment);
+
+    expect($customer->segments()->whereKey($segment->getKey())->exists())->toBeTrue();
+
+    app(RemoveCustomerFromSegment::class)->execute($customer, $segment);
+
+    expect($customer->segments()->whereKey($segment->getKey())->exists())->toBeFalse();
 });

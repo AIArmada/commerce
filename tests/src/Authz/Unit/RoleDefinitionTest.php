@@ -159,3 +159,13 @@ it('assigns an existing role for a supported guard idempotently', function (): v
         ->and($api->assignExistingRole($record, $role->name, 'web', null))->toBeTrue()
         ->and(DB::table('model_has_roles')->where('role_id', $role->getKey())->where('model_type', $user->getMorphClass())->where('model_id', $user->getKey())->whereNull('team_id')->count())->toBe(1);
 });
+
+it('rejects malformed authorization scope and subject identifiers before role assignment', function (): void {
+    $user = User::factory()->create();
+    $role = Role::query()->create(['name' => 'malformed-scope-role', 'guard_name' => 'web', 'team_id' => null]);
+    $api = app(RoleAdministrationApi::class);
+
+    expect($api->assignExistingRole(new RecordReference(User::class, (string) $user->getKey()), $role->name, 'web', 'not-a-uuid'))->toBeFalse()
+        ->and($api->assignExistingRole(new RecordReference(User::class, 'not-a-uuid'), $role->name, 'web', null))->toBeFalse()
+        ->and(DB::table('model_has_roles')->where('role_id', $role->getKey())->count())->toBe(0);
+});
