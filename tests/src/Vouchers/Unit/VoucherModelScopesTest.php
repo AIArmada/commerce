@@ -141,6 +141,25 @@ describe('Voucher Model Methods', function (): void {
         expect($voucher->times_used)->toBe(1);
     });
 
+    it('does not treat a filtered usage relationship as the total redemption count', function (): void {
+        $voucher = createVoucherForScopesTest(['usage_limit' => 1]);
+
+        VoucherUsage::create([
+            'voucher_id' => $voucher->id,
+            'discount_amount' => 100,
+            'currency' => 'MYR',
+            'channel' => 'web',
+            'used_at' => now(),
+        ]);
+
+        $voucher->load(['usages' => fn ($query) => $query->where('channel', 'manual')]);
+
+        expect($voucher->usages)->toBeEmpty()
+            ->and($voucher->times_used)->toBe(1)
+            ->and($voucher->getRemainingUses())->toBe(0)
+            ->and($voucher->canBeRedeemed())->toBeFalse();
+    });
+
     it('checks canBeRedeemed correctly', function (): void {
         $validVoucher = createVoucherForScopesTest([
             'status' => 'active',

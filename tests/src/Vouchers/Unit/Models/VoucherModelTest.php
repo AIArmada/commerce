@@ -124,6 +124,28 @@ describe('Voucher Model', function (): void {
         });
     });
 
+    it('resolves owner labels from available attributes in strict mode', function (): void {
+        $previous = Model::preventsAccessingMissingAttributes();
+        Model::preventAccessingMissingAttributes(true);
+
+        try {
+            $owner = new class extends Model {};
+            $owner->setRawAttributes(['id' => 42, 'display_name' => 'Display owner']);
+            $owner->exists = true;
+
+            $voucher = new Voucher;
+            $voucher->setRelation('owner', $owner);
+
+            expect($voucher->owner_display_name)->toBe('Display owner');
+
+            $owner->setRawAttributes(['id' => 42, 'name' => 'Named owner']);
+
+            expect($voucher->owner_display_name)->toBe('Named owner');
+        } finally {
+            Model::preventAccessingMissingAttributes($previous);
+        }
+    });
+
     describe('remaining uses attribute', function (): void {
         it('returns null when no usage limit', function (): void {
             $voucher = new Voucher;
