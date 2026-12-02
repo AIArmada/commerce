@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Authz\Features\Authorization\Actions;
 
 use AIArmada\Authz\Features\Authorization\Models\Role;
+use AIArmada\Authz\Features\Authorization\Support\ManagedScopeLock;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -67,8 +68,6 @@ final readonly class SyncUserRoles
         $teamId = $this->registrar->getPermissionsTeamId();
 
         [$added, $removed] = $connection->transaction(function () use ($user, $roleIds, $guard, $restrictToCurrentTeam, $scopeMode, $roleModel, $connection, $teams, $teamsKey, $teamId, $allowedScopeIds, $includeSuperAdmin): array {
-            $user->newQuery()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
-
             $eligible = $roleModel->newQuery()->where('guard_name', $guard);
 
             $superAdmin = (string) config('authz.super_admin_role', '');
@@ -97,10 +96,20 @@ final readonly class SyncUserRoles
                 $columns[] = $teamsKey;
             }
 
+            $selection = clone $eligible;
+
+            if ($teams && ManagedScopeLock::enabled()) {
+                $scopeIds = (clone $eligible)->whereKey($roleIds)->whereNotNull($teamsKey)->distinct()->pluck($teamsKey)->all();
+                ManagedScopeLock::acquire($connection, $scopeIds);
+                $selection->where(fn ($query) => $query->whereNull($teamsKey)->orWhereIn($teamsKey, $scopeIds));
+            }
+
+            $user->newQuery()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
+
             if ($roleIds === []) {
                 $selected = $roleModel->newCollection();
             } else {
-                $selected = (clone $eligible)->whereKey($roleIds)->orderBy($roleModel->getKeyName())->lockForUpdate()->get($columns);
+                $selected = $selection->whereKey($roleIds)->orderBy($roleModel->getKeyName())->lockForUpdate()->get($columns);
                 if ($selected->count() !== count($roleIds)) {
                     throw new AuthorizationException('One or more selected roles are invalid for the current guard or scope.');
                 }

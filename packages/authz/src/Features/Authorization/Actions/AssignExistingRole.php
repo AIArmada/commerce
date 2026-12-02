@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Authz\Features\Authorization\Actions;
 
 use AIArmada\Authz\Features\Authorization\Models\Role;
+use AIArmada\Authz\Features\Authorization\Support\ManagedScopeLock;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -73,7 +74,11 @@ final readonly class AssignExistingRole
             return false;
         }
 
-        $inserted = $connection->transaction(function () use ($connection, $query, $role, $attributes, $model): ?bool {
+        $inserted = $connection->transaction(function () use ($connection, $query, $role, $attributes, $model, $scope): ?bool {
+            if (! ManagedScopeLock::tryAcquire($connection, [$scope])) {
+                return null;
+            }
+
             if ($model->newQuery()->whereKey($model->getKey())->lockForUpdate()->first() === null) {
                 return null;
             }

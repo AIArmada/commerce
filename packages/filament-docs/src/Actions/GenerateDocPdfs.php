@@ -40,7 +40,7 @@ final readonly class GenerateDocPdfs
         $skipped = 0;
         $failed = 0;
 
-        $uniqueIds = array_unique($docIds);
+        $uniqueIds = array_unique(array_map(mb_strtolower(...), $docIds));
         $validIds = array_values(array_filter($uniqueIds, static fn (string $id): bool => Str::isUuid($id)));
         $skipped = count($uniqueIds) - count($validIds);
 

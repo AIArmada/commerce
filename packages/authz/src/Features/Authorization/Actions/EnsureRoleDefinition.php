@@ -6,6 +6,7 @@ namespace AIArmada\Authz\Features\Authorization\Actions;
 
 use AIArmada\Authz\Features\Authorization\Models\Permission;
 use AIArmada\Authz\Features\Authorization\Models\Role;
+use AIArmada\Authz\Features\Authorization\Support\ManagedScopeLock;
 use InvalidArgumentException;
 use RuntimeException;
 use Spatie\Permission\Exceptions\PermissionDoesNotExist;
@@ -24,7 +25,13 @@ final readonly class EnsureRoleDefinition
             throw new InvalidArgumentException('Role name and guard are required.');
         }
 
-        return (new Role)->getConnection()->transaction(function () use ($name, $guard, $scope, $uniquePermissions, $prune): Role {
+        $connection = (new Role)->getConnection();
+
+        return $connection->transaction(function () use ($name, $guard, $scope, $uniquePermissions, $prune, $connection): Role {
+            if ($this->registrar->teams) {
+                ManagedScopeLock::acquire($connection, [$scope]);
+            }
+
             $attributes = ['name' => $name, 'guard_name' => $guard];
 
             if ($this->registrar->teams) {

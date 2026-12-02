@@ -12,7 +12,6 @@ use AIArmada\Rewards\Support\RewardLedgerEntries;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\QueryException;
-use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
@@ -63,7 +62,9 @@ final readonly class RecordRewardFundingSourceAction
             ? CarbonImmutable::now('UTC')
             : CarbonImmutable::parse($decidedAt)->setTimezone('UTC');
 
-        return DB::transaction(function () use (
+        $connection = (new RewardFundingSource)->getConnection();
+
+        return $connection->transaction(function () use (
             $sourceRef,
             $currency,
             $amountMinor,
@@ -72,6 +73,7 @@ final readonly class RecordRewardFundingSourceAction
             $actorRole,
             $evidence,
             $decided,
+            $connection,
         ): RewardFundingSource {
             $existing = OwnerScopeOverride::withoutIncludeGlobal(fn (): ?RewardFundingSource => RewardFundingSource::query()
                 ->where('source_ref', $sourceRef)
@@ -88,7 +90,7 @@ final readonly class RecordRewardFundingSourceAction
             try {
                 // Nested transaction: the savepoint contains a unique
                 // violation so the outer transaction survives to replay.
-                return DB::transaction(static function () use ($sourceRef, $currency, $amountMinor, $evidence, $actorType, $actorId, $actorRole, $decided): RewardFundingSource {
+                return $connection->transaction(static function () use ($sourceRef, $currency, $amountMinor, $evidence, $actorType, $actorId, $actorRole, $decided): RewardFundingSource {
                     $record = new RewardFundingSource([
                         'source_ref' => $sourceRef,
                         'currency' => $currency,

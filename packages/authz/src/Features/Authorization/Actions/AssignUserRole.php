@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Authz\Features\Authorization\Actions;
 
 use AIArmada\Authz\Features\Authorization\Models\Role;
+use AIArmada\Authz\Features\Authorization\Support\ManagedScopeLock;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -30,7 +31,11 @@ final readonly class AssignUserRole
             throw new AuthorizationException('Authorization mutations require a shared database connection.');
         }
 
-        $connection->transaction(function () use ($user, $roleId, $registrar): void {
+        $connection->transaction(function () use ($user, $roleId, $registrar, $connection): void {
+            if ($registrar->teams) {
+                ManagedScopeLock::acquire($connection, [$registrar->getPermissionsTeamId()]);
+            }
+
             $user->newQuery()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
             $role = Role::query()->whereKey($roleId)->lockForUpdate()->firstOrFail();
 

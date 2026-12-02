@@ -30,17 +30,18 @@ final class ResolveAdditiveTaxZones
         }
 
         $owner = TaxOwnerScope::resolve($context);
+        $config = OwnerScopeConfigFactory::forModelClass(TaxZone::class);
 
-        $key = serialize([$address, $base?->id, OwnerScopeConfigFactory::forModelClass(TaxZone::class)->enabled, $owner?->getMorphClass(), $owner?->getKey(), TaxOwnerScope::includesGlobal()]);
+        $key = serialize([$address, $base?->id, $config->enabled, $owner?->getMorphClass(), $owner?->getKey(), TaxOwnerScope::includesGlobal()]);
 
         /** @var Closure(): list<TaxZone> $load */
-        $load = static function () use ($address, $context, $owner, $base): array {
+        $load = static function () use ($address, $context, $owner, $base, $config): array {
             $query = TaxOwnerScope::apply(TaxZone::forGeography($address), $context)
                 ->where('is_additive', true)
                 ->reorder();
 
             if ($owner !== null && TaxOwnerScope::includesGlobal()) {
-                $column = OwnerScopeConfigFactory::forModelClass(TaxZone::class)->ownerIdColumn;
+                $column = $config->ownerIdColumn;
                 $query->orderBy(new IdentifierExpression(
                     'case when %s is null then 1 else 0 end',
                     [$query->getModel()->qualifyColumn($column)],
@@ -56,12 +57,13 @@ final class ResolveAdditiveTaxZones
                 }
 
                 if (isset($seen[$zone->code])) {
-                    if ($seen[$zone->code]->owner_id === $zone->owner_id && $seen[$zone->code]->owner_type === $zone->owner_type) {
-                        throw new InvalidArgumentException('Duplicate additive jurisdiction code.');
+                    if (! $config->enabled) {
+                        throw new InvalidArgumentException('Ambiguous additive jurisdiction in unscoped mode.');
                     }
 
-                    if (! OwnerScopeConfigFactory::forModelClass(TaxZone::class)->enabled) {
-                        throw new InvalidArgumentException('Ambiguous additive jurisdiction in unscoped mode.');
+                    if ($seen[$zone->code]->getAttribute($config->ownerIdColumn) === $zone->getAttribute($config->ownerIdColumn)
+                        && $seen[$zone->code]->getAttribute($config->ownerTypeColumn) === $zone->getAttribute($config->ownerTypeColumn)) {
+                        throw new InvalidArgumentException('Duplicate additive jurisdiction code.');
                     }
 
                     continue;

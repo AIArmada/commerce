@@ -190,11 +190,13 @@ class Voucher extends Model implements Auditable
      */
     public function scopeForOwner(Builder $query, Model | string | null $owner = OwnerContext::CURRENT, bool $includeGlobal = false): Builder
     {
-        if (! OwnerScopeConfigFactory::fromConfig('vouchers.owner')->enabled) {
+        $config = OwnerScopeConfigFactory::forModelClass(static::class);
+
+        if (! $config->enabled) {
             return $query;
         }
 
-        $includeGlobal = $includeGlobal && OwnerScopeConfigFactory::fromConfig('vouchers.owner')->includeGlobal;
+        $includeGlobal = $includeGlobal && $config->includeGlobal;
 
         return $this->baseScopeForOwner($query, $owner, $includeGlobal);
     }

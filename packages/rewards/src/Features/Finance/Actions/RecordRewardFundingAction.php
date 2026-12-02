@@ -15,7 +15,6 @@ use AIArmada\Rewards\Support\RewardLedgerEntries;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\QueryException;
-use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
@@ -69,7 +68,13 @@ final readonly class RecordRewardFundingAction
             ? CarbonImmutable::now('UTC')
             : CarbonImmutable::parse($decidedAt)->setTimezone('UTC');
 
-        return DB::transaction(function () use (
+        $connection = RewardBudgetLedger::connection();
+
+        if ((new RewardFundingSource)->getConnection() !== $connection || app(RewardProgramLockApi::class)->accessibleProgramIds()->getConnection() !== $connection) {
+            throw new RuntimeException('Reward funding requires a shared database connection.');
+        }
+
+        return $connection->transaction(function () use (
             $programId,
             $currency,
             $amountMinor,
@@ -79,6 +84,7 @@ final readonly class RecordRewardFundingAction
             $actorRole,
             $evidence,
             $decided,
+            $connection,
         ): RewardFundingEntry {
             app(RewardProgramLockApi::class)->lockScopedProgram($programId);
 
@@ -123,7 +129,7 @@ final readonly class RecordRewardFundingAction
                 // Savepoint-scoped: a unique violation rolls back to the
                 // savepoint so the replay re-read below still runs on
                 // PostgreSQL (a bare failed insert would abort the txn).
-                $entry = DB::transaction(static function () use ($programId, $currency, $amountMinor, $sourceRef, $source, $evidence, $actorType, $actorId, $actorRole, $decided): RewardFundingEntry {
+                $entry = $connection->transaction(static function () use ($programId, $currency, $amountMinor, $sourceRef, $source, $evidence, $actorType, $actorId, $actorRole, $decided): RewardFundingEntry {
                     $record = new RewardFundingEntry([
                         'program_id' => $programId,
                         'currency' => $currency,

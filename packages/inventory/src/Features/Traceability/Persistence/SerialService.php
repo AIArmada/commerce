@@ -21,9 +21,9 @@ use AIArmada\Inventory\Features\Traceability\States\Shipped;
 use AIArmada\Inventory\Features\Traceability\States\Sold;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -96,7 +96,7 @@ final readonly class SerialService
             throw new InvalidArgumentException('A persisted item, nonempty serial number and nonnegative cost are required');
         }
 
-        return DB::transaction(function () use (
+        return $this->connection()->transaction(function () use (
             $model,
             $serialNumber,
             $locationId,
@@ -164,7 +164,7 @@ final readonly class SerialService
         ?int $unitCostMinor = null,
         ?CarbonImmutable $warrantyExpiresAt = null,
     ): Collection {
-        return DB::transaction(function () use ($model, $serialNumbers, $locationId, $batchId, $condition, $unitCostMinor, $warrantyExpiresAt): Collection {
+        return $this->connection()->transaction(function () use ($model, $serialNumbers, $locationId, $batchId, $condition, $unitCostMinor, $warrantyExpiresAt): Collection {
             $serials = new Collection;
 
             foreach ($serialNumbers as $serialNumber) {
@@ -184,7 +184,7 @@ final readonly class SerialService
         ?string $userId = null,
         ?string $notes = null
     ): InventorySerial {
-        return DB::transaction(function () use ($serial, $newLocationId, $userId, $notes): InventorySerial {
+        return $this->connection()->transaction(function () use ($serial, $newLocationId, $userId, $notes): InventorySerial {
             $serial = $this->lockOwnedSerial($serial);
             $this->assertLocationIdAllowedForCurrentOwner($newLocationId);
             $this->assertBatchLocation($serial, $newLocationId);
@@ -214,7 +214,7 @@ final readonly class SerialService
         ?string $orderId = null,
         ?string $userId = null
     ): InventorySerial {
-        return DB::transaction(function () use ($serial, $orderId, $userId): InventorySerial {
+        return $this->connection()->transaction(function () use ($serial, $orderId, $userId): InventorySerial {
             $serial = $this->lockOwnedSerial($serial);
 
             if (! $serial->getConditionEnum()->isSellable()) {
@@ -244,7 +244,7 @@ final readonly class SerialService
      */
     public function release(InventorySerial $serial, ?string $userId = null): InventorySerial
     {
-        return DB::transaction(function () use ($serial, $userId): InventorySerial {
+        return $this->connection()->transaction(function () use ($serial, $userId): InventorySerial {
             $serial = $this->lockOwnedSerial($serial);
 
             if (! $serial->canTransitionTo(Available::class)) {
@@ -273,7 +273,7 @@ final readonly class SerialService
         ?string $customerId = null,
         ?string $userId = null
     ): InventorySerial {
-        return DB::transaction(function () use ($serial, $orderId, $customerId, $userId): InventorySerial {
+        return $this->connection()->transaction(function () use ($serial, $orderId, $customerId, $userId): InventorySerial {
             $serial = $this->lockOwnedSerial($serial);
 
             if (! $serial->getConditionEnum()->isSellable()) {
@@ -312,7 +312,7 @@ final readonly class SerialService
      */
     public function ship(InventorySerial $serial, ?string $trackingNumber = null, ?string $userId = null): InventorySerial
     {
-        return DB::transaction(function () use ($serial, $trackingNumber, $userId): InventorySerial {
+        return $this->connection()->transaction(function () use ($serial, $trackingNumber, $userId): InventorySerial {
             $serial = $this->lockOwnedSerial($serial);
 
             if (! $serial->canTransitionTo(Shipped::class)) {
@@ -352,7 +352,7 @@ final readonly class SerialService
         ?string $notes = null,
         ?string $userId = null
     ): InventorySerial {
-        return DB::transaction(function () use ($serial, $locationId, $condition, $notes, $userId): InventorySerial {
+        return $this->connection()->transaction(function () use ($serial, $locationId, $condition, $notes, $userId): InventorySerial {
             $serial = $this->lockOwnedSerial($serial);
             $this->assertLocationIdAllowedForCurrentOwner($locationId);
             $this->assertBatchLocation($serial, $locationId);
@@ -394,7 +394,7 @@ final readonly class SerialService
      */
     public function startRepair(InventorySerial $serial, ?string $repairNotes = null, ?string $userId = null): InventorySerial
     {
-        return DB::transaction(function () use ($serial, $repairNotes, $userId): InventorySerial {
+        return $this->connection()->transaction(function () use ($serial, $repairNotes, $userId): InventorySerial {
             $serial = $this->lockOwnedSerial($serial);
 
             if (! $serial->canTransitionTo(InRepair::class)) {
@@ -424,7 +424,7 @@ final readonly class SerialService
         ?string $repairNotes = null,
         ?string $userId = null
     ): InventorySerial {
-        return DB::transaction(function () use ($serial, $newCondition, $repairNotes, $userId): InventorySerial {
+        return $this->connection()->transaction(function () use ($serial, $newCondition, $repairNotes, $userId): InventorySerial {
             $serial = $this->lockOwnedSerial($serial);
 
             if (! $serial->status instanceof InRepair) {
@@ -460,7 +460,7 @@ final readonly class SerialService
      */
     public function dispose(InventorySerial $serial, string $reason, ?string $userId = null): InventorySerial
     {
-        return DB::transaction(function () use ($serial, $reason, $userId): InventorySerial {
+        return $this->connection()->transaction(function () use ($serial, $reason, $userId): InventorySerial {
             $serial = $this->lockOwnedSerial($serial);
 
             if (! $serial->canTransitionTo(Disposed::class)) {
@@ -498,7 +498,7 @@ final readonly class SerialService
         ?string $notes = null,
         ?string $userId = null
     ): InventorySerial {
-        return DB::transaction(function () use ($serial, $newExpiryDate, $notes, $userId): InventorySerial {
+        return $this->connection()->transaction(function () use ($serial, $newExpiryDate, $notes, $userId): InventorySerial {
             $serial = $this->lockOwnedSerial($serial);
 
             $previousExpiry = $serial->warranty_expires_at;
@@ -592,5 +592,17 @@ final readonly class SerialService
         if ($locationId !== null && ! $this->locations->lockWritable($locationId)) {
             throw new InvalidArgumentException('Invalid location for current owner');
         }
+    }
+
+    private function connection(): ConnectionInterface
+    {
+        $connection = (new InventorySerial)->getConnection();
+
+        if ((new InventoryBatch)->getConnection() !== $connection
+            || (new InventorySerialHistory)->getConnection() !== $connection) {
+            throw new RuntimeException('Inventory traceability requires a shared database connection.');
+        }
+
+        return $connection;
     }
 }

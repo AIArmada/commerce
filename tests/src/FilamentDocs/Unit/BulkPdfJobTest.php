@@ -182,3 +182,18 @@ it('loads a bulk pdf batch in a single scoped document lookup', function (): voi
     expect($result)->toBe(['generated' => 3, 'skipped' => 0, 'failed' => 0])
         ->and($selects)->toHaveCount(1);
 });
+
+it('renders case-equivalent document UUID selections only once', function (): void {
+    config()->set('docs.owner.enabled', false);
+    $doc = Doc::factory()->create();
+    $owner = User::factory()->create();
+    $service = Mockery::mock(DocServiceInterface::class);
+    $service->shouldReceive('generatePdf')->once()->with((string) $doc->getKey(), true)->andReturn('pdf');
+
+    $result = (new GenerateDocPdfs($service))->execute(
+        [(string) $doc->getKey(), mb_strtoupper((string) $doc->getKey())],
+        OwnerJobContextMapper::fromModel($owner),
+    );
+
+    expect($result)->toBe(['generated' => 1, 'skipped' => 0, 'failed' => 0]);
+});

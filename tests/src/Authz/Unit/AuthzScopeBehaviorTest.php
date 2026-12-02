@@ -8,6 +8,8 @@ use AIArmada\Authz\Features\Authorization\Models\AuthzScope;
 use AIArmada\Authz\Features\Authorization\Models\Permission;
 use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Data\RecordReference;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
@@ -132,3 +134,33 @@ final class AuthzScopeableFixture extends Model
         return 'authz_scopeables';
     }
 }
+
+it('refuses new assignments and definitions in a deleted managed scope', function (): void {
+    config()->set('authz.scopes.enabled', true);
+    $user = User::factory()->create();
+    $scope = AuthzScope::query()->create([
+        'scopeable_type' => $user->getMorphClass(),
+        'scopeable_id' => $user->getKey(),
+        'label' => 'Managed scope',
+    ]);
+    $api = app(RoleAdministrationApi::class);
+    $record = new RecordReference($user->getMorphClass(), (string) $user->getKey());
+    $role = Role::create(['name' => 'managed-global-role', 'guard_name' => 'web', 'team_id' => null]);
+    $permission = Permission::findOrCreate('managed.view', 'web');
+    $previous = getPermissionsTeamId();
+
+    try {
+        setPermissionsTeamId($scope->getKey());
+        $api->syncUserPermissions($record, [(string) $permission->getKey()], 'web');
+        expect($api->deleteScope((string) $scope->getKey()))->toBeTrue();
+
+        expect(fn () => $api->syncUserPermissions($record, [(string) $permission->getKey()], 'web'))->toThrow(AuthorizationException::class)
+            ->and(fn () => $api->assignRole($record, (string) $role->getKey()))->toThrow(AuthorizationException::class)
+            ->and(fn () => $api->ensureRole('deleted-scope-role', 'web', $scope->getKey(), [], false))->toThrow(AuthorizationException::class)
+            ->and(DB::table('model_has_permissions')->where('team_id', $scope->getKey())->exists())->toBeFalse()
+            ->and(DB::table('model_has_roles')->where('team_id', $scope->getKey())->exists())->toBeFalse();
+    } finally {
+        setPermissionsTeamId($previous);
+        config()->set('authz.scopes.enabled', false);
+    }
+});

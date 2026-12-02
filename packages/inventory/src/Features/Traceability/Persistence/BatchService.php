@@ -14,10 +14,10 @@ use AIArmada\Inventory\Features\Traceability\Models\InventoryBatch;
 use AIArmada\Inventory\Features\Traceability\Models\InventorySerial;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use InvalidArgumentException;
 use RuntimeException;
@@ -106,7 +106,7 @@ final readonly class BatchService
             throw new InvalidArgumentException('Unit cost cannot be negative');
         }
 
-        return DB::transaction(function () use (
+        return $this->connection()->transaction(function () use (
             $model,
             $batchNumber,
             $locationId,
@@ -153,7 +153,7 @@ final readonly class BatchService
      */
     public function quarantine(InventoryBatch $batch, string $reason): InventoryBatch
     {
-        return DB::transaction(function () use ($batch, $reason): InventoryBatch {
+        return $this->connection()->transaction(function () use ($batch, $reason): InventoryBatch {
             $this->releaseBatchAllocations($batch);
 
             $batch = $this->lockBatch($batch);
@@ -179,7 +179,7 @@ final readonly class BatchService
 
     public function releaseFromQuarantine(InventoryBatch $batch): InventoryBatch
     {
-        return DB::transaction(function () use ($batch): InventoryBatch {
+        return $this->connection()->transaction(function () use ($batch): InventoryBatch {
             $batch = $this->lockBatch($batch);
 
             if ($batch->status !== BatchStatus::Quarantined->value || $batch->is_expired) {
@@ -214,7 +214,7 @@ final readonly class BatchService
             $batches = new Collection($batches);
         }
 
-        return DB::transaction(function () use ($batches, $reason): Collection {
+        return $this->connection()->transaction(function () use ($batches, $reason): Collection {
             foreach ($batches->modelKeys() as $batchId) {
                 $this->reservations->releaseForBatch((string) $batchId);
             }
@@ -250,7 +250,7 @@ final readonly class BatchService
      */
     public function transferBatch(InventoryBatch $batch, string $newLocationId): InventoryBatch
     {
-        return DB::transaction(function () use ($batch, $newLocationId): InventoryBatch {
+        return $this->connection()->transaction(function () use ($batch, $newLocationId): InventoryBatch {
             $batch = $this->lockBatch($batch);
             $this->assertOwnedLocation($newLocationId);
 
@@ -292,7 +292,7 @@ final readonly class BatchService
      */
     public function splitBatch(InventoryBatch $batch, int $quantityToSplit, string $newBatchNumber): InventoryBatch
     {
-        return DB::transaction(function () use ($batch, $quantityToSplit, $newBatchNumber): InventoryBatch {
+        return $this->connection()->transaction(function () use ($batch, $quantityToSplit, $newBatchNumber): InventoryBatch {
             $batch = $this->lockBatch($batch);
 
             $newBatchNumber = mb_trim($newBatchNumber);
@@ -355,7 +355,7 @@ final readonly class BatchService
      */
     public function mergeBatches(Collection $batches, string $newBatchNumber): InventoryBatch
     {
-        return DB::transaction(function () use ($batches, $newBatchNumber): InventoryBatch {
+        return $this->connection()->transaction(function () use ($batches, $newBatchNumber): InventoryBatch {
             $batches = $this->lockBatches($batches);
             $newBatchNumber = mb_trim($newBatchNumber);
 
@@ -423,7 +423,7 @@ final readonly class BatchService
      */
     public function processExpiredBatches(): int
     {
-        return DB::transaction(function (): int {
+        return $this->connection()->transaction(function (): int {
             $batchIds = $this->ownedQuery()
                 ->where('status', BatchStatus::Active->value)
                 ->expired()
@@ -498,5 +498,16 @@ final readonly class BatchService
         if (! $this->locations->lockWritable($locationId)) {
             throw new InvalidArgumentException('Invalid location for current owner');
         }
+    }
+
+    private function connection(): ConnectionInterface
+    {
+        $connection = (new InventoryBatch)->getConnection();
+
+        if ((new InventorySerial)->getConnection() !== $connection) {
+            throw new RuntimeException('Inventory traceability requires a shared database connection.');
+        }
+
+        return $connection;
     }
 }
