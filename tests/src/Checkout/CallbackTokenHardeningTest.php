@@ -16,6 +16,7 @@ use AIArmada\Checkout\Services\CheckoutStepRegistry;
 use AIArmada\Checkout\Services\StepExecutor;
 use AIArmada\Checkout\States\AwaitingPayment;
 use AIArmada\Checkout\States\Completed;
+use AIArmada\Checkout\Support\CheckoutCallbackTokenPolicy;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Orders\Models\Order;
@@ -299,3 +300,29 @@ function bindCheckoutCallbackTokenService(string $paymentId, ?User $owner = null
         paymentResolver: $resolver,
     ));
 }
+
+it('rejects relative and future callback token issuance timestamps', function (): void {
+    config()->set('checkout.payment.callback_token_ttl', 3600);
+    $policy = app(CheckoutCallbackTokenPolicy::class);
+    $session = new CheckoutSession;
+
+    foreach (['now', CarbonImmutable::now()->addHour()->toIso8601String()] as $createdAt) {
+        $session->payment_data = [
+            'callback_token' => 'token',
+            'callback_token_created_at' => $createdAt,
+        ];
+
+        expect($policy->isValid($session, 'token'))->toBeFalse();
+    }
+
+    $session->payment_data = [
+        'callback_token' => 'token',
+        'callback_token_created_at' => CarbonImmutable::now()->subMinute()->toIso8601String(),
+    ];
+
+    expect($policy->isValid($session, 'token'))->toBeTrue();
+
+    config()->set('checkout.payment.callback_token_ttl', 0);
+
+    expect($policy->isValid($session, 'token'))->toBeFalse();
+});

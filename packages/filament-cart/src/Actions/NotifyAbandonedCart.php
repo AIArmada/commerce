@@ -8,6 +8,7 @@ use AIArmada\Cart\Events\CartAbandoned;
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot;
 use AIArmada\Cart\Runtime\CartInstanceManager;
 use AIArmada\Checkout\Contracts\CheckoutSessionLookup;
+use AIArmada\CommerceSupport\Support\AbsoluteHttpUrl;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentCart\Notifications\CartAbandonedNotification;
 use Illuminate\Database\Eloquent\Model;

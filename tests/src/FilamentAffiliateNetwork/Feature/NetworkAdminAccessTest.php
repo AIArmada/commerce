@@ -2,13 +2,16 @@
 
 declare(strict_types=1);
 
+use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource;
 use AIArmada\FilamentAffiliateNetwork\Features\Dashboard\EntryPoints\Filament\Pages\MerchantDashboardPage;
 use AIArmada\FilamentAffiliateNetwork\Features\Dashboard\EntryPoints\Filament\Widgets\NetworkStatsWidget;
+use AIArmada\FilamentAffiliateNetwork\Features\Sites\EntryPoints\Filament\Actions\SyncSiteCatalog;
 use AIArmada\FilamentAffiliateNetwork\Features\Sites\EntryPoints\Filament\Resources\AffiliateSiteResource;
 use AIArmada\FilamentAffiliateNetwork\Platform\NetworkAdminAccess;
 use Illuminate\Support\Facades\Gate;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 beforeEach(function (): void {
     Gate::define('affiliate-network.admin', fn (User $user): bool => $user->email === 'admin@example.com');
@@ -33,4 +36,12 @@ it('allows network-wide surfaces only for an admin user', function (): void {
     expect(AffiliateOfferResource::canViewAny())->toBeTrue()
         ->and(MerchantDashboardPage::canAccess())->toBeTrue()
         ->and(NetworkStatsWidget::canView())->toBeTrue();
+});
+
+it('denies a direct catalog synchronization action without network admin authorization', function (): void {
+    $this->actingAs(User::factory()->create(['email' => 'regular@example.com']));
+    $action = SyncSiteCatalog::make();
+    $site = AffiliateSite::factory()->verified()->create();
+
+    expect(fn () => $action->call(['record' => $site]))->toThrow(HttpException::class);
 });

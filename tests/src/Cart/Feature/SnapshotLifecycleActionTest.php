@@ -49,3 +49,37 @@ it('starts checkout only once even when called with a stale snapshot model', fun
     expect($snapshot->fresh()->checkout_started_at)->not->toBeNull();
     Event::assertDispatchedTimes(CartCheckoutStarted::class, 1);
 });
+
+it('does not emit lifecycle events when snapshot persistence is cancelled', function (): void {
+    config(['cart.owner.enabled' => false]);
+    $dispatcher = CartSnapshot::getEventDispatcher();
+    Event::fake([CartCheckoutStarted::class, CartAbandoned::class]);
+
+    $pending = CartSnapshot::factory()->create(['checkout_started_at' => null]);
+    $stale = CartSnapshot::factory()->create([
+        'items_count' => 1,
+        'quantity' => 1,
+        'checkout_started_at' => now()->subHour(),
+        'checkout_abandoned_at' => null,
+        'last_activity_at' => now()->subHour(),
+    ]);
+
+    $fakeDispatcher = CartSnapshot::getEventDispatcher();
+    CartSnapshot::setEventDispatcher(clone $dispatcher);
+    CartSnapshot::saving(static fn (): bool => false);
+
+    try {
+        expect(fn () => app(StartCartCheckout::class)->execute($pending))
+            ->toThrow(RuntimeException::class, 'Unable to persist cart checkout start.')
+            ->and(fn () => app(CartAbandonmentMarker::class)->execute((string) $stale->getKey(), CarbonImmutable::now()->subMinutes(30)))
+            ->toThrow(RuntimeException::class, 'Unable to persist cart abandonment.');
+
+        expect($pending->fresh()->checkout_started_at)->toBeNull()
+            ->and($stale->fresh()->checkout_abandoned_at)->toBeNull();
+
+        Event::assertNotDispatched(CartCheckoutStarted::class);
+        Event::assertNotDispatched(CartAbandoned::class);
+    } finally {
+        CartSnapshot::setEventDispatcher($fakeDispatcher);
+    }
+});

@@ -7,6 +7,7 @@ namespace AIArmada\Cart\Features\Snapshots\Actions;
 use AIArmada\Cart\Events\CartCheckoutStarted;
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot;
 use Carbon\CarbonImmutable;
+use RuntimeException;
 
 final readonly class StartCartCheckout
 {
@@ -26,7 +27,9 @@ final readonly class StartCartCheckout
                 $cart->checkout_started_at = $now;
             }
 
-            $cart->save();
+            if (! $cart->save()) {
+                throw new RuntimeException('Unable to persist cart checkout start.');
+            }
 
             return $first ? $cart : null;
         });
