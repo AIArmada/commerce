@@ -656,3 +656,66 @@ final class BatchRunnerDisabledFixture extends Model
         return new OwnerScopeConfig(enabled: false);
     }
 }
+
+it('suppresses explicit include-global queries during a tenant sweep even when configuration excludes globals', function (): void {
+    config()->set('batch_runner_test.owner.include_global', false);
+
+    $owner = User::query()->create([
+        'name' => 'Explicit Include Owner',
+        'email' => 'explicit-include-batch@example.com',
+        'password' => 'secret',
+    ]);
+
+    DB::table('batch_runner_fixtures')->insert([
+        ['owner_type' => null, 'owner_id' => null, 'label' => 'global'],
+        ['owner_type' => $owner->getMorphClass(), 'owner_id' => $owner->getKey(), 'label' => 'owned'],
+    ]);
+
+    batchRunnerWithoutOwner();
+
+    $runner = new OwnerBatchRunner(BatchRunnerFixture::class);
+
+    $counts = $runner->forEach(function (): array {
+        $owner = OwnerContext::resolve();
+
+        return [
+            BatchRunnerFixture::query()->forOwner($owner, true)->count(),
+            OwnerQuery::applyToQueryBuilder(DB::table('batch_runner_fixtures'), $owner, true)->count(),
+        ];
+    });
+
+    expect($counts->all())->toBe([[1, 1], [1, 1]])
+        ->and(BatchRunnerFixture::query()->forOwner($owner, true)->count())->toBe(2)
+        ->and(OwnerQuery::applyToQueryBuilder(DB::table('batch_runner_fixtures'), $owner, true)->count())->toBe(2);
+});
+
+it('does not scan ownership columns on disabled models in a mixed batch', function (): void {
+    $owner = User::query()->create([
+        'name' => 'Mixed Batch Owner',
+        'email' => 'mixed-batch-owner@example.com',
+        'password' => 'secret',
+    ]);
+
+    DB::table('batch_runner_fixtures')->insert([
+        ['owner_type' => $owner->getMorphClass(), 'owner_id' => $owner->getKey(), 'label' => 'owned'],
+    ]);
+
+    batchRunnerWithoutOwner();
+
+    $runner = new OwnerBatchRunner([BatchRunnerUnscopedFixture::class, BatchRunnerFixture::class]);
+
+    expect($runner->forEach(fn () => OwnerContext::resolve()?->getKey())->all())->toBe([$owner->getKey()]);
+});
+
+final class BatchRunnerUnscopedFixture extends Model
+{
+    public function getTable(): string
+    {
+        return 'batch_runner_unscoped_fixtures';
+    }
+
+    public static function ownerScopeConfig(): OwnerScopeConfig
+    {
+        return new OwnerScopeConfig(enabled: false);
+    }
+}
