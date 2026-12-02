@@ -199,3 +199,19 @@ it('fails closed when a selected row leaves the owner scope', function (): void 
         );
     });
 })->throws(AuthorizationException::class);
+
+it('rejects wrong-model and unsaved bulk records before any mutation', function (): void {
+    $actor = User::factory()->create();
+    $subject = User::factory()->create();
+    $record = engagementGuards_createFollow($actor, $subject);
+    $mutation = static function (): void {
+        throw new RuntimeException('Unexpected mutation.');
+    };
+
+    OwnerContext::withOwner($actor, function () use ($record, $actor, $mutation): void {
+        expect(fn () => BulkRecordProcessor::eachInChunks([$record, new Follow], Follow::class, $mutation))
+            ->toThrow(AuthorizationException::class)
+            ->and(fn () => BulkRecordProcessor::eachInChunks([$record, $actor], Follow::class, $mutation))
+            ->toThrow(AuthorizationException::class);
+    });
+});

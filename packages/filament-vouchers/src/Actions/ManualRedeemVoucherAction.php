@@ -13,11 +13,12 @@ use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherUsageRecorder;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use Akaunting\Money\Money;
 use Filament\Actions\Action;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 
 final class ManualRedeemVoucherAction extends Action
@@ -57,7 +58,7 @@ final class ManualRedeemVoucherAction extends Action
         ]);
 
         $this->action(function (Voucher $record, array $data): void {
-            if (OwnerScopeConfigFactory::fromConfig('vouchers.owner')->enabled) {
+            if (OwnerScopeConfigFactory::forModelClass(Voucher::class)->enabled) {
                 /** @var Voucher $record */
                 $record = OwnerWriteGuard::findOrFailForOwner(Voucher::class, $record->getKey());
             }
@@ -68,7 +69,10 @@ final class ManualRedeemVoucherAction extends Action
                 ]);
             }
 
-            $discountCents = MoneyHelper::displayToCents((string) ($data['discount_amount'] ?? ''));
+            $amount = $data['discount_amount'] ?? null;
+            $discountCents = is_string($amount) || is_int($amount) || is_float($amount)
+                ? MoneyHelper::displayToCents((string) $amount)
+                : null;
 
             if ($discountCents === null || $discountCents < 1) {
                 throw ValidationException::withMessages([
@@ -78,15 +82,27 @@ final class ManualRedeemVoucherAction extends Action
 
             $discount = Money::{$record->currency}($discountCents);
 
-            $user = Auth::user();
+            $user = Filament::auth()->user();
+            abort_unless($user instanceof Model, 403);
+
+            $reference = $data['reference'] ?? null;
+            $notes = $data['notes'] ?? null;
+
+            if ($reference !== null && (! is_string($reference) || mb_strlen($reference) > 100)) {
+                throw ValidationException::withMessages(['reference' => 'Enter a reference of at most 100 characters.']);
+            }
+
+            if ($notes !== null && ! is_string($notes)) {
+                throw ValidationException::withMessages(['notes' => 'Enter valid redemption notes.']);
+            }
 
             app(VoucherUsageRecorder::class)->handle(
                 code: $record->code,
                 discountAmount: $discount,
                 channel: (string) config('vouchers.redemption.manual_channel', 'manual'),
-                metadata: ['manual_by' => $user?->id, 'reference' => $data['reference'] ?? null],
+                metadata: ['manual_by' => $user->getKey(), 'reference' => $reference],
                 redeemedBy: EloquentRecordReference::fromModel($user),
-                notes: $data['notes'] ?? null,
+                notes: $notes,
                 voucherId: $record->id,
             );
 

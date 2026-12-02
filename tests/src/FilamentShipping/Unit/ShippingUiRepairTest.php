@@ -9,6 +9,7 @@ use AIArmada\FilamentShipping\Pages\ManifestPage;
 use AIArmada\FilamentShipping\Support\MoneyInput;
 use AIArmada\Shipping\Features\Reporting\Api\DashboardStats;
 use AIArmada\Shipping\Features\Shipments\Api\MarkShipmentPickedUp;
+use AIArmada\Shipping\Features\Shipments\Api\PrintableLabel;
 use AIArmada\Shipping\Features\Shipments\Models\Shipment;
 use AIArmada\Shipping\Features\Shipments\States\Delivered;
 use AIArmada\Shipping\Features\Shipments\States\ExceptionStatus;
@@ -194,4 +195,29 @@ it('marks a shipped record picked up exactly once and rejects unshipped records'
         ->and($action->execute($shipment->id))->toBeFalse()
         ->and($action->execute($pending->id))->toBeFalse()
         ->and($shipment->refresh()->metadata['picked_up'])->toBeTrue();
+});
+
+it('does not open unsafe shipping label URLs', function (): void {
+    $this->actingAs(User::factory()->create());
+    Gate::before(static fn (): bool => true);
+
+    $shipment = Shipment::query()->create([
+        'reference' => 'LABEL-UNSAFE',
+        'carrier_code' => 'jnt',
+        'tracking_number' => 'TRACK-UNSAFE',
+        'status' => Shipped::class,
+        'origin_address' => ['country' => 'MY'],
+        'destination_address' => ['country' => 'MY'],
+    ]);
+
+    $api = Mockery::mock(PrintableLabel::class);
+    $api->shouldReceive('url')->once()->andReturn('javascript:alert(1)');
+    app()->instance(PrintableLabel::class, $api);
+
+    $livewire = Mockery::mock(Component::class);
+    $livewire->shouldNotReceive('js');
+
+    PrintLabelAction::make()->getActionFunction()($shipment, $livewire);
+
+    expect(collect(sent_filament_notifications())->last()['title'])->toBe('Label Not Available');
 });
