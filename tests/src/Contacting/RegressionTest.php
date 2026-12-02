@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Contacting\Data\ContactMethodData;
 use AIArmada\Contacting\Data\SocialProfileData;
@@ -29,6 +30,7 @@ use Illuminate\Validation\ValidationException;
 
 final class RepairCascadeParent extends Model
 {
+    use DeletesAtomically;
     use HasContactMethods;
     use HasSocialProfiles;
     use HasUuids;
@@ -557,4 +559,55 @@ it('encodes mailto local parts without creating header or fragment delimiters', 
 
     expect((new BuildContactLinksAction)->execute([$method])->mailtoUrl)
         ->toBe('mailto:person%3Fsubject%3Dtest@example.com');
+});
+
+it('rolls back a parent cascade when a contact or social profile refuses deletion', function (string $target): void {
+    $parent = RepairCascadeParent::query()->create([]);
+    $method = $parent->addContactMethod(ContactMethodData::email('cascade-veto@example.com'));
+    $profile = $parent->addSocialProfile(new SocialProfileData(platform: 'facebook', handle: 'cascade-veto'));
+
+    if ($target === 'contact') {
+        ContactMethod::deleting(static fn (): bool => false);
+    } else {
+        SocialProfile::deleting(static fn (): bool => false);
+    }
+
+    expect(fn () => $parent->delete())->toThrow(RuntimeException::class, 'Contact cascade deletion was cancelled.')
+        ->and($parent->fresh())->not->toBeNull()
+        ->and($method->fresh())->not->toBeNull()
+        ->and($profile->fresh())->not->toBeNull();
+})->with(['contact', 'social']);
+
+it('preserves contact children when the parent deletion itself is cancelled', function (): void {
+    $parent = RepairCascadeParent::query()->create([]);
+    $method = $parent->addContactMethod(ContactMethodData::email('parent-veto@example.com'));
+    $profile = $parent->addSocialProfile(new SocialProfileData(platform: 'facebook', handle: 'parent-veto'));
+
+    RepairCascadeParent::deleting(static fn (): bool => false);
+
+    expect($parent->delete())->toBeFalse()
+        ->and($parent->fresh())->not->toBeNull()
+        ->and($method->fresh())->not->toBeNull()
+        ->and($profile->fresh())->not->toBeNull();
+});
+
+it('honors configured public defaults for websites and social profiles while keeping email private', function (bool $public): void {
+    config(['contacting.defaults.public_by_default' => $public]);
+    $parent = RepairCascadeParent::query()->create([]);
+
+    expect($parent->addContactMethod(ContactMethodData::website('https://example.com'))->is_public)->toBe($public)
+        ->and($parent->addSocialProfile(new SocialProfileData(platform: 'facebook', handle: 'public-default'))->is_public)->toBe($public)
+        ->and($parent->addContactMethod(ContactMethodData::email('private@example.com'))->is_public)->toBeFalse();
+})->with([true, false]);
+
+it('rejects unsaved contact targets even when their keys identify persisted records', function (): void {
+    $parent = RepairCascadeParent::query()->create([]);
+    $unsaved = new RepairCascadeParent(['id' => $parent->id]);
+
+    expect(fn () => $unsaved->addContactMethod(ContactMethodData::email('unsaved@example.com')))
+        ->toThrow(InvalidArgumentException::class, 'contact target must be persisted')
+        ->and(fn () => $unsaved->addSocialProfile(new SocialProfileData(platform: 'facebook', handle: 'unsaved')))
+        ->toThrow(InvalidArgumentException::class, 'contact target must be persisted')
+        ->and(ContactMethod::query()->where('contactable_id', $parent->id)->count())->toBe(0)
+        ->and(SocialProfile::query()->where('socialable_id', $parent->id)->count())->toBe(0);
 });

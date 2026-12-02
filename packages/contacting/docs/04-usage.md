@@ -31,15 +31,19 @@ second primary scheme.
 ## Add Traits to Your Model
 
 ```php
+use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\Contacting\Features\ContactMethods\Concerns\HasContactMethods;
 use AIArmada\Contacting\Features\SocialProfiles\Concerns\HasSocialProfiles;
 
 class Institution extends Model
 {
+    use DeletesAtomically;
     use HasContactMethods;
     use HasSocialProfiles;
 }
 ```
+
+Use `DeletesAtomically` on host models (or an equivalent owning transaction that rolls back cancelled deletes) to keep the parent and both contact cascades atomic. The parent and its contact records must share a database connection. A cancelled child deletion aborts the cascade rather than leaving an orphan.
 
 ## Create Email Contact
 
