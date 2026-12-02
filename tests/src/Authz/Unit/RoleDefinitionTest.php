@@ -9,6 +9,7 @@ use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Spatie\Permission\Exceptions\PermissionDoesNotExist;
 use Spatie\Permission\PermissionRegistrar;
@@ -149,10 +150,12 @@ it('rejects existing role assignments for a guard unsupported by the target mode
 it('assigns an existing role for a supported guard idempotently', function (): void {
     $user = User::factory()->create();
     $record = new RecordReference($user->getMorphClass(), (string) $user->getKey());
-    $role = Role::findOrCreate('existing-valid-role', 'web');
+    config()->set('auth.guards.web.provider', 'users');
+    config()->set('auth.providers.users.model', User::class);
+    $role = Role::query()->create(['name' => 'existing-valid-role', 'guard_name' => 'web', 'team_id' => null]);
     $api = app(RoleAdministrationApi::class);
 
     expect($api->assignExistingRole($record, $role->name, 'web', null))->toBeTrue()
         ->and($api->assignExistingRole($record, $role->name, 'web', null))->toBeTrue()
-        ->and($user->roles()->whereKey($role->getKey())->count())->toBe(1);
+        ->and(DB::table('model_has_roles')->where('role_id', $role->getKey())->where('model_type', $user->getMorphClass())->where('model_id', $user->getKey())->whereNull('team_id')->count())->toBe(1);
 });

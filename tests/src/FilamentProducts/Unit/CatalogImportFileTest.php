@@ -2,8 +2,11 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\FilamentProducts\Actions\DeleteCatalogImportFile;
 use Illuminate\Support\Facades\Storage;
+
+uses(TestCase::class);
 
 it('rejects ambiguous import paths without deleting files', function (): void {
     Storage::fake('local');

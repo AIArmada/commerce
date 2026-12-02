@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\FilamentShipping\Actions\ApproveReturnAction;
 use AIArmada\FilamentShipping\Actions\CancelShipmentAction;
 use AIArmada\FilamentShipping\Actions\PrintLabelAction;
@@ -15,6 +16,8 @@ use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpKernel\Exception\HttpException;
+
+uses(TestCase::class);
 
 describe('Actions namespace', function (): void {
     it('has action files in the correct location', function (): void {

@@ -15,6 +15,7 @@ use Filament\Schemas\Concerns\InteractsWithSchemas;
 use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Schemas\Schema;
 use Filament\Support\Contracts\TranslatableContentDriver;
+use Illuminate\Support\Facades\DB;
 use Livewire\Component as LivewireComponent;
 
 if (! function_exists('locationSelect_makeSchemaLivewire')) {
@@ -97,6 +98,14 @@ it('does not query UUID columns for malformed transfer location labels', functio
         expect($select)->toBeInstanceOf(Select::class);
         $select->state('not-a-uuid');
 
-        expect($select->getOptionLabel())->toBeNull();
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            expect($select->getOptionLabel())->toBe('not-a-uuid')
+                ->and(DB::getQueryLog())->toBe([]);
+        } finally {
+            DB::disableQueryLog();
+        }
     }
 });

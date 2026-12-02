@@ -19,6 +19,7 @@ use AIArmada\FilamentDocs\EntryPoints\Http\Middleware\AuthorizeDocumentView;
 use AIArmada\FilamentDocs\FilamentDocsServiceProvider;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -164,7 +165,7 @@ it('revalidates prebound documents against the active tenant', function (): void
     $doc = OwnerContext::withOwner($other, fn (): Doc => Doc::factory()->create());
     $this->actingAs($owner);
     $request = Request::create('/prebound');
-    $route = new \Illuminate\Routing\Route('GET', '/prebound', static fn () => response('ok'));
+    $route = new Route('GET', '/prebound', static fn () => response('ok'));
     $route->bind($request);
     $route->setParameter('doc', $doc);
     $request->setRouteResolver(static fn () => $route);
@@ -176,6 +177,6 @@ it('revalidates prebound documents against the active tenant', function (): void
 
 it('returns not found for malformed document ids', function (): void {
     $this->actingAs(User::factory()->create())
-        ->get(route('filament-docs.documents.view', ['doc' => 'not-a-uuid']))
+        ->get(route('filament-docs.download', ['doc' => 'not-a-uuid']))
         ->assertNotFound();
 });
