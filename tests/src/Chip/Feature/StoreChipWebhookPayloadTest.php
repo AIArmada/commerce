@@ -10,6 +10,7 @@ use AIArmada\Chip\Features\Collect\Models\Payment;
 use AIArmada\Chip\Features\Collect\Models\Purchase;
 use AIArmada\Chip\Features\WebhookDelivery\Models\Webhook;
 use AIArmada\Chip\Services\ChipCollectService;
+use Illuminate\Database\Eloquent\Model;
 
 function storeChipPurchasePayload(array $overrides = []): array
 {
@@ -124,4 +125,27 @@ it('refuses to mark a refunded purchase as paid', function (): void {
 
     expect(fn () => $action->handle($id))
         ->toThrow(ChipValidationException::class, 'cannot be marked as paid');
+});
+
+it('stores webhook client attachments without exposing them in serialization', function (): void {
+    $strict = Model::preventsSilentlyDiscardingAttributes();
+    Model::preventSilentlyDiscardingAttributes();
+
+    try {
+        $webhook = Webhook::create([
+            'name' => Webhook::WEBHOOK_NAME,
+            'url' => 'https://example.test/chip/webhooks',
+            'event_type' => 'purchase.paid',
+            'payload' => ['id' => 'purchase-attachments'],
+            'headers' => [],
+            'attachments' => ['private/webhook-attachment.txt'],
+        ]);
+
+        $stored = $webhook->fresh();
+
+        expect($stored->getAttribute('attachments'))->toBe(['private/webhook-attachment.txt'])
+            ->and($stored->toArray())->not->toHaveKey('attachments');
+    } finally {
+        Model::preventSilentlyDiscardingAttributes($strict);
+    }
 });
