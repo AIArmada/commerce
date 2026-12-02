@@ -17,11 +17,13 @@ use AIArmada\Inventory\Support\InventoryOwnerScope;
 use AIArmada\Products\Models\Product;
 use AIArmada\Products\Models\Variant;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -516,7 +518,7 @@ final class CheckoutReservationService implements CheckoutReservationServiceInte
             }
 
             /** @var class-string<Model> $class */
-            return $class::query()->find($line->inventoryableId);
+            return $this->validModelKey($class, $line->inventoryableId) ? $class::query()->find($line->inventoryableId) : null;
         }
 
         if ($line->variantId !== null) {
@@ -527,9 +529,17 @@ final class CheckoutReservationService implements CheckoutReservationServiceInte
             }
 
             /** @var class-string<Model> $class */
+            if (! $this->validModelKey($class, $line->variantId)) {
+                return null;
+            }
+
             $query = $class::query();
 
             if (is_a($class, Variant::class, true)) {
+                if (! Str::isUuid($line->productId)) {
+                    return null;
+                }
+
                 $query->where('product_id', $line->productId);
             }
 
@@ -543,7 +553,14 @@ final class CheckoutReservationService implements CheckoutReservationServiceInte
         }
 
         /** @var class-string<Model> $class */
-        return $class::query()->find($line->productId);
+        return $this->validModelKey($class, $line->productId) ? $class::query()->find($line->productId) : null;
+    }
+
+    /** @param class-string<Model> $class */
+    private function validModelKey(string $class, string $id): bool
+    {
+        return mb_trim($id) !== ''
+            && (! in_array(HasUuids::class, class_uses_recursive($class), true) || Str::isUuid($id));
     }
 
     private function isAllowedInventoryableClass(string $class): bool

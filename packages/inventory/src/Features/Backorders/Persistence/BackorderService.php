@@ -19,8 +19,8 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use RuntimeException;
 
 final class BackorderService
 {
@@ -41,6 +41,10 @@ final class BackorderService
             throw new InvalidArgumentException('Backorder quantity must be positive.');
         }
 
+        if (! $model->exists || $model->getKey() === null) {
+            throw new InvalidArgumentException('A persisted inventory item is required.');
+        }
+
         $this->assertOwnerContext();
 
         if ($locationId !== null && InventoryOwnerScope::isEnabled()) {
@@ -51,7 +55,7 @@ final class BackorderService
             }
         }
 
-        return InventoryBackorder::create([
+        $backorder = new InventoryBackorder([
             'inventoryable_type' => $model->getMorphClass(),
             'inventoryable_id' => $model->getKey(),
             'location_id' => $locationId,
@@ -66,6 +70,12 @@ final class BackorderService
             'promised_at' => $promisedAt,
             'notes' => $notes,
         ]);
+
+        if (! $backorder->save()) {
+            throw new RuntimeException('Backorder creation was cancelled.');
+        }
+
+        return $backorder;
     }
 
     /**
@@ -172,7 +182,7 @@ final class BackorderService
             throw new InvalidArgumentException('Available quantity cannot be negative.');
         }
 
-        return DB::transaction(function () use ($model, $availableQuantity, $locationId): array {
+        return (new InventoryBackorder)->getConnection()->transaction(function () use ($model, $availableQuantity, $locationId): array {
             $query = InventoryBackorder::query()
                 ->forModel($model)
                 ->whereIn('status', InventoryBackorder::openStatuses())
@@ -212,11 +222,17 @@ final class BackorderService
                 $needed = $backorder->quantityRemaining();
                 $fulfillQty = min($needed, $remaining);
 
-                if ($fulfillQty > 0 && $this->fulfillLocked($backorder, $fulfillQty)) {
-                    $totalFulfilled += $fulfillQty;
-                    $remaining -= $fulfillQty;
-                    $backordersUpdated++;
+                if ($fulfillQty <= 0) {
+                    continue;
                 }
+
+                if (! $this->fulfillLocked($backorder, $fulfillQty)) {
+                    throw new RuntimeException('Automatic backorder fulfillment was cancelled.');
+                }
+
+                $totalFulfilled += $fulfillQty;
+                $remaining -= $fulfillQty;
+                $backordersUpdated++;
             }
 
             return [
@@ -248,6 +264,10 @@ final class BackorderService
      */
     public function expireOld(int $daysOld = 90): int
     {
+        if ($daysOld < 0) {
+            throw new InvalidArgumentException('Backorder expiry age must be non-negative.');
+        }
+
         $cutoff = CarbonImmutable::now()->subDays($daysOld);
 
         $oldBackordersQuery = InventoryOwnerScope::forMutation(InventoryBackorder::query())
@@ -475,7 +495,7 @@ final class BackorderService
     {
         $this->assertOwnerContext();
 
-        return DB::transaction(function () use ($backorder, $operation): bool {
+        return (new InventoryBackorder)->getConnection()->transaction(function () use ($backorder, $operation): bool {
             $query = InventoryBackorder::query()->whereKey($backorder->getKey());
 
             if (InventoryOwnerScope::isEnabled()) {

@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use OverflowException;
 use RuntimeException;
 
 final class ReplenishmentService
@@ -162,7 +163,9 @@ final class ReplenishmentService
         int $orderingCostMinor = 5000,
         float $holdingCostPercentage = 0.25
     ): int {
-        $annualDemand *= 365;
+        if ($annualDemand < 0 || $orderingCostMinor < 0 || ! is_finite($holdingCostPercentage) || $holdingCostPercentage < 0) {
+            throw new InvalidArgumentException('Demand, ordering cost and holding cost must be finite and non-negative.');
+        }
 
         if ($annualDemand === 0) {
             return $supplier->minimum_order_quantity ?? 1;
@@ -175,9 +178,13 @@ final class ReplenishmentService
             $holdingCost = 1;
         }
 
-        $eoq = (int) ceil(sqrt((2 * $annualDemand * $orderingCostMinor) / $holdingCost));
+        $eoq = ceil(sqrt((2.0 * $annualDemand * 365 * $orderingCostMinor) / $holdingCost));
 
-        return max($eoq, $supplier->minimum_order_quantity ?? 1);
+        if (! is_finite($eoq) || $eoq >= (float) PHP_INT_MAX) {
+            throw new OverflowException('Economic order quantity exceeds the integer range.');
+        }
+
+        return max((int) $eoq, $supplier->minimum_order_quantity ?? 1);
     }
 
     /**
@@ -258,18 +265,22 @@ final class ReplenishmentService
      */
     public function expireOld(int $daysOld = 14): int
     {
+        if ($daysOld < 0) {
+            throw new InvalidArgumentException('Reorder suggestion expiry age must be non-negative.');
+        }
+
         $cutoff = CarbonImmutable::now()->subDays($daysOld);
 
         $oldQuery = InventoryOwnerScope::forMutation(InventoryReorderSuggestion::query())
             ->actionable()
             ->where('created_at', '<', $cutoff);
 
-        $old = $oldQuery->get();
+        $old = $oldQuery->reorder()->lazyById(500);
 
         $expired = 0;
 
         foreach ($old as $suggestion) {
-            if (app(AdvanceReorderSuggestion::class)->expire($suggestion)) {
+            if (app(AdvanceReorderSuggestion::class)->expire($suggestion, $cutoff)) {
                 $expired++;
             }
         }

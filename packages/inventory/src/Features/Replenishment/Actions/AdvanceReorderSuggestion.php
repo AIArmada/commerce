@@ -41,10 +41,14 @@ final readonly class AdvanceReorderSuggestion
         }, 3);
     }
 
-    public function expire(InventoryReorderSuggestion $suggestion): bool
+    public function expire(InventoryReorderSuggestion $suggestion, ?CarbonImmutable $cutoff = null): bool
     {
-        return DB::transaction(function () use ($suggestion): bool {
+        return DB::transaction(function () use ($suggestion, $cutoff): bool {
             $locked = $this->lock($suggestion);
+
+            if ($cutoff !== null && ($locked->created_at === null || $locked->created_at >= $cutoff)) {
+                return false;
+            }
 
             return $locked->isActionable() && $locked->update([
                 'status' => ReorderSuggestionStatus::Expired,

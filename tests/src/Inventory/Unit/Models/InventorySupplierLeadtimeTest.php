@@ -466,3 +466,16 @@ it('preserves the previous primary supplier when promotion of its replacement is
         InventorySupplierLeadtime::clearBootedModels();
     }
 });
+
+it('rounds large order quantities exactly and rejects arithmetic overflow', function (): void {
+    $supplier = new InventorySupplierLeadtime([
+        'order_multiple' => 3,
+        'minimum_order_quantity' => 10,
+        'unit_cost_minor' => 2,
+    ]);
+
+    expect($supplier->roundToOrderMultiple(1))->toBe(12)
+        ->and($supplier->roundToOrderMultiple(9007199254740993))->toBe(9007199254740993)
+        ->and(fn () => $supplier->roundToOrderMultiple(PHP_INT_MAX))->toThrow(OverflowException::class)
+        ->and(fn () => $supplier->calculateOrderCost(PHP_INT_MAX - 1))->toThrow(OverflowException::class);
+});

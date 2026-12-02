@@ -366,3 +366,23 @@ it('batches backorder availability by item and excludes inactive locations', fun
     expect($actual)->toEqualCanonicalizing($expected)
         ->and(count($queries))->toBeLessThanOrEqual(3);
 });
+
+it('rolls back automatic fulfillment instead of skipping a cancelled higher priority backorder', function (): void {
+    $service = new BackorderService;
+    $item = InventoryItem::create(['name' => 'Priority backorder']);
+    $location = InventoryLocation::factory()->create(['is_active' => true]);
+    $high = $service->create($item, 5, $location->id, priority: BackorderPriority::High);
+    $low = $service->create($item, 5, $location->id, priority: BackorderPriority::Low);
+
+    InventoryBackorder::updating(static fn (InventoryBackorder $record): ?bool => $record->is($high) ? false : null);
+
+    try {
+        expect(fn () => $service->autoFulfill($item, 5, $location->id))
+            ->toThrow(RuntimeException::class, 'Automatic backorder fulfillment was cancelled.')
+            ->and($high->fresh()->quantity_fulfilled)->toBe(0)
+            ->and($low->fresh()->quantity_fulfilled)->toBe(0);
+    } finally {
+        InventoryBackorder::flushEventListeners();
+        InventoryBackorder::clearBootedModels();
+    }
+});

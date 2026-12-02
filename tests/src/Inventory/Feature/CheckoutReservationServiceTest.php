@@ -521,3 +521,14 @@ describe('CheckoutReservationService', function (): void {
             ->and(InventoryReservation::query()->where('reference', 'like', 'past-cutoff-%')->count())->toBe(0);
     });
 });
+
+it('rejects malformed UUID reservation lines without creating a group', function (): void {
+    config()->set('inventory.models.product', InventoryItem::class);
+    $service = app(CheckoutReservationServiceInterface::class);
+
+    expect(fn () => $service->reserve('malformed-inventory-id', [
+        new ReservationLine(productId: 'invalid-uuid'),
+    ], 900))->toThrow(ReservationReferenceConflict::class);
+
+    expect(InventoryReservation::query()->where('reference', 'malformed-inventory-id')->exists())->toBeFalse();
+});
