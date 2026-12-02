@@ -553,3 +553,16 @@ test('rejects UUID contributor references to integer-keyed models before queryin
         [(string) Str::uuid()],
     ))->toThrow(InvalidArgumentException::class, 'Reference contributor targets must use string UUID keys.');
 });
+
+test('rejects malformed contributor payloads without removing existing links', function (): void {
+    $user = makeContributorUser('contributor-shape@example.test');
+    $work = makeWork('Contributor shape validation');
+    $action = new SyncReferenceContributors;
+    $action->handle($work, ReferenceContributorRole::Author, User::class, [(string) $user->getKey()]);
+
+    expect(fn () => $action->handle($work, ReferenceContributorRole::Author, User::class, [false, ['invalid']]))
+        ->toThrow(InvalidArgumentException::class, 'Reference contributor IDs must be UUID strings.')
+        ->and(fn () => (new ValidateContributorIdentity)->canonicalizeTargets(User::class, [42]))
+        ->toThrow(InvalidArgumentException::class, 'Reference contributor IDs must be UUID strings.')
+        ->and($work->contributorsForRole(ReferenceContributorRole::Author)->count())->toBe(1);
+});

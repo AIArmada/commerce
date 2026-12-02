@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace AIArmada\FilamentRewards\Support;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
+use AIArmada\FilamentRewards\Queries\RewardProgramScopeQuery;
 use AIArmada\Rewards\Contracts\RewardSourceFactReader;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Str;
 use LogicException;
 
 /**
@@ -99,6 +103,7 @@ final class RewardAdminLookupCache
         string $keyAttribute = 'source_business_key',
     ): void {
         $keys = [];
+        $prefix = $this->ownerKey() . '|';
 
         foreach ($records as $record) {
             if (! $record instanceof Model) {
@@ -107,7 +112,7 @@ final class RewardAdminLookupCache
 
             $key = $record->getAttribute($keyAttribute);
 
-            if (is_string($key) && $key !== '') {
+            if (is_string($key) && $key !== '' && ! array_key_exists($prefix . $key, $this->fraudStatuses)) {
                 $keys[$key] = true;
             }
         }
@@ -116,12 +121,12 @@ final class RewardAdminLookupCache
             return;
         }
 
-        foreach (array_chunk(array_keys($keys), self::FRAUD_BATCH_SIZE) as $chunk) {
+        foreach (array_chunk(array_map(strval(...), array_keys($keys)), self::FRAUD_BATCH_SIZE) as $chunk) {
             $facts = app(RewardSourceFactReader::class)->readMany($chunk);
 
             foreach ($chunk as $key) {
                 $fact = $facts[$key] ?? null;
-                $this->fraudStatuses[$this->ownerKey() . '|' . $key] = $fact?->fraudStatus->value;
+                $this->fraudStatuses[$prefix . $key] = $fact?->fraudStatus->value;
             }
         }
     }
@@ -134,36 +139,30 @@ final class RewardAdminLookupCache
     public function preloadRecipientsViaAward(
         iterable $records,
         string $awardAttribute = 'award_id',
-        string $relation = 'award',
     ): void {
         $awardIds = [];
-        $awards = [];
+        $prefix = $this->ownerKey() . '|';
 
         foreach ($records as $record) {
             if (! $record instanceof Model) {
                 continue;
             }
 
-            if ($record->relationLoaded($relation) && $record->getRelation($relation) instanceof RewardAward) {
-                $awards[] = $record->getRelation($relation);
-
-                continue;
-            }
-
             $awardId = $record->getAttribute($awardAttribute);
 
-            if (is_string($awardId) && $awardId !== '') {
+            if (is_string($awardId) && Str::isUuid($awardId) && ! array_key_exists($prefix . $awardId, $this->awardRecipients)) {
                 $awardIds[$awardId] = true;
             }
         }
 
-        if ($awardIds !== []) {
-            foreach (RewardAward::query()
-                ->whereKey(array_keys($awardIds))
-                ->get(['id', 'recipient_type', 'recipient_id']) as $award) {
-                $awards[] = $award;
-            }
+        if ($awardIds === []) {
+            return;
         }
+
+        $awards = RewardAward::query()
+            ->whereIn('program_id', RewardProgramScopeQuery::scopedProgramIds())
+            ->whereKey(array_keys($awardIds))
+            ->get(['id', 'recipient_type', 'recipient_id']);
 
         $pairs = [];
 
@@ -174,7 +173,7 @@ final class RewardAdminLookupCache
         $this->preloadRecipientPairs($pairs);
 
         foreach ($awards as $award) {
-            $this->awardRecipients[$this->ownerKey() . '|' . (string) $award->getKey()] = $this->recipients[
+            $this->awardRecipients[$prefix . (string) $award->getKey()] = $this->recipients[
                 $this->recipientKey((string) $award->recipient_type, (string) $award->recipient_id)
             ] ?? (string) $award->recipient_id;
         }
@@ -251,15 +250,27 @@ final class RewardAdminLookupCache
     }
 
     /**
-     * @param  array<string, array<string, true>>  $pairs
+     * @param  array<string, array<int|string, true>>  $pairs
      */
     private function preloadRecipientPairs(array $pairs): void
     {
-        foreach ($pairs as $type => $ids) {
-            $keys = array_keys($ids);
+        $prefix = $this->ownerKey() . '|';
 
-            foreach ($keys as $id) {
-                $this->recipients[$this->recipientKey($type, $id)] ??= $id;
+        foreach ($pairs as $type => $ids) {
+            $keys = [];
+
+            foreach (array_keys($ids) as $id) {
+                $id = (string) $id;
+                $cacheKey = $prefix . $type . '|' . $id;
+
+                if (! array_key_exists($cacheKey, $this->recipients)) {
+                    $this->recipients[$cacheKey] = $id;
+                    $keys[] = $id;
+                }
+            }
+
+            if ($keys === []) {
+                continue;
             }
 
             $class = Relation::getMorphedModel($type) ?? $type;
@@ -274,7 +285,17 @@ final class RewardAdminLookupCache
             }
 
             try {
-                $models = $class::query()->whereKey($keys)->get();
+                $query = $class::query();
+
+                if (in_array(HasUuids::class, class_uses_recursive($query->getModel()), true)) {
+                    $keys = array_values(array_filter($keys, Str::isUuid(...)));
+                }
+
+                if ($keys === []) {
+                    continue;
+                }
+
+                $models = $query->whereKey($keys)->get();
 
                 foreach ($models as $model) {
                     if (! $model instanceof Model) {
@@ -282,7 +303,7 @@ final class RewardAdminLookupCache
                     }
 
                     $id = (string) $model->getKey();
-                    $this->recipients[$this->recipientKey($type, $id)] = $this->modelLabel($model, $id);
+                    $this->recipients[$prefix . $type . '|' . $id] = $this->modelLabel($model, $id);
                 }
             } catch (QueryException) {
             }
@@ -296,15 +317,17 @@ final class RewardAdminLookupCache
 
     private function ownerKey(): string
     {
+        $visibility = OwnerScopeOverride::suppressIncludeGlobal() ? 'owned' : 'default';
+
         if (OwnerContext::isExplicitGlobal()) {
-            return 'global';
+            return 'global|' . $visibility;
         }
 
         $owner = OwnerContext::resolve();
 
-        return $owner instanceof Model
+        return ($owner instanceof Model
             ? $owner->getMorphClass() . ':' . (string) $owner->getKey()
-            : 'none';
+            : 'none') . '|' . $visibility;
     }
 
     private function modelLabel(Model $model, string $fallback): string

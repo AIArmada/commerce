@@ -40,6 +40,7 @@ it('loads a visible award page recipient labels with one typed query', function 
     DB::flushQueryLog();
     DB::enableQueryLog();
     $cache->preloadRecipients($awards);
+    $cache->preloadRecipients($awards);
     $queries = DB::getQueryLog();
     DB::disableQueryLog();
 
@@ -71,6 +72,7 @@ it('loads award-linked payout labels with two bounded queries regardless of page
 
     DB::flushQueryLog();
     DB::enableQueryLog();
+    $cache->preloadRecipientsViaAward($payouts);
     $cache->preloadRecipientsViaAward($payouts);
     $queries = DB::getQueryLog();
     DB::disableQueryLog();
@@ -181,6 +183,7 @@ it('batch-loads fraud statuses for a bounded page instead of reading each key', 
     app()->instance(RewardSourceFactReader::class, $reader);
 
     $cache = app(RewardAdminLookupCache::class);
+    $cache->preloadFraudStatuses($records);
     $cache->preloadFraudStatuses($records);
 
     $calls = $reader->readManyCalls();
@@ -306,5 +309,19 @@ it('renders an appeal recipient from its eager-loaded award in strict mode', fun
             ->assertSee((string) $user->email);
     } finally {
         Model::preventAccessingMissingAttributes($previous);
+    }
+});
+
+it('does not query UUID-backed recipients for malformed identities or numeric strings', function (): void {
+    $cache = app(RewardAdminLookupCache::class);
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    try {
+        expect($cache->recipientLabel('user', '42'))->toBe('42')
+            ->and($cache->recipientLabel('user', 'invalid-uuid'))->toBe('invalid-uuid')
+            ->and(DB::getQueryLog())->toBe([]);
+    } finally {
+        DB::disableQueryLog();
     }
 });
