@@ -377,3 +377,8 @@ it('applies non-HTTP team id changes to the active scoped override only', functi
         OwnerContext::flushState();
     }
 });
+
+it('rejects malformed owner UUIDs at persisted identity lookup', function (): void {
+    expect(fn () => OwnerContext::fromTypeAndIdOrFail(User::class, 'not-a-uuid'))
+        ->toThrow(ModelNotFoundException::class);
+});

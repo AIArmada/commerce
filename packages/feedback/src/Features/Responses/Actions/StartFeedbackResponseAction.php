@@ -123,7 +123,7 @@ final class StartFeedbackResponseAction
                 return $existingDraft;
             }
 
-            $response = FeedbackResponse::create([
+            $response = new FeedbackResponse([
                 'feedback_form_id' => $form->id,
                 'feedback_invitation_id' => $invitationId,
                 'subject_type' => $form->subjectType,
@@ -136,6 +136,10 @@ final class StartFeedbackResponseAction
                 'metadata' => $metadata ?? [],
                 'started_at' => CarbonImmutable::now(),
             ]);
+
+            if (! $response->save()) {
+                throw new RuntimeException('Feedback response creation was cancelled.');
+            }
 
             if ($invitationId !== null) {
                 $this->invitationLifecycle->start($invitationId);

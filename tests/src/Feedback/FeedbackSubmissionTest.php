@@ -556,3 +556,25 @@ it('uses a single canonical respondent identity for drafts and submissions', fun
         Relation::morphMap($originalMap, false);
     }
 });
+
+it('does not start an invitation or announce a response when draft persistence is vetoed', function (): void {
+    $form = publishedFeedbackForm('Vetoed Feedback Draft');
+    $invitation = FeedbackInvitation::query()->create([
+        'feedback_form_id' => $form->id,
+        'token_hash' => hash('sha256', 'vetoed-draft'),
+        'status' => FeedbackInvitationStatus::Pending,
+    ]);
+
+    Event::fake([FeedbackResponseStarted::class]);
+    FeedbackResponse::saving(static fn (): bool => false);
+
+    expect(fn () => app(StartFeedbackResponseAction::class)->execute(
+        formId: $form->id,
+        invitationId: $invitation->id,
+        isAnonymous: true,
+    ))->toThrow(RuntimeException::class, 'Feedback response creation was cancelled.')
+        ->and($invitation->fresh()->status)->toBe(FeedbackInvitationStatus::Pending)
+        ->and(FeedbackResponse::query()->where('feedback_form_id', $form->id)->exists())->toBeFalse();
+
+    Event::assertNotDispatched(FeedbackResponseStarted::class);
+});

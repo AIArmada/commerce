@@ -30,6 +30,7 @@ use AIArmada\Communications\Features\Delivery\Actions\RecordNotificationSendingA
 use AIArmada\Communications\Features\Delivery\Actions\RecordProviderEventAction;
 use AIArmada\Communications\Features\Delivery\Actions\StartDeliveryAttemptAction;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery;
+use AIArmada\Communications\Features\Delivery\Models\CommunicationEvent;
 use AIArmada\Communications\Features\Suppressions\Actions\CreateSuppressionAction;
 use AIArmada\Communications\Features\Suppressions\Actions\LiftSuppressionAction;
 use AIArmada\Communications\Features\Templates\Models\CommunicationTemplate;
@@ -368,6 +369,16 @@ test('provider events derive and validate their communication links', function (
 
     expect($event->communication_id)->toBe($communication->id)
         ->and($event->delivery_id)->toBe($delivery->id);
+
+    CommunicationEvent::saving(static fn (): bool => false);
+
+    expect(fn () => app(RecordProviderEventAction::class)->handle(
+        provider: 'test',
+        providerEventId: 'provider-vetoed',
+        event: 'delivery',
+        deliveryId: $delivery->id,
+    ))->toThrow(RuntimeException::class, 'Provider event persistence was cancelled.')
+        ->and(CommunicationEvent::query()->where('provider_event_id', 'provider-vetoed')->exists())->toBeFalse();
 });
 
 test('CancelCommunicationAction cancels communication', function (): void {
