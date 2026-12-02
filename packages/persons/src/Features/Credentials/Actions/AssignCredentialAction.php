@@ -8,10 +8,12 @@ use AIArmada\Persons\Enums\AssignmentStatus;
 use AIArmada\Persons\Features\Credentials\Models\CredentialAssignment;
 use AIArmada\Persons\Features\Credentials\Models\CredentialDefinition;
 use AIArmada\Persons\Models\Person;
+use AIArmada\Persons\Support\PersonsModelReferenceGuard;
 use DateTimeInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -22,53 +24,57 @@ final class AssignCredentialAction
      */
     public function execute(Model $credentialable, string $credentialId, array $attributes = []): CredentialAssignment
     {
-        if (! $credentialable->exists || $credentialable->getKey() === null) {
-            throw new InvalidArgumentException('Credentials can only be assigned to a persisted model.');
+        if (! Str::isUuid($credentialId)) {
+            throw new InvalidArgumentException('A valid assignment reference is required.');
         }
 
-        $credential = CredentialDefinition::query()->findOrFail($credentialId);
         $validated = $this->validate($attributes);
-
-        $existing = CredentialAssignment::query()
-            ->where('credentialable_type', $credentialable->getMorphClass())
-            ->where('credentialable_id', $credentialable->getKey())
-            ->where('credential_id', $credential->getKey())
-            ->first();
-
-        if ($existing instanceof CredentialAssignment) {
-            return $existing;
-        }
-
         $assignment = new CredentialAssignment;
-        $assignment->fill([
-            'status' => AssignmentStatus::Active,
-            ...$validated,
-        ]);
-        $assignment->credential_id = $credential->getKey();
-        $assignment->credentialable()->associate($credentialable);
-        $this->assertDates($assignment);
 
-        try {
-            $assignment->getConnection()->transaction(function () use ($assignment): void {
-                if (! $assignment->save()) {
-                    throw new RuntimeException('Assignment creation was cancelled.');
-                }
-            });
-        } catch (UniqueConstraintViolationException $exception) {
-            $raced = CredentialAssignment::query()
-                ->where('credentialable_type', $credentialable->getMorphClass())
-                ->where('credentialable_id', $credentialable->getKey())
+        return $assignment->getConnection()->transaction(function () use ($credentialable, $credentialId, $validated, $assignment): CredentialAssignment {
+            $target = app(PersonsModelReferenceGuard::class)->lockTarget($credentialable, $assignment);
+            $credential = CredentialDefinition::query()->whereKey($credentialId)->lockForUpdate()->firstOrFail();
+
+            $existing = CredentialAssignment::query()
+                ->where('credentialable_type', $target->getMorphClass())
+                ->where('credentialable_id', $target->getKey())
                 ->where('credential_id', $credential->getKey())
                 ->first();
 
-            if (! $raced instanceof CredentialAssignment) {
-                throw $exception;
+            if ($existing instanceof CredentialAssignment) {
+                return $existing;
             }
 
-            return $raced;
-        }
+            $assignment->fill([
+                'status' => AssignmentStatus::Active,
+                ...$validated,
+            ]);
+            $assignment->credential_id = $credential->getKey();
+            $assignment->credentialable()->associate($target);
+            $this->assertDates($assignment);
 
-        return $assignment;
+            try {
+                $assignment->getConnection()->transaction(function () use ($assignment): void {
+                    if (! $assignment->save()) {
+                        throw new RuntimeException('Assignment creation was cancelled.');
+                    }
+                });
+            } catch (UniqueConstraintViolationException $exception) {
+                $raced = CredentialAssignment::query()
+                    ->where('credentialable_type', $target->getMorphClass())
+                    ->where('credentialable_id', $target->getKey())
+                    ->where('credential_id', $credential->getKey())
+                    ->first();
+
+                if (! $raced instanceof CredentialAssignment) {
+                    throw $exception;
+                }
+
+                return $raced;
+            }
+
+            return $assignment;
+        });
     }
 
     /** @param array<string, mixed> $attributes */
@@ -79,7 +85,7 @@ final class AssignCredentialAction
             $reference = $attributes['credential_id'] ?? $record->credential_id;
             unset($attributes['credential_id']);
 
-            if (! is_string($reference) || mb_trim($reference) === '') {
+            if (! is_string($reference) || ! Str::isUuid($reference)) {
                 throw new InvalidArgumentException('A valid assignment reference is required.');
             }
 
@@ -108,7 +114,7 @@ final class AssignCredentialAction
             throw new InvalidArgumentException('Person and assignment must be persisted.');
         }
 
-        $person->newQuery()->whereKey($person->getKey())->lockForUpdate()->firstOrFail();
+        app(PersonsModelReferenceGuard::class)->lockTarget($person, new CredentialAssignment);
 
         $record = CredentialAssignment::query()
             ->where('credentialable_type', $person->getMorphClass())
@@ -147,7 +153,7 @@ final class AssignCredentialAction
 
         $status = $attributes['status'] ?? AssignmentStatus::Active;
 
-        if (! $status instanceof AssignmentStatus && AssignmentStatus::tryFrom((string) $status) === null) {
+        if (! $status instanceof AssignmentStatus && (! is_string($status) || AssignmentStatus::tryFrom($status) === null)) {
             throw new InvalidArgumentException('Credential assignment status must be a valid assignment status value.');
         }
 

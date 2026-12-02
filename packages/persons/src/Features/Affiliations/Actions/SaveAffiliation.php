@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace AIArmada\Persons\Features\Affiliations\Actions;
 
 use AIArmada\Persons\Features\Affiliations\Models\Affiliation;
+use AIArmada\Persons\Support\PersonsModelReferenceGuard;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
-use InvalidArgumentException;
 use RuntimeException;
 
 final readonly class SaveAffiliation
@@ -18,7 +18,7 @@ final readonly class SaveAffiliation
         $affiliation = new Affiliation;
 
         return $affiliation->getConnection()->transaction(function () use ($subject, $attributes, $affiliation): Affiliation {
-            $locked = $this->lockSubject($subject);
+            $locked = app(PersonsModelReferenceGuard::class)->lockTarget($subject, $affiliation);
             $affiliation->fill($this->attributes($attributes));
             $affiliation->affiliatable()->associate($locked);
             $this->persist($affiliation);
@@ -31,7 +31,7 @@ final readonly class SaveAffiliation
     public function update(Model $subject, Affiliation $affiliation, array $attributes): Affiliation
     {
         return $affiliation->getConnection()->transaction(function () use ($subject, $affiliation, $attributes): Affiliation {
-            $locked = $this->lockAffiliation($this->lockSubject($subject), $affiliation);
+            $locked = $this->lockAffiliation(app(PersonsModelReferenceGuard::class)->lockTarget($subject, $affiliation), $affiliation);
             $locked->fill($this->attributes($attributes));
             $this->persist($locked);
 
@@ -42,21 +42,12 @@ final readonly class SaveAffiliation
     public function delete(Model $subject, Affiliation $affiliation): bool
     {
         return $affiliation->getConnection()->transaction(function () use ($subject, $affiliation): bool {
-            if (! $this->lockAffiliation($this->lockSubject($subject), $affiliation)->delete()) {
+            if (! $this->lockAffiliation(app(PersonsModelReferenceGuard::class)->lockTarget($subject, $affiliation), $affiliation)->delete()) {
                 throw new RuntimeException('Affiliation deletion was cancelled.');
             }
 
             return true;
         });
-    }
-
-    private function lockSubject(Model $subject): Model
-    {
-        if (! $subject->exists || $subject->getKey() === null) {
-            throw new InvalidArgumentException('Affiliations require a persisted subject.');
-        }
-
-        return $subject->newQuery()->whereKey($subject->getKey())->lockForUpdate()->firstOrFail();
     }
 
     private function lockAffiliation(Model $subject, Affiliation $affiliation): Affiliation
