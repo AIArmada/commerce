@@ -121,3 +121,16 @@ it('requires an approved exemption renewal to extend its existing expiry', funct
 
     expect($exemption->fresh()->expires_at->toDateString())->toBe($expiry->addDay()->toDateString());
 });
+
+it('rejects malformed tax UUIDs before mutating any selected rate', function (): void {
+    $zone = TaxZone::factory()->create();
+    $rate = TaxRate::factory()->forZone($zone)->create();
+
+    expect(fn () => app(SetTaxRatesActiveAction::class)->execute([$rate->id, 'invalid-uuid'], false))
+        ->toThrow(AuthorizationException::class)
+        ->and($rate->fresh()->is_active)->toBeTrue();
+
+    app(SetTaxRatesActiveAction::class)->execute([$rate->id, mb_strtoupper($rate->id)], false);
+
+    expect($rate->fresh()->is_active)->toBeFalse();
+});

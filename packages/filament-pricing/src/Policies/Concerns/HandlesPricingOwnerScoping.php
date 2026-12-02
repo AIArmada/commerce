@@ -6,17 +6,20 @@ namespace AIArmada\FilamentPricing\Policies\Concerns;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use Illuminate\Database\Eloquent\Model;
 
 trait HandlesPricingOwnerScoping
 {
     private function canAccess(Model $model): bool
     {
-        if (! OwnerScopeConfigFactory::fromConfig('pricing.owner')->enabled) {
+        $config = OwnerScopeConfigFactory::forModelClass($model::class);
+
+        if (! $config->enabled) {
             return true;
         }
 
-        $owner = OwnerContext::resolve();
+        $owner = OwnerContext::resolveConfigured($config);
 
         if ($owner === null) {
             return OwnerContext::isExplicitGlobal() && $this->isGlobalModel($model);
@@ -26,17 +29,19 @@ trait HandlesPricingOwnerScoping
             return true;
         }
 
-        return OwnerScopeConfigFactory::fromConfig('pricing.owner')->includeGlobal
+        return ! OwnerScopeOverride::suppressIncludeGlobal() && $config->includeGlobal
             && $this->isGlobalModel($model);
     }
 
     private function canMutate(Model $model): bool
     {
-        if (! OwnerScopeConfigFactory::fromConfig('pricing.owner')->enabled) {
+        $config = OwnerScopeConfigFactory::forModelClass($model::class);
+
+        if (! $config->enabled) {
             return true;
         }
 
-        $owner = OwnerContext::resolve();
+        $owner = OwnerContext::resolveConfigured($config);
 
         return $owner === null
             ? OwnerContext::isExplicitGlobal() && $this->isGlobalModel($model)
@@ -64,6 +69,8 @@ trait HandlesPricingOwnerScoping
         /** @var bool $isGlobal */
         $isGlobal = $model->isGlobal();
 
-        return $isGlobal && $model->getAttribute('owner_type') === null && $model->getAttribute('owner_id') === null;
+        $config = OwnerScopeConfigFactory::forModelClass($model::class);
+
+        return $isGlobal && $model->getAttribute($config->ownerTypeColumn) === null && $model->getAttribute($config->ownerIdColumn) === null;
     }
 }

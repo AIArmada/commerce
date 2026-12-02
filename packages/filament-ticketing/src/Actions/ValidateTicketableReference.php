@@ -7,8 +7,10 @@ namespace AIArmada\FilamentTicketing\Actions;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Ticketing\Support\TicketableTypeRegistry;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 final readonly class ValidateTicketableReference
@@ -35,6 +37,12 @@ final readonly class ValidateTicketableReference
         if (! in_array($class, $this->registry->all(), true)) {
             throw ValidationException::withMessages([
                 'ticketable' => 'The selected ticketable type is not allowed.',
+            ]);
+        }
+
+        if (in_array(HasUuids::class, class_uses_recursive($class), true) && (! is_string($id) || ! Str::isUuid($id))) {
+            throw ValidationException::withMessages([
+                'ticketable' => 'The selected ticketable record is not writable in the current owner scope.',
             ]);
         }
 

@@ -12,7 +12,9 @@ use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 final class TaxOwnerScope
@@ -101,17 +103,37 @@ final class TaxOwnerScope
      */
     public static function lockWritable(Builder $query, array $ids): Collection
     {
+        if (in_array(HasUuids::class, class_uses_recursive($query->getModel()), true)) {
+            $normalized = [];
+
+            foreach ($ids as $id) {
+                if (! is_string($id) || ! Str::isUuid($id)) {
+                    throw new AuthorizationException('Tax record is not accessible in the current owner scope.');
+                }
+
+                $normalized[] = mb_strtolower($id);
+            }
+
+            $ids = $normalized;
+        }
+
         $ids = array_values(array_unique($ids));
 
         if ($ids === []) {
             return new Collection;
         }
 
-        if (OwnerScopeConfigFactory::fromConfig('tax.owner')->enabled) {
+        $config = OwnerScopeConfigFactory::forModelClass($query->getModel()::class);
+
+        if ($config->enabled) {
+            $owner = OwnerContext::resolveConfigured($config);
+            OwnerContext::assertResolvedOrExplicitGlobal($owner);
             $query = OwnerQuery::applyToEloquentBuilder(
                 $query->withoutGlobalScope(OwnerScope::class),
-                self::resolve([]),
+                $owner,
                 includeGlobal: false,
+                ownerTypeColumn: $config->ownerTypeColumn,
+                ownerIdColumn: $config->ownerIdColumn,
             );
         }
 

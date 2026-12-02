@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\TestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\FilamentPricing\FilamentPricingServiceProvider;
 use AIArmada\FilamentPricing\Policies\PriceListPolicy;
 use AIArmada\FilamentPricing\Policies\PricePolicy;
@@ -88,4 +89,22 @@ it('treats visible global pricing records as read only for tenants', function ()
 
         expect(OwnerContext::withOwner(null, fn (): bool => $policy->update($owner, $record)))->toBeTrue();
     }
+});
+
+it('honors explicit global suppression in pricing read policies', function (): void {
+    config()->set('pricing.owner.include_global', true);
+    $owner = User::factory()->create();
+    $list = OwnerContext::withOwner(null, fn (): PriceList => PriceList::query()->create([
+        'name' => 'Suppressed global',
+        'slug' => 'suppressed-global',
+    ]));
+
+    OwnerContext::withOwner($owner, function () use ($owner, $list): void {
+        $policy = new PriceListPolicy;
+        expect($policy->view($owner, $list))->toBeTrue();
+
+        OwnerScopeOverride::withoutIncludeGlobal(function () use ($policy, $owner, $list): void {
+            expect($policy->view($owner, $list))->toBeFalse();
+        });
+    });
 });
