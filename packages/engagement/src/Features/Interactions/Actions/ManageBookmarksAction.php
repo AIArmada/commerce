@@ -16,6 +16,7 @@ use AIArmada\Engagement\Support\EngagementModelGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
+use RuntimeException;
 
 final readonly class ManageBookmarksAction
 {
@@ -55,12 +56,15 @@ final readonly class ManageBookmarksAction
                 }
 
                 if ($existing) {
-                    $existing->update([
+                    if (! $existing->update([
                         'status' => 'active',
                         'removed_at' => null,
                         'archived_at' => null,
                         'bookmarked_at' => CarbonImmutable::now(),
-                    ]);
+                    ])) {
+                        throw new RuntimeException('Bookmark update was cancelled.');
+                    }
+
                     event(new BookmarkCreated(
                         $existing->id,
                         $existing->bookmarker_type,
@@ -74,7 +78,7 @@ final readonly class ManageBookmarksAction
                     return $existing;
                 }
 
-                $bookmark = Bookmark::query()->create([
+                $bookmark = Bookmark::query()->make([
                     'bookmarker_type' => $actorIdentity['type'],
                     'bookmarker_id' => $actorIdentity['id'],
                     'bookmarkable_type' => $subjectIdentity['type'],
@@ -85,6 +89,10 @@ final readonly class ManageBookmarksAction
                     'source' => $source,
                     'metadata' => $metadata,
                 ]);
+
+                if (! $bookmark->save()) {
+                    throw new RuntimeException('Bookmark creation was cancelled.');
+                }
 
                 event(new BookmarkCreated(
                     $bookmark->id,
@@ -136,7 +144,10 @@ final readonly class ManageBookmarksAction
                 ->first();
 
             if ($bookmark) {
-                $bookmark->update(['status' => 'removed', 'removed_at' => CarbonImmutable::now()]);
+                if (! $bookmark->update(['status' => 'removed', 'removed_at' => CarbonImmutable::now()])) {
+                    throw new RuntimeException('Bookmark update was cancelled.');
+                }
+
                 event(new BookmarkRemoved(
                     $bookmark->id,
                     $bookmark->bookmarker_type,
@@ -168,7 +179,10 @@ final readonly class ManageBookmarksAction
                 ->first();
 
             if ($bookmark) {
-                $bookmark->update(['status' => 'archived', 'archived_at' => CarbonImmutable::now()]);
+                if (! $bookmark->update(['status' => 'archived', 'archived_at' => CarbonImmutable::now()])) {
+                    throw new RuntimeException('Bookmark update was cancelled.');
+                }
+
                 event(new BookmarkArchived(
                     $bookmark->id,
                     $bookmark->bookmarker_type,

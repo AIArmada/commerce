@@ -17,6 +17,7 @@ use AIArmada\Engagement\Support\EngagementModelGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
+use RuntimeException;
 
 final readonly class ManageFollowsAction
 {
@@ -63,12 +64,15 @@ final readonly class ManageFollowsAction
                 }
 
                 if ($existing && $existing->status !== FollowStatus::Active) {
-                    $existing->update([
+                    if (! $existing->update([
                         'status' => 'active',
                         'unfollowed_at' => null,
                         'muted_at' => null,
                         'followed_at' => CarbonImmutable::now(),
-                    ]);
+                    ])) {
+                        throw new RuntimeException('Follow update was cancelled.');
+                    }
+
                     event(new FollowCreated(
                         $existing->id,
                         $existing->follower_type,
@@ -82,7 +86,7 @@ final readonly class ManageFollowsAction
                     return $existing;
                 }
 
-                $follow = Follow::query()->create([
+                $follow = Follow::query()->make([
                     'follower_type' => $actorIdentity['type'],
                     'follower_id' => $actorIdentity['id'],
                     'followable_type' => $subjectIdentity['type'],
@@ -93,6 +97,10 @@ final readonly class ManageFollowsAction
                     'source' => $source,
                     'metadata' => $metadata,
                 ]);
+
+                if (! $follow->save()) {
+                    throw new RuntimeException('Follow creation was cancelled.');
+                }
 
                 event(new FollowCreated(
                     $follow->id,
@@ -149,11 +157,14 @@ final readonly class ManageFollowsAction
 
             if ($follow) {
                 $wasActive = $follow->status === FollowStatus::Active;
-                $follow->update([
+                if (! $follow->update([
                     'status' => 'unfollowed',
                     'unfollowed_at' => CarbonImmutable::now(),
                     'muted_at' => null,
-                ]);
+                ])) {
+                    throw new RuntimeException('Follow update was cancelled.');
+                }
+
                 if ($wasActive) {
                     event(new FollowRemoved(
                         $follow->id,
@@ -186,7 +197,10 @@ final readonly class ManageFollowsAction
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            $follow->update(['status' => 'muted', 'muted_at' => CarbonImmutable::now()]);
+            if (! $follow->update(['status' => 'muted', 'muted_at' => CarbonImmutable::now()])) {
+                throw new RuntimeException('Follow update was cancelled.');
+            }
+
             event(new FollowMuted(
                 $follow->id,
                 $follow->follower_type,
@@ -218,7 +232,10 @@ final readonly class ManageFollowsAction
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            $follow->update(['status' => 'active', 'muted_at' => null]);
+            if (! $follow->update(['status' => 'active', 'muted_at' => null])) {
+                throw new RuntimeException('Follow update was cancelled.');
+            }
+
             event(new FollowUnmuted(
                 $follow->id,
                 $follow->follower_type,

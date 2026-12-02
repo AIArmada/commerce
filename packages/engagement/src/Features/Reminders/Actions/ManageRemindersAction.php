@@ -27,6 +27,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use RuntimeException;
 
 final readonly class ManageRemindersAction implements WritesReminderRecords
 {
@@ -115,7 +116,9 @@ final readonly class ManageRemindersAction implements WritesReminderRecords
 
             try {
                 // A nested transaction provides a savepoint on PostgreSQL.
-                $reminder->getConnection()->transaction(fn () => $reminder->save());
+                if (! $reminder->getConnection()->transaction(fn (): bool => $reminder->save())) {
+                    throw new RuntimeException('Reminder creation was cancelled.');
+                }
             } catch (UniqueConstraintViolationException $exception) {
                 $existing = $this->matchingReminder($recipientIdentity, $subjectIdentity, $reminderType, $remindAt, $channel)
                     ->lockForUpdate()
@@ -214,13 +217,16 @@ final readonly class ManageRemindersAction implements WritesReminderRecords
             $locked = Reminder::query()->pending()->whereKey($reminder->getKey())->lockForUpdate()->first();
 
             if ($locked instanceof Reminder) {
-                $locked->forceFill([
+                if (! $locked->forceFill([
                     'status' => ReminderStatus::Cancelled,
                     'cancelled_at' => CarbonImmutable::now(),
                     'claim_token' => null,
                     'claimed_at' => null,
                     'claim_expires_at' => null,
-                ])->save();
+                ])->save()) {
+                    throw new RuntimeException('Reminder update was cancelled.');
+                }
+
                 event(new ReminderCancelled(
                     $locked->id,
                     $locked->recipient_type,
@@ -250,13 +256,16 @@ final readonly class ManageRemindersAction implements WritesReminderRecords
                 return;
             }
 
-            $lockedReminder->forceFill([
+            if (! $lockedReminder->forceFill([
                 'status' => ReminderStatus::Sent,
                 'sent_at' => CarbonImmutable::now(),
                 'claim_token' => null,
                 'claimed_at' => null,
                 'claim_expires_at' => null,
-            ])->save();
+            ])->save()) {
+                throw new RuntimeException('Reminder update was cancelled.');
+            }
+
             event(new ReminderSent(
                 $lockedReminder->id,
                 $lockedReminder->recipient_type,
@@ -285,14 +294,17 @@ final readonly class ManageRemindersAction implements WritesReminderRecords
                 return;
             }
 
-            $lockedReminder->forceFill([
+            if (! $lockedReminder->forceFill([
                 'status' => ReminderStatus::Failed,
                 'failed_at' => CarbonImmutable::now(),
                 'failure_reason' => $reason,
                 'claim_token' => null,
                 'claimed_at' => null,
                 'claim_expires_at' => null,
-            ])->save();
+            ])->save()) {
+                throw new RuntimeException('Reminder update was cancelled.');
+            }
+
             event(new ReminderFailed(
                 $lockedReminder->id,
                 $lockedReminder->recipient_type,

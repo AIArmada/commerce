@@ -23,6 +23,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
+use RuntimeException;
 
 final readonly class ManageSubscriptionsAction implements WritesSubscriptionRecords
 {
@@ -67,7 +68,7 @@ final readonly class ManageSubscriptionsAction implements WritesSubscriptionReco
                         return $existing;
                     }
 
-                    $existing->update([
+                    if (! $existing->update([
                         'status' => SubscriptionStatus::Active,
                         'criteria' => $criteria,
                         'unsubscribed_at' => null,
@@ -77,7 +78,10 @@ final readonly class ManageSubscriptionsAction implements WritesSubscriptionReco
                         'notification_level' => $notificationLevel,
                         'source' => $source,
                         'metadata' => $metadata,
-                    ]);
+                    ])) {
+                        throw new RuntimeException('Subscription update was cancelled.');
+                    }
+
                     event(new SubscriptionCreated(
                         $existing->id,
                         $existing->subscriber_type,
@@ -92,7 +96,7 @@ final readonly class ManageSubscriptionsAction implements WritesSubscriptionReco
                     return $existing;
                 }
 
-                $subscription = Subscription::query()->create([
+                $subscription = Subscription::query()->make([
                     'subscriber_type' => $subscriberIdentity['type'],
                     'subscriber_id' => $subscriberIdentity['id'],
                     'subscribable_type' => $subjectIdentity['type'] ?? null,
@@ -105,6 +109,10 @@ final readonly class ManageSubscriptionsAction implements WritesSubscriptionReco
                     'source' => $source,
                     'metadata' => $metadata,
                 ]);
+
+                if (! $subscription->save()) {
+                    throw new RuntimeException('Subscription creation was cancelled.');
+                }
 
                 event(new SubscriptionCreated(
                     $subscription->id,
@@ -155,11 +163,14 @@ final readonly class ManageSubscriptionsAction implements WritesSubscriptionReco
                 return;
             }
 
-            $subscription->update([
+            if (! $subscription->update([
                 'status' => SubscriptionStatus::Unsubscribed,
                 'unsubscribed_at' => CarbonImmutable::now(),
                 'muted_at' => null,
-            ]);
+            ])) {
+                throw new RuntimeException('Subscription update was cancelled.');
+            }
+
             event(new SubscriptionCancelled(
                 $subscription->id,
                 $subscription->subscriber_type,
@@ -196,10 +207,13 @@ final readonly class ManageSubscriptionsAction implements WritesSubscriptionReco
                 return $locked;
             }
 
-            $locked->update([
+            if (! $locked->update([
                 'status' => $to,
                 'muted_at' => $to === SubscriptionStatus::Muted ? CarbonImmutable::now() : null,
-            ]);
+            ])) {
+                throw new RuntimeException('Subscription update was cancelled.');
+            }
+
             $eventClass = $to === SubscriptionStatus::Muted ? SubscriptionMuted::class : SubscriptionUnmuted::class;
             event(new $eventClass(
                 $locked->id,
