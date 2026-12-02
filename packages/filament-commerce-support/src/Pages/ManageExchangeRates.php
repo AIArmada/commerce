@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Settings\ExchangeRateSettings;
 use AIArmada\FilamentCommerceSupport\Actions\SaveExchangeRates;
 use AIArmada\FilamentCommerceSupport\Actions\SnapshotExchangeRates;
 use BackedEnum;
+use DomainException;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\KeyValue;
@@ -124,6 +125,13 @@ class ManageExchangeRates extends Page
 
         try {
             app(SaveExchangeRates::class)->execute($settings, $base, $rates);
+        } catch (DomainException $exception) {
+            Notification::make()
+                ->title(__($exception->getMessage()))
+                ->danger()
+                ->send();
+
+            return;
         } catch (Throwable) {
             Notification::make()
                 ->title(__('Exchange rates could not be saved. The settings storage is unavailable.'))

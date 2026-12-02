@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Settings\ExchangeRateSettings;
+use AIArmada\FilamentCommerceSupport\Actions\SaveExchangeRates;
 use AIArmada\FilamentCommerceSupport\Pages\ManageExchangeRates;
 use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
@@ -174,4 +175,37 @@ it('drops non-finite rates and refreshes page state on save', function (): void 
 
     expect($notifications->pluck('title')->all())
         ->toContain((string) __('Some rates were skipped (need a 3-letter code and a positive number).'));
+});
+
+it('does not overwrite an existing dated exchange rate snapshot', function (): void {
+    authorizeExchangeRates();
+
+    $date = CarbonImmutable::now()->format('Y-m-d');
+    $settings = mock(ExchangeRateSettings::class, function ($mock) use ($date): void {
+        $mock->base = 'USD';
+        $mock->rates = ['MYR' => 5.0];
+        $mock->history = [$date => ['MYR' => 4.7]];
+        $mock->shouldReceive('save')->never();
+    });
+    app()->instance(ExchangeRateSettings::class, $settings);
+
+    $page = new ManageExchangeRates('exchange-rates-existing-snapshot-test');
+    $page->snapshotRates();
+
+    expect($settings->history)->toBe([$date => ['MYR' => 4.7]])
+        ->and($page->history)->toBe($settings->history);
+});
+
+it('does not reinterpret existing history under a different base currency', function (): void {
+    $settings = mock(ExchangeRateSettings::class, function ($mock): void {
+        $mock->base = 'USD';
+        $mock->rates = ['MYR' => 4.7];
+        $mock->history = ['2026-01-01' => ['MYR' => 4.5]];
+        $mock->shouldReceive('save')->never();
+    });
+
+    expect(fn () => app(SaveExchangeRates::class)->execute($settings, 'MYR', ['USD' => 0.2]))
+        ->toThrow(DomainException::class)
+        ->and($settings->base)->toBe('USD')
+        ->and($settings->history)->toBe(['2026-01-01' => ['MYR' => 4.5]]);
 });
