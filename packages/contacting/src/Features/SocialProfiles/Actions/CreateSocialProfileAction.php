@@ -56,7 +56,9 @@ final class CreateSocialProfileAction
         $profile->external_id = $data->externalId instanceof MissingValue ? null : $data->externalId;
         $profile->is_primary = ! $data->isPrimary instanceof MissingValue && $data->isPrimary;
         $profile->is_public = $data->isPublic ?? (bool) config('contacting.defaults.public_by_default', true);
-        $profile->is_verified = ! $data->isVerified instanceof MissingValue && $data->isVerified;
+        $profile->is_verified = $data->isVerified instanceof MissingValue
+            ? (bool) config('contacting.defaults.verified_by_default', false)
+            : $data->isVerified;
         $profile->verified_at = $data->verifiedAt instanceof MissingValue ? null : $data->verifiedAt;
         $profile->valid_from = self::toImmutable($data->validFrom);
         $profile->valid_until = self::toImmutable($data->validUntil);

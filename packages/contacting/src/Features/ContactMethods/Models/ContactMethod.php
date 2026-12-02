@@ -160,11 +160,11 @@ final class ContactMethod extends Model
 
     protected static function booted(): void
     {
-        static::creating(function (ContactMethod $contactMethod): void {
-            $contactMethod->applyDefaultFlags();
-        });
-
         static::saving(function (ContactMethod $contactMethod): void {
+            if (! $contactMethod->exists) {
+                $contactMethod->applyDefaultFlags();
+            }
+
             $contactMethod->normalizeForSave();
             $contactMethod->guardAllowedType();
             $contactMethod->guardContactableOwner();
@@ -218,8 +218,8 @@ final class ContactMethod extends Model
 
     private function syncVerificationState(): void
     {
-        if (! $this->isDirty('is_verified')) {
-            return;
+        if ($this->exists && $this->isDirty(['type', 'normalized_value'])) {
+            $this->is_verified = false;
         }
 
         if ($this->is_verified) {

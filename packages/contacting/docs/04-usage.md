@@ -230,7 +230,7 @@ non-empty string such as `event_public_contact`.
 Snapshots are append-only history: updating or deleting a `ContactSnapshot`
 row throws, and `source_id`/`source_type` lineage is assigned by the snapshot
 action only. Setting `is_verified` on a contact method or social profile
-stamps `verified_at` automatically; clearing the flag clears the timestamp.
+stamps `verified_at` automatically; clearing the flag clears the timestamp. Both direct model creation and the create actions honor `contacting.defaults.verified_by_default`. Changing the normalized contact identity (type or normalized value) or social account identity (platform, handle, normalized URL or external ID) invalidates existing verification, even if the update also requests a verified flag. Reverify the new identity in a separate write. Unrelated edits preserve verification.
 
 `sort_order` is the canonical ordering column. The removed `order_column`
 compatibility alias is not accepted.

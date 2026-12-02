@@ -77,7 +77,8 @@ it('keeps flags and metadata on partial contact method updates', function (): vo
     ));
 
     expect($updated->is_primary)->toBeTrue()
-        ->and($updated->is_verified)->toBeTrue()
+        ->and($updated->is_verified)->toBeFalse()
+        ->and($updated->verified_at)->toBeNull()
         ->and($updated->metadata)->toBe(['k' => 'v'])
         ->and($updated->value)->toStartWith('partial2-');
 
@@ -611,3 +612,92 @@ it('rejects unsaved contact targets even when their keys identify persisted reco
         ->and(ContactMethod::query()->where('contactable_id', $parent->id)->count())->toBe(0)
         ->and(SocialProfile::query()->where('socialable_id', $parent->id)->count())->toBe(0);
 });
+
+it('invalidates contact verification when the normalized identity changes but preserves unrelated edits', function (): void {
+    $parent = RepairCascadeParent::query()->create([]);
+    $method = $parent->addContactMethod(new ContactMethodData(
+        type: 'email',
+        value: 'verified@example.com',
+        isVerified: true,
+    ));
+
+    expect($method->is_verified)->toBeTrue()
+        ->and($method->verified_at)->not->toBeNull();
+
+    $updated = app(UpdateContactMethodAction::class)->execute($method, new ContactMethodData(
+        type: 'email',
+        value: 'verified@example.com',
+        label: 'Work',
+    ));
+
+    expect($updated->is_verified)->toBeTrue()
+        ->and($updated->verified_at)->not->toBeNull();
+
+    $updated = app(UpdateContactMethodAction::class)->execute($updated, new ContactMethodData(
+        type: 'email',
+        value: 'different@example.com',
+        isVerified: true,
+    ));
+
+    expect($updated->is_verified)->toBeFalse()
+        ->and($updated->verified_at)->toBeNull();
+
+    $verified = app(UpdateContactMethodAction::class)->execute($updated, new ContactMethodData(
+        type: 'email',
+        value: 'different@example.com',
+        isVerified: true,
+    ));
+
+    expect($verified->is_verified)->toBeTrue()
+        ->and($verified->verified_at)->not->toBeNull();
+});
+
+it('invalidates social verification when the account identity changes', function (): void {
+    $parent = RepairCascadeParent::query()->create([]);
+    $profile = $parent->addSocialProfile(new SocialProfileData(
+        platform: 'facebook',
+        handle: 'verified-account',
+        isVerified: true,
+    ));
+
+    expect($profile->is_verified)->toBeTrue()
+        ->and($profile->verified_at)->not->toBeNull();
+
+    $profile = app(UpdateSocialProfileAction::class)->execute($profile, new SocialProfileData(
+        platform: 'facebook',
+        handle: 'other-account',
+    ));
+
+    expect($profile->is_verified)->toBeFalse()
+        ->and($profile->verified_at)->toBeNull();
+
+    $profile = app(UpdateSocialProfileAction::class)->execute($profile, new SocialProfileData(
+        platform: 'facebook',
+        isVerified: true,
+    ));
+
+    expect($profile->is_verified)->toBeTrue()
+        ->and($profile->verified_at)->not->toBeNull();
+});
+
+it('applies verification defaults consistently to action and direct model creation', function (bool $verified): void {
+    config(['contacting.defaults.verified_by_default' => $verified]);
+    $parent = RepairCascadeParent::query()->create([]);
+    $method = $parent->addContactMethod(ContactMethodData::email('default-verified@example.com'));
+    $profile = $parent->addSocialProfile(new SocialProfileData(platform: 'facebook', handle: 'default-verified'));
+    $directMethod = ContactMethod::query()->create([
+        'type' => 'email',
+        'purpose' => 'general',
+        'value' => 'direct-verified@example.com',
+    ]);
+    $directProfile = SocialProfile::query()->create([
+        'platform' => 'facebook',
+        'purpose' => 'general',
+        'handle' => 'direct-verified',
+    ]);
+
+    foreach ([$method, $profile, $directMethod, $directProfile] as $record) {
+        expect($record->is_verified)->toBe($verified)
+            ->and($record->verified_at !== null)->toBe($verified);
+    }
+})->with([true, false]);

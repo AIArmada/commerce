@@ -62,7 +62,9 @@ final class CreateContactMethodAction
             'email', 'phone', 'mobile', 'whatsapp', 'fax' => false,
             default => (bool) config('contacting.defaults.public_by_default', true),
         };
-        $contactMethod->is_verified = ! $data->isVerified instanceof MissingValue && $data->isVerified;
+        $contactMethod->is_verified = $data->isVerified instanceof MissingValue
+            ? (bool) config('contacting.defaults.verified_by_default', false)
+            : $data->isVerified;
         $contactMethod->verified_at = $data->verifiedAt instanceof MissingValue ? null : $data->verifiedAt;
         $contactMethod->valid_from = self::toImmutable($data->validFrom);
         $contactMethod->valid_until = self::toImmutable($data->validUntil);
