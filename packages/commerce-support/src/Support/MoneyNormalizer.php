@@ -86,6 +86,9 @@ final class MoneyNormalizer
 
     public static function toDecimalString(int $minor): string
     {
-        return (string) BigDecimal::of($minor)->dividedBy(100, 2);
+        $whole = abs(intdiv($minor, 100));
+        $fraction = mb_str_pad((string) abs($minor % 100), 2, '0', STR_PAD_LEFT);
+
+        return ($minor < 0 ? '-' : '') . $whole . '.' . $fraction;
     }
 }
