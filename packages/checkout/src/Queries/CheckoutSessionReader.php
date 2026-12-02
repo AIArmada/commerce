@@ -7,6 +7,7 @@ namespace AIArmada\Checkout\Queries;
 use AIArmada\Checkout\Contracts\CheckoutSessionLookup;
 use AIArmada\Checkout\Data\CheckoutRecoveryData;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 
@@ -38,7 +39,7 @@ final readonly class CheckoutSessionReader implements CheckoutSessionLookup
 
     public function allocationsForOrder(string $sessionId, string $orderId, ?string $ownerType, int | string | null $ownerId): ?array
     {
-        if (! Str::isUuid($sessionId) || ! $this->validOwner($ownerType, $ownerId)) {
+        if (! Str::isUuid($sessionId) || ! Str::isUuid($orderId) || ! $this->validOwner($ownerType, $ownerId)) {
             return null;
         }
 
@@ -65,8 +66,10 @@ final readonly class CheckoutSessionReader implements CheckoutSessionLookup
     /** @return Builder<CheckoutSession> */
     private function forExactOwner(?string $ownerType, int | string | null $ownerId): Builder
     {
+        $config = OwnerScopeConfigFactory::forModelClass(CheckoutSession::class);
+
         return CheckoutSession::withoutOwnerScope()
-            ->where('owner_type', $ownerType)
-            ->where('owner_id', $ownerId === null ? null : (string) $ownerId);
+            ->where($config->ownerTypeColumn, $ownerType)
+            ->where($config->ownerIdColumn, $ownerId === null ? null : (string) $ownerId);
     }
 }
