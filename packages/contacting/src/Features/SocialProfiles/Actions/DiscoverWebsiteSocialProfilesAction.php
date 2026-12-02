@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Contacting\Features\SocialProfiles\Actions;
 
+use AIArmada\CommerceSupport\Support\AbsoluteHttpUrl;
 use AIArmada\Contacting\Contracts\PublicHtmlFetcher;
 use AIArmada\Contacting\Enums\SocialPlatform;
 use AIArmada\Contacting\Support\SocialProfileConfig;
@@ -26,7 +27,9 @@ class DiscoverWebsiteSocialProfilesAction
      */
     public function handle(?string $websiteUrl): array
     {
-        if (! is_string($websiteUrl)) {
+        $websiteUrl = AbsoluteHttpUrl::normalize($websiteUrl);
+
+        if ($websiteUrl === null) {
             return [];
         }
 
@@ -159,12 +162,6 @@ class DiscoverWebsiteSocialProfilesAction
 
     private function isAbsoluteHttpUrl(string $url): bool
     {
-        if (filter_var($url, FILTER_VALIDATE_URL) === false) {
-            return false;
-        }
-
-        $scheme = mb_strtolower((string) parse_url($url, PHP_URL_SCHEME));
-
-        return in_array($scheme, ['http', 'https'], true);
+        return AbsoluteHttpUrl::normalize($url) !== null;
     }
 }

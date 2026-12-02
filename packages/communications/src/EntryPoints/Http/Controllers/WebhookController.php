@@ -10,6 +10,7 @@ use AIArmada\Communications\EntryPoints\Jobs\ProcessWebhookEventJob;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use JsonException;
 
 final class WebhookController extends Controller
 {
@@ -27,8 +28,13 @@ final class WebhookController extends Controller
             abort(413, 'Webhook payload exceeds the maximum allowed size.');
         }
 
-        /** @var array<string, mixed> $payload */
-        $payload = $request->json()?->all() ?? [];
+        try {
+            $payload = json_decode($request->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        } catch (JsonException $exception) {
+            abort($exception->getCode() === JSON_ERROR_DEPTH ? 413 : 400, 'Invalid webhook JSON payload.');
+        }
+
+        abort_unless(is_array($payload), 400, 'Webhook payload must be a JSON object or array.');
 
         $maxDepth = max(1, (int) config('communications.webhooks.max_payload_depth', 32));
 

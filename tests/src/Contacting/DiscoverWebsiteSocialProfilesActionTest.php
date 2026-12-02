@@ -42,3 +42,12 @@ test('social profile discovery accepts a substituted public HTML driver', functi
     expect($profiles)->toHaveCount(1)
         ->and($profiles[0]['handle'])->toBe('ilmu360official');
 });
+
+test('rejects credential-bearing discovery URLs and anchors', function (): void {
+    $action = app(DiscoverWebsiteSocialProfilesAction::class);
+    $url = 'https://user:password@www.instagram.com/example';
+
+    expect($action->handle($url))->toBe([])
+        ->and($action->extractSocialProfilesFromUrls([$url]))->toBe([])
+        ->and($action->extractSocialProfiles('<a href="' . $url . '">Profile</a>'))->toBe([]);
+});

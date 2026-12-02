@@ -16,14 +16,17 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Route;
+use Livewire\Attributes\Locked;
 use Throwable;
 
 final class ManageSubscriptions extends Page
 {
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedCreditCard;
 
+    #[Locked]
     public int $perGatewayLimit = 50;
 
+    #[Locked]
     public bool $hasMoreSubscriptions = false;
 
     private const int DEFAULT_LOAD_MORE_INCREMENT = 50;
@@ -64,7 +67,8 @@ final class ManageSubscriptions extends Page
         }
 
         $query = app(CustomerSubscriptionsQuery::class);
-        $result = $query->getForUser($user, $this->perGatewayLimit, fetchExtra: true);
+        $limit = min(max(1, $this->perGatewayLimit), self::MAX_PER_GATEWAY_LIMIT);
+        $result = $query->getForUser($user, $limit, fetchExtra: $limit < self::MAX_PER_GATEWAY_LIMIT);
 
         $this->hasMoreSubscriptions = $result['hasMore'];
 
@@ -75,7 +79,7 @@ final class ManageSubscriptions extends Page
     {
         $this->perGatewayLimit = min(
             self::MAX_PER_GATEWAY_LIMIT,
-            $this->perGatewayLimit + min(max(1, $increment), self::MAX_LOAD_MORE_INCREMENT),
+            min(max(1, $this->perGatewayLimit), self::MAX_PER_GATEWAY_LIMIT) + min(max(1, $increment), self::MAX_LOAD_MORE_INCREMENT),
         );
     }
 

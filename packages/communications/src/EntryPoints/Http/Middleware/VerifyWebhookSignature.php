@@ -40,7 +40,8 @@ final class VerifyWebhookSignature
             'communications.webhooks.timestamp_header',
             'X-Webhook-Timestamp',
         );
-        $timestampValue = $request->header($timestampHeader);
+        $timestamps = $request->headers->all($timestampHeader);
+        $timestampValue = count($timestamps) === 1 ? $timestamps[0] : null;
 
         if (! is_string($timestampValue) || preg_match('/^\d+$/', $timestampValue) !== 1) {
             abort(401, 'Missing or invalid webhook timestamp.');
@@ -56,7 +57,8 @@ final class VerifyWebhookSignature
             abort(401, 'Webhook timestamp is outside the allowed tolerance.');
         }
 
-        $signature = $request->header($this->registrar->getSignatureHeader($provider));
+        $signatures = $request->headers->all($this->registrar->getSignatureHeader($provider));
+        $signature = count($signatures) === 1 ? $signatures[0] : null;
 
         if (! is_string($signature) || $signature === '') {
             abort(401, 'Missing webhook signature.');

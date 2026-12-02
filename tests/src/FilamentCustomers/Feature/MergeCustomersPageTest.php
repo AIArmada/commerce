@@ -213,3 +213,9 @@ it('denies customer merge search to users without read permission', function ():
             ->toThrow(AuthorizationException::class);
     });
 });
+
+it('does not query customer UUID columns for malformed merge selections', function (): void {
+    $resolve = new ReflectionMethod(MergeCustomersPage::class, 'resolveCustomer');
+
+    expect($resolve->invoke(new MergeCustomersPage, 'not-a-uuid'))->toBeNull();
+});

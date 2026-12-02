@@ -7,6 +7,7 @@ use AIArmada\Customers\Features\Identity\Actions\ManageCustomerNote;
 use AIArmada\Customers\Features\Identity\Models\CustomerNote;
 use AIArmada\Customers\Models\Customer;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Validation\ValidationException;
 
 describe('CustomerNote Model', function (): void {
     beforeEach(function (): void {
@@ -53,6 +54,13 @@ describe('CustomerNote Model', function (): void {
 
         expect($note->fresh()->content)->toBe('Original')
             ->and($this->customer->notes()->count())->toBe(1);
+    });
+
+    it('validates missing content before inserting a customer note', function (): void {
+        expect(fn () => app(ManageCustomerNote::class)->create($this->customer, ['is_pinned' => true]))
+            ->toThrow(ValidationException::class);
+
+        expect($this->customer->notes()->count())->toBe(0);
     });
 
     describe('Creation', function (): void {

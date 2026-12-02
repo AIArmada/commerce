@@ -497,3 +497,35 @@ final class TrackingWebhookLock implements IdempotencyLock
         return $this->acquireCalls > $this->releaseCalls;
     }
 }
+
+test('rejects malformed or scalar signed webhook payloads without queueing', function (string $body): void {
+    Queue::fake();
+    $timestamp = (string) CarbonImmutable::now()->timestamp;
+
+    $this->call('POST', 'communications/webhooks/sendgrid', [], [], [], [
+        'CONTENT_TYPE' => 'application/json',
+        'HTTP_X_WEBHOOK_SIGNATURE' => hash_hmac('sha256', $timestamp . '.' . $body, 'test-secret'),
+        'HTTP_X_WEBHOOK_TIMESTAMP' => $timestamp,
+    ], $body)->assertStatus(400);
+
+    Queue::assertNothingPushed();
+})->with(['{', 'null', '42', '"event"']);
+
+test('rejects duplicate webhook signature and timestamp headers', function (string $header): void {
+    $body = '{"event":"delivery.delivered"}';
+    $timestamp = (string) CarbonImmutable::now()->timestamp;
+    $request = Request::create('communications/webhooks/sendgrid', 'POST', [], [], [], [], $body);
+    $request->headers->set('X-Webhook-Timestamp', $timestamp);
+    $request->headers->set('X-Webhook-Signature', hash_hmac('sha256', $timestamp . '.' . $body, 'test-secret'));
+    $request->headers->set($header, [$request->headers->get($header), 'duplicate']);
+    $request->setRouteResolver(function () use ($request) {
+        $route = Route::post('communications/webhooks/{provider}', [WebhookController::class, 'handle']);
+        $route->bind($request);
+        $route->setParameter('provider', 'sendgrid');
+
+        return $route;
+    });
+
+    expect(fn () => (new VerifyWebhookSignature(new ProviderWebhookRegistrarService))->handle($request, fn () => response()->json([])))
+        ->toThrow(HttpException::class);
+})->with(['X-Webhook-Signature', 'X-Webhook-Timestamp']);
