@@ -335,17 +335,20 @@ it('checks the persisted condition when selling a reserved serial', function ():
 
     expect($reserved->fresh()->status)->toBeInstanceOf(Reserved::class)
         ->and($reserved->history()->count())->toBe(2);
+});
 
-    it('rolls back serial registration when history creation is cancelled', function (): void {
-        InventorySerialHistory::creating(static fn (): bool => false);
+it('rolls back serial registration when history creation is cancelled', function (): void {
+    $item = InventoryItem::create(['name' => 'Cancelled serial']);
+    $location = InventoryLocation::factory()->create(['is_active' => true]);
+    $service = app(SerialService::class);
 
-        try {
-            expect(fn () => $this->service->register($this->item, 'CANCELLED-HISTORY', $this->location->id))
-                ->toThrow(RuntimeException::class, 'Serial history creation was cancelled.')
-                ->and(InventorySerial::query()->where('serial_number', 'CANCELLED-HISTORY')->exists())->toBeFalse();
-        } finally {
-            InventorySerialHistory::flushEventListeners();
-            InventorySerialHistory::clearBootedModels();
-        }
-    });
+    InventorySerialHistory::creating(static fn (): bool => false);
+     try {
+        expect(fn () => $service->register($item, 'CANCELLED-HISTORY', $location->id))
+            ->toThrow(RuntimeException::class, 'Serial history creation was cancelled.')
+            ->and(InventorySerial::query()->where('serial_number', 'CANCELLED-HISTORY')->exists())->toBeFalse();
+    } finally {
+        InventorySerialHistory::flushEventListeners();
+        InventorySerialHistory::clearBootedModels();
+    }
 });
