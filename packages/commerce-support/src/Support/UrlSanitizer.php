@@ -18,7 +18,7 @@ final class UrlSanitizer
 
         $trimmed = mb_trim($url);
 
-        if ($trimmed === '' || preg_match('/[\x00-\x20\x7F]/', $trimmed) === 1) {
+        if ($trimmed === '' || str_contains($trimmed, '\\') || preg_match('/[\x00-\x20\x7F]/', $trimmed) === 1) {
             return null;
         }
 
@@ -41,7 +41,9 @@ final class UrlSanitizer
             return null;
         }
 
-        if (str_starts_with($trimmed, '//') || str_starts_with($decoded, '//')) {
+        $decodedPath = str_replace('\\', '/', rawurldecode($decoded));
+
+        if (str_starts_with($trimmed, '//') || str_starts_with($decoded, '//') || str_starts_with($decodedPath, '//')) {
             return null;
         }
 
