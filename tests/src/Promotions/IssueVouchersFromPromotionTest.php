@@ -256,3 +256,23 @@ it('rolls back the whole batch when an explicit code collides', function (): voi
 
     expect(Voucher::query()->count())->toBe(1);
 });
+
+it('rolls back an issued voucher batch when a subsequent creation is cancelled', function (): void {
+    $promotion = OwnerContext::withOwner(null, fn (): Promotion => Promotion::create([
+        'name' => 'Cancelled issuance',
+        'type' => PromotionType::Fixed,
+        'discount_value' => 100,
+    ]));
+
+    Voucher::creating(static fn (Voucher $voucher): ?bool => $voucher->name === 'Cancelled issuance #2' ? false : null);
+
+    try {
+        expect(fn () => OwnerContext::withOwner(null, fn () => IssueVouchersFromPromotion::run($promotion, count: 2)))
+            ->toThrow(RuntimeException::class, 'Voucher creation was cancelled.');
+
+        expect(Voucher::query()->where('promotion_id', $promotion->id)->exists())->toBeFalse();
+    } finally {
+        Voucher::flushEventListeners();
+        Voucher::clearBootedModels();
+    }
+});

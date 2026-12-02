@@ -9,7 +9,6 @@ use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Pricing\Models\Price;
 use AIArmada\Pricing\Models\PriceTier;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -21,15 +20,29 @@ final readonly class CopyPriceablePrices
             throw new InvalidArgumentException('Price copying requires distinct persisted records of the same type.');
         }
 
-        DB::transaction(function () use ($source, $target): void {
+        $connection = (new Price)->getConnection();
+
+        if ($source->getConnection() !== $connection || $target->getConnection() !== $connection || (new PriceTier)->getConnection() !== $connection) {
+            throw new InvalidArgumentException('Price copying requires a shared database connection.');
+        }
+
+        $connection->transaction(function () use ($source, $target): void {
+            $records = $source->newQuery()->whereKey([$source->getKey(), $target->getKey()])
+                ->orderBy($source->getKeyName())->sharedLock()->get();
+
+            if ($records->count() !== 2) {
+                throw new InvalidArgumentException('Price copying requires two accessible persisted records.');
+            }
+
             $query = Price::query();
             $tiers = PriceTier::query();
 
-            if (OwnerScopeConfigFactory::fromConfig('pricing.owner')->enabled) {
-                $owner = OwnerContext::resolve();
-                OwnerContext::assertResolvedOrExplicitGlobal($owner);
-                $query->forOwner($owner, false);
-                $tiers->forOwner($owner, false);
+            if (OwnerScopeConfigFactory::forModelClass(Price::class)->enabled) {
+                $query->forOwner(OwnerContext::CURRENT, false);
+            }
+
+            if (OwnerScopeConfigFactory::forModelClass(PriceTier::class)->enabled) {
+                $tiers->forOwner(OwnerContext::CURRENT, false);
             }
 
             $query->where('priceable_type', $source->getMorphClass())

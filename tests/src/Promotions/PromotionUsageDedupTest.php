@@ -155,3 +155,26 @@ it('rejects checkout allocations from another order belonging to the same owner'
     expect($promotion->fresh()->usage_count)->toBe(1)
         ->and($original->fresh()->metadata['promotions_usage_counted'])->toBe([$promotion->id]);
 });
+
+it('ignores malformed promotion identifiers without preventing valid fulfillment usage', function (): void {
+    $owner = User::factory()->create();
+    $promotion = OwnerContext::withOwner($owner, fn (): Promotion => Promotion::factory()->active()->create());
+    $order = persistedOrderWithPromotion($owner, $promotion);
+
+    OwnerContext::withOwner($owner, function () use ($order): void {
+        $session = CheckoutSession::query()->findOrFail($order->metadata['checkout_session_id']);
+        $data = $session->discount_data;
+        $data['allocations'][] = [
+            'provider_key' => 'promotions',
+            'requested_amount' => 100,
+            'meta' => ['promotion_id' => 'invalid-uuid'],
+        ];
+        $session->discount_data = $data;
+        $session->save();
+    });
+
+    app(RecordPromotionFulfillmentUsage::class)->handle($order, $owner->getMorphClass(), $owner->getKey());
+
+    expect($promotion->fresh()->usage_count)->toBe(1)
+        ->and($order->fresh()->metadata['promotions_usage_counted'])->toBe([$promotion->id]);
+});

@@ -9,8 +9,10 @@ use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Str;
 use ReflectionClass;
 
 final readonly class OwnerScopedPricingReference
@@ -45,7 +47,7 @@ final readonly class OwnerScopedPricingReference
             throw new AuthorizationException("{$label} does not reference an Eloquent model.");
         }
 
-        if ((new ReflectionClass($type))->isAbstract()) {
+        if (! (new ReflectionClass($type))->isInstantiable()) {
             throw new AuthorizationException("{$label} references an abstract model.");
         }
 
@@ -58,7 +60,8 @@ final readonly class OwnerScopedPricingReference
 
         $config = OwnerScopeConfigFactory::forModelClass($type);
 
-        if ($id === null || (is_string($id) && mb_trim($id) === '')) {
+        if ($id === null || (is_string($id) && mb_trim($id) === '')
+            || (in_array(HasUuids::class, class_uses_recursive($type), true) && (! is_string($id) || ! Str::isUuid($id)))) {
             throw new AuthorizationException("{$label} does not reference a persisted record.");
         }
 
