@@ -27,6 +27,7 @@ use Akaunting\Money\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 /**
  * Record usage of a voucher.
@@ -177,6 +178,10 @@ final class RecordVoucherUsage implements VoucherUsageRecorder
                     $usageAttributes,
                 );
 
+            if (! $usage->exists) {
+                throw new RuntimeException('Voucher usage recording was cancelled.');
+            }
+
             if (! $usage->wasRecentlyCreated) {
                 return VoucherUsageSnapshot::fromModel($usage);
             }
@@ -184,6 +189,10 @@ final class RecordVoucherUsage implements VoucherUsageRecorder
                 $newUsageCount = $currentUses + 1;
                 if ($newUsageCount >= $lockedVoucher->usage_limit) {
                     $lockedVoucher->status->transitionTo(Depleted::class);
+
+                    if ($lockedVoucher->getRawOriginal('status') !== Depleted::getMorphClass()) {
+                        throw new RuntimeException('Voucher status transition was cancelled.');
+                    }
                 }
             }
 

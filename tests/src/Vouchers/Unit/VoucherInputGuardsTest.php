@@ -386,3 +386,31 @@ it('rejects empty or non-string explicit voucher codes on creation and update', 
 
     expect($voucher->fresh()->code)->toBe($voucher->code);
 });
+
+it('rejects cancelled voucher updates without returning a successful snapshot', function (): void {
+    $voucher = guardVoucher();
+    Voucher::saving(static fn (): bool => false);
+
+    expect(fn () => app(VoucherUpdater::class)->handle($voucher->id, ['name' => 'Vetoed']))
+        ->toThrow(RuntimeException::class, 'Voucher update was cancelled.')
+        ->and($voucher->fresh()->name)->toBe('Guard Voucher');
+});
+
+it('rejects cancelled usage inserts with and without idempotency keys', function (?array $metadata): void {
+    $voucher = guardVoucher();
+    VoucherUsage::saving(static fn (): bool => false);
+
+    expect(fn () => RecordVoucherUsage::run($voucher->code, Money::MYR(100), metadata: $metadata))
+        ->toThrow(RuntimeException::class, 'Voucher usage recording was cancelled.')
+        ->and(VoucherUsage::query()->where('voucher_id', $voucher->id)->count())->toBe(0);
+})->with([[null], [['idempotency_key' => 'cancelled-usage']]]);
+
+it('rolls back a redemption when its depletion transition is cancelled', function (): void {
+    $voucher = guardVoucher(['usage_limit' => 1]);
+    Voucher::saving(static fn (): bool => false);
+
+    expect(fn () => RecordVoucherUsage::run($voucher->code, Money::MYR(100)))
+        ->toThrow(RuntimeException::class, 'Voucher status transition was cancelled.')
+        ->and(VoucherUsage::query()->where('voucher_id', $voucher->id)->count())->toBe(0)
+        ->and($voucher->fresh()->status->getValue())->toBe('active');
+});
