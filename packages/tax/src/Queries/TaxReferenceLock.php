@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace AIArmada\Tax\Queries;
 
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Tax\Models\TaxClass;
 use AIArmada\Tax\Models\TaxZone;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 final class TaxReferenceLock
@@ -86,12 +88,13 @@ final class TaxReferenceLock
         ?string $ownerId,
         ?string $connection = null,
     ): Collection {
+        $config = OwnerScopeConfigFactory::forModelClass(TaxClass::class);
         $query = self::queryFor(new TaxClass, $connection)->withoutOwnerScope();
 
         if ($ownerType === null && $ownerId === null) {
-            $query->whereNull('owner_type')->whereNull('owner_id');
+            $query->whereNull($config->ownerTypeColumn)->whereNull($config->ownerIdColumn);
         } else {
-            $query->where('owner_type', $ownerType)->where('owner_id', $ownerId);
+            $query->where($config->ownerTypeColumn, $ownerType)->where($config->ownerIdColumn, $ownerId);
         }
 
         return $query
@@ -126,9 +129,16 @@ final class TaxReferenceLock
         $normalized = [];
 
         foreach ($ids as $id) {
-            if (is_int($id) || (is_string($id) && $id !== '')) {
-                $normalized[(string) $id] = (string) $id;
+            if ($id === null) {
+                continue;
             }
+
+            if (! is_string($id) || ! Str::isUuid($id)) {
+                throw new AuthorizationException('Tax zone is not accessible in the current owner scope.');
+            }
+
+            $id = mb_strtolower($id);
+            $normalized[$id] = $id;
         }
 
         return array_values($normalized);

@@ -129,24 +129,26 @@ class TaxExemption extends TaxModel implements Auditable
                 }
             }
 
-            if (! OwnerScopeConfigFactory::fromConfig('tax.owner')->enabled) {
+            $config = OwnerScopeConfigFactory::forModelClass($exemption::class);
+
+            if (! $config->enabled) {
                 return;
             }
 
-            $owner = OwnerContext::resolve();
+            $owner = OwnerContext::resolveConfigured($config);
 
             if ($owner === null) {
-                if ($exemption->owner_type !== null || $exemption->owner_id !== null) {
+                if ($exemption->getAttribute($config->ownerTypeColumn) !== null || $exemption->getAttribute($config->ownerIdColumn) !== null) {
                     throw new AuthorizationException('Cannot write owned tax exemptions without an owner context.');
                 }
 
                 OwnerContext::assertResolvedOrExplicitGlobal($owner);
-            } elseif ($exemption->owner_type === null && $exemption->owner_id === null) {
+            } elseif ($exemption->getAttribute($config->ownerTypeColumn) === null && $exemption->getAttribute($config->ownerIdColumn) === null) {
                 if ($exemption->exists) {
                     throw new AuthorizationException('Cannot mutate global tax exemptions without explicit global context.');
                 }
 
-                if (OwnerScopeConfigFactory::fromConfig('tax.owner')->autoAssignOnCreate) {
+                if ($config->autoAssignOnCreate) {
                     $exemption->assignOwner($owner);
                 }
             }
@@ -175,7 +177,7 @@ class TaxExemption extends TaxModel implements Auditable
                         modelClass: $exemptableClass,
                         id: $exemption->exemptable_id,
                         owner: $owner,
-                        includeGlobal: OwnerScopeConfigFactory::fromConfig('tax.owner')->includeGlobal,
+                        includeGlobal: $config->includeGlobal,
                         message: 'Exemptable entity is not accessible in the current owner scope.',
                     );
                 } elseif (! $exemptableClass::query()->whereKey($exemption->exemptable_id)->exists()) {

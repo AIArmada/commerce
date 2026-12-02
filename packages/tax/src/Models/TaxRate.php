@@ -112,23 +112,25 @@ class TaxRate extends TaxModel implements Auditable
                 }
             }
 
-            if (! OwnerScopeConfigFactory::fromConfig('tax.owner')->enabled) {
+            $config = OwnerScopeConfigFactory::forModelClass($rate::class);
+
+            if (! $config->enabled) {
                 return;
             }
 
-            $owner = OwnerContext::resolve();
+            $owner = OwnerContext::resolveConfigured($config);
 
             if ($owner === null) {
-                if ($rate->owner_type !== null || $rate->owner_id !== null) {
+                if ($rate->getAttribute($config->ownerTypeColumn) !== null || $rate->getAttribute($config->ownerIdColumn) !== null) {
                     throw new AuthorizationException('Cannot write owned tax rates without an owner context.');
                 }
             } else {
-                if ($rate->owner_type === null && $rate->owner_id === null) {
+                if ($rate->getAttribute($config->ownerTypeColumn) === null && $rate->getAttribute($config->ownerIdColumn) === null) {
                     if ($rate->exists) {
                         throw new AuthorizationException('Cannot mutate global tax rates without explicit global context.');
                     }
 
-                    if (OwnerScopeConfigFactory::fromConfig('tax.owner')->autoAssignOnCreate) {
+                    if ($config->autoAssignOnCreate) {
                         $rate->assignOwner($owner);
                     }
                 }

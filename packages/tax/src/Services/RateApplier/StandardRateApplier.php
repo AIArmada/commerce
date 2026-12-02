@@ -7,6 +7,7 @@ namespace AIArmada\Tax\Services\RateApplier;
 use Brick\Math\BigRational;
 use Brick\Math\RoundingMode;
 use Illuminate\Database\Eloquent\Collection;
+use OverflowException;
 
 final class StandardRateApplier implements TaxRateApplierInterface
 {
@@ -47,7 +48,8 @@ final class StandardRateApplier implements TaxRateApplierInterface
                 ? $netAmount->plus($this->roundPerRate && ! $pricesIncludeTax ? $totalTax : $unroundedTax)
                 : $netAmount;
 
-            $rawTax = $base->multipliedBy(BigRational::of((string) $rate->requiredRate())->dividedBy(10000));
+            $rateValue = $rate->requiredRate();
+            $rawTax = $base->multipliedBy(BigRational::of((string) $rateValue)->dividedBy(10000));
             $unroundedTax = $unroundedTax->plus($rawTax);
 
             $taxAmount = $this->roundPerRate
@@ -61,10 +63,15 @@ final class StandardRateApplier implements TaxRateApplierInterface
                     : max($taxAmount, $remaining);
             }
 
+            if (($taxAmount > 0 && $totalTax > PHP_INT_MAX - $taxAmount)
+                || ($taxAmount < 0 && $totalTax < PHP_INT_MIN - $taxAmount)) {
+                throw new OverflowException('The total tax exceeds the supported integer range.');
+            }
+
             $totalTax += $taxAmount;
             $breakdown[] = [
                 'name' => $rate->name,
-                'rate' => $rate->requiredRate(),
+                'rate' => $rateValue,
                 'amount' => $taxAmount,
                 'is_compound' => $rate->is_compound,
             ];

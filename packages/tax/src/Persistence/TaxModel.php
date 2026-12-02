@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Tax\Persistence;
 
 use AIArmada\CommerceSupport\Support\OwnerScope;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -51,18 +52,20 @@ abstract class TaxModel extends Model
 
     private function lockPersistedRow(): void
     {
+        $config = OwnerScopeConfigFactory::forModelClass(static::class);
         $row = $this->newQuery()
             ->withoutGlobalScope(OwnerScope::class)
             ->whereKey($this->getKey())
             ->lockForUpdate()
-            ->first(['id', 'owner_type', 'owner_id']);
+            ->first([$this->getKeyName(), $config->ownerTypeColumn, $config->ownerIdColumn]);
 
         if ($row === null) {
             throw (new ModelNotFoundException)->setModel(static::class, [$this->getKey()]);
         }
 
-        if ((string) $row->getAttribute('owner_type') !== (string) $this->getAttribute('owner_type')
-            || (string) $row->getAttribute('owner_id') !== (string) $this->getAttribute('owner_id')) {
+        if ($row->getAttribute($config->ownerTypeColumn) !== $this->getAttribute($config->ownerTypeColumn)
+            || ($row->getAttribute($config->ownerIdColumn) === null) !== ($this->getAttribute($config->ownerIdColumn) === null)
+            || (string) $row->getAttribute($config->ownerIdColumn) !== (string) $this->getAttribute($config->ownerIdColumn)) {
             throw new AuthorizationException('Tax record owner changed while saving.');
         }
     }

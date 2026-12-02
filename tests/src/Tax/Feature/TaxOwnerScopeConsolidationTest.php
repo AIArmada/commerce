@@ -10,6 +10,8 @@ use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\Tax\Contracts\TaxCalculatorInterface;
 use AIArmada\Tax\Models\TaxZone;
 use AIArmada\Tax\Queries\TaxOwnerScope;
+use AIArmada\Tax\Queries\TaxReferenceLock;
+use Illuminate\Auth\Access\AuthorizationException;
 use AIArmada\Tax\Services\ZoneResolver\DefaultZoneResolver;
 use AIArmada\Tax\Settings\TaxSettings;
 
@@ -105,4 +107,11 @@ it('uses configured owner columns in strict and inclusive tax queries', function
         expect($strict)->toContain('tenant_type', 'tenant_id')
             ->and($inclusive)->toContain('tenant_type', 'tenant_id', 'is null');
     });
+});
+
+it('rejects malformed tax zone reference identifiers before querying', function (): void {
+    config()->set('tax.owner.enabled', false);
+
+    expect(fn () => TaxReferenceLock::lockZones(['not-a-uuid']))
+        ->toThrow(AuthorizationException::class);
 });
